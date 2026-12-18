@@ -33,6 +33,9 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 	if len(plan.Domains) == 0 {
 		return errors.New("检索计划至少需要一个数据域")
 	}
+	if len(plan.Domains) != 1 {
+		return errors.New("首版问股检索计划只允许一个数据域")
+	}
 	seen := make(map[DataDomain]struct{}, len(plan.Domains))
 	hasGeneral := false
 	needsSecurity := false
@@ -54,8 +57,14 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 			return fmt.Errorf("不支持的数据域 %q", domain)
 		}
 	}
-	if hasGeneral && len(plan.Domains) != 1 {
-		return errors.New("一般知识解释不能与项目数据检索域混合")
+	if hasGeneral {
+		if plan.Security != nil {
+			return errors.New("一般知识解释不能携带证券身份")
+		}
+		if !plan.AnalysisTime.SystemAsOf.IsZero() || !plan.AnalysisTime.AsOf.IsZero() ||
+			plan.AnalysisTime.WindowFrom != nil || plan.AnalysisTime.Mode != "" {
+			return errors.New("一般知识解释不能携带市场分析时点")
+		}
 	}
 	if needsSecurity && !validSecurityRef(plan.Security) {
 		return errors.New("行情、财务和证券信息检索必须先解析出唯一且字段完整的证券")

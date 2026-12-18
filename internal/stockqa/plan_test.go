@@ -63,3 +63,28 @@ func TestValidateQuestionPlanAllowsGeneralKnowledgeWithoutMarketTime(t *testing.
 		t.Fatalf("general-only plan error = %v", err)
 	}
 }
+
+func TestValidateQuestionPlanRejectsMultipleDomainsAndGeneralContext(t *testing.T) {
+	multiple := validPlan()
+	multiple.Domains = []DataDomain{DomainQuote, DomainDailyBars}
+	if err := ValidateQuestionPlan(multiple); err == nil {
+		t.Fatal("multi-domain plan unexpectedly accepted")
+	}
+
+	withSecurity := QuestionPlan{
+		Domains: []DataDomain{DomainGeneral},
+		Security: &SecurityRef{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH", Source: "provider"},
+	}
+	if err := ValidateQuestionPlan(withSecurity); err == nil {
+		t.Fatal("general plan with security unexpectedly accepted")
+	}
+
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	withTime := QuestionPlan{
+		Domains: []DataDomain{DomainGeneral},
+		AnalysisTime: AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeCurrent},
+	}
+	if err := ValidateQuestionPlan(withTime); err == nil {
+		t.Fatal("general plan with market time unexpectedly accepted")
+	}
+}
