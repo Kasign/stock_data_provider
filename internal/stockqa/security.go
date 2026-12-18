@@ -33,12 +33,12 @@ type SecurityRef struct {
 type SecurityResolutionStatus string
 
 const (
-	SecurityResolved  SecurityResolutionStatus = "resolved"
-	SecurityDegraded  SecurityResolutionStatus = "degraded"
-	SecurityAmbiguous      SecurityResolutionStatus = "ambiguous"
+	SecurityResolved        SecurityResolutionStatus = "resolved"
+	SecurityDegraded        SecurityResolutionStatus = "degraded"
+	SecurityAmbiguous       SecurityResolutionStatus = "ambiguous"
 	SecurityNeedsRefinement SecurityResolutionStatus = "needs_refinement"
-	SecurityNotFound  SecurityResolutionStatus = "not_found"
-	SecurityFailed    SecurityResolutionStatus = "failed"
+	SecurityNotFound        SecurityResolutionStatus = "not_found"
+	SecurityFailed          SecurityResolutionStatus = "failed"
 )
 
 // SecurityResolution 保留候选、质量状态和诊断原因；NeedsRefinement 不带可选候选，Ambiguous 只表示完整候选集中的多条结果。
