@@ -171,7 +171,6 @@ func TestFactorResearchPayloadMatchesGolden(t *testing.T) {
 	}
 }
 
-
 func TestDecodeFactorResearchPayloadRejectsMissingRequiredFields(t *testing.T) {
 	payload := validFactorResearchPayload(t)
 	raw, err := json.Marshal(payload)
