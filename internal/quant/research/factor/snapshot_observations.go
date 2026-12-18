@@ -6,13 +6,11 @@ import (
 	"sort"
 	"time"
 
-	quantfactor "example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/contract"
+	quantfactor "example.com/stock-analysis-flow/internal/quant/factor"
 )
 
-var (
-	ErrUnsupportedResearchFactor = errors.New("unsupported factor for cross-sectional research")
-	)
+var ErrUnsupportedResearchFactor = errors.New("unsupported factor for cross-sectional research")
 
 // ObservationExclusion 记录未进入 Rank IC 样本的证券及原因，不能静默丢弃。
 type ObservationExclusion struct {
@@ -22,10 +20,10 @@ type ObservationExclusion struct {
 
 // RankICInputBuildResult 包含可计算 Rank IC 的样本和所有被排除证券。
 type RankICInputBuildResult struct {
-	FactorCode                 string
-	ForwardReturnTradingDays   int
-	Request                    Request
-	Exclusions                 []ObservationExclusion
+	FactorCode               string
+	ForwardReturnTradingDays int
+	Request                  Request
+	Exclusions               []ObservationExclusion
 }
 
 // BuildRankICInput 从经过校验的 Data Snapshot 构建一个因子/未来收益窗口的 Rank IC 输入。
@@ -38,7 +36,7 @@ func BuildRankICInput(
 	if err := snapshot.Validate(snapshotRequest); err != nil {
 		return RankICInputBuildResult{}, fmt.Errorf("validate research data snapshot: %w", err)
 	}
-		requiredBars, calculate, err := researchFactorCalculator(factorCode)
+	requiredBars, calculate, err := researchFactorCalculator(factorCode)
 	if err != nil {
 		return RankICInputBuildResult{}, err
 	}

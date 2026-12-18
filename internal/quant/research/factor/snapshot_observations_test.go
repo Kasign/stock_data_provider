@@ -17,23 +17,23 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 			Kind:    contract.ResearchUniverseExplicitSymbols,
 			Symbols: []string{"000001.SZ", "000002.SZ", "600000.SH", "600001.SH"},
 		},
-		DecisionDate:                "2026-12-11",
-		DecisionAsOf:                decisionAsOf,
-		ResearchSystemAsOf:          researchSystemAsOf,
-		HistoryStartDate:            "2026-12-04",
+		DecisionDate:             "2026-12-11",
+		DecisionAsOf:             decisionAsOf,
+		ResearchSystemAsOf:       researchSystemAsOf,
+		HistoryStartDate:         "2026-12-04",
 		ForwardReturnTradingDays: 1,
-		FeatureAdjustmentBasis:      "none",
-		OutcomeAdjustmentBasis:      "none",
-		RequiredFields:              []string{"close"},
-		AllowedProviderCodes:        []string{"baostock"},
+		FeatureAdjustmentBasis:   "none",
+		OutcomeAdjustmentBasis:   "none",
+		RequiredFields:           []string{"close"},
+		AllowedProviderCodes:     []string{"baostock"},
 	}
 	featureDates := []string{"2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"}
 	symbols := []struct {
-		symbol      string
-		securityID  string
-		baseClose   string
+		symbol        string
+		securityID    string
+		baseClose     string
 		decisionClose string
-		outcomeClose string
+		outcomeClose  string
 	}{
 		{"000001.SZ", "CN-SZ-000001", "100", "101", "102.01"},
 		{"000002.SZ", "CN-SZ-000002", "100", "102", "104.04"},
@@ -41,38 +41,38 @@ func rankICSnapshotFixture() (contract.ResearchDataSnapshotRequest, contract.Res
 		{"600001.SH", "CN-SH-600001", "100", "104", "108.16"},
 	}
 	snapshot := contract.ResearchDataSnapshot{
-		SnapshotRef:           "data_snapshot:rank-ic:test",
-		ManifestSchemaVersion: contract.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:  contract.ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind:           contract.ResearchDataSnapshotPayloadKind,
-		CallerRef:             "service:quant",
-		PurposeCode:           contract.ResearchDataPurposeCode,
-		DecisionDate:          request.DecisionDate,
-		DecisionAsOf:          decisionAsOf.Format(time.RFC3339Nano),
-		ResearchSystemAsOf:    researchSystemAsOf.Format(time.RFC3339Nano),
-		HistoryStartDate:      request.HistoryStartDate,
-		OutcomeEndDate:        "2026-12-14",
-		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+		SnapshotRef:                    "data_snapshot:rank-ic:test",
+		ManifestSchemaVersion:          contract.ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion:           contract.ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:                    contract.ResearchDataSnapshotPayloadKind,
+		CallerRef:                      "service:quant",
+		PurposeCode:                    contract.ResearchDataPurposeCode,
+		DecisionDate:                   request.DecisionDate,
+		DecisionAsOf:                   decisionAsOf.Format(time.RFC3339Nano),
+		ResearchSystemAsOf:             researchSystemAsOf.Format(time.RFC3339Nano),
+		HistoryStartDate:               request.HistoryStartDate,
+		OutcomeEndDate:                 "2026-12-14",
+		FeatureAdjustmentBasis:         request.FeatureAdjustmentBasis,
 		FeatureAdjustmentReferenceDate: request.DecisionDate,
-		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentBasis:         request.OutcomeAdjustmentBasis,
 		OutcomeAdjustmentReferenceDate: "2026-12-14",
-		TradingCalendarRef:    "calendar:cn-a-share:test",
-		FeatureTradingDates:   featureDates,
-		OutcomeTradingDates:   []string{"2026-12-14"},
-		UniverseKind:          request.Universe.Kind,
-		UniverseComplete:      true,
-		ExpectedMemberCount:   len(symbols),
-		QualityStatus:         "valid",
+		TradingCalendarRef:             "calendar:cn-a-share:test",
+		FeatureTradingDates:            featureDates,
+		OutcomeTradingDates:            []string{"2026-12-14"},
+		UniverseKind:                   request.Universe.Kind,
+		UniverseComplete:               true,
+		ExpectedMemberCount:            len(symbols),
+		QualityStatus:                  "valid",
 	}
 	for _, item := range symbols {
 		baseClose := item.decisionClose
 		panel := contract.ResearchSecurityPanel{
-			OutcomeBaseClose: &baseClose,
-			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
-			OutcomeBaseAdjustmentBasis: "none",
-			OutcomeBaseSourceRef: "source:daily:outcome-base:" + item.symbol,
-			OutcomeBaseQualityStatus: "valid",
-			OutcomeBaseEvidence: &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			OutcomeBaseClose:                      &baseClose,
+			OutcomeBaseBusinessAvailableAt:        "2026-12-11T07:00:00Z",
+			OutcomeBaseAdjustmentBasis:            "none",
+			OutcomeBaseSourceRef:                  "source:daily:outcome-base:" + item.symbol,
+			OutcomeBaseQualityStatus:              "valid",
+			OutcomeBaseEvidence:                   &contract.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: contract.ResearchUniverseMembership{
 				SecurityID:          item.securityID,
 				Symbol:              item.symbol,
@@ -182,6 +182,7 @@ func TestBuildRankICInputKeepsFeatureAndOutcomeAdjustmentBasesSeparate(t *testin
 	request, snapshot := rankICSnapshotFixture()
 	request.OutcomeAdjustmentBasis = "total_return_adjusted"
 	snapshot.OutcomeAdjustmentBasis = request.OutcomeAdjustmentBasis
+	snapshot.OutcomeAdjustmentAlgorithmVersion = "1.0.0"
 	for index := range snapshot.Securities {
 		security := &snapshot.Securities[index]
 		security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis

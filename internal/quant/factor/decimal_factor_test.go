@@ -250,3 +250,40 @@ func TestDecimalReturnUsesHalfEvenAtScaleBoundary(t *testing.T) {
 		t.Fatalf("half-even tie with odd one = %s, want 0.000000000002", value)
 	}
 }
+
+func TestDecimalReturnUsesFactorPrecisionPolicy(t *testing.T) {
+	value, err := DecimalReturn("102", "100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0.02" {
+		t.Fatalf("return = %s, want 0.02", value)
+	}
+	value, err = DecimalReturn("1.000000000001", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0.000000000001" {
+		t.Fatalf("high precision return = %s, want 0.000000000001", value)
+	}
+	if _, err := DecimalReturn("0", "100"); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("zero outcome price error = %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestDecimalReturnUsesHalfEvenAtScaleBoundary(t *testing.T) {
+	value, err := DecimalReturn("1.0000000000005", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0" {
+		t.Fatalf("half-even tie with even zero = %s, want 0", value)
+	}
+	value, err = DecimalReturn("1.0000000000015", "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != "0.000000000002" {
+		t.Fatalf("half-even tie with odd one = %s, want 0.000000000002", value)
+	}
+}

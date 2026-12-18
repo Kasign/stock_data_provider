@@ -91,7 +91,7 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 
 - OHLC、Volume、Amount 使用十进制字符串或 nil，不允许 float64。
 - 每个存在的精确数值都应携带对应 `ResearchDecimalEvidence`，保留原始 token、来源小数位、协议精度和单位换算证据。
-- 复权口径不是 `none` 时，每条日线必须携带 AdjustmentAlgorithmVersion；同一 FeatureBars/OutcomeBars 集合不得混用算法版本，OutcomeBaseClose 的调整算法版本必须与 OutcomeBars 一致。
+- 复权口径不是 `none` 时，Snapshot 必须回显 FeatureAdjustmentAlgorithmVersion / OutcomeAdjustmentAlgorithmVersion；每条日线的 AdjustmentAlgorithmVersion 必须与对应 Snapshot 级版本一致，OutcomeBaseClose 的调整算法版本必须与 OutcomeBars 一致。复权口径为 `none` 时，算法版本必须为空。
 - 复权后的 BusinessAvailableAt 必须是原始价格事实和所使用公司行动/调整事实的最晚业务可用时间。FeatureAdjustmentReferenceDate 必须等于 DecisionDate；OutcomeAdjustmentReferenceDate 必须等于 OutcomeEndDate。
 - 每条日线包含 TradeDate、BusinessAvailableAt、SourceRef、ProviderCode、AdjustmentBasis、TradingStatus、QualityStatus 和 QualityReasons。
 - FetchedAt、RecordedAt、SystemObservedAt 是可选审计字段，不能作为 PIT 过滤条件。
