@@ -108,6 +108,21 @@ func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T)
 	}
 }
 
+func TestResolveSecurityRejectsResultReturnedAfterCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	got := ResolveSecurity(ctx, cancelingSecuritySearch{
+		cancel: cancel,
+		snapshot: marketdataapp.SecuritySearchSnapshot{
+			Total: 1, TotalIsExact: true, Source: "provider", QualityStatus: marketdataapp.QualityValid,
+			Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		},
+	}, "贵州茅台")
+	if got.Status != SecurityFailed || got.Security != nil {
+		t.Fatalf("cancelled security search = %+v; want failed without accepting returned identity", got)
+	}
+}
+
 func TestResolveSecurityRejectsInvalidInputAndInconsistentSnapshot(t *testing.T) {
 	reader := fakeSecuritySearch{}
 	if got := ResolveSecurity(nil, reader, "贵州茅台"); got.Status != SecurityFailed {

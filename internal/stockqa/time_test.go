@@ -108,6 +108,24 @@ type failingTimeSource struct{}
 
 func (failingTimeSource) NowUTC(context.Context) (time.Time, error) { return time.Time{}, errors.New("clock unavailable") }
 
+func TestResolveAnalysisTimePreservesCancellationError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, err := ResolveAnalysisTime(ctx, cancelingTimeSource{cancel: cancel}, "")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ResolveAnalysisTime error = %v, want context.Canceled", err)
+	}
+}
+
+type cancelingTimeSource struct {
+	cancel context.CancelFunc
+}
+
+func (s cancelingTimeSource) NowUTC(context.Context) (time.Time, error) {
+	s.cancel()
+	return time.Time{}, context.Canceled
+}
+
 func TestValidateAnalysisTimeRejectsNonUTCAndInvalidMode(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	nonUTC := AnalysisTime{

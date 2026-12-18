@@ -209,6 +209,51 @@ func TestPrepareQuestionSeparatesInvalidTimeFromTimeServiceFailure(t *testing.T)
 	}
 }
 
+func TestPrepareQuestionClarifiesHistoricalQuoteInsteadOfFailing(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	for _, expression := range []string{"昨天", "近3天", "2026-12-17T12:00:00+08:00"} {
+		t.Run(expression, func(t *testing.T) {
+			got, err := PrepareQuestion(
+				context.Background(), Question{Text: "贵州茅台 " + expression + " 行情"},
+				fixedQuestionInterpreter{result: QuestionInterpretation{
+					Status: InterpretationReady, Intent: IntentQuote,
+					SecurityQuery: "贵州茅台", TimeExpression: expression,
+				}},
+				fakeSecuritySearch{snapshot: validSecuritySnapshot()}, fixedTimeSource{now: now},
+			)
+			if err != nil || got.Status != PreparationNeedsClarification || got.Plan != nil {
+				t.Fatalf("historical Quote = %+v, %v; want clarification without internal error", got, err)
+			}
+		})
+	}
+}
+
+func TestPrepareQuestionPreservesCancellationAfterSecuritySearch(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	reader := cancelingSecuritySearch{cancel: cancel, snapshot: validSecuritySnapshot()}
+	got, err := PrepareQuestion(
+		ctx, Question{Text: "贵州茅台现在多少钱？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{
+			Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "贵州茅台",
+		}},
+		reader, fixedTimeSource{now: time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)},
+	)
+	if !errors.Is(err, context.Canceled) || got.Status != PreparationFailed {
+		t.Fatalf("cancelled preparation = %+v, %v; want context cancellation", got, err)
+	}
+}
+
+type cancelingSecuritySearch struct {
+	cancel context.CancelFunc
+	snapshot marketdataapp.SecuritySearchSnapshot
+}
+
+func (s cancelingSecuritySearch) SearchStocks(context.Context, marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
+	s.cancel()
+	return s.snapshot, nil
+}
+
 func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	_, err := PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{err: errors.New("provider down")}, nil, fixedTimeSource{now: now})

@@ -78,6 +78,9 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 	if err != nil {
 		return failedSecurityResolution(fmt.Sprintf("Data 证券搜索失败: %v", err))
 	}
+	if err := ctx.Err(); err != nil {
+		return failedSecurityResolution(fmt.Sprintf("证券解析已取消: %v", err))
+	}
 	if strings.TrimSpace(snapshot.Source) == "" {
 		return failedSecurityResolution("Data 证券搜索没有返回来源，不能确认证券目录结果")
 	}

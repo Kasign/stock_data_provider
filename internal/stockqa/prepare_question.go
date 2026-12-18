@@ -127,6 +127,9 @@ func PrepareQuestion(
 			}
 			resolution := ResolveSecurity(ctx, securityReader, interpreted.SecurityQuery)
 			securityResolution = &resolution
+			if err := ctx.Err(); err != nil {
+				return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", err)
+			}
 			if resolution.Status != SecurityResolved && resolution.Status != SecurityDegraded {
 				switch resolution.Status {
 				case SecurityAmbiguous, SecurityNeedsRefinement, SecurityNotFound:
@@ -150,7 +153,13 @@ func PrepareQuestion(
 			return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
 		}
 		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, interpreted.TimeExpression)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", ctxErr)
+		}
 		if timeErr != nil {
+			if errors.Is(timeErr, context.Canceled) || errors.Is(timeErr, context.DeadlineExceeded) {
+				return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", timeErr)
+			}
 			if errors.Is(timeErr, errInvalidTimeExpression) {
 				return PreparedQuestion{
 					Status: PreparationNeedsClarification,
@@ -158,6 +167,13 @@ func PrepareQuestion(
 				}, nil
 			}
 			return PreparedQuestion{Status: PreparationFailed, Message: "服务端时间解析失败"}, fmt.Errorf("解析问股时间失败: %w", timeErr)
+		}
+		if domain == DomainQuote && (analysisTime.AsOf.Before(analysisTime.SystemAsOf) || analysisTime.WindowFrom != nil) {
+			return PreparedQuestion{
+				Status: PreparationNeedsClarification,
+				SecurityResolution: securityResolution,
+				Message: "当前行情只支持当前时点；查询历史日期或时间范围时，请明确询问历史行情",
+			}, nil
 		}
 		plan.AnalysisTime = analysisTime
 		if domain == DomainDailyBars {
