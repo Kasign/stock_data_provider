@@ -28,6 +28,12 @@ type RankICInputBuildResult struct {
 
 // BuildRankICInput 从经过校验的 Data Snapshot 构建一个因子/未来收益窗口的 Rank IC 输入。
 // 本函数只使用 FeatureBars 计算因子，只使用 OutcomeBars 生成标签；两类数据绝不混用。
+// ValidateResearchFactorCode 在请求 Data Snapshot 前校验因子是否属于当前支持集合。
+func ValidateResearchFactorCode(code string) error {
+	_, _, err := researchFactorCalculator(code)
+	return err
+}
+
 func BuildRankICInput(
 	snapshot contract.ResearchDataSnapshot,
 	snapshotRequest contract.ResearchDataSnapshotRequest,
