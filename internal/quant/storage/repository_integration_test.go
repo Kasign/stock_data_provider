@@ -227,7 +227,6 @@ func TestMySQLSchemaValidatorAcceptsCompleteQuantBaseline(t *testing.T) {
 	}
 }
 
-
 func factorResearchStorageRecord(t *testing.T) result.Record {
 	t.Helper()
 	rankIC := 0.625
