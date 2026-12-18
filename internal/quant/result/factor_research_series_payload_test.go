@@ -137,7 +137,7 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 
 func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
 	value := validFactorResearchSeriesPayload(t)
-	value.Decisions[1].SampleCount = 2
+	value.Decisions[1].SampleCount = 1
 	value.Decisions[1].RankICStatus = "insufficient_sample"
 	value.Decisions[1].RankIC = nil
 	value.Decisions[1].GroupReturnStatus = "insufficient_sample"
