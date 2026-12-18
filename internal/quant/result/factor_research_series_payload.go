@@ -222,7 +222,11 @@ func validateFactorResearchSeriesPayload(value FactorResearchSeriesPayload) erro
 			if decision.SampleCount != 0 || groupSamples != 0 || decision.TopBottomSpread != nil {
 				return ErrInvalidFactorResearchSeriesPayload
 			}
-			for _, group := range decision.Groups { if group.SampleCount != 0 || group.Return != nil { return ErrInvalidFactorResearchSeriesPayload } }
+			for _, group := range decision.Groups {
+				if group.SampleCount != 0 || group.Return != nil {
+					return ErrInvalidFactorResearchSeriesPayload
+				}
+			}
 			groupObservations = append(groupObservations, researchfactor.DatedGroupReturnObservation{DecisionDate: decision.DecisionDate, Groups: toResearchGroupReturns(decision.Groups)})
 		default:
 			return ErrInvalidFactorResearchSeriesPayload
@@ -290,7 +294,9 @@ func sameOptionalSeriesFloat(left, right *float64) bool {
 	return sameSeriesFloat(*left, *right)
 }
 func sameOptionalSeriesString(left, right *string) bool {
-	if left == nil || right == nil { return left == nil && right == nil }
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
 	return *left == *right
 }
 func sameGroupReturnSeries(left FactorResearchSeriesGroupReturnSummary, right researchfactor.GroupReturnSeriesResult) bool {
@@ -315,7 +321,9 @@ func cloneStringPointer(value *string) *string {
 	return &copyValue
 }
 func cloneFloatPointer(value *float64) *float64 {
-	if value == nil { return nil }
+	if value == nil {
+		return nil
+	}
 	copyValue := *value
 	return &copyValue
 }

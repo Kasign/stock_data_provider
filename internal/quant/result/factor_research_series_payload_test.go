@@ -78,14 +78,18 @@ func validFactorResearchSeriesPayload(t *testing.T) FactorResearchSeriesPayload 
 		},
 	}
 	result, err := NewFactorResearchSeriesPayload(value)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	return result
 }
 
 func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *testing.T) {
 	payload := validFactorResearchSeriesPayload(t)
 	raw, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	decoded, err := DecodePayload("factor_research_series", "1.0.0", raw)
 	if err != nil { t.Fatal(err) }
 	got, ok := decoded.(FactorResearchSeriesPayload)
@@ -98,9 +102,9 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion: "factor-research-series.v1",
+		AlgorithmVersion:     "factor-research-series.v1",
 		ParameterFingerprint: "sha256:factor-research-series-parameters",
-		SystemAsOf: asOf, InputSnapshotRefs: []string{payload.BatchSnapshotRef},
+		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.BatchSnapshotRef},
 	}, payload)
 	if err != nil {
 		t.Fatalf("BuildRecord: %v", err)
@@ -201,7 +205,7 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		QualityStatus: "valid", ResultStatus: "completed",
 		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
-		SystemAsOf: asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
+		SystemAsOf:           asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
 	if !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("BuildRecord must reject child snapshot refs: %v", err)
@@ -231,10 +235,14 @@ func TestFactorResearchSeriesPayloadMatchesGolden(t *testing.T) {
 	payload := validFactorResearchSeriesPayload(t)
 	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series-1.0.0.golden.json")
 	content, err := os.ReadFile(path)
-	if err != nil { t.Fatalf("read series golden: %v", err) }
+	if err != nil {
+		t.Fatalf("read series golden: %v", err)
+	}
 	var golden FactorResearchSeriesPayload
 	if err := json.Unmarshal(content, &golden); err != nil {
 		t.Fatalf("decode series golden: %v", err)
 	}
-	if !reflect.DeepEqual(payload, golden) { t.Fatalf("series payload differs from golden: got=%+v want=%+v", payload, golden) }
+	if !reflect.DeepEqual(payload, golden) {
+		t.Fatalf("series payload differs from golden: got=%+v want=%+v", payload, golden)
+	}
 }

@@ -24,20 +24,24 @@ func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 	}
 	schema := compileQuantSchemaFile(t, "QNT-CTR-007-factor-research-series-payload-1.0.0.schema.json")
 	encoded, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := validateJSONSchemaInstance(schema, encoded); err != nil {
 		t.Fatalf("Payload violates Schema: %v", err)
 	}
 
 	asOf, err := time.Parse(time.RFC3339Nano, payload.Summary().ResearchSystemAsOf)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	record, err := result.BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		SchemaVersion: result.EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion: "factor-research-series.v1",
+		AlgorithmVersion:     "factor-research-series.v1",
 		ParameterFingerprint: "sha256:series-schema-test",
-		SystemAsOf: asOf, InputSnapshotRefs: []string{payload.Summary().BatchSnapshotRef},
+		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.Summary().BatchSnapshotRef},
 	}, payload)
 	if err != nil { t.Fatal(err) }
 	envelope, err := result.BuildEnvelope(record.Manifest, "authorization-ref:series-schema", payload)
