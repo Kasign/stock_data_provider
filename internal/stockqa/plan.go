@@ -10,7 +10,6 @@ import (
 type DataDomain string
 
 const (
-	DomainSecurity     DataDomain = "security"
 	DomainQuote        DataDomain = "quote"
 	DomainDailyBars    DataDomain = "daily_bars"
 	DomainFundamentals DataDomain = "fundamentals"
@@ -43,7 +42,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 		}
 		seen[domain] = struct{}{}
 		switch domain {
-		case DomainSecurity, DomainQuote, DomainDailyBars, DomainFundamentals, DomainValuations:
+		case DomainQuote, DomainDailyBars, DomainFundamentals, DomainValuations:
 			needsSecurity = true
 		case DomainGeneral:
 			hasGeneral = true
