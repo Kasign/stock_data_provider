@@ -84,6 +84,13 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
 	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
+		if !snapshot.TotalIsExact {
+			return SecurityResolution{
+				Status: SecurityDegraded, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+				QualityReasons: append(append([]string(nil), snapshot.QualityReasons...), "证券搜索未声明完整匹配数，不能确认无匹配记录"),
+				Reason: "Data 未能证明搜索结果集完整，不能确认证券不存在",
+			}
+		}
 		if strings.TrimSpace(snapshot.Source) == "" {
 			return failedSecurityResolution("Data 证券搜索没有返回来源，不能确认空结果")
 		}
@@ -117,6 +124,14 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 			Reason: "Data 将证券目录结果标记为无效，不能用于证券身份确认",
+		}
+	}
+	// Total 未声明为精确完整匹配数时，Items 只能作为线索，不能确认唯一命中或提供不完整选择列表。
+	if !snapshot.TotalIsExact {
+		return SecurityResolution{
+			Status: SecurityAmbiguous, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+			QualityReasons: append(append([]string(nil), snapshot.QualityReasons...), "provider_search_total_not_exact"),
+			Reason: "证券搜索来源未证明匹配结果集完整；请缩小查询范围或使用规范证券代码后重试",
 		}
 	}
 	// Data 返回的总命中数超过候选列表时，列表是不完整的；不能让用户在截断列表中误选。

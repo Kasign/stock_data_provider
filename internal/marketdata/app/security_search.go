@@ -22,6 +22,8 @@ type SecuritySearchItem struct {
 // SecuritySearchSnapshot 保留证券目录来源、版本、获取时间和质量状态。
 type SecuritySearchSnapshot struct {
 	Query          string
+	// TotalIsExact 表示 Total 是完整匹配数；否则只能把 Items 当作候选线索。
+	TotalIsExact   bool
 	Total          int
 	Items          []SecuritySearchItem
 	Source         string

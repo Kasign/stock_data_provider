@@ -2074,7 +2074,7 @@ func (p *Eastmoney) SearchStocks(ctx context.Context, rawQuery string, limit int
 		quality = model.QualityUnknown
 	}
 	return &model.StockSearchSnapshot{
-		Query: query, Total: len(matches), Items: results,
+		Query: query, Total: len(matches), TotalIsExact: quality == model.QualityValid, Items: results,
 		Source: p.Name(), SourceVersion: "eastmoney-stock-search-clist-v1",
 		FetchedAt: fetchedAt, QualityStatus: quality, QualityReasons: reasons,
 	}, nil

@@ -34,7 +34,7 @@ func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-				Total: 1, Items: []marketdataapp.SecuritySearchItem{item}, QualityStatus: tc.quality, Source: "provider", FetchedAt: time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC),
+				Total: 1, TotalIsExact: true, Items: []marketdataapp.SecuritySearchItem{item}, QualityStatus: tc.quality, Source: "provider", FetchedAt: time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC),
 			}}, " 贵州茅台 ")
 			if got.Status != tc.want || got.Security == nil || got.Security.Symbol != item.Symbol {
 				t.Fatalf("ResolveSecurity() = %+v, want status %q and unique SecurityRef", got, tc.want)
@@ -45,7 +45,7 @@ func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 
 func TestResolveSecurityRejectsIncompleteAmbiguousCandidates(t *testing.T) {
 	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 2, Source: "provider", QualityStatus: marketdataapp.QualityValid,
+		Total: 2, TotalIsExact: true, Source: "provider", QualityStatus: marketdataapp.QualityValid,
 		Items: []marketdataapp.SecuritySearchItem{
 			{Symbol: "000001.SZ", Code: "000001", Name: "平安银行", Exchange: "SZ"},
 			{Symbol: "600000.SH", Code: "600000", Name: "浦发银行"},
@@ -66,12 +66,12 @@ func TestResolveSecurityDoesNotTreatUnknownEmptyAsNotFound(t *testing.T) {
 }
 
 func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
-	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{Source: "provider", QualityStatus: marketdataapp.QualityValid}}, "不存在")
+	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{Source: "provider", TotalIsExact: true, QualityStatus: marketdataapp.QualityValid}}, "不存在")
 	if empty.Status != SecurityNotFound || empty.Security != nil {
 		t.Fatalf("empty result = %+v, want not_found", empty)
 	}
 	ambiguous := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 2, Source: "provider", Items: []marketdataapp.SecuritySearchItem{
+		Total: 2, TotalIsExact: true, Source: "provider", Items: []marketdataapp.SecuritySearchItem{
 			{Symbol: "000001.SZ", Code: "000001", Name: "平安银行", Exchange: "SZ"},
 			{Symbol: "600000.SH", Code: "600000", Name: "浦发银行", Exchange: "SH"},
 		}, QualityStatus: marketdataapp.QualityValid,
@@ -87,7 +87,7 @@ func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 
 func TestResolveSecurityRejectsIncompleteIdentityAndInvalidQuality(t *testing.T) {
 	incomplete := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: 1, Source: "provider", Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
+		Total: 1, TotalIsExact: true, Source: "provider", Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台"}},
 		QualityStatus: marketdataapp.QualityValid,
 	}}, "贵州茅台")
 	if incomplete.Status != SecurityFailed || incomplete.Security != nil {
@@ -123,6 +123,16 @@ func TestResolveSecurityRejectsInvalidInputAndInconsistentSnapshot(t *testing.T)
 	}
 }
 
+func TestResolveSecurityDoesNotTreatInexactSingleMatchAsUnique(t *testing.T) {
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Total: 1, Items: []marketdataapp.SecuritySearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		Source: "provider", QualityStatus: marketdataapp.QualityValid,
+	}}, "贵州茅台")
+	if got.Status != SecurityAmbiguous || got.Security != nil || len(got.Candidates) != 0 {
+		t.Fatalf("inexact single match = %+v, want ambiguous without a selected security", got)
+	}
+}
+
 func TestResolveSecurityDoesNotOfferTruncatedCandidateList(t *testing.T) {
 	items := make([]marketdataapp.SecuritySearchItem, 0, securitySearchDefaultLimit)
 	for i := 0; i < securitySearchDefaultLimit; i++ {
@@ -132,7 +142,7 @@ func TestResolveSecurityDoesNotOfferTruncatedCandidateList(t *testing.T) {
 		})
 	}
 	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
-		Total: securitySearchDefaultLimit + 1, Items: items,
+		Total: securitySearchDefaultLimit + 1, TotalIsExact: true, Items: items,
 		Source: "provider", QualityStatus: marketdataapp.QualityValid,
 	}}, "测试证券")
 	if got.Status != SecurityAmbiguous || len(got.Candidates) != 0 {
