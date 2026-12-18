@@ -85,11 +85,25 @@ func TestAnalyzeRankICRejectsFutureFactorAndReturnLookahead(t *testing.T) {
 	}
 }
 
-func TestAnalyzeRankICRejectsLabelsUnavailableAtResearchAsOf(t *testing.T) {
+func TestAnalyzeRankICRejectsLabelsOutsideResearchWindow(t *testing.T) {
 	request := validRequest()
+	request.Observations[0].ForwardReturnAvailableAt = request.DecisionAsOf.Add(-time.Nanosecond)
+	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
+		t.Fatalf("expected label before decision rejection, got %v", err)
+	}
+
+	request = validRequest()
 	request.Observations[0].ForwardReturnAvailableAt = request.ResearchSystemAsOf.Add(time.Nanosecond)
 	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
 		t.Fatalf("expected unavailable future label rejection, got %v", err)
+	}
+}
+
+func TestAnalyzeRankICRequiresDecisionAsOfOnDecisionDateInShanghai(t *testing.T) {
+	request := validRequest()
+	request.DecisionAsOf = time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
+		t.Fatalf("expected DecisionAsOf outside Beijing trading date rejection, got %v", err)
 	}
 }
 
