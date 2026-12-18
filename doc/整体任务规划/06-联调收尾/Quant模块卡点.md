@@ -189,3 +189,14 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 结果需保留 SnapshotRef、历史证券池/数据版本引用、策略/规则/算法版本和质量状态。行情与财务原始事实继续归 Data 管理，不在策略定义中复制。
 - 更换浏览器、清理缓存或更换设备后，必须能从服务端恢复研究定义、历史运行及结果；持久化失败不得显示为研究成功。
 - 本约束已纳入 `doc/quant/策略与因子研究规划.md` 和 Quant 总任务表；具体数据库 Schema/Migration 仍按真实消费者在 Quant 范围内定点设计，跨模块修改需先确认授权。
+
+
+## QSR-003 历史证券池与横截面 PIT 数据阻塞（feat/quant @ 10682a9）
+
+- Data 当前 StockUniverse 由 BaoStock/Eastmoney 获取最新目录，不是历史证券池快照；BaoStock 目录按最近交易日请求、进程内缓存 6 小时、排除北交所，并将 TotalIsLowerBound 标记为 true。
+- MarketStocks 仅提供当前证券目录上的实时行情概览，不能作为历史 DecisionAsOf 的证券池。
+- Data 已有公司行动/复权因子来源 AvailableAt 历史版本及单证券交易状态 PIT，但当前核验未发现可证明指定历史日期全市场上市/退市证券全集或历史指数成分的闭环。
+- Close Series Snapshot 是单证券 Close-only 输入，不等于横截面 PIT 数据服务，也不满足完整回测 OHLC 输入。
+- 因此 QSR-003 保持阻塞，不允许使用当前证券目录回填历史全市场股票池，也不得宣称无幸存者偏差。可以先对用户显式指定证券列表做受限验证，但结果必须显式标记证券范围与样本限制。
+- 当前用户限定代码修改范围为 internal/quant/**；本轮只读核验 Data，不修改 Data。若后续确认必须新增 Data 历史证券池能力，需先明确调整跨模块代码授权与责任边界。
+- Quant 现有 Quant Result Repository 可服务端保存已注册类型的不可变结果，但 strategy/backtest/evaluation 尚未注册强类型 Payload；策略定义也没有独立持久化 Repository。后续策略定义在 Quant Storage 内做最小追加式存储，不能复活旧 Owner 发布/撤销管理体系。
