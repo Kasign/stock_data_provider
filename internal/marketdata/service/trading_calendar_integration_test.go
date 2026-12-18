@@ -154,7 +154,8 @@ func TestTradingCalendarAsOfUsesLatestHistoricalRepositoryVersionWithoutLiveProv
 	second.QualityReasons = append(second.QualityReasons, "retrospective_calendar_revision")
 	second.FetchedAt = asOf.Add(time.Second)
 	secondObserved := asOf.Add(2 * time.Second)
-	if _, _, err := store.SaveTradingCalendarSnapshot(ctx, second, secondObserved); err != nil {
+	secondRef, _, err := store.SaveTradingCalendarSnapshot(ctx, second, secondObserved)
+	if err != nil {
 		t.Fatalf("save calendar newer than as_of: %v", err)
 	}
 
