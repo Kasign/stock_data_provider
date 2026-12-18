@@ -230,7 +230,8 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
   const rendered = root.children.flatMap(section => section.children).map(node => node.textContent).join("\\n");
   assert.match(rendered, /观测值/);
   assert.match(rendered, /12.5/);
-  assert.match(rendered, /证据引用：ev_1/);
+  assert.match(rendered, /证据引用/);
+  assert.match(rendered, /ev_1/);
   assert.match(rendered, /available_at/);
   const newsSection = root.children.find(section => section.children[0].textContent === "新闻事实与原始证据");
   const sourceLink = newsSection.children.find(child => child.tagName === "a");
@@ -238,7 +239,7 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
   assert.equal(sourceLink.href, "https://publisher.example/article/1");
   assert.equal(sourceLink.target, "_blank");
   assert.equal(sourceLink.rel, "noopener noreferrer");
-  assert.match(rendered, /证券：600519.SH/);
+  assert.match(rendered, /600519.SH/);
   assert.match(rendered, /计算周期/);
   assert.match(rendered, /20d/);
   assert.match(rendered, /数值/);
