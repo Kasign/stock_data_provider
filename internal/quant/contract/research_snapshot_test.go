@@ -128,6 +128,7 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 					SourceRef:           "source:daily-bar:feature",
 					ProviderCode:        "baostock",
 					QualityStatus:       "valid",
+					TradingStatus:       "traded",
 					CloseEvidence:       evidence,
 				},
 			},
