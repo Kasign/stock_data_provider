@@ -188,11 +188,13 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	snapshot = trimTradingCalendarSnapshotToRange(snapshot, startDate, endDate)
 	// 用当前系统时钟校验快照元数据是否真实、是否存在异常未来时间；
 	// 不能用历史 asOf 校验 fetched_at，否则事后采集的真实历史日历会被误判为无效。
-	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, s.nowUTC()); err != nil {
+	now := s.nowUTC()
+	if err := validateTradingCalendarSnapshotAt(snapshot, startDate, endDate, now); err != nil {
 		return nil, fmt.Errorf("historical trading-calendar snapshot is invalid: %w", err)
 	}
-	if snapshot.SystemObservedAt == nil {
-		return nil, errors.New("historical trading-calendar snapshot observation metadata is missing")
+	// 观察时间不是历史业务有效性的门槛，但自身仍必须是可信的审计时间。
+	if snapshot.SystemObservedAt == nil || snapshot.SystemObservedAt.After(now.Add(5*time.Minute)) {
+		return nil, errors.New("historical trading-calendar snapshot observation metadata is missing or invalid")
 	}
 	return snapshot, nil
 }
