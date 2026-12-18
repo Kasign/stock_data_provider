@@ -13,7 +13,7 @@ const (
 	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
 	ResearchDataSnapshotManifestSchemaVersion = "1.0.0"
 	ResearchDataSnapshotPayloadSchemaVersion  = "1.0.0"
-	ResearchDataPurposeCode                   = QuantPurposeCode
+	ResearchDataPurposeCode                   = "quant_analysis"
 )
 
 var ErrInvalidResearchDataSnapshotRequest = errors.New("invalid Quant research data snapshot request")
