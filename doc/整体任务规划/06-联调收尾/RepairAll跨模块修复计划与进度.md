@@ -1,19 +1,9 @@
-# RepairAll 项目整体任务进度
-
-- 仓库：`Kasign/stock_data_provider`
-- 分支：`repair_all`
-- 用途：个人 A 股研究工具，按根目录 `AGENTS.md` 执行。
-- 本文是当前项目整体进度入口；模块细节以各模块当前状态文档为补充。
-
 ## 2026-12-18 最新核验结论
 
-- **当前代码验证基线**：分支 `repair_all`，提交 `bfa09671344fd5db3f5c96bb47be560584f87078`。本节记录的 CI 均针对该代码提交；后续仅文档更新不改变代码验证基线。
-- **自动化状态**：
-  - Required Checks：Run `50211019394` completed/success。
-  - Go Test Suite：Run `50211019457` completed/success，包含根模块和 Market Data 的 gofmt、Go Test、Race、Vet，以及其他模块测试。
-  - Quant Module Validation：Run `50211019473` completed/success，包含 Quant 单元、MariaDB、不可变结果、Manifest Fuzz、Race、Vet。
-  - Integration CI：Run `50211019412` completed/success，包含 Data PIT fallback、Quant 结果/授权审计持久化、News/Research/Researchflow 跨模块、Worker Bootstrap、quant.research MariaDB/Redis L3、WebUI、Compose 和 Docker 构建。
-  - 以上只代表 CI 自动化范围通过，不代表真实 Tushare Provider、NAS 部署或真实历史 Run 已验收。
+- **当前代码基线**：分支 `repair_all`，HEAD `f9f1ed60b519669fb1454cadc6e5cca1964a7644`。本节状态以该提交为准。
+- **CI 状态**：Go Test Suite Run `50219190567`、Integration CI Run `50219190459`、Required Checks Run `50219190476` 均 completed/success。Go Test Suite 已结束，不再是 in_progress。
+- **Live Provider Probe 状态**：Run `50219190469` completed/success，但该次 push 触发的所有真实 Provider 探测步骤均 skipped；不能把 Job success 解释为真实 Provider 验收。此前真实探测 Run `50214163566` 已执行过，结果和未通过项沿用对应验收记录，不要求重跑整套公共探测。
+- **权限与开关**：当前 `configs/marketdata/providers.json` 中 Tushare 的总开关及所有能力开关均为 false，Hithink 的总开关及所有能力开关也均为 false。两者的 Provider 实现、接口和调用逻辑继续保留；权限不足只通过配置关闭能力，不在代码逻辑中加入权限硬门禁，也不删除能力。后续取得权限后再通过配置启用并做针对性真实探测。
 - **本轮 PIT 审计修复**：
   1. DailyBars PIT 仅按来源业务时间 `ProviderTime` 判断历史准入，不再要求 `FetchedAt`、`NormalizedAt`、`SystemObservedAt` 非空；MariaDB 回归覆盖晚采集和本地审计字段缺失。
   2. Fundamentals 将采集入口严格校验与 PIT 历史读取校验分离；PIT 不再要求快照 `FetchedAt`，也不使用分区采集/观察时间作为准入条件。Fundamentals MariaDB PIT 集成通过。
@@ -21,27 +11,21 @@
   4. Valuations 将采集入口严格校验与 PIT 校验分离；快照级和单项 `FetchedAt` 不再作为历史准入条件，来源 `ProviderTimestamp` / `ProviderReportDate` 仍严格校验。
   5. Security Trading Status 将采集入口严格校验与 PIT 校验分离；PIT 按来源 `AvailableAt` 判断，缺少本地 `FetchedAt` 不会隐藏来源时间未知的修订。
   6. Quant 日线授权 Payload 升级为 1.4.0；`ProviderTime` 是必需来源业务时间，`FetchedAt`、`NormalizedAt`、`RecordedAt`、`SystemObservedAt` 均作为可选审计字段保留。Data App DTO → Server Adapter → Quant DTO 的传递已补齐。
-  7. Quant 在消费授权快照时逐条验证 `ProviderTime <= SystemAsOf`；审计字段晚于 cutoff 或缺失不影响来源时间已证明的历史数据。对应 Builder、Schema、Adapter、Stage 回归及 Quant Fuzz/Race/Vet 全部通过。
-- **Tushare 三大报表状态**：当前代码已有三张报表多版本 Provider，遍历 report_type 1–12，保留来源日期、版本身份、内容指纹、请求字段原始 JSON 和映射指标；复用 `market_data_fundamental_versions.metadata` 追加持久化，历史读取合并已观察版本后按来源公告日期做 PIT。自动化测试和 MariaDB 历史回读通过；真实 Token、接口权限、实际 report_type=4/9 返回语义尚未验证。
-- **Risk 事实链路复核**：交易状态、盘口快照、涨跌停池均按来源业务时间与 Run cutoff 判断；没有把本地采集/入库时间当作来源可用时间，也没有发现用当前实时数据替代历史事实的回退。缺少/超时/未知事实仍保留明确 unavailable/reject/unknown 语义。
-- **Researchflow 最终报告复核**：
-  - 失败、阻断、超时、取消或排除的 Quant Stage 结果不会被当作权威结果；对应缺失输出在 Quant Steps 中标记 unavailable。
-  - Stage 标记成功/降级但缺少对应结果 Envelope 时，完整报告 fail-closed。
-  - News Evidence 缺失时保留 unavailable/degraded 说明，不合成新闻事实；缺少授权摘录时不创建 metadata-only Claim。
-  - Risk 是完整报告的必需输入；Risk reject/unknown 不可被正向指标或 LLM 覆盖，只有 Risk pass 且数据完整才可能 actionable。
-  - LLM 未配置或失败不会阻断确定性报告，也不能改变规则结论。
-  - 完整报告不可用时 Finalizer 不写 `result_ref`，Run 从 succeeded 降为 partial，summary 标记 degraded，actionability 设为 blocked。
-- **News 当前边界**：CNINFO 公告披露日不能证明当前正文/附件版本首次公开时间；CNINFO 生产资格继续默认不通过版本绑定门禁。合成正向 fixture 只验证下游链路，不代表 CNINFO 真实来源通过。
-- **研究时间规则**：目标研究日为 2026-12-11 收盘后，`system_as_of` 固定北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
-- **部署与真实验收状态**：尚未证明最新代码已部署到 NAS；尚未使用真实 Tushare Token 验收三大报表，也尚未完成 2026-12-11 真实历史 Run 的正向 News Evidence、Research、Finalizer、Report、LLM 和 WebUI 回读闭环。
-- **执行原则**：CI 全部通过后才进入真实 Token 和部署验收；用户下次部署前会清空数据库，按当前模型重建。自动化通过不等于真实部署、真实 Provider 或真实 Run 验收通过。
+  7. Quant 在消费授权快照时逐条验证 `ProviderTime <= SystemAsOf`；审计字段晚于 cutoff 或缺失不影响来源时间已证明的历史数据。对应 Builder、Schema、Adapter、Stage 回归及 Quant Fuzz/Race/Vet 已覆盖。
+- **Tushare 三大报表**：三类报表多版本 Provider 已实现，遍历 report_type 1–12，保留来源日期、版本身份、内容指纹、请求字段原始 JSON 和映射指标；复用 `market_data_fundamental_versions.metadata` 追加持久化，历史读取合并已观察版本后按来源公告日期做 PIT。自动化测试和 MariaDB 历史回读通过。真实接口权限/返回语义尚未验收，但当前 Provider 开关保持关闭；这不阻止代码能力保留和其他 PIT 工作继续。
+- **Risk 事实链路**：交易状态、盘口快照、涨跌停池按来源业务时间与 Run cutoff 判断；缺少/超时/未知事实保留 unavailable/reject/unknown，不使用本地采集/入库时间冒充来源可用时间。真实 2026-12-11 OrderBook/LimitPool 历史来源证据仍需在真实 Run 中核验。
+- **LimitPool**：Hithink 全量涨跌停池 Provider、分页完整性校验及 PIT 截止点专项探测代码已补齐；当前 Hithink 开关关闭，新的 Hithink 专项真实探测尚未执行。Eastmoney 来源缺少可验证业务就绪时间时必须保持不可用于历史 PIT，不以本地采集时间补齐。
+- **News**：CNINFO 公告披露日不能证明当前正文/附件具体版本首次公开时间，生产版本绑定资格继续默认不通过；合成正向 fixture 只验证下游链路，不代表 CNINFO 真实来源通过。
+- **Researchflow 最终报告**：失败、阻断、超时、取消或排除的 Quant Stage 不作为权威结果；News Evidence 缺失保留 unavailable/degraded；Risk 是完整报告必需输入，Risk reject/unknown 不可被正向指标或 LLM 覆盖；LLM 失败不改变确定性结论；完整报告不可用时不写 `result_ref`，Run 降为 partial。
+- **研究时间规则**：目标研究日为 2026-12-11 收盘后，`system_as_of` 固定北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
+- **尚未完成**：当前尚未证明最新代码已部署到 NAS；尚未完成包含可用历史行情、正向 News Evidence、Research、Quant/Risk、Finalizer、Report、LLM 和 WebUI 持久化回读的真实 2026-12-11 Run。CI 通过不等于真实部署、Provider 或 Run 验收通过。
 
 ### 下一步执行顺序
 
-1. 使用真实 Tushare Token 核验三个报表接口权限、report_type 1–12 实际响应、字段/单位/报告期及 report_type=4/9 语义；fixture 不替代源端验证。
-2. 用户清空数据库后部署已通过 CI 的代码，核对 Migration、服务启动、Data/News/Researchflow 装配和授权读取。
-3. 按 `2026-12-11 23:59:59 +08:00` 创建真实历史 Run，核对每个 Provider 的来源业务时间、版本身份、证据内容和 unavailable 原因。
-4. 验收正向 News Evidence → Research Context/Claim → Quant/Risk → Finalizer → Report → LLM → WebUI 回读；LLM 只能解释，不能覆盖事实和 Risk。
+1. 不再把 Tushare/Hithink 权限当作代码任务阻塞项：保持当前配置开关关闭，保留全部实现；有权限后再单独做真实源端验收。
+2. 完成部署前代码基线核对和配置核对；用户清空数据库后部署当前通过 CI 的代码，检查 Migration、服务启动、Data/News/Researchflow 装配和授权读取。
+3. 执行 `2026-12-11 23:59:59 +08:00` 历史 Run，逐项核对 DailyBars、Fundamentals、Adjustment Factors、Valuations、交易状态、OrderBook、LimitPool、News 的来源业务时间、版本身份和 unavailable 原因。
+4. 验收正向 News Evidence → Research Context/Claim → Quant/Risk → Finalizer → Report → LLM → WebUI 回读。无法证明的 CNINFO 内容版本、Risk 历史事实或其他来源数据必须明确不可用；不能用实时数据冒充。
 5. 只有真实 Run 与报告持久化回读通过后，才将整体状态标记为可用。
 
 ## 2026-12-15 当前核验结论
