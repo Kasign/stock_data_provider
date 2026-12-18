@@ -1,0 +1,167 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+)
+
+type fixedQuestionInterpreter struct {
+	result QuestionInterpretation
+	err    error
+}
+
+func (f fixedQuestionInterpreter) Interpret(context.Context, string) (QuestionInterpretation, error) {
+	return f.result, f.err
+}
+
+func validSecuritySnapshot() marketdataapp.SecuritySearchSnapshot {
+	return marketdataapp.SecuritySearchSnapshot{
+		Total: 1, TotalIsExact: true, Source: "directory", QualityStatus: marketdataapp.QualityValid,
+		Items: []marketdataapp.SecuritySearchItem{{
+			Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH",
+		}},
+	}
+}
+
+func TestPrepareQuestionBuildsBoundedDailyBarsPlan(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	interpreter := fixedQuestionInterpreter{result: QuestionInterpretation{
+		Status: InterpretationReady, Intent: IntentDailyBars, SecurityQuery: "贵州茅台", TimeExpression: "近20天",
+	}}
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "贵州茅台最近表现如何？"}, interpreter,
+		fakeSecuritySearch{snapshot: validSecuritySnapshot()}, fixedTimeSource{now: now},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationReady || got.Plan == nil {
+		t.Fatalf("PrepareQuestion() = %+v, want ready plan", got)
+	}
+	if len(got.Plan.Domains) != 1 || got.Plan.Domains[0] != DomainDailyBars {
+		t.Fatalf("domains = %v, want only daily_bars", got.Plan.Domains)
+	}
+	if got.Plan.DailyBarsLimit != defaultDailyBarsLimit {
+		t.Fatalf("daily bars limit = %d, want default %d", got.Plan.DailyBarsLimit, defaultDailyBarsLimit)
+	}
+	if got.Plan.Security == nil || got.Plan.Security.Symbol != "600519.SH" {
+		t.Fatalf("security = %+v, want resolved 600519.SH", got.Plan.Security)
+	}
+	if got.SecurityResolution == nil || got.SecurityResolution.Status != SecurityResolved {
+		t.Fatalf("security resolution = %+v, want retained resolved status", got.SecurityResolution)
+	}
+	if got.Plan.AnalysisTime.WindowFrom == nil || got.Plan.AnalysisTime.Mode != AnalysisTimeLookback {
+		t.Fatalf("analysis time = %+v, want anchored lookback", got.Plan.AnalysisTime)
+	}
+}
+
+func TestPrepareQuestionReturnsClarificationForAmbiguousSecurity(t *testing.T) {
+	snapshot := validSecuritySnapshot()
+	snapshot.Total = 2
+	snapshot.Items = append(snapshot.Items, marketdataapp.SecuritySearchItem{
+		Symbol: "600000.SH", Code: "600000", Name: "浦发银行", Exchange: "SH",
+	})
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "银行最近行情怎么样？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "银行"}},
+		fakeSecuritySearch{snapshot: snapshot}, fixedTimeSource{now: time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationNeedsClarification || got.Plan != nil || got.SecurityResolution == nil {
+		t.Fatalf("PrepareQuestion() = %+v, want clarification with resolution", got)
+	}
+	if got.SecurityResolution.Status != SecurityAmbiguous || len(got.SecurityResolution.Candidates) != 2 {
+		t.Fatalf("security resolution = %+v, want two candidates", got.SecurityResolution)
+	}
+}
+
+func TestPrepareQuestionSupportsGeneralKnowledgeWithoutSecurityReader(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	got, err := PrepareQuestion(
+		context.Background(), Question{Text: "什么是市盈率？"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentGeneral}},
+		nil, fixedTimeSource{now: now},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationReady || got.Plan == nil || got.Plan.Domains[0] != DomainGeneral || got.Plan.Security != nil {
+		t.Fatalf("PrepareQuestion() = %+v, want general-only plan", got)
+	}
+}
+
+func TestPrepareQuestionSeparatesClarificationUnsupportedAndFailures(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		result QuestionInterpretation
+		want   PreparationStatus
+	}{
+		{"interpreter clarification", QuestionInterpretation{Status: InterpretationNeedsClarification}, PreparationNeedsClarification},
+		{"unsupported", QuestionInterpretation{Status: InterpretationUnsupported}, PreparationUnsupported},
+		{"unknown intent", QuestionInterpretation{Status: InterpretationReady, Intent: "arbitrary"}, PreparationUnsupported},
+		{"missing security", QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote}, PreparationNeedsClarification},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PrepareQuestion(context.Background(), Question{Text: "测试问题"},
+				fixedQuestionInterpreter{result: tc.result}, nil, fixedTimeSource{now: now})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != tc.want {
+				t.Fatalf("status = %q, want %q; result=%+v", got.Status, tc.want, got)
+			}
+		})
+	}
+}
+
+func TestPrepareQuestionRejectsUntrustedOrInconsistentInterpretation(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	cases := []struct {
+		name   string
+		result QuestionInterpretation
+	}{
+		{"general with security", QuestionInterpretation{Status: InterpretationReady, Intent: IntentGeneral, SecurityQuery: "贵州茅台"}},
+		{"quote with daily limit", QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "贵州茅台", DailyBarsLimit: 10}},
+		{"daily limit too large", QuestionInterpretation{Status: InterpretationReady, Intent: IntentDailyBars, SecurityQuery: "贵州茅台", DailyBarsLimit: 2001}},
+		{"time expression too long", QuestionInterpretation{Status: InterpretationReady, Intent: IntentDailyBars, SecurityQuery: "贵州茅台", TimeExpression: strings.Repeat("日", 65)}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := PrepareQuestion(context.Background(), Question{Text: "测试问题"},
+				fixedQuestionInterpreter{result: tc.result}, fakeSecuritySearch{snapshot: validSecuritySnapshot()},
+				fixedTimeSource{now: now})
+			if err == nil || got.Status != PreparationFailed {
+				t.Fatalf("PrepareQuestion() = %+v, %v; want failed", got, err)
+			}
+		})
+	}
+}
+
+func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	_, err := PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{err: errors.New("provider down")}, nil, fixedTimeSource{now: now})
+	if err == nil {
+		t.Fatal("interpreter failure unexpectedly accepted")
+	}
+	_, err = PrepareQuestion(context.Background(), Question{Text: "测试"}, nil, nil, fixedTimeSource{now: now})
+	if err == nil {
+		t.Fatal("missing interpreter unexpectedly accepted")
+	}
+	_, err = PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{}, nil, nil)
+	if err == nil {
+		t.Fatal("missing time source unexpectedly accepted")
+	}
+	_, err = PrepareQuestion(context.Background(), Question{Text: strings.Repeat("测", 4001)}, fixedQuestionInterpreter{}, nil, fixedTimeSource{now: now})
+	if err == nil {
+		t.Fatal("oversized question unexpectedly accepted")
+	}
+}

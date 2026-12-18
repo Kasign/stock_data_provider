@@ -1,0 +1,194 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+)
+
+// QuestionIntent 是首版允许解释器返回的问题类别；它不是可扩展的任意数据域列表。
+type QuestionIntent string
+
+const (
+	IntentQuote        QuestionIntent = "quote"
+	IntentDailyBars    QuestionIntent = "daily_bars"
+	IntentFundamentals QuestionIntent = "fundamentals"
+	IntentValuations   QuestionIntent = "valuations"
+	IntentGeneral      QuestionIntent = "general"
+)
+
+// InterpretationStatus 表示自然语言解释是否足以进入受控检索。
+type InterpretationStatus string
+
+const (
+	InterpretationReady              InterpretationStatus = "ready"
+	InterpretationNeedsClarification InterpretationStatus = "needs_clarification"
+	InterpretationUnsupported        InterpretationStatus = "unsupported"
+)
+
+// QuestionInterpretation 是解释器的受限输出。不得包含任意模块名、URL、SQL 或工具名。
+type QuestionInterpretation struct {
+	Status         InterpretationStatus
+	Intent         QuestionIntent
+	SecurityQuery  string
+	TimeExpression string
+	DailyBarsLimit int
+}
+
+// QuestionInterpreter 将原始问题解释为受限结构。其实现可以调用模型，但输出必须经过本模块二次校验。
+type QuestionInterpreter interface {
+	Interpret(ctx context.Context, text string) (QuestionInterpretation, error)
+}
+
+// PreparationStatus 是问股准备阶段的结果，不等同于最终回答状态。
+type PreparationStatus string
+
+const (
+	PreparationReady              PreparationStatus = "ready"
+	PreparationNeedsClarification PreparationStatus = "needs_clarification"
+	PreparationUnsupported       PreparationStatus = "unsupported"
+	PreparationFailed             PreparationStatus = "failed"
+)
+
+const defaultDailyBarsLimit = 120
+
+// PreparedQuestion 是经过解释、证券确认、时间锚定和计划校验后的内部结果。
+type PreparedQuestion struct {
+	Status             PreparationStatus
+	Plan               *QuestionPlan
+	SecurityResolution *SecurityResolution
+	Message            string
+}
+
+// PrepareQuestion 负责把原始问题转换成受控 QuestionPlan；解释器只提取意图，业务规则由 StockQA 固定执行。
+func PrepareQuestion(
+	ctx context.Context,
+	question Question,
+	interpreter QuestionInterpreter,
+	securityReader SecuritySearchReader,
+	timeSource TimeSource,
+) (PreparedQuestion, error) {
+	if ctx == nil {
+		return PreparedQuestion{}, errors.New("问股准备 context 不能为空")
+	}
+	if err := ValidateQuestion(question); err != nil {
+		return PreparedQuestion{}, err
+	}
+	if interpreter == nil {
+		return PreparedQuestion{}, errors.New("问股问题解释器未装配")
+	}
+	if timeSource == nil {
+		return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
+	}
+	if err := ctx.Err(); err != nil {
+		return PreparedQuestion{}, fmt.Errorf("问股准备已取消: %w", err)
+	}
+
+	interpreted, err := interpreter.Interpret(ctx, strings.TrimSpace(question.Text))
+	if err != nil {
+		return PreparedQuestion{Status: PreparationFailed, Message: "问题理解失败"}, fmt.Errorf("解释问股问题失败: %w", err)
+	}
+	switch interpreted.Status {
+	case InterpretationNeedsClarification:
+		return PreparedQuestion{
+			Status: PreparationNeedsClarification,
+			Message: "问题信息不足，请补充证券名称/代码或明确查询范围",
+		}, nil
+	case InterpretationUnsupported:
+		return PreparedQuestion{
+			Status: PreparationUnsupported,
+			Message: "当前暂不支持此类问股问题",
+		}, nil
+	case InterpretationReady:
+	default:
+		return PreparedQuestion{Status: PreparationFailed, Message: "问题解释器返回了未知状态"}, errors.New("问题解释器返回了未知状态")
+	}
+
+	domain, needsSecurity, err := domainForIntent(interpreted.Intent)
+	if err != nil {
+		return PreparedQuestion{Status: PreparationUnsupported, Message: err.Error()}, nil
+	}
+	if utf8.RuneCountInString(interpreted.TimeExpression) > maxTimeExpressionLength {
+		return PreparedQuestion{Status: PreparationFailed, Message: "时间表达超过允许长度"}, errors.New("解释器返回的时间表达超过 64 个字符")
+	}
+
+	plan := QuestionPlan{Domains: []DataDomain{domain}}
+	var securityResolution *SecurityResolution
+	if domain == DomainGeneral {
+		if strings.TrimSpace(interpreted.SecurityQuery) != "" || strings.TrimSpace(interpreted.TimeExpression) != "" || interpreted.DailyBarsLimit != 0 {
+			return PreparedQuestion{Status: PreparationFailed, Message: "一般知识问题不能携带证券、分析时间或日线参数"}, errors.New("一般知识解释结果包含证券数据参数")
+		}
+	} else {
+		if needsSecurity {
+			if strings.TrimSpace(interpreted.SecurityQuery) == "" {
+				return PreparedQuestion{Status: PreparationNeedsClarification, Message: "请明确要查询的证券名称或代码"}, nil
+			}
+			resolution := ResolveSecurity(ctx, securityReader, interpreted.SecurityQuery)
+			securityResolution = &resolution
+			if resolution.Status != SecurityResolved && resolution.Status != SecurityDegraded {
+				switch resolution.Status {
+				case SecurityAmbiguous, SecurityNeedsRefinement, SecurityNotFound:
+					return PreparedQuestion{
+						Status: PreparationNeedsClarification, SecurityResolution: securityResolution,
+						Message: resolution.Reason,
+					}, nil
+				default:
+					return PreparedQuestion{
+						Status: PreparationFailed, SecurityResolution: securityResolution,
+						Message: resolution.Reason,
+					}, nil
+				}
+			}
+			plan.Security = resolution.Security
+		} else if strings.TrimSpace(interpreted.SecurityQuery) != "" {
+			return PreparedQuestion{Status: PreparationFailed, Message: "当前问题类型不应携带证券查询内容"}, errors.New("解释器为非证券问题返回了证券查询内容")
+		}
+
+		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, interpreted.TimeExpression)
+		if timeErr != nil {
+			return PreparedQuestion{Status: PreparationNeedsClarification, Message: timeErr.Error()}, nil
+		}
+		plan.AnalysisTime = analysisTime
+		if domain == DomainDailyBars {
+			plan.DailyBarsLimit = interpreted.DailyBarsLimit
+			if plan.DailyBarsLimit == 0 {
+				plan.DailyBarsLimit = defaultDailyBarsLimit
+			}
+		} else if interpreted.DailyBarsLimit != 0 {
+			return PreparedQuestion{Status: PreparationFailed, Message: "非日线问题不能设置日线条数"}, errors.New("解释器为非日线问题返回了日线条数")
+		}
+	}
+
+	if domain == DomainGeneral {
+		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, "")
+		if timeErr != nil {
+			return PreparedQuestion{Status: PreparationFailed, Message: "读取服务端当前时点失败"}, timeErr
+		}
+		plan.AnalysisTime = analysisTime
+	}
+	if err := ValidateQuestionPlan(plan); err != nil {
+		return PreparedQuestion{Status: PreparationFailed, SecurityResolution: securityResolution, Message: err.Error()}, fmt.Errorf("问股检索计划校验失败: %w", err)
+	}
+	return PreparedQuestion{
+		Status: PreparationReady, Plan: &plan, SecurityResolution: securityResolution,
+	}, nil
+}
+
+func domainForIntent(intent QuestionIntent) (DataDomain, bool, error) {
+	switch intent {
+	case IntentQuote:
+		return DomainQuote, true, nil
+	case IntentDailyBars:
+		return DomainDailyBars, true, nil
+	case IntentFundamentals:
+		return DomainFundamentals, true, nil
+	case IntentValuations:
+		return DomainValuations, true, nil
+	case IntentGeneral:
+		return DomainGeneral, false, nil
+	default:
+		return "", false, fmt.Errorf("当前暂不支持的问题类型 %q", intent)
+	}
+}
