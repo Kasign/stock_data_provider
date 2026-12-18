@@ -88,8 +88,8 @@ func TestResolveAnalysisTimeRejectsFutureAndUnknownExpressions(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	service := newFixedTimeService(t, now)
 	for _, expression := range []string{"2026-12-19", "2026-12-18T12:00:00+08:00", "上周三", "近400天"} {
-		if _, err := ResolveAnalysisTime(context.Background(), service, expression); err == nil {
-			t.Fatalf("ResolveAnalysisTime(%q) unexpectedly succeeded", expression)
+		if _, err := ResolveAnalysisTime(context.Background(), service, expression); !errors.Is(err, errInvalidTimeExpression) {
+			t.Fatalf("ResolveAnalysisTime(%q) error = %v, want invalid-time classification", expression, err)
 		}
 	}
 	if _, err := ResolveAnalysisTime(context.Background(), newFixedTimeService(t, time.Time{}), ""); err == nil {
@@ -99,8 +99,8 @@ func TestResolveAnalysisTimeRejectsFutureAndUnknownExpressions(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := ResolveAnalysisTime(context.Background(), failingTimeSource{}, "")
-	if err == nil {
-		t.Fatal("time source failure unexpectedly accepted")
+	if !errors.Is(err, errTimeDependencyFailure) {
+		t.Fatalf("time source error = %v, want dependency-failure classification", err)
 	}
 }
 

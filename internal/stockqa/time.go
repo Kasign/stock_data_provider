@@ -14,6 +14,11 @@ import (
 
 const marketTimezone = "Asia/Shanghai"
 
+var (
+	errInvalidTimeExpression = errors.New("时间表达无效")
+	errTimeDependencyFailure = errors.New("服务端时间依赖不可用")
+)
+
 var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,2})天$`)
 
 // AnalysisTime 表示本轮问答固定的服务端时点和可选查询窗口，所有时间均为 UTC。
@@ -49,10 +54,10 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	}
 	now, err := source.NowUTC(ctx)
 	if err != nil {
-		return AnalysisTime{}, fmt.Errorf("读取服务端分析时点失败: %w", err)
+		return AnalysisTime{}, fmt.Errorf("%w: 读取服务端分析时点失败: %v", errTimeDependencyFailure, err)
 	}
 	if now.IsZero() {
-		return AnalysisTime{}, errors.New("Platform 时间服务返回零时间")
+		return AnalysisTime{}, fmt.Errorf("%w: Platform 时间服务返回零时间", errTimeDependencyFailure)
 	}
 	now = now.UTC()
 	expression = strings.TrimSpace(expression)
@@ -62,7 +67,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 
 	location, err := platformtime.LoadLocation(marketTimezone)
 	if err != nil {
-		return AnalysisTime{}, err
+		return AnalysisTime{}, fmt.Errorf("%w: 加载中国市场时区失败: %v", errTimeDependencyFailure, err)
 	}
 	localNow := now.In(location)
 	localDate := localNow.Format("2006-01-02")
@@ -74,7 +79,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		yesterday := localNow.AddDate(0, 0, -1).Format("2006-01-02")
 		asOf, err := platformtime.EndOfDayUTC(yesterday, marketTimezone)
 		if err != nil {
-			return AnalysisTime{}, err
+			return AnalysisTime{}, fmt.Errorf("%w: 解析昨天的日期边界失败: %v", errTimeDependencyFailure, err)
 		}
 		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
 	}
@@ -82,12 +87,12 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
 		days, _ := strconv.Atoi(match[1])
 		if days > 365 {
-			return AnalysisTime{}, errors.New("相对查询范围最多支持 365 个自然日")
+			return AnalysisTime{}, fmt.Errorf("%w: 相对查询范围最多支持 365 个自然日", errInvalidTimeExpression)
 		}
 		from := localNow.AddDate(0, 0, -(days - 1))
 		start, err := platformtime.StartOfDay(from, marketTimezone)
 		if err != nil {
-			return AnalysisTime{}, err
+			return AnalysisTime{}, fmt.Errorf("%w: 计算查询窗口起点失败: %v", errTimeDependencyFailure, err)
 		}
 		start = start.UTC()
 		return AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &start, Mode: AnalysisTimeLookback}, nil
@@ -95,13 +100,13 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 
 	if date, err := time.Parse("2006-01-02", expression); err == nil && date.Format("2006-01-02") == expression {
 		if expression > localDate {
-			return AnalysisTime{}, errors.New("分析日期不能晚于服务端当前日期")
+			return AnalysisTime{}, fmt.Errorf("%w: 分析日期不能晚于服务端当前日期", errInvalidTimeExpression)
 		}
 		asOf := now
 		if expression < localDate {
 			asOf, err = platformtime.EndOfDayUTC(expression, marketTimezone)
 			if err != nil {
-				return AnalysisTime{}, err
+				return AnalysisTime{}, fmt.Errorf("%w: 计算历史日期截止点失败: %v", errTimeDependencyFailure, err)
 			}
 		}
 		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
@@ -110,11 +115,11 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	if instant, err := time.Parse(time.RFC3339Nano, expression); err == nil {
 		instant = instant.UTC()
 		if instant.After(now) {
-			return AnalysisTime{}, errors.New("分析时点不能晚于服务端当前时点")
+			return AnalysisTime{}, fmt.Errorf("%w: 分析时点不能晚于服务端当前时点", errInvalidTimeExpression)
 		}
 		return AnalysisTime{SystemAsOf: now, AsOf: instant, Mode: AnalysisTimeInstant}, nil
 	}
-	return AnalysisTime{}, fmt.Errorf("无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天和近 N 天", expression)
+	return AnalysisTime{}, fmt.Errorf("%w: 无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天和近 N 天", errInvalidTimeExpression, expression)
 }
 
 // ValidateAnalysisTime 防止调用方覆盖服务端时点或提交未来、反向的查询窗口。

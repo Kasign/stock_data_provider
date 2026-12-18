@@ -154,6 +154,34 @@ func TestPrepareQuestionRejectsUntrustedOrInconsistentInterpretation(t *testing.
 	}
 }
 
+func TestPrepareQuestionSeparatesInvalidTimeFromTimeServiceFailure(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	base := QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote, SecurityQuery: "贵州茅台"}
+
+	invalid := base
+	invalid.TimeExpression = "下个月某天"
+	got, err := PrepareQuestion(context.Background(), Question{Text: "贵州茅台下个月某天的行情"},
+		fixedQuestionInterpreter{result: invalid}, fakeSecuritySearch{snapshot: validSecuritySnapshot()},
+		fixedTimeSource{now: now})
+	if err != nil || got.Status != PreparationNeedsClarification {
+		t.Fatalf("invalid time result = %+v, %v; want clarification", got, err)
+	}
+
+	got, err = PrepareQuestion(context.Background(), Question{Text: "贵州茅台现在多少钱？"},
+		fixedQuestionInterpreter{result: base}, fakeSecuritySearch{snapshot: validSecuritySnapshot()},
+		failingTimeSource{})
+	if err == nil || got.Status != PreparationFailed {
+		t.Fatalf("time service failure = %+v, %v; want failed", got, err)
+	}
+
+	missingSecurity := QuestionInterpretation{Status: InterpretationReady, Intent: IntentQuote}
+	got, err = PrepareQuestion(context.Background(), Question{Text: "现在行情怎么样？"},
+		fixedQuestionInterpreter{result: missingSecurity}, nil, nil)
+	if err != nil || got.Status != PreparationNeedsClarification {
+		t.Fatalf("missing security without time service = %+v, %v; want clarification first", got, err)
+	}
+}
+
 func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	_, err := PrepareQuestion(context.Background(), Question{Text: "测试"}, fixedQuestionInterpreter{err: errors.New("provider down")}, nil, fixedTimeSource{now: now})

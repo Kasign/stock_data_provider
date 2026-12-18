@@ -123,7 +123,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			return SecurityResolution{
 				Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
 				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-				Reason: "Data 将证券目录结果标记为无效，不能确认无匹配记录",
+				Reason: "Data 返回了不支持的证券目录质量状态",
 			}
 		}
 	}
@@ -188,12 +188,6 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 			Status: SecurityDegraded, Security: &ref,
 			QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt, QualityReasons: reasons,
 			Reason: "证券身份唯一，但目录质量需要降级说明",
-		}
-	case marketdataapp.QualityInvalid:
-		return SecurityResolution{
-			Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
-			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: "Data 将证券目录结果标记为无效，不能建立证券引用",
 		}
 	default:
 		return failedSecurityResolution("Data 返回了不支持的证券目录质量状态")

@@ -87,6 +87,9 @@ func PrepareQuestion(
 	if err != nil {
 		return PreparedQuestion{Status: PreparationFailed, Message: "问题理解失败"}, fmt.Errorf("解释问股问题失败: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return PreparedQuestion{Status: PreparationFailed, Message: "问股准备已取消"}, fmt.Errorf("问股准备已取消: %w", err)
+	}
 	switch interpreted.Status {
 	case InterpretationNeedsClarification:
 		return PreparedQuestion{
@@ -106,9 +109,6 @@ func PrepareQuestion(
 	domain, needsSecurity, err := domainForIntent(interpreted.Intent)
 	if err != nil {
 		return PreparedQuestion{Status: PreparationUnsupported, Message: "当前暂不支持此类问股问题"}, nil
-	}
-	if domain != DomainGeneral && timeSource == nil {
-		return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
 	}
 	if utf8.RuneCountInString(interpreted.TimeExpression) > maxTimeExpressionLength {
 		return PreparedQuestion{Status: PreparationFailed, Message: "时间表达超过允许长度"}, errors.New("解释器返回的时间表达超过 64 个字符")
@@ -146,9 +146,18 @@ func PrepareQuestion(
 			return PreparedQuestion{Status: PreparationFailed, Message: "当前问题类型不应携带证券查询内容"}, errors.New("解释器为非证券问题返回了证券查询内容")
 		}
 
+		if timeSource == nil {
+			return PreparedQuestion{}, errors.New("Platform 时间服务未装配")
+		}
 		analysisTime, timeErr := ResolveAnalysisTime(ctx, timeSource, interpreted.TimeExpression)
 		if timeErr != nil {
-			return PreparedQuestion{Status: PreparationNeedsClarification, Message: timeErr.Error()}, nil
+			if errors.Is(timeErr, errInvalidTimeExpression) {
+				return PreparedQuestion{
+					Status: PreparationNeedsClarification,
+					Message: "时间范围无法识别或超出支持范围，请使用具体日期、今天/昨天或近 N 天",
+				}, nil
+			}
+			return PreparedQuestion{Status: PreparationFailed, Message: "服务端时间解析失败"}, fmt.Errorf("解析问股时间失败: %w", timeErr)
 		}
 		plan.AnalysisTime = analysisTime
 		if domain == DomainDailyBars {
