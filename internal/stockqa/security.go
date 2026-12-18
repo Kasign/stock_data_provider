@@ -81,10 +81,32 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return failedSecurityResolution("Data 证券搜索返回的总数与候选数量不一致")
 	}
 	if snapshot.Total == 0 && len(snapshot.Items) == 0 {
-		return SecurityResolution{
-			Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
-			QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-			Reason: "证券目录搜索成功，但没有匹配记录",
+		if strings.TrimSpace(snapshot.Source) == "" {
+			return failedSecurityResolution("Data 证券搜索没有返回来源，不能确认空结果")
+		}
+		switch snapshot.QualityStatus {
+		case marketdataapp.QualityValid:
+			return SecurityResolution{
+				Status: SecurityNotFound, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+				Reason: "证券目录搜索成功，但没有匹配记录",
+			}
+		case marketdataapp.QualityDegraded, marketdataapp.QualityStale, marketdataapp.QualityUnknown, "":
+			reasons := append([]string(nil), snapshot.QualityReasons...)
+			if len(reasons) == 0 {
+				reasons = append(reasons, "证券目录质量不足，无法确认无匹配记录")
+			}
+			return SecurityResolution{
+				Status: SecurityDegraded, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+				QualityReasons: reasons,
+				Reason: "目录未返回候选，但质量不足以确认证券不存在",
+			}
+		default:
+			return SecurityResolution{
+				Status: SecurityFailed, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
+				QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+				Reason: "Data 将证券目录结果标记为无效，不能确认无匹配记录",
+			}
 		}
 	}
 	if snapshot.Total > 1 || len(snapshot.Items) > 1 {

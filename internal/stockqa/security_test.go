@@ -42,6 +42,15 @@ func TestResolveSecurityUniqueAndQuality(t *testing.T) {
 	}
 }
 
+func TestResolveSecurityDoesNotTreatUnknownEmptyAsNotFound(t *testing.T) {
+	got := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{
+		Source: "provider", QualityStatus: marketdataapp.QualityUnknown,
+	}}, "不存在")
+	if got.Status != SecurityDegraded || got.Security != nil {
+		t.Fatalf("unknown-quality empty result = %+v, want degraded without SecurityRef", got)
+	}
+}
+
 func TestResolveSecurityDistinguishesNoMatchAmbiguityAndFailure(t *testing.T) {
 	empty := ResolveSecurity(context.Background(), fakeSecuritySearch{snapshot: marketdataapp.SecuritySearchSnapshot{QualityStatus: marketdataapp.QualityValid}}, "不存在")
 	if empty.Status != SecurityNotFound || empty.Security != nil {
