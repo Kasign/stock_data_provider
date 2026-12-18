@@ -43,11 +43,17 @@ func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 		ParameterFingerprint: "sha256:series-schema-test",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.Summary().BatchSnapshotRef},
 	}, payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	envelope, err := result.BuildEnvelope(record.Manifest, "authorization-ref:series-schema", payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	envelopeJSON, err := json.Marshal(envelope)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	envelopeSchema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope-1.0.0.schema.json")
 	if err := validateJSONSchemaInstance(envelopeSchema, envelopeJSON); err != nil {
 		t.Fatalf("Envelope violates Schema: %v", err)

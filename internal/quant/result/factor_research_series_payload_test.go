@@ -91,7 +91,9 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 		t.Fatal(err)
 	}
 	decoded, err := DecodePayload("factor_research_series", "1.0.0", raw)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, ok := decoded.(FactorResearchSeriesPayload)
 	if !ok || got.Summary().DecisionCount != 3 {
 		t.Fatalf("decoded payload = %#v", decoded)
@@ -117,9 +119,13 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 		t.Fatalf("Save: %v", err)
 	}
 	envelope, err := BuildEnvelope(record.Manifest, "authorization-ref:series", payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	encoded, err := json.Marshal(envelope)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var roundTrip Envelope
 	if err := json.Unmarshal(encoded, &roundTrip); err != nil {
 		t.Fatal(err)
@@ -142,7 +148,9 @@ func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
 		{DecisionDate: value.Decisions[2].DecisionDate, RankIC: *value.Decisions[2].RankIC},
 	}
 	ic, err := researchfactor.AnalyzeICSeries(icInputs)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value.ICSeries = &FactorResearchSeriesICSummary{
 		SampleCount: ic.SampleCount, Mean: ic.Mean, SampleStdDev: ic.SampleStdDev,
 		PositiveRatio: ic.PositiveRatio, ICIR: cloneFloatPointer(ic.ICIR),
@@ -156,7 +164,9 @@ func TestFactorResearchSeriesKeepsInsufficientDecisionDates(t *testing.T) {
 		})
 	}
 	groups, err := researchfactor.AnalyzeGroupReturnSeries(groupInputs)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value.GroupReturnSeries = FactorResearchSeriesGroupReturnSummary{
 		Groups: []FactorResearchSeriesGroupSummary{
 			{Group: 1, DecisionCount: groups.Groups[0].DecisionCount, MeanReturn: cloneStringPointer(groups.Groups[0].MeanReturn)},
@@ -204,7 +214,7 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
+		AlgorithmVersion:     "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
 	if !errors.Is(err, ErrInvalidEnvelope) {
@@ -215,14 +225,18 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *testing.T) {
 	payload := validFactorResearchSeriesPayload(t)
 	raw, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		t.Fatal(err)
 	}
 	delete(fields, "batch_snapshot_ref")
 	missing, err := json.Marshal(fields)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := DecodeFactorResearchSeriesPayload(missing); !errors.Is(err, ErrInvalidFactorResearchSeriesPayload) {
 		t.Fatalf("missing batch_snapshot_ref error = %v", err)
 	}
