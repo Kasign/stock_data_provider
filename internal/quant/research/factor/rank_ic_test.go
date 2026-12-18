@@ -87,7 +87,7 @@ func TestAnalyzeRankICRejectsFutureFactorAndReturnLookahead(t *testing.T) {
 
 func TestAnalyzeRankICRejectsLabelsOutsideResearchWindow(t *testing.T) {
 	request := validRequest()
-	request.Observations[0].ForwardReturnAvailableAt = request.DecisionAsOf.Add(-time.Nanosecond)
+	request.Observations[0].ForwardReturnAvailableAt = request.DecisionAsOf
 	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
 		t.Fatalf("expected label before decision rejection, got %v", err)
 	}

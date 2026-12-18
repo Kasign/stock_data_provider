@@ -99,9 +99,9 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 		}
 		if observation.ForwardReturnAvailableAt.IsZero() ||
 			observation.ForwardReturnAvailableAt.Location() != time.UTC ||
-			observation.ForwardReturnAvailableAt.Before(request.DecisionAsOf) ||
+			!observation.ForwardReturnAvailableAt.After(request.DecisionAsOf) ||
 			observation.ForwardReturnAvailableAt.After(request.ResearchSystemAsOf) {
-			return RankICResult{}, invalid("forward return label availability must be between decision_as_of and research_system_as_of")
+			return RankICResult{}, invalid("forward return label availability must be after decision_as_of and not after research_system_as_of")
 		}
 		factorValues[index], err = parseDecimal(observation.FactorValue)
 		if err != nil {
