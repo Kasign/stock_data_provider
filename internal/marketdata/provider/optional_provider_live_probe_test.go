@@ -1328,6 +1328,12 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 	if configured := strings.TrimSpace(os.Getenv("LIVE_HITHINK_LIMIT_POOL_TRADE_DATE")); configured != "" {
 		tradeDate = configured
 	}
+	cutoffDate, cutoffErr := time.ParseInLocation("2006-01-02", tradeDate, providerMarketLocation())
+	if cutoffErr != nil || cutoffDate.Format("2006-01-02") != tradeDate {
+		t.Fatalf("Hithink full limit-pool probe trade date %q is invalid", tradeDate)
+	}
+	// 历史研究固定使用交易日 23:59:59（北京时间）作为截止点。
+	researchCutoff := time.Date(cutoffDate.Year(), cutoffDate.Month(), cutoffDate.Day(), 23, 59, 59, 0, providerMarketLocation())
 	run("limit_pools_full", func() (int, model.QualityStatus, []string, error) {
 		up, err := client.FetchFullLimitPool(ctx, "up", tradeDate)
 		if err != nil {
@@ -1342,6 +1348,7 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 				pool.Source != "hithink" || pool.FetchedAt.IsZero() ||
 				pool.ProviderTimestamp == nil || pool.ProviderTimestamp.IsZero() ||
 				pool.ProviderTimestamp.After(pool.FetchedAt) ||
+				pool.ProviderTimestamp.After(researchCutoff) ||
 				pool.ProviderTimestamp.In(providerMarketLocation()).Format("2006-01-02") != tradeDate ||
 				pool.ProviderReportDate != tradeDate {
 				return fmt.Errorf("%s pool identity or source business time mismatch", poolType)
@@ -1436,6 +1443,7 @@ func TestLiveHithinkCapabilities(t *testing.T) {
 		}
 		detailsByCapability["limit_pools_full"] = map[string]any{
 			"trade_date": tradeDate,
+			"research_cutoff": researchCutoff.Format(time.RFC3339),
 			"up": map[string]any{
 				"total": up.Total, "returned": up.ProviderReturned, "provider_timestamp": up.ProviderTimestamp,
 				"provider_report_date": up.ProviderReportDate, "fetched_at": up.FetchedAt,
