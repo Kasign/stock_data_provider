@@ -144,6 +144,17 @@ func validateSecurityTradingStatusSnapshot(symbol, tradeDate, providerName strin
 }
 
 func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName string, snapshot *model.SecurityTradingStatusSnapshot, now time.Time) error {
+	return validateSecurityTradingStatusSnapshotWithAuditAt(symbol, tradeDate, providerName, snapshot, now, true)
+}
+
+// validateSecurityTradingStatusSnapshotForPITAt 不用本地采集时间判断历史交易状态是否有效。
+func validateSecurityTradingStatusSnapshotForPITAt(symbol, tradeDate, providerName string, snapshot *model.SecurityTradingStatusSnapshot, now time.Time) error {
+	return validateSecurityTradingStatusSnapshotWithAuditAt(symbol, tradeDate, providerName, snapshot, now, false)
+}
+
+func validateSecurityTradingStatusSnapshotWithAuditAt(
+	symbol, tradeDate, providerName string, snapshot *model.SecurityTradingStatusSnapshot, now time.Time, validateAudit bool,
+) error {
 	if snapshot == nil {
 		return errors.New("security-trading-status provider returned an empty snapshot")
 	}
@@ -153,8 +164,8 @@ func validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, providerName str
 	}
 	if strings.TrimSpace(snapshot.Source) == "" || snapshot.Source != providerName ||
 		!hasIdentifiableSourceVersion(snapshot.SourceVersion) ||
-		!serviceTimestampIsSane(snapshot.FetchedAt, now.UTC()) {
-		return errors.New("security-trading-status source, version or fetched_at is missing/invalid")
+		(validateAudit && !serviceTimestampIsSane(snapshot.FetchedAt, now.UTC())) {
+		return errors.New("security-trading-status source, version or required fetched_at is missing/invalid")
 	}
 	if (strings.TrimSpace(snapshot.RiskWarningSource) == "") != (strings.TrimSpace(snapshot.RiskWarningSourceVersion) == "") ||
 		(snapshot.RiskWarningSourceVersion != "" && !hasIdentifiableSourceVersion(snapshot.RiskWarningSourceVersion)) {

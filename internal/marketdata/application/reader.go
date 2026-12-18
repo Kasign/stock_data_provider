@@ -437,6 +437,7 @@ func mapDailyBar(source model.DailyBar) app.DailyBar {
 		ProviderTime:                          clonePointer(source.ProviderTime),
 		FetchedAt:                             source.FetchedAt,
 		NormalizedAt:                          source.NormalizedAt,
+		RecordedAt:                            clonePointer(source.RecordedAt),
 		SystemObservedAt:                      clonePointer(source.SystemObservedAt),
 		RawVolume:                             clonePointer(source.RawVolume),
 		RawVolumeUnit:                         source.RawVolumeUnit,

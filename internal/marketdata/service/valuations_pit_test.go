@@ -44,13 +44,29 @@ func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t 
 		t.Fatal("snapshot with all evidence at or before as_of should be eligible")
 	}
 
+	// 本地采集时间缺失或异常只能影响审计质量，不能覆盖已证明的来源业务时间。
+	auditless := *snapshot
+	auditless.FetchedAt = time.Time{}
+	auditless.SystemObservedAt = nil
+	auditless.Items = append([]model.ValuationItem(nil), snapshot.Items...)
+	auditless.Items[0].FetchedAt = time.Time{}
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &auditless, asOf, time.Now().UTC()) {
+		t.Fatal("missing local collection timestamps must not block source-timed historical valuation")
+	}
+	futureAudit := time.Now().UTC().Add(24 * time.Hour)
+	auditFuture := *snapshot
+	auditFuture.FetchedAt = futureAudit
+	auditFuture.SystemObservedAt = &futureAudit
+	auditFuture.Items = append([]model.ValuationItem(nil), snapshot.Items...)
+	auditFuture.Items[0].FetchedAt = futureAudit
+	if !valuationSnapshotEligibleAsOf([]string{"600519.SH"}, &auditFuture, asOf, time.Now().UTC()) {
+		t.Fatal("future local audit timestamps must not be used as historical business-time gates")
+	}
+
 	tests := []struct {
 		name   string
 		mutate func(*model.ValuationSnapshot)
 	}{
-		{name: "item fetch time missing", mutate: func(value *model.ValuationSnapshot) {
-			value.Items[0].FetchedAt = time.Time{}
-		}},
 
 		{name: "provider timestamp after cutoff", mutate: func(value *model.ValuationSnapshot) {
 			after := asOf.Add(time.Nanosecond)
@@ -238,6 +254,31 @@ func TestValuationsAsOfReadsHistoricalRevisionFromMariaDBWithoutProviderFallback
 	}
 	if source.calls != 3 {
 		t.Fatalf("PIT reads must not call live Provider; total provider calls=%d", source.calls)
+	}
+
+	// 已公开的估值事实即使缺少快照和单项采集时间，也应可按来源时间读取。
+	auditless := validValuationsForFallbackTest("eastmoney")
+	auditless.RequestedSymbols = []string{"000001.SZ"}
+	auditless.Items[0].Symbol = "000001.SZ"
+	auditless.Items[0].Code = "000001"
+	auditless.ProviderTimestamp = &firstProviderTime
+	auditless.ProviderReportDate = "2026-12-10"
+	if err := store.SaveValuations(ctx, auditless); err != nil {
+		t.Fatalf("save auditless valuation fixture: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE market_data_valuation_versions
+SET metadata=JSON_REMOVE(metadata, '$.fetched_at', '$.system_observed_at', '$.items[0].fetched_at')
+WHERE source=? AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.requested_symbols[0]'))=?`,
+		auditless.Source, "000001.SZ"); err != nil {
+		t.Fatalf("remove local audit timestamps from valuation fixture: %v", err)
+	}
+	auditlessResult, err := svc.ValuationsAsOf(ctx, []string{"000001.SZ"}, firstAsOf)
+	if err != nil {
+		t.Fatalf("PIT rejected source-timed valuation because local audit timestamps are absent: %v", err)
+	}
+	if !auditlessResult.FetchedAt.IsZero() || auditlessResult.SystemObservedAt != nil ||
+		!auditlessResult.Items[0].FetchedAt.IsZero() || auditlessResult.RecordedAt == nil {
+		t.Fatalf("valuation PIT must preserve available database audit metadata without requiring local fetch timestamps: %+v", auditlessResult)
 	}
 }
 

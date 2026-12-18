@@ -4223,7 +4223,7 @@ func pitDailyBarsAbsenceMessage(
 		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but no eligible source business revision is available: %s",
 			revisions, basis, coherenceErr)
 	case candidates == 0:
-		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT metadata checks (symbol/source/source_version/normalization/source data-ready time/audit metadata)",
+		return fmt.Sprintf("%d daily-bar revision(s) stored for adjustment_basis=%s but none passed PIT business checks (symbol/source/source_version/normalization/source data-ready time)",
 			revisions, basis)
 	default:
 		if coherenceErr != "" {
@@ -5285,9 +5285,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
 	candidates := make([]model.DailyBar, 0, len(revisions))
 	for _, bar := range revisions {
-		// 仅当同内容修订中存在已知来源时间，或该修订自身有来源时间时，才可进入 PIT 候选。
-		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() ||
-			bar.FetchedAt.IsZero() || bar.NormalizedAt.IsZero() || bar.SystemObservedAt == nil {
+		// 来源业务可用时间是历史准入依据；本地采集、归一化、观察时间只作审计，不得阻断真实历史事实。
+		if bar.ProviderTime == nil || bar.ProviderTime.IsZero() {
 			continue
 		}
 		candidates = append(candidates, bar)

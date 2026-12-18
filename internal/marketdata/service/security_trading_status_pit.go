@@ -67,7 +67,7 @@ func selectSecurityTradingStatusAsOf(
 		if candidate.Source == "" {
 			continue
 		}
-		if err := validateSecurityTradingStatusSnapshotAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
+		if err := validateSecurityTradingStatusSnapshotForPITAt(symbol, tradeDate, candidate.Source, candidate, now); err != nil {
 			continue
 		}
 		if candidate.AvailableAt == nil || candidate.AvailableAt.IsZero() {

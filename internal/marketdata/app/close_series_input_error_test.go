@@ -58,8 +58,8 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 		{name: "degraded aggregate quality", mutate: func(s *DailyBarsV2Snapshot) {
 			s.QualityStatus = QualityDegraded
 		}, want: CloseSeriesInputQualityInvalid},
-		{name: "missing PIT observation", mutate: func(s *DailyBarsV2Snapshot) {
-			s.Bars[0].SystemObservedAt = nil
+		{name: "missing source business available time", mutate: func(s *DailyBarsV2Snapshot) {
+			s.Bars[0].ProviderTime = nil
 		}, want: CloseSeriesInputPITUnavailable},
 		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot) {
 			s.Bars[0].ExactValues = nil
@@ -81,6 +81,18 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 				t.Fatalf("reason = %q, want %q (error: %v)", inputErr.Reason, testCase.want, err)
 			}
 		})
+	}
+}
+
+func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimes(t *testing.T) {
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	snapshot := closeSeriesInputTestSnapshot(cutoff, cutoff.Add(-time.Minute))
+	snapshot.Bars[0].FetchedAt = time.Time{}
+	snapshot.Bars[0].NormalizedAt = time.Time{}
+	snapshot.Bars[0].RecordedAt = nil
+	snapshot.Bars[0].SystemObservedAt = nil
+	if _, err := BuildDailyBarsCloseSeriesInput(closeSeriesInputTestQuery(cutoff), snapshot); err != nil {
+		t.Fatalf("missing local audit timestamps must not reject source-proven historical data: %v", err)
 	}
 }
 

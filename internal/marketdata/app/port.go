@@ -129,6 +129,7 @@ type DailyBar struct {
 	ProviderTime                          *time.Time
 	FetchedAt                             time.Time
 	NormalizedAt                          time.Time
+	RecordedAt                            *time.Time
 	SystemObservedAt                      *time.Time
 	RawVolume                             *float64
 	RawVolumeUnit                         string

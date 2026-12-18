@@ -391,6 +391,27 @@ func TestFundamentalsAsOfReadsHistoricalRevisionFromMariaDB(t *testing.T) {
 	if profitabilityAvailable || !growthAvailable {
 		t.Fatalf("unknown-time profitability must not fall back to the older revision while dated growth remains usable: %+v", partial.Sections)
 	}
+
+	// 移除快照本地采集时间后，仍应按财务分区的来源业务时间完成历史读取。
+	auditless := makeSnapshot(0.13, firstAvailableAt)
+	auditless.Symbol = "000004.SZ"
+	if err := store.SaveFundamentals(ctx, auditless); err != nil {
+		t.Fatalf("save auditless fundamentals fixture: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE market_data_fundamental_versions
+SET metadata=JSON_REMOVE(metadata, '$.fetched_at', '$.system_observed_at')
+WHERE symbol=? AND report_year=? AND report_quarter=? AND source=?`,
+		auditless.Symbol, year, quarter, source); err != nil {
+		t.Fatalf("remove local audit timestamps from fundamentals fixture: %v", err)
+	}
+	auditlessResult, err := service.FundamentalsAsOf(ctx, auditless.Symbol, year, quarter, firstAvailableAt.Add(30*time.Minute))
+	if err != nil {
+		t.Fatalf("PIT rejected published fundamentals because local audit timestamps are absent: %v", err)
+	}
+	if !auditlessResult.FetchedAt.IsZero() || auditlessResult.SystemObservedAt != nil ||
+		auditlessResult.RecordedAt == nil || auditlessResult.Sections[0].Metrics[0].Value != 0.13 {
+		t.Fatalf("PIT should preserve available audit fields without requiring them for business eligibility: %+v", auditlessResult)
+	}
 }
 
 func TestFundamentalsBusinessFingerprintIgnoresProviderProvenance(t *testing.T) {

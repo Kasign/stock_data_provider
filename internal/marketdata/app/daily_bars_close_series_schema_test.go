@@ -19,7 +19,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 		t.Fatalf("BuildDailyBarsCloseSeriesSnapshot() error = %v", err)
 	}
 
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.2.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 }
 
 func TestDailyBarsCloseSeriesPayloadSchemaRejectsNonValidQuality(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.2.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {
@@ -108,8 +108,8 @@ func validateDailyBarsCloseSeriesSchemaInstance(schema *jsonschema.Schema, encod
 	return nil
 }
 
-func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTime(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.2.0.schema.json")
+func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTimeAndAllowsMissingAudit(t *testing.T) {
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.4.0.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {
@@ -128,12 +128,14 @@ func TestDailyBarsCloseSeriesPayloadSchemaRequiresProviderTime(t *testing.T) {
 
 	payload = snapshot.Payload
 	payload.Bars = append([]DailyBarsCloseSeriesBar(nil), snapshot.Payload.Bars...)
+	payload.Bars[0].FetchedAt = nil
+	payload.Bars[0].NormalizedAt = nil
 	payload.Bars[0].SystemObservedAt = nil
 	encoded, err = json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, encoded); err == nil {
-		t.Fatal("Payload Schema accepted a missing system_observed_at audit timestamp")
+	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, encoded); err != nil {
+		t.Fatalf("Payload Schema must allow missing local audit timestamps: %v", err)
 	}
 }

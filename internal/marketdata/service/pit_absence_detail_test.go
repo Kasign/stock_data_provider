@@ -31,7 +31,7 @@ func TestPITDailyBarsAbsenceMessageNamesConflictingBasis(t *testing.T) {
 func TestPITDailyBarsAbsenceMessageDistinguishesFilteredRevisions(t *testing.T) {
 	message := pitDailyBarsAbsenceMessage("2026-01-01", "2026-12-05", model.AdjustmentNone, 42, 0, "", nil)
 	if !strings.Contains(message, "42 daily-bar revision(s) stored") ||
-		!strings.Contains(message, "none passed PIT metadata checks") {
+		!strings.Contains(message, "none passed PIT business checks") {
 		t.Fatalf("message = %q, want filtered-revision wording", message)
 	}
 }

@@ -90,12 +90,15 @@ func TestQuantDataSnapshotAdapterMapsOnlyVerifiedAuthorizedSnapshot(t *testing.T
 		t.Fatalf("Data authorized reader request mismatch: %+v", stub)
 	}
 	if got.CallerRef != "principal:service:quant" || got.PurposeCode != quantstage.SMA20PurposeCode ||
-		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.2.0" ||
+		got.ManifestSchemaVersion != "2.0.0" || got.PayloadSchemaVersion != "1.4.0" ||
 		got.PayloadKind != "daily_bars_close_series" || got.AdjustmentBasis != "none" ||
 		got.Interval != "1d" || got.QualityStatus != "valid" ||
 		len(got.Sources) != 1 || got.Sources[0].SourceRef != "eastmoney" ||
 		got.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" || len(got.Bars) != 20 ||
-		got.Bars[0].Close == "" || got.Coverage.MinimumRequiredBars != 20 || got.Coverage.RequestedLimit != 20 || !got.Coverage.CoverageSufficient {
+		got.Bars[0].Close == "" || got.Bars[0].ProviderTime == "" ||
+		got.Bars[0].FetchedAt == nil || got.Bars[0].NormalizedAt == nil ||
+		got.Bars[0].RecordedAt == nil || got.Bars[0].SystemObservedAt == nil ||
+		got.Coverage.MinimumRequiredBars != 20 || got.Coverage.RequestedLimit != 20 || !got.Coverage.CoverageSufficient {
 		t.Fatalf("Data Snapshot evidence was not mapped to Quant DTO: %+v", got)
 	}
 }
@@ -113,6 +116,10 @@ func TestQuantDataSnapshotAdapterRejectsSnapshotIdentityMismatch(t *testing.T) {
 	); err == nil {
 		t.Fatal("Snapshot reference mismatch must be rejected")
 	}
+}
+
+func closeSeriesTimePointer(value time.Time) *time.Time {
+	return &value
 }
 
 func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsCloseSeriesSnapshot {
@@ -134,6 +141,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 			AdjustmentBasis: marketdataapp.AdjustmentNone,
 			Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
+			RecordedAt:       closeSeriesTimePointer(observed.Add(time.Minute)),
 			ProviderTime:     &providerTime,
 			SystemObservedAt: &observed, NormalizationVersion: "4",
 			QualityStatus: marketdataapp.QualityValid,
