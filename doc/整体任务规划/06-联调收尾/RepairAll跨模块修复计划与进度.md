@@ -7,26 +7,31 @@
 
 ## 2026-12-18 当前核验结论
 
-- **代码基线**：本轮开始时远程 `repair_all` HEAD 为 `46250cfe718f243b35e2b335224f77eb5d683482`（2026-12-17 13:06:35 UTC）。本节记录的是本轮修复前基线；本轮代码提交后以新 HEAD 为准。
-- **基线 CI**：该 HEAD 的 Go Test Suite、Integration CI、Required Checks 和 Live Provider Probe workflow 均 completed/success；14 个 Check Runs 全部成功。Live Provider Probe workflow 成功不等于真实源端步骤执行，若步骤 skipped 不计真实 Provider 验收。本轮新改动尚未运行完整 CI。
-- **本轮收尾任务**：
-  1. 更新整体进度与 News 卡点文档，统一 HEAD、代码基线及 CI 口径。
-  2. News 版本绑定资格必须固定被审核的官方证明材料内容；仅有本地 VersionNo、Source/Item ID 或可变引用不构成证明。未证明时继续保持 unavailable。
-  3. Hithink 完整涨跌停池补充跨页页数变化、跨页重复证券和末页缺行异常测试；既有跨页来源时间戳一致性测试保留。
-  4. FundamentalsAsOf 在任何接收者方法调用前检查 nil 接收者，并增加 nil 回归测试。
-  5. 本轮代码与文档修改完成后，统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks；真实部署与 Provider 数据验收独立记录。
+- **当前代码基线**：分支 `repair_all`，当前 HEAD 为 `9435d8800104323813fd07de70ce0cdf36fb400a`。本轮开始时 HEAD 为 `caa3bab7bbac0226f2c3672641f2da306078d246`；本节之后如有新提交，以远程分支最新 HEAD 为准。
+- **CI 口径**：`caa3bab7bbac0226f2c3672641f2da306078d246` 之前记录的 CI 成功仅是历史基线，不覆盖本轮新增修改。本轮尚未执行 Go Test、Race、Vet、Integration CI、Required Checks，也未检查本轮提交对应的 CI。
+- **本轮 PIT 审计与修复**：
+  1. DailyBars PIT 仅按来源业务时间 `ProviderTime` 判断历史准入，不再要求 `FetchedAt`、`NormalizedAt`、`SystemObservedAt` 非空；新增 MariaDB 集成回归，覆盖晚采集和本地审计字段缺失。
+  2. Fundamentals 将采集入口严格校验与 PIT 历史读取校验分离；PIT 不再要求快照 `FetchedAt`，也不使用分区采集/观察时间作为准入条件。新增 MariaDB 集成回归。
+  3. Adjustment Factors 的 PIT 重建仅以来源 `AvailableAt` 决定历史可用性；本地审计字段缺失时保留 nil，不再拒绝因子或解引用空指针。当前模式仍保留原有本地观察要求。
+  4. Valuations 将采集入口严格校验与 PIT 校验分离；快照级和单项 `FetchedAt` 不再作为历史准入条件，来源 `ProviderTimestamp` / `ProviderReportDate` 仍严格校验。
+  5. Security Trading Status 将采集入口严格校验与 PIT 校验分离；PIT 按来源 `AvailableAt` 判断，缺少本地 `FetchedAt` 不会隐藏来源时间未知的修订。
+- **Tushare 三大报表状态**：三大报表 Provider 已存在于 `internal/marketdata/provider/tushare_capabilities.go`，实现 `FundamentalStatementsProvider` 并采集三张报表的多种 `report_type` 版本。上一轮仅检查 `tushare.go` 后判断 Provider 缺失的结论已更正。仍需用真实 Tushare 响应核验字段映射、单位、报告期及 `report_type=4/9` 的实际返回语义；未完成真实源端验收。
+- **Researchflow 时间传递**：`report.research` 与 `quant.research` 从 `quant.risk.trade_date` 计算北京时间当日 `23:59:59` 作为 `SystemAsOf`；Worker 将同一值传入每个 Stage。尚未完成 2026-12-11 真实历史 Run 验收。
 - **PIT 研究规则**：目标研究日为 2026-12-11 收盘后，`system_as_of` 固定北京时间 `2026-12-11 23:59:59`。12 月 12 日及以后产生或公开的信息不得进入该研究；12 月 16 日采集的历史数据只有在来源业务时间能够证明不晚于 cutoff 时才可使用。FetchedAt、NormalizedAt、SystemObservedAt、RecordedAt 只保留审计，不得替代来源业务时间。
-- **News 当前边界**：CNINFO 公告披露日不能证明当前正文/附件版本首次公开时间；CNINFO 生产资格默认不通过版本绑定门禁。合成正向 L3 fixture 只验证下游链路，不代表 CNINFO 真实来源通过。
+- **News 当前边界**：CNINFO 公告披露日不能证明当前正文/附件版本首次公开时间；CNINFO 生产资格继续默认不通过版本绑定门禁。合成正向 L3 fixture 只验证下游链路，不代表 CNINFO 真实来源通过。
+- **剩余审查范围**：仍需复核 LimitPool/OrderBook 等 Risk 事实在历史 Run 中是否严格按来源业务时间拒绝 cutoff 之后的数据；继续检查 News/Research/Quant 最终报告中的不可用状态是否完整、是否存在实时数据补位。当前已检查 Researchflow 的 EOD cutoff 计算与 Worker 传播。
 - **部署状态**：尚未证明最新修复代码已部署到 NAS；尚未完成 2026-12-11 真实历史 Run 的正向 News Evidence、Research、Finalizer、Report、LLM 和 WebUI 回读闭环。
-- **执行原则**：不提前部署；本轮改动完成后统一跑 CI。CI 通过后再部署 NAS，按固定 cutoff 验收真实历史 Run。自动化通过不等于真实部署或真实数据源验收通过。
+- **执行原则**：不提前部署；先完成 PIT 代码审查和回归，再统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks。CI 通过后再部署 NAS，按固定 cutoff 验收真实历史 Run。自动化通过不等于真实部署或真实数据源验收通过。
 
 ### 下一步执行顺序
 
-1. 完成当前收尾代码和文档修改，检查 `gofmt`、diff 与测试覆盖。
-2. 统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks；失败时修复后重跑相关检查及完整 Required Checks。
-3. CI 全部通过后部署 NAS，核对服务启动、Migration、Data/News/Researchflow 装配和授权读取。
-4. 按 `2026-12-11 23:59:59 +08:00` 创建真实历史 Run，逐项核对 Provider、来源业务时间、证据版本和不可用原因。
-5. 核验正向 News Evidence → Research → Finalizer → Report、真实 LLM 请求、报告持久化和 WebUI 回读。
+1. 完成 Risk 事实（Trading Status、OrderBook、LimitPool）历史 cutoff 审查，确认缺失证据明确 unavailable/reject，不能用当前数据冒充历史。
+2. 复核 News/Research/Quant 到 Final Report 的来源业务时间、精确版本和不可用状态传递；检查不存在实时 Provider 回退。
+3. 复核 Tushare 三大报表字段映射、单位、报告期和 12 类 report_type 版本语义；真实 token/响应验证未完成前，不宣称源端采集验收通过。
+4. 完成代码审查后检查 gofmt、diff 与测试覆盖，统一执行 Go Test、Race、Vet、Integration CI 和 Required Checks；失败时修复后重跑相关检查及完整 Required Checks。
+5. CI 全部通过后部署 NAS，核对服务启动、Migration、Data/News/Researchflow 装配和授权读取。
+6. 按 `2026-12-11 23:59:59 +08:00` 创建真实历史 Run，逐项核对 Provider、来源业务时间、证据版本和不可用原因。
+7. 核验正向 News Evidence → Research → Finalizer → Report、真实 LLM 请求、报告持久化和 WebUI 回读。
 
 ## 2026-12-15 当前核验结论
 
