@@ -409,7 +409,7 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
   appendRefList(document, sources.body, "新闻结论", view.conclusion.newsConclusionRefs);
   appendRefList(document, sources.body, "Evidence", view.sources.evidenceRefs);
   appendRefList(document, sources.body, "Claim", view.sources.claimRefs);
-  appendRefList(document, sources.body, "Quant 结果", view.sources.quantResultRefs);
+  appendRefList(document, sources.body, "量化结果", view.sources.quantResultRefs);
   appendRefList(document, sources.body, "Quant Snapshot", view.sources.quantSnapshotRefs);
   appendField(document, sources.body, "分析时点（UTC）", view.systemAsOf);
   appendField(document, sources.body, "报告引用", view.resultRef);
