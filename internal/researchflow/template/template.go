@@ -461,7 +461,6 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	// 按模板逐个判断 Stage 是否适用。每个 Stage 都拿到独立参数副本，避免某个检查器
 	// 修改参数后影响后续 Stage 的判断。
 	for _, stage := range t.Stages {
-		// ResolvedTemplate is a persisted execution snapshot.	for _, stage := range t.Stages {
 		// ResolvedTemplate is a persisted execution snapshot. It must not retain
 		// caller-owned slice backing arrays from the mutable registry object.
 		stage = cloneStageDefinition(stage)
