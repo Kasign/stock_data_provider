@@ -120,10 +120,10 @@ type Dependencies struct {
 	// Model is optional. When nil the report is produced with
 	// explanation_status=unconfigured. A configured model that fails is
 	// recorded as failed without blocking the report.
-	Model           ModelProvider
-	IDs             IDGenerator
+	Model ModelProvider
+	IDs   IDGenerator
 	// NowUTC 返回数据库 UTC 时间，用于记录 Context 实际组装时间；不能用 SystemAsOf 代替。
-	NowUTC func(context.Context) (time.Time, error)
+	NowUTC          func(context.Context) (time.Time, error)
 	ModelProviderID string
 	ModelID         string
 	MaxOutputTokens int

@@ -85,17 +85,17 @@ type ReportResearchService interface {
 // ReportProjectionConfig carries the trusted composition constants. Model is
 // optional: a nil provider produces explanation_status=unconfigured.
 type ReportProjectionConfig struct {
-	CallerRef             string
-	Purpose               string
-	PITMode               string
-	Model                 llm.Provider
-	ModelProviderID       string
-	ModelID               string
-	MaxOutputTokens       int
-	ModelTimeout          time.Duration
-	IDs                   IDGenerator
+	CallerRef       string
+	Purpose         string
+	PITMode         string
+	Model           llm.Provider
+	ModelProviderID string
+	ModelID         string
+	MaxOutputTokens int
+	ModelTimeout    time.Duration
+	IDs             IDGenerator
 	// NowUTC 必须来自 Researchflow 的数据库时钟，不能用历史 SystemAsOf 伪造组装时间。
-	NowUTC func(context.Context) (time.Time, error)
+	NowUTC                func(context.Context) (time.Time, error)
 	QuantStageResultTypes map[string]string
 }
 
