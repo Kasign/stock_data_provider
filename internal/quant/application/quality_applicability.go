@@ -45,6 +45,8 @@ type InputQualityFacts struct {
 	PITEvidenceAvailable    bool     `json:"pit_evidence_available"`
 	SnapshotQuality         string   `json:"snapshot_quality"`
 	CalendarQuality         string   `json:"calendar_quality"`
+	CoverageBasis           string   `json:"coverage_basis,omitempty"`
+	CoverageWarnings        []string `json:"coverage_warnings,omitempty"`
 	CoverageSufficient      bool     `json:"coverage_sufficient"`
 	ObservedBars            int      `json:"observed_bars"`
 	MinimumRequiredBars     int      `json:"minimum_required_bars"`

@@ -42,6 +42,35 @@ func TestCloseSeriesInputNotApplicableMapsDataReasons(t *testing.T) {
 	}
 }
 
+
+func TestCloseSeriesInputNotApplicablePreservesStructuredInputDetails(t *testing.T) {
+	dataErr := &marketdatacontract.CloseSeriesInputError{
+		Reason: marketdatacontract.CloseSeriesInputCalendarInvalid,
+		Diagnostics: &marketdatacontract.CloseSeriesInputDetails{
+			Symbol: "600396.SH", StartDate: "2026-10-18", EndDate: "2026-12-16",
+			SystemAsOf: "2026-12-16T15:59:59Z", PITEvidenceAvailable: true,
+			SnapshotQuality: "degraded", CalendarQuality: "degraded",
+			CoverageBasis: "weekday_estimate", CoverageSufficient: true,
+			ObservedBars: 6, MinimumRequiredBars: 5, ExpectedTradingDays: 20,
+			RequestedLimit: 6, ExpectedSampleBars: 6,
+			SnapshotWarnings: []string{"calendar_snapshot_unavailable"},
+		},
+	}
+	mapped := closeSeriesInputNotApplicable(dataErr)
+	var applicability *application.InputNotApplicableError
+	if !errors.As(mapped, &applicability) || applicability.Details == nil {
+		t.Fatalf("mapped error lost structured input details: %v", mapped)
+	}
+	got := applicability.Details
+	if got.Symbol != "600396.SH" || got.StartDate != "2026-10-18" ||
+		got.SystemAsOf != "2026-12-16T15:59:59Z" || got.CalendarQuality != "degraded" ||
+		got.CoverageBasis != "weekday_estimate" || got.ObservedBars != 6 ||
+		got.ExpectedTradingDays != 20 || got.TradingCalendarRef != "" ||
+		len(got.CoverageWarnings) != 0 {
+		t.Fatalf("structured input details were not preserved: %+v", got)
+	}
+}
+
 func TestCloseSeriesInputNotApplicableLeavesOtherErrorsUntouched(t *testing.T) {
 	original := errors.New("database is unreachable")
 	if mapped := closeSeriesInputNotApplicable(original); mapped != original {

@@ -36,7 +36,23 @@ func closeSeriesInputNotApplicable(err error) error {
 	default:
 		return err
 	}
-	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reasonCode}, err)
+	var details *application.InputQualityFacts
+	if input.Diagnostics != nil {
+		// 只投影 Data 已计算出的事实，不在 Quant 侧重新推算覆盖率或日历质量。
+		data := input.Diagnostics
+		details = &application.InputQualityFacts{
+			PITEvidenceAvailable: data.PITEvidenceAvailable,
+			SnapshotQuality: data.SnapshotQuality, CalendarQuality: data.CalendarQuality,
+			CoverageBasis: data.CoverageBasis, CoverageWarnings: append([]string(nil), data.CoverageWarnings...),
+			CoverageSufficient: data.CoverageSufficient, ObservedBars: data.ObservedBars,
+			MinimumRequiredBars: data.MinimumRequiredBars, ExpectedTradingDays: data.ExpectedTradingDays,
+			RequestedLimit: data.RequestedLimit, ExpectedSampleBars: data.ExpectedSampleBars,
+			Symbol: data.Symbol, StartDate: data.StartDate, EndDate: data.EndDate,
+			SystemAsOf: data.SystemAsOf, TradingCalendarRef: data.TradingCalendarRef,
+			BarQualities: append([]string(nil), data.BarQualities...),
+		}
+	}
+	return fmt.Errorf("%w: %w", &application.InputNotApplicableError{ReasonCode: reasonCode, Details: details}, err)
 }
 
 // tradingFactsInputNotApplicable 把 Data 已确认的交易事实输入缺口映射为
