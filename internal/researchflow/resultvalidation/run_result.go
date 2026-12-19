@@ -302,7 +302,10 @@ func authoritativeRunResultRiskDecision(composed ComposedResearchResult) (RiskDe
 	}
 	validated, err := registry.Validate(source.Result, ValidationPolicy{
 		ExpectedSystemAsOf: composed.SystemAsOf,
-		AllowDegraded:      true,
+		// 与 Projector 的首次校验保持一致：仅允许明确拒绝的 Risk 没有快照引用。
+		// 最终持久化复核不能意外推翻前一阶段已经确认的 Risk reject。
+		AllowEmptyRejectedRiskInputs: true,
+		AllowDegraded:                true,
 	})
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: Quant risk Envelope is invalid: %v", ErrRunResultNotPersistable, err)
