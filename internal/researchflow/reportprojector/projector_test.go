@@ -1053,6 +1053,8 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		Status: llm.ResponseCompleted, ProviderID: "provider-1",
 		ModelRequested: "model-1", ModelActual: "model-1", ModelVersion: "v1",
 		ResponseID: "response-1", OutputText: "仅作解释的报告文本",
+		// Composer 会再次核对模型响应的研究时点，不能只在请求中传入 SystemAsOf。
+		SystemAsOf: asOf,
 	}}
 	deps.Model = model
 	deps.ModelProviderID = "provider-1"
