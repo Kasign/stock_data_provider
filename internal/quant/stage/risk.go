@@ -65,6 +65,9 @@ func (adapter *RiskAdapter) Execute(
 	if err := ctx.Err(); err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
+	// 三类事实分别准备，不能因为其中一类暂时不可用就跳过另外两类：
+	// 交易状态、盘口、涨跌停池各自有独立的授权快照和质量判断。
+	// 只有取消/超时立即终止；普通缺失先记录下来，交给最终 Risk 规则统一判断。
 	var snapshotRef, authorizationRef string
 	var orderBookRef, orderBookAuthorizationRef string
 	var limitPoolRef, limitPoolAuthorizationRef string
@@ -81,6 +84,8 @@ func (adapter *RiskAdapter) Execute(
 		}
 		return nil
 	}
+	// 输入不适用代表“这类事实当前无法提供”，不是 Stage 执行器本身故障。
+	// 将其原因收集起来继续准备其他事实；真正的创建/存储/授权错误则保留为执行失败。
 	recordCreation := func(label string, err error, mapInput func(error) error) {
 		if err == nil {
 			return
@@ -158,6 +163,8 @@ func (adapter *RiskAdapter) Execute(
 	if err := ctx.Err(); err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
+	// 任意一类快照发生基础设施或授权错误时，不生成看似完整的 Risk 决策。
+	// 只有可明确归类为输入缺失的情况，才会带着 MissingFactReasons 进入 Quant 规则评估。
 	if len(creationFailures) > 0 {
 		return RiskOutput{}, RiskQualitySummary{}, errors.Join(creationFailures...)
 	}
@@ -178,6 +185,8 @@ func (adapter *RiskAdapter) Execute(
 	if err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("produce authorized Risk decision: %w", err)
 	}
+	// Risk Application 已经把三类事实的可用性、缺失原因和规则决策汇总为一个权威结果。
+	// Stage 这里只负责把它映射到 Researchflow 契约，不在这里重新计算风险或覆盖决策。
 	output := RiskOutput{
 		SchemaVersion:      RiskSchemaVersion,
 		ResultID:           execution.Manifest.ResultID,

@@ -225,6 +225,9 @@ func (p *Projector) ProjectRunResult(
 	}
 	// Risk 是完整研究报告的必要输入。Risk 没有成功产出权威结论时，报告不能被标记为完整。
 	// 不能用 SMA20、趋势分数或 LLM 的正向描述代替 Risk 判断。
+	// 这里只检查 Risk Stage 是否真正产出了可验证的权威结果：failed/blocked/skipped 等
+	// 终态都不能生成完整报告。degraded 允许进入报告，是因为缺失事实会体现在 RiskDecision
+	// 的 unknown/reject 及质量说明中，而不是被当成 pass；后面还会再次验证 Risk Payload。
 	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
 		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)
 	}
@@ -802,6 +805,8 @@ func buildRiskSummary(results []resultvalidation.QuantResultEnvelope) (researcha
 	if source == nil {
 		return researchapp.RiskSummary{Present: false}, nil
 	}
+	// 这里不根据分数、指标或 LLM 文本推断风险状态，只从唯一的 Quant Risk Envelope
+	// 还原 Decision；RiskDecisionFromQuantEnvelope 会再次验证结果状态与决策状态的一致性。
 	decision, err := resultvalidation.RiskDecisionFromQuantEnvelope(*source)
 	if err != nil {
 		return researchapp.RiskSummary{}, fmt.Errorf("%w: %v", ErrReportNotAvailable, err)

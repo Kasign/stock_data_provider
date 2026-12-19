@@ -1,3 +1,13 @@
+## 2026-12-19 Quant Risk / News Feed / Report Output Review
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `8e4d0c246a5705048961f16fa57917c1abff3eed`。
+- **Quant Risk 结论**：三类事实（交易状态、盘口、涨跌停池）按独立授权快照分别准备；单类输入不适用会收集为 MissingFactReason 并继续准备其他事实，普通基础设施/授权错误则阻止生成 Risk 决策。Quant Application 汇总三类事实并生成唯一 Decision；Researchflow 只映射该结果，不重新计算风险。Pass/Reject 是有效决策；Unknown 映射为 StageFailed，不能被当作完成评估。Risk Reject 不等于执行失败，报告必须保留 Reject。
+- **News Feed 入库与增强分离**：正式 Ingest 成功后先收集已持久化 Observation 的 NewsID；后续 Availability Evidence 记录/复核失败只产生来源 Warning，不清除 NewsID、不回滚已入库记录。采集/入库状态决定 Feed 主状态，可用性证据属于增强信息。当前实现符合“已入库数据不能因增强证据失败而丢失”的要求。
+- **Stage Output 到报告**：Stage Output Registry 按 StageCode + OutputType + SchemaVersion 精确匹配，并验证 Payload、QualitySummary、执行身份和诊断引用；无旧版本回退。Report Projector 只接受成功/降级 Stage 对应的 Quant 结果，且 Risk 必须存在成功/降级 Stage 结果；之后再从 Quant Risk Envelope 解码并验证 Decision 与 ResultStatus 一致。Risk 缺失或执行失败时不生成完整报告；Reject/Unknown 不允许由指标分数或 LLM 覆盖。
+- **News skipped 状态复核**：News Search/Feed 模板均将 OnSkipped 和 OnFailed 配置为 PropagateFail；report.research 则把 skipped/failed 等非成功状态传播为 partial。当前 News Search 执行器将聚合后的 skipped 映射为 StageFailed，而不是 StageSkipped；在现有模板下 Run 传播结果相同，但 Stage 诊断语义会显示 failed。暂不改状态映射，避免在未确认 StageSkipped 是否可由运行中 Executor 合法产生前引入状态机变更；后续可单独核查统一语义。
+- **本轮注释**：为 Quant Risk 三类事实准备、缺失与执行错误区分、权威决策边界，以及 News Feed 正式入库与可用性增强分离、Report Projector 的 Risk 必要输入补充中文注释。
+- **验证状态**：本轮为注释和代码路径 Review，没有改变业务逻辑；未运行 Go Test/Race/Vet/CI，也未进行 NAS 部署或真实 Run 验证。
+
 ## 2026-12-19 Data / News / Quant Stage 执行链路 Review 续审
 
 - **代码基线**：分支 `repair_all`，起始 HEAD `1e43a3f532a550ce888fbe3d624cb552f9be6f8f`。
