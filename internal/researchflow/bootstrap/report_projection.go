@@ -136,8 +136,6 @@ func NewReportProjector(
 		MaxOutputTokens:       config.MaxOutputTokens,
 		ModelTimeout:          config.ModelTimeout,
 		QuantRules:            rules,
-		// 当前 report.research 冻结模板明确允许空输入数组；nil 仍会被校验器拒绝。
-		QuantPolicy:           resultvalidation.ValidationPolicy{AllowEmptyInputs: true},
 		QuantStageResultTypes: config.QuantStageResultTypes,
 		NewsStageCode:         newsstagecontract.PrepareEvidenceStageCode,
 		TemplateRef:           reportResearchWorkflowTemplateRef,
