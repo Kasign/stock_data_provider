@@ -524,8 +524,7 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 			SafeMessage:  "可交易性硬门禁已触发",
 			EvidenceRefs: []string{},
 		}},
-		// 无任何事实快照时，Risk 仍必须保留明确的拒绝结论。
-		InputRefs: []string{},
+		InputRefs: []string{"snapshot-risk"},
 	}
 	payload, err := quantresult.NewRiskPayload(decision)
 	if err != nil {
@@ -1006,7 +1005,8 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 			Status: quantrisk.ReasonTriggered, SafeMessage: "可交易性硬门禁已触发",
 			EvidenceRefs: []string{},
 		}},
-		InputRefs: []string{"snapshot-risk"},
+		// 无任何事实快照时，Risk 仍必须保留明确的拒绝结论。
+		InputRefs: []string{},
 	}
 	riskPayload, err := quantresult.NewRiskPayload(riskDecision)
 	if err != nil {
