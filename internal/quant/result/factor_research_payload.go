@@ -179,7 +179,7 @@ func validateFactorResearchPayload(value FactorResearchPayload) error {
 			// 头尾收益差是可复算的统计值，必须与两端分组收益完全一致。
 			low, _ := new(big.Rat).SetString(*value.Groups[0].Return)
 			high, _ := new(big.Rat).SetString(*value.Groups[len(value.Groups)-1].Return)
-			expectedSpread := formatResearchRatHalfEven(new(big.Rat).Sub(high, low), 12)
+			expectedSpread := new(big.Rat).Sub(high, low).FloatString(12)
 			if expectedSpread != *value.TopBottomSpread {
 				return ErrInvalidFactorResearchPayload
 			}
