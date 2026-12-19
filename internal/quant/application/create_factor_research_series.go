@@ -321,4 +321,3 @@ func factorResearchSeriesParameterFingerprint(request CreateFactorResearchSeries
 	}
 	return manifest.FingerprintPayload(raw)
 }
-
