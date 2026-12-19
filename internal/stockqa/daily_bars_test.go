@@ -154,6 +154,7 @@ func TestReadDailyBarsV2RejectsOutOfRangeBar(t *testing.T) {
 			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
 			Bars: []marketdataapp.DailyBar{{
 				Symbol: "600519.SH", TradeDate: "2026-12-19", Source: "tushare", SourceVersion: "api-v1",
+				AdjustmentBasis: marketdataapp.AdjustmentForward,
 			}},
 		},
 	}
