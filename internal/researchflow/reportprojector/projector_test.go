@@ -646,7 +646,12 @@ func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	ctx := context.Background()
 	request := projectionRequest()
-	base := []researchapp.EvidenceRecord{{EvidenceID: "ev-1"}}
+	availableAt := request.SystemAsOf.Add(-time.Hour)
+	base := []researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
+		SourceOwner: "news", SourceRef: "news:1", ContentLevel: "summary",
+		AvailableAt: &availableAt, SystemAsOf: request.SystemAsOf,
+		SystemObservedAt: request.SystemAsOf.Add(time.Hour),
+	}}}
 	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "q1"}}
 	researchContext := researchapp.ResearchContext{ContextID: "ctx-1"}
 
