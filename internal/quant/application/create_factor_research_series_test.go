@@ -35,6 +35,7 @@ type factorResearchSeriesRecordingRepository struct {
 	inner   *result.MemoryRepository
 	records []result.Record
 }
+
 func (repository *factorResearchSeriesRecordingRepository) Save(ctx context.Context, record result.Record) error {
 	if err := repository.inner.Save(ctx, record); err != nil {
 		return err
