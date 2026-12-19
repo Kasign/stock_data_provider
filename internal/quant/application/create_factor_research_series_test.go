@@ -122,6 +122,8 @@ func factorResearchEarlierFixture(
 	request.HistoryStartDate = "2026-12-03"
 
 	snapshot := base
+	// 深拷贝证券面板切片，避免改造前一日样本时覆盖后一日快照的底层数组。
+	snapshot.Securities = append([]researchdata.ResearchSecurityPanel{}, base.Securities...)
 	snapshot.SnapshotRef = "data_snapshot:factor-research:2026-12-10"
 	snapshot.DecisionDate = request.DecisionDate
 	snapshot.DecisionAsOf = request.DecisionAsOf.Format(time.RFC3339Nano)
@@ -136,7 +138,7 @@ func factorResearchEarlierFixture(
 		panel := &snapshot.Securities[index]
 		panel.OutcomeBaseBusinessAvailableAt = "2026-12-10T07:00:00Z"
 		panel.OutcomeBaseSourceRef = "source:daily:outcome-base:" + panel.Membership.Symbol + ":2026-12-10"
-		panel.FeatureBars = panel.FeatureBars[:0]
+		panel.FeatureBars = make([]researchdata.ResearchDailyBar, 0, len(snapshot.FeatureTradingDates))
 		closes := []string{"100", "100", "100", "100", "100", *panel.OutcomeBaseClose}
 		for barIndex, date := range snapshot.FeatureTradingDates {
 			value := closes[barIndex]
