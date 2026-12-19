@@ -504,7 +504,7 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	if _, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"}, evidence,
 		[]EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:other", VersionID: "version:1", SourceRef: "source:1",
 			NewsContentFingerprint: evidence[0].ContentFingerprint, ContentLevel: "summary", ContentExcerpt: excerpt,
-			SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf}}, quant, nil, researchapp.ReportConclusion{}); err == nil {
+			AvailableAt: evidence[0].AvailableAt, SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf}}, quant, nil, researchapp.ReportConclusion{}); err == nil {
 		t.Fatal("content from a different News identity must not be sent to the model")
 	}
 }

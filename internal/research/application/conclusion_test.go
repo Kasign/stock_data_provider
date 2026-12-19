@@ -205,7 +205,7 @@ func TestBuildReportConclusionDegradesForUnusableStep(t *testing.T) {
 			{StageCode: "quant.risk", Status: "succeeded", Usable: true, SecurityID: "600519.SH", TradeDate: "2026-12-03"},
 		},
 		Risk:           RiskSummary{Present: true, Status: "pass"},
-		DegradeReasons: []string{availableAtUnverifiedCode},
+		DegradeReasons: []string{news_evidence_not_pit_visible},
 	})
 	if err != nil {
 		t.Fatalf("BuildReportConclusion() error = %v", err)
@@ -213,7 +213,7 @@ func TestBuildReportConclusionDegradesForUnusableStep(t *testing.T) {
 	if got.DataStatus != "degraded" || got.Actionability != "research_only" {
 		t.Fatalf("degraded step must not be actionable: %+v", got)
 	}
-	for _, want := range []string{"quant_step_not_succeeded:quant.sma20", "quant_sma20_insufficient_data", availableAtUnverifiedCode} {
+	for _, want := range []string{"quant_step_not_succeeded:quant.sma20", "quant_sma20_insufficient_data", news_evidence_not_pit_visible} {
 		if !slices.Contains(got.DegradeReasons, want) {
 			t.Fatalf("degrade reasons missing %q: %+v", want, got.DegradeReasons)
 		}
