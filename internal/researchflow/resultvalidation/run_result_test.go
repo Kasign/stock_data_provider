@@ -50,8 +50,21 @@ func TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs(t *testing.T
 	decision.Reasons[0].EvidenceRefs = []string{}
 	riskResult := riskEnvelopeV2(t, decision)
 	riskResult.InputSnapshotRefs = []string{}
-	composed.QuantResults[1] = riskResult
-	projectedRisk, err := RiskDecisionFromQuantEnvelope(riskResult)
+	// 重新执行与生产相同的 Envelope 校验，避免只替换结果内容却保留旧的校验状态。
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatalf("初始化 Quant 校验器失败：%v", err)
+	}
+	validatedRisk, err := registry.Validate(riskResult, ValidationPolicy{
+		ExpectedSystemAsOf:          composed.SystemAsOf,
+		AllowEmptyRejectedRiskInputs: true,
+		AllowDegraded:                true,
+	})
+	if err != nil {
+		t.Fatalf("校验无事实引用的权威 Risk reject 失败：%v", err)
+	}
+	composed.QuantResults[1] = validatedRisk
+	projectedRisk, err := RiskDecisionFromQuantEnvelope(validatedRisk.Result)
 	if err != nil {
 		t.Fatalf("构造无引用的权威 Risk reject 失败：%v", err)
 	}
@@ -212,7 +225,6 @@ func TestRunResultFromComposedRequiresQuantSources(t *testing.T) {
 	if _, err := RunResultFromComposed(composed, "run-1"); err != nil {
 		t.Fatalf("an authoritative reject RiskDecision remains reportable: %v", err)
 	}
-
 }
 
 func TestRunResultFromComposedRejectsMissingContextAndRisk(t *testing.T) {
