@@ -285,6 +285,15 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			t.Fatalf("daily-only PIT repository returned period %q", bar.Period)
 		}
 	}
+	currentDaily, err := store.ListBars(ctx, "600519.SH", "", "2026-12-11", model.AdjustmentNone, 10)
+	if err != nil {
+		t.Fatalf("read daily-only current revisions: %v", err)
+	}
+	for _, bar := range currentDaily {
+		if bar.Period != "1d" {
+			t.Fatalf("daily-only current repository returned period %q", bar.Period)
+		}
+	}
 
 	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}
 	svc := NewWithCapabilities(

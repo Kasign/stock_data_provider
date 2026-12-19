@@ -661,7 +661,7 @@ func (s *Store) ListBars(ctx context.Context, symbol, start, end string, adjust 
 	if s == nil || s.db == nil {
 		return nil, errors.New("MariaDB store disabled")
 	}
-	query := `SELECT metadata FROM market_data_daily_bars WHERE symbol=? AND adjustment_basis=? AND (?='' OR trade_date>=?) AND (?='' OR trade_date<=?) ORDER BY trade_date DESC, fetched_at DESC`
+	query := `SELECT metadata FROM market_data_daily_bars WHERE symbol=? AND period='1d' AND adjustment_basis=? AND (?='' OR trade_date>=?) AND (?='' OR trade_date<=?) ORDER BY trade_date DESC, fetched_at DESC`
 	args := []any{symbol, string(adjust), start, start, end, end}
 	if limit > 0 {
 		// Read a bounded surplus because each date may have one valid row per
