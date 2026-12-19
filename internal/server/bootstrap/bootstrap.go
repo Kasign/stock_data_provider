@@ -14,6 +14,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
@@ -25,6 +26,7 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
+	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -137,6 +139,13 @@ func Run(ctx context.Context) (runErr error) {
 		ownerSession, err = newOwnerSessionComposition(storageResources, processConfig.OwnerSession)
 		if err != nil {
 			return fmt.Errorf("装配 Owner Session 依赖失败: %w", err)
+		}
+		// 问股日线读取复用已装配的 Data Module 和实际复权配置，不创建第二套数据访问链。
+		ownerSession.dailyBars, err = stockqaapp.NewDailyBarsApplication(
+			marketDataModule, marketdataapp.AdjustmentBasis(marketDataCfg.Adjustment),
+		)
+		if err != nil {
+			return fmt.Errorf("装配 StockQA 日线读取应用失败: %w", err)
 		}
 		ownerSession.dataPolicyManager, err = marketDataModule.DataAuthorizationPolicyOwner()
 		if err != nil {

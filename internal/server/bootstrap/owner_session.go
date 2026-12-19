@@ -9,6 +9,7 @@ import (
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
@@ -80,6 +81,8 @@ type ownerSessionComposition struct {
 	// independently so the single-item route remains available.
 	newsEvidence    newscontract.ResearchEvidenceQuery
 	newsGetEvidence newscontract.EvidenceReader
+	// dailyBars 复用 Data Module 的 PIT 日线读取能力，供后续问股 Handler 调用。
+	dailyBars *stockqaapp.DailyBarsApplication
 	cookie          platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
