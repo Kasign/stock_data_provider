@@ -147,8 +147,8 @@ func TestRebuildAdjustedDailyBarsPropagatesDegradedFactorQuality(t *testing.T) {
 		{Symbol: "600519.SH", TradeDate: "2026-09-30", Open: 110, High: 120, Low: 100, Close: 110, Source: "factor-provider", SourceVersion: "v1", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid},
 	}
 	factors := []model.AdjustmentFactor{
-		{Symbol: "600519.SH", TradeDate: "2026-09-29", Factor: 2, Source: "factor-provider", SourceVersion: "v1", FetchedAt: observed, SystemObservedAt: &observed, AvailableAt: &observed, QualityStatus: model.QualityValid},
-		{Symbol: "600519.SH", TradeDate: "2026-09-30", Factor: 4, Source: "factor-provider", SourceVersion: "v1", FetchedAt: observed, SystemObservedAt: &observed, AvailableAt: &observed, QualityStatus: model.QualityDegraded, QualityReasons: []string{"factor_revision_incomplete"}},
+		{Symbol: "600519.SH", TradeDate: "2026-09-29", Factor: 2, Basis: model.AdjustmentFactorShared, Source: "factor-provider", SourceVersion: "v1", FetchedAt: observed, SystemObservedAt: &observed, AvailableAt: &observed, QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2026-09-30", Factor: 4, Basis: model.AdjustmentFactorShared, Source: "factor-provider", SourceVersion: "v1", FetchedAt: observed, SystemObservedAt: &observed, AvailableAt: &observed, QualityStatus: model.QualityDegraded, QualityReasons: []string{"factor_revision_incomplete"}},
 	}
 	got, err := rebuildAdjustedDailyBars(bars, factors, model.AdjustmentForward, "2026-09-30")
 	if err != nil {
