@@ -151,6 +151,13 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		t.Fatalf("valid split-cutoff snapshot rejected: %v", err)
 	}
 
+	// 决策日基准收盘价属于收益计算的起点，不能在决策时点之后才业务可用。
+	snapshot.Securities[0].OutcomeBaseBusinessAvailableAt = request.DecisionAsOf.Add(time.Second).Format(time.RFC3339Nano)
+	if err := snapshot.Validate(request); err == nil {
+		t.Fatal("outcome base close published after DecisionAsOf was accepted")
+	}
+	snapshot.Securities[0].OutcomeBaseBusinessAvailableAt = "2026-12-11T07:00:00Z"
+
 	indexRequest := request
 	indexRequest.Universe = ResearchUniverseSpec{Kind: ResearchUniverseIndexConstituent, IndexCode: "000300.SH"}
 	indexSnapshot := snapshot
