@@ -140,6 +140,10 @@ var ErrInvalidTemplate = errors.New("invalid workflow template")
 
 const maxRetryDelayMS = int64(1<<63-1) / int64(time.Millisecond)
 
+// Validate 检查模板本身是否能组成一条合法的分析流程。
+// 例如：Stage 不能重名，依赖的 Stage 必须存在，不能依赖自己，不能形成循环；
+// 如果模板要求硬性 Risk Gate，Risk Stage 必须真实注册，而且失败时必须按失败处理。
+// 这里检查的是“流程定义是否合法”，不是检查本次股票的数据是否齐全。
 func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 	if strings.TrimSpace(t.Ref) == "" || strings.TrimSpace(t.Version) == "" || len(t.Stages) == 0 ||
 		strings.TrimSpace(t.ParameterSchemaRef) == "" || strings.TrimSpace(t.OutputRegistryVersion) == "" ||
@@ -398,6 +402,10 @@ func cloneStageDefinition(stage StageDefinition) StageDefinition {
 	return stage
 }
 
+// Resolve 把通用模板变成“这一次 Run 真正要执行的流程快照”。
+// 它会先验证参数，再逐个判断 Stage 是否适用于本次请求，最后检查依赖并排序。
+// 例如某个可选 Stage 不适用，就记录为 skipped；某个必需 Stage 不适用，则记录 Excluded 原因。
+// 这里不会因为行情暂时缺失就把 Stage 判成“不适用”，数据是否可用要留给实际执行阶段判断。
 func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage, parameterSchemas ParameterSchemaValidator, evaluator ApplicabilityEvaluator, gates HardRiskGateRegistry) (ResolvedTemplate, error) {
 	if err := Validate(t, gates); err != nil {
 		return ResolvedTemplate{}, err
@@ -450,7 +458,10 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	included := map[string]bool{}
 	definitions := map[string]StageDefinition{}
 	optionalSkipped := make(map[string]ResolvedStage)
+	// 按模板逐个判断 Stage 是否适用。每个 Stage 都拿到独立参数副本，避免某个检查器
+	// 修改参数后影响后续 Stage 的判断。
 	for _, stage := range t.Stages {
+		// ResolvedTemplate is a persisted execution snapshot.	for _, stage := range t.Stages {
 		// ResolvedTemplate is a persisted execution snapshot. It must not retain
 		// caller-owned slice backing arrays from the mutable registry object.
 		stage = cloneStageDefinition(stage)
@@ -501,6 +512,8 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	if t.RequiresHardRiskGate && gateCount == 0 {
 		return ResolvedTemplate{}, fmt.Errorf("%w: executable template has no applicable hard risk gate", ErrInvalidTemplate)
 	}
+	// 依赖检查通过后，按“先执行上游、再执行下游”的顺序排列 Stage。
+	// 这个顺序用于创建快照和建立依赖关系；真正运行时仍由 Scheduler 根据实时状态决定是否能启动。
 	order, err := topologicalOrder(active)
 	if err != nil {
 		return ResolvedTemplate{}, err
@@ -526,6 +539,9 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	return resolved, nil
 }
 
+// topologicalOrder 使用拓扑排序，把有依赖关系的 Stage 排成合法顺序。
+// 可以把它理解成做菜步骤：切菜必须在炒菜前完成；但洗碗和切菜如果互不依赖，就可以并行。
+// 如果排序后仍有 Stage 没有被取出，说明依赖关系存在循环，流程无法开始。
 func topologicalOrder(stages []StageDefinition) ([]string, error) {
 	byCode := make(map[string]StageDefinition, len(stages))
 	indegree := make(map[string]int, len(stages))

@@ -22,6 +22,10 @@ var (
 
 // TransitionRun exposes only non-terminal Run transitions. Terminal transitions must
 // go through aggregation/finalization so the ResultSummary invariant cannot be bypassed.
+// TransitionRun 只允许 Run 在非终态之间转换。
+// “终态”就是已经结束的状态，例如 succeeded、partial、failed、cancelled。
+// Run 一旦结束，必须走 Finalizer/专门的取消流程，不能从普通代码直接改状态，
+// 否则可能出现 Run 已结束却没有 ResultSummary 的情况。
 func TransitionRun(run domain.Run, next domain.RunStatus, now time.Time) (domain.Run, error) {
 	if run.Status.Terminal() {
 		return run, ErrAlreadyTerminal
@@ -70,6 +74,9 @@ func transitionRun(run domain.Run, next domain.RunStatus, now time.Time) (domain
 	return run, nil
 }
 
+// TransitionStage 检查单个 Stage 是否允许从当前状态变成目标状态。
+// 例如 pending 可以变 ready 或 blocked；running 才能变 succeeded/degraded/failed。
+// 不允许的转换直接报错，防止某段代码跳过必要步骤，制造状态不一致。
 func TransitionStage(stage domain.Stage, next domain.StageStatus, now time.Time) (domain.Stage, error) {
 	allowed := false
 	switch stage.Status {
@@ -316,6 +323,10 @@ func ClaimReadyStage(run domain.Run, stage domain.Stage, now time.Time, attemptR
 	return updated, attempt, nil
 }
 
+// AggregateRun 把所有 Stage 的最终状态汇总成 Run 的最终状态和 ResultSummary。
+// 它不会重新计算 SMA20、趋势或风险指标，只根据各 Stage 已经产生的状态、原因码和 RiskDecision 汇总。
+// 例如：必需 Stage 失败且策略规定 fail，就会让 Run failed；可选 Stage 降级可能只让 Run partial。
+// 如果模板要求硬性 Risk Gate，Risk 必须真实执行成功并给出 pass，其他指标不能替它做决定。
 func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attempt, policies map[string]template.PropagationPolicy, hardRiskStageCodes map[string]bool, requiresHardRiskGate bool, now time.Time) (domain.Run, error) {
 	if err := validateTerminalStages(stages); err != nil {
 		return run, fmt.Errorf("cannot aggregate run: %w", err)
@@ -326,6 +337,10 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	summary := domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{}, RiskGateDecisions: map[string]string{}, ExcludedStages: cloneExcludedStages(run.ExcludedStages), MissingStageCodes: []string{}, DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{}, QualityStatus: "valid", ActionabilityStatus: "not_evaluated"}
 	fail, partial, completed, usableOutputs := false, len(run.ExcludedStages) > 0, 0, 0
 	gateCount, gatePassed, gateExecutionFailed := 0, true, false
+	// 逐个读取 Stage 的最终结果。每个 Stage 都必须有模板定义的传播策略，
+	// 这样系统才能明确知道它的降级、跳过、失败或阻断会对整次 Run 产生什么影响。
+	for _, s := range stages {
+		summary.StageOutcomes[s.Code] = s.Status
 	for _, s := range stages {
 		summary.StageOutcomes[s.Code] = s.Status
 		p, ok := policies[s.Code]
@@ -409,6 +424,8 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	// A Run with no succeeded/degraded Stage has no usable analysis output.
 	// A skipped=no_impact Stage may count toward execution coverage, but it is
 	// not an analysis result and cannot make an otherwise empty Run successful.
+	// Coverage 只表示流程步骤完成的比例，不代表一定有可用分析结果。
+	// 例如所有 Stage 都被跳过，即使覆盖率看起来不低，也不能把空 Run 判为成功。
 	if usableOutputs == 0 {
 		fail = true
 	}
@@ -421,6 +438,10 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	} else if partial {
 		finalStatus = domain.RunPartial
 	}
+	// Risk Gate 的结果单独决定“是否允许进一步行动”。
+	// Risk 执行失败或没有完成，不等于 Risk 已经判定 pass；reject/unknown 也不能被其他 Stage 的正向结果抵消。
+	if requiresHardRiskGate {
+		// A failed Run or failed gate execution is not an evaluated business decision.
 	if requiresHardRiskGate {
 		// A failed Run or failed gate execution is not an evaluated business decision.
 		if !gateExecutionFailed && gateCount > 0 && finalStatus != domain.RunFailed {

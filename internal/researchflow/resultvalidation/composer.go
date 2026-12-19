@@ -90,6 +90,9 @@ type ComposedResearchResult struct {
 // ComposeResult validates each source layer and returns a separated result.
 // The caller must fetch Research/Quant data through their public Facades and
 // complete current Owner authorization before passing protected content.
+// ComposeResult 是报告内容进入最终组合前的最后一道确定性校验。
+// 它分别检查 Research Context、Evidence、Claim、Quant Envelope、Risk 和 LLM 解释，
+// 然后把它们放在不同字段中。它不会把这些内容混成一个总分，也不允许 LLM 修改事实或风险结论。
 func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (ComposedResearchResult, error) {
 	if err := validateUTF8Value(input); err != nil {
 		return ComposedResearchResult{}, fmt.Errorf("%w: invalid UTF-8 in composition input: %v", ErrInvalidResultComposition, err)
@@ -108,6 +111,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	default:
 		return ComposedResearchResult{}, fmt.Errorf("%w: evidence PIT mode is invalid", ErrInvalidResultComposition)
 	}
+	// 先检查新闻证据是否属于本次研究时点：严格模式拒绝无法证明可见时间的证据，
+	// 降级模式可以保留，但必须让最终结论明确标记“公开可见时间未验证”。
 	evidenceIDs, err := validateResearchEvidence(input.Evidence, input.SystemAsOf, allowUnverifiedEvidence)
 	if err != nil {
 		return ComposedResearchResult{}, err
@@ -132,6 +137,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		return ComposedResearchResult{}, err
 	}
 
+	// Quant 结果逐条通过 Quant 自己的 Schema/业务规则验证，并核对 SystemAsOf。
+	// 不能因为某条结果已经存在数据库中，就默认它的格式、时间和质量都正确。
 	quantResults := make([]QuantValidation, 0, len(input.QuantResults))
 	seenQuant := make(map[string]struct{}, len(input.QuantResults))
 	for _, quantResult := range input.QuantResults {
@@ -164,6 +171,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		return ComposedResearchResult{}, err
 	}
 
+	// RiskDecision 只能从已验证的 Quant risk Envelope 计算出来。
+	// 不能由调用方单独传一个“通过”结果，也不能由 LLM 生成或修改。
 	// 风险结论只从已通过 Quant Envelope 校验的 risk 结果投影，不接受独立输入。
 	quantResultRefs := make(map[string]struct{}, len(quantResults))
 	quantSnapshotRefs := make(map[string]struct{})
@@ -200,6 +209,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		riskDecision = &copyValue
 	}
 
+	// 最后校验 Research 规则生成的结论是否与 Claims、Quant 结果和 RiskDecision 一致。
+	// 例如结论声称 actionable，就必须满足 Risk pass 等确定性条件；自然语言解释不能绕过这些规则。
 	conclusion, err := validateReportConclusion(input.Conclusion, claimIDs, riskDecision, quantResults)
 	if err != nil {
 		return ComposedResearchResult{}, err
