@@ -267,13 +267,16 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 	}
 
 	input := RunFinalization{
-		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "expired-normal-summary-" + suffix,
-		SummarySchemaVersion: "summary-v1", OutboxRef: "expired-normal-outbox-" + suffix,
-		TerminalStatus:      domain.RunSucceeded,
-		ResultRef:           "expired-normal-result-" + suffix,
-		ResultSchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
-		ResultPayload:       json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
-		Summary:             domain.ResultSummary{
+		RunRef:               runRef,
+		ExpectedVersion:      2,
+		ResultSummaryRef:     "expired-normal-summary-" + suffix,
+		SummarySchemaVersion: "summary-v1",
+		OutboxRef:            "expired-normal-outbox-" + suffix,
+		TerminalStatus:       domain.RunSucceeded,
+		ResultRef:            "expired-normal-result-" + suffix,
+		ResultSchemaVersion:  resultvalidation.RunResultPayloadSchemaVersion,
+		ResultPayload:        json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
+		Summary:               domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
 			DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
