@@ -242,6 +242,7 @@ func TestFactorResearchPayloadRejectsInconsistentGroupReturns(t *testing.T) {
 func TestFactorResearchInsufficientGroupSampleKeepsEmptyGroupSlots(t *testing.T) {
 	value := validFactorResearchPayload(t)
 	value.SampleCount = 2
+	value.RankICStatus = "insufficient_sample"
 	value.RankIC = nil
 	value.GroupReturnStatus = "insufficient_sample"
 	value.Groups = []FactorResearchGroupReturn{{Group: 1}, {Group: 2}, {Group: 3}}
