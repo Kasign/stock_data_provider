@@ -226,8 +226,8 @@ func (p *Projector) ProjectRunResult(
 	// Risk 是完整研究报告的必要输入。Risk 没有成功产出权威结论时，报告不能被标记为完整。
 	// 不能用 SMA20、趋势分数或 LLM 的正向描述代替 Risk 判断。
 	// 这里只检查 Risk Stage 是否真正产出了可验证的权威结果：failed/blocked/skipped 等
-	// 终态都不能生成完整报告。degraded 允许进入报告，是因为缺失事实会体现在 RiskDecision
-	// 的 unknown/reject 及质量说明中，而不是被当成 pass；后面还会再次验证 Risk Payload。
+	// 终态都不能生成完整报告。degraded 允许进入报告，是因为它仍携带通过校验的 pass/reject
+	// 决策，缺失事实和质量下降会保留在 Risk Payload/QualitySummary 中，后面还会再次验证。
 	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
 		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)
 	}

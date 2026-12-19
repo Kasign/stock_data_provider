@@ -464,7 +464,7 @@ func (a *FeedCollectionAdapter) Execute(
 		sort.Strings(outcome.NewsIDs)
 		outcome.IngestedCount = len(observations)
 		output.IngestedCount += len(observations)
-		// 到这里正式 News 记录已经成功入库，NewsIDs/ IngestedCount 已经从持久化结果生成。
+		// 到这里正式 News 记录已经成功入库，NewsIDs 和 IngestedCount 已经从持久化结果生成。
 		// 后续 Availability Evidence 记录和复核只是补充“来源何时可用”的证据，失败不能
 		// 抹掉已入库的新闻，也不能把正式采集结果伪装成失败；具体失败原因写入 Warning。
 		if a.availabilityRecorder != nil && len(qualifiedAvailability) > 0 {
