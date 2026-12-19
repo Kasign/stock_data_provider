@@ -182,32 +182,9 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			}
 			// 把冻结的 Run 身份、研究截止时间、模板版本和各 Stage 终态交给报告投影器。
 			// 投影器只能读取属于这个 Run 的权威数据；它不能自行改研究截止时间或借用其他 Run 的结果。
-			// 在真正开始组装报告前再读取一次数据库时间。
-			// 这既用于确认没有越过 Run Deadline，也用于记录 Context 的真实组装时刻；
-			// 不能把历史研究截止时间 SystemAsOf 写成当前的组装时间。
-			projectionStartedAt, clockErr := f.clock.NowUTC(ctx)
-			if clockErr != nil {
-				return RunFinalizationResult{}, fmt.Errorf("read database UTC time before Researchflow RunResult projection: %w", clockErr)
-			}
-			if projectionStartedAt.IsZero() || projectionStartedAt.Location() != time.UTC {
-				return RunFinalizationResult{}, errors.New("Researchflow report projection clock must return a non-zero UTC timestamp")
-			}
-			if !snapshot.Run.DeadlineAt.IsZero() && !projectionStartedAt.Before(snapshot.Run.DeadlineAt) {
-				slog.Warn("Researchflow complete report projection skipped after Run deadline",
-					"run_ref", runRef,
-					"reason_code", "complete_report_deadline_exceeded",
-					"deadline_at", snapshot.Run.DeadlineAt,
-					"projection_started_at", projectionStartedAt,
-				)
-				run = markCompleteReportDeadlineExceeded(run)
-				record.TerminalStatus = run.Status
-				record.Summary = *run.ResultSummary
-				break
-			}
 			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
 				RunRef:             runRef,
 				SystemAsOf:         snapshot.Run.SystemAsOf,
-				AssembledAt:        projectionStartedAt.UTC(),
 				DeadlineAt:         snapshot.Run.DeadlineAt,
 				TemplateRef:        snapshot.Run.TemplateRef,
 				TemplateVersion:    snapshot.Run.TemplateVersion,
