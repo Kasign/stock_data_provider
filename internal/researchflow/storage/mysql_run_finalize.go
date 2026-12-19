@@ -305,15 +305,18 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		status = ?, version = version + 1, result_summary_ref = ?, result_ref = ?,
 		termination_reason = ?, finished_at = ?
 		WHERE run_ref = ? AND version = ? AND status = ?
-			AND (? <> '' OR deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
-			OR NOT EXISTS (
-				SELECT 1 FROM researchflow_stages deadline_stage
-				WHERE deadline_stage.run_ref = researchflow_runs.run_ref
-					AND (deadline_stage.finished_at IS NULL OR deadline_stage.finished_at > researchflow_runs.deadline_at)
-			))`,
+			AND (
+				(? = 0 AND (? <> '' OR deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')
+					OR NOT EXISTS (
+						SELECT 1 FROM researchflow_stages deadline_stage
+						WHERE deadline_stage.run_ref = researchflow_runs.run_ref
+							AND (deadline_stage.finished_at IS NULL OR deadline_stage.finished_at > researchflow_runs.deadline_at)
+					)))
+				OR (? = 1 AND deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z'))
+			)`,
 		string(input.TerminalStatus), input.ResultSummaryRef, nullableString(runResultRefValue),
 		nullableText(input.TerminationReason), finishedAt,
-		input.RunRef, input.ExpectedVersion, runStatus, input.TerminationReason)
+		input.RunRef, input.ExpectedVersion, runStatus, hasRunResult, input.TerminationReason, hasRunResult)
 	if err != nil {
 		return false, fmt.Errorf("finalize Researchflow Run: %w", err)
 	}
