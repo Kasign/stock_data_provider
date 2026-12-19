@@ -12,8 +12,9 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// newsSearchStageExecutor applies the Run's resource snapshot and maps News outcomes
-// to the Researchflow StageExecutor Port.
+// newsSearchStageExecutor 负责把 News 搜索能力接入 Researchflow。
+// 它先按 Run 创建时冻结的资源策略筛选 Provider，再把 News 的执行结果转换成 Stage 状态。
+// 这里不负责判断新闻是否真实，也不把搜索候选直接升级为 Research Evidence。
 type newsSearchStageExecutor struct {
 	providers newsapp.ProviderSet
 }
@@ -25,6 +26,9 @@ func NewSearchStageExecutor(providers newsapp.ProviderSet) (stageport.Executor, 
 	return newsSearchStageExecutor{providers: providers}, nil
 }
 
+// unavailableNewsProvider 用于处理历史 Run 已授权、但当前进程已不再配置的 Provider。
+// 保留原 Provider Code 并返回 skipped，可以让历史执行结果明确显示来源不可用；
+// 不能拿当前其他 Provider 顶替，否则同一个 Run 的来源范围就会悄悄发生变化。
 type unavailableNewsProvider struct {
 	code string
 }
@@ -42,6 +46,8 @@ func (s restrictedNewsProviderSet) All() []newsapp.Provider {
 	return append([]newsapp.Provider(nil), s.providers...)
 }
 
+// resolveNewsExecutionProviders 将冻结的 Provider 白名单映射为本次实际可执行的 Provider 集合。
+// 当前配置只负责提供实现；允许哪些 Provider，必须以 Run 保存的 ResourcePolicy Snapshot 为准。
 func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot stageport.ResourcePolicySnapshot) (newsapp.ProviderSet, error) {
 	if snapshot.PolicyRef != stageport.NewsSearchConfiguredProvidersRef {
 		return nil, fmt.Errorf("News ResourcePolicy snapshot has unexpected policy ref %q", snapshot.PolicyRef)
@@ -61,6 +67,7 @@ func resolveNewsExecutionProviders(inventory newsapp.ProviderSet, snapshot stage
 			available[provider.Code()] = provider
 		}
 	}
+	// 按快照中的白名单顺序组装，避免当前配置变化影响历史 Run 的来源身份。
 	allowed := make([]newsapp.Provider, 0, len(snapshot.AllowedProviderCodes))
 	for _, code := range snapshot.AllowedProviderCodes {
 		provider, exists := available[code]
@@ -106,6 +113,11 @@ func (e newsSearchStageExecutor) ExecuteStage(
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
+	// News 的业务状态在这里映射为 Researchflow 的生命周期状态：
+	// empty 表示查询成功但没有候选；partial 表示部分来源成功；
+	// 可重试的全失败进入 RetryWait，避免把暂时性上游故障当成永久失败。
+	// Feed 的 partial 结果要区分是否值得重试：存在可重试来源故障时先进入 RetryWait；
+	// 否则保留已经采集到的有效结果，并将 Stage 标记为 degraded。
 	switch payload.Status {
 	case "success", "empty":
 		return stageport.StageExecutionResult{
@@ -195,6 +207,8 @@ func NewFeedStageExecutor(adapter *newsstage.FeedCollectionAdapter) (stageport.E
 	return newsFeedStageExecutor{adapter: adapter}, nil
 }
 
+// resolveNewsFeedSourceEndpoints 从 Run 的资源快照中取出允许采集的具体 Endpoint。
+// 普通 Feed 策略只允许 Source/Endpoint；报告组合策略还必须同时携带 Quant Provider 白名单。
 func resolveNewsFeedSourceEndpoints(snapshot stageport.ResourcePolicySnapshot) ([]string, error) {
 	switch snapshot.PolicyRef {
 	case stageport.NewsFeedConfiguredSourcesRef:

@@ -1,3 +1,13 @@
+## 2026-12-19 Data / News / Quant Stage 执行链路 Review 续审
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `1e43a3f532a550ce888fbe3d624cb552f9be6f8f`。
+- **已复核 News Search / Feed / Prepare Evidence**：Search 使用 Run 冻结的 Provider 白名单；历史快照中已授权但当前已移除的 Provider 会明确输出 skipped，不会被其他 Provider 替代。Feed 使用冻结的 Source/Endpoint 引用，并区分可重试 partial 与不可重试 partial。Prepare Evidence 只汇总已有输入，不采集数据，也不建立新闻与股票的关联关系。
+- **已复核 Quant Stage 执行边界**：SMA20、Factor、Trend 使用 Data 授权 Close Series Snapshot，再调用 Quant Facade；Risk 分别准备交易状态、盘口和涨跌停池授权快照，再调用 Quant Risk Facade。输入不适用映射为 blocked，授权/执行故障保留失败原因，insufficient_data 作为 degraded，不将其伪装成成功。
+- **Data PIT 约束**：Close Series Builder 要求显式 SystemAsOf、匹配的快照 cutoff、真实交易所日历、足够覆盖和可验证的精确 Close 证据；不因采集时间较晚而自动拒绝历史数据，也不以审计时间替代来源业务时间。
+- **本轮发现的待核验点**：News Search 和 Prepare Evidence 将 `skipped` 业务状态映射为 `StageFailed`，而非 `StageSkipped`。目前先记录语义核验项，不擅自改变状态机映射；需对照模板的 `on_skipped`、报告状态传播和现有消费者后再决定是否修复。
+- **本轮注释**：为 News Search/Feed 执行器及 Prepare Evidence 执行器补充面向 Go 初学者的中文注释，解释资源快照、历史 Provider 不替代、状态映射和输出保留边界；没有改动业务逻辑。
+- **未完成**：继续核验 Quant Risk 的完整错误分类与缺失事实组合、News Feed 的部分采集/写入失败语义、Stage Output Registry 对上述结果的最终校验，以及这些状态到报告和 WebUI 的实际映射。尚未运行整体测试/CI，也未进行 NAS 部署或真实 Run 验证。
+
 ## 2026-12-19 分析主链 Review 与 Go 中文注释进展
 
 - **当前代码基线**：分支 `repair_all`，HEAD `d58d0ca6836173fb7f2c612b46cb47a7a859810b`。本节只记录本次分析主链 Review 和注释工作，不代表真实部署或真实 Run 已验收。
