@@ -11,11 +11,11 @@ const (
 	AdjustmentFactorBackward AdjustmentFactorBasis = "backward"
 )
 
-// NormalizeAdjustmentFactorBasis 将未显式标注的单列因子按 shared 口径处理。
+// NormalizeAdjustmentFactorBasis 保留来源声明的复权口径，不把缺失值猜成 shared。
+//
+// 缺失口径无法证明因子属于前复权、后复权还是共享累计因子，必须由调用方拒绝，
+// 不能为了让数据通过校验而自动补成某一种口径。
 func NormalizeAdjustmentFactorBasis(value AdjustmentFactorBasis) AdjustmentFactorBasis {
-	if value == "" {
-		return AdjustmentFactorShared
-	}
 	return value
 }
 

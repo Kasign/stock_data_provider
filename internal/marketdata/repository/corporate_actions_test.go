@@ -137,8 +137,16 @@ func TestAdjustmentFactorHashIncludesBasis(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if emptyHash != sharedHash {
-		t.Fatal("an omitted single-factor basis must normalize to shared")
+	if emptyHash == sharedHash {
+		t.Fatal("an omitted adjustment basis must not be treated as an explicit shared basis")
+	}
+	missingBasis := model.AdjustmentFactor{
+		Symbol: "600519.SH", TradeDate: "2026-11-06", Factor: 1.25,
+		Source: "tushare", SourceVersion: "tushare-adj-factor-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityValid,
+	}
+	if err := validateAdjustmentFactorRecord(missingBasis); err == nil {
+		t.Fatal("factor persistence must reject an omitted adjustment basis")
 	}
 }
 
