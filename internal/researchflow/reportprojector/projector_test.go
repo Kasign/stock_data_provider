@@ -162,7 +162,9 @@ func validDeps() Dependencies {
 func projectionRequest() application.RunResultProjectionRequest {
 	return application.RunResultProjectionRequest{
 		RunRef: "run-1", SystemAsOf: time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
-		DeadlineAt:  time.Date(2026, 12, 5, 2, 0, 0, 0, time.UTC),
+		// SystemAsOf 是历史研究时点；DeadlineAt 是本次执行的真实等待截止时间，
+		// 两者不能共用固定历史日期，否则测试运行时会得到负数 LLM 超时预算。
+		DeadlineAt:  time.Now().UTC().Add(time.Hour),
 		TemplateRef: "report.research", TemplateVersion: "1.0.0",
 		StageOutcomes: map[string]string{
 			"news.prepare_evidence": "succeeded",

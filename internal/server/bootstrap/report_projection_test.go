@@ -8,6 +8,7 @@ import (
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -349,14 +350,33 @@ func evidenceIDs(records []researchapp.EvidenceRecord) []string {
 
 // TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs 验证 Server 映射不会改变快照引用的原始语义。
 func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
+	// Envelope.Payload 是 Quant 定义的强类型联合，测试也必须使用真实 Payload，
+	// 不能用普通 map 绕过生产代码要求的类型约束。
+	payload, err := quantresult.NewRiskPayload(quantrisk.Decision{
+		DecisionID:     "risk-decision-test",
+		Status:         quantrisk.DecisionReject,
+		RuleSetVersion: "risk-rules.test",
+		EvaluatedAt:    "2026-12-19T08:01:00Z",
+		SystemAsOf:     "2026-12-19T08:00:00Z",
+		Reasons: []quantrisk.Reason{{
+			Code: "HARD_GATE", Severity: quantrisk.SeverityBlock,
+			Status: quantrisk.ReasonTriggered, SafeMessage: "测试硬门禁已触发",
+			EvidenceRefs: []string{},
+		}},
+		InputRefs: []string{},
+	})
+	if err != nil {
+		t.Fatalf("build valid Quant Risk payload: %v", err)
+	}
+
 	envelopes := []quantresult.Envelope{
 		{
 			ResultID: "empty", SystemAsOf: "2026-12-19T08:00:00Z",
-			InputSnapshotRefs: []string{}, Payload: map[string]string{"status": "ok"},
+			InputSnapshotRefs: []string{}, Payload: payload,
 		},
 		{
 			ResultID: "nil", SystemAsOf: "2026-12-19T08:00:00Z",
-			InputSnapshotRefs: nil, Payload: map[string]string{"status": "ok"},
+			InputSnapshotRefs: nil, Payload: payload,
 		},
 	}
 
