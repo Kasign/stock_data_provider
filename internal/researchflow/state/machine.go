@@ -339,8 +339,7 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	gateCount, gatePassed, gateExecutionFailed := 0, true, false
 	// 逐个读取 Stage 的最终结果。每个 Stage 都必须有模板定义的传播策略，
 	// 这样系统才能明确知道它的降级、跳过、失败或阻断会对整次 Run 产生什么影响。
-	for _, s := range stages {
-		summary.StageOutcomes[s.Code] = s.Status
+	// 每个 Stage 只汇总一次，避免重复计数覆盖率、原因码或 Risk Gate 结果。
 	for _, s := range stages {
 		summary.StageOutcomes[s.Code] = s.Status
 		p, ok := policies[s.Code]
@@ -441,9 +440,7 @@ func AggregateRun(run domain.Run, stages []domain.Stage, attempts []domain.Attem
 	// Risk Gate 的结果单独决定“是否允许进一步行动”。
 	// Risk 执行失败或没有完成，不等于 Risk 已经判定 pass；reject/unknown 也不能被其他 Stage 的正向结果抵消。
 	if requiresHardRiskGate {
-		// A failed Run or failed gate execution is not an evaluated business decision.
-	if requiresHardRiskGate {
-		// A failed Run or failed gate execution is not an evaluated business decision.
+		// Run 本身失败或 Risk Stage 没有成功执行时，不能把它解释成已完成的业务风险判断。
 		if !gateExecutionFailed && gateCount > 0 && finalStatus != domain.RunFailed {
 			summary.ActionabilityStatus = "blocked"
 			if gatePassed && finalStatus == domain.RunSucceeded {

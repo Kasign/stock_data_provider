@@ -36,7 +36,8 @@ func newQuantDataSnapshotAdapter(data quantDataSnapshotPort) (*quantDataSnapshot
 //
 // request.SystemAsOf 是本次研究允许使用信息的业务截止时间，不是本机采集时间。
 // Data 的 DailyBarsQuery 为兼容既有命名仍使用 SystemObservedAtCutoff 字段，
-// 但这里传入的是 Run.SystemAsOf，Data 会据此执行历史 PIT 版本选择。func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
+// 但这里传入的是 Run.SystemAsOf，Data 会据此执行历史 PIT 版本选择。
+func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 	ctx context.Context,
 	request quantcontract.SnapshotCreateRequest,
 ) (quantcontract.SnapshotReferences, error) {
@@ -62,7 +63,8 @@ func newQuantDataSnapshotAdapter(data quantDataSnapshotPort) (*quantDataSnapshot
 // ReadAuthorizedCloseSeriesSnapshot 通过 Data 的授权读口取回快照，再转换为 Quant DTO。
 //
 // Data 负责验证授权、撤销状态、当前访问策略和快照内容；这里再次验证快照自身的
-// 内容完整性及请求身份，防止错误引用或错误用途的快照进入 Quant 计算。func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
+// 内容完整性及请求身份，防止错误引用或错误用途的快照进入 Quant 计算。
+func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	ctx context.Context,
 	snapshotRef, authorizationRef, purposeCode string,
 ) (quantcontract.CloseSeriesSnapshot, error) {
