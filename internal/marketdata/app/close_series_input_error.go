@@ -92,10 +92,10 @@ func newCloseSeriesInputErrorWithDiagnostics(reason CloseSeriesInputReason, deta
 			ObservedBars:       len(snapshot.Bars), MinimumRequiredBars: snapshot.CoverageEvidence.MinimumRequiredBars,
 			ExpectedTradingDays: snapshot.CoverageEvidence.ExpectedTradingDays,
 			RequestedLimit:      query.Limit, ExpectedSampleBars: expectedSampleBars,
-			TradingCalendarRef:  calendarRef,
-			SnapshotWarnings:    append([]string(nil), snapshot.Warnings...),
-			CoverageWarnings:    append([]string(nil), snapshot.CoverageEvidence.Warnings...),
-			BarQualities:        barQualities,
+			TradingCalendarRef: calendarRef,
+			SnapshotWarnings:   append([]string(nil), snapshot.Warnings...),
+			CoverageWarnings:   append([]string(nil), snapshot.CoverageEvidence.Warnings...),
+			BarQualities:       barQualities,
 		},
 	}
 }
