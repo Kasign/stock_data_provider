@@ -207,10 +207,21 @@ func (w *Worker) CancelRun(runRef string) int {
 
 // Execute claims and runs one Stage. The store remains the concurrency,
 // deadline, lease and fencing authority; this method only coordinates ports.
+// Execute 负责执行一个 Stage 的一次尝试（Attempt），不是一次性执行整个 Run。
+//
+// 用一个生活化的例子理解：Run 是一张分析任务单，Stage 是任务单上的步骤，Attempt 是某一步
+// 实际动手执行的一次记录。比如“计算 SMA20”是一个 Stage；第一次计算失败后，按重试规则
+// 再执行一次，就会产生新的 Attempt。这样系统既能知道哪一步失败，也能知道尝试过几次。
+//
+// 这个函数主要做流程协调：从数据库读取任务、认领执行权、调用具体模块、校验结果，最后提交。
+// 它不负责计算均线、不负责抓取新闻，也不直接编写 Quant/News 的业务规则。
 func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef string) (WorkerExecution, error) {
 	if strings.TrimSpace(runRef) == "" || strings.TrimSpace(stageRef) == "" || strings.TrimSpace(attemptRef) == "" {
 		return WorkerExecution{}, errors.New("Researchflow worker references are required")
 	}
+	// 第一步：读取执行前快照。
+	// 快照里有 Run、Stage、重试策略和资源策略。先检查它们彼此匹配，避免拿着一个 Run 的
+	// Stage 编号，却读取或执行了另一个 Run 的数据。此时还没有取得执行权，所以这里只读。
 	policySnapshot, err := w.store.LoadStageExecutionSnapshot(ctx, runRef, stageRef)
 	if err != nil {
 		return WorkerExecution{}, fmt.Errorf("load Researchflow retry policy snapshot: %w", err)
@@ -221,15 +232,23 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		strings.TrimSpace(policySnapshot.AuthenticatedCallerRef) == "" {
 		return WorkerExecution{}, errors.New("Researchflow retry policy snapshot is inconsistent")
 	}
+	// 第二步：向数据库申请执行权。
+	// ClaimAttempt 是原子操作：如果多个 Worker 同时想执行同一个 Stage，数据库只允许符合
+	// 状态机和并发限制的一个认领成功。FencingToken 是执行权凭证，后续提交时还会再次核对。
 	attempt, replayed, err := w.store.ClaimAttempt(ctx, runRef, stageRef, attemptRef, w.config.WorkerID,
 		w.config.LeaseDuration, policySnapshot.RetryPolicy.MaxAttempts, w.config.MaxParallel)
 	if err != nil {
 		return WorkerExecution{}, fmt.Errorf("claim Researchflow Stage: %w", err)
 	}
+	// 如果这是一次重复投递，并且数据库发现这次 Attempt 已经处理过，就直接返回原记录。
+	// 这保证消息重复送达不会让同一个 Attempt 被重复执行。
 	if replayed {
 		return WorkerExecution{Attempt: attempt, Replayed: true}, nil
 	}
 
+	// 第三步：认领成功后重新读取一次快照。
+	// 因为认领动作会改变 Stage/Attempt 状态，所以不能继续使用认领前的旧快照。
+	// 下面会核对 Stage 已进入 running、Attempt 编号一致，并确认策略快照没有发生变化。
 	snapshot, err := w.store.LoadStageExecutionSnapshot(ctx, runRef, stageRef)
 	if err != nil {
 		return WorkerExecution{Attempt: attempt}, fmt.Errorf("load Researchflow execution snapshot: %w", err)
@@ -257,6 +276,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		return WorkerExecution{Attempt: attempt}, ErrWorkerDeadline
 	}
 
+	// 第四步：为本次执行建立统一的超时上下文。
+	// context 可以理解成 Go 里传递“取消信号”和“剩余时间”的对象。Run 到达 Deadline 后，
+	// 这个上下文会自动结束，正在等待网络请求或执行计算的模块应当停止工作。
 	runCtx, cancelRun := context.WithTimeout(ctx, runRemaining)
 	defer cancelRun()
 	baseExecCtx, cancelExecutionCause := context.WithCancelCause(runCtx)
@@ -268,8 +290,13 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	stopHeartbeat := make(chan struct{})
 	heartbeatDone := make(chan struct{})
 	heartbeatErr := make(chan error, 1)
+	// 同时启动心跳协程，定期向数据库续租。主流程执行 Provider 时，心跳在后台运行。
+	// 如果续租失败，Worker 可能已经失去执行权，必须取消主流程，不能再把迟到的结果写回去。
 	go w.heartbeat(runCtx, cancelExecutionCause, snapshot, attempt, stopHeartbeat, heartbeatDone, heartbeatErr)
 
+	// 第五步：从 Run 的完整参数快照中，取出当前 Stage 专属的参数。
+	// 例如一个 Run 同时有 sma20、trend 两个 Stage，它们的参数分别存放；执行 sma20 时，
+	// 这里只把 sma20 的参数交给执行器，避免不同步骤读错参数。
 	stageParameters, parametersErr := template.StageParameters(snapshot.ParameterScope, snapshot.Parameters, snapshot.Stage.Code)
 	var result StageExecutionResult
 	var executeErr error
@@ -282,6 +309,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			ReasonCodes:   []string{ReasonCodeStageParametersMissing},
 		}
 	} else {
+		// 把执行所需信息整理成统一请求，再交给具体模块。
+		// SystemAsOf 是研究允许使用信息的截止时间；DeadlineAt 是这次 Run 最晚允许结束的时间，
+		// 两者用途不同，不能把“现在时间”当作历史研究截止时间。
 		request := StageExecutionRequest{
 			Run:                    snapshot.Run,
 			Stage:                  snapshot.Stage,
@@ -296,6 +326,8 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 		result, executeErr = w.executor.ExecuteStage(execCtx, request)
 	}
+	// 第六步：业务执行结束，先关闭心跳并等待它真正退出。
+	// 等待完成后再检查心跳错误，避免主流程已经准备提交，后台心跳却还在报告租约丢失。
 	close(stopHeartbeat)
 	<-heartbeatDone
 	select {
@@ -310,6 +342,8 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 	default:
 	}
+	// Provider 即使返回了结果，也必须确认它是在 Run Deadline 之前完成的。
+	// 超时之后返回的结果不能被当作按时完成的研究结果。
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		return WorkerExecution{Attempt: attempt}, ErrWorkerDeadline
 	}
@@ -331,6 +365,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 		return WorkerExecution{Attempt: attempt}, nil
 	}
+	// 第七步：处理执行器返回的错误。
+	// 执行器的错误可能来自 Provider 网络故障、数据缺失或代码异常。这里先转换成统一 Fault，
+	// 记录稳定原因码和安全错误信息；重试与否稍后仍由 Run 创建时冻结的 RetryPolicy 决定。
 	if executeErr != nil {
 		if execCtx.Err() != nil {
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("Researchflow Stage execution context ended: %w", execCtx.Err())
@@ -377,9 +414,15 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			DiagnosticRefs: []string{string(diagnostic)},
 		}
 	}
+	// 第八步：检查“状态”和“返回内容”是否相互匹配。
+	// 例如成功必须有业务输出，阻断必须有原因码，取消不能伪装成成功。
+	// 这一步只校验协议，不会替 Quant 重新计算指标，也不会把缺失数据补成正常值。
 	if err := ValidateStageExecutionResult(result); err != nil {
 		return WorkerExecution{Attempt: attempt}, err
 	}
+	// 第九步：统一生成并验证 Stage Output。
+	// Provider 只提供业务数据；Run/Stage/Attempt 身份、输出引用和 Schema 版本由 Researchflow 生成。
+	// 这样可以防止某个模块误把别的 Run 的结果写进当前 Run，也能防止输出结构悄悄变化。
 	var stageOutput *StageOutputCommit
 	if result.StageStatus == domain.StageSucceeded || result.StageStatus == domain.StageDegraded ||
 		((result.StageStatus == domain.StageFailed || result.StageStatus == domain.StageRetryWait) && result.ProviderResult != nil) {
@@ -418,6 +461,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 			PayloadSchemaRef:    entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 		}
 	}
+	// 第十步：如果本次失败允许重试，计算下一次可重试时间。
+	// RetryPolicy 中的最大次数和原因码白名单才是最终依据；Provider 返回的 RetryableHint
+	// 只是诊断信息，不能自行决定系统一定重试。
 	if result.StageStatus == domain.StageRetryWait {
 		retryNow, retryErr := w.clock.NowUTC(ctx)
 		if retryErr != nil {
@@ -453,6 +499,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	stage.QualityStatus = result.QualityStatus
 	stage.RiskDecision = result.RiskDecision
 	stage.FinishedAt = nil
+	// 最后一步：把 Attempt 状态、Stage 状态、Fault 和输出封装成一次提交。
+	// 数据库提交时会再次检查 Worker 身份、租约和 FencingToken；只有仍持有执行权的 Worker
+	// 才能写入结果。这样旧 Worker 的迟到结果不会覆盖新一次执行的结果。
 	commit := WorkerResultCommit{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref,
 		WorkerID: w.config.WorkerID, FencingToken: attempt.FencingToken,
@@ -465,6 +514,9 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 	return WorkerExecution{Attempt: attempt, Committed: true}, nil
 }
 
+// heartbeat 是后台心跳：它只负责续租，不执行任何分析业务。
+// stop 通道表示 Stage 已正常执行完毕；ctx 结束表示 Run 已取消或超时；
+// 续租失败则通知主流程取消执行，避免失去执行权后仍继续写入结果。
 func (w *Worker) heartbeat(ctx context.Context, cancel context.CancelCauseFunc, snapshot StageExecutionSnapshot, attempt domain.Attempt,
 	stop <-chan struct{}, done chan<- struct{}, failures chan<- error) {
 	defer close(done)
