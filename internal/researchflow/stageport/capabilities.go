@@ -33,8 +33,8 @@ type ServiceIdentityRequirement struct {
 	RequiredScopes []string
 }
 
-// StageCapability combines one public Stage executor registration with the
-// resources and trusted service identity required by that Stage.
+// StageCapability 把一个 Stage 的执行器、资源策略和可信服务身份要求放在一起。
+// 组合根根据此判断该 Stage 的依赖是否已完整装配，不需要了解模块内部如何实现执行器。
 type StageCapability struct {
 	Registration       Registration
 	ResourcePolicyRefs []string
