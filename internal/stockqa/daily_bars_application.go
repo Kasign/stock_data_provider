@@ -11,7 +11,7 @@ import (
 // 它只保存 Data 的只读 Port 和 Server 传入的实际复权配置，不复制数据读取逻辑。
 type DailyBarsApplication struct {
 	// reader 是 Data Module 暴露的只读 Port；StockQA 不持有 Repository 或数据库连接。
-	reader marketdataapp.DailyBarsV2Reader
+	reader          marketdataapp.DailyBarsV2Reader
 	// adjustmentBasis 来自 Server 的 Data 配置，保证问股与其他 Data 消费者使用同一复权口径。
 	adjustmentBasis marketdataapp.AdjustmentBasis
 }

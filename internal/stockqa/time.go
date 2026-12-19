@@ -50,12 +50,8 @@ type TimeSource interface {
 }
 
 // ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
-// 后续采集到的历史数据是否可用于 AsOf，由各数据模块按来源业务可用时间判断，
-// 不能把 SystemAsOf 或数据系统观察时间误当成历史事实的可用性门槛。
-// ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
-// 日期按中国市场时区解释；返回值统一转为 UTC，供跨模块查询契约使用。
-// 后续采集到的历史数据是否可用于 AsOf，由各数据模块按来源业务可用时间判断，
-// 不能把 SystemAsOf 或数据系统观察时间误当成历史事实的可用性门槛。
+// 日期按中国市场时区解释，返回值统一转为 UTC；历史数据是否在 AsOf 可用，由生产者按来源业务可用时间判断。
+// SystemAsOf 和数据系统观察时间只用于锚定/诊断，不能替代历史事实的业务可用时间。
 func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression string) (AnalysisTime, error) {
 	if ctx == nil {
 		return AnalysisTime{}, errors.New("时间解析 context 不能为空")
@@ -139,10 +135,8 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	return AnalysisTime{}, fmt.Errorf("%w: 无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天和近 N 天", errInvalidTimeExpression, expression)
 }
 
-// ValidateAnalysisTime 防止调用方覆盖服务端时点或提交未来、反向的查询窗口。
-// 这里校验的是时间结构和边界，不负责判断某条行情、新闻或财务事实在 AsOf 时是否已公开。
-// ValidateAnalysisTime 校验服务端锚点、时间模式和窗口字段之间的一致性。
-// 它不验证具体数据事实的 PublishedAt/AvailableAt；那是各生产者读取 Port 的职责。
+// ValidateAnalysisTime 校验服务端锚点、时间模式和窗口字段之间的一致性，防止未来时点或反向窗口。
+// 它不判断行情、新闻或财务事实在 AsOf 时是否已公开；PublishedAt/AvailableAt 的 PIT 判断属于生产者读取 Port。
 func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
 		return errors.New("SystemAsOf 和 AsOf 必须有值")

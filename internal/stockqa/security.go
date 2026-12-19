@@ -22,14 +22,14 @@ type SecuritySearchReader interface {
 // SecurityRef 是经过 Data 证券目录确认的证券身份，不承载行情或公司基本面事实。
 type SecurityRef struct {
 	// Symbol 是 Data 目录使用的规范证券标识，也是后续行情读取的查询键。
-	Symbol string
+	Symbol        string
 	// Code 是证券代码，保留独立字段以便展示和诊断，不用它替代 Symbol。
-	Code string
+	Code          string
 	// Name 和 Exchange 用于向用户展示及复核证券身份。
-	Name string
-	Exchange string
+	Name          string
+	Exchange      string
 	// Source 与 SourceVersion 记录证券身份的来源及目录版本，便于追溯解析依据。
-	Source string
+	Source        string
 	SourceVersion string
 }
 
@@ -54,10 +54,10 @@ type SecurityResolution struct {
 	// Candidates 只在完整候选集确有多个结果时提供；不完整列表绝不暴露给用户选择。
 	Candidates []SecurityRef
 	// 以下字段保留 Data 返回的质量与诊断信息，不参与历史业务时间判断。
-	QualityStatus marketdataapp.QualityStatus
-	FetchedAt time.Time
+	QualityStatus  marketdataapp.QualityStatus
+	FetchedAt      time.Time
 	QualityReasons []string
-	Reason string
+	Reason         string
 }
 
 // ResolveSecurity 只接受 Data 返回的唯一、字段完整的证券身份；多候选必须交由用户澄清。

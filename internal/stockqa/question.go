@@ -17,7 +17,6 @@ type Question struct {
 	Text string
 }
 
-// ValidateQuestion 只校验用户原始输入边界，不猜测证券、时间或问题类型。
 // ValidateQuestion 只校验原始文本是否可处理，不在入口层猜测证券、时间或问题类型。
 // 字符数按 Unicode 字符而非 UTF-8 字节计算，避免中文问题被错误地按字节数限长。
 func ValidateQuestion(question Question) error {
