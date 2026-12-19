@@ -58,6 +58,7 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 			if group.Group != groupIndex+1 || group.SampleCount < 0 {
 				return GroupReturnSeriesResult{}, invalid("group return series contains invalid group metadata")
 			}
+			// 空组不参与该组的跨日均值；有效日期数按组分别统计。
 			if group.SampleCount == 0 {
 				if group.Return != nil {
 					return GroupReturnSeriesResult{}, invalid("empty group must not contain a return")
@@ -77,6 +78,7 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 			groupSums[groupIndex].Add(groupSums[groupIndex], value)
 			groupDateCounts[groupIndex]++
 		}
+		// 头尾组收益差仅在两个端点组都有有效收益时参与跨日平均。
 		if point.TopBottomSpread != nil {
 			spread, parseErr := parseDecimal(*point.TopBottomSpread)
 			if parseErr != nil {

@@ -113,6 +113,7 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		return FactorResearchSeriesExecutionResult{}, fmt.Errorf("%w: %v", ErrInvalidFactorResearchSeriesSnapshot, err)
 	}
 
+	// 每个决策日都保留一条记录；只有实际完成的 IC 才进入 IC 序列统计。
 	decisions := make([]result.FactorResearchSeriesDecision, 0, len(batch.Snapshots))
 	icObservations := make([]researchfactor.ICObservation, 0, len(batch.Snapshots))
 	groupObservations := make([]researchfactor.DatedGroupReturnObservation, 0, len(batch.Snapshots))
@@ -190,6 +191,8 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		return FactorResearchSeriesExecutionResult{}, fmt.Errorf("build FactorResearchSeries payload: %w", err)
 	}
 
+	// 父级状态只有在所有日期的 Rank IC 和分组收益都完成时才标记 completed。
+	// 全部日期均因样本数不足而无法计算时标记 insufficient_sample，其余部分缺失标记 insufficient_data。
 	resultStatus := "completed"
 	if !allComplete {
 		resultStatus = "insufficient_data"
@@ -291,6 +294,7 @@ func buildFactorResearchSeriesDecision(
 	if decision.RankICStatus == "completed" {
 		icObservation = &researchfactor.ICObservation{DecisionDate: decision.DecisionDate, RankIC: *decision.RankIC}
 	}
+	// 单日状态同时考虑 Rank IC 与分组收益；undefined 不等同于样本不足。
 	status := "completed"
 	if decision.RankICStatus != "completed" || decision.GroupReturnStatus != "completed" {
 		status = "insufficient_data"

@@ -66,6 +66,7 @@ func BuildRankICInput(
 		Exclusions: make([]ObservationExclusion, 0),
 	}
 
+	// 因子只使用决策日及之前最近 requiredBars 个交易日，避免把未来行情带入特征。
 	featureDates := snapshot.FeatureTradingDates[len(snapshot.FeatureTradingDates)-requiredBars:]
 	for _, security := range snapshot.Securities {
 		member := security.Membership
@@ -76,6 +77,7 @@ func BuildRankICInput(
 
 		featureBars := indexResearchBars(security.FeatureBars)
 		closes := make([]string, 0, requiredBars)
+		// 因子依赖窗口内的全部行情，因此其业务可用时间取所有输入行情中最晚的时间。
 		factorAvailableAt := time.Time{}
 		featureUnavailable := false
 		for _, date := range featureDates {
@@ -116,6 +118,7 @@ func BuildRankICInput(
 			continue
 		}
 		outcomeBars := indexResearchBars(security.OutcomeBars)
+		// 只用完整未来窗口的终点行情计算标签；中间日数据不代替终点，也不补齐缺失收益。
 		outcomeBar, exists := outcomeBars[outcomeEndDate]
 		if !exists {
 			result.Exclusions = append(result.Exclusions, ObservationExclusion{Symbol: member.Symbol, ReasonCode: "forward_return_bar_missing"})
@@ -129,6 +132,7 @@ func BuildRankICInput(
 		if err != nil {
 			return RankICInputBuildResult{}, fmt.Errorf("calculate forward return for %s: %w", member.Symbol, err)
 		}
+		// 标签只有在基准价和终点价都已业务可用后才算可用，取两者中较晚的时间。
 		forwardReturnAvailableAt, _ := time.Parse(time.RFC3339Nano, outcomeBar.BusinessAvailableAt)
 		outcomeBaseAvailableAt, _ := time.Parse(time.RFC3339Nano, security.OutcomeBaseBusinessAvailableAt)
 		if outcomeBaseAvailableAt.After(forwardReturnAvailableAt) {
@@ -165,6 +169,7 @@ func researchFactorCalculator(code string) (int, func([]string) (quantfactor.Dec
 	}
 }
 
+// indexResearchBars 将已通过 Snapshot.Validate 的唯一交易日行情转成按日期索引，便于精确取数。
 func indexResearchBars(bars []researchdata.ResearchDailyBar) map[string]researchdata.ResearchDailyBar {
 	indexed := make(map[string]researchdata.ResearchDailyBar, len(bars))
 	for _, bar := range bars {
