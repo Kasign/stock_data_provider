@@ -17,8 +17,8 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/template"
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
+	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
 // TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer verifies that
@@ -269,11 +269,11 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 	input := RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "expired-normal-summary-" + suffix,
 		SummarySchemaVersion: "summary-v1", OutboxRef: "expired-normal-outbox-" + suffix,
-		TerminalStatus: domain.RunSucceeded,
-		ResultRef: "expired-normal-result-" + suffix,
+		TerminalStatus:      domain.RunSucceeded,
+		ResultRef:           "expired-normal-result-" + suffix,
 		ResultSchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
-		ResultPayload: json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
-		Summary: domain.ResultSummary{
+		ResultPayload:       json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
+		Summary:             domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
 			DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
