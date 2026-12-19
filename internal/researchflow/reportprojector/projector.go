@@ -181,6 +181,10 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 // ProjectRunResult assembles a complete report for a terminal Run. It returns
 // ErrReportNotAvailable when authoritative inputs are missing, so the Finalizer
 // omits result_ref and the Run still ends with its ResultSummary.
+// ProjectRunResult 把一条已经结束的 Run 转换成完整研究报告。
+// 这里不负责执行 News/Quant Stage，而是读取它们已经持久化的结果，再做最后一次身份、PIT 和质量校验。
+// 任何必要的权威事实缺失时，返回 ErrReportNotAvailable；Finalizer 会保留 ResultSummary，
+// 但不生成一个看起来完整、实际却缺数据的空报告。
 func (p *Projector) ProjectRunResult(
 	ctx context.Context,
 	request application.RunResultProjectionRequest,
@@ -196,10 +200,14 @@ func (p *Projector) ProjectRunResult(
 		return nil, fmt.Errorf("%w: %v", ErrReportNotAvailable, err)
 	}
 
+	// 先读取当前 Run 关联的 Quant 结果。读取器会检查 Run/Stage/Output 关联和授权，
+	// 不能只凭前端传来的结果 ID 就把某条 Quant 记录放进报告。
 	quantResults, err := p.deps.QuantResults.ReadResultsForRun(ctx, request.RunRef)
 	if err != nil {
 		return nil, fmt.Errorf("read quant results: %w", err)
 	}
+	// 再读取当前 Run 关联的 News Evidence。News 缺失可以作为报告限制说明，
+	// 但不能伪造空新闻、空 Evidence 或空 Claim 来假装新闻链路成功。
 	evidenceRead, err := p.deps.Evidence.ReadEvidenceForRun(ctx, request.RunRef)
 	if err != nil {
 		return nil, fmt.Errorf("read evidence: %w", err)
@@ -213,9 +221,13 @@ func (p *Projector) ProjectRunResult(
 			riskStageStatus, riskStagePresent = "excluded", true
 		}
 	}
+	// Risk 是完整研究报告的必要输入。Risk 没有成功产出权威结论时，报告不能被标记为完整。
+	// 不能用 SMA20、趋势分数或 LLM 的正向描述代替 Risk 判断。
 	if !riskStagePresent || (riskStageStatus != "succeeded" && riskStageStatus != "degraded") {
 		return nil, fmt.Errorf("%w: mandatory Risk Stage outcome is %q", ErrReportNotAvailable, riskStageStatus)
 	}
+	// 过滤掉失败、阻断、超时、取消或被排除 Stage 的 Quant 结果。
+	// 数据库里存在某条结果记录，不代表它就能用于当前报告；必须同时看它所属 Stage 的终态。
 	quantResults, err = p.authoritativeQuantResults(quantResults, request.StageOutcomes, request.ExcludedStageCodes)
 	if err != nil {
 		return nil, err
@@ -259,6 +271,8 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: build report conclusion: %v", ErrReportNotAvailable, err)
 	}
+	// LLM 只负责把已验证材料组织成自然语言解释。它不是行情、新闻公开时间、指标或 Risk 的权威来源。
+	// 模型失败时记录解释失败状态，但不改变上面已经计算出的确定性结论。
 	modelResponse, explanationStatus, explanationFailure := p.generateExplanationDetailed(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{

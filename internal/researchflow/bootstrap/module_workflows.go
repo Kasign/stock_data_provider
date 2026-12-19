@@ -92,6 +92,9 @@ func (s *ModuleWorkflowSet) publish(ctx context.Context, publisher templatePubli
 // BuildModuleWorkflowSet constructs the complete News/Quant workflow template
 // set and immutable Output Registry set from module-owned declarations.
 // Server supplies only declarations and an opaque Researchflow ModuleResourcePolicies handle.
+// BuildModuleWorkflowSet 把 News、Quant 等模块“声明自己能做什么”的信息，组装成用户可选择的分析模板。
+// 业务模块负责提供 Stage 执行器和输出格式；Researchflow 负责组合模板、依赖和参数规则。
+// 这样 Server 不必再复制一份 News/Quant 的业务流程定义。
 func BuildModuleWorkflowSet(
 	declarations []stageport.ModuleCapabilities,
 	policies *ModuleResourcePolicies,
@@ -102,6 +105,8 @@ func BuildModuleWorkflowSet(
 	if len(declarations) == 0 {
 		return nil, errors.New("Researchflow module workflow declarations are empty")
 	}
+	// 先检查各模块的能力声明是否完整，例如 Stage 是否重复、是否有执行器、输出 Schema 是否齐全。
+	// 声明不完整时在服务启动阶段就报错，不要等用户创建 Run 后才发现某一步根本无法执行。
 	if err := validateModuleDeclarations(declarations); err != nil {
 		return nil, fmt.Errorf("validate module workflow declarations: %w", err)
 	}
@@ -118,6 +123,7 @@ func BuildModuleWorkflowSet(
 	templates := make([]template.WorkflowTemplate, 0, 7)
 	registries := outputs.all()
 
+	// News 模块没有被装配时，就不生成 News 模板；不能凭空造一个空的新闻步骤。
 	newsDeclaration, hasNews := moduleDeclaration(declarations, "news")
 	newsPrepareDeclared := false
 	if hasNews {
@@ -153,6 +159,8 @@ func BuildModuleWorkflowSet(
 		}
 	}
 
+	// Quant 模块的 Stage 独立注册：SMA20、Factor、Trend、Risk 可以各自执行。
+	// 如果其中某个能力没有声明，就不生成对应的单项模板。
 	quantDeclaration, hasQuant := moduleDeclaration(declarations, "quant")
 	if hasQuant {
 		providerCodes, ok := resourceInventory(quantDeclaration, stageport.QuantDailyBarsProvidersRef, stageport.ResourceInventoryProviderCodes)
@@ -224,6 +232,8 @@ func BuildModuleWorkflowSet(
 				break
 			}
 		}
+		// 只有四个必要 Quant Stage 都有真实输出契约时，才生成组合 Quant Research 模板。
+		// 这不是要求四个 Stage 必须同时成功，而是要求部署确实具备这四种执行能力。
 		if allPresent {
 			orderedDescriptors := make([]stageport.OutputRegistryDescriptor, 0, len(requiredCodes))
 			discriminators := make([][3]string, 0, len(requiredCodes))
@@ -257,6 +267,8 @@ func BuildModuleWorkflowSet(
 			templates = append(templates, researchTemplate)
 			registries = append(registries, combined)
 
+			// 完整研究报告还需要 News Prepare Evidence 能力。
+			// 没有该能力时仍可提供 Quant 研究模板，但不能发布一个承诺生成完整报告的模板。
 			if newsPrepareDeclared {
 				prepareRegistry, found := outputs.forStage(newsstagecontract.PrepareEvidenceStageCode)
 				if !found {
@@ -276,6 +288,8 @@ func BuildModuleWorkflowSet(
 		}
 	}
 
+	// 汇总模块提供的输出注册表，并创建不可变 Registry 集合。
+	// Registry 描述某个 Stage 的结果类型和 Schema，Worker 保存结果前会按它检查数据格式。
 	registryPorts := make([]application.StageOutputRegistry, 0, len(registries))
 	for _, registry := range registries {
 		registryPorts = append(registryPorts, registry)

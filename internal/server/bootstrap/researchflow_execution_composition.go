@@ -58,6 +58,9 @@ func newResearchflowComposition(
 	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmConfigs...)
 }
 
+// newResearchflowCompositionWithSearchProviderSet 是 Server 的“总接线处”。
+// 它不负责执行新闻搜索或计算指标，而是把 Data、News、Quant、Researchflow 和 LLM 的现有能力连接起来。
+// 可以把各模块想成独立工具箱：这里负责把正确的工具交给正确的流程，不复制工具箱内部的业务代码。
 func newResearchflowCompositionWithSearchProviderSet(
 	ctx context.Context,
 	shared *serverresources.Resources,
@@ -99,6 +102,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
+	// News 搜索需要证券名称时，复用 Data 模块已有的证券名称查询能力。
+	// 这里只传递接口，不把 Data 的内部实现搬进 News；新闻和股票的长期关联也不由 News 负责。
 	var securityNameResolver newsmodulebootstrap.SecurityNameResolver
 	if dataModule != nil {
 		securityNameResolver = dataModule
@@ -121,6 +126,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 	}
 	newsDeclaration := newsCapabilities.Declaration()
 
+	// Quant 的输入来自 Data，因此这里先建立 Data → Quant 的适配器。
+	// 适配器负责把 Data 的数据结构转换成 Quant 约定的接口，Quant 不直接依赖 Data 内部类型。
 	var quantCapabilities *quantbootstrap.ResearchflowCapabilities
 	if dataModule != nil {
 		providerCodes := dailyBarsProviderCodes(dataModule)
@@ -159,6 +166,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 			}
 		}
 	}
+	// 把已装配模块的能力声明收集起来。后面的 Researchflow 根据这些声明生成模板和输出注册表。
+	// 注意：声明代表当前部署真实具备的能力，不是简单列出代码仓库里理论上存在的所有功能。
 	declarations := []stageport.ModuleCapabilities{newsDeclaration}
 	if quantCapabilities != nil {
 		declarations = append(declarations, quantCapabilities.Declaration())
@@ -172,6 +181,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
 	}
 
+	// 创建 Researchflow 持久化能力。Run、Stage、Attempt 和 Stage Output 都要进入数据库，
+	// 不能只保存在浏览器状态里；用户换浏览器或设备后仍然需要读取同一次研究。
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
 		MaxQueuedRuns: capacity.MaxQueuedRuns,
 		MaxWorkers:    capacity.MaxWorkers,
@@ -186,6 +197,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 	// 任一已装配的 Quant Stage 都要求授权读取路径：只按 quant.sma20 判断会漏掉
 	// 仅含其它 Quant Stage 的装配。四个 Stage 共用同一张 quant_results 表与同一套
 	// 授权读取链，因此任一已装配 Stage 的 repository 都足以建立 GetResult。
+	// 报告生成时读取 Quant 结果，必须先证明结果属于当前 Run 的对应 Stage。
+	// 因此先建立“Run ↔ Stage ↔ Output ↔ Quant Result”的关联校验，再调用 Quant 自己的授权读取用例。
 	var quantResultReader *researchflowQuantResultReader
 	var quantResultsForRun quantResultsForRunUseCase
 	if quantCapabilities != nil {
@@ -218,6 +231,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。GetEvidence 复用组合根
 	// 已持有的 newsRepository，不改 News 授权读取内核，也不改 bootstrap.go 的装配顺序。
 	// 与 Quant 分开：身份模型（NewsID 对内容寻址 result_id）、策略锁表与授权主体都不同。
+	// News Evidence 使用 News 自己的授权读取逻辑。这里再增加 Run 与 Evidence 的关联验证，
+	// 确保报告只能读取当前 Run 实际关联的新闻证据，而不是数据库里任意一条新闻。
 	getNewsEvidence, err := newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
 	if err != nil {
 		return nil, fmt.Errorf("create News authorized Evidence reader: %w", err)
@@ -237,6 +252,9 @@ func newResearchflowCompositionWithSearchProviderSet(
 	// 报告投影是唯一一个 "Run 终态 → 完整报告" 生产者。它只在 Quant 结果读取路径
 	// 已装配时构造；否则创建报告型 Run 会在准入阶段被拒绝。投影器本身由
 	// Researchflow Bootstrap 组装，Server 只提供 Run 绑定的中立输入与可信身份。
+	// Report Projector 是完整报告的唯一生产者：把已验证的 Quant 结果、News Evidence 和 Research 结论组合起来。
+	// 如果必要的 Quant 读取能力没有装配，就不创建 Projector；报告型 Run 会在创建时被拒绝，
+	// 避免所有 Stage 都执行完了，最后才发现根本没有生成完整报告的能力。
 	var reportProjector researchflowbootstrap.ReportProjector
 	if quantCapabilities != nil && quantResultsForRun != nil {
 		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)

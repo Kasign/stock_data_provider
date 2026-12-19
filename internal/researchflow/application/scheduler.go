@@ -32,6 +32,11 @@ type SchedulePlan struct {
 // persisted Run/Stage snapshot. It plans state transitions separately from dispatch;
 // ClaimAttempt remains the cross-process authority and enforces concurrency limits
 // transactionally before creating an Attempt.
+// BuildSchedulePlan 根据数据库里当前 Run 和 Stage 的状态，计算“哪些步骤现在可以执行”。
+// 它只生成计划，不直接抢任务，也不直接写 Attempt。真正的执行权仍由 Worker 调用数据库 ClaimAttempt 获得。
+//
+// 例如：行情 Stage 还在运行，依赖它的指标 Stage 就继续等待；两个互不依赖的 Stage 可以并行。
+// 如果某个必需依赖已经失败或输出不符合下游输入要求，下游 Stage 才会被标记为 blocked。
 func BuildSchedulePlan(
 	ctx context.Context,
 	run domain.Run,
@@ -56,6 +61,8 @@ func BuildSchedulePlan(
 	if run.DeadlineAt.IsZero() || !now.Before(run.DeadlineAt.UTC()) {
 		return SchedulePlan{}, state.ErrDeadlineExceeded
 	}
+	// 建立 Stage Ref → Stage 的查找表。依赖关系保存的是 Ref，所以先建表才能快速找到上游步骤。
+	// 同时检查每个 Stage 确实属于当前 Run，防止把别的 Run 的步骤串进来。
 	byRef := make(map[string]domain.Stage, len(stages))
 	seenCodes := make(map[string]struct{}, len(stages))
 	for _, stage := range stages {
@@ -73,12 +80,16 @@ func BuildSchedulePlan(
 	}
 	plan := SchedulePlan{}
 	ready := make([]domain.Stage, 0, len(stages))
+	// 逐个查看 Stage 当前状态：running 计入占用并发数，ready 等待派发，pending 则检查依赖。
+	// retry_wait 只有到了 RetryAt 才重新进入候选队列，不会提前重试。
 	for _, stage := range stages {
 		switch stage.Status {
 		case domain.StageRunning:
 			plan.ActiveCount++
 		case domain.StageReady:
 			ready = append(ready, stage)
+			// pending 表示还没开始。只有依赖都结束且输出满足当前 Stage 的输入契约，才能进入 ready。
+			// 上游失败、被阻断或没有输出时，下游不能假装有输入继续运行。
 		case domain.StagePending:
 			allDependenciesTerminal := true
 			dependencyBlocked := false
@@ -155,6 +166,8 @@ func BuildSchedulePlan(
 	}
 	sort.Slice(ready, func(i, j int) bool { return less(ready[i], ready[j]) })
 	sort.Strings(plan.WaitingRefs)
+	// 根据最大并行数减去当前正在运行的 Stage，得到本轮可派发的名额。
+	// 这里算出的 Dispatch 只是建议列表；多个 Server/Worker 同时工作时，数据库认领仍会再次限流。
 	plan.AvailableSlots = maxParallel - plan.ActiveCount
 	if plan.AvailableSlots < 0 {
 		plan.AvailableSlots = 0
@@ -193,6 +206,9 @@ type SchedulePlanPersistResult struct {
 // PersistSchedulePlan applies only Pending -> Ready and Pending -> Blocked
 // transitions. Dispatch is advisory: ClaimAttempt remains the authority that
 // atomically reserves an Attempt and enforces cross-worker concurrency.
+// PersistSchedulePlan 只保存调度器计算出的 Pending → Ready / Pending → Blocked 状态变化。
+// 每次写入都带旧版本号做比较并交换（CAS）：如果期间 Stage 已被别人修改，说明计划过期，
+// 调用方必须重新读取整个 Run，再重新计算计划，不能拿旧计划继续派发。
 func PersistSchedulePlan(ctx context.Context, store SchedulePlanStore, plan SchedulePlan) (SchedulePlanPersistResult, error) {
 	if store == nil {
 		return SchedulePlanPersistResult{}, errors.New("Researchflow schedule plan store is required")

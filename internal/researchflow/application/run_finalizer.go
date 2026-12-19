@@ -99,6 +99,9 @@ func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, id
 	return &RunFinalizer{store: store, clock: clock, ids: ids, projector: projector, outputKinds: outputKinds, config: config}, nil
 }
 
+// Finalize 在所有 Stage 到达可汇总状态后，计算 Run 的最终状态并保存结果。
+// 它先生成 ResultSummary（说明哪些步骤成功、降级、阻断），再根据模板声明决定是否还要生成完整报告。
+// 即使完整报告不可用，也应保留 ResultSummary，让用户仍能看到实际执行到了哪一步。
 func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinalizationResult, error) {
 	if f == nil || f.store == nil || f.clock == nil || f.ids == nil {
 		return RunFinalizationResult{}, errors.New("Researchflow run finalizer is not configured")
@@ -118,6 +121,8 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	if err != nil {
 		return RunFinalizationResult{}, fmt.Errorf("read database UTC time for Run finalization: %w", err)
 	}
+	// AggregateRun 根据每个 Stage/Attempt 的真实状态，计算整次 Run 是 succeeded、partial 还是 failed。
+	// 这里会应用模板冻结的依赖传播和必要 Risk Gate 规则；不能因为某个指标分数高就覆盖 Risk 结论。
 	run, err := state.AggregateRun(snapshot.Run, snapshot.Stages, snapshot.Attempts,
 		snapshot.PropagationPolicies, snapshot.HardRiskStageCodes, snapshot.RequiresHardRiskGate, now.UTC())
 	if err != nil {
@@ -139,6 +144,8 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
 		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
+	// 只有正常完成且模板明确声明“需要完整报告”的 Run，才进入报告投影。
+	// summary_only 模板只保存摘要，不应该因为 Server 恰好装配了 LLM 就额外生成完整报告。
 	if reportBearingTerminal(run.Status, run.TerminationReason) {
 		// Only a template that explicitly declares a complete report may produce
 		// one. A summary-only template must never emit a RunResult, even when a
@@ -173,6 +180,8 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
 				defer cancelProjection()
 			}
+			// 把冻结的 Run 身份、研究截止时间、模板版本和各 Stage 终态交给报告投影器。
+			// 投影器只能读取属于这个 Run 的权威数据；它不能自行改研究截止时间或借用其他 Run 的结果。
 			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
 				RunRef:             runRef,
 				SystemAsOf:         snapshot.Run.SystemAsOf,
@@ -231,6 +240,8 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			return RunFinalizationResult{}, fmt.Errorf("workflow template declares unsupported output kind %q", outputKind)
 		}
 	}
+	// 最后由 Storage 原子保存 ResultSummary、可用的完整报告、Outbox 和 Run 终态。
+	// 如果并发情况下 Run 已被其他流程更新，Storage 会用 ExpectedVersion 拒绝过期写入。
 	finalized, err := f.store.FinalizeRunResult(ctx, record)
 	if err != nil {
 		return RunFinalizationResult{}, fmt.Errorf("persist Researchflow Run finalization: %w", err)
