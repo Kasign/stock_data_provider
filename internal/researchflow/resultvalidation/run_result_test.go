@@ -44,14 +44,27 @@ func TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs(t *testing.T
 		t.Fatalf("测试前提不成立：期望第二个 Quant 结果是明确拒绝的 Risk，实际为 %+v", composed.QuantResults)
 	}
 
+	// 同时清空 Envelope 和强类型 Payload 的事实引用，避免用互相矛盾的数据验证放行规则。
+	decision := authoritativeRiskDecision()
+	decision.InputRefs = []string{}
+	decision.Reasons[0].EvidenceRefs = []string{}
+	riskResult := riskEnvelopeV2(t, decision)
+	riskResult.InputSnapshotRefs = []string{}
+	composed.QuantResults[1] = riskResult
+	projectedRisk, err := RiskDecisionFromQuantEnvelope(riskResult)
+	if err != nil {
+		t.Fatalf("构造无引用的权威 Risk reject 失败：%v", err)
+	}
+	composed.RiskDecision = &projectedRisk
+
 	// Risk 已明确拒绝时，即使没有可引用的事实快照，也必须保留权威拒绝结论。
-	composed.QuantResults[1].Result.InputSnapshotRefs = []string{}
 	payload, err := RunResultFromComposed(composed, "run-1")
 	if err != nil {
 		t.Fatalf("明确拒绝的 Risk 不应在最终持久化复核时被再次拦截：%v", err)
 	}
-	if payload.RiskDecision == nil || payload.RiskDecision.Status != "reject" {
-		t.Fatalf("持久化结果必须保留 Quant 的 Risk reject：%+v", payload.RiskDecision)
+	if payload.RiskDecision == nil || payload.RiskDecision.Status != "reject" ||
+		len(payload.RiskDecision.InputRefs) != 0 {
+		t.Fatalf("持久化结果必须保留无事实引用的 Quant Risk reject：%+v", payload.RiskDecision)
 	}
 }
 
