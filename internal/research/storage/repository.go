@@ -74,6 +74,9 @@ func (r repositoryBase) appendVersionWithHook(ctx context.Context, aggregateType
 		payload, createdAt, insertSQL, insertArgs, validateNext, nil, afterAppend)
 }
 
+// appendVersionWithHooks 在同一个数据库事务中完成版本追加和可选副作用。
+// 例如 Event 状态变化时，Event 新版本与 Notification Outbox 消息必须一起提交：
+// 两者都成功才提交，任一失败都回滚，避免出现“状态已变化但通知永远丢失”的情况。
 func (r repositoryBase) appendVersionWithHooks(ctx context.Context, aggregateType, aggregateID string,
 	version int64, table, idColumn, versionColumn string, payload []byte, createdAt time.Time,
 	insertSQL string, insertArgs []any, validateNext func(previous []byte) error,
@@ -98,7 +101,8 @@ func (r repositoryBase) appendVersionWithHooks(ctx context.Context, aggregateTyp
 	}
 	defer tx.Rollback()
 
-	// Use an upsert that takes the aggregate-head write lock immediately.
+	// 先通过 Upsert 获取聚合头记录的写锁，再读取最新版本号。
+	// 不使用 INSERT IGNORE，是为了避免并发事务先拿共享重复键锁、随后升级写锁时互相死锁。
 	// INSERT IGNORE can acquire a shared duplicate-key lock that is later
 	// upgraded by SELECT FOR UPDATE; concurrent appenders may deadlock while
 	// upgrading those locks.
@@ -116,6 +120,8 @@ func (r repositoryBase) appendVersionWithHooks(ctx context.Context, aggregateTyp
 		return fmt.Errorf("lock research aggregate head: %w", err)
 	}
 
+	// 如果请求版本已经存在，只允许完全相同的摘要和原始载荷通过，作为幂等重试成功。
+	// 只比较摘要还不够：这里再比较字节，避免把摘要碰撞当成相同内容。
 	digest := payloadDigest(payload)
 	if version <= latest {
 		var existingDigest string
@@ -163,6 +169,8 @@ func (r repositoryBase) appendVersionWithHooks(ctx context.Context, aggregateTyp
 		}
 		previousPayload = append([]byte(nil), previous...)
 	}
+	// beforeAppend 在写入当前版本前检查引用；afterAppend 在写入后追加同事务副作用。
+	// 两个钩子都运行在当前事务内，不能在事务提交后再补做。
 	if beforeAppend != nil {
 		if err := beforeAppend(tx, previousPayload); err != nil {
 			return fmt.Errorf("validate research append references: %w", err)

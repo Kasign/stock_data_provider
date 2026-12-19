@@ -316,6 +316,8 @@ var _ Port = (*Service)(nil)
 var _ EventPort = (*Service)(nil)
 var _ ClaimPort = (*Service)(nil)
 
+// NewService 创建 Research 的基础用例服务，负责 Context 和 Evidence 的读写。
+// ContextAuthorizer 是可选装配项，但调用 GetContext 时必须存在；这样不会因为忘记配置授权器而默认放行。
 func NewService(contexts ContextRepository, evidence EvidenceRepository, authorizer EvidenceAuthorizer, clock Clock, ids IDGenerator, contextAuthorizers ...ContextAuthorizer) (*Service, error) {
 	if contexts == nil || evidence == nil || authorizer == nil || len(contextAuthorizers) > 1 {
 		return nil, fault.New(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
@@ -336,6 +338,9 @@ func NewService(contexts ContextRepository, evidence EvidenceRepository, authori
 	return &Service{contexts: contexts, evidence: evidence, authorizer: authorizer, contextAuthorizer: contextAuthorizer, clock: clock, ids: ids}, nil
 }
 
+// CreateContext 创建不可变的 Context 首版本。
+// 如果调用方提供 IdempotencyKey，就用它生成稳定 ID：同一请求重试会命中同一条记录，
+// Repository 冲突后再读回记录并比较业务内容，避免把真正不同的请求误判为成功。
 func (s *Service) CreateContext(ctx context.Context, command CreateContextCommand) (ResearchContext, error) {
 	if s == nil {
 		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
@@ -431,6 +436,9 @@ func sameResearchContextContent(existing, candidate researchcontext.Context) boo
 	return reflect.DeepEqual(existing, candidate)
 }
 
+// AddEvidence 将来源模块已经授权读取的事实登记为 Research Evidence。
+// 处理顺序是：转换 DTO、生成身份和指纹、校验领域/PIT、复核来源当前授权，最后才持久化。
+// 任一步失败都会停止写入，避免把未经验证的引用保存成可供后续分析使用的证据。
 func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (EvidenceRecord, error) {
 	if s == nil {
 		return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
@@ -493,6 +501,8 @@ func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (
 	return fromDomainEvidence(value), nil
 }
 
+// GetContext 读取指定的不可变版本，并在返回前重新检查当前访问权限。
+// ContextRef 只是资源定位信息，不代表调用方天然拥有访问权；CallerRef 必须来自可信身份注入。
 func (s *Service) GetContext(ctx context.Context, request ContextReadRequest) (ResearchContext, error) {
 	if s == nil {
 		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
@@ -529,6 +539,8 @@ func validContextPurpose(value researchevidence.PurposeCode) bool {
 	}
 }
 
+// GetEvidence 每次读取都向来源 Owner 复核当前授权，而不是相信 Evidence 创建时的授权快照。
+// 因此即使记录仍在 Research 数据库中，来源权限撤销后也不会继续通过本入口读取。
 func (s *Service) GetEvidence(ctx context.Context, ref EvidenceRef) (EvidenceRecord, error) {
 	if s == nil {
 		return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
@@ -644,6 +656,8 @@ func cloneDomainEvidence(v researchevidence.Evidence) researchevidence.Evidence 
 	return v
 }
 
+// NewServiceWithEvents 在基础服务上额外装配 Event Repository。
+// 没有 Event Repository 时，Event 用例保持不可用；不要用空实现绕过持久化要求。
 func NewServiceWithEvents(contexts ContextRepository, evidence EvidenceRepository, events EventRepository, authorizer EvidenceAuthorizer, clock Clock, ids IDGenerator, contextAuthorizers ...ContextAuthorizer) (*Service, error) {
 	if events == nil {
 		return nil, fault.New(fault.ClassInternal, "research_event_repository_not_configured", "Research Event Repository is not configured", researcherrors.ErrInvalidRepository)
@@ -863,6 +877,9 @@ func NewServiceWithClaims(contexts ContextRepository, evidence EvidenceRepositor
 	return service, nil
 }
 
+// CreateClaim 根据已验证的 Evidence 引用创建 Claim。
+// IdempotencyKey 只参与稳定 ClaimID 的生成；相同 ID 的相同内容由 Repository 幂等复用，
+// 相同 ID 对应不同内容则作为冲突返回，不能覆盖已经保存的研究结论。
 func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (Claim, error) {
 	if s == nil || s.claims == nil {
 		return Claim{}, applicationFault(fault.ClassInternal, "research_claim_repository_not_configured", "Research Claim Repository is not configured", researcherrors.ErrInvalidRepository)
@@ -1038,6 +1055,8 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 	return nil
 }
 
+// validateEvidenceReferences 检查 Event 等领域对象引用的 Evidence 是否存在且满足严格 PIT。
+// PIT 只依据来源业务可用时间 AvailableAt 判断；SystemObservedAt 是采集审计时间，不能拿来替代业务可用时间门槛。
 func (s *Service) validateEvidenceReferences(ctx context.Context, refs []string, systemAsOf time.Time) error {
 	if len(refs) == 0 {
 		return nil

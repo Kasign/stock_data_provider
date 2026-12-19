@@ -56,6 +56,8 @@ func NewImporter(query EvidenceQuery, research researchapp.Port) (*Importer, err
 	return &Importer{query: query, research: research}, nil
 }
 
+// ImportEvidence 先通过 News 的正式读取入口取得当前授权的精确版本，再映射成 Research Evidence。
+// Research 不直接访问 News 数据表，也不复制新闻正文；这里登记的是来源身份、时间、质量和内容指纹。
 func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (researchapp.EvidenceRecord, error) {
 	if i == nil || i.query == nil || i.research == nil || ctx == nil ||
 		strings.TrimSpace(request.CallerRef) == "" || !validPurpose(request.PurposeCode) ||
@@ -105,6 +107,8 @@ func NewAuthorizer(query EvidenceQuery) (*Authorizer, error) {
 	return &Authorizer{query: query}, nil
 }
 
+// AuthorizeEvidence 在 Research 每次读取/写入 Evidence 时回到 News 复核当前权限。
+// 除了检查 News 是否仍授权，还逐项比较来源版本、来源引用、内容级别和 PIT 时间，防止引用被替换。
 func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, purpose researchevidence.PurposeCode, value researchevidence.Evidence) error {
 	if a == nil || a.query == nil || ctx == nil || strings.TrimSpace(callerRef) == "" ||
 		value.SourceOwner != researchevidence.SourceNews || value.SourceVersion == nil || value.SourceLocator == nil ||

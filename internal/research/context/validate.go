@@ -8,8 +8,9 @@ import (
 	"time"
 )
 
-// Validate checks the ResearchContext DTO invariants. It does not fetch or
-// authorize referenced resources; those checks belong to source-owner adapters.
+// Validate 检查 Research Context 自身的数据结构和字段关系是否完整。
+// 它只校验本地保存的内容，不访问 Data/News 等外部模块；引用是否存在、当前是否有权限，
+// 必须由对应来源 Owner 的读取/授权适配器检查，不能在这里凭字段格式推断。
 func (c Context) Validate() error {
 	if c.SchemaVersion != SchemaVersion {
 		return fmt.Errorf("schema_version must equal the supported version %q", SchemaVersion)
@@ -51,6 +52,7 @@ func (c Context) Validate() error {
 		return err
 	}
 
+	// 先按 section_id 建立索引，同时统计纳入/省略数量；后面会用这些集合核对两份汇总列表。
 	sections := make(map[string]SectionRef, len(c.SectionRefs))
 	included := make(map[string]struct{}, len(c.SectionRefs))
 	omitted := make(map[string]struct{}, len(c.SectionRefs))
@@ -100,6 +102,8 @@ func (c Context) Validate() error {
 		}
 	}
 
+	// included_sections 和 omitted_sections 是 SectionRefs 的投影，不允许调用方单独维护出另一套事实。
+	// 逐项核对可以防止分区已经省略、汇总却仍声称已纳入，或遗漏质量统计。
 	if err := validateUniqueStrings("included_sections", c.IncludedSections); err != nil {
 		return err
 	}
@@ -148,6 +152,7 @@ func (c Context) Validate() error {
 		return fmt.Errorf("omitted_sections is missing one or more omitted sections")
 	}
 
+	// 质量汇总中的缺失数量必须由实际 omitted section 推导，不能由调用方随意填写。
 	if c.QualitySummary.MissingRequiredCount != missingRequired ||
 		c.QualitySummary.MissingOptionalCount != missingOptional {
 		return fmt.Errorf("quality_summary missing counts do not match omitted sections")

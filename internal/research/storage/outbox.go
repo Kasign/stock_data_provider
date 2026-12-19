@@ -214,6 +214,9 @@ func NewOutboxRepository(db *sql.DB) (*OutboxRepository, error) {
 
 var _ researchapp.OutboxDeliveryRepository = (*OutboxRepository)(nil)
 
+// ClaimOutbox 在一个事务里领取到期消息并设置新的租约。
+// 领取条件包含待发送、等待重试，以及租约已过期的消息；每次领取都会生成新 Token，
+// 后续确认/重试/拒绝必须携带这个 Token，旧 Worker 就不能操作已经被重新领取的消息。
 func (r *OutboxRepository) ClaimOutbox(ctx context.Context, workerID string, limit int, leaseDuration time.Duration) ([]researchapp.NotificationEventEnvelope, error) {
 	if r == nil || r.db == nil {
 		return nil, ErrInvalidRepository
@@ -283,6 +286,8 @@ func (r *OutboxRepository) ClaimOutbox(ctx context.Context, workerID string, lim
 	return values, nil
 }
 
+// MarkOutboxPublished 只有当前租约持有者才能确认发送成功。
+// SQL 同时比较 Worker、Token 和租约截止时间，避免过期 Worker 覆盖新 Worker 的处理结果。
 func (r *OutboxRepository) MarkOutboxPublished(ctx context.Context, eventID, workerID, leaseToken string) error {
 	if r == nil || r.db == nil {
 		return ErrInvalidRepository
@@ -322,6 +327,8 @@ func (r *OutboxRepository) MarkOutboxPublished(ctx context.Context, eventID, wor
 	return fmt.Errorf("%w: Research Outbox message is not published by this lease", ErrConflict)
 }
 
+// ScheduleOutboxRetry 将当前租约持有的消息放回重试队列，并清除旧租约信息。
+// 只有尚未过期的当前 Token 可以执行该操作；过期租约应由下一次 Claim 重新领取。
 func (r *OutboxRepository) ScheduleOutboxRetry(ctx context.Context, eventID, workerID, leaseToken string, delay time.Duration, reasonCode string) error {
 	if r == nil || r.db == nil {
 		return ErrInvalidRepository
@@ -347,6 +354,8 @@ func (r *OutboxRepository) ScheduleOutboxRetry(ctx context.Context, eventID, wor
 	return nil
 }
 
+// RejectOutbox 将无法继续投递的消息标记为终态 rejected。
+// 它与 Confirm/Retry 使用相同的租约校验，避免旧 Worker 在消息被重新领取后误改终态。
 func (r *OutboxRepository) RejectOutbox(ctx context.Context, eventID, workerID, leaseToken, reasonCode string) error {
 	if r == nil || r.db == nil {
 		return ErrInvalidRepository
