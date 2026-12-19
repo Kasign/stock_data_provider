@@ -11,18 +11,20 @@ import (
 
 type factorResearchSeriesCreatorStub struct {
 	references researchdata.ResearchDataSnapshotBatchReferences
-	requests int
+	requests   int
 }
+
 func (stub *factorResearchSeriesCreatorStub) CreateResearchDataSnapshotBatch(_ context.Context, request researchdata.ResearchDataSnapshotBatchRequest) (researchdata.ResearchDataSnapshotBatchReferences, error) {
 	stub.requests++
 	return stub.references, nil
 }
 
 type factorResearchSeriesReaderStub struct {
-	batch researchdata.ResearchDataSnapshotBatch
+	batch   researchdata.ResearchDataSnapshotBatch
 	request researchdata.ResearchDataSnapshotBatchReadRequest
-	calls int
+	calls   int
 }
+
 func (stub *factorResearchSeriesReaderStub) ReadAuthorizedResearchDataSnapshotBatch(_ context.Context, request researchdata.ResearchDataSnapshotBatchReadRequest) (researchdata.ResearchDataSnapshotBatch, error) {
 	stub.calls++
 	stub.request = request
@@ -30,7 +32,7 @@ func (stub *factorResearchSeriesReaderStub) ReadAuthorizedResearchDataSnapshotBa
 }
 
 type factorResearchSeriesRecordingRepository struct {
-	inner *result.MemoryRepository
+	inner   *result.MemoryRepository
 	records []result.Record
 }
 func (repository *factorResearchSeriesRecordingRepository) Save(ctx context.Context, record result.Record) error {
@@ -53,15 +55,15 @@ func TestCreateFactorResearchSeriesServicePersistsOneBatchResult(t *testing.T) {
 	firstRequest, firstSnapshot := factorResearchEarlierFixture(request, secondSnapshot)
 	batchRequest := researchdata.ResearchDataSnapshotBatchRequest{Requests: []researchdata.ResearchDataSnapshotRequest{firstRequest, request}}
 	batch := researchdata.ResearchDataSnapshotBatch{
-		BatchSnapshotRef: "data_snapshot_batch:factor-series:test",
+		BatchSnapshotRef:      "data_snapshot_batch:factor-series:test",
 		ManifestSchemaVersion: researchdata.ResearchDataSnapshotBatchManifestSchemaVersion,
-		PayloadSchemaVersion: researchdata.ResearchDataSnapshotBatchPayloadSchemaVersion,
-		PayloadKind: researchdata.ResearchDataSnapshotBatchPayloadKind,
-		CallerRef: "service:quant",
-		PurposeCode: researchdata.ResearchDataPurposeCode,
-		ResearchSystemAsOf: request.ResearchSystemAsOf.Format(time.RFC3339Nano),
-		Snapshots: []researchdata.ResearchDataSnapshot{firstSnapshot, secondSnapshot},
-		QualityStatus: "valid",
+		PayloadSchemaVersion:  researchdata.ResearchDataSnapshotBatchPayloadSchemaVersion,
+		PayloadKind:           researchdata.ResearchDataSnapshotBatchPayloadKind,
+		CallerRef:             "service:quant",
+		PurposeCode:           researchdata.ResearchDataPurposeCode,
+		ResearchSystemAsOf:    request.ResearchSystemAsOf.Format(time.RFC3339Nano),
+		Snapshots:             []researchdata.ResearchDataSnapshot{firstSnapshot, secondSnapshot},
+		QualityStatus:         "valid",
 	}
 	creator := &factorResearchSeriesCreatorStub{references: researchdata.ResearchDataSnapshotBatchReferences{
 		BatchSnapshotRef: batch.BatchSnapshotRef, AuthorizationRef: "authorization:factor-series:test",
@@ -140,8 +142,8 @@ func factorResearchEarlierFixture(
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
 				TradeDate: date, Close: &value, AdjustmentBasis: "none",
 				BusinessAvailableAt: date + "T07:00:00Z",
-				SourceRef: "source:daily:" + panel.Membership.Symbol + ":" + date,
-				ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded",
+				SourceRef:           "source:daily:" + panel.Membership.Symbol + ":" + date,
+				ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
 				CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
 		}
@@ -149,8 +151,8 @@ func factorResearchEarlierFixture(
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
 			TradeDate: "2026-12-11", Close: &outcome, AdjustmentBasis: "none",
 			BusinessAvailableAt: "2026-12-11T07:00:00Z",
-			SourceRef: "source:daily:" + panel.Membership.Symbol + ":2026-12-11",
-			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded",
+			SourceRef:           "source:daily:" + panel.Membership.Symbol + ":2026-12-11",
+			ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
 			CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
 	}
