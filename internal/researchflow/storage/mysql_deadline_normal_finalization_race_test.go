@@ -276,7 +276,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		ResultRef:            "expired-normal-result-" + suffix,
 		ResultSchemaVersion:  resultvalidation.RunResultPayloadSchemaVersion,
 		ResultPayload:        json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
-		Summary:               domain.ResultSummary{
+		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
 			DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
