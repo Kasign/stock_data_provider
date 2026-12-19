@@ -197,6 +197,9 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 		{"incorrect group mean", func(v *FactorResearchSeriesPayload) {
 			v.GroupReturnSeries.Groups[0].MeanReturn = seriesString("0.990000000000")
 		}},
+		{"daily spread does not match endpoint returns", func(v *FactorResearchSeriesPayload) {
+			v.Decisions[0].TopBottomSpread = seriesString("0.030000000000")
+		}},
 		{"missing batch reference", func(v *FactorResearchSeriesPayload) { v.BatchSnapshotRef = "" }},
 	}
 	for _, tc := range mutations {
