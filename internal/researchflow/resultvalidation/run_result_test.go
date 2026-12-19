@@ -56,7 +56,7 @@ func TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs(t *testing.T
 		t.Fatalf("初始化 Quant 校验器失败：%v", err)
 	}
 	validatedRisk, err := registry.Validate(riskResult, ValidationPolicy{
-		ExpectedSystemAsOf:          composed.SystemAsOf,
+		ExpectedSystemAsOf:           composed.SystemAsOf,
 		AllowEmptyRejectedRiskInputs: true,
 		AllowDegraded:                true,
 	})
