@@ -37,6 +37,23 @@ func (f runFinalizerClockFake) NowUTC(context.Context) (time.Time, error) {
 	return f.now, f.err
 }
 
+type runFinalizerSequenceClockFake struct {
+	values []time.Time
+	calls  int
+}
+
+func (f *runFinalizerSequenceClockFake) NowUTC(context.Context) (time.Time, error) {
+	if len(f.values) == 0 {
+		return time.Time{}, errors.New("no database clock values configured")
+	}
+	index := f.calls
+	if index >= len(f.values) {
+		index = len(f.values) - 1
+	}
+	f.calls++
+	return f.values[index], nil
+}
+
 type runFinalizerIDsFake struct{ n int }
 
 func (f *runFinalizerIDsFake) NewRef(_ context.Context, kind string) (string, error) {
@@ -121,6 +138,39 @@ func TestRunFinalizerDoesNotProjectCompleteReportAfterDeadline(t *testing.T) {
 	}
 	if !foundDeadlineReason {
 		t.Fatalf("deadline projection reason is missing from persisted summary: %+v", store.record.Summary.ReasonCodes)
+	}
+}
+
+func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	deadline := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	snapshot.Run.DeadlineAt = deadline
+	clock := &runFinalizerSequenceClockFake{values: []time.Time{deadline.Add(-time.Minute), deadline.Add(time.Second)}}
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
+		ResultRef: "late-result", SchemaVersion: "2.4.0",
+		Payload: json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+	}}
+	f, err := NewRunFinalizer(store, clock, &runFinalizerIDsFake{}, projector,
+		runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil {
+		t.Fatalf("late projection should fall back to the completed Stage summary: %v", err)
+	}
+	if !got.Finalized || got.Run.Status != domain.RunPartial || store.record.ResultRef != "" {
+		t.Fatalf("late projection was not downgraded to a summary-only partial Run: result=%+v record=%+v", got, store.record)
+	}
+	found := false
+	for _, reason := range store.record.Summary.ReasonCodes {
+		if reason == "complete_report_deadline_exceeded" {
+			found = true
+		}
+	}
+	if !found || clock.calls != 2 {
+		t.Fatalf("projection completion time was not enforced: reasons=%v clock_calls=%d", store.record.Summary.ReasonCodes, clock.calls)
 	}
 }
 

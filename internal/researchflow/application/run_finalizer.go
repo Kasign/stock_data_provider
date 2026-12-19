@@ -182,6 +182,25 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
+			// 投影器可能不响应取消信号；返回后再次读取数据库时间，禁止迟到结果进入完整报告。
+			if !snapshot.Run.DeadlineAt.IsZero() {
+				completedAt, clockErr := f.clock.NowUTC(ctx)
+				if clockErr != nil {
+					return RunFinalizationResult{}, fmt.Errorf("verify Researchflow RunResult projection completion time: %w", clockErr)
+				}
+				if !completedAt.Before(snapshot.Run.DeadlineAt) {
+					slog.Warn("Researchflow complete report projection completed after Run deadline",
+						"run_ref", runRef,
+						"reason_code", "complete_report_deadline_exceeded",
+						"deadline_at", snapshot.Run.DeadlineAt,
+						"projection_completed_at", completedAt,
+					)
+					run = markCompleteReportDeadlineExceeded(run)
+					record.TerminalStatus = run.Status
+					record.Summary = *run.ResultSummary
+					break
+				}
+			}
 			if errors.Is(err, ErrRunResultNotAvailable) {
 				// 完整报告不可用时，保留 Stage 结果并将 Run 降为 partial。
 				// 同时记录投影器的具体原因，避免对外只有 complete_report_unavailable 而无法定位根因。
