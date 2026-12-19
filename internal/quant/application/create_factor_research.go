@@ -146,7 +146,6 @@ func (service *CreateFactorResearchService) Execute(
 
 	var rankIC *float64
 	rankICStatus := "insufficient_sample"
-	rankICStatus := "insufficient_sample"
 	if len(built.Request.Observations) >= 3 {
 		analyzed, analyzeErr := researchfactor.AnalyzeRankIC(built.Request)
 		if analyzeErr != nil {
