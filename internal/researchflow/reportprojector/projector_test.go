@@ -1109,12 +1109,33 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		}
 	}
 
-	// 同一条完整报告链路还要证明：没有事实引用的 Risk 通过结果不能调用 LLM。
+	// 同一条完整报告链路还要证明：Risk 决策为 pass 却没有事实引用时，不能调用 LLM。
 	t.Run("risk pass without input refs is rejected before LLM", func(t *testing.T) {
+		passingDecision := riskDecision
+		passingDecision.Status = quantrisk.DecisionPass
+		passingDecision.Reasons = []quantrisk.Reason{{
+			Code: "tradability_verified", Severity: quantrisk.SeverityBlock,
+			Status: quantrisk.ReasonNotTriggered, SafeMessage: "可交易性硬门禁未触发",
+			EvidenceRefs: []string{},
+		}}
+		// 这里特意保留空 InputRefs，确保测试验证的是“无事实的 Risk pass”，
+		// 而不是只修改 Envelope 生命周期状态、实际仍使用 reject Payload。
+		passingDecision.InputRefs = []string{}
+		passingPayload, err := quantresult.NewRiskPayload(passingDecision)
+		if err != nil {
+			t.Fatal(err)
+		}
+		passingRaw, err := json.Marshal(passingPayload)
+		if err != nil {
+			t.Fatal(err)
+		}
+
 		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
 		for i := range results {
 			if results[i].ResultType == "risk" {
 				results[i].ResultStatus = "completed"
+				results[i].InputSnapshotRefs = []string{}
+				results[i].Payload = passingRaw
 			}
 		}
 		negativeDeps := deps
