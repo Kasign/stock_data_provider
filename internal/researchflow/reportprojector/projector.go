@@ -272,12 +272,12 @@ func (p *Projector) ProjectRunResult(
 	modelResponse, explanationStatus, explanationFailure := p.generateExplanationDetailed(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 
 	composed, err := resultvalidation.ComposeResult(resultvalidation.ResultCompositionInput{
-		RunID:           request.RunRef,
-		SystemAsOf:      request.SystemAsOf,
-		Context:         contextValue,
-		QuantResults:    quantResults,
-		Evidence:        evidence,
-		Claims:          claims,
+		RunID:        request.RunRef,
+		SystemAsOf:   request.SystemAsOf,
+		Context:      contextValue,
+		QuantResults: quantResults,
+		Evidence:     evidence,
+		Claims:       claims,
 		Conclusion: resultvalidation.ReportConclusionInput{
 			Text: conclusion.Text, Actionability: conclusion.Actionability,
 			DataStatus: conclusion.DataStatus, DegradeReasons: conclusion.DegradeReasons,

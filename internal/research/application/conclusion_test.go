@@ -99,8 +99,6 @@ func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
 	}
 }
 
-
-
 func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	service, claimRepo, authorizer := newsConclusionService(t, now, &evidenceRepoFake{})

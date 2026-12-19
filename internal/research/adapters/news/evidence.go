@@ -66,11 +66,11 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 		return researchapp.EvidenceRecord{}, err
 	}
 	record, err := i.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
-		CallerRef: request.CallerRef,
-		PurposeCode: newscontract.EvidencePurposeCode(request.PurposeCode),
+		CallerRef:             request.CallerRef,
+		PurposeCode:           newscontract.EvidencePurposeCode(request.PurposeCode),
 		RequestedContentLevel: newscontract.EvidenceContentLevel(request.RequestedContentLevel),
-		SystemAsOf: request.SystemAsOf,
-		NewsID: request.NewsID, VersionID: request.VersionID,
+		SystemAsOf:            request.SystemAsOf,
+		NewsID:                request.NewsID, VersionID: request.VersionID,
 	})
 	if err != nil {
 		return researchapp.EvidenceRecord{}, err
@@ -115,11 +115,11 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotPITSafe)
 	}
 	record, err := a.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
-		CallerRef: callerRef,
-		PurposeCode: newscontract.EvidencePurposeCode(purpose),
+		CallerRef:             callerRef,
+		PurposeCode:           newscontract.EvidencePurposeCode(purpose),
 		RequestedContentLevel: newscontract.EvidenceContentLevel(value.ContentLevel),
-		SystemAsOf: value.SystemAsOf,
-		NewsID: *value.SourceLocator, VersionID: *value.SourceVersion,
+		SystemAsOf:            value.SystemAsOf,
+		NewsID:                *value.SourceLocator, VersionID: *value.SourceVersion,
 	})
 	if err != nil {
 		switch {

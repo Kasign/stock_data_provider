@@ -244,10 +244,6 @@ func TestImporterRejectsUnverifiedAvailability(t *testing.T) {
 	}
 }
 
-
-
-
-
 func TestAuthorizerRejectsUnverifiedEvidence(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	query := &evidenceQueryFake{record: validNewsRecord(asOf)}

@@ -21,12 +21,12 @@ const LLMExplanationAuthority = "non_authoritative"
 // ResultCompositionInput keeps facts, evidence, risk and model explanation in
 // separate typed inputs. No LLM field can replace a Quant or Research field.
 type ResultCompositionInput struct {
-	RunID           string
-	SystemAsOf      time.Time
-	Context         researchapp.ResearchContext
-	QuantResults    []QuantResultEnvelope
-	Evidence        []researchapp.EvidenceRecord
-	Claims          []researchapp.Claim
+	RunID        string
+	SystemAsOf   time.Time
+	Context      researchapp.ResearchContext
+	QuantResults []QuantResultEnvelope
+	Evidence     []researchapp.EvidenceRecord
+	Claims       []researchapp.Claim
 	// Conclusion is the deterministic Research-owned Run-level conclusion.
 	// The LLM never produces or modifies it.
 	Conclusion ReportConclusionInput

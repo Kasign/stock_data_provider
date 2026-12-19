@@ -157,7 +157,7 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 			NewsID: "news:1", VersionID: "version:1", VersionNo: 1, SourceRef: "source:1", CanonicalURL: "https://publisher.example/article/1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			ContentExcerpt:     stringPointer("公司披露了最新经营数据，收入同比增长。"),
-			SystemObservedAt: asOf.Add(time.Hour), SystemAsOf: asOf, AvailableAt: &availableAt,
+			SystemObservedAt:   asOf.Add(time.Hour), SystemAsOf: asOf, AvailableAt: &availableAt,
 			ContentLevel: newscontract.EvidenceContentSummary, AvailabilityStatus: newscontract.AvailabilityVerified,
 			QualityStatus: newscontract.EvidenceQualityValid, BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		},

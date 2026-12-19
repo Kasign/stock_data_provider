@@ -79,7 +79,7 @@ func TestNewReportProjectorAssemblesWithoutModel(t *testing.T) {
 		reportInputsStub{}, reportResearchStub{},
 		ReportProjectionConfig{
 			CallerRef: "service:researchflow", Purpose: "research_analysis",
-			IDs: researchflowTestIDs{},
+			IDs:    researchflowTestIDs{},
 			NowUTC: func(context.Context) (time.Time, error) { return time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC), nil },
 			QuantStageResultTypes: map[string]string{
 				"quant.sma20": "indicator", "quant.factor": "factor",
