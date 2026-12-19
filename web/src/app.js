@@ -3797,6 +3797,14 @@ $("#copy-task-diagnostic").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   const result = state.runResult || {};
   const runView = state.runView || {};
+  const stages = Array.isArray(runView.stages) ? runView.stages : [];
+  // Researchflow 的质量与失败事实来自 RunSummary/Stage，不再读取旧版结果字段。
+  const resultSummary = runView.resultSummary || null;
+  const failedStages = stages.filter(stage =>
+    ["failed", "blocked", "timed_out"].includes(String(stage.status || ""))
+  );
+  const degradedStages = stages.filter(stage => String(stage.status || "") === "degraded");
+  const newsStage = stages.find(stage => stage.stageCode === "news.search_candidates");
   const diagnostic = {
     captured_at_client: new Date().toISOString(),
     task_id: state.taskId || null,
@@ -3804,20 +3812,52 @@ $("#copy-task-diagnostic").addEventListener("click", async (event) => {
     task_error: $("#task-error").textContent.trim() || null,
     task_poll_status: $("#task-poll-label").textContent || null,
     run_id: state.runId || null,
-    run_status: result.status || null,
+    run_status: runView.status || null,
+    run_result_read_state: state.runResultReadStatus || null,
+    run_result_read_error: state.runResultReadError || null,
     run_result_read_status: $("#task-result-note").textContent || null,
     symbols: state.taskSymbols,
     task_type: state.taskType,
-    as_of: result.request?.as_of || null,
     system_as_of: runView.systemAsOf || null,
     run_created_at: runView.createdAt || null,
     run_started_at: runView.startedAt || null,
     run_finished_at: runView.finishedAt || null,
     input_snapshot_refs: Array.isArray(runView.inputSnapshotRefs) ? runView.inputSnapshotRefs : [],
     result_summary_ref: runView.resultSummaryRef || null,
-    quality: result.quality || null,
-    failure: result.failure || null,
-    warnings: result.warnings || [],
+    quality: resultSummary ? {
+      status: resultSummary.qualityStatus || null,
+      coverage: resultSummary.coverage ?? null,
+      actionability_status: resultSummary.actionabilityStatus || null,
+      missing_stage_codes: resultSummary.missingStageCodes || [],
+      degraded_stage_codes: resultSummary.degradedStageCodes || [],
+      blocked_stage_codes: resultSummary.blockedStageCodes || [],
+      reason_codes: resultSummary.reasonCodes || []
+    } : null,
+    failure: failedStages.length || state.taskFailureCode ? {
+      task_failure_code: state.taskFailureCode || null,
+      stages: failedStages.map(stage => ({
+        stage_ref: stage.stageRef,
+        stage_code: stage.stageCode,
+        status: stage.status,
+        reason_codes: Array.isArray(stage.reasonCodes) ? stage.reasonCodes : []
+      }))
+    } : null,
+    warnings: degradedStages.map(stage => ({
+      stage_ref: stage.stageRef,
+      stage_code: stage.stageCode,
+      status: stage.status,
+      reason_codes: Array.isArray(stage.reasonCodes) ? stage.reasonCodes : []
+    })),
+    stage_output_refs: stages.filter(stage => stage.outputRef).map(stage => ({
+      stage_ref: stage.stageRef,
+      stage_code: stage.stageCode,
+      output_ref: stage.outputRef
+    })),
+    news_provider_output_read_status: !newsStage
+      ? "news_stage_not_present"
+      : newsStage.outputRef
+        ? "persisted_but_not_exposed_by_run_read_api"
+        : "stage_output_ref_missing",
     event_read_status: {
       loaded: state.taskEventsLoaded,
       unavailable: state.taskEventsUnavailable,
