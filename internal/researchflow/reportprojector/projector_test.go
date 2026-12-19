@@ -1129,6 +1129,44 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		}
 	})
 
+	// 即使引用齐全，Risk Envelope 的状态也必须与权威 Decision 一致。
+	t.Run("risk status mismatch is rejected before LLM", func(t *testing.T) {
+		passingDecision := riskDecision
+		passingDecision.Status = quantrisk.DecisionPass
+		passingDecision.Reasons = []quantrisk.Reason{}
+		passingDecision.InputRefs = []string{"snapshot-risk"}
+		passingPayload, err := quantresult.NewRiskPayload(passingDecision)
+		if err != nil {
+			t.Fatal(err)
+		}
+		passingRaw, err := json.Marshal(passingPayload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
+		for i := range results {
+			if results[i].ResultType == "risk" {
+				// 保留 rejected 状态，但把 Payload 换成 pass，制造状态与权威决策不一致。
+				results[i].InputSnapshotRefs = []string{"snapshot-risk"}
+				results[i].Payload = passingRaw
+			}
+		}
+		negativeDeps := deps
+		negativeDeps.QuantResults = &quantSourceStub{results: results}
+		negativeModel := &modelStub{response: model.response}
+		negativeDeps.Model = negativeModel
+		projector, err := NewProjector(negativeDeps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := projector.ProjectRunResult(context.Background(), projectionRequest()); !errors.Is(err, ErrReportNotAvailable) {
+			t.Fatalf("Risk Envelope status must match the authoritative Decision, got %v", err)
+		}
+		if negativeModel.calls != 0 {
+			t.Fatalf("mismatched Risk decision must be rejected before LLM, got %d calls", negativeModel.calls)
+		}
+	})
+
 	// Indicator 不属于 Risk 的窄范围例外；即使其他结果有效，它的空引用也必须阻断报告。
 	t.Run("indicator without input refs is rejected before LLM", func(t *testing.T) {
 		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
