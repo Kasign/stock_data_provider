@@ -1259,10 +1259,10 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 		PayloadSchemaVersion: "1.0.0",
 		ResultID:             "quant_result:sha256:" + strings.Repeat("d", 64),
 		ResultType:           "trend", Scope: "stock", SecurityID: "600519.SH",
-		SystemAsOf:           asOf, TradeDate: "2026-12-05", Period: "20d",
-		AlgorithmVersion:     "trend.v1", ParameterFingerprint: "sha256:parameters",
-		InputSnapshotRefs:    nil, QualityStatus: "valid", ResultStatus: "completed",
-		AuthorizationRef:     "authorization-1", Payload: json.RawMessage(`{}`),
+		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
+		AlgorithmVersion: "trend.v1", ParameterFingerprint: "sha256:parameters",
+		InputSnapshotRefs: nil, QualityStatus: "valid", ResultStatus: "completed",
+		AuthorizationRef: "authorization-1", Payload: json.RawMessage(`{}`),
 	}
 	_, err = projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,
 		map[string]string{"quant.trend": "succeeded"}, nil)
