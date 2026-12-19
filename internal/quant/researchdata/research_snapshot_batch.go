@@ -141,11 +141,14 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 	featureAdjustmentAlgorithmVersion := ""
 	outcomeAdjustmentAlgorithmVersion := ""
 	for index, snapshot := range batch.Snapshots {
-		if snapshot.Validate(request.Requests[index]) != nil ||
-			snapshot.CallerRef != batch.CallerRef ||
+		// 先保留子快照自身校验原因，避免把 PIT/行情证据错误误报为批次身份错误。
+		if err := snapshot.Validate(request.Requests[index]); err != nil {
+			return fmt.Errorf("research data snapshot batch child %d does not match its request: %w", index, err)
+		}
+		if snapshot.CallerRef != batch.CallerRef ||
 			snapshot.PurposeCode != batch.PurposeCode ||
 			snapshot.ResearchSystemAsOf != batch.ResearchSystemAsOf {
-			return fmt.Errorf("research data snapshot batch child %d does not match its request or batch identity", index)
+			return fmt.Errorf("research data snapshot batch child %d does not match batch identity", index)
 		}
 		if strings.TrimSpace(snapshot.SnapshotRef) == "" || snapshot.SnapshotRef != strings.TrimSpace(snapshot.SnapshotRef) {
 			return fmt.Errorf("invalid child snapshot reference")
