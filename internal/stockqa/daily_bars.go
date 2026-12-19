@@ -11,6 +11,7 @@ import (
 )
 
 // DailyBarsReadResult 保留 Data 原始 Snapshot 和本轮实际查询参数，不重复定义日线事实 DTO。
+// Query 用于还原本次读取条件；Snapshot 中的来源、版本、质量和时间证据仍以 Data 返回值为准。
 type DailyBarsReadResult struct {
 	Query    marketdataapp.DailyBarsQuery
 	Snapshot marketdataapp.DailyBarsV2Snapshot
@@ -37,6 +38,9 @@ func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.Adju
 		return marketdataapp.DailyBarsQuery{}, fmt.Errorf("加载中国市场时区失败: %w", err)
 	}
 
+	// AsOf 是本轮研究业务截止时点。Data 的字段名虽为 SystemObservedAtCutoff，
+	// 但该 Port 契约明确规定它承载业务截止时间，并由 Data 按来源业务修订时间筛选；
+	// 不得把 FetchedAt、RecordedAt 或 SystemObservedAt 当成历史事实可用性的门槛。
 	cutoff := plan.AnalysisTime.AsOf.UTC()
 	query := marketdataapp.DailyBarsQuery{
 		Symbol:                 plan.Security.Symbol,
@@ -45,6 +49,8 @@ func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.Adju
 		AdjustmentBasis:        adjustmentBasis,
 		SystemObservedAtCutoff: &cutoff,
 	}
+	// 只有用户明确给出查询窗口时才设置 StartDate；不把 Limit 条数换算成自然日，
+	// 也不为了生成交易日历覆盖率证据而虚构起始日期。
 	if plan.AnalysisTime.WindowFrom != nil {
 		query.StartDate = plan.AnalysisTime.WindowFrom.In(location).Format("2006-01-02")
 	}
@@ -52,6 +58,8 @@ func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.Adju
 }
 
 // ReadDailyBarsV2 通过 Data 已公开的 Bootstrap Application Port 读取 PIT 日线。
+// PIT 的来源可用时间筛选由 Data 实现；StockQA 只校验返回结构与请求边界，
+// 不使用 FetchedAt、RecordedAt 或 SystemObservedAt 自行过滤历史日线。
 // 返回值保留 Data 的来源、版本、质量、覆盖率和时间元数据，不把降级结果伪装成有效证据。
 func ReadDailyBarsV2(
 	ctx context.Context,
@@ -80,6 +88,9 @@ func ReadDailyBarsV2(
 	if err := ctx.Err(); err != nil {
 		return DailyBarsReadResult{}, err
 	}
+
+	// 以下检查只防止 Data Port 返回错证券、错周期、错截止时点或越界交易日；
+	// 数据是否在历史时点可见、来源修订是否符合 PIT，仍由 Data 的读取实现负责。
 	if snapshot.Symbol != query.Symbol {
 		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回证券不匹配: got=%q want=%q", snapshot.Symbol, query.Symbol)
 	}
