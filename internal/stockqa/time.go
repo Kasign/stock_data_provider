@@ -22,11 +22,16 @@ var (
 var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,2})天$`)
 
 // AnalysisTime 表示本轮问答固定的服务端时点和可选查询窗口，所有时间均为 UTC。
+// 它是问股检索的业务时间锚点，不表示数据实际采集或入库时间。
 type AnalysisTime struct {
+	// SystemAsOf 是本轮准备问题时读取的服务端当前时点，用于拒绝未来分析时点。
 	SystemAsOf time.Time
-	AsOf       time.Time
+	// AsOf 是用户要求的业务研究截止时点；历史自然日统一截止北京时间 23:59:59。
+	AsOf time.Time
+	// WindowFrom 仅用于“近 N 天”等明确范围，表示北京时间自然日零点对应的 UTC 时刻。
 	WindowFrom *time.Time
-	Mode       AnalysisTimeMode
+	// Mode 记录 AsOf 的解释方式，ValidateAnalysisTime 会按模式检查字段组合。
+	Mode AnalysisTimeMode
 }
 
 // AnalysisTimeMode 记录截止时间的来源，便于回答中解释默认值和用户显式要求。
@@ -45,6 +50,8 @@ type TimeSource interface {
 }
 
 // ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
+// 后续采集到的历史数据是否可用于 AsOf，由各数据模块按来源业务可用时间判断，
+// 不能把 SystemAsOf 或数据系统观察时间误当成历史事实的可用性门槛。
 func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression string) (AnalysisTime, error) {
 	if ctx == nil {
 		return AnalysisTime{}, errors.New("时间解析 context 不能为空")
@@ -126,6 +133,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 }
 
 // ValidateAnalysisTime 防止调用方覆盖服务端时点或提交未来、反向的查询窗口。
+// 这里校验的是时间结构和边界，不负责判断某条行情、新闻或财务事实在 AsOf 时是否已公开。
 func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
 		return errors.New("SystemAsOf 和 AsOf 必须有值")
