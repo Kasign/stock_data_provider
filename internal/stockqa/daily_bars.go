@@ -97,11 +97,18 @@ func ReadDailyBarsV2(
 	if snapshot.Interval != "1d" {
 		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回周期不匹配: got=%q want=1d", snapshot.Interval)
 	}
+	// Snapshot 和逐条 Bar 都必须与请求复权口径一致，防止不同口径的数据混入同一份研究证据。
+	if snapshot.AdjustmentBasis != query.AdjustmentBasis {
+		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回复权口径不匹配: got=%q want=%q", snapshot.AdjustmentBasis, query.AdjustmentBasis)
+	}
 	if snapshot.SystemObservedAtCutoff == nil || !snapshot.SystemObservedAtCutoff.Equal(*query.SystemObservedAtCutoff) {
 		return DailyBarsReadResult{}, errors.New("Data DailyBarsV2 未保留本轮业务截止时点")
 	}
 
 	for index, bar := range snapshot.Bars {
+		if bar.AdjustmentBasis != query.AdjustmentBasis {
+			return DailyBarsReadResult{}, fmt.Errorf("Data 日线第 %d 条复权口径不匹配: got=%q want=%q", index, bar.AdjustmentBasis, query.AdjustmentBasis)
+		}
 		if bar.Symbol != query.Symbol {
 			return DailyBarsReadResult{}, fmt.Errorf("Data 日线第 %d 条证券标识不匹配: got=%q want=%q", index, bar.Symbol, query.Symbol)
 		}
