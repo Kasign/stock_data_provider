@@ -295,9 +295,6 @@ func newResearchflowCompositionWithSearchProviderSet(
 			researchService,
 			researchflowbootstrap.ReportProjectionConfig{
 				CallerRef: reportCallerRef, Purpose: reportProjectionPurpose,
-				// NEWS-CTR-001 keeps available_at unknown; degraded PIT keeps the
-				// Evidence usable while marking the limitation explicitly.
-				PITMode:               "degraded",
 				NowUTC:                clock.NowUTC,
 				Model:                 llmProvider,
 				ModelProviderID:       llmProviderID,

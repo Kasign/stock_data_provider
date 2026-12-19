@@ -128,21 +128,13 @@ func (e Evidence) Validate() error {
 	return nil
 }
 
-// ValidateForStrictPIT checks that the source business availability time is no
-// later than both the Evidence cutoff and the consuming Run cutoff. SystemObservedAt
-// remains audit metadata and may be later than either cutoff.
+// ValidateForStrictPIT 只用来源证明的 available_at 判断业务信息是否在研究截止点前可见。
+// SystemObservedAt 是采集审计时间，允许晚于 Run 截止点，不能拿它替代业务可用时间。
 func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
-	return e.validatePITEnvelope(runAsOf, true)
+	return e.validatePITEnvelope(runAsOf)
 }
 
-// ValidateForDegradedPIT applies the same Run/PIT envelope as StrictPIT but
-// permits an unknown available_at. An unknown disclosure time is not inferred
-// from system_observed_at; callers must record the limitation themselves.
-func (e Evidence) ValidateForDegradedPIT(runAsOf time.Time) error {
-	return e.validatePITEnvelope(runAsOf, false)
-}
-
-func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool) error {
+func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
@@ -153,10 +145,7 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time, requireAvailableAt bool
 		return fmt.Errorf("evidence system_as_of is later than Run system_as_of")
 	}
 	if e.AvailableAt == nil {
-		if requireAvailableAt {
-			return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
-		}
-		return nil
+		return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
 	}
 	if e.AvailableAt.After(e.SystemAsOf) {
 		return fmt.Errorf("available_at is later than evidence system_as_of")

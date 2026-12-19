@@ -140,7 +140,7 @@ func validDeps() Dependencies {
 		}},
 		ReportConclusion: &reportConclusionStub{value: researchapp.ReportConclusion{
 			Text: "规则结论", Actionability: "research_only", DataStatus: "degraded",
-			DegradeReasons: []string{"available_at_unverified"}, NewsConclusionRefs: []string{"clm-1"},
+			DegradeReasons: []string{"news_stage_degraded"}, NewsConclusionRefs: []string{"clm-1"},
 			GeneratorVersion: researchapp.ReportConclusionRuleSet,
 		}},
 		IDs: idStub{},
@@ -364,19 +364,20 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 	news := deps.NewsConclusions.(*newsConclusionStub)
 	news.value = researchapp.NewsConclusion{
 		Claim:          researchapp.Claim{ClaimID: "clm-1", ClaimVersion: 1, SystemAsOf: projectionRequest().SystemAsOf},
-		DegradeReasons: []string{"available_at_unverified"},
+		DegradeReasons: []string{"news_stage_degraded"},
 	}
 	projector, _ := NewProjector(deps)
 	version1, locator1 := "version-1", "news-1"
 	version2, locator2 := "version-2", "news-2"
 	asOf := projectionRequest().SystemAsOf
+	availableAt := asOf.Add(-2 * time.Hour)
 	evidence := []researchapp.EvidenceRecord{
-		{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:1", SourceVersion: &version1, SourceLocator: &locator1, ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}},
-		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:2", SourceVersion: &version2, SourceLocator: &locator2, ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)}},
+		{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:1", SourceVersion: &version1, SourceLocator: &locator1, ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)}},
+		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:2", SourceVersion: &version2, SourceLocator: &locator2, ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)}},
 	}
 	contents := []EvidenceContent{
-		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", Title: "公告一", ContentLevel: "summary", ContentExcerpt: "营业收入同比增长。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
-		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "version-2", SourceRef: "news:2", Title: "公告二", ContentLevel: "summary", ContentExcerpt: "净利润同比下降。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", Title: "公告一", ContentLevel: "summary", ContentExcerpt: "营业收入同比增长。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
+		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "version-2", SourceRef: "news:2", Title: "公告二", ContentLevel: "summary", ContentExcerpt: "净利润同比下降。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 	}
 	claims, refs, reasons, err := projector.buildNewsConclusions(context.Background(), projectionRequest(), evidence, contents)
 	if err != nil {
@@ -390,10 +391,10 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 		news.lastCmd.ContentExcerpt != "净利润同比下降。" || news.lastCmd.ContentTitle != "公告二" {
 		t.Fatalf("conclusion command is not bound to the Run: %+v", news.lastCmd)
 	}
-	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.1.0:strict" {
+	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.1.0" {
 		t.Fatalf("news Claim idempotency identity is not stable and Run-scoped: %q", news.lastCmd.IdempotencyKey)
 	}
-	if len(reasons) != 1 || reasons[0] != "available_at_unverified" {
+	if len(reasons) != 1 || reasons[0] != "news_stage_degraded" {
 		t.Fatalf("degrade reasons must be merged and deduplicated: %+v", reasons)
 	}
 }
@@ -458,17 +459,18 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	sourceVersion, sourceLocator := "version:1", "news:1"
 	excerpt := "公司披露了最新经营数据，收入同比增长。"
 	publishedAt := asOf.Add(-2 * time.Hour)
+	availableAt := asOf.Add(-time.Hour)
 	evidence := []researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
 		SubjectRefs: []string{"600519.SH"}, SourceOwner: "news", SourceRef: "source:1",
 		DiscoveryProvider: stringPtr("brave"), PublisherName: stringPtr("贵州茅台"), PublisherDomain: stringPtr("www.sse.com.cn"),
-		SourceVersion: &sourceVersion, SourceLocator: &sourceLocator, ContentLevel: "summary", SystemAsOf: asOf,
-		SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid", Limitations: []string{"news_available_at_unverified"},
+		SourceVersion: &sourceVersion, SourceLocator: &sourceLocator, ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf,
+		SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid", Limitations: []string{},
 	}}}
 	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
 	contents := []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1", SourceRef: "source:1",
 		DiscoveryProvider: "brave", PublisherName: "贵州茅台", PublisherDomain: "www.sse.com.cn",
 		NewsContentFingerprint: evidence[0].ContentFingerprint, ContentLevel: "summary", ContentExcerpt: excerpt,
-		PublishedAt: &publishedAt, SystemObservedAt: asOf.Add(-time.Hour), SystemAsOf: asOf, QualityStatus: "valid", AvailabilityStatus: "unverified"}}
+		PublishedAt: &publishedAt, AvailableAt: &availableAt, SystemObservedAt: asOf.Add(2 * time.Hour), SystemAsOf: asOf, QualityStatus: "valid", AvailabilityStatus: "verified"}}
 	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-03", Period: "20d", QualityStatus: "valid", ResultStatus: "completed",
 		Payload: json.RawMessage("{\"sma20\":123.45,\"metrics\":[{\"metric_code\":\"momentum_5d\",\"value\":\"0.12\",\"unit\":\"ratio\",\"period\":\"5d\",\"metric_status\":\"available\"}]}")}}
@@ -477,13 +479,13 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	factorResult.ResultType = "factor"
 	quant = append(quant, factorResult)
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-1"}, evidence, contents, quant, nil,
-		researchapp.ReportConclusion{Text: "规则结论：数据存在限制。", Actionability: "research_only", DataStatus: "degraded", DegradeReasons: []string{"news_available_at_unverified"}})
+		researchapp.ReportConclusion{Text: "规则结论：数据存在限制。", Actionability: "research_only", DataStatus: "degraded", DegradeReasons: []string{"news_stage_degraded"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, expected := range []string{"600519.SH", "2026-12-03", "分析截止时间", "新闻证据", "证据编号", "ev-1", "新闻编号", "news:1",
-		"贵州茅台", "公司披露了最新经营数据", "公开可见时间均未验证", "内容级别均为摘要级", "质量状态均为有效", "候选关联", "发布时间", "量化观察", "5日动量", "20日均线 123.45",
-		"风险评估", "没有有效的权威 Risk 结论", "规则结论：数据存在限制", "仅供研究，不构成可执行交易结论", "新闻公开可见时间未验证"} {
+		"贵州茅台", "公司披露了最新经营数据", "公开可见时间：2026-12-04 23:00:00 UTC", "内容级别均为摘要级", "质量状态均为有效", "候选关联", "发布时间", "量化观察", "5日动量", "20日均线 123.45",
+		"风险评估", "没有有效的权威 Risk 结论", "规则结论：数据存在限制", "仅供研究，不构成可执行交易结论", "新闻检索阶段部分降级"} {
 		if !strings.Contains(input, expected) {
 			t.Fatalf("model input missing %q: %s", expected, input)
 		}

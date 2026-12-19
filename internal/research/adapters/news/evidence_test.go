@@ -222,7 +222,7 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 	}
 }
 
-func TestImporterDegradedModeImportsUnverifiedAvailabilityWithLimitation(t *testing.T) {
+func TestImporterRejectsUnverifiedAvailability(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	record := validNewsRecord(asOf)
 	record.AvailableAt = nil
@@ -235,99 +235,41 @@ func TestImporterDegradedModeImportsUnverifiedAvailabilityWithLimitation(t *test
 	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
 		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
-		AvailabilityMode: newscontract.AvailabilityModeDegraded,
-	})
-	if err != nil {
-		t.Fatalf("degraded import must succeed: %v", err)
-	}
-	if len(query.requests) != 1 || query.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
-		t.Fatalf("degraded mode was not propagated to News: %+v", query.requests)
-	}
-	got := research.command.Draft
-	if got.AvailableAt != nil {
-		t.Fatalf("degraded evidence must not invent available_at: %+v", got.AvailableAt)
-	}
-	if got.SourceVersion == nil || *got.SourceVersion != "version_001" {
-		t.Fatalf("resolved version must be recorded: %+v", got.SourceVersion)
-	}
-	found := false
-	for _, limitation := range got.Limitations {
-		if limitation == "news_available_at_unverified" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("degraded evidence must carry the unverified limitation: %v", got.Limitations)
-	}
-}
-
-func TestImporterDegradedModeStillRequiresNewsToMarkUnverified(t *testing.T) {
-	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
-	record := validNewsRecord(asOf)
-	record.AvailableAt = nil
-	record.AvailabilityStatus = newscontract.AvailabilityVerified
-	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
-	importer, _ := NewImporter(query, research)
-	_, err := importer.ImportEvidence(context.Background(), ImportRequest{
-		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
-		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
-		AvailabilityMode: newscontract.AvailabilityModeDegraded,
 	})
 	if !errors.Is(err, ErrEvidenceNotPITSafe) || research.calls != 0 {
-		t.Fatalf("a self-contradicting News record must be refused, err=%v calls=%d", err, research.calls)
+		t.Fatalf("unverified availability must be rejected before persistence, err=%v calls=%d", err, research.calls)
+	}
+	if len(query.requests) != 1 || query.requests[0].AvailabilityMode != "" {
+		t.Fatalf("Research importer must use News strict PIT mode: %+v", query.requests)
 	}
 }
 
-func TestImporterRejectsUnknownAvailabilityMode(t *testing.T) {
-	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
-	query, research := &evidenceQueryFake{record: validNewsRecord(asOf)}, &researchPortFake{}
-	importer, _ := NewImporter(query, research)
-	_, err := importer.ImportEvidence(context.Background(), ImportRequest{
-		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
-		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
-		AvailabilityMode: "best_effort",
-	})
-	if !errors.Is(err, ErrInvalidRequest) || len(query.requests) != 0 || research.calls != 0 {
-		t.Fatalf("unknown availability mode must fail before any read, err=%v", err)
-	}
-}
 
-func TestAuthorizerReauthorizesDegradedEvidenceWithExplicitUnverifiedMarker(t *testing.T) {
+
+
+
+func TestAuthorizerRejectsUnverifiedEvidence(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
-	record := validNewsRecord(asOf)
-	record.AvailableAt = nil
-	record.AvailabilityStatus = newscontract.AvailabilityUnverified
-	query := &evidenceQueryFake{record: record}
+	query := &evidenceQueryFake{record: validNewsRecord(asOf)}
 	authorizer, err := NewAuthorizer(query)
 	if err != nil {
 		t.Fatal(err)
 	}
-	version, locator := record.VersionID, record.NewsID
+	version, locator := "version_001", "news_001"
 	stored := researchevidence.Evidence{
-		EvidenceType: researchevidence.TypeReportedFact,
-		SourceOwner:  researchevidence.SourceNews, SourceRef: record.SourceRef,
-		DiscoveryProvider: stringPointer("brave"), PublisherName: stringPointer("贵州茅台"),
-		PublisherDomain: stringPointer("www.sse.com.cn"),
-		SourceVersion:   &version, SourceLocator: &locator,
-		DerivedFromRefs: []string{}, SubjectRefs: []string{}, Limitations: []string{"news_available_at_unverified"},
-		AvailableAt:      nil,
-		SystemObservedAt: record.SystemObservedAt, SystemAsOf: asOf,
+		EvidenceID: "ev_001", EvidenceType: researchevidence.TypeReportedFact,
+		SourceOwner: researchevidence.SourceNews, SourceRef: "source_001",
+		SourceVersion: &version, SourceLocator: &locator,
+		DerivedFromRefs: []string{}, SubjectRefs: []string{}, Limitations: []string{},
+		AvailableAt: nil, SystemObservedAt: asOf.Add(time.Hour), SystemAsOf: asOf,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
 		ContentLevel: researchevidence.ContentSummary,
 	}
-	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, stored); err != nil {
-		t.Fatalf("degraded evidence with an explicit unverified marker must re-authorize: %v", err)
+	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, stored); err == nil {
+		t.Fatal("Evidence without source-proven available_at must not be re-authorized")
 	}
-	if len(query.requests) != 1 || query.requests[0].AvailabilityMode != newscontract.AvailabilityModeDegraded {
-		t.Fatalf("degraded re-authorization must ask News for the degraded mode: %+v", query.requests)
-	}
-
-	// News claiming a verified availability while Research holds none is a
-	// contradiction and must never be authorized.
-	contradicting := &evidenceQueryFake{record: validNewsRecord(asOf)}
-	strictAuthorizer, _ := NewAuthorizer(contradicting)
-	if err := strictAuthorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, stored); !errors.Is(err, ErrEvidenceNotAuthorized) {
-		t.Fatalf("contradicting availability must be denied, got %v", err)
+	if len(query.requests) != 0 {
+		t.Fatalf("unverified Evidence must be rejected before a degraded News read: %+v", query.requests)
 	}
 }
 

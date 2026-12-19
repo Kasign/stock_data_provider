@@ -259,55 +259,14 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 	}
 }
 
-func TestComposeResultAllowsSourceMarkedUnknownAvailabilityOnlyInDegradedPIT(t *testing.T) {
+func TestComposeResultAllowsLateObservedHistoricalEvidence(t *testing.T) {
 	input := validCompositionInput()
-	draft := &input.Evidence[0].EvidenceDraft
-	draft.SourceOwner = "news"
-	draft.AvailableAt = nil
-	draft.Limitations = append(draft.Limitations, "news_available_at_unverified")
-	input.EvidencePITMode = researchapp.ReportPITModeDegraded
-	input.Conclusion.DataStatus = "degraded"
-	input.Conclusion.Actionability = "research_only"
-	input.Conclusion.DegradeReasons = []string{"available_at_unverified"}
-	input.Limitations = append(input.Limitations, "news_available_at_unverified")
-	result, err := ComposeResult(input, nil)
-	if err != nil {
-		t.Fatalf("explicitly degraded, source-marked Evidence should remain usable with its limitation: %v", err)
-	}
-	if result.Conclusion.DataStatus != "degraded" || result.Conclusion.Actionability != "research_only" ||
-		!containsExactValue(result.Limitations, "news_available_at_unverified") {
-		t.Fatalf("unverified availability was not preserved as a report limitation: %+v", result)
-	}
-}
-
-func TestComposeResultRejectsUnverifiedAvailabilityWithoutDegradedModeOrSourceMarker(t *testing.T) {
-	tests := []struct {
-		name        string
-		mode        string
-		marker      bool
-		sourceOwner string
-	}{
-		{name: "strict mode with source marker", mode: researchapp.ReportPITModeStrict, marker: true},
-		{name: "degraded mode without source marker", mode: researchapp.ReportPITModeDegraded},
-		{name: "non-News source with marker", mode: researchapp.ReportPITModeDegraded, marker: true, sourceOwner: "data"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			input := validCompositionInput()
-			input.Evidence[0].EvidenceDraft.AvailableAt = nil
-			if test.sourceOwner != "" {
-				input.Evidence[0].EvidenceDraft.SourceOwner = test.sourceOwner
-			}
-			input.EvidencePITMode = test.mode
-			if test.marker {
-				input.Evidence[0].EvidenceDraft.Limitations = append(
-					input.Evidence[0].EvidenceDraft.Limitations, "news_available_at_unverified",
-				)
-			}
-			if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
-				t.Fatalf("unverified availability must fail without both explicit degraded mode and source marker, got %v", err)
-			}
-		})
+	// 这条 Evidence 在研究截止点之后才被系统采集，但来源证明它在截止点前已经公开。
+	// 观察时间只作为审计字段保留，不能把真实历史资料挡在历史研究之外。
+	input.Evidence[0].EvidenceDraft.SystemObservedAt = input.SystemAsOf.Add(24 * time.Hour)
+	input.Evidence[0].EvidenceDraft.AvailableAt = timePointer(input.SystemAsOf.Add(-time.Hour))
+	if _, err := ComposeResult(input, nil); err != nil {
+		t.Fatalf("late-collected historical Evidence with verified availability must be accepted: %v", err)
 	}
 }
 

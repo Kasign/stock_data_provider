@@ -14,12 +14,9 @@ import (
 // their production; it may only add a separately stored, non-authoritative
 // explanation after these conclusions exist.
 const (
-	ReportPITModeStrict        = "strict"
-	ReportPITModeDegraded      = "degraded"
 	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.1.0"
 	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.2.0"
 	newsConclusionDerivedFrom  = "derived_from_news_evidence"
-	availableAtUnverifiedCode  = "available_at_unverified"
 	newsConclusionsMissingCode = "news_conclusions_missing"
 	quantStepNotSucceededFmt   = "quant_step_not_succeeded:%s"
 )
@@ -35,9 +32,6 @@ type BuildNewsConclusionCommand struct {
 	ContentTitle   string
 	ContentExcerpt string
 	ContentLevel   string
-	// PITMode is strict (default) or degraded. Degraded allows an unknown
-	// available_at and records the limitation on the Claim.
-	PITMode string
 	// IdempotencyKey 用于同一 Run/Evidence 的新闻结论重试复用 Claim。
 	IdempotencyKey string
 }
@@ -99,10 +93,6 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if s == nil || s.claims == nil {
 		return NewsConclusion{}, applicationFault(fault.ClassInternal, "research_claim_repository_not_configured", "Research Claim Repository is not configured", nil)
 	}
-	mode, ok := reportPITMode(command.PITMode)
-	if !ok {
-		return NewsConclusion{}, validationFault("invalid_news_conclusion_pit_mode", "news conclusion PIT mode must be strict or degraded", nil)
-	}
 	if ctx == nil || strings.TrimSpace(command.RunRef) == "" || strings.TrimSpace(command.RunRef) != command.RunRef ||
 		strings.TrimSpace(command.EvidenceRef) == "" || strings.TrimSpace(command.EvidenceRef) != command.EvidenceRef ||
 		strings.TrimSpace(command.CallerRef) == "" {
@@ -121,7 +111,7 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if record.EvidenceID != command.EvidenceRef {
 		return NewsConclusion{}, applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", nil)
 	}
-	if mode == ReportPITModeStrict && record.AvailableAt == nil {
+	if record.AvailableAt == nil {
 		return NewsConclusion{}, validationFault("news_conclusion_strict_pit_required", "strict news conclusion requires a source-proven available_at", nil)
 	}
 	// Evidence metadata is not a news conclusion. Without an authorized source
@@ -139,13 +129,7 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if command.ContentLevel == "summary" {
 		limitations = append(limitations, "news_source_summary_only")
 	}
-	degradeReasons := []string{}
-	if record.AvailableAt == nil {
-		limitations = append(limitations, availableAtUnverifiedCode)
-		degradeReasons = append(degradeReasons, availableAtUnverifiedCode)
-	}
 	limitations = uniqueNonBlankSorted(limitations)
-	degradeReasons = uniqueNonBlankSorted(degradeReasons)
 
 	scopeRefs := append([]string{command.RunRef}, record.SubjectRefs...)
 	claim, err := s.CreateClaim(ctx, CreateClaimCommand{
@@ -159,14 +143,13 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 		InvalidationConditions:    []string{},
 		Status:                    "proposed",
 		Limitations:               limitations,
-		PITMode:                   mode,
 		IdempotencyKey:            command.IdempotencyKey,
 	})
 	if err != nil {
 		return NewsConclusion{}, err
 	}
 	return NewsConclusion{
-		Claim: claim, Text: text, RuleSetVersion: NewsConclusionRuleSet, DegradeReasons: degradeReasons,
+		Claim: claim, Text: text, RuleSetVersion: NewsConclusionRuleSet,
 	}, nil
 }
 
@@ -290,17 +273,6 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 		DegradeReasons: reasons, NewsConclusionRefs: newsConclusionRefs,
 		GeneratorVersion: ReportConclusionRuleSet,
 	}, nil
-}
-
-func reportPITMode(value string) (string, bool) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", ReportPITModeStrict:
-		return ReportPITModeStrict, true
-	case ReportPITModeDegraded:
-		return ReportPITModeDegraded, true
-	default:
-		return "", false
-	}
 }
 
 // newsConclusionText is the fixed rule-generated statement. It contains only

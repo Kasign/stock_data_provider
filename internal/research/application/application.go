@@ -213,9 +213,6 @@ type CreateClaimCommand struct {
 	InvalidationConditions    []string
 	Status                    string
 	Limitations               []string
-	// PITMode selects strict (default) or degraded Evidence PIT validation.
-	// Empty keeps the historical strict behaviour for existing callers.
-	PITMode string
 	// IdempotencyKey 用于派生 Claim 的重试复用，不直接作为 ClaimID。
 	IdempotencyKey string
 }
@@ -915,7 +912,7 @@ func (s *Service) CreateClaim(ctx context.Context, command CreateClaimCommand) (
 	if err := value.Validate(); err != nil {
 		return Claim{}, validationFault("invalid_research_claim", "Research Claim is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf, command.PITMode); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, value.SupportingEvidenceRefs, value.ContradictingEvidenceRefs, value.SystemAsOf); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, value); err != nil {
@@ -1006,11 +1003,7 @@ func fromDomainClaim(value researchclaim.Claim) Claim {
 	}
 }
 
-func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time, pitMode string) error {
-	mode, ok := reportPITMode(pitMode)
-	if !ok {
-		return validationFault("invalid_claim_pit_mode", "Research Claim PIT mode must be strict or degraded", nil)
-	}
+func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supporting, contradicting []string, systemAsOf time.Time) error {
 	for _, group := range []struct {
 		name   string
 		refs   []string
@@ -1033,14 +1026,10 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 			if value.EvidenceID != ref {
 				return applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", researcherrors.ErrCorruptRecord)
 			}
-			var pitErr error
-			if mode == ReportPITModeStrict {
-				pitErr = value.ValidateForStrictPIT(systemAsOf)
-			} else {
-				pitErr = value.ValidateForDegradedPIT(systemAsOf)
-			}
-			if pitErr != nil {
-				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", pitErr)
+			// Claim 是研究结论，引用的 Evidence 必须有来源证明的可用时间。
+			// SystemObservedAt 只保留采集审计信息，晚于研究截止点不构成拒绝理由。
+			if err := value.ValidateForStrictPIT(systemAsOf); err != nil {
+				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", err)
 			}
 			// A neutral Evidence may support a Claim: the Claim declares its own
 			// basis. Contradicting references still require an explicit stance so a

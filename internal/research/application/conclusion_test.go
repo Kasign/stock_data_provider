@@ -85,15 +85,11 @@ func evidenceWithoutAvailableAt(t *testing.T, id string, now time.Time) research
 func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	value := evidenceWithoutAvailableAt(t, "ev_news_2", now)
-	if err := value.ValidateForDegradedPIT(now); err != nil {
-		t.Fatalf("fixture must be degraded-PIT valid: %v", err)
-	}
 	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{"ev_news_2": value}}
 	service, claimRepo, _ := newsConclusionService(t, now, evidence)
 
 	_, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
 		RunRef: "run-1", EvidenceRef: "ev_news_2", SystemAsOf: now, CallerRef: "researchflow:worker",
-		PITMode: ReportPITModeStrict,
 	})
 	if err == nil {
 		t.Fatal("strict news conclusion must reject unknown available_at")
@@ -103,33 +99,7 @@ func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
 	}
 }
 
-func TestBuildNewsConclusionDegradedRecordsUnverifiedAvailability(t *testing.T) {
-	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
-	value := evidenceWithoutAvailableAt(t, "ev_news_3", now)
-	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{"ev_news_3": value}}
-	service, claimRepo, _ := newsConclusionService(t, now, evidence)
 
-	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
-		RunRef: "run-1", EvidenceRef: "ev_news_3", SystemAsOf: now, CallerRef: "researchflow:worker",
-		ContentTitle: "经营情况公告", ContentExcerpt: "公司营业收入同比增长。", ContentLevel: "summary",
-		PITMode: ReportPITModeDegraded,
-	})
-	if err != nil {
-		t.Fatalf("degraded news conclusion error = %v", err)
-	}
-	if !claimRepo.appended {
-		t.Fatal("degraded news conclusion must persist a Claim")
-	}
-	if !slices.Contains(got.Claim.Limitations, availableAtUnverifiedCode) {
-		t.Fatalf("Claim must record unverified availability, got %+v", got.Claim.Limitations)
-	}
-	if !slices.Contains(got.DegradeReasons, availableAtUnverifiedCode) {
-		t.Fatalf("degradation must be reported, got %+v", got.DegradeReasons)
-	}
-	if !strings.Contains(got.Text, "公开可见时间：公开可见时间未证实") || !strings.Contains(got.Text, "公司营业收入同比增长") {
-		t.Fatalf("text must state unverified availability, got %q", got.Text)
-	}
-}
 
 func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)

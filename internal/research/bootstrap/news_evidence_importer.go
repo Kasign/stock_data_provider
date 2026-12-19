@@ -22,9 +22,6 @@ type EvidenceImportRequest struct {
 	NewsID                string
 	// VersionID is optional; empty means the PIT-visible version at SystemAsOf.
 	VersionID string
-	// AvailabilityMode mirrors the News read mode: empty is strict, "degraded"
-	// imports Evidence whose availability time News cannot verify.
-	AvailabilityMode string
 	// IdempotencyKey 用于同一 Run/News 身份的导入重试复用 Evidence。
 	IdempotencyKey string
 }
@@ -67,7 +64,7 @@ func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request Evide
 		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
 		RequestedContentLevel: request.RequestedContentLevel, SystemAsOf: request.SystemAsOf,
 		NewsID: request.NewsID, VersionID: request.VersionID,
-		AvailabilityMode: request.AvailabilityMode, IdempotencyKey: request.IdempotencyKey,
+		IdempotencyKey: request.IdempotencyKey,
 	})
 	if errors.Is(err, researchnews.ErrInvalidRequest) {
 		return EvidenceImportResult{}, ErrInvalidEvidenceImport

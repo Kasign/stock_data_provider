@@ -139,8 +139,6 @@ type Dependencies struct {
 	// CallerRef is the trusted service principal under which the Run executes.
 	CallerRef string
 	Purpose   string
-	// PITMode is strict (default) or degraded for Research conclusions.
-	PITMode string
 }
 
 // Projector is the sole producer of complete-report projections.
@@ -163,18 +161,11 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
 		return nil, ErrProjectorConfig
 	}
-	if deps.PITMode != "" && deps.PITMode != researchapp.ReportPITModeStrict &&
-		deps.PITMode != researchapp.ReportPITModeDegraded {
-		return nil, ErrProjectorConfig
-	}
 	if deps.Model != nil && (strings.TrimSpace(deps.ModelProviderID) == "" || strings.TrimSpace(deps.ModelID) == "" || deps.MaxOutputTokens <= 0) {
 		return nil, ErrProjectorConfig
 	}
 	if deps.Model != nil && deps.ModelTimeout <= 0 {
 		deps.ModelTimeout = 60 * time.Minute
-	}
-	if deps.PITMode == "" {
-		deps.PITMode = researchapp.ReportPITModeStrict
 	}
 	deps.QuantStageResultTypes = cloneQuantStageResultTypes(deps.QuantStageResultTypes)
 	return &Projector{deps: deps}, nil
@@ -286,7 +277,6 @@ func (p *Projector) ProjectRunResult(
 		Context:         contextValue,
 		QuantResults:    quantResults,
 		Evidence:        evidence,
-		EvidencePITMode: p.deps.PITMode,
 		Claims:          claims,
 		Conclusion: resultvalidation.ReportConclusionInput{
 			Text: conclusion.Text, Actionability: conclusion.Actionability,
@@ -555,11 +545,11 @@ func (p *Projector) buildNewsConclusions(
 		}
 		conclusion, err := p.deps.NewsConclusions.BuildNewsConclusion(ctx, researchapp.BuildNewsConclusionCommand{
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
-			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose, PITMode: p.deps.PITMode,
+			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose,
 			ContentTitle: content.Title, ContentExcerpt: excerpt, ContentLevel: content.ContentLevel,
 			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
 				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano),
-				researchapp.NewsConclusionRuleSet, p.deps.PITMode),
+				researchapp.NewsConclusionRuleSet),
 		})
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("build news conclusion for %q: %w", record.EvidenceID, err)
@@ -1015,6 +1005,11 @@ func explanationInput(
 		if strings.TrimSpace(record.EvidenceID) == "" {
 			return "", errors.New("report Evidence identity is incomplete")
 		}
+		// LLM 解释只能接收已经通过严格 PIT 的证据，不能先把未知时间的内容发给模型、再等最终组合校验拒绝。
+		if record.AvailableAt == nil || record.AvailableAt.IsZero() ||
+			record.AvailableAt.After(record.SystemAsOf) || record.SystemAsOf.After(request.SystemAsOf) {
+			return "", fmt.Errorf("report Evidence %q is not eligible for strict historical PIT", record.EvidenceID)
+		}
 		content, hasContent := contentByEvidence[record.EvidenceID]
 		if hasContent {
 			if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
@@ -1025,7 +1020,8 @@ func explanationInput(
 				optionalEvidenceText(record.PublisherDomain) != content.PublisherDomain ||
 				len(content.NewsContentFingerprint) != 64 || content.NewsContentFingerprint != strings.ToLower(content.NewsContentFingerprint) ||
 				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
-				!content.SystemObservedAt.Equal(record.SystemObservedAt) {
+				!content.SystemObservedAt.Equal(record.SystemObservedAt) || content.AvailableAt == nil ||
+				!content.AvailableAt.Equal(*record.AvailableAt) {
 				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
 			}
 			delete(contentByEvidence, record.EvidenceID)
@@ -1051,15 +1047,11 @@ func explanationInput(
 
 	commonLevelValues := []string{}
 	commonQualityValues := []string{}
-	allAvailabilityUnverified := len(evidence) > 0
 	for _, record := range evidence {
 		commonLevelValues = append(commonLevelValues, formatModelContentLevel(record.ContentLevel))
 		commonQualityValues = append(commonQualityValues, formatModelQualityStatus(record.QualityStatus))
 		if content, ok := contentByEvidence[record.EvidenceID]; ok {
 			commonQualityValues = append(commonQualityValues, formatModelQualityStatus(content.QualityStatus))
-		}
-		if record.AvailableAt != nil {
-			allAvailabilityUnverified = false
 		}
 	}
 	commonLevels := uniqueSorted(commonLevelValues)
@@ -1103,10 +1095,7 @@ func explanationInput(
 	if len(groups) == 0 {
 		input.WriteString("本次 Run 没有可用的新闻证据。\n")
 	} else {
-		input.WriteString("说明：以下内容均为搜索摘要，未验证原文。")
-		if allAvailabilityUnverified {
-			input.WriteString("所有新闻的公开可见时间均未验证。")
-		}
+		input.WriteString("说明：以下内容均为搜索摘要，未验证原文；所有新闻均通过来源公开可见时间的截止点校验。")
 		if commonLevel != "" {
 			input.WriteString("内容级别均为" + commonLevel + "。")
 		}
@@ -1129,9 +1118,6 @@ func explanationInput(
 			}
 			relations = append(relations, classifyNewsSubjectRelation(record.SubjectRefs, targetSecurities))
 			position := classifyNewsTimePosition(publishedAt, record.AvailableAt, tradeDates, request.SystemAsOf)
-			if record.AvailableAt == nil && !allAvailabilityUnverified {
-				position += "；公开可见时间未验证"
-			}
 			timePositions = append(timePositions, position)
 			qualities = append(qualities, formatModelQualityStatus(record.QualityStatus))
 			levels = append(levels, formatModelContentLevel(record.ContentLevel))
@@ -1178,8 +1164,6 @@ func explanationInput(
 				input.WriteString("公开可见时间：")
 				input.WriteString(strings.Join(values, "、"))
 				input.WriteString("。")
-			} else if !allAvailabilityUnverified {
-				input.WriteString("公开可见时间尚未验证。")
 			}
 			if excerpt := truncateModelText(content.ContentExcerpt, 500); excerpt != "" {
 				input.WriteString("内容摘要：")
@@ -1221,9 +1205,6 @@ func explanationInput(
 		}
 		if len(group.records) > 1 {
 			input.WriteString(fmt.Sprintf("以上记录具有相同内容指纹，已合并为一条证据描述，共 %d 条记录。", len(group.records)))
-		}
-		if allAvailabilityUnverified {
-			limitations = withoutAvailabilityUnverified(limitations)
 		}
 		if values := formatModelLimitations(limitations); len(values) > 0 {
 			input.WriteString("已知限制：")
@@ -1309,21 +1290,8 @@ func truncateModelText(value string, maxRunes int) string {
 	return string(runes[:maxRunes]) + "……"
 }
 
-func withoutAvailabilityUnverified(values []string) []string {
-	out := make([]string, 0, len(values))
-	for _, value := range values {
-		if value == "news_available_at_unverified" || value == "available_at_unverified" {
-			continue
-		}
-		out = append(out, value)
-	}
-	return out
-}
-
 func formatModelLimitations(values []string) []string {
 	labels := map[string]string{
-		"news_available_at_unverified":      "新闻公开可见时间未验证",
-		"available_at_unverified":           "新闻公开可见时间未验证",
 		"news_evidence_not_pit_visible":     "新闻证据不满足时点可见性要求",
 		"news_evidence_content_unavailable": "新闻正文或摘要不可用",
 		"news_conclusions_missing":          "新闻结论缺失",

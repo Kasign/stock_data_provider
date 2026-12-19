@@ -87,7 +87,6 @@ type ReportResearchService interface {
 type ReportProjectionConfig struct {
 	CallerRef       string
 	Purpose         string
-	PITMode         string
 	Model           llm.Provider
 	ModelProviderID string
 	ModelID         string
@@ -144,7 +143,6 @@ func NewReportProjector(
 		CallerRef:             config.CallerRef,
 		Purpose:               config.Purpose,
 		NowUTC:                config.NowUTC,
-		PITMode:               config.PITMode,
 	})
 	if err != nil {
 		return nil, err
