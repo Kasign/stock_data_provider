@@ -264,14 +264,26 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 	}
 	// 12 月 16 日才采集的 12 月 11 日日线，按 trade_date 仍可用于 12 月 11 日收盘后的研究。
 	historical := makeBar("2026-12-11", 1500)
+	// 即使版本表里存在其他周期，也不能让它参与日线 PIT 的来源选择。
+	intraday := makeBar("2026-12-11", 1501)
+	intraday.Period = "5m"
 	partial := makeBar("2026-12-11", 1499)
 	partial.IsPartial = true
 	partial.FetchedAt = lateCollectedAt.Add(-time.Minute)
 	partial.NormalizedAt = partial.FetchedAt
 	partial.SystemObservedAt = &partial.FetchedAt
 	future := makeBar("2026-12-12", 1510)
-	if err := store.UpsertBars(ctx, []model.DailyBar{historical, partial, future}); err != nil {
-		t.Fatalf("seed late-collected historical and future trade-date bars: %v", err)
+	if err := store.UpsertBars(ctx, []model.DailyBar{historical, intraday, partial, future}); err != nil {
+		t.Fatalf("seed late-collected historical, other-period and future trade-date bars: %v", err)
+	}
+	storedDaily, err := store.ListBarsAsOf(ctx, "600519.SH", "", "2026-12-11", model.AdjustmentNone, cutoff, 10)
+	if err != nil {
+		t.Fatalf("read daily-only PIT revisions: %v", err)
+	}
+	for _, bar := range storedDaily {
+		if bar.Period != "1d" {
+			t.Fatalf("daily-only PIT repository returned period %q", bar.Period)
+		}
 	}
 
 	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("PIT read must not call a live Provider")}

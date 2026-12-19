@@ -4131,7 +4131,8 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 				}
 			}
 		}
-		key := source + "|" + sourceVersion + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
+		// 周期属于序列身份的一部分，不能把日线与其他周期放进同一个来源组。
+		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
 		g := groups[key]
 		if g == nil {
 			g = &group{key: key}
@@ -5229,7 +5230,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	partialRevisionCount := 0
 	for _, bar := range revisions {
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
-		if symbolErr != nil || candidateSymbol != symbol || bar.AdjustmentBasis != storageBasis ||
+		// 这里只重建日线；其他周期不能参与来源覆盖度比较，否则会干扰最终的 Provider 选择。
+		if symbolErr != nil || candidateSymbol != symbol || bar.Period != "1d" || bar.AdjustmentBasis != storageBasis ||
 			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}

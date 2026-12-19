@@ -368,7 +368,7 @@ func (s *Store) listBarsAsOf(ctx context.Context, symbol, start, end string, adj
 	// 全量读取该请求日期范围内的日线修订，再由 Service 按业务内容消歧。
 	query := `SELECT v.metadata, DATE_FORMAT(v.recorded_at, '%Y-%m-%d %H:%i:%s.%f')
 FROM market_data_daily_bar_versions AS v
-WHERE v.symbol=? AND v.adjustment_basis=?
+WHERE v.symbol=? AND v.period='1d' AND v.adjustment_basis=?
   AND (?='' OR v.trade_date>=?) AND (?='' OR v.trade_date<=?)
 ORDER BY v.trade_date DESC, v.recorded_at DESC, v.source ASC`
 	args := []any{symbol, string(adjust), start, start, end, end}
