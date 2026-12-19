@@ -12,7 +12,7 @@ func TestDailyBarsApplicationUsesConfiguredAdjustmentAndPreservesSnapshot(t *tes
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	cutoff := now
 	reader := &stubDailyBarsV2Reader{snapshot: marketdataapp.DailyBarsV2Snapshot{
-		Symbol: "600519.SH", Interval: "1d", SystemObservedAtCutoff: &cutoff,
+		Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward, SystemObservedAtCutoff: &cutoff,
 		QualityStatus: marketdataapp.QualityDegraded,
 		Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
 	}}
