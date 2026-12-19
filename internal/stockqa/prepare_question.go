@@ -29,11 +29,17 @@ const (
 )
 
 // QuestionInterpretation 是解释器的受限输出。不得包含任意模块名、URL、SQL 或工具名。
+// 该结构仍属于不可信输入：即使来自模型，也必须由 PrepareQuestion 重新执行业务校验。
 type QuestionInterpretation struct {
-	Status         InterpretationStatus
-	Intent         QuestionIntent
-	SecurityQuery  string
+	// Status 表示解释器是否完成识别；只有 ready 才会继续解析证券和时间。
+	Status InterpretationStatus
+	// Intent 只能取本模块定义的固定意图，不允许模型扩展新的数据域。
+	Intent QuestionIntent
+	// SecurityQuery 是交给 Data 证券目录检索的名称或代码线索，不是最终证券身份。
+	SecurityQuery string
+	// TimeExpression 是用户问题中的时间表达，最终截止时点由服务端时钟解析。
 	TimeExpression string
+	// DailyBarsLimit 仅对 daily_bars 意图有效；零值使用模块内固定默认条数。
 	DailyBarsLimit int
 }
 
@@ -55,14 +61,21 @@ const (
 const defaultDailyBarsLimit = 120
 
 // PreparedQuestion 是经过解释、证券确认、时间锚定和计划校验后的内部结果。
+// SecurityResolution 即使在澄清或失败时也会保留，便于诊断证券目录质量和候选情况。
 type PreparedQuestion struct {
-	Status             PreparationStatus
-	Plan               *QuestionPlan
+	// Status 区分可检索、需要用户补充、不支持和内部失败，不能将它们合并成空计划。
+	Status PreparationStatus
+	// Plan 只有 Status=ready 时才有值；下游必须使用已校验计划，不重新解释原始文本。
+	Plan *QuestionPlan
+	// SecurityResolution 保留 Data 证券搜索结果及质量信息；一般知识问题时为空。
 	SecurityResolution *SecurityResolution
-	Message            string
+	// Message 是面向用户的固定提示，不直接透传模型或 Provider 的自由文本。
+	Message string
 }
 
 // PrepareQuestion 负责把原始问题转换成受控 QuestionPlan；解释器只提取意图，业务规则由 StockQA 固定执行。
+// 处理顺序为：输入边界校验 → 受限意图解释 → 证券身份确认 → 服务端时间锚定 → 计划二次校验。
+// 任何一步未通过，都不会把部分计划交给数据读取层执行。
 func PrepareQuestion(
 	ctx context.Context,
 	question Question,
