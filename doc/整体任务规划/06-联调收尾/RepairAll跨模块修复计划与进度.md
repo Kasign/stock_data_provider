@@ -1,3 +1,14 @@
+## 2026-12-19 分析主链 Review 与 Go 中文注释进展
+
+- **当前代码基线**：分支 `repair_all`，HEAD `d58d0ca6836173fb7f2c612b46cb47a7a859810b`。本节只记录本次分析主链 Review 和注释工作，不代表真实部署或真实 Run 已验收。
+- **Review 范围**：复核 Run 创建与参数冻结、模板解析与依赖排序、模块能力装配、Scheduler、Worker Pool、Stage Executor/Adapter/Dispatcher、Stage 状态汇总、Run Finalizer、Report Projector 和最终结果校验。
+- **已补充 Go 初学者中文注释**：说明 Run/Stage/Attempt 的区别、幂等提交、SystemAsOf 与 Deadline 的区别、模板适用性和拓扑排序、依赖调度、并发执行、执行权/租约/Fencing Token、模块适配、输出校验、重试、Risk Gate、报告投影和 LLM 非权威边界。涉及文件包括 Researchflow 的 CreateRun、Executor、Worker、WorkerPool、Scheduler、Template、State Machine、Module Workflow、Stage Adapter、Dispatcher、Finalizer、Report Projector、Result Composer，以及 Server 组合根和 Research Context 幂等处理。
+- **Review 发现并修复：Context 时间语义混用**：原 Report Projector 将 `ContextSectionRef.AssembledAt` 写成历史研究截止时间 `SystemAsOf`。现改为通过 Researchflow 数据库 UTC 时钟取得实际组装时间；`SystemAsOf` 仍独立保存研究允许使用信息的截止时间，两者不再混用。
+- **幂等重试同步修复**：Context 的 `CreatedAt` 和 Section 的 `AssembledAt` 是首次写入的审计时间，不属于语义内容。Research Application 在比较同一幂等请求时忽略这两个首次写入时间，但继续严格比较研究问题、SystemAsOf、证据引用、质量和版本等内容；重试返回第一次持久化的时间，不重复创建 Context。已增加 AssembledAt 变化时仍正确幂等回读的测试。
+- **当前判断**：本轮未发现需要放宽 Stage 依赖、Risk Gate 或 PIT 规则的理由。分析主链的流程边界和状态流转已有较清晰实现；本轮 Review 聚焦 Researchflow 编排及报告链路，不代表已逐一审计 Data、News、Quant 内部所有业务算法和 Provider。
+- **验证状态**：最新代码提交 `d58d0ca6836173fb7f2c612b46cb47a7a859810b` 的 Go Test Suite、Integration CI 和 Required checks 已触发，核对时分别为 pending / pending / queued。尚不能标记通过；也未进行 NAS 部署或真实 Run 验证。
+- **待继续**：CI 完成后统一检查 Go Test、Integration CI 和 Required checks；随后继续审查 Data/News/Quant 各 Stage 的真实执行入口与输出映射，重点确认可选输入降级、必需输入阻断、Risk 独立性和诊断字段能否从真实 Run 追溯。
+
 ## 2026-12-19 Quant 日历阻断复核与当前验证状态
 
 - **当前代码基线**：分支 `repair_all`，HEAD `2bc2452da2539c97ac80e7f84db180cf8398a3c1`。本节状态以该提交为准。
