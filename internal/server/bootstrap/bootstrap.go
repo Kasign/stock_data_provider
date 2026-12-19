@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
-	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
