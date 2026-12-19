@@ -88,12 +88,12 @@ func TestReadDailyBarsV2PreservesDataSnapshotAndValidatesCutoff(t *testing.T) {
 	cutoff := now
 	reader := &stubDailyBarsV2Reader{
 		snapshot: marketdataapp.DailyBarsV2Snapshot{
-			Symbol: "600519.SH", Interval: "1d", SystemObservedAtCutoff: &cutoff,
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
 			QualityStatus: marketdataapp.QualityDegraded,
 			Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
 			Bars: []marketdataapp.DailyBar{{
 				Symbol: "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
-				QualityStatus: marketdataapp.QualityValid,
+				AdjustmentBasis: marketdataapp.AdjustmentForward, QualityStatus: marketdataapp.QualityValid,
 			}},
 		},
 	}
@@ -115,13 +115,43 @@ func TestReadDailyBarsV2PreservesDataSnapshotAndValidatesCutoff(t *testing.T) {
 	}
 }
 
+func TestReadDailyBarsV2RejectsMismatchedAdjustmentBasis(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
+	plan := dailyBarsPlan(now, now, nil, AnalysisTimeCurrent)
+	cutoff := now
+
+	t.Run("snapshot", func(t *testing.T) {
+		reader := &stubDailyBarsV2Reader{snapshot: marketdataapp.DailyBarsV2Snapshot{
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward,
+			SystemObservedAtCutoff: &cutoff,
+		}}
+		if _, err := ReadDailyBarsV2(context.Background(), reader, plan, marketdataapp.AdjustmentForward); err == nil {
+			t.Fatal("snapshot with mismatched adjustment basis unexpectedly accepted")
+		}
+	})
+
+	t.Run("bar", func(t *testing.T) {
+		reader := &stubDailyBarsV2Reader{snapshot: marketdataapp.DailyBarsV2Snapshot{
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward,
+			SystemObservedAtCutoff: &cutoff,
+			Bars: []marketdataapp.DailyBar{{
+				Symbol: "600519.SH", TradeDate: "2026-12-18",
+				AdjustmentBasis: marketdataapp.AdjustmentBackward,
+			}},
+		}}
+		if _, err := ReadDailyBarsV2(context.Background(), reader, plan, marketdataapp.AdjustmentForward); err == nil {
+			t.Fatal("bar with mismatched adjustment basis unexpectedly accepted")
+		}
+	})
+}
+
 func TestReadDailyBarsV2RejectsOutOfRangeBar(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	plan := dailyBarsPlan(now, now, nil, AnalysisTimeCurrent)
 	cutoff := now
 	reader := &stubDailyBarsV2Reader{
 		snapshot: marketdataapp.DailyBarsV2Snapshot{
-			Symbol: "600519.SH", Interval: "1d", SystemObservedAtCutoff: &cutoff,
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
 			Bars: []marketdataapp.DailyBar{{
 				Symbol: "600519.SH", TradeDate: "2026-12-19", Source: "tushare", SourceVersion: "api-v1",
 			}},
