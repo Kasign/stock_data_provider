@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	ErrInvalidCrossSection = errors.New("invalid factor research cross-section"),
+	ErrInvalidCrossSection = errors.New("invalid factor research cross-section")
 	// ErrUndefinedRankIC 表示输入有效，但因子值或收益为常量，无法定义秩相关系数。
 	ErrUndefinedRankIC = errors.New("rank correlation is undefined for a constant series")
 	decimalValuePattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
