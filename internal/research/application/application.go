@@ -416,6 +416,10 @@ func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) 
 // 它们不应让相同研究内容变成幂等冲突。比较时忽略这两个时间，数据库仍保留第一次成功写入的值。
 // 研究问题、SystemAsOf、证据引用、质量和版本等其它字段必须完全一致。
 func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
+	// Context 按值传递时，SectionRefs 切片仍会共享底层数组。
+	// 先复制切片，再清除只用于审计的时间，避免比较过程改写仓库返回的原始数据。
+	existing.SectionRefs = append([]researchcontext.SectionRef(nil), existing.SectionRefs...)
+	candidate.SectionRefs = append([]researchcontext.SectionRef(nil), candidate.SectionRefs...)
 	existing.CreatedAt = time.Time{}
 	candidate.CreatedAt = time.Time{}
 	for i := range existing.SectionRefs {
