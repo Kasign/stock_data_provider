@@ -122,11 +122,12 @@ func (s *DataService) AdjustmentFactorsAsOf(ctx context.Context, rawSymbol, star
 	if err != nil {
 		return nil, err
 	}
-	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, errors.New("invalid adjustment-factor as_of query")
-	}
+	// 先检查接收者和存储依赖，再读取当前时间，避免 nil DataService 在校验截止时间时 panic。
 	if s == nil || s.store == nil {
 		return nil, errors.New("MariaDB adjustment-factor storage is not enabled")
+	}
+	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
+		return nil, errors.New("invalid adjustment-factor as_of query")
 	}
 	values, err := s.store.ListAdjustmentFactorsAsOf(ctx, symbol, startDate, endDate, asOf)
 	if err != nil {
@@ -214,11 +215,12 @@ func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, start
 	if err != nil {
 		return nil, err
 	}
-	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, errors.New("invalid corporate-action as_of query")
-	}
+	// 先检查接收者和存储依赖，再读取当前时间，避免 nil DataService 在校验截止时间时 panic。
 	if s == nil || s.store == nil {
 		return nil, errors.New("MariaDB corporate-action storage is not enabled")
+	}
+	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
+		return nil, errors.New("invalid corporate-action as_of query")
 	}
 	values, err := s.store.ListCorporateActionsAsOf(ctx, symbol, startDate, endDate, asOf)
 	if err != nil {

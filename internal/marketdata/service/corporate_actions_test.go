@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -145,5 +146,17 @@ func TestCorporateActionHistoricalVisibilityUsesBusinessAvailabilityTime(t *test
 	fetchedLater.FetchedAt = after
 	if !corporateActionVisibleAsOf(fetchedLater, asOf) {
 		t.Fatal("later-fetched historical action with pre-cutoff availability must remain visible")
+	}
+}
+
+
+// 两个 PIT 查询都可能由可选模块调用；nil 接收者必须返回配置错误，不能在读取当前时间时 panic。
+func TestAdjustmentAndCorporateActionAsOfRejectNilService(t *testing.T) {
+	asOf := time.Now().UTC()
+	if _, err := (*DataService)(nil).AdjustmentFactorsAsOf(context.Background(), "600519.SH", "", "", asOf); err == nil {
+		t.Fatal("AdjustmentFactorsAsOf must return an error for a nil DataService")
+	}
+	if _, err := (*DataService)(nil).CorporateActionsAsOf(context.Background(), "600519.SH", "", "", asOf); err == nil {
+		t.Fatal("CorporateActionsAsOf must return an error for a nil DataService")
 	}
 }
