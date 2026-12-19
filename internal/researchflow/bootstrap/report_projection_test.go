@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -98,3 +99,39 @@ func TestNewReportProjectorAssemblesWithoutModel(t *testing.T) {
 type researchflowTestIDs struct{}
 
 func (researchflowTestIDs) NewRef(context.Context, string) (string, error) { return "test_ref", nil }
+
+
+// reportInputsWithQuantResults 用于验证 Report Projector 对 Quant Envelope 的字段映射。
+type reportInputsWithQuantResults struct {
+	results []ReportQuantResult
+}
+
+func (s reportInputsWithQuantResults) ReadQuantResults(context.Context, string) ([]ReportQuantResult, error) {
+	return s.results, nil
+}
+
+func (reportInputsWithQuantResults) ReadEvidence(context.Context, string) (ReportEvidenceInput, error) {
+	return ReportEvidenceInput{}, nil
+}
+
+func TestReportQuantResultsPreservesNilAndEmptySnapshotRefs(t *testing.T) {
+	asOf := time.Date(2026, 12, 19, 8, 0, 0, 0, time.UTC)
+	inputs := reportInputsWithQuantResults{results: []ReportQuantResult{
+		{ResultID: "empty", SystemAsOf: asOf, InputSnapshotRefs: []string{}, Payload: json.RawMessage(`{}`)},
+		{ResultID: "nil", SystemAsOf: asOf, InputSnapshotRefs: nil, Payload: json.RawMessage(`{}`)},
+	}}
+
+	results, err := (reportQuantResults{inputs: inputs}).ReadResultsForRun(context.Background(), "run-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("mapped results = %d, want 2", len(results))
+	}
+	if results[0].InputSnapshotRefs == nil {
+		t.Fatal("explicit empty input_snapshot_refs array was converted to nil")
+	}
+	if results[1].InputSnapshotRefs != nil {
+		t.Fatal("missing input_snapshot_refs must remain nil")
+	}
+}

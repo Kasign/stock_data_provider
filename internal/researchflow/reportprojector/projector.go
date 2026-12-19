@@ -605,7 +605,12 @@ func (p *Projector) buildQuantSteps(
 		}
 		validated, err := p.deps.QuantRules.Validate(envelope, policy)
 		if err != nil {
-			return nil, fmt.Errorf("%w: validate quant result: %v", ErrReportNotAvailable, err)
+			// 把结果身份和引用数量写进错误，便于从 Run 日志定位具体哪条结果不符合契约。
+			return nil, fmt.Errorf(
+				"%w: validate quant result type=%q result_id=%q input_snapshot_refs_nil=%t input_snapshot_refs_count=%d: %v",
+				ErrReportNotAvailable, envelope.ResultType, envelope.ResultID,
+				envelope.InputSnapshotRefs == nil, len(envelope.InputSnapshotRefs), err,
+			)
 		}
 		status := "succeeded"
 		usable := validated.Usable

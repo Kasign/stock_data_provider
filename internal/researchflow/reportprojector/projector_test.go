@@ -1111,3 +1111,37 @@ func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
 }
 
 func stringPtr(value string) *string { return &value }
+
+
+// TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails 验证校验错误能定位到具体结果。
+func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing.T) {
+	deps := validDeps()
+	deps.QuantRules = resultvalidation.NewRegistry()
+	if err := deps.QuantRules.Register("trend", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	projector, err := NewProjector(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asOf := projectionRequest().SystemAsOf
+	result := resultvalidation.QuantResultEnvelope{
+		SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0",
+		ResultID: "quant_result:sha256:" + strings.Repeat("d", 64),
+		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH",
+		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
+		AlgorithmVersion: "trend.v1", ParameterFingerprint: "sha256:parameters",
+		InputSnapshotRefs: nil, QualityStatus: "valid", ResultStatus: "completed",
+		AuthorizationRef: "authorization-1", Payload: json.RawMessage(`{}`),
+	}
+	_, err = projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,
+		map[string]string{"quant.trend": "succeeded"}, nil)
+	if err == nil || !strings.Contains(err.Error(), result.ResultID) ||
+		!strings.Contains(err.Error(), `type="trend"`) ||
+		!strings.Contains(err.Error(), "input_snapshot_refs_nil=true") {
+		t.Fatalf("validation error must include result identity and refs state, got %v", err)
+	}
+}

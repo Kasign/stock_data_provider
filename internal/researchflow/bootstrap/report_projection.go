@@ -136,6 +136,8 @@ func NewReportProjector(
 		MaxOutputTokens:       config.MaxOutputTokens,
 		ModelTimeout:          config.ModelTimeout,
 		QuantRules:            rules,
+		// 当前 report.research 冻结模板明确允许空输入数组；nil 仍会被校验器拒绝。
+		QuantPolicy:           resultvalidation.ValidationPolicy{AllowEmptyInputs: true},
 		QuantStageResultTypes: config.QuantStageResultTypes,
 		NewsStageCode:         newsstagecontract.PrepareEvidenceStageCode,
 		TemplateRef:           reportResearchWorkflowTemplateRef,
@@ -178,13 +180,18 @@ func (s reportQuantResults) ReadResultsForRun(ctx context.Context, runRef string
 		if len(value.Payload) == 0 || !json.Valid(value.Payload) {
 			return nil, errors.New("report Quant result payload must be valid JSON")
 		}
+		// 保留 nil 与空数组的区别：nil 表示字段缺失，空数组表示上游明确声明没有快照引用。
+		var inputSnapshotRefs []string
+		if value.InputSnapshotRefs != nil {
+			inputSnapshotRefs = append([]string{}, value.InputSnapshotRefs...)
+		}
 		mapped = append(mapped, resultvalidation.QuantResultEnvelope{
 			SchemaVersion: value.SchemaVersion, PayloadSchemaVersion: value.PayloadSchemaVersion,
 			ResultID: value.ResultID, ResultType: value.ResultType, Scope: value.Scope,
 			SecurityID: value.SecurityID, SystemAsOf: value.SystemAsOf, TradeDate: value.TradeDate,
 			Period: value.Period, AlgorithmVersion: value.AlgorithmVersion,
 			ParameterFingerprint: value.ParameterFingerprint,
-			InputSnapshotRefs:    append([]string(nil), value.InputSnapshotRefs...),
+			InputSnapshotRefs:    inputSnapshotRefs,
 			QualityStatus:        value.QualityStatus, ResultStatus: value.ResultStatus,
 			AuthorizationRef: value.AuthorizationRef, Payload: value.Payload,
 		})
