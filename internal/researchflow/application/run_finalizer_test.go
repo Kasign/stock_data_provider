@@ -145,7 +145,8 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	deadline := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	snapshot.Run.DeadlineAt = deadline
-	clock := &runFinalizerSequenceClockFake{values: []time.Time{deadline.Add(-time.Minute), deadline.Add(time.Second)}}
+	projectionStartedAt := deadline.Add(-time.Minute)
+	clock := &runFinalizerSequenceClockFake{values: []time.Time{deadline.Add(-2 * time.Minute), projectionStartedAt, deadline.Add(time.Second)}}
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef: "late-result", SchemaVersion: "2.4.0",
@@ -169,8 +170,8 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 			found = true
 		}
 	}
-	if !found || clock.calls != 2 {
-		t.Fatalf("projection completion time was not enforced: reasons=%v clock_calls=%d", store.record.Summary.ReasonCodes, clock.calls)
+	if !found || clock.calls != 3 || !projector.request.AssembledAt.Equal(projectionStartedAt) {
+		t.Fatalf("projection start/completion times were not enforced: reasons=%v clock_calls=%d assembled_at=%s", store.record.Summary.ReasonCodes, clock.calls, projector.request.AssembledAt)
 	}
 }
 

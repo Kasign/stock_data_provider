@@ -62,6 +62,11 @@ func TestNewReportProjectorRequiresTrustedComposition(t *testing.T) {
 	if _, err := NewReportProjector(reportInputsStub{}, reportResearchStub{}, noPurpose); err == nil {
 		t.Fatal("missing purpose must be rejected")
 	}
+	noClock := config
+	noClock.NowUTC = nil
+	if _, err := NewReportProjector(reportInputsStub{}, reportResearchStub{}, noClock); err == nil {
+		t.Fatal("missing database clock must be rejected")
+	}
 	noIDs := config
 	noIDs.IDs = nil
 	if _, err := NewReportProjector(reportInputsStub{}, reportResearchStub{}, noIDs); err == nil {
