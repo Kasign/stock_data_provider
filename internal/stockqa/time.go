@@ -52,6 +52,10 @@ type TimeSource interface {
 // ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
 // 后续采集到的历史数据是否可用于 AsOf，由各数据模块按来源业务可用时间判断，
 // 不能把 SystemAsOf 或数据系统观察时间误当成历史事实的可用性门槛。
+// ResolveAnalysisTime 使用服务端时钟锚定时间表达；不识别的表达直接失败，不静默猜测。
+// 日期按中国市场时区解释；返回值统一转为 UTC，供跨模块查询契约使用。
+// 后续采集到的历史数据是否可用于 AsOf，由各数据模块按来源业务可用时间判断，
+// 不能把 SystemAsOf 或数据系统观察时间误当成历史事实的可用性门槛。
 func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression string) (AnalysisTime, error) {
 	if ctx == nil {
 		return AnalysisTime{}, errors.New("时间解析 context 不能为空")
@@ -94,6 +98,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
 	}
 
+	// “近 N 天”按自然日计算，起点是北京时间当天零点；不是简单回退 N×24 小时。
 	if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
 		days, _ := strconv.Atoi(match[1])
 		if days > 365 {
@@ -108,6 +113,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		return AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &start, Mode: AnalysisTimeLookback}, nil
 	}
 
+	// 历史日期统一使用北京时间日终作为 AsOf；今天则固定为本次服务端读取的 now。
 	if date, err := time.Parse("2006-01-02", expression); err == nil && date.Format("2006-01-02") == expression {
 		if expression > localDate {
 			return AnalysisTime{}, fmt.Errorf("%w: 分析日期不能晚于服务端当前日期", errInvalidTimeExpression)
@@ -122,6 +128,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
 	}
 
+	// RFC3339 表达必须携带时区偏移；解析后统一转 UTC，并拒绝未来时点。
 	if instant, err := time.Parse(time.RFC3339Nano, expression); err == nil {
 		instant = instant.UTC()
 		if instant.After(now) {
@@ -134,6 +141,8 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 
 // ValidateAnalysisTime 防止调用方覆盖服务端时点或提交未来、反向的查询窗口。
 // 这里校验的是时间结构和边界，不负责判断某条行情、新闻或财务事实在 AsOf 时是否已公开。
+// ValidateAnalysisTime 校验服务端锚点、时间模式和窗口字段之间的一致性。
+// 它不验证具体数据事实的 PublishedAt/AvailableAt；那是各生产者读取 Port 的职责。
 func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
 		return errors.New("SystemAsOf 和 AsOf 必须有值")

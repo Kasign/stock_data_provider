@@ -21,11 +21,15 @@ type SecuritySearchReader interface {
 
 // SecurityRef 是经过 Data 证券目录确认的证券身份，不承载行情或公司基本面事实。
 type SecurityRef struct {
-	Symbol        string
-	Code          string
-	Name          string
-	Exchange      string
-	Source        string
+	// Symbol 是 Data 目录使用的规范证券标识，也是后续行情读取的查询键。
+	Symbol string
+	// Code 是证券代码，保留独立字段以便展示和诊断，不用它替代 Symbol。
+	Code string
+	// Name 和 Exchange 用于向用户展示及复核证券身份。
+	Name string
+	Exchange string
+	// Source 与 SourceVersion 记录证券身份的来源及目录版本，便于追溯解析依据。
+	Source string
 	SourceVersion string
 }
 
@@ -43,13 +47,17 @@ const (
 
 // SecurityResolution 保留候选、质量状态和诊断原因；NeedsRefinement 不带可选候选，Ambiguous 只表示完整候选集中的多条结果。
 type SecurityResolution struct {
-	Status         SecurityResolutionStatus
-	Security       *SecurityRef
-	Candidates     []SecurityRef
-	QualityStatus  marketdataapp.QualityStatus
-	FetchedAt      time.Time
+	// Status 区分已确认、可降级使用、候选歧义、结果不完整、无匹配和真实失败。
+	Status SecurityResolutionStatus
+	// Security 仅在唯一身份已确认时设置；降级状态也可能携带唯一候选，但必须保留质量原因。
+	Security *SecurityRef
+	// Candidates 只在完整候选集确有多个结果时提供；不完整列表绝不暴露给用户选择。
+	Candidates []SecurityRef
+	// 以下字段保留 Data 返回的质量与诊断信息，不参与历史业务时间判断。
+	QualityStatus marketdataapp.QualityStatus
+	FetchedAt time.Time
 	QualityReasons []string
-	Reason         string
+	Reason string
 }
 
 // ResolveSecurity 只接受 Data 返回的唯一、字段完整的证券身份；多候选必须交由用户澄清。
@@ -131,6 +139,7 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		}
 	}
 	// Total 未声明为精确完整匹配数时，Items 只能作为线索，不能确认唯一命中或提供不完整选择列表。
+	// 这能避免把 Provider 的截断候选误判为“唯一证券”，也避免把未返回的候选隐藏起来让用户误选。
 	if !snapshot.TotalIsExact {
 		return SecurityResolution{
 			Status: SecurityNeedsRefinement, QualityStatus: snapshot.QualityStatus, FetchedAt: snapshot.FetchedAt,
@@ -175,6 +184,8 @@ func ResolveSecurity(ctx context.Context, reader SecuritySearchReader, rawQuery 
 		return failedSecurityResolutionWithSnapshot("唯一证券候选缺少 symbol、code、name、exchange 或 source，不能建立可追溯证券引用", snapshot)
 	}
 
+	// 只有目录质量明确有效时才返回 resolved；其他质量状态保留唯一身份但明确标记 degraded。
+	// PrepareQuestion 可以决定是否继续，但不能丢弃该质量信息。
 	switch snapshot.QualityStatus {
 	case marketdataapp.QualityValid:
 		return SecurityResolution{

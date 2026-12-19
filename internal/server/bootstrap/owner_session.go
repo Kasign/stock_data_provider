@@ -82,6 +82,7 @@ type ownerSessionComposition struct {
 	newsEvidence    newscontract.ResearchEvidenceQuery
 	newsGetEvidence newscontract.EvidenceReader
 	// dailyBars 复用 Data Module 的 PIT 日线读取能力，供后续问股 Handler 调用。
+	// 当前仅完成依赖装配，尚未注册问股 HTTP Handler；不能将此字段视为 API 已可用。
 	dailyBars *stockqaapp.DailyBarsApplication
 	cookie    platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。

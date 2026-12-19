@@ -22,13 +22,19 @@ const (
 
 // QuestionPlan 是经过业务规则约束的检索计划，不包含 SQL、URL 或任意工具参数。
 type QuestionPlan struct {
-	Domains        []DataDomain
-	Security       *SecurityRef
+	// Domains 是业务代码固定映射后的检索域；首版只允许一个域，避免隐式组合多个数据源。
+	Domains []DataDomain
+	// Security 是 Data 证券目录确认后的稳定证券身份；General 问题必须为空。
+	Security *SecurityRef
+	// DailyBarsLimit 仅对 DailyBars 生效，范围由 ValidateQuestionPlan 统一约束。
 	DailyBarsLimit int
-	AnalysisTime   AnalysisTime
+	// AnalysisTime 是服务端锚定的业务研究时点，不是数据采集或入库时间。
+	AnalysisTime AnalysisTime
 }
 
 // ValidateQuestionPlan 只放行当前已有读取契约支持的检索域；未完成生产者契约的域明确拒绝。
+// ValidateQuestionPlan 是数据读取前的最后一道业务契约校验。
+// 即使计划来自 PrepareQuestion，也要在读取入口重新校验，防止内部调用方绕过准备流程构造非法计划。
 func ValidateQuestionPlan(plan QuestionPlan) error {
 	if len(plan.Domains) == 0 {
 		return errors.New("检索计划至少需要一个数据域")
@@ -57,6 +63,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 			return fmt.Errorf("不支持的数据域 %q", domain)
 		}
 	}
+	// General 是不读取项目数据的独立路径，不能夹带证券或市场时间参数。
 	if hasGeneral {
 		if plan.Security != nil {
 			return errors.New("一般知识解释不能携带证券身份")
@@ -66,6 +73,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 			return errors.New("一般知识解释不能携带市场分析时点")
 		}
 	}
+	// 所有证券数据域都必须绑定完整身份，不能把模型提取的名称/代码直接当作 SecurityRef。
 	if needsSecurity && !validSecurityRef(plan.Security) {
 		return errors.New("行情、财务和证券信息检索必须先解析出唯一且字段完整的证券")
 	}
