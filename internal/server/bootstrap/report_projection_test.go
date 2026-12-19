@@ -10,6 +10,7 @@ import (
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 type evidenceIdentityStub struct {
@@ -344,4 +345,33 @@ func evidenceIDs(records []researchapp.EvidenceRecord) []string {
 		ids = append(ids, record.EvidenceID)
 	}
 	return ids
+}
+
+
+// TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs 验证 Server 映射不会改变快照引用的原始语义。
+func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
+	envelopes := []quantresult.Envelope{
+		{
+			ResultID: "empty", SystemAsOf: "2026-12-19T08:00:00Z",
+			InputSnapshotRefs: []string{}, Payload: map[string]string{"status": "ok"},
+		},
+		{
+			ResultID: "nil", SystemAsOf: "2026-12-19T08:00:00Z",
+			InputSnapshotRefs: nil, Payload: map[string]string{"status": "ok"},
+		},
+	}
+
+	mapped, err := mapQuantEnvelopes(envelopes)
+	if err != nil {
+		t.Fatalf("map Quant envelopes: %v", err)
+	}
+	if len(mapped) != 2 {
+		t.Fatalf("mapped results = %d, want 2", len(mapped))
+	}
+	if mapped[0].InputSnapshotRefs == nil {
+		t.Fatal("explicit empty input_snapshot_refs array was converted to nil")
+	}
+	if mapped[1].InputSnapshotRefs != nil {
+		t.Fatal("missing input_snapshot_refs must remain nil")
+	}
 }

@@ -289,13 +289,19 @@ func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]researchflow
 		if err != nil {
 			return nil, err
 		}
+		// 保留 nil 与空数组的区别，避免把“字段缺失”误写成“明确没有引用”。
+		// 后续 Researchflow 会据此执行严格校验，不能在映射层改变上游语义。
+		var inputSnapshotRefs []string
+		if envelope.InputSnapshotRefs != nil {
+			inputSnapshotRefs = append([]string{}, envelope.InputSnapshotRefs...)
+		}
 		mapped = append(mapped, researchflowbootstrap.ReportQuantResult{
 			SchemaVersion: envelope.SchemaVersion, PayloadSchemaVersion: envelope.PayloadSchemaVersion,
 			ResultID: envelope.ResultID, ResultType: envelope.ResultType, Scope: envelope.Scope,
 			SecurityID: envelope.SecurityID, SystemAsOf: systemAsOf.UTC(), TradeDate: envelope.TradeDate,
 			Period: envelope.Period, AlgorithmVersion: envelope.AlgorithmVersion,
 			ParameterFingerprint: envelope.ParameterFingerprint,
-			InputSnapshotRefs:    append([]string(nil), envelope.InputSnapshotRefs...),
+			InputSnapshotRefs:    inputSnapshotRefs,
 			QualityStatus:        envelope.QualityStatus, ResultStatus: envelope.ResultStatus,
 			AuthorizationRef: envelope.AuthorizationRef, Payload: payload,
 		})
