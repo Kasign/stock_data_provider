@@ -72,6 +72,11 @@ func TestAnalyzeGroupReturnSeriesRejectsInvalidDateAndGroupSemantics(t *testing.
 		"return on empty group":             func(v []DatedGroupReturnObservation) { v[1].Groups[0].Return = stringValue("0.01") },
 		"missing return on populated group": func(v []DatedGroupReturnObservation) { v[1].Groups[0].SampleCount = 1 },
 		"spread without endpoints":          func(v []DatedGroupReturnObservation) { v[1].TopBottomSpread = stringValue("0.01") },
+		"spread does not match endpoints": func(v []DatedGroupReturnObservation) {
+			v[1].Groups[0] = GroupReturn{Group: 1, SampleCount: 1, Return: stringValue("0.010000000000")}
+			v[1].Groups[1] = GroupReturn{Group: 2, SampleCount: 1, Return: stringValue("0.030000000000")}
+			v[1].TopBottomSpread = stringValue("0.030000000000")
+		},
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {

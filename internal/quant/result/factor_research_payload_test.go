@@ -215,6 +215,9 @@ func TestFactorResearchPayloadRejectsInconsistentGroupReturns(t *testing.T) {
 		{"missing non-empty return", func(v *FactorResearchPayload) { v.Groups[0].Return = nil }},
 		{"invalid decimal precision", func(v *FactorResearchPayload) { v.Groups[0].Return = stringPointer("0.01") }},
 		{"spread without endpoint", func(v *FactorResearchPayload) { v.TopBottomSpread = nil }},
+		{"spread does not match endpoints", func(v *FactorResearchPayload) {
+			v.TopBottomSpread = stringPointer("0.030000000000")
+		}},
 	}
 	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {

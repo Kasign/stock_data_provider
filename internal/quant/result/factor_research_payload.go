@@ -172,8 +172,17 @@ func validateFactorResearchPayload(value FactorResearchPayload) error {
 		if spreadExpected != (value.TopBottomSpread != nil) {
 			return ErrInvalidFactorResearchPayload
 		}
-		if value.TopBottomSpread != nil && !validGroupSpread(*value.TopBottomSpread) {
-			return ErrInvalidFactorResearchPayload
+		if value.TopBottomSpread != nil {
+			if !validGroupSpread(*value.TopBottomSpread) {
+				return ErrInvalidFactorResearchPayload
+			}
+			// 头尾收益差是可复算的统计值，必须与两端分组收益完全一致。
+			low, _ := new(big.Rat).SetString(*value.Groups[0].Return)
+			high, _ := new(big.Rat).SetString(*value.Groups[len(value.Groups)-1].Return)
+			expectedSpread := formatResearchRatHalfEven(new(big.Rat).Sub(high, low), 12)
+			if expectedSpread != *value.TopBottomSpread {
+				return ErrInvalidFactorResearchPayload
+			}
 		}
 	case "insufficient_sample":
 		if value.SampleCount >= value.GroupCount || groupSamples != 0 || value.TopBottomSpread != nil {

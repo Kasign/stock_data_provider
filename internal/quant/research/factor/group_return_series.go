@@ -87,6 +87,13 @@ func AnalyzeGroupReturnSeries(observations []DatedGroupReturnObservation) (Group
 			if point.Groups[0].SampleCount == 0 || point.Groups[groupCount-1].SampleCount == 0 {
 				return GroupReturnSeriesResult{}, invalid("top-bottom spread requires both endpoint groups")
 			}
+			// 收益差必须能由同一天的头尾组收益复算，不能信任调用方单独传入的 spread。
+			low, _ := parseDecimal(*point.Groups[0].Return)
+			high, _ := parseDecimal(*point.Groups[groupCount-1].Return)
+			expectedSpread := formatRatHalfEven(new(big.Rat).Sub(high, low), groupReturnScale)
+			if expectedSpread != *point.TopBottomSpread {
+				return GroupReturnSeriesResult{}, invalid("top-bottom spread does not match endpoint group returns")
+			}
 			spreadSum.Add(spreadSum, spread)
 			spreadDateCount++
 		} else if point.Groups[0].SampleCount > 0 && point.Groups[groupCount-1].SampleCount > 0 {
