@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 )
@@ -39,6 +40,7 @@ func (reportResearchStub) BuildReportConclusion(context.Context, researchapp.Bui
 func TestNewReportProjectorRequiresTrustedComposition(t *testing.T) {
 	config := ReportProjectionConfig{
 		CallerRef: "service:researchflow", Purpose: "research_analysis", IDs: researchflowTestIDs{},
+		NowUTC: func(context.Context) (time.Time, error) { return time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC), nil },
 		QuantStageResultTypes: map[string]string{
 			"quant.sma20": "indicator", "quant.factor": "factor",
 			"quant.trend": "trend", "quant.risk": "risk",
@@ -73,6 +75,7 @@ func TestNewReportProjectorAssemblesWithoutModel(t *testing.T) {
 		ReportProjectionConfig{
 			CallerRef: "service:researchflow", Purpose: "research_analysis",
 			PITMode: "degraded", IDs: researchflowTestIDs{},
+			NowUTC: func(context.Context) (time.Time, error) { return time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC), nil },
 			QuantStageResultTypes: map[string]string{
 				"quant.sma20": "indicator", "quant.factor": "factor",
 				"quant.trend": "trend", "quant.risk": "risk",

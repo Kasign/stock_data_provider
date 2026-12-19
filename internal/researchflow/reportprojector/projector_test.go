@@ -143,7 +143,10 @@ func validDeps() Dependencies {
 			DegradeReasons: []string{"available_at_unverified"}, NewsConclusionRefs: []string{"clm-1"},
 			GeneratorVersion: researchapp.ReportConclusionRuleSet,
 		}},
-		IDs:        idStub{},
+		IDs: idStub{},
+		NowUTC: func(context.Context) (time.Time, error) {
+			return time.Date(2026, 12, 5, 0, 1, 0, 0, time.UTC), nil
+		},
 		QuantRules: resultvalidation.NewRegistry(),
 		QuantStageResultTypes: map[string]string{
 			"quant.sma20": "indicator", "quant.factor": "factor",
@@ -345,6 +348,9 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 		t.Fatalf("Context idempotency identity is not stable and Run-scoped: %q", writer.lastCmd.IdempotencyKey)
 	}
 	section := writer.lastCmd.SectionRefs[0]
+	if !section.AssembledAt.Equal(time.Date(2026, 12, 5, 0, 1, 0, 0, time.UTC)) || section.AssembledAt.Equal(asOf) {
+		t.Fatalf("Context section assembly time must use the actual database clock, not the historical cutoff: assembled_at=%s system_as_of=%s", section.AssembledAt, section.SystemAsOf)
+	}
 	if len(section.EvidenceRefs) != 1 || section.EvidenceRefs[0] != "ev-1" {
 		t.Fatalf("context section does not reference the authorized evidence set: %+v", section)
 	}

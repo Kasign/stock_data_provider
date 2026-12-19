@@ -122,6 +122,8 @@ type Dependencies struct {
 	// recorded as failed without blocking the report.
 	Model           ModelProvider
 	IDs             IDGenerator
+	// NowUTC 返回数据库 UTC 时间，用于记录 Context 实际组装时间；不能用 SystemAsOf 代替。
+	NowUTC func(context.Context) (time.Time, error)
 	ModelProviderID string
 	ModelID         string
 	MaxOutputTokens int
@@ -154,7 +156,7 @@ var _ application.RunResultProjector = (*Projector)(nil)
 func NewProjector(deps Dependencies) (*Projector, error) {
 	if deps.QuantResults == nil || deps.Evidence == nil || deps.Context == nil ||
 		deps.NewsConclusions == nil || deps.ReportConclusion == nil ||
-		deps.IDs == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
+		deps.IDs == nil || deps.NowUTC == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
 		strings.TrimSpace(deps.NewsStageCode) == "" || deps.NewsStageCode != strings.TrimSpace(deps.NewsStageCode) ||
 		strings.TrimSpace(deps.TemplateRef) == "" || deps.TemplateRef != strings.TrimSpace(deps.TemplateRef) ||
 		strings.TrimSpace(deps.TemplateVersion) == "" || deps.TemplateVersion != strings.TrimSpace(deps.TemplateVersion) ||
@@ -448,11 +450,20 @@ func (p *Projector) produceResearchContext(
 		evidenceRefs = append(evidenceRefs, record.EvidenceID)
 		sourceRefs = append(sourceRefs, record.EvidenceDraft.SourceRef)
 	}
+	// SystemAsOf 是历史研究的“信息截止时间”，AssembledAt 则记录这份 Context 现在何时被组装。
+	// 例如 12 月 18 日补做 12 月 11 日研究，前者应是 AssembledAt，后者才是 SystemAsOf。
+	assembledAt, err := p.deps.NowUTC(ctx)
+	if err != nil {
+		return researchapp.ResearchContext{}, fmt.Errorf("read database UTC time for Research Context assembly: %w", err)
+	}
+	if assembledAt.IsZero() || assembledAt.Location() != time.UTC {
+		return researchapp.ResearchContext{}, fmt.Errorf("Research Context assembly clock must return a non-zero UTC timestamp")
+	}
 	section := researchapp.ContextSectionRef{
 		SectionID: contextSectionID, SectionVersion: contextSectionVer,
 		SourceOwner: "news", SourceRefs: uniqueSorted(sourceRefs),
 		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: "degraded",
-		Required: true, Included: true, AssembledAt: systemAsOf, SystemAsOf: systemAsOf,
+		Required: true, Included: true, AssembledAt: assembledAt, SystemAsOf: systemAsOf,
 	}
 	includedSections := []string{contextSectionID}
 	omittedSections := []researchapp.ContextOmittedSection{}

@@ -94,6 +94,8 @@ type ReportProjectionConfig struct {
 	MaxOutputTokens       int
 	ModelTimeout          time.Duration
 	IDs                   IDGenerator
+	// NowUTC 必须来自 Researchflow 的数据库时钟，不能用历史 SystemAsOf 伪造组装时间。
+	NowUTC func(context.Context) (time.Time, error)
 	QuantStageResultTypes map[string]string
 }
 
@@ -141,6 +143,7 @@ func NewReportProjector(
 		TemplateVersion:       reportResearchWorkflowTemplateVersion,
 		CallerRef:             config.CallerRef,
 		Purpose:               config.Purpose,
+		NowUTC:                config.NowUTC,
 		PITMode:               config.PITMode,
 	})
 	if err != nil {
