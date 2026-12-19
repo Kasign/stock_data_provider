@@ -145,14 +145,22 @@ func (service *CreateFactorResearchService) Execute(
 	}
 
 	var rankIC *float64
+	rankICStatus := "insufficient_sample"
 	resultStatus := "insufficient_sample"
 	if len(built.Request.Observations) >= 3 {
 		analyzed, analyzeErr := researchfactor.AnalyzeRankIC(built.Request)
 		if analyzeErr != nil {
-			return FactorResearchExecutionResult{}, fmt.Errorf("analyze Rank IC: %w", analyzeErr)
+			if !errors.Is(analyzeErr, researchfactor.ErrUndefinedRankIC) {
+				return FactorResearchExecutionResult{}, fmt.Errorf("analyze Rank IC: %w", analyzeErr)
+			}
+			// 数学上不可定义不代表输入无效；保留本次研究及可计算的分组结果。
+			rankICStatus = "undefined"
+			resultStatus = "insufficient_data"
+		} else {
+			rankIC = &analyzed.RankIC
+			rankICStatus = "completed"
+			resultStatus = "completed"
 		}
-		rankIC = &analyzed.RankIC
-		resultStatus = "completed"
 	}
 
 	exclusions := make([]result.FactorResearchExclusion, 0, len(built.Exclusions))
@@ -174,6 +182,7 @@ func (service *CreateFactorResearchService) Execute(
 		ForwardReturnStartDate:   built.Request.ForwardReturnStartDate,
 		ForwardReturnEndDate:     built.Request.ForwardReturnEndDate,
 		SampleCount:              len(built.Request.Observations),
+		RankICStatus:             rankICStatus,
 		RankIC:                   rankIC,
 		GroupCount:               request.GroupCount,
 		GroupReturnStatus:        groupStatus,
@@ -193,7 +202,7 @@ func (service *CreateFactorResearchService) Execute(
 		QualityStatus:        snapshot.QualityStatus,
 		ResultStatus:         resultStatus,
 		SchemaVersion:        result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "2.0.0",
+		PayloadSchemaVersion: "3.0.0",
 		AlgorithmVersion:     factorResearchAlgorithmVersion,
 		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:           request.SnapshotRequest.ResearchSystemAsOf,

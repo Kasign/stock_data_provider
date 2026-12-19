@@ -28,6 +28,7 @@ func validFactorResearchPayload(t *testing.T) FactorResearchPayload {
 		ForwardReturnStartDate:   "2026-11-24",
 		ForwardReturnEndDate:     "2026-11-30",
 		SampleCount:              20,
+		RankICStatus:             "completed",
 		RankIC:                   &rankIC,
 		GroupCount:               3,
 		GroupReturnStatus:        "completed",
@@ -53,7 +54,7 @@ func TestFactorResearchPayloadIsRegisteredAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := DecodePayload("factor_research", "2.0.0", raw)
+	decoded, err := DecodePayload("factor_research", "3.0.0", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,6 +119,13 @@ func TestFactorResearchPayloadRejectsPITAndStatisticErrors(t *testing.T) {
 		{"sample missing statistic", func(value *FactorResearchPayload) {
 			value.RankIC = nil
 		}},
+		{"undefined rank ic with numeric value", func(value *FactorResearchPayload) {
+			value.RankICStatus = "undefined"
+		}},
+		{"completed rank ic without numeric value", func(value *FactorResearchPayload) {
+			value.RankICStatus = "completed"
+			value.RankIC = nil
+		}},
 		{"duplicate exclusions", func(value *FactorResearchPayload) {
 			value.Exclusions = append(value.Exclusions, value.Exclusions[0])
 		}},
@@ -139,6 +147,7 @@ func TestFactorResearchPayloadRejectsPITAndStatisticErrors(t *testing.T) {
 func TestFactorResearchInsufficientSampleHasNoRankIC(t *testing.T) {
 	value := validFactorResearchPayload(t)
 	value.SampleCount = 2
+	value.RankICStatus = "insufficient_sample"
 	value.RankIC = nil
 	value.GroupReturnStatus = "insufficient_sample"
 	value.Groups = []FactorResearchGroupReturn{{Group: 1}, {Group: 2}, {Group: 3}}
@@ -170,7 +179,7 @@ func TestFactorResearchRecordRejectsManifestMismatch(t *testing.T) {
 
 func TestFactorResearchPayloadMatchesGolden(t *testing.T) {
 	payload := validFactorResearchPayload(t)
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-group-returns-2.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-group-returns-3.0.0.golden.json")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read factor research golden: %v", err)

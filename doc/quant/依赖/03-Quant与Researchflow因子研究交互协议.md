@@ -22,12 +22,12 @@ Quant Application 已实现：
 
 - 用例：`application.NewCreateFactorResearchService`。
 - 结果类型：`factor_research`。
-- Payload Schema：`2.0.0`。
+- Payload Schema：`3.0.0`。
 - Go 定义：`internal/quant/result/factor_research_payload.go`。
-- JSON Schema：`doc/quant/schema/QNT-CTR-007-factor-research-payload-2.0.0.schema.json`。
+- JSON Schema：`doc/quant/schema/QNT-CTR-007-factor-research-payload-3.0.0.schema.json`。
 - Golden：`doc/quant/golden/` 下对应 2.0.0 样例。
 
-单日结果包含 Rank IC、分组收益、TopBottomSpread、样本数和排除证券原因。分组数由请求显式提供，范围为 2–20，并参与参数指纹。TopBottomSpread 固定为高因子值组收益减低因子值组收益，不根据因子名称推断方向；相同因子值不拆组；空组收益为 null；收益使用十进制 12 位 half-even。
+单日结果包含 RankICStatus、Rank IC、分组收益、TopBottomSpread、样本数和排除证券原因。RankICStatus 明确区分 `completed`、`undefined`、`insufficient_sample`；常量因子值/收益导致的数学不可定义不视为输入错误，保留样本及可计算的分组结果。分组数由请求显式提供，范围为 2–20，并参与参数指纹。TopBottomSpread 固定为高因子值组收益减低因子值组收益，不根据因子名称推断方向；相同因子值不拆组；空组收益为 null；收益使用十进制 12 位 half-even。
 
 单日执行顺序：
 
@@ -37,7 +37,7 @@ Quant Application 已实现：
 4. 校验快照身份及 PIT 输入，构建 Rank IC 与分组收益观察值。
 5. 计算结果并通过现有 Quant Result Repository 持久化一条不可变结果。
 
-样本数少于 3 时 Rank IC 为 null，结果状态为 `insufficient_sample`；分组样本不足时保留固定分组结构，空组收益为 null。Data 创建或授权读取失败时不写入 Quant Result。
+样本数少于 3 时 RankICStatus 为 `insufficient_sample`、Rank IC 为 null，结果状态为 `insufficient_sample`；样本数达到 3 但 Rank IC 数学上不可定义时，RankICStatus 为 `undefined`、结果状态为 `insufficient_data`，仍保存有效样本及分组结果；分组样本不足时保留固定分组结构，空组收益为 null。Data 创建或授权读取失败时不写入 Quant Result。
 
 ### 2.2 多日期研究
 
@@ -110,7 +110,7 @@ Quant Application 已实现：
 1. Researchflow 将 Run 时间边界和 Stage 参数交给 Quant 单日 Application。
 2. Quant 调用单日 Snapshot Creator 创建一致的横截面 Snapshot，再调用授权 Reader 读取。
 3. Quant 校验 Snapshot 身份、Purpose、证券池完整性、PIT、复权、Decimal Evidence 和质量。
-4. Quant 计算 Rank IC 与分组收益，构造 `factor_research/2.0.0` Payload。
+4. Quant 计算 Rank IC 与分组收益，构造 `factor_research/3.0.0` Payload。
 5. Quant 通过现有 Repository 持久化不可变 Manifest/Record。
 6. Quant 返回 Result Manifest/ResultID；Researchflow 将 ResultID 写入对应 Stage Output。
 

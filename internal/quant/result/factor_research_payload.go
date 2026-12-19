@@ -16,7 +16,7 @@ import (
 
 const (
 	factorResearchResultType           = "factor_research"
-	factorResearchPayloadSchemaVersion = "2.0.0"
+	factorResearchPayloadSchemaVersion = "3.0.0"
 )
 
 var ErrInvalidFactorResearchPayload = errors.New("invalid factor research payload")
@@ -46,6 +46,7 @@ type FactorResearchPayload struct {
 	ForwardReturnStartDate   string                      `json:"forward_return_start_date"`
 	ForwardReturnEndDate     string                      `json:"forward_return_end_date"`
 	SampleCount              int                         `json:"sample_count"`
+	RankICStatus             string                      `json:"rank_ic_status"`
 	RankIC                   *float64                    `json:"rank_ic"`
 	GroupCount               int                         `json:"group_count"`
 	GroupReturnStatus        string                      `json:"group_return_status"`
@@ -104,7 +105,7 @@ func DecodeFactorResearchPayload(raw json.RawMessage) (FactorResearchPayload, er
 	for _, field := range []string{
 		"factor_code", "snapshot_ref", "forward_return_trading_days", "decision_date",
 		"decision_as_of", "research_system_as_of", "forward_return_start_date",
-		"forward_return_end_date", "sample_count", "rank_ic", "group_count", "group_return_status", "groups", "top_bottom_spread", "exclusions",
+		"forward_return_end_date", "sample_count", "rank_ic_status", "rank_ic", "group_count", "group_return_status", "groups", "top_bottom_spread", "exclusions",
 	} {
 		if _, exists := fields[field]; !exists {
 			return FactorResearchPayload{}, fmt.Errorf("%w: missing field %q", ErrInvalidFactorResearchPayload, field)
@@ -140,12 +141,22 @@ func validateFactorResearchPayload(value FactorResearchPayload) error {
 		value.SampleCount < 0 || value.Exclusions == nil || value.GroupCount < 2 || value.GroupCount > 20 || value.Groups == nil || len(value.Groups) != value.GroupCount {
 		return ErrInvalidFactorResearchPayload
 	}
-	if value.SampleCount >= 3 {
-		if value.RankIC == nil || math.IsNaN(*value.RankIC) ||
+	switch value.RankICStatus {
+	case "completed":
+		if value.SampleCount < 3 || value.RankIC == nil || math.IsNaN(*value.RankIC) ||
 			math.IsInf(*value.RankIC, 0) || *value.RankIC < -1 || *value.RankIC > 1 {
 			return ErrInvalidFactorResearchPayload
 		}
-	} else if value.RankIC != nil {
+	case "undefined":
+		// 样本数满足计算门槛，但因子值或收益为常量；保留样本，不伪造 Rank IC。
+		if value.SampleCount < 3 || value.RankIC != nil {
+			return ErrInvalidFactorResearchPayload
+		}
+	case "insufficient_sample":
+		if value.SampleCount >= 3 || value.RankIC != nil {
+			return ErrInvalidFactorResearchPayload
+		}
+	default:
 		return ErrInvalidFactorResearchPayload
 	}
 
@@ -284,10 +295,14 @@ func validateFactorResearchManifestMetadata(
 	if !found {
 		return ErrInvalidFactorResearchPayload
 	}
-	if value.SampleCount >= 3 && resultStatus != "completed" {
-		return ErrInvalidFactorResearchPayload
+	wantResultStatus := "insufficient_sample"
+	switch value.RankICStatus {
+	case "completed":
+		wantResultStatus = "completed"
+	case "undefined":
+		wantResultStatus = "insufficient_data"
 	}
-	if value.SampleCount < 3 && resultStatus != "insufficient_sample" {
+	if resultStatus != wantResultStatus {
 		return ErrInvalidFactorResearchPayload
 	}
 	return nil

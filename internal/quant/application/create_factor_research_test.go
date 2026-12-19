@@ -248,6 +248,31 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	}
 }
 
+func TestCreateFactorResearchServicePersistsUndefinedRankIC(t *testing.T) {
+	request, snapshot := factorResearchFixture()
+	// 将每只证券的特征窗口末值设为相同值，构造有效但 Rank IC 不可定义的横截面。
+	for index := range snapshot.Securities {
+		value := "100"
+		bar := &snapshot.Securities[index].FeatureBars[len(snapshot.Securities[index].FeatureBars)-1]
+		bar.Close = &value
+		bar.CloseEvidence = &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value}
+	}
+	service, _, _, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
+	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
+		FactorCode: "momentum_5d", GroupCount: 3, SnapshotRequest: request,
+	})
+	if err != nil {
+		t.Fatalf("Execute() should persist a mathematically undefined Rank IC: %v", err)
+	}
+	if execution.Manifest.ResultStatus != "insufficient_data" ||
+		execution.Payload.RankICStatus != "undefined" || execution.Payload.RankIC != nil {
+		t.Fatalf("unexpected undefined Rank IC result: manifest=%+v payload=%+v", execution.Manifest, execution.Payload)
+	}
+	if execution.Payload.SampleCount != 3 || execution.Payload.GroupReturnStatus != "completed" || len(repository.records) != 1 {
+		t.Fatalf("undefined Rank IC must retain valid sample and group results: payload=%+v records=%d", execution.Payload, len(repository.records))
+	}
+}
+
 func TestCreateFactorResearchServiceDoesNotPersistOnDataFailure(t *testing.T) {
 	request, snapshot := factorResearchFixture()
 	readerErr := errors.New("authorization revoked")
