@@ -17,11 +17,13 @@ type QuoteProvider interface {
 	FetchQuote(ctx context.Context, symbol string) (*model.Quote, error)
 }
 
+// DailyBarProvider 获取指定证券和日期范围内的日 K 线。adjustment 明确指定复权口径。
 type DailyBarProvider interface {
 	NamedProvider
 	FetchDailyBars(ctx context.Context, symbol, startDate, endDate string, limit int, adjustment model.AdjustmentBasis) ([]model.DailyBar, error)
 }
 
+// Provider 是同时提供实时报价和日 K 线的聚合接口。只具备单项能力的来源应实现更窄的接口。
 type Provider interface {
 	QuoteProvider
 	DailyBarProvider
@@ -51,35 +53,37 @@ type SectorRankingProvider interface {
 	FetchSectorRankings(ctx context.Context, category string, limit int) (*model.SectorRankingSnapshot, error)
 }
 
-// MetricSectorRankingProvider 可选地支持按不同指标排序；旧 Provider 仍可只提供涨跌幅排名。
+// MetricSectorRankingProvider 是可选扩展能力，支持按不同指标排序；基础 SectorRankingProvider 只需提供默认排名即可。
 type MetricSectorRankingProvider interface {
 	NamedProvider
 	FetchSectorRankingsByMetric(ctx context.Context, category, sortBy, direction string, limit int) (*model.SectorRankingSnapshot, error)
 }
 
-// DirectionalSectorRankingProvider 可选地支持领涨/领跌两种排名；旧 Provider 仍可只提供默认领涨榜。
+// DirectionalSectorRankingProvider 是可选扩展能力，支持分别获取领涨榜和领跌榜；基础实现只需提供默认排名。
 type DirectionalSectorRankingProvider interface {
 	NamedProvider
 	FetchSectorRankingsDirection(ctx context.Context, category, direction string, limit int) (*model.SectorRankingSnapshot, error)
 }
 
-// IndexQuoteProvider provides quotes for a separately allow-listed core index set.
+// IndexQuoteProvider 获取单独配置白名单中的核心指数行情，不与个股行情能力混用。
 type IndexQuoteProvider interface {
 	NamedProvider
 	FetchIndexQuotes(ctx context.Context) (*model.IndexQuoteSnapshot, error)
 }
 
+// MarketBreadthProvider 获取市场整体涨跌家数等宽度指标快照。
 type MarketBreadthProvider interface {
 	NamedProvider
 	FetchMarketBreadth(ctx context.Context) (*model.MarketBreadthSnapshot, error)
 }
 
-// StockBoardsProvider returns board membership associated with one A-share.
+// StockBoardsProvider 获取单只 A 股所属的行业、概念等板块信息。
 type StockBoardsProvider interface {
 	NamedProvider
 	FetchStockBoards(ctx context.Context, symbol string) (*model.StockBoardSnapshot, error)
 }
 
+// LimitPoolProvider 按涨停/跌停类型和交易日获取有数量上限的涨跌停池。
 type LimitPoolProvider interface {
 	NamedProvider
 	FetchLimitPool(ctx context.Context, poolType, tradeDate string, limit int) (*model.LimitPoolSnapshot, error)
@@ -96,7 +100,8 @@ type FullLimitPoolProvider interface {
 	FetchFullLimitPool(ctx context.Context, poolType, tradeDate string) (*model.LimitPoolSnapshot, error)
 }
 
-// TradingCalendarProvider returns explicit trading-day flags for an inclusive range.
+// TradingCalendarProvider 获取包含起止日期的交易日历，返回每个日期是否开市的明确标记。
+// DragonTigerProvider 分页获取指定交易日的龙虎榜记录。
 type DragonTigerProvider interface {
 	NamedProvider
 	FetchDragonTiger(ctx context.Context, tradeDate string, page, pageSize int) (*model.DragonTigerSnapshot, error)
@@ -113,7 +118,7 @@ type TradingCalendarProvider interface {
 	FetchTradingCalendar(ctx context.Context, startDate, endDate string) (*model.TradingCalendarSnapshot, error)
 }
 
-// HistoricalRiskWarningProvider returns the exact-date ST indicator for one A-share.
+// HistoricalRiskWarningProvider 获取指定 A 股在指定交易日的 ST 风险警示状态。
 // HistoricalSecurityNameProvider 返回指定交易日的证券名称快照；不声明跨日期有效区间。
 type HistoricalSecurityNameProvider interface {
 	NamedProvider
@@ -135,9 +140,8 @@ type HistoricalSuspensionProvider interface {
 	HistoricalSuspensionSourceVersion() string
 }
 
-// SecurityTradingStatusProvider returns dated trading-day, effective-name and suspension evidence
-// for one A-share. A missing/ambiguous effective record must be represented as unknown or an error,
-// never silently treated as normal status.
+// SecurityTradingStatusProvider 获取指定证券、指定交易日的交易状态事实，包括交易日、当日有效名称和停复牌信息。
+// 如果来源没有记录，或无法判断哪条记录在当日生效，必须返回未知状态或错误，不能默认当作正常交易。
 type SecurityTradingStatusProvider interface {
 	NamedProvider
 	FetchSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) (*model.SecurityTradingStatusSnapshot, error)
@@ -150,14 +154,14 @@ type OrderBookProvider interface {
 	FetchOrderBook(ctx context.Context, symbol string) (*model.OrderBook, error)
 }
 
-// PriceLimitEventProvider returns source-backed special no-limit event evidence for an exact A-share date.
-// Implementations must not infer a confirmed absence unless the source guarantees complete coverage.
+// PriceLimitEventProvider 获取指定证券在指定交易日是否存在特殊不设涨跌幅限制事件的来源证据。
+// 只有来源明确保证覆盖完整时，才能根据“没有记录”判断事件不存在；否则必须保留未知。
 type PriceLimitEventProvider interface {
 	NamedProvider
 	FetchPriceLimitEventEvidence(ctx context.Context, symbol, tradeDate string) (*model.PriceLimitEventEvidence, error)
 }
 
-// FundamentalsProvider returns financial indicators for an explicit report period.
+// FundamentalsProvider 获取指定报告年度和季度的财务指标快照。
 type FundamentalsProvider interface {
 	NamedProvider
 	FetchFundamentals(ctx context.Context, symbol string, year, quarter int) (*model.FundamentalsSnapshot, error)
@@ -185,7 +189,7 @@ type HistoricalIndexConstituentProvider interface {
 	FetchIndexConstituentsAsOf(ctx context.Context, indexSymbol, asOfDate string) (*model.IndexConstituentSnapshot, error)
 }
 
-// ValuationProvider returns the latest PE/PB/PS/PCF snapshot for a bounded list of A-share symbols.
+// ValuationProvider 批量获取指定 A 股集合的最新 PE、PB、PS、PCF 等估值指标快照。
 type ValuationProvider interface {
 	NamedProvider
 	FetchValuations(ctx context.Context, symbols []string) (*model.ValuationSnapshot, error)
@@ -209,26 +213,26 @@ type CapitalFlowProvider interface {
 	FetchCapitalFlow(ctx context.Context, symbol string) (*model.CapitalFlow, error)
 }
 
-// SupplementProvider 用于承载兼容既有补充源的多能力接口，这类能力不会进入实时行情或日 K 的兜底链。
+// SupplementProvider 聚合提供筹码分布和个股资金流两项补充能力，不参与实时行情或日 K 的 Provider 回退链。
 type SupplementProvider interface {
 	NamedProvider
 	FetchChipDistribution(ctx context.Context, symbol string) (*model.ChipDistribution, error)
 	FetchCapitalFlow(ctx context.Context, symbol string) (*model.CapitalFlow, error)
 }
 
-// MarketCapitalFlowProvider provides a date-scoped market-wide capital-flow series.
+// MarketCapitalFlowProvider 获取指定日期范围内的全市场资金流序列。
 type MarketCapitalFlowProvider interface {
 	NamedProvider
 	FetchMarketCapitalFlow(ctx context.Context, startDate, endDate string) (*model.MarketCapitalFlowSnapshot, error)
 }
 
-// AdjustmentFactorProvider 提供原始累计复权因子，不得提前折算为调整后价格。
+// AdjustmentFactorProvider 提供来源原始累计复权因子。因子必须保留原始数值和来源版本，不能在 Provider 层提前折算成复权价格。
 type AdjustmentFactorProvider interface {
 	NamedProvider
 	FetchAdjustmentFactors(ctx context.Context, symbol, startDate, endDate string) ([]model.AdjustmentFactor, error)
 }
 
-// CorporateActionProvider 提供公告日期和除权除息日期明确区分的公司行动事件。
+// CorporateActionProvider 获取公司分红、送转、配股等事件；公告日期与除权除息生效日期必须分别保留。
 type CorporateActionProvider interface {
 	NamedProvider
 	FetchCorporateActions(ctx context.Context, symbol, startDate, endDate string) ([]model.CorporateAction, error)
