@@ -146,7 +146,7 @@ func (service *CreateFactorResearchService) Execute(
 
 	var rankIC *float64
 	rankICStatus := "insufficient_sample"
-	resultStatus := "insufficient_sample"
+	rankICStatus := "insufficient_sample"
 	if len(built.Request.Observations) >= 3 {
 		analyzed, analyzeErr := researchfactor.AnalyzeRankIC(built.Request)
 		if analyzeErr != nil {
@@ -155,12 +155,18 @@ func (service *CreateFactorResearchService) Execute(
 			}
 			// 数学上不可定义不代表输入无效；保留本次研究及可计算的分组结果。
 			rankICStatus = "undefined"
-			resultStatus = "insufficient_data"
 		} else {
 			rankIC = &analyzed.RankIC
 			rankICStatus = "completed"
-			resultStatus = "completed"
 		}
+	}
+	// Manifest 描述整份研究结果：Rank IC 与分组收益都完成才算 completed；
+	// 两项都因样本不足而无法计算才算 insufficient_sample，其余不完整情况统一为 insufficient_data。
+	resultStatus := "insufficient_data"
+	if rankICStatus == "completed" && groupStatus == "completed" {
+		resultStatus = "completed"
+	} else if rankICStatus == "insufficient_sample" && groupStatus == "insufficient_sample" {
+		resultStatus = "insufficient_sample"
 	}
 
 	exclusions := make([]result.FactorResearchExclusion, 0, len(built.Exclusions))

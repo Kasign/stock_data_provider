@@ -248,6 +248,24 @@ func TestCreateFactorResearchServicePersistsInsufficientSampleWithoutRankIC(t *t
 	}
 }
 
+func TestCreateFactorResearchServiceMarksIncompleteGroupResultAsInsufficientData(t *testing.T) {
+	request, snapshot := factorResearchFixture()
+	service, _, _, repository := newFactorResearchServiceForTest(t, snapshot, nil, nil)
+	execution, err := service.Execute(context.Background(), CreateFactorResearchRequest{
+		FactorCode: "momentum_5d", GroupCount: 4, SnapshotRequest: request,
+	})
+	if err != nil {
+		t.Fatalf("Execute() error = %v", err)
+	}
+	if execution.Payload.RankICStatus != "completed" || execution.Payload.GroupReturnStatus != "insufficient_sample" ||
+		execution.Manifest.ResultStatus != "insufficient_data" {
+		t.Fatalf("incomplete group result must lower the overall result status: manifest=%+v payload=%+v", execution.Manifest, execution.Payload)
+	}
+	if len(repository.records) != 1 {
+		t.Fatalf("incomplete but valid research should be persisted; records=%d", len(repository.records))
+	}
+}
+
 func TestCreateFactorResearchServicePersistsUndefinedRankIC(t *testing.T) {
 	request, snapshot := factorResearchFixture()
 	// 将每只证券的特征窗口末值设为相同值，构造有效但 Rank IC 不可定义的横截面。

@@ -25,7 +25,7 @@ Quant Application 已实现：
 - Payload Schema：`3.0.0`。
 - Go 定义：`internal/quant/result/factor_research_payload.go`。
 - JSON Schema：`doc/quant/schema/QNT-CTR-007-factor-research-payload-3.0.0.schema.json`。
-- Golden：`doc/quant/golden/` 下对应 2.0.0 样例。
+- Golden：`doc/quant/golden/result/factor-research-group-returns-3.0.0.golden.json`。
 
 单日结果包含 RankICStatus、Rank IC、分组收益、TopBottomSpread、样本数和排除证券原因。RankICStatus 明确区分 `completed`、`undefined`、`insufficient_sample`；常量因子值/收益导致的数学不可定义不视为输入错误，保留样本及可计算的分组结果。分组数由请求显式提供，范围为 2–20，并参与参数指纹。TopBottomSpread 固定为高因子值组收益减低因子值组收益，不根据因子名称推断方向；相同因子值不拆组；空组收益为 null；收益使用十进制 12 位 half-even。
 
@@ -37,7 +37,7 @@ Quant Application 已实现：
 4. 校验快照身份及 PIT 输入，构建 Rank IC 与分组收益观察值。
 5. 计算结果并通过现有 Quant Result Repository 持久化一条不可变结果。
 
-样本数少于 3 时 RankICStatus 为 `insufficient_sample`、Rank IC 为 null，结果状态为 `insufficient_sample`；样本数达到 3 但 Rank IC 数学上不可定义时，RankICStatus 为 `undefined`、结果状态为 `insufficient_data`，仍保存有效样本及分组结果；分组样本不足时保留固定分组结构，空组收益为 null。Data 创建或授权读取失败时不写入 Quant Result。
+单日结果状态综合 Rank IC 与分组收益两项：两项均完成才为 `completed`；两项均因样本不足而无法计算才为 `insufficient_sample`；一项完成而另一项不足、Rank IC 数学上不可定义或存在其他部分缺失时为 `insufficient_data`。Rank IC 样本数少于 3 时 RankICStatus 为 `insufficient_sample`、Rank IC 为 null；样本数达到 3 但 Rank IC 数学上不可定义时，RankICStatus 为 `undefined`，仍保存有效样本及可计算的分组结果。分组样本不足时保留固定分组结构，空组收益为 null。Data 创建或授权读取失败时不写入 Quant Result。
 
 ### 2.2 多日期研究
 

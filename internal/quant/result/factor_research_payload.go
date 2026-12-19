@@ -295,12 +295,11 @@ func validateFactorResearchManifestMetadata(
 	if !found {
 		return ErrInvalidFactorResearchPayload
 	}
-	wantResultStatus := "insufficient_sample"
-	switch value.RankICStatus {
-	case "completed":
+	wantResultStatus := "insufficient_data"
+	if value.RankICStatus == "completed" && value.GroupReturnStatus == "completed" {
 		wantResultStatus = "completed"
-	case "undefined":
-		wantResultStatus = "insufficient_data"
+	} else if value.RankICStatus == "insufficient_sample" && value.GroupReturnStatus == "insufficient_sample" {
+		wantResultStatus = "insufficient_sample"
 	}
 	if resultStatus != wantResultStatus {
 		return ErrInvalidFactorResearchPayload
