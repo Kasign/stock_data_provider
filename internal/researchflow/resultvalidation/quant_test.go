@@ -279,8 +279,7 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 }
 
 
-// TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk verifies the narrow
-// exception for a Risk result that records a rejection when no authorized facts exist.
+// TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk 验证无授权事实时仅允许明确拒绝的 Risk 结果缺少快照引用。
 func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 	registry := NewRegistry()
 	if err := registry.Register("risk", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
@@ -291,6 +290,10 @@ func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 	base.ResultStatus = "rejected"
 	base.InputSnapshotRefs = []string{}
 	base.Payload = json.RawMessage(`{}`)
+	defaultPolicy := ValidationPolicy{ExpectedSystemAsOf: base.SystemAsOf}
+	if _, err := registry.Validate(base, defaultPolicy); !errors.Is(err, ErrInvalidQuantResult) {
+		t.Fatalf("empty Risk inputs must remain rejected unless the report policy opts in, got %v", err)
+	}
 	policy := ValidationPolicy{
 		ExpectedSystemAsOf: base.SystemAsOf,
 		AllowEmptyRejectedRiskInputs: true,
