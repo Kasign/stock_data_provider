@@ -7,10 +7,10 @@ import (
 	"time"
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 type evidenceIdentityStub struct {
@@ -346,7 +346,6 @@ func evidenceIDs(records []researchapp.EvidenceRecord) []string {
 	}
 	return ids
 }
-
 
 // TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs 验证 Server 映射不会改变快照引用的原始语义。
 func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
