@@ -13,7 +13,9 @@ import (
 )
 
 var (
-	ErrInvalidCrossSection = errors.New("invalid factor research cross-section")
+	ErrInvalidCrossSection = errors.New("invalid factor research cross-section"),
+	// ErrUndefinedRankIC 表示输入有效，但因子值或收益为常量，无法定义秩相关系数。
+	ErrUndefinedRankIC = errors.New("rank correlation is undefined for a constant series")
 	decimalValuePattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 )
 
@@ -197,7 +199,7 @@ func pearson(left, right []float64) (float64, error) {
 		rightVariance += y * y
 	}
 	if leftVariance == 0 || rightVariance == 0 {
-		return 0, invalid("rank correlation is undefined for a constant series")
+		return 0, fmt.Errorf("%w: %w", ErrInvalidCrossSection, ErrUndefinedRankIC)
 	}
 	value := covariance / math.Sqrt(leftVariance*rightVariance)
 	if math.IsNaN(value) || math.IsInf(value, 0) {

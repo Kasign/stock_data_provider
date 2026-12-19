@@ -136,3 +136,17 @@ func TestAnalyzeRankICRejectsConstantAndMalformedValues(t *testing.T) {
 		t.Fatalf("expected malformed decimal rejection, got %v", err)
 	}
 }
+
+func TestAnalyzeRankICExposesUndefinedSentinelForConstantSeries(t *testing.T) {
+	request := validRequest()
+	for index := range request.Observations {
+		request.Observations[index].FactorValue = "1"
+	}
+	_, err := AnalyzeRankIC(request)
+	if !errors.Is(err, ErrInvalidCrossSection) {
+		t.Fatalf("expected invalid cross-section compatibility, got %v", err)
+	}
+	if !errors.Is(err, ErrUndefinedRankIC) {
+		t.Fatalf("expected undefined Rank IC sentinel, got %v", err)
+	}
+}

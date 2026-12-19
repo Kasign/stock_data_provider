@@ -269,7 +269,7 @@ func buildFactorResearchSeriesDecision(
 				value := analyzed.RankIC
 				decision.RankIC = &value
 				decision.RankICStatus = "completed"
-			} else if strings.Contains(err.Error(), "constant series") {
+			} else if errors.Is(err, researchfactor.ErrUndefinedRankIC) {
 				decision.RankICStatus = "undefined"
 			} else {
 				return result.FactorResearchSeriesDecision{}, nil, researchfactor.DatedGroupReturnObservation{}, "", err
