@@ -82,7 +82,7 @@ func TestFactorResearchRecordPersistsThroughExistingResultRepositoryPort(t *test
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
 		SchemaVersion:        EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "2.0.0",
+		PayloadSchemaVersion: "3.0.0",
 		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: "sha256:factor-research-params",
 		SystemAsOf:           asOf,
