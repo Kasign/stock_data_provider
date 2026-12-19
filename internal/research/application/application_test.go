@@ -214,11 +214,14 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 重试时组装时间会更新，但它不应让同一份研究上下文变成另一份语义内容。
+	command.SectionRefs[0].AssembledAt = createdAt[1]
 	second, err := service.CreateContext(context.Background(), command)
 	if err != nil {
 		t.Fatalf("idempotent Context replay failed: %v", err)
 	}
-	if first.ContextID != second.ContextID || !first.CreatedAt.Equal(second.CreatedAt) || repo.storedVersions != 1 {
+	if first.ContextID != second.ContextID || !first.CreatedAt.Equal(second.CreatedAt) ||
+		!first.SectionRefs[0].AssembledAt.Equal(second.SectionRefs[0].AssembledAt) || repo.storedVersions != 1 {
 		t.Fatalf("Context replay created a duplicate: first=%+v second=%+v appends=%d", first, second, repo.appendCalls)
 	}
 

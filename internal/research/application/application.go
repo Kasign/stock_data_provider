@@ -411,9 +411,19 @@ func sameResearchEvidenceContent(existing, candidate researchevidence.Evidence) 
 	return reflect.DeepEqual(existing, candidate)
 }
 
+// sameResearchContextContent 比较两次创建请求的语义内容是否相同。
+// CreatedAt 和各 Section 的 AssembledAt 都是首次写入的审计时间，重试时自然可能变化；
+// 它们不应让相同研究内容变成幂等冲突。比较时忽略这两个时间，数据库仍保留第一次成功写入的值。
+// 研究问题、SystemAsOf、证据引用、质量和版本等其它字段必须完全一致。
 func sameResearchContextContent(existing, candidate researchcontext.Context) bool {
 	existing.CreatedAt = time.Time{}
 	candidate.CreatedAt = time.Time{}
+	for i := range existing.SectionRefs {
+		existing.SectionRefs[i].AssembledAt = time.Time{}
+	}
+	for i := range candidate.SectionRefs {
+		candidate.SectionRefs[i].AssembledAt = time.Time{}
+	}
 	return reflect.DeepEqual(existing, candidate)
 }
 
