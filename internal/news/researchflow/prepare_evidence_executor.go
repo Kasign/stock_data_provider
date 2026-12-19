@@ -50,9 +50,10 @@ func (e prepareEvidenceStageExecutor) ExecuteStage(ctx context.Context, request 
 		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
 		Payload: output.Payload, QualitySummary: output.QualitySummary, DiagnosticRefs: []string{},
 	}
-	// 汇总状态不重新计算业务事实，只按 News Stage 已给出的状态映射执行结果。
-	// empty 是成功但没有可用新闻；partial 保留可用结果并降低质量；
-	// failed/skipped 当前统一映射为 StageFailed，是否应单独映射 StageSkipped 需结合模板语义另行核验。
+	// 汇总状态不重新计算业务事实，只按上游 News Stage 已给出的状态映射执行结果。
+	// empty 是成功但没有可用新闻；partial 保留可用结果并降低质量。
+	// failed/skipped 都表示本次汇总没有形成可用的完整输入，因此映射为 StageFailed；
+	// 当前 News 模板对 skipped 和 failed 都配置为 PropagateFail，Run 传播结果一致。
 	switch payload.Status {
 	case "success", "empty":
 		return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded, ProviderResult: providerResult}, nil

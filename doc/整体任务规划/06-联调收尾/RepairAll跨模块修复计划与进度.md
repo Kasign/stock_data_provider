@@ -231,3 +231,15 @@
 - **重复校验判断**：`stageport.ValidateSnapshot` 与 `resourcepolicy.ValidateSnapshotInventory` 存在格式规则重复，但前者属于业务模块可依赖的公开 Stage Port 协议校验，后者属于 Researchflow 内部 Registry 的快照校验。当前两处分别处于模块边界两侧；贸然让业务模块依赖内部 Registry 或反向让策略 Registry 依赖模块协议，会改变依赖方向。暂不为消除少量重复而引入公共校验包；后续以测试保持规则一致。
 - **其他结论**：`ModuleCapabilities.Validate` 的重复项检查、资源清单引用检查、输出 Registry 覆盖检查各自验证不同关系，不是同一规则的重复实现，保留。
 - **验证状态**：本次只修正注释，不改变执行逻辑；未运行测试、CI 或部署。
+
+## 2026-12-19 News / Quant Stage Adapter 复核
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `c32a30acb4fc3aeebcba56edde6eb4116eedffe1`。
+- **News Search**：按 Run 冻结的 Provider 白名单执行；被当前配置移除的 Provider 保留原 Code 并生成显式 skipped Outcome，不会被其他 Provider 替代。部分成功映射 degraded；全量可重试失败映射 RetryWait；永久失败或全 Provider skipped 映射 StageFailed。对应模板将 skipped/failed 都传播为 fail，当前没有发现 Run 传播错误。
+- **News Feed**：按冻结的 Source/Endpoint 白名单执行。部分结果根据 Retryable 决定 RetryWait 或 degraded；已持久化 News ID 不因后续 Availability Evidence Warning 消失。Search 注释中误写 Feed partial 处理的描述已改为 Search 自身状态规则。
+- **Prepare Evidence**：只汇总上游结果，不重新计算新闻事实；failed/skipped 映射 StageFailed。已核对 News 模板对 skipped/failed 的传播规则，修正原先“需另行核验”的过时注释。
+- **Quant SMA20 / Factor / Trend**：三者均按同一顺序处理 ResourcePolicy、严格参数解码、Run 身份、超时/取消、授权错误、输入不适用、输出编码和业务结果状态。错误映射结构相似，但每个 Stage 的参数类型、业务错误类型和结果状态字段不同；当前抽成通用框架会增加间接层，暂不重构。
+- **Quant Risk**：单独处理三类事实的输入错误、授权错误和规则决策。Pass/Reject 才会形成正式 Risk Output；Unknown 映射执行失败；事实缺失但决策有效时通过 degraded 和结构化诊断保留结果。没有发现 Risk 决策被普通指标覆盖的路径。
+- **待确认的能力边界（未修改）**：Quant 当前只有在 Data 提供至少一个 DailyBars Provider 时才声明全部四个 Stage；SMA20/Factor/Trend 确实依赖 DailyBars，但 Risk 使用交易状态、盘口、涨跌停池事实，不直接消费 DailyBars。现有测试还明确要求无 DailyBars Provider 时 Quant 整体不声明能力。这会使“DailyBars 不可用但 Risk 三类事实可用”的场景下 Risk 也不可用。它是当前显式设计约束，不是本轮 Adapter 状态映射错误；建议后续单独决定是否让 Risk 能力独立于 DailyBars。若调整，需要同步能力声明、输出 Registry 和对应测试，不能只删掉 Risk 的 ResourcePolicy 引用。
+- **重复实现判断**：News 的错误/状态转换集中在 News Adapter；Quant 各 Stage 保留各自领域错误类型与输出状态映射。当前没有证据表明存在可安全合并且能减少复杂度的重复业务流程。
+- **验证状态**：本轮为源码与现有测试审查，并修正两处误导性中文注释；未运行 Go Test/Race/Vet/CI，未做 NAS 部署或真实 Run 验收。

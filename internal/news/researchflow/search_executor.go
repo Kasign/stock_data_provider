@@ -113,11 +113,11 @@ func (e newsSearchStageExecutor) ExecuteStage(
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
-	// News 的业务状态在这里映射为 Researchflow 的生命周期状态：
-	// empty 表示查询成功但没有候选；partial 表示部分来源成功；
+	// News 搜索状态在这里映射为 Researchflow 的生命周期状态：
+	// empty 表示查询成功但没有候选；partial 表示部分 Provider 成功；
 	// 可重试的全失败进入 RetryWait，避免把暂时性上游故障当成永久失败。
-	// Feed 的 partial 结果要区分是否值得重试：存在可重试来源故障时先进入 RetryWait；
-	// 否则保留已经采集到的有效结果，并将 Stage 标记为 degraded。
+	// 如果部分 Provider 已经成功，Search 会保留候选并标记 degraded；
+	// 如果所有 Provider 都失败，则根据失败原因决定进入 RetryWait 还是 StageFailed。
 	switch payload.Status {
 	case "success", "empty":
 		return stageport.StageExecutionResult{
