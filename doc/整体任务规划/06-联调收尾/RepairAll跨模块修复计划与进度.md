@@ -1,3 +1,14 @@
+## 2026-12-19 Quant 日历阻断复核与当前验证状态
+
+- **当前代码基线**：分支 `repair_all`，HEAD `2bc2452da2539c97ac80e7f84db180cf8398a3c1`。本节状态以该提交为准。
+- **CI 状态**：WebUI checks、WebUI browser smoke、Required checks、Integration CI 均 completed/success。该结果只证明当前提交通过自动化验证，不代表已部署或真实 Run 已通过。
+- **Run 诊断导出**：`2bc2452` 修复了 WebUI 仍读取旧 `runResult` 结构的问题，改为读取 Researchflow 的 `runView`、`resultSummary` 和 Stage 诊断；新增 Stage Output 引用及结果读取状态。真实 Run 需重新导出，才能验证字段映射在生产数据上的表现。
+- **Quant 日历阻断复核**：当前 Data/Quant 代码仍会在交易日历不可用时阻断 Close Series。具体链路是：`dailyBarCoverageEvidenceAsOf` 无法取得历史交易所日历时退回 `weekday_estimate`；Data 将该结果标记为 degraded，并把日线质量降级；Close Series Builder 和 Quant 适用性校验拒绝该输入。该门槛用于避免把估算工作日当作真实交易日历、漏掉实际交易日缺失，不能仅为提高 Stage 成功率而删除。
+- **已存在的历史日历补采能力**：`TradingCalendarAsOf` 在历史日历快照不存在时，会尝试调用已启用的日历 Provider 补采并持久化。BaoStock 日历 Provider 返回完整日期覆盖，但因未提供来源发布时间而标记 degraded；如果唯一质量原因确实只是发布时间未提供，且完整日历已有不可变 `CalendarRef`，Close Series 专用逻辑允许使用，并保留时间元数据 warning。因此“晚采集”本身不是拒绝原因。
+- **尚未定位的真实阻断原因**：之前的 Run `run_c962ad1ed09370553fd6e6e835fad43f` 中，`quant.factor`、`quant.sma20`、`quant.trend` 都因 `*_input_calendar_quality_invalid` 阻断。当前代码审查尚不能确定当时究竟是日历 Provider 请求失败、完整日历持久化失败、运行环境 Provider 配置与仓库样例不一致，还是日历存在发布时间缺失以外的质量原因。不得猜测归因。
+- **下一步**：将当前 HEAD 部署到目标环境后，使用相同证券和研究截止时间重新执行对照 Run。重点查看 Stage 的 `InputQualityFacts.coverage_warnings`、`coverage_basis`、`calendar_quality`、`trading_calendar_ref`，以及 Data 日历 Provider 的请求/持久化日志。若只是可事后补采的真实历史日历缺失，修复 Provider/持久化链路；若日历数据本身不完整或来源冲突，继续阻断并明确原因。不得把 `weekday_estimate` 提升为真实日历。
+- **范围控制**：本轮不扩建 News Provider 通用读取体系；Provider 诊断展示暂缓，先解决并验证实际 Quant 阻断。
+
 ## 2026-12-18 最新核验结论
 
 - **当前代码基线**：分支 `repair_all`，HEAD `f9f1ed60b519669fb1454cadc6e5cca1964a7644`。本节状态以该提交为准。
