@@ -608,3 +608,52 @@ func TestMemoryIdentityTransactionLocksProviderOnlyPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestIngestCandidateSameContentAcrossRunsCannotBindNewObservationToExistingVersion
+// 验证跨 Run 重采集相同内容时，系统会保留新的 Observation，但不会伪造一个新的内容版本。
+// 这也暴露了当前 G4 恢复边界：新 Observation 不能直接绑定到由旧 Observation 创建的版本。
+func TestIngestCandidateSameContentAcrossRunsCannotBindNewObservationToExistingVersion(t *testing.T) {
+	repository := &memoryIdentityRepository{}
+	next := 0
+	usecase := newCandidateIngest(repository, func() string {
+		next++
+		return "cross-run-" + string(rune('0'+next))
+	})
+	candidate := domain.Candidate{SourceItemID: "item-1", Title: "same headline"}
+	trace := identityTrace()
+
+	firstObservation, firstVersion, err := usecase.executeCoreWithVersion(
+		context.Background(), "source-1", "run-1/news.collect_feeds/source-1/primary",
+		candidate, domain.ContentLayers{}, domain.SourceURLPolicy{}, trace, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstVersion.ID == "" || firstVersion.ObservationID != firstObservation.ID {
+		t.Fatalf("first persisted binding is invalid: observation=%+v version=%+v", firstObservation, firstVersion)
+	}
+
+	secondObservation, secondVersion, err := usecase.executeCoreWithVersion(
+		context.Background(), "source-1", "run-2/news.collect_feeds/source-1/primary",
+		candidate, domain.ContentLayers{}, domain.SourceURLPolicy{}, trace, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secondObservation.ID == firstObservation.ID || secondObservation.NewsID != firstObservation.NewsID {
+		t.Fatalf("second run should create a new observation for the same News: first=%+v second=%+v", firstObservation, secondObservation)
+	}
+	if secondVersion.ID != "" || len(repository.versions) != 1 || len(repository.observations) != 2 {
+		t.Fatalf("same content must not create a duplicate version: second_version=%+v observations=%d versions=%d",
+			secondVersion, len(repository.observations), len(repository.versions))
+	}
+
+	// G4 必须绑定本次持久化 Observation 对应的确切版本；不能把旧版本伪装成新观察的版本。
+	err = validateRecordedAvailabilityBinding(
+		QualifiedCollectedAvailability{},
+		IngestCollectedSourceResult{Observation: secondObservation, Version: secondVersion},
+	)
+	if !errors.Is(err, ErrAvailabilityRecordInput) {
+		t.Fatalf("G4 accepted an Observation without its exact persisted Version: %v", err)
+	}
+}
