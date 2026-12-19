@@ -133,7 +133,10 @@ func (r *Registry) Register(resultType, payloadSchemaVersion string, validator P
 type ValidationPolicy struct {
 	ExpectedSystemAsOf time.Time
 	AllowEmptyInputs   bool
-	AllowDegraded      bool
+	// AllowEmptyRejectedRiskInputs 只允许“明确拒绝”的 Risk 结果没有外部快照引用。
+	// 它不能放行通过的 Risk，也不能放行其他 Quant 结果。
+	AllowEmptyRejectedRiskInputs bool
+	AllowDegraded                bool
 }
 
 type QuantValidation struct {
@@ -212,7 +215,9 @@ func validateEnvelope(result QuantResultEnvelope, policy ValidationPolicy) error
 	if result.ParameterFingerprint != strings.TrimSpace(result.ParameterFingerprint) {
 		return fmt.Errorf("%w: parameter_fingerprint is not canonical", ErrInvalidQuantResult)
 	}
-	if result.InputSnapshotRefs == nil || (!policy.AllowEmptyInputs && len(result.InputSnapshotRefs) == 0) ||
+	emptyInputsAllowed := policy.AllowEmptyInputs ||
+		(policy.AllowEmptyRejectedRiskInputs && result.ResultType == "risk" && result.ResultStatus == "rejected")
+	if result.InputSnapshotRefs == nil || (!emptyInputsAllowed && len(result.InputSnapshotRefs) == 0) ||
 		hasDuplicateOrInvalidRefs(result.InputSnapshotRefs) || !sort.StringsAreSorted(result.InputSnapshotRefs) {
 		return fmt.Errorf("%w: input_snapshot_refs is missing, empty or invalid", ErrInvalidQuantResult)
 	}

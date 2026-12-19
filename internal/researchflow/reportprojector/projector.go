@@ -291,6 +291,8 @@ func (p *Projector) ProjectRunResult(
 			policy := p.deps.QuantPolicy
 			policy.ExpectedSystemAsOf = request.SystemAsOf
 			policy.AllowDegraded = true
+			// Composer 会再次验证 Quant Envelope；保持与 buildQuantSteps 相同的窄范围规则。
+			policy.AllowEmptyRejectedRiskInputs = true
 			return policy
 		}(),
 	}, p.deps.QuantRules)
@@ -580,6 +582,9 @@ func (p *Projector) buildQuantSteps(
 	policy := p.deps.QuantPolicy
 	policy.ExpectedSystemAsOf = systemAsOf
 	policy.AllowDegraded = true
+	// 仅允许无事实时明确拒绝的 Risk 结果通过引用数量校验。
+	// 下方仍会用 Quant 权威 Payload 复核 Decision 必须为 reject。
+	policy.AllowEmptyRejectedRiskInputs = true
 	steps := make([]researchapp.QuantStepSummary, 0, len(results)+4)
 	seenTypes := make(map[string]struct{}, len(results))
 	stageByResultType := make(map[string]string, len(p.deps.QuantStageResultTypes))

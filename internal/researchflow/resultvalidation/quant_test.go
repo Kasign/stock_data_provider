@@ -277,3 +277,44 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 		}
 	}
 }
+
+
+// TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk verifies the narrow
+// exception for a Risk result that records a rejection when no authorized facts exist.
+func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
+	registry := NewRegistry()
+	if err := registry.Register("risk", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	base := validQuantResult()
+	base.ResultType = "risk"
+	base.ResultStatus = "rejected"
+	base.InputSnapshotRefs = []string{}
+	base.Payload = json.RawMessage(`{}`)
+	policy := ValidationPolicy{
+		ExpectedSystemAsOf: base.SystemAsOf,
+		AllowEmptyRejectedRiskInputs: true,
+	}
+	if _, err := registry.Validate(base, policy); err != nil {
+		t.Fatalf("an explicitly rejected Risk result may have no source snapshots: %v", err)
+	}
+
+	// 同一策略不能放行没有输入快照却声称通过的 Risk 结果。
+	passing := base
+	passing.ResultStatus = "completed"
+	if _, err := registry.Validate(passing, policy); !errors.Is(err, ErrInvalidQuantResult) {
+		t.Fatalf("Risk pass without source snapshots must remain invalid, got %v", err)
+	}
+
+	// 该例外也不能扩展到 Indicator、Factor 或 Trend。
+	nonRisk := base
+	nonRisk.ResultType = "trend"
+	nonRisk.ResultStatus = "rejected"
+	nonRisk.Payload = json.RawMessage(validTrendPayload)
+	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.Validate(nonRisk, policy); !errors.Is(err, ErrInvalidQuantResult) {
+		t.Fatalf("non-Risk result without source snapshots must remain invalid, got %v", err)
+	}
+}
