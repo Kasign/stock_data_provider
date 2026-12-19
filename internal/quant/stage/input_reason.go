@@ -42,7 +42,7 @@ func closeSeriesInputNotApplicable(err error) error {
 		data := input.Diagnostics
 		details = &application.InputQualityFacts{
 			PITEvidenceAvailable: data.PITEvidenceAvailable,
-			SnapshotQuality: data.SnapshotQuality, CalendarQuality: data.CalendarQuality,
+			SnapshotQuality:      data.SnapshotQuality, CalendarQuality: data.CalendarQuality,
 			CoverageBasis: data.CoverageBasis, CoverageWarnings: append([]string(nil), data.CoverageWarnings...),
 			CoverageSufficient: data.CoverageSufficient, ObservedBars: data.ObservedBars,
 			MinimumRequiredBars: data.MinimumRequiredBars, ExpectedTradingDays: data.ExpectedTradingDays,

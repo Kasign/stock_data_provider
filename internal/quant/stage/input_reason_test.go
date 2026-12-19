@@ -42,7 +42,6 @@ func TestCloseSeriesInputNotApplicableMapsDataReasons(t *testing.T) {
 	}
 }
 
-
 func TestCloseSeriesInputNotApplicablePreservesStructuredInputDetails(t *testing.T) {
 	dataErr := &marketdatacontract.CloseSeriesInputError{
 		Reason: marketdatacontract.CloseSeriesInputCalendarInvalid,
