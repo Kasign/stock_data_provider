@@ -153,11 +153,23 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			if f.projector == nil {
 				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
 			}
-			// 报告投影仍属于 Run 的最终阶段，必须在 Run Deadline 内完成。
-			// LLM 的 ModelTimeout 是单次模型调用上限，Run Deadline 是整个 Run 的硬上限。
+			// Stage 可以在 Deadline 前完成、随后等待汇总持久化；但报告投影本身不能越过 Run Deadline。
+			// 截止后不再启动 LLM/报告投影，保留 ResultSummary 并明确降为 partial。
+			if !snapshot.Run.DeadlineAt.IsZero() && !now.Before(snapshot.Run.DeadlineAt) {
+				slog.Warn("Researchflow complete report projection skipped after Run deadline",
+					"run_ref", runRef,
+					"reason_code", "complete_report_deadline_exceeded",
+					"deadline_at", snapshot.Run.DeadlineAt,
+					"finalization_at", now,
+				)
+				run = markCompleteReportDeadlineExceeded(run)
+				record.TerminalStatus = run.Status
+				record.Summary = *run.ResultSummary
+				break
+			}
 			projectionCtx := ctx
 			var cancelProjection context.CancelFunc
-			if !snapshot.Run.DeadlineAt.IsZero() && now.Before(snapshot.Run.DeadlineAt) {
+			if !snapshot.Run.DeadlineAt.IsZero() {
 				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
 				defer cancelProjection()
 			}
@@ -237,6 +249,24 @@ func markCompleteReportUnavailable(run domain.Run) domain.Run {
 		summary.ReasonCodes = append(append([]string(nil), summary.ReasonCodes...), "complete_report_unavailable")
 		sort.Strings(summary.ReasonCodes)
 	}
+	run.ResultSummary = &summary
+	return run
+}
+
+// markCompleteReportDeadlineExceeded 保留已完成 Stage 的摘要，但不把超时后的投影结果当作完整报告。
+func markCompleteReportDeadlineExceeded(run domain.Run) domain.Run {
+	run = markCompleteReportUnavailable(run)
+	if run.ResultSummary == nil {
+		return run
+	}
+	summary := *run.ResultSummary
+	for _, reason := range summary.ReasonCodes {
+		if reason == "complete_report_deadline_exceeded" {
+			return run
+		}
+	}
+	summary.ReasonCodes = append(append([]string(nil), summary.ReasonCodes...), "complete_report_deadline_exceeded")
+	sort.Strings(summary.ReasonCodes)
 	run.ResultSummary = &summary
 	return run
 }

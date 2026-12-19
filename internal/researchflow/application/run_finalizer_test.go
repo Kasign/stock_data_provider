@@ -86,7 +86,7 @@ func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	}
 }
 
-func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *testing.T) {
+func TestRunFinalizerDoesNotProjectCompleteReportAfterDeadline(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	now := snapshot.Run.DeadlineAt.Add(time.Minute)
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
@@ -105,17 +105,22 @@ func TestRunFinalizerAllowsCompletedWorkAfterDeadlineForStorageArbitration(t *te
 	}
 	got, err := f.Finalize(context.Background(), "run-normal")
 	if err != nil {
-		t.Fatalf("completed work should reach atomic storage arbitration after deadline: %v", err)
+		t.Fatalf("completed Stage work should retain its summary after Deadline: %v", err)
 	}
-	if !got.Finalized || got.Run.Status != domain.RunSucceeded {
-		t.Fatalf("completed work was not finalized normally: %+v", got)
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummary == nil {
+		t.Fatalf("post-Deadline report projection must preserve a partial summary: %+v", got)
 	}
-	if store.record.RunRef != "run-normal" || projector.request.RunRef != "run-normal" ||
-		!projector.request.DeadlineAt.Equal(snapshot.Run.DeadlineAt) {
-		t.Fatalf("completed work was not projected with its immutable Deadline and persisted: record=%+v request=%+v", store.record, projector.request)
+	if projector.request.RunRef != "" || store.record.ResultRef != "" || len(store.record.ResultPayload) != 0 {
+		t.Fatalf("report projector must not run after Deadline: request=%+v record=%+v", projector.request, store.record)
 	}
-	if projector.hasContextDeadline {
-		t.Fatalf("post-Deadline finalization must not inherit an already-expired Run context: got %s", projector.contextDeadline)
+	foundDeadlineReason := false
+	for _, reason := range store.record.Summary.ReasonCodes {
+		if reason == "complete_report_deadline_exceeded" {
+			foundDeadlineReason = true
+		}
+	}
+	if !foundDeadlineReason {
+		t.Fatalf("deadline projection reason is missing from persisted summary: %+v", store.record.Summary.ReasonCodes)
 	}
 }
 
