@@ -100,7 +100,6 @@ type researchflowTestIDs struct{}
 
 func (researchflowTestIDs) NewRef(context.Context, string) (string, error) { return "test_ref", nil }
 
-
 // reportInputsWithQuantResults 用于验证 Report Projector 对 Quant Envelope 的字段映射。
 type reportInputsWithQuantResults struct {
 	results []ReportQuantResult

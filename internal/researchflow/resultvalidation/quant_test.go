@@ -278,7 +278,6 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 	}
 }
 
-
 // TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk 验证无授权事实时仅允许明确拒绝的 Risk 结果缺少快照引用。
 func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 	registry := NewRegistry()
@@ -295,7 +294,7 @@ func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 		t.Fatalf("empty Risk inputs must remain rejected unless the report policy opts in, got %v", err)
 	}
 	policy := ValidationPolicy{
-		ExpectedSystemAsOf: base.SystemAsOf,
+		ExpectedSystemAsOf:           base.SystemAsOf,
 		AllowEmptyRejectedRiskInputs: true,
 	}
 	if _, err := registry.Validate(base, policy); err != nil {
