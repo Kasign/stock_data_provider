@@ -18,6 +18,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
+	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
 // TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer verifies that
@@ -260,8 +261,8 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		string(domain.RunRunning), formatResearchflowTimeValue(now.Add(-time.Minute)), runRef); err != nil {
 		t.Fatalf("prepare expired but unmarked Run: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status=?, version=version+1 WHERE stage_ref=?",
-		string(domain.StageSucceeded), stageRef); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status=?, version=version+1, finished_at=? WHERE stage_ref=?",
+		string(domain.StageSucceeded), formatResearchflowTimeValue(now.Add(-2*time.Minute)), stageRef); err != nil {
 		t.Fatalf("prepare terminal Stage: %v", err)
 	}
 
@@ -269,6 +270,9 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "expired-normal-summary-" + suffix,
 		SummarySchemaVersion: "summary-v1", OutboxRef: "expired-normal-outbox-" + suffix,
 		TerminalStatus: domain.RunSucceeded,
+		ResultRef: "expired-normal-result-" + suffix,
+		ResultSchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
+		ResultPayload: json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
@@ -282,13 +286,13 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 	}
 
 	var status string
-	var summaryRef sql.NullString
-	if err := db.QueryRowContext(ctx, "SELECT status, result_summary_ref FROM researchflow_runs WHERE run_ref=?", runRef).
-		Scan(&status, &summaryRef); err != nil {
+	var summaryRef, resultRef sql.NullString
+	if err := db.QueryRowContext(ctx, "SELECT status, result_summary_ref, result_ref FROM researchflow_runs WHERE run_ref=?", runRef).
+		Scan(&status, &summaryRef, &resultRef); err != nil {
 		t.Fatal(err)
 	}
-	if domain.RunStatus(status) != domain.RunRunning || summaryRef.Valid {
-		t.Fatalf("expired Run was incorrectly terminalized: status=%s summary_ref=%v", status, summaryRef)
+	if domain.RunStatus(status) != domain.RunRunning || summaryRef.Valid || resultRef.Valid {
+		t.Fatalf("expired Run was incorrectly terminalized: status=%s summary_ref=%v result_ref=%v", status, summaryRef, resultRef)
 	}
 	var summaries, events int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM researchflow_result_summaries WHERE run_ref=?", runRef).Scan(&summaries); err != nil {
