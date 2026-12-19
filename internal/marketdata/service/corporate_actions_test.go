@@ -149,7 +149,6 @@ func TestCorporateActionHistoricalVisibilityUsesBusinessAvailabilityTime(t *test
 	}
 }
 
-
 // 两个 PIT 查询都可能由可选模块调用；nil 接收者必须返回配置错误，不能在读取当前时间时 panic。
 func TestAdjustmentAndCorporateActionAsOfRejectNilService(t *testing.T) {
 	asOf := time.Now().UTC()

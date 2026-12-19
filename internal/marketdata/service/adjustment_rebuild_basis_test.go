@@ -128,12 +128,12 @@ func TestRebuildAdjustedDailyBarsKeepsSharedFactorFallback(t *testing.T) {
 	factors := []model.AdjustmentFactor{
 		{
 			Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2,
-			Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available,
+			Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available,
 			AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
 		},
 		{
 			Symbol: "600036.SH", TradeDate: "2025-07-02", Factor: 4,
-			Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available,
+			Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-test-v1", FetchedAt: available,
 			AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid,
 		},
 	}
@@ -299,7 +299,7 @@ func TestRebuildAdjustedDailyBarsPITPrefersLatestAvailableAtOverLaterObservation
 func TestSameAdjustmentFactorObservationIgnoresFetchAndZoneRepresentation(t *testing.T) {
 	instant := time.Date(2025, 7, 1, 8, 0, 0, 0, time.UTC)
 	otherZone := instant.In(time.FixedZone("UTC+8", 8*60*60))
-	left := model.AdjustmentFactor{Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Source: "baostock",
+	left := model.AdjustmentFactor{Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorShared, Source: "baostock",
 		SourceVersion: "v1", FetchedAt: instant, ProviderTime: &instant, AvailableAt: &instant,
 		SystemObservedAt: &instant, QualityStatus: model.QualityValid}
 	right := left
@@ -318,8 +318,8 @@ func TestRebuildAdjustedDailyBarsEmitsDeterministicFactorProvenance(t *testing.T
 		{Symbol: "600036.SH", TradeDate: "2025-07-02", Open: 20, High: 20, Low: 20, Close: 20, Source: "tushare", SourceVersion: "tushare-v1", AdjustmentBasis: model.AdjustmentNone},
 	}
 	factors := []model.AdjustmentFactor{
-		{Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Source: "tushare", SourceVersion: "tushare-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
-		{Symbol: "600036.SH", TradeDate: "2025-07-02", Factor: 4, Source: "tushare", SourceVersion: "tushare-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+		{Symbol: "600036.SH", TradeDate: "2025-07-01", Factor: 2, Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
+		{Symbol: "600036.SH", TradeDate: "2025-07-02", Factor: 4, Basis: model.AdjustmentFactorShared, Source: "tushare", SourceVersion: "tushare-v1", FetchedAt: available, AvailableAt: &available, SystemObservedAt: &observed, QualityStatus: model.QualityValid},
 	}
 	first, err := rebuildAdjustedDailyBarsPIT(raw, factors, model.AdjustmentForward, "2025-07-02")
 	if err != nil {

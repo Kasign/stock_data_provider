@@ -39,7 +39,7 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	observedAt := fetchedAt.Add(time.Second)
 	factorV1 := model.AdjustmentFactor{
 		Symbol: symbol, TradeDate: "2026-10-29", Factor: 1.25,
-		Source: "integration-fixture", SourceVersion: "v1",
+		Basis: model.AdjustmentFactorShared, Source: "integration-fixture", SourceVersion: "v1",
 		AvailableAt: &availableAt, FetchedAt: fetchedAt, SystemObservedAt: &observedAt, QualityStatus: model.QualityDegraded,
 	}
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{factorV1}); err != nil {
@@ -97,7 +97,7 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	fallbackAvailable := fallbackFetched.Add(-time.Minute)
 	fallbackFactor := model.AdjustmentFactor{
 		Symbol: fallbackSymbol, TradeDate: "2026-10-29", Factor: 1.1,
-		Source: "integration-fallback", SourceVersion: "v1",
+		Basis: model.AdjustmentFactorShared, Source: "integration-fallback", SourceVersion: "v1",
 		AvailableAt: &fallbackAvailable, FetchedAt: fallbackFetched, QualityStatus: model.QualityValid,
 	}
 	if err := store.SaveAdjustmentFactors(ctx, []model.AdjustmentFactor{fallbackFactor}); err != nil {
