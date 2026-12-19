@@ -207,3 +207,17 @@
 - 本轮 Research Evidence/LLM 输入修复提交：`346ce65c`、`e620a063`、`151dd9b7`、`73da0144`、`f038c36b`、`c4fda8a0`。修复内容仅在报告投影阶段临时传递已授权 News 摘录，不改变 Research Evidence 持久化模型。
 - 历史记录：该段记录的代码基线为 `d8699fa5fda987e9e41e513dc9f4d5e88c3f8859`，不代表当前 HEAD；当前状态见本文顶部 2026-12-15 核验结论。
 - 真实 Gateway、部署和真实 Run：尚未验收。
+
+
+## 2026-12-19 Run Finalizer / ResultSummary / 诊断与报告展示 Review
+
+- **代码基线**：分支 `repair_all`，Review 起始 HEAD `fd6716d2163cd016ab7477f0329201c8f8796b57`。
+- **Run Finalizer**：正常路径先校验 Run 仍处于可汇总状态，再通过 `AggregateRun` 汇总全部终态 Stage 和 Attempt；ResultSummary 与完整报告分开处理。模板声明 `summary_only` 时不生成完整报告；`complete_report` 投影不可用时保留 ResultSummary、将原本 succeeded 的 Run 降为 partial，并且不写 `result_ref`。报告投影受 Run Deadline 约束，迟到结果不会被保存为完整报告。
+- **原子持久化**：MySQL Finalize 在同一事务内锁定 Run、Stage、Attempt，校验 ResultSummary 的 Stage 状态与数据库终态集合一致、Attempt 编号连续且全部终态，再原子写入 ResultSummary、可选 RunResult、Outbox 和 Run 终态。ResultSummary 和 RunResult 不会出现一边成功一边失败的部分提交。
+- **Risk Gate**：ResultSummary 单独保留每个硬门禁 Stage 的 RiskDecision。Risk 执行未成功与业务决策 reject/unknown 分开处理；只有满足硬门禁、Risk Stage 成功且 Decision 为 pass、Run 本身 succeeded 时，Actionability 才会是 actionable。指标正向结果不能覆盖 Risk reject/unknown。
+- **Stage 诊断引用链**：Storage Domain → Application Read Model → Public DTO → WebUI Run View 保留 Stage `DiagnosticRefs`；Attempt 诊断引用通过独立授权的 Attempt History 接口读取。WebUI 将可解析的结构化诊断展开，将普通引用保留原文，并在 Stage/Attempt 事件节点显示诊断内容。Attempt History 读取失败只显示读取错误，不阻断 Run/Stage 状态刷新。
+- **Risk 与报告展示**：完整报告 Projector 只消费成功/降级 Stage 对应的 Quant 结果，并从权威 Quant Risk Envelope 生成风险结论；WebUI 对完整报告执行结构校验，分别展示 Risk 状态、规则原因、证据引用和处理建议。降级领域结果视图不展示 Risk 原始 Payload，避免越过公开 DTO 边界。
+- **News Warning 追溯**：Feed 对可用性证据记录/复核失败保留来源级 Warning，同时不抹除已持久化 News ID。Warning reason code 进入 Stage ReasonCodes，再进入 ResultSummary.ReasonCodes；WebUI 完整报告和降级结果视图均展示 Run ResultSummary 的汇总原因，Stage/Attempt 事件也保留各自诊断。因此 Warning 不需要把正式 Feed 主状态错误降级成失败，也不会仅因报告投影器只接收 StageOutcome 而完全丢失。
+- **未发现需要修改业务逻辑的缺陷**：上述链路在代码投影、持久化和页面消费者之间有明确映射；本轮没有改动业务代码，也没有为了“诊断统一”新增重复 API 或数据结构。
+- **注释检查**：Finalizer、状态汇总、Report Projector 和 Feed 入库边界已有解释关键业务语义的中文注释；本轮未发现需要通过重复注释才能弥补的理解缺口。
+- **验证状态**：本轮为源码链路 Review 与进度文档更新；未运行 Go Test/Race/Vet/CI，未进行 NAS 部署或真实 Run 验证。当前结论不等于生产环境验收。
