@@ -83,7 +83,7 @@ type ownerSessionComposition struct {
 	newsGetEvidence newscontract.EvidenceReader
 	// dailyBars 复用 Data Module 的 PIT 日线读取能力，供后续问股 Handler 调用。
 	dailyBars *stockqaapp.DailyBarsApplication
-	cookie          platformsecurity.SessionCookieConfig
+	cookie    platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
 	// llmProbe 执行一次受控的网关真实调用，用于区分「已装配」与「已连通」。

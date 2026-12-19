@@ -26,7 +26,6 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
-	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -38,6 +37,7 @@ import (
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 	runtime "example.com/stock-analysis-flow/internal/server/runtime"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
+	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
 )
 
 // Run loads process configuration, assembles the currently supported runtime,

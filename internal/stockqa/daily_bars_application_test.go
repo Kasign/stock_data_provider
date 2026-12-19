@@ -14,7 +14,7 @@ func TestDailyBarsApplicationUsesConfiguredAdjustmentAndPreservesSnapshot(t *tes
 	reader := &stubDailyBarsV2Reader{snapshot: marketdataapp.DailyBarsV2Snapshot{
 		Symbol: "600519.SH", Interval: "1d", SystemObservedAtCutoff: &cutoff,
 		QualityStatus: marketdataapp.QualityDegraded,
-		Warnings: []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
+		Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
 	}}
 	application, err := NewDailyBarsApplication(reader, marketdataapp.AdjustmentBackward)
 	if err != nil {

@@ -10,8 +10,8 @@ import (
 // DailyBarsApplication 是问股使用 Data 日线的最小应用入口。
 // 它只保存 Data 的只读 Port 和 Server 传入的实际复权配置，不复制数据读取逻辑。
 type DailyBarsApplication struct {
-	reader           marketdataapp.DailyBarsV2Reader
-	adjustmentBasis  marketdataapp.AdjustmentBasis
+	reader          marketdataapp.DailyBarsV2Reader
+	adjustmentBasis marketdataapp.AdjustmentBasis
 }
 
 // NewDailyBarsApplication 创建问股日线应用；启动时即检查必需依赖和复权配置。
