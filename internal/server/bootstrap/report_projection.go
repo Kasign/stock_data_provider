@@ -140,9 +140,6 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		RequestedContentLevel: string(newscontract.EvidenceContentSummary),
 		SystemAsOf:            systemAsOf,
 		NewsID:                newsID,
-		// Degraded mode: NEWS-CTR-001 keeps available_at unknown, so a
-		// report-bearing Run must still see its Evidence, explicitly marked
-		// unverified rather than silently dropped.
 		// 只有 News 能证明 available_at 不晚于 Run 截止点时，才允许导入 Research。
 		// 未证明的新闻由上面的 ErrEvidencePITNotFound 分支省略，不进入 Context/Claim。
 		IdempotencyKey: fmt.Sprintf("researchflow:run-evidence:%q:%q:%q:%q:strict",

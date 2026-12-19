@@ -547,7 +547,7 @@ func (p *Projector) buildNewsConclusions(
 			RunRef: request.RunRef, EvidenceRef: record.EvidenceID, SystemAsOf: request.SystemAsOf,
 			CallerRef: p.deps.CallerRef, PurposeCode: p.deps.Purpose,
 			ContentTitle: content.Title, ContentExcerpt: excerpt, ContentLevel: content.ContentLevel,
-			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s:%s",
+			IdempotencyKey: fmt.Sprintf("reportprojector:news-conclusion:%s:%s:%s:%s",
 				request.RunRef, record.EvidenceID, request.SystemAsOf.UTC().Format(time.RFC3339Nano),
 				researchapp.NewsConclusionRuleSet),
 		})

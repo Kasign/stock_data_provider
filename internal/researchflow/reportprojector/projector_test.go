@@ -575,11 +575,12 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 
 func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
+	availableAt := asOf.Add(-time.Hour)
 	makeEvidence := func(id, newsID, version, source string) researchapp.EvidenceRecord {
 		locator, sourceVersion := newsID, version
 		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: source, SourceVersion: &sourceVersion, SourceLocator: &locator,
-			ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "valid",
+			ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid",
 		}}
 		record.ContentFingerprint = strings.Repeat("b", 64)
 		return record
@@ -587,9 +588,9 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	evidence := []researchapp.EvidenceRecord{makeEvidence("ev-1", "news-1", "v1", "source-1"), makeEvidence("ev-2", "news-2", "v2", "source-2")}
 	contents := []EvidenceContent{
 		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "v1", SourceRef: "source-1", NewsContentFingerprint: evidence[0].ContentFingerprint,
-			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "v2", SourceRef: "source-2", NewsContentFingerprint: evidence[1].ContentFingerprint,
-			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour)},
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 	}
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, evidence, contents, nil, nil, researchapp.ReportConclusion{})
 	if err != nil {
@@ -607,11 +608,12 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 
 func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
+	availableAt := asOf.Add(-time.Hour)
 	makeEvidence := func(id, newsID, fingerprint string) researchapp.EvidenceRecord {
 		version, locator := "version-"+id, newsID
 		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source-" + id, SourceVersion: &version, SourceLocator: &locator,
-			ContentLevel: "summary", SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "unknown",
+			ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "unknown",
 		}}
 		record.ContentFingerprint = fingerprint
 		return record
@@ -622,8 +624,8 @@ func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 		return EvidenceContent{
 			EvidenceID: record.EvidenceID, NewsID: newsID, VersionID: *record.SourceVersion,
 			SourceRef: record.SourceRef, NewsContentFingerprint: record.ContentFingerprint,
-			Title: "不同转载标题", ContentLevel: "summary", ContentExcerpt: "完全相同的摘要文本。",
-			SystemAsOf: asOf, SystemObservedAt: asOf.Add(-time.Hour), QualityStatus: "unknown",
+			Title: "不同转载标题", ContentLevel: "summary", ContentExcerpt: "完全相同的摘要文本。", AvailableAt: &availableAt,
+			SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "unknown",
 		}
 	}
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, []researchapp.EvidenceRecord{first, second},
