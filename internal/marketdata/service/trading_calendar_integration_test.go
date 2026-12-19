@@ -144,11 +144,11 @@ func TestTradingCalendarAsOfUsesLatestHistoricalRepositoryVersionWithoutLiveProv
 
 	asOf := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Minute)
 	first := validTestTradingCalendar()
-	first.StartDate, first.EndDate = "1990-01-02", "1990-01-04"
+	first.StartDate, first.EndDate = "1988-03-02", "1988-03-04"
 	first.Items = []model.TradingCalendarDay{
-		{Date: "1990-01-02", IsTradingDay: true},
-		{Date: "1990-01-03", IsTradingDay: true},
-		{Date: "1990-01-04", IsTradingDay: false},
+		{Date: "1988-03-02", IsTradingDay: true},
+		{Date: "1988-03-03", IsTradingDay: true},
+		{Date: "1988-03-04", IsTradingDay: false},
 	}
 	first.TotalDays, first.TradingDays = 3, 2
 	first.FetchedAt = asOf.Add(-2 * time.Minute)

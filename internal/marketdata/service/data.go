@@ -3866,7 +3866,7 @@ func applyDailyBarCoverageWarnings(bars []model.DailyBar, warnings []string) {
 	for _, warning := range warnings {
 		switch warning {
 		case "daily_bar_coverage_uses_weekday_estimate_calendar_unavailable",
-			"daily_bar_coverage_calendar_not_observed_by_as_of",
+			"daily_bar_coverage_historical_calendar_snapshot_unavailable",
 			"daily_bar_coverage_uses_degraded_trading_calendar":
 			for index := range bars {
 				degradeQualityStatus(&bars[index].QualityStatus)

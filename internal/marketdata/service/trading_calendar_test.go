@@ -163,7 +163,7 @@ func TestDailyBarCoverageAsOfDoesNotConsultLiveCalendarProvider(t *testing.T) {
 	bars := []model.DailyBar{{QualityStatus: model.QualityValid}}
 	applyDailyBarCoverageWarnings(bars, warnings)
 	if bars[0].QualityStatus != model.QualityDegraded ||
-		!dailyBarsPITContainsQualityReason(bars[0].QualityReasons, "daily_bar_coverage_calendar_not_observed_by_as_of") {
+		!dailyBarsPITContainsQualityReason(bars[0].QualityReasons, "daily_bar_coverage_historical_calendar_snapshot_unavailable") {
 		t.Fatalf("missing as-of calendar must degrade the PIT bar series: %+v", bars[0])
 	}
 }
