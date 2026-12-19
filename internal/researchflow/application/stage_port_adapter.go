@@ -25,6 +25,9 @@ func AdaptStagePortExecutor(next stageport.Executor) StageExecutor {
 	return stagePortAdapter{next: next}
 }
 
+// ExecuteStage 把 Researchflow 内部请求转换成业务模块公开的请求，再把返回值转换回来。
+// 适配器（Adapter）就像转换插头：两边接口表达的是同一件事，但字段类型和归属不同，
+// 所以转换集中放在这里，避免 News/Quant 为了配合内部实现而依赖 Researchflow 私有类型。
 func (a stagePortAdapter) ExecuteStage(ctx context.Context, request StageExecutionRequest) (StageExecutionResult, error) {
 	if a.next == nil {
 		return StageExecutionResult{}, errors.New("Stage Port executor is unavailable")
@@ -39,6 +42,8 @@ func (a stagePortAdapter) ExecuteStage(ctx context.Context, request StageExecuti
 	return toInternalResult(result), nil
 }
 
+// toPortRequest 只做字段映射，不重新计算时间、不改写参数，也不创建新的数据引用。
+// 切片会复制一份，避免调用方和接收方意外修改同一块底层数组。
 func toPortRequest(request StageExecutionRequest) stageport.StageExecutionRequest {
 	return stageport.StageExecutionRequest{
 		RunRef:                 request.Run.Ref,
@@ -60,6 +65,8 @@ func toPortRequest(request StageExecutionRequest) stageport.StageExecutionReques
 	}
 }
 
+// toInternalResult 把公开 Port 的执行回执转换为 Worker 内部使用的类型。
+// 这里不生成 OutputRef；结果身份由 Worker 在验证通过后统一创建。
 func toInternalResult(result stageport.StageExecutionResult) StageExecutionResult {
 	out := StageExecutionResult{
 		AttemptStatus:  domain.AttemptStatus(result.AttemptStatus),

@@ -16,9 +16,12 @@ import (
 // StageExecutionRequest is the immutable execution envelope assembled by the
 // Researchflow Worker. Provider implementations must treat its references,
 // timestamps and snapshots as authoritative and must not mutate them.
-	// StageExecutionRequest 是 Worker 交给业务模块的“执行说明书”。
-	// Run、Stage、Attempt 分别代表整次研究、其中一个步骤、这个步骤的一次实际尝试。
-	// 业务模块应使用这里提供的时间和输入引用，不要自行改用当前时间或其他 Run 的数据。
+
+// StageExecutionRequest 是 Worker 交给业务模块的“执行说明书”。
+
+// Run、Stage、Attempt 分别代表整次研究、其中一个步骤、这个步骤的一次实际尝试。
+
+// 业务模块应使用这里提供的时间和输入引用，不要自行改用当前时间或其他 Run 的数据。
 type StageExecutionRequest struct {
 	Run                    domain.Run
 	Stage                  domain.Stage
@@ -35,8 +38,10 @@ type StageExecutionRequest struct {
 // StageExecutionResult is a provider outcome before it is committed by the
 // Worker. Providers return domain payloads only; Researchflow owns references
 // and persists the validated Envelope.
-	// StageExecutionResult 是业务模块执行后的回执，还不是最终数据库记录。
-	// 模块只返回业务结果和状态；OutputRef 等持久化身份由 Researchflow Worker 统一生成。
+
+// StageExecutionResult 是业务模块执行后的回执，还不是最终数据库记录。
+
+// 模块只返回业务结果和状态；OutputRef 等持久化身份由 Researchflow Worker 统一生成。
 type StageExecutionResult struct {
 	AttemptStatus     domain.AttemptStatus
 	StageStatus       domain.StageStatus
@@ -53,9 +58,12 @@ type StageExecutionResult struct {
 
 // StageExecutor is the module-owned execution port. Concrete Data/News/Quant/
 // Research/LLM adapters are injected by the Server composition root.
-	// StageExecutor 是 Researchflow 调用业务模块的统一接口。
-	// News、Quant 等模块各自实现这个接口，Server 负责把实现传进来；Researchflow 不需要
-	// 知道某个指标具体怎么算，只需要知道如何按 Stage Code 找到对应执行器。
+
+// StageExecutor 是 Researchflow 调用业务模块的统一接口。
+
+// News、Quant 等模块各自实现这个接口，Server 负责把实现传进来；Researchflow 不需要
+
+// 知道某个指标具体怎么算，只需要知道如何按 Stage Code 找到对应执行器。
 type StageExecutor interface {
 	ExecuteStage(context.Context, StageExecutionRequest) (StageExecutionResult, error)
 }
@@ -71,9 +79,12 @@ var ErrInvalidStageExecutionResult = errors.New("invalid Researchflow stage exec
 // ValidateStageExecutionResult rejects outcomes that cannot be committed by
 // CommitAttemptResult. Retry policy and reason-code allowlisting are evaluated
 // by the Application state transition before persistence.
-	// 这里检查执行回执是否自洽，而不是检查指标数值是否正确。
-	// 例如 succeeded 必须对应成功的 Attempt 且有业务输出；blocked 必须有原因码且不能带结果。
-	// 如果状态和内容对不上，就拒绝保存，避免后续报告把错误状态当成真实结论。
+
+// 这里检查执行回执是否自洽，而不是检查指标数值是否正确。
+
+// 例如 succeeded 必须对应成功的 Attempt 且有业务输出；blocked 必须有原因码且不能带结果。
+
+// 如果状态和内容对不上，就拒绝保存，避免后续报告把错误状态当成真实结论。
 func ValidateStageExecutionResult(result StageExecutionResult) error {
 	switch result.StageStatus {
 	case domain.StageSucceeded:
@@ -84,9 +95,9 @@ func ValidateStageExecutionResult(result StageExecutionResult) error {
 		if result.AttemptStatus != domain.AttemptDegraded || result.ProviderResult == nil || result.OutputRef != nil || result.QualitySummaryRef != nil || result.RetryAt != nil {
 			return fmt.Errorf("%w: degraded requires a degraded Attempt, output_ref and no retry_at", ErrInvalidStageExecutionResult)
 		}
+	case domain.StageRetryWait:
 		// retry_wait 表示本次尝试失败了，但策略允许稍后再试。
 		// 下一次重试时间由 Researchflow 根据冻结的 RetryPolicy 计算，不由 Provider 自己指定。
-	case domain.StageRetryWait:
 		if (result.AttemptStatus != domain.AttemptFailed && result.AttemptStatus != domain.AttemptTimedOut) ||
 			result.RetryAt != nil || result.OutputRef != nil {
 			return fmt.Errorf("%w: retry_wait requires a failed/timed_out Attempt, no provider retry_at and no output_ref", ErrInvalidStageExecutionResult)

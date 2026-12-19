@@ -93,6 +93,9 @@ func (p *WorkerPool) Start(ctx context.Context) error {
 	return nil
 }
 
+// workerLoop 是每个后台执行协程的工作循环。
+// 它从无缓冲任务通道接收一个 Stage，调用统一 Dispatcher/Worker，完成后把结果交还给提交任务的调用方。
+// 固定协程数量限制了本进程同时执行的任务数；跨进程的总并发仍由数据库 ClaimAttempt 控制。
 func (p *WorkerPool) workerLoop() {
 	defer p.workers.Done()
 	for {
@@ -102,6 +105,8 @@ func (p *WorkerPool) workerLoop() {
 		case <-p.stopAccepting:
 			return
 		case task := <-p.tasks:
+			// 同时监听任务自己的取消信号和整个 Worker Pool 的停止信号。
+			// 例如用户取消 Run 时，task.ctx 会结束；服务关闭时，p.ctx 会结束。
 			taskCtx, cancel := context.WithCancel(task.ctx)
 			stopPoolCancellation := context.AfterFunc(p.ctx, cancel)
 			execution, err := p.dispatcher.Execute(taskCtx, task.runRef, task.stageRef, task.attemptRef)
@@ -113,6 +118,8 @@ func (p *WorkerPool) workerLoop() {
 }
 
 // Execute 将单个 Stage 交给固定 Worker；通道无缓冲，满载时调用方自然背压。
+// Execute 把一个 Stage 交给固定数量的后台协程执行，并等待该次执行的结果。
+// tasks 是无缓冲通道：如果所有 Worker 都忙，发送方会等待空闲 Worker，而不是无限堆积任务。
 func (p *WorkerPool) Execute(ctx context.Context, runRef, stageRef, attemptRef string) (WorkerExecution, error) {
 	if p == nil || ctx == nil || strings.TrimSpace(runRef) == "" ||
 		strings.TrimSpace(stageRef) == "" || strings.TrimSpace(attemptRef) == "" {
@@ -154,6 +161,8 @@ func (p *WorkerPool) Execute(ctx context.Context, runRef, stageRef, attemptRef s
 }
 
 // Shutdown 停止接收新任务并等待在途任务完成；超过调用方截止时间则取消池上下文。
+// Shutdown 先停止接收新任务，再等待正在执行的任务结束。
+// 如果调用方给出的关闭期限先到，就取消整个 Pool，让在途任务收到取消信号。
 func (p *WorkerPool) Shutdown(ctx context.Context) error {
 	if p == nil || ctx == nil {
 		return errors.New("Researchflow Worker Pool and shutdown context are required")
