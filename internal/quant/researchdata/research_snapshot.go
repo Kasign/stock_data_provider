@@ -359,9 +359,11 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			(security.OutcomeBaseAdjustmentAlgorithmVersion != "" && request.OutcomeAdjustmentBasis == "none") {
 			return fmt.Errorf("invalid outcome base close evidence for %q", member.Symbol)
 		} else {
+			// OutcomeBaseClose 是未来收益的起点价格，必须在历史决策时点已经业务可用。
+			// 仅限制到 ResearchSystemAsOf 会让决策之后才发布的基准价进入历史收益计算，造成前视偏差。
 			baseAvailableAt, _ := time.Parse(time.RFC3339Nano, security.OutcomeBaseBusinessAvailableAt)
-			if baseAvailableAt.After(request.ResearchSystemAsOf) {
-				return fmt.Errorf("outcome base close for %q exceeds ResearchSystemAsOf", member.Symbol)
+			if baseAvailableAt.After(request.DecisionAsOf) {
+				return fmt.Errorf("outcome base close for %q was not business-available at DecisionAsOf", member.Symbol)
 			}
 		}
 		if len(security.FeatureBars) != len(snapshot.FeatureTradingDates) && len(security.MissingReasons) == 0 {
