@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -295,8 +294,8 @@ func buildFactorResearchSeriesDecision(
 	status := "completed"
 	if decision.RankICStatus != "completed" || decision.GroupReturnStatus != "completed" {
 		status = "insufficient_data"
-		if (decision.RankICStatus == "insufficient_sample" || decision.RankICStatus == "undefined") &&
-			(decision.GroupReturnStatus == "insufficient_sample") {
+		if decision.RankICStatus == "insufficient_sample" &&
+			decision.GroupReturnStatus == "insufficient_sample" {
 			status = "insufficient_sample"
 		}
 	}
@@ -323,7 +322,3 @@ func factorResearchSeriesParameterFingerprint(request CreateFactorResearchSeries
 	return manifest.FingerprintPayload(raw)
 }
 
-// 避免 NaN/Inf 进入序列统计；最终 payload 校验仍会再次验证汇总值。
-func validFactorResearchSeriesFloat(value float64) bool {
-	return !math.IsNaN(value) && !math.IsInf(value, 0)
-}
