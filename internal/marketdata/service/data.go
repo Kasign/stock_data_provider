@@ -3765,7 +3765,8 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 		evidence.CoverageBasis = "weekday_estimate"
 		evidence.CalendarQualityStatus = model.QualityDegraded
 		evidence.CoverageSufficient = coverageSufficient(start, end, requested, returned)
-		evidence.Warnings = []string{"daily_bar_coverage_calendar_not_observed_by_as_of"}
+		// 历史日历缺失时只能使用估算覆盖率；必须明确标记缺少真实交易所日历证据。
+		evidence.Warnings = []string{"daily_bar_coverage_historical_calendar_snapshot_unavailable"}
 		return evidence.CoverageSufficient, append([]string(nil), evidence.Warnings...), evidence
 	}
 	evidence.CalendarRef = calendar.CalendarRef
