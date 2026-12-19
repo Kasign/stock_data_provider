@@ -1133,7 +1133,11 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	t.Run("risk status mismatch is rejected before LLM", func(t *testing.T) {
 		passingDecision := riskDecision
 		passingDecision.Status = quantrisk.DecisionPass
-		passingDecision.Reasons = []quantrisk.Reason{}
+		passingDecision.Reasons = []quantrisk.Reason{{
+			Code: "tradability_verified", Severity: quantrisk.SeverityBlock,
+			Status: quantrisk.ReasonNotTriggered, SafeMessage: "可交易性硬门禁未触发",
+			EvidenceRefs: []string{},
+		}}
 		passingDecision.InputRefs = []string{"snapshot-risk"}
 		passingPayload, err := quantresult.NewRiskPayload(passingDecision)
 		if err != nil {
@@ -1171,14 +1175,22 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	t.Run("indicator without input refs is rejected before LLM", func(t *testing.T) {
 		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
 		indicator := resultvalidation.QuantResultEnvelope{
-			SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+			SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 			PayloadSchemaVersion: "1.0.0",
-			ResultID: "quant_result:sha256:" + strings.Repeat("c", 64),
-			ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
-			SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
-			AlgorithmVersion: "indicator.v1", ParameterFingerprint: "sha256:indicator",
-			InputSnapshotRefs: []string{}, QualityStatus: "valid", ResultStatus: "completed",
-			AuthorizationRef: "authorization-indicator", Payload: json.RawMessage(`{}`),
+			ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
+			ResultType:            "indicator",
+			Scope:                 "stock",
+			SecurityID:            "600519.SH",
+			SystemAsOf:            asOf,
+			TradeDate:              "2026-12-05",
+			Period:                 "20d",
+			AlgorithmVersion:      "indicator.v1",
+			ParameterFingerprint:  "sha256:indicator",
+			InputSnapshotRefs:     []string{},
+			QualityStatus:          "valid",
+			ResultStatus:           "completed",
+			AuthorizationRef:       "authorization-indicator",
+			Payload:                json.RawMessage(`{}`),
 		}
 		// 替换此前失败 Stage 留下的诊断记录，并把该 Stage 标记为成功，
 		// 让它进入正常 Envelope 校验，而不是被 Stage 过滤逻辑提前忽略。
