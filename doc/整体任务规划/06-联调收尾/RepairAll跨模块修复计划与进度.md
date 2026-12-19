@@ -192,15 +192,15 @@
 
 ## 五、当前执行顺序
 
-1. 补齐正向 News Evidence 完整报告 L3：使用确定性本地搜索 Provider fixture，验证新闻关联、Evidence/Claim/NewsConclusion 引用和报告持久化；保留当前无新闻降级 L3。
-2. 完成已同意的架构收敛剩余项：AUDIT-002 公开 API/alias 的实际消费者核验、Server 组合根对领域 Stage 细节的认知收敛、Notification Envelope 单一契约归属；只处理有源码证据的重复/越界项，不做全仓形式化扫描。
-3. 以 SMA20 为第一目标执行真实 Run，检查本地/缓存/缺失区间补齐、PIT、Stage 输出、诊断和独立失败隔离；随后复验 Factor/Trend。
-4. 验证 Risk 三类事实读取、MissingFacts 和 Decision；不得绕过 Risk 必要事实和风险门槛。
-5. **已提交代码，待验证**：报告投影阶段重新读取 Run 关联的 News 摘录，使用精确 VersionID 和当前授权/PIT，校验来源、指纹、内容级别、SystemAsOf、观察/发布时间和可用时间；摘录只在内存中传递，不写 Research 存储。
-6. **部分完成**：LLM 输入已改为结构化 JSON，包含 News 摘录及元数据、Quant 实际 Payload、Research Claim、确定性结论和 Run/PIT 身份；输入字节数限制为 8 MiB。Tokenizer/精确 Token 预算明确不做；Finalizer 重试时的 LLM 请求/响应复用暂缓。
-7. 无新闻报告的持久化和授权读回已通过 L3；正向 News Evidence 报告 L3 通过后，再做真实 Gateway、Server 查询和部署后 WebUI 回读。
-8. 完成旧 Analysis 数据库对象清理、部署冒烟和浏览器无旧 API 请求验收。
-9. Notification Worker/RecipientDirectory 生产投递作为独立可选支线，不能阻断分析主链。
+1. **已完成：正向 News Evidence 报告 L3。** TestQuantResearchMariaDBRedisL3 已在 MariaDB/Redis Integration CI 中取得 PASS；正向历史 Feed 子用例验证 News Evidence、Research Claim、News Conclusion 引用进入持久化报告并可授权读回。测试使用合成来源和显式版本绑定假设，不代表真实 Provider 已具备 PIT 资格。
+2. **部署前核对**：以当前 repair_all HEAD 为基线，核对 .env、Provider 开关/凭据、数据库重建要求和 Migration 配置；不把历史部署配置当成当前值。
+3. **真实行情 Run**：部署后先以 SMA20 为第一目标，核对 Data 日历、日线来源业务时间、历史 PIT、快照授权、Stage 输出和诊断；随后复验 Factor/Trend。采集时间晚于研究截止点不构成拒绝理由，但来源业务时间必须能证明。
+4. **真实 Risk Run**：核对交易状态、盘口、涨跌停池的来源时间、完整性、MissingFacts 和 Decision。历史盘口没有可回溯来源时必须保留缺失，不得用实时盘口替代；Risk 结论不得被指标或 LLM 覆盖。
+5. **真实 News 证据**：CNINFO 当前 VersionBindingVerified=false，不得把公告披露日或本地 VersionNo=1 当作具体正文版本首次公开证明。只有取得真实来源版本时间证据后，才验收正向真实 News Evidence；合成 L3 不能代替这一项。
+6. **真实报告闭环**：验证 LLM Gateway 实际 Generate、RunResult 持久化、Server 授权查询和 WebUI 刷新/重新打开后的报告回读；LLM 只解释确定性结果，不改变 Risk 或 PIT。
+7. **可选支线**：Notification Worker/RecipientDirectory 生产投递不阻断分析主链。Quant Risk 能力目前随 DailyBars Provider 一起声明；Risk-only 部署是否需要独立装配，暂列设计候选，不作为当前主链阻塞，先避免无需求扩展。
+
+本轮源码 Review 未发现需要为了通过 CI 而放宽 PIT、Risk 或 News 版本绑定的理由。真实部署和真实 Run 才是当前主要剩余验收。
 
 ## 六、验收口径
 
@@ -277,3 +277,17 @@
 - **复权因子 PIT**：复权因子与公司行动使用来源 `AvailableAt` 判断是否在研究截止前可见；未知可用时间不推导、不补造，历史 PIT 排除该记录。Repository 通过业务可用时间筛选，`RecordedAt` 只作为审计信息。复权重建还要求因子与原始日线证券、Provider 和 SourceVersion 一致，不跨来源套用。
 - **Review 结论**：日线迟采规则、同来源冲突处理和跨 Provider 不拼接边界与当前研究规则一致。本轮发现并修复了非日线周期可能干扰日线来源选择的问题；未改变 PIT 时间语义，也未引入新的通用抽象。
 - **验证状态**：已补充 MariaDB 集成测试断言；本轮未运行 Go Test/Race/Vet/CI，也未执行 MariaDB 集成测试、NAS 部署或真实 Run 验收。
+
+
+## 2026-12-19 整体状态核验与 L3 待办校正
+
+- **当前分支 HEAD**：c38d60186b4a0029951657ceaaf2bdd3b32dbb6a；当前功能代码基线为 750cffdebf5aa713be068da4ed25085572eb0785，之后的提交只更新文档。分支始终为 repair_all。
+- **Required Checks**：当前 HEAD 的 Run 50463253886，success。
+- **Go Test Suite**：当前 HEAD 的 Run 50463253844，success；Research、Researchflow、Market Data、根模块、MariaDB/Redis 集成、Race/Vet 和 Docker/Compose jobs 均通过。
+- **Integration CI**：代码测试提交 750cffdebf5aa713be068da4ed25085572eb0785 的 Run 50458918501，success。后续到当前 HEAD 的提交只改文档，没有改变代码或测试。
+- **正向 News Evidence 报告 L3 已完成**：Integration CI 日志明确显示 TestQuantResearchMariaDBRedisL3、无新闻完整报告子用例和“正向历史 Feed News Evidence 完整报告生成与授权读回”子用例均 PASS；正向子用例持久化了 NewsID、EvidenceRef、ClaimRef 和 NewsConclusionRef。此前“正向 L3 待补”的主控条目已过期，现已从待办移除。
+- **L3 证据边界**：正向用例使用合成历史新闻、测试专用可用时间审核和 VersionBindingVerified=true 假设；只证明 Research/Researchflow/Report 的下游链路，不证明 CNINFO 或其他真实 Provider 的具体内容版本满足 PIT。
+- **Research 严格 PIT**：缺少来源 available_at 时拒绝历史 Evidence；允许事后采集但要求来源时间证明不晚于研究截止点；SystemObservedAt 仅作审计。当前 HEAD 的 Go Test Suite 与 Integration CI 已覆盖本轮修复。
+- **News G4/G5 跨 Run 边界**：跨 Run 相同内容会产生新 Observation、不会创建新 Version，不能把旧 Version 绑定到新 Observation；对应边界测试已通过。当前不升级 Feed Stage 失败语义，也不增加泛化重试状态机。
+- **仍未验收**：目标 NAS 部署、真实 Provider 业务时间/版本语义、真实历史行情与 Risk 事实、真实正向 News Evidence、真实 LLM Gateway 和部署后 WebUI 持久化回读。
+- **新增设计观察（非当前阻塞）**：Quant Bootstrap 目前只有在 Data 声明至少一个 DailyBars Provider 时才发布全部四个 Stage；Risk Stage 本身不读取 DailyBars，却被同一 Provider ResourcePolicy 和装配条件绑定。若将来需要“没有 DailyBars Provider、但 Risk 事实 Provider 可用”的独立场景，再单独拆分能力声明与模板前置条件；当前报告主链本身需要日线能力，不为此扩大本轮改造。
