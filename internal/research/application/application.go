@@ -962,7 +962,7 @@ func (s *Service) UpdateClaim(ctx context.Context, command UpdateClaimCommand) (
 	if err := next.ValidateNextVersion(previous); err != nil {
 		return Claim{}, validationFault("invalid_research_claim_revision", "Research Claim revision is invalid", err)
 	}
-	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf, ""); err != nil {
+	if err := s.validateClaimEvidenceReferences(ctx, next.SupportingEvidenceRefs, next.ContradictingEvidenceRefs, next.SystemAsOf); err != nil {
 		return Claim{}, err
 	}
 	if err := s.claims.Append(ctx, next); err != nil {
