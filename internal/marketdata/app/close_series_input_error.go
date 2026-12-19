@@ -20,24 +20,24 @@ const (
 // CloseSeriesInputDetails 保存输入不适用时实际参与判定的快照质量与覆盖证据。
 // 这些字段只用于诊断，不改变 Data 或 Quant 的适用性判定。
 type CloseSeriesInputDetails struct {
-	Symbol                  string   `json:"symbol,omitempty"`
-	StartDate               string   `json:"start_date,omitempty"`
-	EndDate                 string   `json:"end_date,omitempty"`
-	SystemAsOf              string   `json:"system_as_of,omitempty"`
-	PITEvidenceAvailable    bool     `json:"pit_evidence_available"`
-	SnapshotQuality         string   `json:"snapshot_quality,omitempty"`
-	CalendarQuality         string   `json:"calendar_quality,omitempty"`
-	CoverageBasis           string   `json:"coverage_basis,omitempty"`
-	CoverageSufficient      bool     `json:"coverage_sufficient"`
-	ObservedBars            int      `json:"observed_bars"`
-	MinimumRequiredBars     int      `json:"minimum_required_bars"`
-	ExpectedTradingDays     int      `json:"expected_trading_days"`
-	RequestedLimit          int      `json:"requested_limit"`
-	ExpectedSampleBars      int      `json:"expected_sample_bars"`
-	TradingCalendarRef      string   `json:"trading_calendar_ref,omitempty"`
-	SnapshotWarnings        []string `json:"snapshot_warnings,omitempty"`
-	CoverageWarnings        []string `json:"coverage_warnings,omitempty"`
-	BarQualities            []string `json:"bar_qualities,omitempty"`
+	Symbol               string   `json:"symbol,omitempty"`
+	StartDate            string   `json:"start_date,omitempty"`
+	EndDate              string   `json:"end_date,omitempty"`
+	SystemAsOf           string   `json:"system_as_of,omitempty"`
+	PITEvidenceAvailable bool     `json:"pit_evidence_available"`
+	SnapshotQuality      string   `json:"snapshot_quality,omitempty"`
+	CalendarQuality      string   `json:"calendar_quality,omitempty"`
+	CoverageBasis        string   `json:"coverage_basis,omitempty"`
+	CoverageSufficient   bool     `json:"coverage_sufficient"`
+	ObservedBars         int      `json:"observed_bars"`
+	MinimumRequiredBars  int      `json:"minimum_required_bars"`
+	ExpectedTradingDays  int      `json:"expected_trading_days"`
+	RequestedLimit       int      `json:"requested_limit"`
+	ExpectedSampleBars   int      `json:"expected_sample_bars"`
+	TradingCalendarRef   string   `json:"trading_calendar_ref,omitempty"`
+	SnapshotWarnings     []string `json:"snapshot_warnings,omitempty"`
+	CoverageWarnings     []string `json:"coverage_warnings,omitempty"`
+	BarQualities         []string `json:"bar_qualities,omitempty"`
 }
 
 // CloseSeriesInputError 表达 Data 已确认的 Close Series 输入不适用事实。
@@ -86,16 +86,16 @@ func newCloseSeriesInputErrorWithDiagnostics(reason CloseSeriesInputReason, deta
 		Diagnostics: &CloseSeriesInputDetails{
 			Symbol: query.Symbol, StartDate: query.StartDate, EndDate: query.EndDate, SystemAsOf: asOf,
 			PITEvidenceAvailable: pitAvailable, SnapshotQuality: string(snapshot.QualityStatus),
-			CalendarQuality: string(snapshot.CoverageEvidence.CalendarQualityStatus),
-			CoverageBasis: snapshot.CoverageEvidence.CoverageBasis,
+			CalendarQuality:    string(snapshot.CoverageEvidence.CalendarQualityStatus),
+			CoverageBasis:      snapshot.CoverageEvidence.CoverageBasis,
 			CoverageSufficient: snapshot.CoverageEvidence.CoverageSufficient,
-			ObservedBars: len(snapshot.Bars), MinimumRequiredBars: snapshot.CoverageEvidence.MinimumRequiredBars,
+			ObservedBars:       len(snapshot.Bars), MinimumRequiredBars: snapshot.CoverageEvidence.MinimumRequiredBars,
 			ExpectedTradingDays: snapshot.CoverageEvidence.ExpectedTradingDays,
-			RequestedLimit: query.Limit, ExpectedSampleBars: expectedSampleBars,
-			TradingCalendarRef: calendarRef,
-			SnapshotWarnings: append([]string(nil), snapshot.Warnings...),
-			CoverageWarnings: append([]string(nil), snapshot.CoverageEvidence.Warnings...),
-			BarQualities: barQualities,
+			RequestedLimit:      query.Limit, ExpectedSampleBars: expectedSampleBars,
+			TradingCalendarRef:  calendarRef,
+			SnapshotWarnings:    append([]string(nil), snapshot.Warnings...),
+			CoverageWarnings:    append([]string(nil), snapshot.CoverageEvidence.Warnings...),
+			BarQualities:        barQualities,
 		},
 	}
 }

@@ -87,7 +87,6 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	}
 }
 
-
 func TestBuildDailyBarsCloseSeriesInputCarriesCalendarFailureDiagnostics(t *testing.T) {
 	cutoff := time.Date(2026, 12, 16, 15, 59, 59, 0, time.UTC)
 	query := DailyBarsQuery{
