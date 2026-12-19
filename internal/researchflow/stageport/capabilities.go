@@ -15,18 +15,19 @@ const (
 	ResourceInventorySourceEndpointRefs ResourceInventoryKind = "source_endpoint_refs"
 )
 
-// ResourceInventory is the module-owned, successfully assembled inventory
-// from which Researchflow creates an immutable Run ResourcePolicy snapshot.
-// Empty Values is valid: it records that the resource policy is declared but
-// the module currently has no configured resource of that kind.
+// ResourceInventory 是业务模块已经成功装配的资源清单，Researchflow 会用它
+// 在创建 Run 时冻结 ResourcePolicy 快照。
+//
+// Values 是否允许为空取决于资源类型：Provider 清单允许为空，表示当前没有可用 Provider；
+// Source/Endpoint 清单不允许为空，因为没有来源就不能执行 Feed 采集。
 type ResourceInventory struct {
 	PolicyRef string
 	Kind      ResourceInventoryKind
 	Values    []string
 }
 
-// ServiceIdentityRequirement describes trusted service identity metadata
-// without depending on Platform's concrete Principal type.
+// ServiceIdentityRequirement 描述 Stage 执行时需要的可信服务身份，
+// 这里只保存身份引用和必需权限范围，不依赖 Platform 的具体 Principal 类型。
 type ServiceIdentityRequirement struct {
 	PrincipalRef   string
 	RequiredScopes []string
@@ -40,8 +41,8 @@ type StageCapability struct {
 	ServiceIdentity    *ServiceIdentityRequirement
 }
 
-// ModuleCapabilities is the complete Researchflow-facing Stage capability
-// declaration owned and assembled by one business module.
+// ModuleCapabilities 是业务模块交给 Researchflow 的完整能力声明，
+// 包含该模块提供的 Stage、输出契约以及创建 Run 所需的资源清单。
 type ModuleCapabilities struct {
 	ModuleCode          string
 	Stages              []StageCapability
@@ -49,8 +50,8 @@ type ModuleCapabilities struct {
 	ResourceInventories []ResourceInventory
 }
 
-// Validate rejects incomplete or ambiguous capability declarations before
-// Researchflow publishes templates or starts the Runtime.
+// Validate 在启动 Runtime 前检查模块声明是否完整、是否存在重复或互相矛盾的配置。
+// 这里检查的是“模块声明能否安全组合”，不是执行时再次验证业务数据。
 func (c ModuleCapabilities) Validate() error {
 	invalid := func(format string, args ...any) error {
 		all := make([]any, 0, len(args)+1)
@@ -195,6 +196,7 @@ func (c ModuleCapabilities) Validate() error {
 	return nil
 }
 
+// isTrimmedNonEmpty 检查字符串非空且首尾没有空白，避免同一个标识出现多种写法。
 func isTrimmedNonEmpty(value string) bool {
 	return value != "" && strings.TrimSpace(value) == value
 }

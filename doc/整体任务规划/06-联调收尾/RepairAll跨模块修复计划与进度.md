@@ -221,3 +221,13 @@
 - **未发现需要修改业务逻辑的缺陷**：上述链路在代码投影、持久化和页面消费者之间有明确映射；本轮没有改动业务代码，也没有为了“诊断统一”新增重复 API 或数据结构。
 - **注释检查**：Finalizer、状态汇总、Report Projector 和 Feed 入库边界已有解释关键业务语义的中文注释；本轮未发现需要通过重复注释才能弥补的理解缺口。
 - **验证状态**：本轮为源码链路 Review 与进度文档更新；未运行 Go Test/Race/Vet/CI，未进行 NAS 部署或真实 Run 验证。当前结论不等于生产环境验收。
+
+## 2026-12-19 Stage Capability 注释与资源清单语义复核
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `d70de48105fd9f629217f7d6627f54b592462605`。
+- **复核范围**：`internal/researchflow/stageport/capabilities.go`，并对照 `resourcepolicy/policy.go`、`stageport/port.go` 与 Bootstrap 的实际消费者。
+- **发现并修正注释不准确**：原 `ResourceInventory` 注释笼统描述所有资源清单都允许空 Values；实际只有 Provider 清单允许为空（表示当前没有已装配 Provider），Source/Endpoint 清单为空会被 `ModuleCapabilities.Validate` 拒绝。已修正为按资源类型说明，避免 Go 初学者误读。
+- **注释补充**：为 ResourceInventory、ServiceIdentityRequirement、StageCapability、ModuleCapabilities、Validate 和字符串校验辅助函数补充中文说明，解释各结构之间的关系及校验边界。
+- **重复校验判断**：`stageport.ValidateSnapshot` 与 `resourcepolicy.ValidateSnapshotInventory` 存在格式规则重复，但前者属于业务模块可依赖的公开 Stage Port 协议校验，后者属于 Researchflow 内部 Registry 的快照校验。当前两处分别处于模块边界两侧；贸然让业务模块依赖内部 Registry 或反向让策略 Registry 依赖模块协议，会改变依赖方向。暂不为消除少量重复而引入公共校验包；后续以测试保持规则一致。
+- **其他结论**：`ModuleCapabilities.Validate` 的重复项检查、资源清单引用检查、输出 Registry 覆盖检查各自验证不同关系，不是同一规则的重复实现，保留。
+- **验证状态**：本次只修正注释，不改变执行逻辑；未运行测试、CI 或部署。
