@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -83,6 +84,41 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 	}
 	if !got.SystemAsOf.Equal(cutoff) {
 		t.Fatalf("SystemAsOf = %s, want %s", got.SystemAsOf, cutoff)
+	}
+}
+
+
+func TestBuildDailyBarsCloseSeriesInputCarriesCalendarFailureDiagnostics(t *testing.T) {
+	cutoff := time.Date(2026, 12, 16, 15, 59, 59, 0, time.UTC)
+	query := DailyBarsQuery{
+		Symbol: "600396.SH", StartDate: "2026-10-18", EndDate: "2026-12-16",
+		Limit: 6, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+	}
+	snapshot := DailyBarsV2Snapshot{
+		Symbol: "600396.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
+		QualityStatus: QualityDegraded, SystemObservedAtCutoff: &cutoff,
+		CoverageEvidence: DailyBarCoverageEvidence{
+			CalendarQualityStatus: QualityDegraded, ExpectedTradingDays: 20,
+			MinimumRequiredBars: 5, CoverageBasis: "weekday_estimate", CoverageSufficient: true,
+			Warnings: []string{"daily_bar_coverage_historical_calendar_snapshot_unavailable"},
+		},
+		Bars: []DailyBar{
+			{QualityStatus: QualityDegraded},
+			{QualityStatus: QualityValid},
+		},
+	}
+	_, err := BuildDailyBarsCloseSeriesInput(query, snapshot)
+	var inputErr *CloseSeriesInputError
+	if !errors.As(err, &inputErr) || inputErr.Diagnostics == nil {
+		t.Fatalf("calendar input error must include structured diagnostics: %v", err)
+	}
+	got := inputErr.Diagnostics
+	if got.Symbol != query.Symbol || got.StartDate != query.StartDate || got.EndDate != query.EndDate ||
+		got.SystemAsOf != cutoff.Format(time.RFC3339Nano) || !got.PITEvidenceAvailable ||
+		got.CalendarQuality != "degraded" || got.CoverageBasis != "weekday_estimate" ||
+		got.ObservedBars != 2 || got.ExpectedTradingDays != 20 || got.RequestedLimit != 6 ||
+		len(got.CoverageWarnings) != 1 || len(got.BarQualities) != 2 {
+		t.Fatalf("input diagnostics do not match the rejected snapshot: %+v", got)
 	}
 }
 
