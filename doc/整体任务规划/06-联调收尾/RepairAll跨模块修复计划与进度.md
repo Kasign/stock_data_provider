@@ -1,3 +1,13 @@
+## 2026-12-19 Data PIT Service 边界 Review
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `138891196929b65d14b3b1fae3a3ad60ae7486b3`。
+- **Fundamentals**：Repository 返回指定证券/报告期的全部本地修订；Service 合并本地曾观察到的三大报表来源版本，再按每个分区的公告日期/AvailableAt 过滤。对来源时间未知、同版本身份内容冲突的分区不回退旧版本；本地采集、观察和入库时间只作审计。
+- **Valuations**：Repository 按请求证券集合指纹返回全部修订；Service 按 ProviderTimestamp、ProviderReportDate 及各指标时间的保守边界做 PIT，来源时间并列且内容冲突时返回歧义；同一来源存在有效但业务时间未知的修订时，不把旧估值当作确定结果。
+- **SecurityTradingStatus**：Repository 返回指定证券/交易日的全部修订；Service 要求来源 AvailableAt，未知时间的修订会阻止同来源旧版本回退；同一业务时间内容冲突时明确不可用。FetchedAt/SystemObservedAt/RecordedAt 不参与历史准入。
+- **发现并修复 nil 接收者问题**：`ValuationsAsOf` 原先在检查 `s == nil` 前调用 `s.nowUTC()`，nil DataService 会 panic。现将 nil 检查前移，返回 `ErrValuationsAsOfUnavailable`，并新增 nil 接收者回归测试。该修复不改变正常估值 PIT 选择规则。
+- **尚未发现需要重构的重复实现**：三类数据的业务时间粒度不同（报表分区公告日期、估值快照/指标时间、交易状态 AvailableAt），不应强行抽成统一版本选择器。
+- **验证状态**：本轮完成源码 Review 和测试代码补充；未运行 Go Test/Race/Vet/CI、MariaDB 集成、部署或真实 Run 验收。
+ 
 ## 2026-12-19 Quant Risk / News Feed / Report Output Review
 
 - **代码基线**：分支 `repair_all`，起始 HEAD `8e4d0c246a5705048961f16fa57917c1abff3eed`。

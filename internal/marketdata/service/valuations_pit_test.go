@@ -13,6 +13,14 @@ import (
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
 
+func TestNilDataServiceValuationsAsOfReturnsUnavailable(t *testing.T) {
+	var svc *DataService
+	_, err := svc.ValuationsAsOf(context.Background(), []string{"600519.SH"}, time.Now().UTC())
+	if !errors.Is(err, ErrValuationsAsOfUnavailable) {
+		t.Fatalf("nil DataService must return explicit unavailable error instead of panicking, got %v", err)
+	}
+}
+
 func TestValuationsAsOfRequiresRevisionStorage(t *testing.T) {
 	svc := &DataService{}
 	_, err := svc.ValuationsAsOf(context.Background(), []string{"600519.SH"}, time.Now().UTC())

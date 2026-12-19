@@ -330,6 +330,10 @@ func valuationSourceHasUnknownAvailabilityRevision(
 }
 
 func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, asOf time.Time) (*model.ValuationSnapshot, error) {
+	// nil 服务没有可读取的本地修订存储，必须先返回明确错误，不能继续访问服务时钟。
+	if s == nil {
+		return nil, ErrValuationsAsOfUnavailable
+	}
 	symbols, err := normalizeValuationSymbols(rawSymbols)
 	if err != nil {
 		return nil, err
