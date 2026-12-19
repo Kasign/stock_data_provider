@@ -524,7 +524,8 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 			SafeMessage:  "可交易性硬门禁已触发",
 			EvidenceRefs: []string{},
 		}},
-		InputRefs: []string{"snapshot-risk"},
+		// 无任何事实快照时，Risk 仍必须保留明确的拒绝结论。
+		InputRefs: []string{},
 	}
 	payload, err := quantresult.NewRiskPayload(decision)
 	if err != nil {
@@ -1043,9 +1044,18 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		{ResultType: "indicator", Payload: json.RawMessage("{")},
 		{ResultType: "factor", Payload: json.RawMessage("{")},
 		envelope("trend", "quant_result:sha256:"+strings.Repeat("a", 64), "1.0.0", "20d", []string{"snapshot-trend"}, trendRaw),
-		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{"snapshot-risk"}, riskRaw),
+		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{}, riskRaw),
 	}}
 	deps.QuantRules = quantRegistry
+	model := &modelStub{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, ProviderID: "provider-1",
+		ModelRequested: "model-1", ModelActual: "model-1", ModelVersion: "v1",
+		ResponseID: "response-1", OutputText: "仅作解释的报告文本",
+	}}
+	deps.Model = model
+	deps.ModelProviderID = "provider-1"
+	deps.ModelID = "model-1"
+	deps.MaxOutputTokens = 1024
 	deps.Evidence = &evidenceSourceStub{
 		records:        []researchapp.EvidenceRecord{},
 		degradeReasons: []string{"news_evidence_not_pit_visible"},
@@ -1066,6 +1076,12 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	}
 	if projection == nil || projection.ResultRef != "run-1" {
 		t.Fatalf("expected a persisted report projection, got %+v", projection)
+	}
+	if model.calls != 1 {
+		t.Fatalf("an explicitly rejected Risk with empty input refs must reach LLM exactly once, got %d calls", model.calls)
+	}
+	if risk := deps.ReportConclusion.(*reportConclusionStub).lastCmd.Risk; !risk.Present || risk.Status != "reject" {
+		t.Fatalf("the authoritative Risk rejection must remain unchanged in the report conclusion: %+v", risk)
 	}
 	if deps.Context.(*contextWriterStub).lastCmd.QualitySummary.MissingOptionalCount != 1 ||
 		len(deps.Context.(*contextWriterStub).lastCmd.IncludedSections) != 0 ||
@@ -1088,6 +1104,68 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 			t.Fatalf("failed optional diagnostic result leaked as usable: %+v", step)
 		}
 	}
+
+	// 同一条完整报告链路还要证明：没有事实引用的 Risk 通过结果不能调用 LLM。
+	t.Run("risk pass without input refs is rejected before LLM", func(t *testing.T) {
+		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
+		for i := range results {
+			if results[i].ResultType == "risk" {
+				results[i].ResultStatus = "completed"
+			}
+		}
+		negativeDeps := deps
+		negativeDeps.QuantResults = &quantSourceStub{results: results}
+		negativeModel := &modelStub{response: model.response}
+		negativeDeps.Model = negativeModel
+		projector, err := NewProjector(negativeDeps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := projector.ProjectRunResult(context.Background(), projectionRequest()); !errors.Is(err, ErrReportNotAvailable) {
+			t.Fatalf("Risk pass without input refs must not produce a report, got %v", err)
+		}
+		if negativeModel.calls != 0 {
+			t.Fatalf("invalid Risk must be rejected before LLM, got %d calls", negativeModel.calls)
+		}
+	})
+
+	// Indicator 不属于 Risk 的窄范围例外；即使其他结果有效，它的空引用也必须阻断报告。
+	t.Run("indicator without input refs is rejected before LLM", func(t *testing.T) {
+		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
+		indicator := resultvalidation.QuantResultEnvelope{
+			SchemaVersion: resultvalidation.DefaultQuantEnvelopeSchemaVersion,
+			PayloadSchemaVersion: "1.0.0",
+			ResultID: "quant_result:sha256:" + strings.Repeat("c", 64),
+			ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
+			SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
+			AlgorithmVersion: "indicator.v1", ParameterFingerprint: "sha256:indicator",
+			InputSnapshotRefs: []string{}, QualityStatus: "valid", ResultStatus: "completed",
+			AuthorizationRef: "authorization-indicator", Payload: json.RawMessage(`{}`),
+		}
+		// 替换此前失败 Stage 留下的诊断记录，并把该 Stage 标记为成功，
+		// 让它进入正常 Envelope 校验，而不是被 Stage 过滤逻辑提前忽略。
+		for i := range results {
+			if results[i].ResultType == "indicator" {
+				results[i] = indicator
+			}
+		}
+		negativeDeps := deps
+		negativeDeps.QuantResults = &quantSourceStub{results: results}
+		negativeModel := &modelStub{response: model.response}
+		negativeDeps.Model = negativeModel
+		projector, err := NewProjector(negativeDeps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := projectionRequest()
+		request.StageOutcomes["quant.sma20"] = "succeeded"
+		if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
+			t.Fatalf("Indicator without input refs must not produce a report, got %v", err)
+		}
+		if negativeModel.calls != 0 {
+			t.Fatalf("invalid Indicator must be rejected before LLM, got %d calls", negativeModel.calls)
+		}
+	})
 }
 
 func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
