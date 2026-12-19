@@ -19,26 +19,26 @@ const factorResearchSeriesAlgorithmVersion = "factor-research-series.v1"
 
 var (
 	ErrInvalidCreateFactorResearchSeriesRequest = errors.New("invalid Quant FactorResearchSeries request")
-	ErrInvalidFactorResearchSeriesSnapshot = errors.New("invalid Quant FactorResearchSeries snapshot")
+	ErrInvalidFactorResearchSeriesSnapshot      = errors.New("invalid Quant FactorResearchSeries snapshot")
 )
 
 // CreateFactorResearchSeriesRequest 描述同一证券池、同一研究截止时间下的多个决策日研究。
 type CreateFactorResearchSeriesRequest struct {
-	FactorCode string
-	GroupCount int
+	FactorCode           string
+	GroupCount           int
 	SnapshotBatchRequest researchdata.ResearchDataSnapshotBatchRequest
 }
 
 // FactorResearchSeriesExecutionResult 是已持久化的多日期因子研究结果。
 type FactorResearchSeriesExecutionResult struct {
 	Manifest manifest.Manifest
-	Payload result.FactorResearchSeriesPayload
+	Payload  result.FactorResearchSeriesPayload
 }
 
 // CreateFactorResearchSeriesService 通过 Data 批量快照执行多日期因子研究，并复用现有结果仓储。
 type CreateFactorResearchSeriesService struct {
-	creator researchdata.ResearchDataSnapshotBatchCreator
-	reader researchdata.ResearchDataSnapshotBatchReader
+	creator   researchdata.ResearchDataSnapshotBatchCreator
+	reader    researchdata.ResearchDataSnapshotBatchReader
 	persister *resultPersister
 }
 
@@ -95,7 +95,7 @@ func (service *CreateFactorResearchSeriesService) Execute(
 	readRequest := researchdata.ResearchDataSnapshotBatchReadRequest{
 		BatchSnapshotRef: references.BatchSnapshotRef,
 		AuthorizationRef: references.AuthorizationRef,
-		PurposeCode: researchdata.ResearchDataPurposeCode,
+		PurposeCode:      researchdata.ResearchDataPurposeCode,
 	}
 	if err := readRequest.Validate(); err != nil {
 		return FactorResearchSeriesExecutionResult{}, fmt.Errorf("%w: invalid batch read request", ErrInvalidFactorResearchSeriesSnapshot)
@@ -173,18 +173,18 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		}
 	}
 	payload, err := result.NewFactorResearchSeriesPayload(result.FactorResearchSeriesPayload{
-		FactorCode: request.FactorCode,
-		BatchSnapshotRef: references.BatchSnapshotRef,
+		FactorCode:               request.FactorCode,
+		BatchSnapshotRef:         references.BatchSnapshotRef,
 		ForwardReturnTradingDays: request.SnapshotBatchRequest.Requests[0].ForwardReturnTradingDays,
-		ResearchSystemAsOf: batch.ResearchSystemAsOf,
-		GroupCount: request.GroupCount,
-		DecisionCount: len(decisions),
-		Decisions: decisions,
-		ICSeries: icSummary,
+		ResearchSystemAsOf:       batch.ResearchSystemAsOf,
+		GroupCount:               request.GroupCount,
+		DecisionCount:            len(decisions),
+		Decisions:                decisions,
+		ICSeries:                 icSummary,
 		GroupReturnSeries: result.FactorResearchSeriesGroupReturnSummary{
-			Groups: payloadGroups,
+			Groups:                       payloadGroups,
 			TopBottomSpreadDecisionCount: groupSummary.TopBottomSpreadDecisionCount,
-			MeanTopBottomSpread: groupSummary.MeanTopBottomSpread,
+			MeanTopBottomSpread:          groupSummary.MeanTopBottomSpread,
 		},
 	})
 	if err != nil {
@@ -200,17 +200,17 @@ func (service *CreateFactorResearchSeriesService) Execute(
 	}
 	firstRequest := request.SnapshotBatchRequest.Requests[0]
 	input := manifest.Input{
-		ResultType: "factor_research_series",
-		Scope: "market",
-		TradeDate: firstRequest.DecisionDate,
-		Period: fmt.Sprintf("%dd/%ddates", firstRequest.ForwardReturnTradingDays, len(decisions)),
-		QualityStatus: batch.QualityStatus,
-		ResultStatus: resultStatus,
-		SchemaVersion: result.EnvelopeSchemaVersion,
+		ResultType:           "factor_research_series",
+		Scope:                "market",
+		TradeDate:            firstRequest.DecisionDate,
+		Period:               fmt.Sprintf("%dd/%ddates", firstRequest.ForwardReturnTradingDays, len(decisions)),
+		QualityStatus:        batch.QualityStatus,
+		ResultStatus:         resultStatus,
+		SchemaVersion:        result.EnvelopeSchemaVersion,
 		PayloadSchemaVersion: "1.0.0",
-		AlgorithmVersion: factorResearchSeriesAlgorithmVersion,
+		AlgorithmVersion:     factorResearchSeriesAlgorithmVersion,
 		ParameterFingerprint: fingerprint,
-		SystemAsOf: firstRequest.ResearchSystemAsOf,
+		SystemAsOf:           firstRequest.ResearchSystemAsOf,
 		// Manifest 只绑定父级批次；子快照属于批次内部证据，不单独暴露为输入引用。
 		InputSnapshotRefs: []string{references.BatchSnapshotRef},
 	}
@@ -227,15 +227,15 @@ func buildFactorResearchSeriesDecision(
 ) (result.FactorResearchSeriesDecision, *researchfactor.ICObservation, researchfactor.DatedGroupReturnObservation, string, error) {
 	observations := built.Request.Observations
 	decision := result.FactorResearchSeriesDecision{
-		DecisionDate: built.Request.DecisionDate,
-		DecisionAsOf: built.Request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		DecisionDate:           built.Request.DecisionDate,
+		DecisionAsOf:           built.Request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ForwardReturnStartDate: built.Request.ForwardReturnStartDate,
-		ForwardReturnEndDate: built.Request.ForwardReturnEndDate,
-		SampleCount: len(observations),
-		RankICStatus: "insufficient_sample",
-		GroupReturnStatus: "insufficient_sample",
-		Groups: make([]result.FactorResearchGroupReturn, groupCount),
-		Exclusions: make([]result.FactorResearchExclusion, 0, len(built.Exclusions)),
+		ForwardReturnEndDate:   built.Request.ForwardReturnEndDate,
+		SampleCount:            len(observations),
+		RankICStatus:           "insufficient_sample",
+		GroupReturnStatus:      "insufficient_sample",
+		Groups:                 make([]result.FactorResearchGroupReturn, groupCount),
+		Exclusions:             make([]result.FactorResearchExclusion, 0, len(built.Exclusions)),
 	}
 	for index := range decision.Groups {
 		decision.Groups[index].Group = index + 1
@@ -254,7 +254,7 @@ func buildFactorResearchSeriesDecision(
 	}
 	groupObservation := researchfactor.DatedGroupReturnObservation{
 		DecisionDate: built.Request.DecisionDate,
-		Groups: make([]researchfactor.GroupReturn, groupCount),
+		Groups:       make([]researchfactor.GroupReturn, groupCount),
 	}
 	for index := range groupObservation.Groups {
 		groupObservation.Groups[index].Group = index + 1
@@ -304,16 +304,16 @@ func buildFactorResearchSeriesDecision(
 }
 
 type factorResearchSeriesParameterSet struct {
-	FactorCode string `json:"factor_code"`
-	GroupCount int `json:"group_count"`
+	FactorCode    string                                     `json:"factor_code"`
+	GroupCount    int                                        `json:"group_count"`
 	BatchRequests []researchdata.ResearchDataSnapshotRequest `json:"batch_requests"`
 }
 
 // 指纹覆盖有序决策日及所有影响 PIT 样本、收益窗口和计算口径的参数。
 func factorResearchSeriesParameterFingerprint(request CreateFactorResearchSeriesRequest) (string, error) {
 	parameters := factorResearchSeriesParameterSet{
-		FactorCode: request.FactorCode,
-		GroupCount: request.GroupCount,
+		FactorCode:    request.FactorCode,
+		GroupCount:    request.GroupCount,
 		BatchRequests: append([]researchdata.ResearchDataSnapshotRequest{}, request.SnapshotBatchRequest.Requests...),
 	}
 	raw, err := json.Marshal(parameters)
