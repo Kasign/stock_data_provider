@@ -202,7 +202,7 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		ResultType:           "factor_research_series",
 		Scope:                "market",
 		TradeDate:            firstRequest.DecisionDate,
-		Period:               fmt.Sprintf("%dd/%ddates", firstRequest.ForwardReturnTradingDays, len(decisions)),
+		Period:               fmt.Sprintf("%dd", firstRequest.ForwardReturnTradingDays),
 		QualityStatus:        batch.QualityStatus,
 		ResultStatus:         resultStatus,
 		SchemaVersion:        result.EnvelopeSchemaVersion,
