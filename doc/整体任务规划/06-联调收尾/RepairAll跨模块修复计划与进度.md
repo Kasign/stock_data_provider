@@ -243,3 +243,15 @@
 - **待确认的能力边界（未修改）**：Quant 当前只有在 Data 提供至少一个 DailyBars Provider 时才声明全部四个 Stage；SMA20/Factor/Trend 确实依赖 DailyBars，但 Risk 使用交易状态、盘口、涨跌停池事实，不直接消费 DailyBars。现有测试还明确要求无 DailyBars Provider 时 Quant 整体不声明能力。这会使“DailyBars 不可用但 Risk 三类事实可用”的场景下 Risk 也不可用。它是当前显式设计约束，不是本轮 Adapter 状态映射错误；建议后续单独决定是否让 Risk 能力独立于 DailyBars。若调整，需要同步能力声明、输出 Registry 和对应测试，不能只删掉 Risk 的 ResourcePolicy 引用。
 - **重复实现判断**：News 的错误/状态转换集中在 News Adapter；Quant 各 Stage 保留各自领域错误类型与输出状态映射。当前没有证据表明存在可安全合并且能减少复杂度的重复业务流程。
 - **验证状态**：本轮为源码与现有测试审查，并修正两处误导性中文注释；未运行 Go Test/Race/Vet/CI，未做 NAS 部署或真实 Run 验收。
+
+## 2026-12-19 Data → Quant 日线 Snapshot Adapter Review
+
+- **代码基线**：分支 `repair_all`，起始 HEAD `58fcdefc41cd88338b20d6af71e3e99e716a3b3b`。
+- **实际调用边界**：Quant 通过 Root Server 的 `quantDataSnapshotAdapter` 调用 Data Module；Adapter 只依赖 Data 创建/授权读取两个窄接口，不访问 Data Repository、Provider 或内部 Service。没有发现第二套 Data → Quant Snapshot 读取实现。
+- **创建链路**：Adapter 将 Quant 的 `SystemAsOf` 作为 PIT cutoff 传给 Data，固定使用未复权日线和 Quant 用途；Data Creator 从可信上下文取得调用身份，只读取一次 V2 日线快照，再由同次读取结果构建 Payload/Manifest、持久化并签发授权。创建接口只返回 SnapshotRef 与 AuthorizationRef。
+- **PIT 时间语义**：Data Close Series Builder 要求查询 cutoff 与 V2 Snapshot 回显 cutoff 一致；历史版本选择由 Data Reader 按来源业务可用时间完成。FetchedAt、NormalizedAt、RecordedAt、SystemObservedAt 只保留采集/处理/入库/观察审计信息，允许晚于 SystemAsOf，不作为历史业务数据的可用性门槛。
+- **读取链路**：Data Authorized Reader 在一致性读取中校验授权主体、资源、用途、到期时间和当前策略；Server Adapter 再验证 Snapshot 内容完整性以及请求 SnapshotRef/PurposeCode。两层职责不同，不是重复授权实现。
+- **DTO 映射**：Adapter 显式映射 Manifest 来源、精确 Close、质量状态、覆盖率和审计时间。Close 原始 Decimal Evidence、归一化版本、逐条质量原因及 Warning 不进入 Quant 计算 DTO；这些内容由 Data Builder/快照完整性校验负责，Quant 只消费算法所需字段。当前没有证据表明这些省略会导致 Quant 丢失计算必需事实，不扩展 DTO。
+- **快照复用**：Quant 的 Run-scoped Creator 只复用同一 Run 内请求完全相同的快照；证券、日期范围、Limit、SystemAsOf 或 Provider allowlist 不同均重新创建，避免宽窗口输入冒充窄窗口输入。
+- **Review 结论**：未发现 PIT 时间被采集时间替代、跨窗口错误复用、未授权读取或可合并的重复 Adapter。补充中文注释解释身份来源、同次读取、PIT cutoff 和审计时间边界；没有修改业务逻辑。
+- **验证状态**：本轮为源码与既有测试审查及注释补充；未运行 Go Test/Race/Vet/CI，未进行 NAS 部署或真实 Run 验收。

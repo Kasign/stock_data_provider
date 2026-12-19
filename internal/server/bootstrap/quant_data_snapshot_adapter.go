@@ -11,8 +11,11 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
-// quantDataSnapshotPort is the narrow Data-owned Snapshot boundary consumed by Quant.
-// The concrete Server dependency is marketdata/bootstrap.Module.
+// quantDataSnapshotPort 是 Quant 消费 Data 日线快照时使用的最窄接口。
+//
+// 这个接口只描述“创建快照”和“按授权读取快照”两件事，不暴露 Data 的 Repository、
+// Provider 或内部 Service。这样 Quant 只依赖 Data 已承诺的能力，不需要知道数据如何采集和存储。
+// 具体实现由 Server 组合根中的 marketdata/bootstrap.Module 提供。
 type quantDataSnapshotPort interface {
 	CreateDailyBarsCloseSeriesSnapshot(context.Context, marketdatacontract.DailyBarsQuery, string) (marketdatacontract.DailyBarsCloseSeriesSnapshotReferences, error)
 	ReadAuthorizedDailyBarsCloseSeriesSnapshot(context.Context, string, string, string) (marketdatacontract.DailyBarsCloseSeriesSnapshot, error)
@@ -29,13 +32,18 @@ func newQuantDataSnapshotAdapter(data quantDataSnapshotPort) (*quantDataSnapshot
 	return &quantDataSnapshotAdapter{data: data}, nil
 }
 
-func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
+// CreateDailyBarsCloseSeriesSnapshot 把 Quant 的请求翻译成 Data 的日线查询请求。
+//
+// request.SystemAsOf 是本次研究允许使用信息的业务截止时间，不是本机采集时间。
+// Data 的 DailyBarsQuery 为兼容既有命名仍使用 SystemObservedAtCutoff 字段，
+// 但这里传入的是 Run.SystemAsOf，Data 会据此执行历史 PIT 版本选择。func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 	ctx context.Context,
 	request quantcontract.SnapshotCreateRequest,
 ) (quantcontract.SnapshotReferences, error) {
 	if adapter == nil || adapter.data == nil || ctx == nil {
 		return quantcontract.SnapshotReferences{}, errors.New("Quant Data Snapshot creator is unavailable")
 	}
+	// 统一成 UTC 只改变时间的表示方式，不改变 SystemAsOf 对应的实际时刻。
 	cutoff := request.SystemAsOf.UTC()
 	refs, err := adapter.data.CreateDailyBarsCloseSeriesSnapshot(ctx, marketdatacontract.DailyBarsQuery{
 		Symbol: request.Symbol, StartDate: request.StartDate, EndDate: request.EndDate,
@@ -51,7 +59,10 @@ func (adapter *quantDataSnapshotAdapter) CreateDailyBarsCloseSeriesSnapshot(
 	}, nil
 }
 
-func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
+// ReadAuthorizedCloseSeriesSnapshot 通过 Data 的授权读口取回快照，再转换为 Quant DTO。
+//
+// Data 负责验证授权、撤销状态、当前访问策略和快照内容；这里再次验证快照自身的
+// 内容完整性及请求身份，防止错误引用或错误用途的快照进入 Quant 计算。func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	ctx context.Context,
 	snapshotRef, authorizationRef, purposeCode string,
 ) (quantcontract.CloseSeriesSnapshot, error) {
@@ -72,6 +83,7 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	if manifest.SnapshotRef != snapshotRef || manifest.PurposeCode != purposeCode {
 		return quantcontract.CloseSeriesSnapshot{}, errors.New("Data authorized Snapshot identity does not match the requested reference and purpose")
 	}
+	// Manifest 来源信息单独映射，避免 Quant 只看到收盘价却不知道数据来自哪里。
 	sources := make([]quantcontract.CloseSeriesSource, len(manifest.Sources))
 	for index, source := range manifest.Sources {
 		var sourceVersion *string
@@ -84,6 +96,9 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 			ProviderInterfaceVersion: source.ProviderInterfaceVersion,
 		}
 	}
+	// Quant 计算只需要交易日、精确 Close、质量状态和审计时间。
+	// Close 的原始 Decimal Evidence、归一化版本及质量原因已由 Data 的 Snapshot.Verify
+	// 和 Builder 校验；这里不重复实现 Data 的证据校验，也不把审计时间当成 PIT 门槛。
 	bars := make([]quantcontract.CloseSeriesBar, len(payload.Bars))
 	for index, bar := range payload.Bars {
 		bars[index] = quantcontract.CloseSeriesBar{

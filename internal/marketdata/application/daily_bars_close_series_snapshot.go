@@ -16,8 +16,10 @@ type DailyBarsCloseSeriesSnapshotReferences struct {
 	AuthorizationRef string
 }
 
-// DailyBarsCloseSeriesSnapshotCreator 是 Data 内部唯一的首批 SMA Snapshot 生产入口。
-// 它不返回 Payload；下游必须通过授权读取入口获取数据。
+// DailyBarsCloseSeriesSnapshotCreator 是 Data 内部唯一的首批 SMA Close Series Snapshot 生产入口。
+//
+// 它负责串起一次 PIT 日线读取、Payload/Manifest 构建、持久化和授权签发。
+// 创建接口只返回两个引用，不把行情内容直接交给 Quant；下游必须再通过授权读取入口取数。
 type DailyBarsCloseSeriesSnapshotCreator struct {
 	reader     app.DailyBarsV2Reader
 	repository snapshotport.DailyBarsCloseSeriesSnapshotRepository
@@ -45,10 +47,13 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	if c == nil || c.reader == nil || c.repository == nil || c.owner == nil || ctx == nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, ErrDailyBarsCloseSeriesSnapshotCreationUnavailable
 	}
+	// 从可信调用上下文取得真正的服务身份，不能相信请求参数里自报的 caller。
 	_, callerRef, _, err := trustedDataPrincipal(ctx)
 	if err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, err
 	}
+	// 只读取一次 V2 快照。交易日历、覆盖率和日线必须来自同一次评估，
+	// 不能读取完日线后再查一份新日历拼进旧结果。
 	read, err := c.reader.GetDailyBarsV2(ctx, query)
 	if err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf(
@@ -65,6 +70,8 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	if err := c.repository.SaveDailyBarsCloseSeriesSnapshot(ctx, snapshot); err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf("persist daily-bars close-series Snapshot: %w", err)
 	}
+	// 先持久化不可变快照，再签发绑定该快照和用途的授权引用。
+	// 如果签发失败，快照可能作为不可消费记录留在库里，但不会把引用返回给调用方。
 	authorizationRef, err := c.owner.Issue(ctx, snapshot.Manifest.SnapshotRef, purpose)
 	if err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf("Snapshot persisted but authorization was not issued: %w", err)
