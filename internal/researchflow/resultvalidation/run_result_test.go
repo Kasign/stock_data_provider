@@ -35,6 +35,26 @@ func assertRunResultRejected(t *testing.T, composed ComposedResearchResult, runR
 	}
 }
 
+// TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs 验证最终持久化复核保留明确拒绝 Risk 的窄范围例外。
+func TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	if len(composed.QuantResults) < 2 ||
+		composed.QuantResults[1].Result.ResultType != "risk" ||
+		composed.QuantResults[1].Result.ResultStatus != "rejected" {
+		t.Fatalf("测试前提不成立：期望第二个 Quant 结果是明确拒绝的 Risk，实际为 %+v", composed.QuantResults)
+	}
+
+	// Risk 已明确拒绝时，即使没有可引用的事实快照，也必须保留权威拒绝结论。
+	composed.QuantResults[1].Result.InputSnapshotRefs = []string{}
+	payload, err := RunResultFromComposed(composed, "run-1")
+	if err != nil {
+		t.Fatalf("明确拒绝的 Risk 不应在最终持久化复核时被再次拦截：%v", err)
+	}
+	if payload.RiskDecision == nil || payload.RiskDecision.Status != "reject" {
+		t.Fatalf("持久化结果必须保留 Quant 的 Risk reject：%+v", payload.RiskDecision)
+	}
+}
+
 func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	payload, err := RunResultFromComposed(composed, "run-1")
