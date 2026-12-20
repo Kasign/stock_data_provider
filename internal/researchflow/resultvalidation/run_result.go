@@ -160,14 +160,13 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	if err != nil {
 		return RunResultPayload{}, err
 	}
-	explanation, err := persistableExplanation(composed.Explanation, composed.ExplanationStatus)
-	if err != nil {
-		return RunResultPayload{}, err
+	explanationStatus := normalizedExplanationStatus(composed.ExplanationStatus)
+	explanation := persistableExplanation(composed.Explanation, explanationStatus)
+	if explanationStatus == "complete" && explanation == nil {
+		// 上游解释状态与实际正文不一致时，降级解释本身，不阻断已验证的研究报告。
+		explanationStatus = "failed"
 	}
-	explanationFailure, err := persistableExplanationFailure(composed.ExplanationFailure, composed.ExplanationStatus)
-	if err != nil {
-		return RunResultPayload{}, err
-	}
+	explanationFailure := persistableExplanationFailure(composed.ExplanationFailure, explanationStatus)
 	conclusion, err := persistableConclusion(composed.Conclusion)
 	if err != nil {
 		return RunResultPayload{}, err
@@ -263,7 +262,7 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 		},
 		Conclusion:         conclusion,
 		Explanation:        explanation,
-		ExplanationStatus:  composed.ExplanationStatus,
+		ExplanationStatus:  explanationStatus,
 		ExplanationFailure: explanationFailure,
 		RiskDecision:       &riskDecision,
 		NewsItems:          []PersistedNewsItem{},
@@ -387,70 +386,71 @@ func persistableConclusion(value ReportConclusion) (PersistedConclusion, error) 
 	}, nil
 }
 
-func persistableExplanationFailure(value *PersistedLLMFailure, status string) (*PersistedLLMFailure, error) {
-	if status != "failed" {
-		if value != nil {
-			return nil, fmt.Errorf("%w: explanation failure details require explanation_status=failed", ErrRunResultNotPersistable)
-		}
-		return nil, nil
+// normalizedExplanationStatus 将未知的模型解释状态归为 failed，避免非权威状态字段阻断报告。
+func normalizedExplanationStatus(status string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "complete", "failed", "absent", "unconfigured":
+		return strings.ToLower(strings.TrimSpace(status))
+	default:
+		return "failed"
 	}
-	if value == nil {
-		value = &PersistedLLMFailure{ReasonCode: "explanation_failed", SafeMessage: "模型解释生成失败；可结合请求标识查看服务端日志"}
-	}
-	if strings.TrimSpace(value.ReasonCode) == "" || strings.TrimSpace(value.SafeMessage) == "" || value.DurationMS < 0 || value.TimeoutBudgetMS < 0 {
-		return nil, fmt.Errorf("%w: explanation failure diagnostics are invalid", ErrRunResultNotPersistable)
-	}
-	if value.HTTPStatus != nil && (*value.HTTPStatus < 100 || *value.HTTPStatus > 599) {
-		return nil, fmt.Errorf("%w: explanation failure HTTP status is invalid", ErrRunResultNotPersistable)
-	}
-	if value.RetryAfterSeconds != nil && *value.RetryAfterSeconds < 0 {
-		return nil, fmt.Errorf("%w: explanation failure retry-after is invalid", ErrRunResultNotPersistable)
-	}
-	copy := *value
-	if value.HTTPStatus != nil {
-		status := *value.HTTPStatus
-		copy.HTTPStatus = &status
-	}
-	if value.Retryable != nil {
-		retryable := *value.Retryable
-		copy.Retryable = &retryable
-	}
-	if value.RetryAfterSeconds != nil {
-		seconds := *value.RetryAfterSeconds
-		copy.RetryAfterSeconds = &seconds
-	}
-	return &copy, nil
 }
 
-func persistableExplanation(value *LLMExplanation, status string) (*PersistedLLMExplanation, error) {
+// persistableExplanationFailure 只保留安全、可序列化的失败诊断；遥测异常时使用默认值或丢弃字段。
+func persistableExplanationFailure(value *PersistedLLMFailure, status string) *PersistedLLMFailure {
+	if status != "failed" {
+		return nil
+	}
 	if value == nil {
-		if status == "complete" {
-			return nil, fmt.Errorf("%w: explanation_status=complete requires an explanation", ErrRunResultNotPersistable)
+		value = &PersistedLLMFailure{}
+	}
+	copy := *value
+	if strings.TrimSpace(copy.ReasonCode) == "" {
+		copy.ReasonCode = "explanation_failed"
+	}
+	if strings.TrimSpace(copy.SafeMessage) == "" {
+		copy.SafeMessage = "模型解释生成失败；完整研究报告仍可使用确定性结论和风险信息。"
+	}
+	if copy.DurationMS < 0 {
+		copy.DurationMS = 0
+	}
+	if copy.TimeoutBudgetMS < 0 {
+		copy.TimeoutBudgetMS = 0
+	}
+	if copy.HTTPStatus != nil {
+		if *copy.HTTPStatus < 100 || *copy.HTTPStatus > 599 {
+			copy.HTTPStatus = nil
+		} else {
+			httpStatus := *copy.HTTPStatus
+			copy.HTTPStatus = &httpStatus
 		}
-		switch status {
-		case "absent", "failed", "unconfigured":
-			return nil, nil
-		default:
-			return nil, fmt.Errorf("%w: explanation_status is invalid", ErrRunResultNotPersistable)
+	}
+	if copy.Retryable != nil {
+		retryable := *copy.Retryable
+		copy.Retryable = &retryable
+	}
+	if copy.RetryAfterSeconds != nil {
+		if *copy.RetryAfterSeconds < 0 {
+			copy.RetryAfterSeconds = nil
+		} else {
+			seconds := *copy.RetryAfterSeconds
+			copy.RetryAfterSeconds = &seconds
 		}
 	}
-	if status != "complete" {
-		return nil, fmt.Errorf("%w: an explanation requires explanation_status=complete", ErrRunResultNotPersistable)
+	return &copy
+}
+
+// persistableExplanation 只保存有效的非权威解释正文；模型身份元数据始终是可选字段。
+func persistableExplanation(value *LLMExplanation, status string) *PersistedLLMExplanation {
+	if status != "complete" || value == nil ||
+		strings.TrimSpace(value.Text) == "" || value.Authority != LLMExplanationAuthority {
+		return nil
 	}
-	if strings.TrimSpace(value.Text) == "" ||
-		value.Authority != LLMExplanationAuthority {
-		return nil, fmt.Errorf("%w: non-authoritative explanation is invalid", ErrRunResultNotPersistable)
-	}
-	// 模型身份字段仅用于诊断，网关可能不提供或无法确认，不能作为报告可持久化条件。
 	return &PersistedLLMExplanation{
-		Text:           value.Text,
-		ProviderID:     value.ProviderID,
-		ModelRequested: value.ModelRequested,
-		ModelActual:    value.ModelActual,
-		ModelVersion:   value.ModelVersion,
-		ResponseID:     value.ResponseID,
-		Authority:      value.Authority,
-	}, nil
+		Text: value.Text, ProviderID: value.ProviderID, ModelRequested: value.ModelRequested,
+		ModelActual: value.ModelActual, ModelVersion: value.ModelVersion,
+		ResponseID: value.ResponseID, Authority: value.Authority,
+	}
 }
 
 func validateRunResultRef(value string) error {

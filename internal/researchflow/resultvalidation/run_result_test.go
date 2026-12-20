@@ -159,7 +159,7 @@ func TestRunResultFromComposedRejectsRunRefMismatchAndClockMismatch(t *testing.T
 	assertRunResultRejected(t, clockMismatch, "run-1")
 }
 
-func TestRunResultFromComposedAcceptsMissingExplanation(t *testing.T) {
+func TestRunResultFromComposedNormalizesOptionalExplanationState(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	composed.Explanation = nil
 	composed.ExplanationStatus = "absent"
@@ -171,13 +171,29 @@ func TestRunResultFromComposedAcceptsMissingExplanation(t *testing.T) {
 		t.Fatalf("missing explanation must stay absent: %+v status=%s", payload.Explanation, payload.ExplanationStatus)
 	}
 
-	badStatus := composed
-	badStatus.ExplanationStatus = "complete"
-	assertRunResultRejected(t, badStatus, "run-1")
+	// 上游误报 complete 但没有正文时，只将解释标为 failed。
+	badStatus := validPersistableComposedResult(t)
+	badStatus.Explanation = nil
+	payload, err = RunResultFromComposed(badStatus, "run-1")
+	if err != nil || payload.ExplanationStatus != "failed" || payload.ExplanationFailure == nil {
+		t.Fatalf("missing LLM body must not block the report: payload=%+v err=%v", payload, err)
+	}
 
+	// failed 状态下意外附带的解释正文不可信，丢弃正文但保留研究报告。
 	unexpectedExplanation := validPersistableComposedResult(t)
 	unexpectedExplanation.ExplanationStatus = "failed"
-	assertRunResultRejected(t, unexpectedExplanation, "run-1")
+	payload, err = RunResultFromComposed(unexpectedExplanation, "run-1")
+	if err != nil || payload.Explanation != nil || payload.ExplanationStatus != "failed" {
+		t.Fatalf("unexpected explanation must be discarded without blocking report: payload=%+v err=%v", payload, err)
+	}
+
+	// 未知状态也只降级解释。
+	unknownStatus := validPersistableComposedResult(t)
+	unknownStatus.ExplanationStatus = "gateway_unknown"
+	payload, err = RunResultFromComposed(unknownStatus, "run-1")
+	if err != nil || payload.ExplanationStatus != "failed" {
+		t.Fatalf("unknown LLM explanation status must degrade only the explanation: payload=%+v err=%v", payload, err)
+	}
 }
 
 func TestRunResultFromComposedRequiresConclusion(t *testing.T) {
@@ -194,7 +210,7 @@ func TestRunResultFromComposedRequiresConclusion(t *testing.T) {
 	assertRunResultRejected(t, composed, "run-1")
 }
 
-func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
+func TestRunResultFromComposedDropsInvalidNonAuthoritativeExplanation(t *testing.T) {
 	for name, mutate := range map[string]func(*LLMExplanation){
 		"empty text":      func(value *LLMExplanation) { value.Text = "  " },
 		"wrong authority": func(value *LLMExplanation) { value.Authority = "authoritative" },
@@ -204,7 +220,10 @@ func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 			explanation := *composed.Explanation
 			mutate(&explanation)
 			composed.Explanation = &explanation
-			assertRunResultRejected(t, composed, "run-1")
+			payload, err := RunResultFromComposed(composed, "run-1")
+			if err != nil || payload.Explanation != nil || payload.ExplanationStatus != "failed" || payload.ExplanationFailure == nil {
+				t.Fatalf("invalid optional LLM explanation must be dropped, not block the report: payload=%+v err=%v", payload, err)
+			}
 		})
 	}
 }
@@ -397,6 +416,36 @@ func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
 	composed = validPersistableComposedResult(t)
 	composed.QuantResults = composed.QuantResults[:1]
 	assertRunResultRejected(t, composed, "run-1")
+}
+
+
+func TestRunResultFromComposedNormalizesInvalidLLMFailureTelemetry(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	composed.Explanation = nil
+	composed.ExplanationStatus = "failed"
+	invalidHTTP := 999
+	negativeRetryAfter := int64(-1)
+	composed.ExplanationFailure = &PersistedLLMFailure{
+		ReasonCode: " ", SafeMessage: " ", HTTPStatus: &invalidHTTP,
+		RetryAfterSeconds: &negativeRetryAfter, DurationMS: -5, TimeoutBudgetMS: -10,
+	}
+	payload, err := RunResultFromComposed(composed, "run-1")
+	if err != nil {
+		t.Fatalf("invalid optional LLM telemetry must not block the report: %v", err)
+	}
+	if payload.ExplanationFailure == nil || payload.ExplanationFailure.ReasonCode == "" ||
+		payload.ExplanationFailure.SafeMessage == "" || payload.ExplanationFailure.DurationMS != 0 ||
+		payload.ExplanationFailure.TimeoutBudgetMS != 0 || payload.ExplanationFailure.HTTPStatus != nil ||
+		payload.ExplanationFailure.RetryAfterSeconds != nil {
+		t.Fatalf("LLM failure telemetry was not safely normalized: %+v", payload.ExplanationFailure)
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
+		t.Fatalf("normalized LLM failure diagnostics violate schema: %v; json=%s", err, encoded)
+	}
 }
 
 func TestRunResultProjectionPersistsLLMFailureDiagnostics(t *testing.T) {

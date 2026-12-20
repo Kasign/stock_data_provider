@@ -168,7 +168,8 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	}
 	if explanationStatus != "complete" && explanationStatus != "absent" &&
 		explanationStatus != "failed" && explanationStatus != "unconfigured" {
-		return ComposedResearchResult{}, fmt.Errorf("%w: explanation_status is invalid", ErrInvalidResultComposition)
+		explanationStatus = "failed"
+		explanation = nil
 	}
 
 	// RiskDecision 只能从已验证的 Quant risk Envelope 计算出来。
