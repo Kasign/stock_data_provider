@@ -11,7 +11,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
-// ErrRunResultNotFound means the authorized Run has no persisted report reference.
+// ErrRunResultNotFound means the authorized Run has not reached terminal finalization yet.
 var ErrRunResultNotFound = errors.New("Researchflow RunResult not found")
 
 // RunResultReadRecord is the Storage-neutral persisted complete or diagnostic report.
@@ -28,7 +28,7 @@ type RunResultReader interface {
 }
 
 // GetRunResultService exposes an authorized Application query without leaking
-// persistence models or turning a domain result reference into a full report.
+// persistence models; it returns the persisted complete or diagnostic RunResult.
 type GetRunResultService struct {
 	identity   RequestIdentity
 	authorizer RunAccessAuthorizer

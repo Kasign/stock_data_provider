@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:server:srv-ctr-001:run-report-response:1.0.0",
   "title": "SRV-CTR-001 Run Result Report Response 1.0.0",
-  "description": "Authorized read of a persisted Researchflow RunResult. The report payload may be a complete research report or an execution diagnostic report. The report body is stored verbatim and its schema is owned by Researchflow. A Run that has not reached terminal finalization or has no persisted result reference returns 404.",
+  "description": "Authorized read of a persisted Researchflow RunResult. The report payload may be a complete research report or an execution diagnostic report. The report body is stored verbatim and its schema is owned by Researchflow. A non-terminal Run returns 404. A terminal Run missing its mandatory result_ref is an internal invariant violation and returns an error, not a normal not-found response.",
   "type": "object",
   "additionalProperties": false,
   "required": [
