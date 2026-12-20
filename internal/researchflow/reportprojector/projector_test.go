@@ -701,7 +701,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	complete.ModelID = "model-1"
 	complete.MaxOutputTokens = 256
 	projector, _ = NewProjector(complete)
-	response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{})
+	response, status = projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{})
 	if status != ExplanationStatusComplete || response == nil {
 		t.Fatalf("complete model must produce an explanation, got %v/%s", response, status)
 	}
