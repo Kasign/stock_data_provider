@@ -49,8 +49,8 @@ func validRunResultReadRecord() RunResultReadRecord {
 	return RunResultReadRecord{
 		ResultRef:     "result-1",
 		RunRef:        "run-1",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-1"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-1"}`),
 	}
 }
 
@@ -117,6 +117,22 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 			service := newGetRunResultServiceForTest(t, runs, results)
 			if _, err := service.GetRunResult(context.Background(), "run-1"); err == nil {
 				t.Fatalf("mismatched RunResult identity %q was accepted", name)
+			}
+		})
+	}
+}
+
+func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
+	for _, status := range []domain.RunStatus{domain.RunCancelled, domain.RunFailed, domain.RunPartial} {
+		t.Run(string(status), func(t *testing.T) {
+			run := terminalRunWithResultRef()
+			run.Run.Status = status
+			run.Run.TerminationReason = "user_cancelled"
+			runs := &runResultRunReaderStub{result: run}
+			results := &runResultReaderStub{result: validRunResultReadRecord()}
+			service := newGetRunResultServiceForTest(t, runs, results)
+			if _, err := service.GetRunResult(context.Background(), "run-1"); err != nil {
+				t.Fatalf("terminal Run %s with result_ref must be readable: %v", status, err)
 			}
 		})
 	}

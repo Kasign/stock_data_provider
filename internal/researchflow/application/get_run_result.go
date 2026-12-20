@@ -11,8 +11,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
-// ErrRunResultNotFound means the authorized Run has no persistable complete
-// report reference. It must not be replaced by an empty-shell report.
+// ErrRunResultNotFound means the authorized Run has no persisted report reference.
 var ErrRunResultNotFound = errors.New("Researchflow RunResult not found")
 
 // RunResultReadRecord is the Storage-neutral persisted complete report.
@@ -65,7 +64,7 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 	if err != nil {
 		return RunResultReadRecord{}, fmt.Errorf("read Researchflow Run %q for RunResult: %w", runRef, err)
 	}
-	if run.Run.Ref != runRef || !reportBearingTerminal(run.Run.Status, run.Run.TerminationReason) ||
+	if run.Run.Ref != runRef || !run.Run.Status.Terminal() ||
 		run.Run.ResultRef == nil || strings.TrimSpace(*run.Run.ResultRef) == "" {
 		return RunResultReadRecord{}, ErrRunResultNotFound
 	}

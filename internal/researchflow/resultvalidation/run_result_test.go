@@ -198,9 +198,6 @@ func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 	for name, mutate := range map[string]func(*LLMExplanation){
 		"empty text":        func(value *LLMExplanation) { value.Text = "  " },
 		"wrong authority":   func(value *LLMExplanation) { value.Authority = "authoritative" },
-		"missing provider":  func(value *LLMExplanation) { value.ProviderID = "" },
-		"missing model":     func(value *LLMExplanation) { value.ModelRequested = "" },
-		"missing response":  func(value *LLMExplanation) { value.ResponseID = "" },
 		"untrimmed version": func(value *LLMExplanation) { value.ModelVersion = " v1 " },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -210,6 +207,24 @@ func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 			composed.Explanation = &explanation
 			assertRunResultRejected(t, composed, "run-1")
 		})
+	}
+}
+
+func TestRunResultFromComposedAllowsMissingModelMetadata(t *testing.T) {
+	composed := validPersistableComposedResult(t)
+	explanation := *composed.Explanation
+	explanation.ProviderID = ""
+	explanation.ModelRequested = ""
+	explanation.ModelActual = ""
+	explanation.ModelVersion = ""
+	explanation.ResponseID = ""
+	composed.Explanation = &explanation
+	payload, err := RunResultFromComposed(composed, "run-1")
+	if err != nil {
+		t.Fatalf("missing optional model metadata must not block the report: %v", err)
+	}
+	if payload.Explanation == nil || payload.Explanation.Text != explanation.Text {
+		t.Fatalf("valid explanation text was dropped: %+v", payload.Explanation)
 	}
 }
 
@@ -249,7 +264,7 @@ func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
 
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.4.0.schema.json"))
+	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.5.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
