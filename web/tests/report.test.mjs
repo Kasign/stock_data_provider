@@ -227,7 +227,7 @@ test("exports Researchflow diagnostic RunResult without invented conclusion or R
   });
   assert.match(markdown, /A 股研究执行诊断报告/);
   assert.match(markdown, /Run 状态：cancelled/);
-  assert.match(markdown, /run\_cancelled/);
+  assert.match(markdown, /run\\_cancelled/);
   assert.match(markdown, /quant\.risk/);
   assert.match(markdown, /RiskDecision 不代表通过/);
   assert.doesNotMatch(markdown, /核心结论/);
