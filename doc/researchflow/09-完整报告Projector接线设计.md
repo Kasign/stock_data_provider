@@ -20,6 +20,17 @@
 - 代码基线：`82c8148aa33204f392cec6aec9a4004e57d1872b`（含 v1 Projector 骨架，尚未装配）。
 - 约束：不新增占位 Stage、不伪造 Evidence/Claim/时间、不放宽授权、LLM 不得参与结论。
 
+## 现行终态报告规则（2026-12-20，覆盖本文早期 summary-only / 无报告 404 设计）
+
+- 每个已经成功完成 Finalization 的终态 Run 都必须有 `result_ref` 和持久化 RunResult；ResultSummary 不能替代 RunResult。
+- RunResult 2.5.0 分为 `report_status=complete` 与 `report_status=diagnostic`。完整报告继续执行本文的 PIT、授权、Quant Envelope、规则结论和 RiskDecision 门槛；诊断报告只记录真实 Run 状态、终止原因、报告生成失败原因和 ResultSummary，不包含虚构的研究结论或 Risk 通过结果。
+- `summary-only` 模板不生成完整研究报告，但终态必须生成诊断 RunResult；不能再以“summary-only”为由省略 `result_ref`。
+- complete-report 模板的 Projector 缺失、投影失败、完整报告数据不足、LLM 解释无效等情况，不能让 Finalizer 只保存 ResultSummary；在 Run 摘要可信且 Storage 可用时，应生成诊断报告并保持真实的 succeeded/partial/failed 状态。生产 Runtime 对 complete-report 模板仍执行 Projector 装配检查。
+- Deadline 与用户取消 Finalizer 必须生成对应 failed/partial/cancelled 诊断报告。Storage 在同一事务内写入 ResultSummary、RunResult、Run 终态和 Outbox，并校验报告 RunRef、SchemaVersion、终态状态及摘要一致性。
+- `GET /runs/{ref}/result` 对任何已终结且有 `result_ref` 的 Run 提供读取；仅未终结或尚未完成持久化时返回 404。读取仍必须通过 Run 资源授权与报告身份校验。
+- LLM 的 ProviderID、ModelRequested、ModelActual、ModelVersion、ResponseID 等响应追踪字段均为可选诊断信息；缺失不阻断完整报告。解释正文仍须有效且明确标记为 non-authoritative，不能参与结论或 RiskDecision。
+- 本节为现行规则；下文 P1 历史进度和旧设计表中“summary-only 不产 result_ref”“无报告 404”等内容仅保留为历史记录，不再作为当前契约。
+
 ## 1. 取证结论（2026-12-05 复核）
 
 1. `internal/researchflow/bootstrap/runtime.go:155-161` 构造 `RunFinalizer` 时传入 `nil` Projector；`RunFinalizer.Finalize` 仅在 Projector 非 nil 且终态可出报告时投影 RunResult。
@@ -65,7 +76,7 @@
 
 ## 3. 数据流（终态）
 
-1. Run 进入终态，Finalizer 读取模板 `output_kind`；`summary-only` 直接跳过，`complete-report` 必须已装配 Projector。
+1. Run 进入终态，Finalizer 读取模板 `output_kind`；`summary-only` 跳过完整报告 Projector、生成诊断 RunResult；`complete-report` 调用已装配 Projector，失败时回退诊断 RunResult。
 2. Projector 读取本 Run 关联的 Quant 结果、风险结论、已授权证据（含时间缺失标记）。
 3. 对每条证据调用 Research `BuildNewsConclusion`，生成并落库新闻结论，返回 Claim 引用。
 4. 汇总新闻结论、Quant 摘要、风险结论、降级原因，调用 Research `BuildReportConclusion` 得到报告结论文本与可执行性。
@@ -73,12 +84,12 @@
 6. `ComposeResult` 组装事实、证据、结论、可选解释、风险与 Limitations。
 7. `RunResultFromComposed` 校验：conclusion 非空且为规则产物、引用闭合、风险结论存在、`system_as_of` 与 Run 一致。
 8. Finalizer 生成 `run_result` ref，原子写入 RunResult + `Run.result_ref` + Outbox，Run Version CAS 收尾。
-9. `GetRunResultService` 先做 Run 资源级授权，再按 `result_ref` 读取完整报告。
+9. `GetRunResultService` 先做 Run 资源级授权，再按 `result_ref` 读取完整或诊断 RunResult。
 10. 前端读取报告；`/results` 领域结果读取保留为降级视图。
 
 ## 4. Fail-closed 条件
 
-- 无任何 Quant 结果或无有效 RiskDecision → 不出完整报告（Run 仍按 ResultSummary 终结）；News 缺失不阻断有 Quant+Risk 的报告。
+- 无任何 Quant 结果或无有效 RiskDecision → 不出完整研究报告；Run 仍必须按 ResultSummary 终结并持久化诊断 RunResult。News 缺失不阻断有 Quant+Risk 的完整报告。
 - 结论引用了不存在、跨 Run、时点不一致的证据 → 拒绝。
 - 结论文本或风险字段被 LLM 输出污染 → 拒绝。
 - `conclusion` 为空、非规则产物、或 `system_as_of` 与 Run 不一致 → 拒绝。
@@ -94,9 +105,9 @@
 | P1-03 | 关联改造：Composer 改为结论→证据单向校验；`Evidence.ClaimRef` 可选；删除"每条证据必须 claim_ref"；同步变异测试 | P1-01 | 断链/跨 Run/时点漂移必须失败 |
 | P1-04 | Projector 改造：Model 可空、无 LLM 跳过解释、调用 Research 两个接口、降级标注；**补成功路径测试** | P1-02,P1-03 | 有 LLM / 无 LLM / 降级三条路径通过；LLM 污染被拒 |
 | P1-05 | 报告型模板：News Feed + 4 Quant 同 Run、无依赖并行；新闻 Stage 超时放宽 | P1-04 | 模板发布成功；模板形状测试 |
-| P1-06 | 模板 `output_kind` 门禁：complete-report 必须绑定 Projector，summary-only 不得产 `result_ref`；门禁落在**创建 Run 准入**而非启动期（启动期会让无法产出报告的部署整体不可启动） | P1-05 | 准入拒绝测试 + Finalizer 语义测试 |
+| P1-06 | 模板 `output_kind` 门禁：complete-report 必须绑定 Projector，summary-only 不产完整研究报告，但必须产诊断 `result_ref`；门禁落在**创建 Run 准入**而非启动期（启动期会让无法产出报告的部署整体不可启动） | P1-05 | 准入拒绝测试 + Finalizer 语义测试 |
 | P1-07 | Server 装配：注入 Research Service、构造 Projector、Run→Evidence 幂等物化；**并行度配置拆分独立跟进** | P1-06 | 组合根装配测试；物化幂等与矛盾拒绝测试 |
-| P1-08 | HTTP：Run DTO 暴露 `result_ref`（仅有报告时以 1.1.0 投影）；`GET /runs/{ref}/result` 走 `GetRunResultService`；无报告 404、授权拒绝 403 | P1-07 | 契约测试 + 路由测试 + 未授权拒绝 |
+| P1-08 | HTTP：Run DTO 暴露 `result_ref`（仅有报告时以 1.1.0 投影）；`GET /runs/{ref}/result` 走 `GetRunResultService`；仅未终结/未完成持久化时 404、授权拒绝 403 | P1-07 | 契约测试 + 路由测试 + 未授权拒绝 |
 | P1-09 | WebUI：完整报告视图（结论/证据/量化/风险/降级原因）；`/results` 保留 fallback | P1-08 | 前端测试 + 手工路径 |
 | P1-10 | 文档同步：本文件、主控 P1、Researchflow/Research 卡点与状态、SRV-CTR-001 版本记录 | 与 P1-01 并行 | 无冲突口径 |
 | P1-11 | 三档验收：①L3 真库跑通并读回 ②真实新闻源抓到真新闻 ③真实 LLM 调一次（同时验证无 LLM 路径） | P1-09 | 每档独立证据；缺档写 `NOT_RUN` |
@@ -127,8 +138,8 @@
 
 ## 7. 已定口径（2026-12-05 落定，见 DEC-PLAT-002-080）
 
-1. **LLM 失败不阻断报告**：未配置记 `explanation_status=unconfigured`，调用失败记 `failed`，正常记 `complete`；报告照常生成，不伪造 provider/model/response 身份。
-2. **无风险结论不出报告**：`risk_decision` 保持必填；缺少风险结论时按 fail-closed 处理，Run 仍按 ResultSummary 正常终结。
+1. **LLM 失败不阻断完整研究报告**：未配置记 `explanation_status=unconfigured`，调用失败记 `failed`，正常记 `complete`；报告照常生成，不伪造 provider/model/response 身份。
+2. **无风险结论不出完整研究报告**：`risk_decision` 保持必填；缺少风险结论时按 fail-closed 处理，Run 仍必须生成诊断 RunResult 并按真实状态终结。
 3. 其余降级（`available_at` 缺失、部分 Quant 降级、新闻条数少）允许出报告，但 `data_status=degraded` 且 `actionability=research_only`。
 
 
