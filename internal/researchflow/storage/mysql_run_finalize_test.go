@@ -677,9 +677,9 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 	input.ResultSchemaVersion = "2.5.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-		"run_status": "succeeded",
+		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary": input.Summary,
+		"result_summary":    input.Summary,
 	})
 	if updated, err := repository.FinalizeRun(ctx, input); err == nil || updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v, want failed transaction", updated, err)
