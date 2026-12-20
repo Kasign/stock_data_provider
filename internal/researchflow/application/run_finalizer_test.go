@@ -275,7 +275,7 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	}
 }
 
-func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
+func TestRunFinalizerFallsBackWhenRunResultProjectionIsUnbound(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
@@ -296,7 +296,7 @@ func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
 	}
 }
 
-func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
+func TestRunFinalizerFallsBackWhenRunResultProjectionHasDifferentSystemAsOf(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
@@ -314,7 +314,7 @@ func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
 	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
-func TestRunFinalizerRejectsMissingConfiguredRunResultProjection(t *testing.T) {
+func TestRunFinalizerPersistsDiagnosticWhenConfiguredProjectorReturnsNil(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: nil}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
@@ -337,7 +337,7 @@ func (f *runFinalizerOutputKindSpy) OutputKind(_ context.Context, _, _ string) (
 	return f.kind, f.err
 }
 
-func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
+func TestRunFinalizerSummaryOnlyTemplatePersistsDiagnosticWithoutProjecting(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
@@ -362,7 +362,7 @@ func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
 	}
 }
 
-func TestRunFinalizerCompleteReportTemplateRequiresProjector(t *testing.T) {
+func TestRunFinalizerCompleteReportTemplateFallsBackWhenProjectorMissing(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		nil, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
@@ -376,7 +376,7 @@ func TestRunFinalizerCompleteReportTemplateRequiresProjector(t *testing.T) {
 	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
-func TestRunFinalizerRejectsUnknownOrUnreadableOutputKind(t *testing.T) {
+func TestRunFinalizerPersistsDiagnosticForUnknownOrUnreadableOutputKind(t *testing.T) {
 	tests := []struct {
 		name string
 		kind string

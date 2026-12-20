@@ -1,4 +1,4 @@
-// 完整报告 DOM 渲染器：只消费已校验的视图模型，不负责 API 和数据契约解析。
+// RunResult DOM 渲染器：只消费已校验的完整/诊断视图模型，不负责 API 和数据契约解析。
 import { ACTIONABILITY, DATA_STATUS, RISK_STATUS, EXPLANATION_STATUS, projectReportView } from "./report-view-model.js";
 export { projectReportView };
 

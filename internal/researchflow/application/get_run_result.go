@@ -14,7 +14,7 @@ import (
 // ErrRunResultNotFound means the authorized Run has no persisted report reference.
 var ErrRunResultNotFound = errors.New("Researchflow RunResult not found")
 
-// RunResultReadRecord is the Storage-neutral persisted complete report.
+// RunResultReadRecord is the Storage-neutral persisted complete or diagnostic report.
 type RunResultReadRecord struct {
 	ResultRef     string
 	RunRef        string
