@@ -111,7 +111,6 @@ func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord,
 	}
 }
 
-
 func TestRunFinalizerPersistsDiagnosticWhenRunAggregationFailed(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
 	snapshot.Stages[0].Status = domain.StageFailed

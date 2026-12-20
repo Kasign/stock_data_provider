@@ -434,9 +434,9 @@ func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFi
 	}
 	payload := map[string]string{
 		"schema_version": input.ResultSchemaVersion,
-		"run_ref":       input.RunRef,
-		"report_status": "complete",
-		"system_as_of":  "2026-11-09T10:00:00Z",
+		"run_ref":        input.RunRef,
+		"report_status":  "complete",
+		"system_as_of":   "2026-11-09T10:00:00Z",
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

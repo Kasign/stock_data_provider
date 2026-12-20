@@ -115,7 +115,7 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
 		"run_status": string(domain.RunFailed), "termination_reason": "deadline_exceeded",
 		"report_diagnostic": map[string]string{"reason_code": "deadline_exceeded", "message": "Run Deadline 已结束。"},
-		"result_summary": summary,
+		"result_summary":    summary,
 	})
 	if err != nil {
 		t.Fatal(err)
