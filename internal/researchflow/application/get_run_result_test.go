@@ -122,6 +122,23 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 	}
 }
 
+
+func diagnosticRunResultReadRecord(status domain.RunStatus, reason string) RunResultReadRecord {
+	payload := json.RawMessage(`{
+		"schema_version":"2.5.0","run_ref":"run-1","report_status":"diagnostic",
+		"run_status":"` + string(status) + `","termination_reason":"` + reason + `",
+		"report_diagnostic":{"reason_code":"terminal_diagnostic","message":"Run 执行诊断"},
+		"result_summary":{
+			"stage_outcomes":{"context":"cancelled"},"excluded_stages":[],
+			"missing_stage_codes":["context"],"degraded_stage_codes":[],
+			"blocked_stage_codes":[],"reason_codes":["terminal_diagnostic"],
+			"coverage":0,"quality_status":"degraded","risk_gate_decisions":{},
+			"actionability_status":"blocked"
+		}
+	}`)
+	return RunResultReadRecord{ResultRef:"result-1", RunRef:"run-1", SchemaVersion:"2.5.0", Payload:payload}
+}
+
 func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
 	for _, item := range []struct {
 		status domain.RunStatus
@@ -134,7 +151,7 @@ func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
 			run.Run.Status = item.status
 			run.Run.TerminationReason = item.reason
 			runs := &runResultRunReaderStub{result: run}
-			results := &runResultReaderStub{result: validRunResultReadRecord()}
+			results := &runResultReaderStub{result: diagnosticRunResultReadRecord(item.status, item.reason)}
 			service := newGetRunResultServiceForTest(t, runs, results)
 			if _, err := service.GetRunResult(context.Background(), "run-1"); err != nil {
 				t.Fatalf("terminal Run %s with result_ref must be readable: %v", item.status, err)

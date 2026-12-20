@@ -85,6 +85,9 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	}
 	switch identity.ReportStatus {
 	case "complete":
+		if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
+			return false, errors.New("failed or cancelled Researchflow Run cannot carry a complete report")
+		}
 		if strings.TrimSpace(identity.SystemAsOf) == "" {
 			return false, errors.New("complete Researchflow RunResult requires system_as_of")
 		}

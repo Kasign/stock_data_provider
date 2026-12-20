@@ -64,9 +64,14 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 	if err != nil {
 		return RunResultReadRecord{}, fmt.Errorf("read Researchflow Run %q for RunResult: %w", runRef, err)
 	}
-	if run.Run.Ref != runRef || !run.Run.Status.Terminal() ||
-		run.Run.ResultRef == nil || strings.TrimSpace(*run.Run.ResultRef) == "" {
+	if run.Run.Ref != runRef {
+		return RunResultReadRecord{}, errors.New("Researchflow Run reader returned an inconsistent identity")
+	}
+	if !run.Run.Status.Terminal() {
 		return RunResultReadRecord{}, ErrRunResultNotFound
+	}
+	if run.Run.ResultRef == nil || strings.TrimSpace(*run.Run.ResultRef) == "" {
+		return RunResultReadRecord{}, errors.New("terminal Researchflow Run is missing its mandatory RunResult reference")
 	}
 	result, err := s.results.GetRunResult(ctx, runRef)
 	if err != nil {
@@ -80,11 +85,17 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 	var identity struct {
 		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
-		ReportStatus  string `json:"report_status"`
+		ReportStatus       string          `json:"report_status"`
+		RunStatus          domain.RunStatus `json:"run_status"`
+		TerminationReason  string          `json:"termination_reason"`
 	}
 	if err := json.Unmarshal(result.Payload, &identity); err != nil ||
 		identity.SchemaVersion != result.SchemaVersion || identity.RunRef != runRef ||
-		(identity.ReportStatus != "complete" && identity.ReportStatus != "diagnostic") {
+		(identity.ReportStatus != "complete" && identity.ReportStatus != "diagnostic") ||
+		(identity.ReportStatus == "diagnostic" &&
+			(identity.RunStatus != run.Run.Status || identity.TerminationReason != run.Run.TerminationReason)) ||
+		(identity.ReportStatus == "complete" &&
+			(run.Run.Status == domain.RunFailed || run.Run.Status == domain.RunCancelled)) {
 		return RunResultReadRecord{}, errors.New("Researchflow RunResult payload is not bound to the authorized Run")
 	}
 	result.Payload = append(json.RawMessage(nil), result.Payload...)
