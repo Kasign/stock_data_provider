@@ -274,8 +274,8 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		t.Fatalf("prepare expired but unmarked Run: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, "UPDATE researchflow_stages SET status=?, version=version+1, finished_at=? WHERE stage_ref=?",
-		string(domain.StageSucceeded), formatResearchflowTimeValue(now.Add(-2*time.Minute)), stageRef); err != nil {
-		t.Fatalf("prepare terminal Stage: %v", err)
+		string(domain.StageSucceeded), formatResearchflowTimeValue(now.Add(-30*time.Second)), stageRef); err != nil {
+		t.Fatalf("prepare terminal Stage after the persisted Deadline: %v", err)
 	}
 
 	input := withRunResultForFinalizationTest(t, RunFinalization{
