@@ -145,6 +145,14 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
 		},
 	}
+	input.ResultRef = "result-" + suffix
+	input.ResultSchemaVersion = "2.5.0"
+	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_status": "succeeded",
+		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
+		"result_summary": input.Summary,
+	})
 	staleSummary := input
 	staleSummary.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageFailed}
 	if updated, err := repository.FinalizeRun(ctx, staleSummary); updated || err == nil {
@@ -165,14 +173,15 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 	if domain.RunStatus(runStatus) != domain.RunSucceeded || runVersion != 3 || summaryRef != input.ResultSummaryRef {
 		t.Fatalf("finalized Run state=%s version=%d summary=%s", runStatus, runVersion, summaryRef)
 	}
-	var summaryCount, outboxCount int
+	var summaryCount, outboxCount, runResultCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_result_summaries WHERE run_ref = ?`, runRef).Scan(&summaryCount); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ? AND event_type = ?`, runRef, runFinalizedEventType).Scan(&outboxCount); err != nil {
 		t.Fatal(err)
 	}
-	if summaryCount != 1 || outboxCount != 1 {
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_run_results WHERE run_ref = ?`, runRef).Scan(&runResultCount); err != nil { t.Fatal(err) }
+	if summaryCount != 1 || outboxCount != 1 || runResultCount != 1 {
 		t.Fatalf("summary count=%d outbox count=%d, want one each", summaryCount, outboxCount)
 	}
 	terminalPayload := readRunTerminalOutboxPayload(t, db, input.OutboxRef)
@@ -324,7 +333,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		t.Fatalf("finish fixture Stage: %v", err)
 	}
 
-	payload := json.RawMessage(`{"schema_version":"2.4.0","run_ref":"` + runRef + `"}`)
+	payload := json.RawMessage(`{"schema_version":"2.5.0","run_ref":"` + runRef + `","report_status":"diagnostic","run_status":"succeeded","report_diagnostic":{"reason_code":"test_diagnostic","message":"测试诊断报告"},"result_summary":{"stage_outcomes":{"context":"succeeded"},"excluded_stages":[],"missing_stage_codes":[],"degraded_stage_codes":[],"blocked_stage_codes":[],"reason_codes":[],"risk_gate_decisions":{},"coverage":1,"quality_status":"valid","actionability_status":"not_evaluated"}}`)
 	input := completeFinalizationForTest()
 	input.RunRef = runRef
 	// The fixture above moves the Run from created version 1 to running version 2.
@@ -332,7 +341,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input.ResultSummaryRef = "result-summary-" + suffix
 	input.OutboxRef = "result-outbox-" + suffix
 	input.ResultRef = "result-result-" + suffix
-	input.ResultSchemaVersion = "2.4.0"
+	input.ResultSchemaVersion = "2.5.0"
 	input.ResultPayload = payload
 	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
 	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
@@ -372,24 +381,31 @@ func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 }
 
 func completeFinalizationForTest() RunFinalization {
+	summary := domain.ResultSummary{
+		StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
+		ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
+		DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
+		Coverage: 1, QualityStatus: "valid", RiskGateDecisions: map[string]string{},
+		ActionabilityStatus: "not_evaluated",
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"run_status": "succeeded",
+		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
+		"result_summary": summary,
+	})
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
-		SummarySchemaVersion: "v1", OutboxRef: "outbox-1",
-		TerminalStatus: domain.RunSucceeded,
-		Summary: domain.ResultSummary{
-			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
-			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
-			DegradedStageCodes: []string{}, BlockedStageCodes: []string{},
-			ReasonCodes: []string{}, Coverage: 1, QualityStatus: "valid",
-			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
-		},
+		SummarySchemaVersion: "v1", OutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
+		Summary: summary, ResultRef: "result-1", ResultSchemaVersion: "2.5.0", ResultPayload: payload,
 	}
 }
-
 func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	input := completeFinalizationForTest()
 	input.ResultRef = "result-1"
+	input.ResultSchemaVersion = ""
+	input.ResultPayload = nil
 	_, err := repository.FinalizeRun(context.Background(), input)
 	if err == nil || errors.Is(err, sql.ErrConnDone) {
 		t.Fatalf("partial RunResult identity reached database or passed: %v", err)
@@ -399,15 +415,15 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
-		"wrong_run":     json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-2"}`),
-		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","run_ref":"run-1"}`),
+		"wrong_run":     json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
+		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","report_status":"complete","run_ref":"run-1","system_as_of":"2026-12-20T00:00:00Z"}`),
 		"not_an_object": json.RawMessage(`[]`),
 		"invalid_json":  json.RawMessage(`{"schema_version":`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			input := completeFinalizationForTest()
 			input.ResultRef = "result-1"
-			input.ResultSchemaVersion = "2.4.0"
+			input.ResultSchemaVersion = "2.5.0"
 			input.ResultPayload = payload
 			_, err := repository.FinalizeRun(context.Background(), input)
 			if err == nil || errors.Is(err, sql.ErrConnDone) {
@@ -506,6 +522,14 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 			BlockedStageCodes: []string{}, ReasonCodes: []string{"user_cancelled"},
 		},
 	}
+	input.ResultRef = "result-cancel-" + suffix
+	input.ResultSchemaVersion = "2.5.0"
+	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_status": "cancelled", "termination_reason": "user_cancelled",
+		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
+		"result_summary": input.Summary,
+	})
 	updated, err := repository.FinalizeCancellationRun(ctx, input)
 	if err != nil || !updated {
 		t.Fatalf("FinalizeCancellationRun updated=%v err=%v", updated, err)
@@ -642,8 +666,13 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 	}
 	input.ResultRef = "rollback-result-" + suffix
-	input.ResultSchemaVersion = "2.4.0"
-	input.ResultPayload = json.RawMessage(`{"schema_version":"2.4.0","run_ref":"` + runRef + `"}`)
+	input.ResultSchemaVersion = "2.5.0"
+	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_status": "succeeded",
+		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
+		"result_summary": input.Summary,
+	})
 	if updated, err := repository.FinalizeRun(ctx, input); err == nil || updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v, want failed transaction", updated, err)
 	}
@@ -736,20 +765,23 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	inputs := []RunFinalization{
-		{RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "race-summary-a-" + suffix,
-			SummarySchemaVersion: "summary-v1", OutboxRef: "race-outbox-a-" + suffix, TerminalStatus: domain.RunSucceeded,
-			Summary: domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
-				ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{}, DegradedStageCodes: []string{},
-				BlockedStageCodes: []string{}, ReasonCodes: []string{}, RiskGateDecisions: map[string]string{},
-				Coverage: 1, QualityStatus: "valid", ActionabilityStatus: "not_evaluated"}},
-		{RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "race-summary-b-" + suffix,
-			SummarySchemaVersion: "summary-v1", OutboxRef: "race-outbox-b-" + suffix, TerminalStatus: domain.RunSucceeded,
-			Summary: domain.ResultSummary{StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
-				ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{}, DegradedStageCodes: []string{},
-				BlockedStageCodes: []string{}, ReasonCodes: []string{}, RiskGateDecisions: map[string]string{},
-				Coverage: 1, QualityStatus: "valid", ActionabilityStatus: "not_evaluated"}},
+	makeRaceInput := func(label string) RunFinalization {
+		input := completeFinalizationForTest()
+		input.RunRef = runRef
+		input.ExpectedVersion = 2
+		input.ResultSummaryRef = "race-summary-" + label + "-" + suffix
+		input.OutboxRef = "race-outbox-" + label + "-" + suffix
+		input.ResultRef = "race-result-" + label + "-" + suffix
+		input.ResultPayload, _ = json.Marshal(map[string]any{
+			"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+			"run_status": "succeeded",
+			"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
+			"result_summary": input.Summary,
+		})
+		return input
 	}
+	inputs := []RunFinalization{makeRaceInput("a"), makeRaceInput("b")}
+
 	start := make(chan struct{})
 	type outcome struct {
 		updated bool

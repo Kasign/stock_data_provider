@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
@@ -59,27 +60,49 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		input.Summary.ReasonCodes == nil || input.Summary.ExcludedStages == nil {
 		return false, errors.New("Researchflow finalization requires a complete terminal status and summary")
 	}
-	hasRunResult := strings.TrimSpace(input.ResultRef) != "" ||
-		strings.TrimSpace(input.ResultSchemaVersion) != "" || len(input.ResultPayload) > 0
-	var runResultRefValue *string
-	if hasRunResult {
-		if strings.TrimSpace(input.ResultRef) == "" || len(input.ResultRef) > 255 ||
-			input.ResultSchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
-			(input.TerminalStatus != domain.RunSucceeded && input.TerminalStatus != domain.RunPartial &&
-				input.TerminalStatus != domain.RunFailed && input.TerminalStatus != domain.RunCancelled) {
-			return false, errors.New("Researchflow RunResult finalization identity or terminal state is invalid")
-		}
-		var identity struct {
-			SchemaVersion string `json:"schema_version"`
-			RunRef        string `json:"run_ref"`
-		}
-		if !json.Valid(input.ResultPayload) || json.Unmarshal(input.ResultPayload, &identity) != nil ||
-			identity.SchemaVersion != input.ResultSchemaVersion || identity.RunRef != input.RunRef {
-			return false, errors.New("Researchflow RunResult payload is missing or does not match the Run")
-		}
-		value := input.ResultRef
-		runResultRefValue = &value
+	// 每个终态都必须保存完整报告或诊断报告，不能只保存 ResultSummary。
+	if strings.TrimSpace(input.ResultRef) == "" || len(input.ResultRef) > 255 ||
+		input.ResultSchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
+		(input.TerminalStatus != domain.RunSucceeded && input.TerminalStatus != domain.RunPartial &&
+			input.TerminalStatus != domain.RunFailed && input.TerminalStatus != domain.RunCancelled) {
+		return false, errors.New("Researchflow terminal finalization requires a valid RunResult identity")
 	}
+	var identity struct {
+		SchemaVersion string `json:"schema_version"`
+		RunRef string `json:"run_ref"`
+		ReportStatus string `json:"report_status"`
+		RunStatus string `json:"run_status"`
+		SystemAsOf string `json:"system_as_of"`
+		ReportDiagnostic struct {
+			ReasonCode string `json:"reason_code"`
+			Message string `json:"message"`
+		} `json:"report_diagnostic"`
+		ResultSummary *domain.ResultSummary `json:"result_summary"`
+	}
+	if !json.Valid(input.ResultPayload) || json.Unmarshal(input.ResultPayload, &identity) != nil ||
+		identity.SchemaVersion != input.ResultSchemaVersion || identity.RunRef != input.RunRef {
+		return false, errors.New("Researchflow RunResult payload is missing or does not match the Run")
+	}
+	switch identity.ReportStatus {
+	case "complete":
+		if strings.TrimSpace(identity.SystemAsOf) == "" {
+			return false, errors.New("complete Researchflow RunResult requires system_as_of")
+		}
+	case "diagnostic":
+		if identity.RunStatus != string(input.TerminalStatus) ||
+			strings.TrimSpace(identity.ReportDiagnostic.ReasonCode) == "" ||
+			strings.TrimSpace(identity.ReportDiagnostic.Message) == "" || identity.ResultSummary == nil {
+			return false, errors.New("diagnostic Researchflow RunResult must match terminal status and contain reason and summary")
+		}
+		// 报告中的摘要必须与同一事务即将写入的 ResultSummary 完全一致。
+		if !reflect.DeepEqual(*identity.ResultSummary, input.Summary) {
+			return false, errors.New("diagnostic Researchflow RunResult summary does not match finalization summary")
+		}
+	default:
+		return false, errors.New("Researchflow RunResult report_status must be complete or diagnostic")
+	}
+	runResultRefValue := &input.ResultRef
+	hasRunResult := true
 	summaryPayload, err := json.Marshal(input.Summary)
 	if err != nil {
 		return false, fmt.Errorf("encode Researchflow result summary: %w", err)
@@ -284,13 +307,11 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		input.ResultSummaryRef, input.RunRef, input.SummarySchemaVersion, string(summaryPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow ResultSummary: %w", err)
 	}
-	if runResultRefValue != nil {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_run_results
-			(result_ref, run_ref, schema_version, payload, created_at)
-			VALUES (?, ?, ?, ?, ?)`,
-			input.ResultRef, input.RunRef, input.ResultSchemaVersion, string(input.ResultPayload), finishedAt); err != nil {
-			return false, fmt.Errorf("insert Researchflow RunResult: %w", err)
-		}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_run_results
+		(result_ref, run_ref, schema_version, payload, created_at)
+		VALUES (?, ?, ?, ?, ?)`,
+		input.ResultRef, input.RunRef, input.ResultSchemaVersion, string(input.ResultPayload), finishedAt); err != nil {
+		return false, fmt.Errorf("insert Researchflow RunResult: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_outbox
 		(outbox_ref, run_ref, event_type, schema_version, idempotency_key, correlation_id,
