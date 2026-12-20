@@ -83,11 +83,11 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 		return RunResultReadRecord{}, errors.New("Researchflow RunResult reader returned an inconsistent identity")
 	}
 	var identity struct {
-		SchemaVersion string `json:"schema_version"`
-		RunRef        string `json:"run_ref"`
-		ReportStatus       string          `json:"report_status"`
-		RunStatus          domain.RunStatus `json:"run_status"`
-		TerminationReason  string          `json:"termination_reason"`
+		SchemaVersion     string           `json:"schema_version"`
+		RunRef            string           `json:"run_ref"`
+		ReportStatus      string           `json:"report_status"`
+		RunStatus         domain.RunStatus `json:"run_status"`
+		TerminationReason string           `json:"termination_reason"`
 	}
 	if err := json.Unmarshal(result.Payload, &identity); err != nil ||
 		identity.SchemaVersion != result.SchemaVersion || identity.RunRef != runRef ||
