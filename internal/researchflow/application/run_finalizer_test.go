@@ -84,17 +84,16 @@ func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 	}
 }
 
-
 func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord, expectedStatus domain.RunStatus) {
 	t.Helper()
 	if record.ResultRef == "" || record.ResultSchemaVersion != "2.5.0" || len(record.ResultPayload) == 0 {
 		t.Fatalf("terminal finalization must persist RunResult identity and payload: %+v", record)
 	}
 	var payload struct {
-		SchemaVersion    string `json:"schema_version"`
-		RunRef           string `json:"run_ref"`
-		ReportStatus     string `json:"report_status"`
-		RunStatus    domain.RunStatus `json:"run_status"`
+		SchemaVersion    string           `json:"schema_version"`
+		RunRef           string           `json:"run_ref"`
+		ReportStatus     string           `json:"report_status"`
+		RunStatus        domain.RunStatus `json:"run_status"`
 		ReportDiagnostic struct {
 			ReasonCode string `json:"reason_code"`
 			Message    string `json:"message"`

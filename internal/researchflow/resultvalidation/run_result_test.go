@@ -318,7 +318,7 @@ func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
 		"run_status": "cancelled", "termination_reason": "user_cancelled",
 		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
 		"result_summary": map[string]any{
-			"stage_outcomes": map[string]string{"news.collect": "succeeded", "quant.risk": "cancelled"},
+			"stage_outcomes":  map[string]string{"news.collect": "succeeded", "quant.risk": "cancelled"},
 			"excluded_stages": []any{}, "missing_stage_codes": []string{"quant.risk"},
 			"degraded_stage_codes": []string{}, "blocked_stage_codes": []string{},
 			"reason_codes": []string{"user_cancelled"}, "coverage": 0.5,
@@ -346,7 +346,9 @@ func TestRunResultSchemaAllowsMissingModelMetadata(t *testing.T) {
 	payload.Explanation.ModelVersion = ""
 	payload.Explanation.ResponseID = ""
 	encoded, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
 		t.Fatalf("optional model metadata must not gate the complete report: %v; json=%s", err, encoded)
 	}

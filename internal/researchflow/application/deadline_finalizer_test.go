@@ -2,8 +2,8 @@ package application
 
 import (
 	"context"
-	"errors"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -85,7 +85,7 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 		t.Fatalf("unexpected persistence record: %+v", store.record)
 	}
 	var report struct {
-		ReportStatus string `json:"report_status"`
+		ReportStatus string           `json:"report_status"`
 		RunStatus    domain.RunStatus `json:"run_status"`
 	}
 	if err := json.Unmarshal(store.record.ResultPayload, &report); err != nil ||
