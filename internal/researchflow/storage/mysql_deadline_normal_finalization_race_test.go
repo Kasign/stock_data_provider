@@ -109,6 +109,18 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 		SummarySchemaVersion: "summary-v1", OutboxRef: "deadline-race-outbox-" + suffix,
 		TerminalStatus: domain.RunFailed, TerminationReason: "deadline_exceeded", Summary: summary,
 	}
+	deadlineInput.ResultRef = "deadline-race-result-" + suffix
+	deadlineInput.ResultSchemaVersion = "2.5.0"
+	deadlinePayload, err := json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_status": string(domain.RunFailed), "termination_reason": "deadline_exceeded",
+		"report_diagnostic": map[string]string{"reason_code": "deadline_exceeded", "message": "Run Deadline 已结束。"},
+		"result_summary": summary,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadlineInput.ResultPayload = deadlinePayload
 	normalInput := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "normal-race-summary-" + suffix,
 		SummarySchemaVersion: "summary-v1", OutboxRef: "normal-race-outbox-" + suffix,
