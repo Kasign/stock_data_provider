@@ -65,8 +65,8 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	if hasRunResult {
 		if strings.TrimSpace(input.ResultRef) == "" || len(input.ResultRef) > 255 ||
 			input.ResultSchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
-			input.TerminationReason != "" ||
-			(input.TerminalStatus != domain.RunSucceeded && input.TerminalStatus != domain.RunPartial && input.TerminalStatus != domain.RunFailed) {
+			(input.TerminalStatus != domain.RunSucceeded && input.TerminalStatus != domain.RunPartial &&
+				input.TerminalStatus != domain.RunFailed && input.TerminalStatus != domain.RunCancelled) {
 			return false, errors.New("Researchflow RunResult finalization identity or terminal state is invalid")
 		}
 		var identity struct {
@@ -312,11 +312,11 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 						WHERE deadline_stage.run_ref = researchflow_runs.run_ref
 							AND (deadline_stage.finished_at IS NULL OR deadline_stage.finished_at > researchflow_runs.deadline_at)
 					)))
-				OR (? = 1 AND deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z'))
+				OR (? = 1 AND (? <> '' OR deadline_at > DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f000Z')))
 			)`,
 		string(input.TerminalStatus), input.ResultSummaryRef, nullableString(runResultRefValue),
 		nullableText(input.TerminationReason), finishedAt,
-		input.RunRef, input.ExpectedVersion, runStatus, hasRunResult, input.TerminationReason, hasRunResult)
+		input.RunRef, input.ExpectedVersion, runStatus, hasRunResult, input.TerminationReason, hasRunResult, input.TerminationReason)
 	if err != nil {
 		return false, fmt.Errorf("finalize Researchflow Run: %w", err)
 	}
@@ -340,14 +340,12 @@ func (r *MySQLRunRepository) FinalizeDeadlineRun(ctx context.Context, record app
 		(record.TerminalStatus != domain.RunFailed && record.TerminalStatus != domain.RunPartial) {
 		return false, errors.New("Researchflow deadline finalization record has an invalid termination reason or terminal status")
 	}
-	if record.ResultRef != "" || record.ResultSchemaVersion != "" || len(record.ResultPayload) > 0 {
-		return false, errors.New("Researchflow deadline finalization cannot write a RunResult")
-	}
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
 		ResultSummaryRef: record.ResultSummaryRef, SummarySchemaVersion: record.SummarySchemaVersion,
 		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
+		ResultRef: record.ResultRef, ResultSchemaVersion: record.ResultSchemaVersion, ResultPayload: record.ResultPayload,
 	})
 }
 
@@ -379,13 +377,11 @@ func (r *MySQLRunRepository) FinalizeCancellationRun(ctx context.Context, record
 	if record.TerminationReason != "user_cancelled" || record.TerminalStatus != domain.RunCancelled {
 		return false, errors.New("Researchflow cancellation finalization record has an invalid termination reason or terminal status")
 	}
-	if record.ResultRef != "" || record.ResultSchemaVersion != "" || len(record.ResultPayload) > 0 {
-		return false, errors.New("Researchflow cancellation finalization cannot write a RunResult")
-	}
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
 		ResultSummaryRef: record.ResultSummaryRef, SummarySchemaVersion: record.SummarySchemaVersion,
 		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
+		ResultRef: record.ResultRef, ResultSchemaVersion: record.ResultSchemaVersion, ResultPayload: record.ResultPayload,
 	})
 }

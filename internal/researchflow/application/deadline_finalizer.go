@@ -109,12 +109,25 @@ func (f *DeadlineFinalizer) Finalize(ctx context.Context, runRef string) (Deadli
 		OutboxRef: outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
+	// Deadline 路径不再尝试完整报告，但必须持久化可读取的执行诊断报告。
+	projection, err := buildDiagnosticRunResult(run, "run_deadline_exceeded", "Run 超过执行截止时间；报告展示截止前已完成的 Stage 和可用结果。")
+	if err != nil {
+		return DeadlineFinalizationResult{}, fmt.Errorf("build deadline diagnostic RunResult: %w", err)
+	}
+	resultRef, err := f.ids.NewRef(ctx, "run_result")
+	if err != nil {
+		return DeadlineFinalizationResult{}, fmt.Errorf("generate deadline diagnostic RunResult reference: %w", err)
+	}
+	record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+	record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+
 	finalized, err := f.store.FinalizeDeadlineRun(ctx, record)
 	if err != nil {
 		return DeadlineFinalizationResult{}, fmt.Errorf("persist Researchflow deadline finalization: %w", err)
 	}
 	if finalized {
 		run.ResultSummaryRef = &summaryRef
+		run.ResultRef = &resultRef
 	}
 	return DeadlineFinalizationResult{Run: run, Finalized: finalized}, nil
 }

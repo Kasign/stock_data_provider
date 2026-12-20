@@ -144,34 +144,25 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
 		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
-	// 只有正常完成且模板明确声明“需要完整报告”的 Run，才进入报告投影。
-	// summary_only 模板只保存摘要，不应该因为 Server 恰好装配了 LLM 就额外生成完整报告。
-	if reportBearingTerminal(run.Status, run.TerminationReason) {
-		// Only a template that explicitly declares a complete report may produce
-		// one. A summary-only template must never emit a RunResult, even when a
-		// projector happens to be assembled.
-		outputKind, err := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef, snapshot.Run.TemplateVersion)
-		if err != nil {
-			return RunFinalizationResult{}, fmt.Errorf("read workflow template output kind: %w", err)
-		}
+	// 每次终结都必须有可读取的报告。完整报告能生成时保存完整内容；
+	// 否则保存明确标记的诊断报告和 ResultSummary，绝不伪造缺失的事实或 Risk。
+	outputKind, outputKindErr := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef, snapshot.Run.TemplateVersion)
+	diagnosticCode := ""
+	diagnosticMessage := ""
+	if outputKindErr != nil {
+		diagnosticCode, diagnosticMessage = "template_output_kind_unavailable", "无法读取报告模板类型；已保存 Run 执行摘要。"
+	} else {
 		switch outputKind {
 		case "", "summary_only":
+			diagnosticCode, diagnosticMessage = "template_summary_only", "当前模板未声明完整研究报告；已保存 Run 执行摘要。"
 		case "complete_report":
 			if f.projector == nil {
-				return RunFinalizationResult{}, errors.New("workflow template declares a complete report but no RunResult projector is configured")
+				diagnosticCode, diagnosticMessage = "report_projector_unconfigured", "完整报告投影器未配置；已保存 Run 执行摘要。"
+				break
 			}
-			// Stage 可以在 Deadline 前完成、随后等待汇总持久化；但报告投影本身不能越过 Run Deadline。
-			// 截止后不再启动 LLM/报告投影，保留 ResultSummary 并明确降为 partial。
 			if !snapshot.Run.DeadlineAt.IsZero() && !now.Before(snapshot.Run.DeadlineAt) {
-				slog.Warn("Researchflow complete report projection skipped after Run deadline",
-					"run_ref", runRef,
-					"reason_code", "complete_report_deadline_exceeded",
-					"deadline_at", snapshot.Run.DeadlineAt,
-					"finalization_at", now,
-				)
 				run = markCompleteReportDeadlineExceeded(run)
-				record.TerminalStatus = run.Status
-				record.Summary = *run.ResultSummary
+				diagnosticCode, diagnosticMessage = "complete_report_deadline_exceeded", "报告生成超过 Run 截止时间；已保存截止前完成的 Stage 摘要。"
 				break
 			}
 			projectionCtx := ctx
@@ -180,67 +171,59 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				projectionCtx, cancelProjection = context.WithDeadline(ctx, snapshot.Run.DeadlineAt)
 				defer cancelProjection()
 			}
-			// 把冻结的 Run 身份、研究截止时间、模板版本和各 Stage 终态交给报告投影器。
-			// 投影器只能读取属于这个 Run 的权威数据；它不能自行改研究截止时间或借用其他 Run 的结果。
-			projection, err := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
-				RunRef:             runRef,
-				SystemAsOf:         snapshot.Run.SystemAsOf,
-				DeadlineAt:         snapshot.Run.DeadlineAt,
-				TemplateRef:        snapshot.Run.TemplateRef,
-				TemplateVersion:    snapshot.Run.TemplateVersion,
-				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
+			projection, projectionErr := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
+				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf, DeadlineAt: snapshot.Run.DeadlineAt,
+				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
+				StageOutcomes: stageOutcomeStrings(run.ResultSummary.StageOutcomes),
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
-			// 投影器可能不响应取消信号；返回后再次读取数据库时间，禁止迟到结果进入完整报告。
 			if !snapshot.Run.DeadlineAt.IsZero() {
 				completedAt, clockErr := f.clock.NowUTC(ctx)
 				if clockErr != nil {
-					return RunFinalizationResult{}, fmt.Errorf("verify Researchflow RunResult projection completion time: %w", clockErr)
-				}
-				if !completedAt.Before(snapshot.Run.DeadlineAt) {
-					slog.Warn("Researchflow complete report projection completed after Run deadline",
-						"run_ref", runRef,
-						"reason_code", "complete_report_deadline_exceeded",
-						"deadline_at", snapshot.Run.DeadlineAt,
-						"projection_completed_at", completedAt,
-					)
+					projectionErr = fmt.Errorf("verify report projection completion time: %w", clockErr)
+				} else if !completedAt.Before(snapshot.Run.DeadlineAt) {
 					run = markCompleteReportDeadlineExceeded(run)
-					record.TerminalStatus = run.Status
-					record.Summary = *run.ResultSummary
-					break
+					projectionErr = ErrRunResultNotAvailable
+					diagnosticCode, diagnosticMessage = "complete_report_deadline_exceeded", "报告生成超过 Run 截止时间；已保存截止前完成的 Stage 摘要。"
 				}
 			}
-			if errors.Is(err, ErrRunResultNotAvailable) {
-				// 完整报告不可用时，保留 Stage 结果并将 Run 降为 partial。
-				// 同时记录投影器的具体原因，避免对外只有 complete_report_unavailable 而无法定位根因。
-				slog.Warn("Researchflow complete report is unavailable",
-					"run_ref", runRef,
-					"reason_code", "complete_report_unavailable",
-					"error", err,
-				)
+			if projectionErr == nil {
+				projectionErr = validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf)
+			}
+			if projectionErr == nil {
+				resultRef, idErr := f.ids.NewRef(ctx, "run_result")
+				if idErr != nil {
+					return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", idErr)
+				}
+				record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+				record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+			} else {
+				slog.Warn("Researchflow complete report projection failed; persisting diagnostic report",
+					"run_ref", runRef, "reason_code", "complete_report_unavailable", "error", projectionErr)
 				run = markCompleteReportUnavailable(run)
-				record.TerminalStatus = run.Status
-				record.Summary = *run.ResultSummary
-				break
+				if diagnosticCode == "" {
+					diagnosticCode, diagnosticMessage = "complete_report_unavailable", "完整研究报告生成失败；请查看执行摘要和各 Stage 状态。"
+				}
 			}
-			if err != nil {
-				return RunFinalizationResult{}, fmt.Errorf("project Researchflow RunResult: %w", err)
-			}
-			if err := validateRunResultProjection(projection, runRef, snapshot.Run.SystemAsOf); err != nil {
-				return RunFinalizationResult{}, err
-			}
-			resultRef, err := f.ids.NewRef(ctx, "run_result")
-			if err != nil {
-				return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", err)
-			}
-			record.ResultRef = resultRef
-			record.ResultSchemaVersion = projection.SchemaVersion
-			record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 		default:
-			return RunFinalizationResult{}, fmt.Errorf("workflow template declares unsupported output kind %q", outputKind)
+			diagnosticCode, diagnosticMessage = "unsupported_template_output_kind", "模板声明了不支持的报告类型；已保存 Run 执行摘要。"
 		}
 	}
-	// 最后由 Storage 原子保存 ResultSummary、可用的完整报告、Outbox 和 Run 终态。
+	if record.ResultRef == "" {
+		record.TerminalStatus, record.Summary = run.Status, *run.ResultSummary
+		projection, diagnosticErr := buildDiagnosticRunResult(run, diagnosticCode, diagnosticMessage)
+		if diagnosticErr != nil {
+			return RunFinalizationResult{}, fmt.Errorf("build Researchflow diagnostic RunResult: %w", diagnosticErr)
+		}
+		resultRef, idErr := f.ids.NewRef(ctx, "run_result")
+		if idErr != nil {
+			return RunFinalizationResult{}, fmt.Errorf("generate Researchflow diagnostic RunResult reference: %w", idErr)
+		}
+		record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+		record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+	}
+	record.TerminalStatus, record.Summary = run.Status, *run.ResultSummary
+	// 最后由 Storage 原子保存 ResultSummary、完整或诊断报告、Outbox 和 Run 终态。
 	// 如果并发情况下 Run 已被其他流程更新，Storage 会用 ExpectedVersion 拒绝过期写入。
 	finalized, err := f.store.FinalizeRunResult(ctx, record)
 	if err != nil {

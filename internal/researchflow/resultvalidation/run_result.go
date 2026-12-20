@@ -18,7 +18,7 @@ var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persi
 // RunResultPayloadSchemaVersion is the immutable schema version of the
 // persisted RunResult payload. It is separate from Run Schema versions and
 // from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "2.4.0"
+const RunResultPayloadSchemaVersion = "2.5.0"
 
 // PersistedLLMFailure contains safe, structured diagnostics for a failed model explanation.
 type PersistedLLMFailure struct {
@@ -122,6 +122,7 @@ type PersistedQuantDetail struct {
 // not a copied Quant resource.
 type RunResultPayload struct {
 	SchemaVersion      string                   `json:"schema_version"`
+	ReportStatus       string                   `json:"report_status"`
 	RunRef             string                   `json:"run_ref"`
 	SystemAsOf         string                   `json:"system_as_of"`
 	Sources            RunResultSourceRefs      `json:"sources"`
@@ -247,6 +248,7 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 
 	payload := RunResultPayload{
 		SchemaVersion: RunResultPayloadSchemaVersion,
+		ReportStatus:  "complete",
 		RunRef:        trustedRunRef,
 		SystemAsOf:    composed.SystemAsOf.UTC().Format(time.RFC3339Nano),
 		Sources: RunResultSourceRefs{

@@ -96,12 +96,25 @@ func (f *CancellationFinalizer) Finalize(ctx context.Context, runRef string) (Ca
 		OutboxRef: outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
+	// 用户取消也属于一次已终结的 Run，保存真实的中止阶段和此前完成的结果。
+	projection, err := buildDiagnosticRunResult(run, "run_cancelled", "Run 已由用户取消；报告保留取消前完成的 Stage 摘要。")
+	if err != nil {
+		return CancellationFinalizationResult{}, fmt.Errorf("build cancellation diagnostic RunResult: %w", err)
+	}
+	resultRef, err := f.ids.NewRef(ctx, "run_result")
+	if err != nil {
+		return CancellationFinalizationResult{}, fmt.Errorf("generate cancellation diagnostic RunResult reference: %w", err)
+	}
+	record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+	record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
+
 	finalized, err := f.store.FinalizeCancellationRun(ctx, record)
 	if err != nil {
 		return CancellationFinalizationResult{}, fmt.Errorf("persist Researchflow cancellation finalization: %w", err)
 	}
 	if finalized {
 		run.ResultSummaryRef = &summaryRef
+		run.ResultRef = &resultRef
 	}
 	return CancellationFinalizationResult{Run: run, Finalized: finalized}, nil
 }
