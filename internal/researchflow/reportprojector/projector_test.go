@@ -680,9 +680,13 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	incomplete.ModelID = "model-1"
 	incomplete.MaxOutputTokens = 128
 	projector, _ = NewProjector(incomplete)
-	if response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{}); response != nil ||
-		status != ExplanationStatusFailed {
-		t.Fatalf("incomplete model identity must be recorded as failed, got %v/%s", response, status)
+	response, status := projector.generateExplanation(ctx, request, researchContext, base, nil, quant, nil, researchapp.ReportConclusion{})
+	if response == nil || status != ExplanationStatusComplete {
+		t.Fatalf("missing model identity metadata must not invalidate a completed explanation: %v/%s", response, status)
+	}
+	if response.ProviderID != "" || response.ModelRequested != "" || response.ModelActual != "" ||
+		response.ModelVersion != "" || response.ResponseID != "" {
+		t.Fatalf("test response unexpectedly contains model identity metadata: %+v", response)
 	}
 
 	complete := validDeps()

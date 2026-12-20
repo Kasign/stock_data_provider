@@ -67,9 +67,11 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 	if run.Run.Ref != runRef {
 		return RunResultReadRecord{}, errors.New("Researchflow Run reader returned an inconsistent identity")
 	}
+	// Run 还没有进入终态时，报告可能尚未生成，按“尚未找到”处理。
 	if !run.Run.Status.Terminal() {
 		return RunResultReadRecord{}, ErrRunResultNotFound
 	}
+	// 一旦 Run 已终结，result_ref 就是强制不变量；缺失代表终态持久化链路有缺陷。
 	if run.Run.ResultRef == nil || strings.TrimSpace(*run.Run.ResultRef) == "" {
 		return RunResultReadRecord{}, errors.New("terminal Researchflow Run is missing its mandatory RunResult reference")
 	}

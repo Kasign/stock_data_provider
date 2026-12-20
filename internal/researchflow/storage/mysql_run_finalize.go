@@ -85,6 +85,9 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	}
 	switch identity.ReportStatus {
 	case "complete":
+		if input.TerminationReason != "" {
+			return false, errors.New("complete Researchflow RunResult cannot carry a terminal reason")
+		}
 		if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 			return false, errors.New("failed or cancelled Researchflow Run cannot carry a complete report")
 		}
@@ -93,6 +96,7 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		}
 	case "diagnostic":
 		if identity.RunStatus != string(input.TerminalStatus) ||
+			identity.TerminationReason != input.TerminationReason ||
 			strings.TrimSpace(identity.ReportDiagnostic.ReasonCode) == "" ||
 			strings.TrimSpace(identity.ReportDiagnostic.Message) == "" || identity.ResultSummary == nil {
 			return false, errors.New("diagnostic Researchflow RunResult must match terminal status and contain reason and summary")

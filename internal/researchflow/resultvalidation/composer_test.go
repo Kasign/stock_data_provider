@@ -341,7 +341,6 @@ func TestComposeResultRejectsInvalidUTF8AcrossNestedInputs(t *testing.T) {
 		{name: "context section", mutate: func(input *ResultCompositionInput) { input.Context.SectionRefs[0].SectionID = invalid }},
 		{name: "evidence source", mutate: func(input *ResultCompositionInput) { input.Evidence[0].SourceRef = invalid }},
 		{name: "claim statement", mutate: func(input *ResultCompositionInput) { input.Claims[0].Statement = invalid }},
-		{name: "llm explanation", mutate: func(input *ResultCompositionInput) { input.LLMResponse.OutputText = invalid }},
 		{name: "limitation", mutate: func(input *ResultCompositionInput) { input.Limitations[0] = invalid }},
 		{name: "quant raw payload", mutate: func(input *ResultCompositionInput) {
 			quant := validQuantResult()
@@ -357,6 +356,19 @@ func TestComposeResultRejectsInvalidUTF8AcrossNestedInputs(t *testing.T) {
 				t.Fatalf("invalid UTF-8 must be rejected before composition/JSON cloning, got %v", err)
 			}
 		})
+	}
+}
+
+
+func TestComposeResultDropsInvalidUTF8LLMExplanationWithoutBlockingComposition(t *testing.T) {
+	input := validCompositionInput()
+	input.LLMResponse.OutputText = string([]byte{0xff})
+	result, err := ComposeResult(input, nil)
+	if err != nil {
+		t.Fatalf("invalid UTF-8 in optional LLM explanation must not block composition: %v", err)
+	}
+	if result.Explanation != nil || result.ExplanationStatus != "failed" {
+		t.Fatalf("invalid LLM explanation must be dropped and marked failed: %+v", result)
 	}
 }
 

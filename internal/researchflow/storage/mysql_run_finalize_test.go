@@ -419,6 +419,17 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	}
 }
 
+
+func TestFinalizeRunRejectsMismatchedDiagnosticTerminationReasonBeforeTransaction(t *testing.T) {
+	repository := &MySQLRunRepository{db: &sql.DB{}}
+	input := completeFinalizationForTest()
+	input.TerminationReason = "deadline_exceeded"
+	_, err := repository.FinalizeRun(context.Background(), input)
+	if err == nil || errors.Is(err, sql.ErrConnDone) {
+		t.Fatalf("diagnostic RunResult with mismatched termination_reason passed validation: %v", err)
+	}
+}
+
 func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
