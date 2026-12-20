@@ -1,9 +1,9 @@
 // 完整报告视图模型：负责结构校验、字段投影和引用索引，不操作 DOM。
 import { buildReportReferenceIndex } from "./report-reference-index.js";
 //
-// 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须是
-// 2.4.0 形态。它与 researchflow-result-view.js 的降级视图互斥：降级视图只渲染
-// 受限领域结果，完整报告视图才渲染结论、风险与限制。任何结构不合约的响应一律
+// 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须符合 2.5.0 的 complete 或 diagnostic 形态。它与 researchflow-result-view.js 的
+// 授权领域结果视图互斥：完整报告展示结论与 Risk，诊断报告只展示真实执行摘要，不生成结论。
+// 任何结构不合约的响应一律
 // fail-closed 拒绝，不做“尽力渲染”。
 
 export const ACTIONABILITY = Object.freeze({ actionable: "当前模板门禁通过", research_only: "仅供研究参考" });
@@ -199,7 +199,7 @@ function projectDiagnosticReport(envelope, report) {
     if (!nonEmptyString(stage.stage_code) || !nonEmptyString(stage.reason_code)) {
       throw fail("result_summary.excluded_stages[] 缺少 Stage 或原因代码");
     }
-    return { stageCode: stage.stage_code, reasonCode: stage.reason_code, ruleVersion: stage.rule_version || "" };
+    return stage.stage_code + "（" + stage.reason_code + "）";
   });
   for (const field of ["missing_stage_codes", "degraded_stage_codes", "blocked_stage_codes", "reason_codes"]) {
     stringList(summary[field], "result_summary." + field);

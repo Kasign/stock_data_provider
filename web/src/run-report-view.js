@@ -159,7 +159,7 @@ function renderDiagnosticReportView({ document, view, runStatusLabel }) {
   }
   const metrics = [
     ["报告性质", "执行诊断报告"],
-    ["Run 状态", runStatusLabel ? runStatusLabel(view.runStatus) : view.runStatus],
+    ["Run 状态", view.runStatus === "cancelled" ? "已取消" : runStatusLabel ? runStatusLabel(view.runStatus) : view.runStatus],
     ["数据质量", view.resultSummary.qualityStatus],
     ["可操作性", view.resultSummary.actionabilityStatus]
   ];

@@ -211,3 +211,25 @@ test("exports complete Researchflow report source and risk detail fields", () =>
   }
   assert.ok(markdown.includes('["snap_1"]'), "量化输入快照引用应保留完整数组");
 });
+
+
+test("exports Researchflow diagnostic RunResult without invented conclusion or Risk pass", () => {
+  const markdown = buildRunResultMarkdown({
+    schema_version: "2.5.0", report_status: "diagnostic", run_ref: "run_cancelled",
+    run_status: "cancelled", termination_reason: "user_cancelled",
+    report_diagnostic: { reason_code: "run_cancelled", message: "Run 已由用户取消" },
+    result_summary: {
+      stage_outcomes: { "news.collect": "succeeded", "quant.risk": "cancelled" },
+      excluded_stages: [], missing_stage_codes: ["quant.risk"], degraded_stage_codes: [],
+      blocked_stage_codes: [], reason_codes: ["user_cancelled"], coverage: 0.5,
+      quality_status: "degraded", risk_gate_decisions: {}, actionability_status: "blocked"
+    }
+  });
+  assert.match(markdown, /A 股研究执行诊断报告/);
+  assert.match(markdown, /Run 状态：cancelled/);
+  assert.match(markdown, /run\_cancelled/);
+  assert.match(markdown, /quant\.risk/);
+  assert.match(markdown, /RiskDecision 不代表通过/);
+  assert.doesNotMatch(markdown, /核心结论/);
+  assert.doesNotMatch(markdown, /风险结论/);
+});

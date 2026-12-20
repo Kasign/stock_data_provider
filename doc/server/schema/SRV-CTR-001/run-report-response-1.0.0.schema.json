@@ -1,19 +1,39 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:server:srv-ctr-001:run-report-response:1.0.0",
-  "title": "SRV-CTR-001 Complete Run Report Response 1.0.0",
-  "description": "Authorized read of the persisted Researchflow complete RunResult. report is the stored RunResult payload verbatim and is owned by FLOW-CTR-005; this envelope only carries its identity. A Run without a complete report returns 404 rather than an empty shell.",
+  "title": "SRV-CTR-001 Run Result Report Response 1.0.0",
+  "description": "Authorized read of a persisted Researchflow RunResult. The report payload may be a complete research report or an execution diagnostic report. The report body is stored verbatim and its schema is owned by Researchflow. A Run that has not reached terminal finalization or has no persisted result reference returns 404.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "run_ref", "result_ref", "result_schema_version", "report"],
+  "required": [
+    "schema_version",
+    "run_ref",
+    "result_ref",
+    "result_schema_version",
+    "report"
+  ],
   "properties": {
-    "schema_version": { "const": "1.0.0" },
-    "run_ref": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
-    "result_ref": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^\\S(?:[\\s\\S]*\\S)?$" },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "result_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
     "result_schema_version": {
       "type": "string",
-      "enum": ["2.2.0"],
-      "description": "The FLOW-CTR-005 RunResult contract version carried in report.schema_version."
+      "enum": [
+        "2.5.0"
+      ],
+      "description": "The Researchflow RunResult 2.5.0 contract version carried in report.schema_version."
     },
     "report": {
       "type": "object",

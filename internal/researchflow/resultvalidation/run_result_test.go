@@ -312,6 +312,44 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	}
 }
 
+
+func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
+	diagnostic := map[string]any{
+		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"run_status": "cancelled", "termination_reason": "user_cancelled",
+		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
+		"result_summary": map[string]any{
+			"stage_outcomes": map[string]string{"news.collect": "succeeded", "quant.risk": "cancelled"},
+			"excluded_stages": []any{}, "missing_stage_codes": []string{"quant.risk"},
+			"degraded_stage_codes": []string{}, "blocked_stage_codes": []string{},
+			"reason_codes": []string{"user_cancelled"}, "coverage": 0.5,
+			"quality_status": "degraded", "risk_gate_decisions": map[string]string{},
+			"actionability_status": "blocked",
+		},
+	}
+	encoded, err := json.Marshal(diagnostic)
+	if err != nil { t.Fatal(err) }
+	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
+		t.Fatalf("diagnostic RunResult violates published schema: %v; json=%s", err, encoded)
+	}
+}
+
+
+func TestRunResultSchemaAllowsMissingModelMetadata(t *testing.T) {
+	payload, err := RunResultFromComposed(validPersistableComposedResult(t), "run-1")
+	if err != nil { t.Fatal(err) }
+	payload.Explanation.ProviderID = ""
+	payload.Explanation.ModelRequested = ""
+	payload.Explanation.ModelActual = ""
+	payload.Explanation.ModelVersion = ""
+	payload.Explanation.ResponseID = ""
+	encoded, err := json.Marshal(payload)
+	if err != nil { t.Fatal(err) }
+	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
+		t.Fatalf("optional model metadata must not gate the complete report: %v; json=%s", err, encoded)
+	}
+}
+
 func TestRunResultSchemaRejectsAuthoritativeExplanation(t *testing.T) {
 	payload, err := RunResultFromComposed(validPersistableComposedResult(t), "run-1")
 	if err != nil {

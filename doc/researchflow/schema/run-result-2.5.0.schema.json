@@ -125,29 +125,19 @@
               "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
             },
             "provider_id": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              "type": "string"
             },
             "model_requested": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              "type": "string"
             },
             "model_actual": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              "type": "string"
             },
             "model_version": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              "type": "string"
             },
             "response_id": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+              "type": "string"
             },
             "authority": {
               "const": "non_authoritative"
@@ -566,7 +556,8 @@
           "additionalProperties": {
             "enum": [
               "pending",
-              "queued",
+              "ready",
+              "retry_wait",
               "running",
               "succeeded",
               "degraded",
