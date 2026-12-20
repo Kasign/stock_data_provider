@@ -546,7 +546,91 @@
       }
     },
     "result_summary": {
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage_outcomes",
+        "excluded_stages",
+        "missing_stage_codes",
+        "degraded_stage_codes",
+        "blocked_stage_codes",
+        "reason_codes",
+        "coverage",
+        "quality_status",
+        "risk_gate_decisions",
+        "actionability_status"
+      ],
+      "properties": {
+        "stage_outcomes": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "pending",
+              "queued",
+              "running",
+              "succeeded",
+              "degraded",
+              "skipped",
+              "failed",
+              "timed_out",
+              "cancelled",
+              "blocked"
+            ]
+          }
+        },
+        "excluded_stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stage_code",
+              "rule_version",
+              "reason_code"
+            ],
+            "properties": {
+              "stage_code": {
+                "$ref": "#/$defs/nonBlankString"
+              },
+              "rule_version": {
+                "$ref": "#/$defs/nonBlankString"
+              },
+              "reason_code": {
+                "$ref": "#/$defs/nonBlankString"
+              }
+            }
+          }
+        },
+        "missing_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "degraded_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "blocked_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "reason_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "quality_status": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "risk_gate_decisions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "actionability_status": {
+          "$ref": "#/$defs/nonBlankString"
+        }
+      }
     }
   },
   "$defs": {

@@ -102,7 +102,7 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		return false, errors.New("Researchflow RunResult report_status must be complete or diagnostic")
 	}
 	runResultRefValue := &input.ResultRef
-	hasRunResult := true
+	hasTerminationReason := input.TerminationReason != ""
 	summaryPayload, err := json.Marshal(input.Summary)
 	if err != nil {
 		return false, fmt.Errorf("encode Researchflow result summary: %w", err)
@@ -337,7 +337,7 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 			)`,
 		string(input.TerminalStatus), input.ResultSummaryRef, nullableString(runResultRefValue),
 		nullableText(input.TerminationReason), finishedAt,
-		input.RunRef, input.ExpectedVersion, runStatus, hasRunResult, input.TerminationReason, hasRunResult, input.TerminationReason)
+		input.RunRef, input.ExpectedVersion, runStatus, hasTerminationReason, input.TerminationReason, hasTerminationReason, input.TerminationReason)
 	if err != nil {
 		return false, fmt.Errorf("finalize Researchflow Run: %w", err)
 	}

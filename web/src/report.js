@@ -97,7 +97,7 @@ function buildResearchflowDiagnosticMarkdown(report) {
     ["阻断 Stage", "blocked_stage_codes"], ["排除 Stage", "excluded_stages"],
     ["Risk Gate Decisions", "risk_gate_decisions"], ["汇总原因", "reason_codes"]
   ]);
-  return lines.join("\\n") + "\\n";
+  return lines.join("\n") + "\n";
 }
 
 function buildResearchflowReportMarkdown(report) {

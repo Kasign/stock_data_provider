@@ -80,9 +80,11 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 	var identity struct {
 		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
+		ReportStatus  string `json:"report_status"`
 	}
 	if err := json.Unmarshal(result.Payload, &identity); err != nil ||
-		identity.SchemaVersion != result.SchemaVersion || identity.RunRef != runRef {
+		identity.SchemaVersion != result.SchemaVersion || identity.RunRef != runRef ||
+		(identity.ReportStatus != "complete" && identity.ReportStatus != "diagnostic") {
 		return RunResultReadRecord{}, errors.New("Researchflow RunResult payload is not bound to the authorized Run")
 	}
 	result.Payload = append(json.RawMessage(nil), result.Payload...)

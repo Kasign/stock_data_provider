@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// ErrRunResultNotPersistable is returned when a composed result lacks the
-// minimum facts, provenance and non-authoritative explanation required for the
-// Researchflow-owned RunResult resource.
+// ErrRunResultNotPersistable is returned when a complete report lacks its
+// required authoritative facts or provenance. LLM explanation is optional
+// and its model identity metadata never determines report persistability.
 var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persistable")
 
 // RunResultPayloadSchemaVersion is the immutable schema version of the
@@ -40,8 +40,8 @@ type PersistedLLMFailure struct {
 	TimeoutBudgetMS   int64  `json:"timeout_budget_ms"`
 }
 
-// PersistedLLMExplanation keeps the model explanation explicitly
-// non-authoritative and records which response produced it.
+// PersistedLLMExplanation keeps model-generated text explicitly non-authoritative.
+// Provider/model/response fields are optional diagnostics because some gateways omit them.
 type PersistedLLMExplanation struct {
 	Text           string `json:"text"`
 	ProviderID     string `json:"provider_id,omitempty"`

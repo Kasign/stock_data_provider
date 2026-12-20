@@ -333,8 +333,13 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		t.Fatalf("finish fixture Stage: %v", err)
 	}
 
-	payload := json.RawMessage(`{"schema_version":"2.5.0","run_ref":"` + runRef + `","report_status":"diagnostic","run_status":"succeeded","report_diagnostic":{"reason_code":"test_diagnostic","message":"测试诊断报告"},"result_summary":{"stage_outcomes":{"context":"succeeded"},"excluded_stages":[],"missing_stage_codes":[],"degraded_stage_codes":[],"blocked_stage_codes":[],"reason_codes":[],"risk_gate_decisions":{},"coverage":1,"quality_status":"valid","actionability_status":"not_evaluated"}}`)
 	input := completeFinalizationForTest()
+	payload, _ := json.Marshal(map[string]any{
+		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_status": "succeeded",
+		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
+		"result_summary": input.Summary,
+	})
 	input.RunRef = runRef
 	// The fixture above moves the Run from created version 1 to running version 2.
 	input.ExpectedVersion = 2

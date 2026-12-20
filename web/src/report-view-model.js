@@ -193,7 +193,15 @@ function projectDiagnosticReport(envelope, report) {
   if (!summary.stage_outcomes || typeof summary.stage_outcomes !== "object" || Array.isArray(summary.stage_outcomes)) {
     throw fail("result_summary.stage_outcomes 必须是对象");
   }
-  for (const field of ["excluded_stages", "missing_stage_codes", "degraded_stage_codes", "blocked_stage_codes", "reason_codes"]) {
+  if (!Array.isArray(summary.excluded_stages)) throw fail("result_summary.excluded_stages 必须是数组");
+  const excludedStages = summary.excluded_stages.map((item) => {
+    const stage = requireObject(item, "result_summary.excluded_stages[]");
+    if (!nonEmptyString(stage.stage_code) || !nonEmptyString(stage.reason_code)) {
+      throw fail("result_summary.excluded_stages[] 缺少 Stage 或原因代码");
+    }
+    return { stageCode: stage.stage_code, reasonCode: stage.reason_code, ruleVersion: stage.rule_version || "" };
+  });
+  for (const field of ["missing_stage_codes", "degraded_stage_codes", "blocked_stage_codes", "reason_codes"]) {
     stringList(summary[field], "result_summary." + field);
   }
   if (!summary.risk_gate_decisions || typeof summary.risk_gate_decisions !== "object" || Array.isArray(summary.risk_gate_decisions)) {
@@ -218,7 +226,7 @@ function projectDiagnosticReport(envelope, report) {
     reportDiagnostic: { reasonCode: diagnostic.reason_code, message: diagnostic.message },
     resultSummary: {
       stageOutcomes: summary.stage_outcomes,
-      excludedStages: summary.excluded_stages,
+      excludedStages,
       missingStageCodes: summary.missing_stage_codes,
       degradedStageCodes: summary.degraded_stage_codes,
       blockedStageCodes: summary.blocked_stage_codes,

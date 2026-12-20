@@ -123,16 +123,18 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 }
 
 func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
-	for _, status := range []domain.RunStatus{domain.RunCancelled, domain.RunFailed, domain.RunPartial} {
-		t.Run(string(status), func(t *testing.T) {
+	for _, item := range []struct{ status domain.RunStatus; reason string }{
+		{domain.RunCancelled, "user_cancelled"}, {domain.RunFailed, "deadline_exceeded"}, {domain.RunPartial, "deadline_exceeded"},
+	} {
+		t.Run(string(item.status), func(t *testing.T) {
 			run := terminalRunWithResultRef()
-			run.Run.Status = status
-			run.Run.TerminationReason = "user_cancelled"
+			run.Run.Status = item.status
+			run.Run.TerminationReason = item.reason
 			runs := &runResultRunReaderStub{result: run}
 			results := &runResultReaderStub{result: validRunResultReadRecord()}
 			service := newGetRunResultServiceForTest(t, runs, results)
 			if _, err := service.GetRunResult(context.Background(), "run-1"); err != nil {
-				t.Fatalf("terminal Run %s with result_ref must be readable: %v", status, err)
+				t.Fatalf("terminal Run %s with result_ref must be readable: %v", item.status, err)
 			}
 		})
 	}

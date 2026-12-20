@@ -198,7 +198,6 @@ func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 	for name, mutate := range map[string]func(*LLMExplanation){
 		"empty text":        func(value *LLMExplanation) { value.Text = "  " },
 		"wrong authority":   func(value *LLMExplanation) { value.Authority = "authoritative" },
-		"untrimmed version": func(value *LLMExplanation) { value.ModelVersion = " v1 " },
 	} {
 		t.Run(name, func(t *testing.T) {
 			composed := validPersistableComposedResult(t)
