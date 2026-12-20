@@ -64,7 +64,7 @@ func TestCancellationFinalizerAggregatesAndPersists(t *testing.T) {
 	}
 	var report struct {
 		ReportStatus string `json:"report_status"`
-		RunStatus domain.RunStatus `json:"run_status"`
+		RunStatus    domain.RunStatus `json:"run_status"`
 	}
 	if err := json.Unmarshal(store.record.ResultPayload, &report); err != nil ||
 		report.ReportStatus != "diagnostic" || report.RunStatus != domain.RunCancelled {

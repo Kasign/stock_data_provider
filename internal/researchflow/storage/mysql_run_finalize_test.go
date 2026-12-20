@@ -149,9 +149,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 	input.ResultSchemaVersion = "2.5.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-		"run_status": "succeeded",
+		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary": input.Summary,
+		"result_summary":    input.Summary,
 	})
 	staleSummary := input
 	staleSummary.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageFailed}
@@ -180,7 +180,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_outbox WHERE run_ref = ? AND event_type = ?`, runRef, runFinalizedEventType).Scan(&outboxCount); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_run_results WHERE run_ref = ?`, runRef).Scan(&runResultCount); err != nil { t.Fatal(err) }
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM researchflow_run_results WHERE run_ref = ?`, runRef).Scan(&runResultCount); err != nil {
+		t.Fatal(err)
+	}
 	if summaryCount != 1 || outboxCount != 1 || runResultCount != 1 {
 		t.Fatalf("summary count=%d outbox count=%d, want one each", summaryCount, outboxCount)
 	}
@@ -387,7 +389,7 @@ func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 
 func completeFinalizationForTest() RunFinalization {
 	summary := domain.ResultSummary{
-		StageOutcomes: map[string]domain.StageStatus{"context": domain.StageSucceeded},
+		StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 		ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
 		DegradedStageCodes: []string{}, BlockedStageCodes: []string{}, ReasonCodes: []string{},
 		Coverage: 1, QualityStatus: "valid", RiskGateDecisions: map[string]string{},
@@ -531,9 +533,10 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 	input.ResultSchemaVersion = "2.5.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-		"run_status": "cancelled", "termination_reason": "user_cancelled",
+		"run_status":        "cancelled",
+		"termination_reason": "user_cancelled",
 		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
-		"result_summary": input.Summary,
+		"result_summary":    input.Summary,
 	})
 	updated, err := repository.FinalizeCancellationRun(ctx, input)
 	if err != nil || !updated {
@@ -779,9 +782,9 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		input.ResultRef = "race-result-" + label + "-" + suffix
 		input.ResultPayload, _ = json.Marshal(map[string]any{
 			"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-			"run_status": "succeeded",
+			"run_status":        "succeeded",
 			"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-			"result_summary": input.Summary,
+			"result_summary":    input.Summary,
 		})
 		return input
 	}

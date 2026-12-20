@@ -174,7 +174,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			projection, projectionErr := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
 				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf, DeadlineAt: snapshot.Run.DeadlineAt,
 				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
-				StageOutcomes: stageOutcomeStrings(run.ResultSummary.StageOutcomes),
+				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})
 			if !snapshot.Run.DeadlineAt.IsZero() {
