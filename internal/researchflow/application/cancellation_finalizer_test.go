@@ -2,8 +2,8 @@ package application
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"encoding/json"
 	"testing"
 	"time"
 

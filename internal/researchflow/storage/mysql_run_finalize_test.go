@@ -338,9 +338,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input := completeFinalizationForTest()
 	payload, _ := json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-		"run_status": "succeeded",
+		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary": input.Summary,
+		"result_summary":    input.Summary,
 	})
 	input.RunRef = runRef
 	// The fixture above moves the Run from created version 1 to running version 2.
@@ -397,9 +397,9 @@ func completeFinalizationForTest() RunFinalization {
 	}
 	payload, _ := json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
-		"run_status":        "succeeded",
+		"run_status": "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary":    summary,
+		"result_summary": summary,
 	})
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
