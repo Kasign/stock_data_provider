@@ -419,7 +419,6 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	}
 }
 
-
 func TestFinalizeRunRejectsMismatchedDiagnosticTerminationReasonBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	input := completeFinalizationForTest()

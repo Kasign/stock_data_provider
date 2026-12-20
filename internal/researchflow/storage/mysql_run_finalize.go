@@ -68,13 +68,13 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		return false, errors.New("Researchflow terminal finalization requires a valid RunResult identity")
 	}
 	var identity struct {
-		SchemaVersion    string `json:"schema_version"`
-		RunRef           string `json:"run_ref"`
-		ReportStatus     string `json:"report_status"`
+		SchemaVersion     string `json:"schema_version"`
+		RunRef            string `json:"run_ref"`
+		ReportStatus      string `json:"report_status"`
 		RunStatus         string `json:"run_status"`
 		TerminationReason string `json:"termination_reason"`
 		SystemAsOf        string `json:"system_as_of"`
-		ReportDiagnostic struct {
+		ReportDiagnostic  struct {
 			ReasonCode string `json:"reason_code"`
 			Message    string `json:"message"`
 		} `json:"report_diagnostic"`

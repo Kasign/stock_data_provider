@@ -359,7 +359,6 @@ func TestComposeResultRejectsInvalidUTF8AcrossNestedInputs(t *testing.T) {
 	}
 }
 
-
 func TestComposeResultDropsInvalidUTF8LLMExplanationWithoutBlockingComposition(t *testing.T) {
 	input := validCompositionInput()
 	input.LLMResponse.OutputText = string([]byte{0xff})
