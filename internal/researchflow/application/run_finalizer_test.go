@@ -111,6 +111,33 @@ func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord,
 	}
 }
 
+
+func TestRunFinalizerPersistsDiagnosticWhenRunAggregationFailed(t *testing.T) {
+	snapshot := validRunFinalizationSnapshot()
+	snapshot.Stages[0].Status = domain.StageFailed
+	snapshot.Attempts[0].Status = domain.AttemptFailed
+	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
+	projector := &runFinalizerProjectorFake{err: errors.New("failed Run must not be projected as complete")}
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{
+		now: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC),
+	}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"},
+		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized || got.Run.Status != domain.RunFailed {
+		t.Fatalf("failed Run must be finalized with its real status and diagnostic report: result=%+v err=%v", got, err)
+	}
+	if projector.request.RunRef != "" {
+		t.Fatalf("complete-report projector must not run for a failed Run: %+v", projector.request)
+	}
+	assertFinalizerDiagnosticReport(t, store.record, domain.RunFailed)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("failed Run did not expose its diagnostic report: %+v", got.Run)
+	}
+}
+
 func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)

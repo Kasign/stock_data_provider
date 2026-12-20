@@ -156,6 +156,11 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		case "", "summary_only":
 			diagnosticCode, diagnosticMessage = "template_summary_only", "当前模板未声明完整研究报告；已保存 Run 执行摘要。"
 		case "complete_report":
+			// 必要 Stage 失败或 Run 已取消时，只能保存执行诊断，不能用部分事实冒充完整研究报告。
+			if run.Status == domain.RunFailed || run.Status == domain.RunCancelled {
+				diagnosticCode, diagnosticMessage = "run_not_eligible_for_complete_report", "Run 未成功完成必要阶段；已保存执行诊断摘要。"
+				break
+			}
 			if f.projector == nil {
 				diagnosticCode, diagnosticMessage = "report_projector_unconfigured", "完整报告投影器未配置；已保存 Run 执行摘要。"
 				break
