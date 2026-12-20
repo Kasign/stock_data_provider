@@ -97,7 +97,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 		string(domain.StageSucceeded), startedAt, finishedAt, stageRef); err != nil {
 		t.Fatalf("finish fixture Stage: %v", err)
 	}
-	finalization := RunFinalization{
+	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
 		ResultSummaryRef: "outbox-claim-summary-" + suffix, SummarySchemaVersion: "summary-v1",
 		OutboxRef: "outbox-claim-event-" + suffix, TerminalStatus: domain.RunSucceeded,
@@ -108,7 +108,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 			ReasonCodes: []string{}, Coverage: 1, QualityStatus: "valid",
 			RiskGateDecisions: map[string]string{}, ActionabilityStatus: "not_evaluated",
 		},
-	}
+	})
 	if updated, err := repository.FinalizeRun(ctx, finalization); err != nil || !updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v", updated, err)
 	}

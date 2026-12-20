@@ -407,6 +407,45 @@ func completeFinalizationForTest() RunFinalization {
 		Summary: summary, ResultRef: "result-1", ResultSchemaVersion: "2.5.0", ResultPayload: payload,
 	}
 }
+
+func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFinalization {
+	t.Helper()
+	input.ResultRef = "run-result-" + input.RunRef
+	input.ResultSchemaVersion = "2.5.0"
+	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
+		payload := map[string]any{
+			"schema_version": input.ResultSchemaVersion,
+			"run_ref": input.RunRef,
+			"report_status": "diagnostic",
+			"run_status": string(input.TerminalStatus),
+			"termination_reason": input.TerminationReason,
+			"report_diagnostic": map[string]string{
+				"reason_code": "terminal_run_diagnostic",
+				"message": "Run 已终结，保存执行诊断摘要。",
+			},
+			"result_summary": input.Summary,
+		}
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input.ResultPayload = encoded
+		return input
+	}
+	payload := map[string]string{
+		"schema_version": input.ResultSchemaVersion,
+		"run_ref": input.RunRef,
+		"report_status": "complete",
+		"system_as_of": "2026-11-09T10:00:00Z",
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.ResultPayload = encoded
+	return input
+}
+
 func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	input := completeFinalizationForTest()

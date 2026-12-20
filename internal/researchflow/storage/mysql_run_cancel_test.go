@@ -212,7 +212,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 	if err != nil || fencedStage.Status != domain.StageCancelled {
 		t.Fatalf("expired Attempt Stage was not cancelled: stage=%#v err=%v", fencedStage, err)
 	}
-	finalized, err := repository.FinalizeRun(ctx, RunFinalization{
+	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 3,
 		ResultSummaryRef: "cancel-summary-" + suffix, SummarySchemaVersion: "summary-v1",
 		OutboxRef: "cancel-outbox-" + suffix, TerminalStatus: domain.RunCancelled,
@@ -228,6 +228,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 			ActionabilityStatus: "not_evaluated",
 		},
 	})
+	finalized, err := repository.FinalizeRun(ctx, finalization)
 	if err != nil || !finalized {
 		t.Fatalf("finalize cancelled Run finalized=%v err=%v", finalized, err)
 	}

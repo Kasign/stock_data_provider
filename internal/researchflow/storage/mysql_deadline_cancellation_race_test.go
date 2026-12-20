@@ -205,7 +205,7 @@ func TestMariaDBExpiredDeadlineYieldsToCompletedStages(t *testing.T) {
 		t.Fatalf("completed Run acquired termination reason %q", reason.String)
 	}
 
-	finalized, err := repo.FinalizeRun(ctx, RunFinalization{
+	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
 		ResultSummaryRef:     "deadline-completed-summary-" + suffix,
 		SummarySchemaVersion: "summary-v1", OutboxRef: "deadline-completed-outbox-" + suffix,
@@ -218,6 +218,7 @@ func TestMariaDBExpiredDeadlineYieldsToCompletedStages(t *testing.T) {
 			ActionabilityStatus: "not_evaluated",
 		},
 	})
+	finalized, err := repo.FinalizeRun(ctx, finalization)
 	if err != nil || !finalized {
 		t.Fatalf("normal FinalizeRun finalized=%v err=%v; completed work must retain normal aggregation", finalized, err)
 	}

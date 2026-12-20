@@ -109,7 +109,7 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 		SummarySchemaVersion: "summary-v1", OutboxRef: "deadline-race-outbox-" + suffix,
 		TerminalStatus: domain.RunFailed, TerminationReason: "deadline_exceeded", Summary: summary,
 	}
-	normalInput := RunFinalization{
+	normalInput := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "normal-race-summary-" + suffix,
 		SummarySchemaVersion: "summary-v1", OutboxRef: "normal-race-outbox-" + suffix,
 		TerminalStatus: domain.RunSucceeded,
@@ -120,7 +120,7 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 			RiskGateDecisions: map[string]string{}, Coverage: 1, QualityStatus: "valid",
 			ActionabilityStatus: "not_evaluated",
 		},
-	}
+	})
 
 	start := make(chan struct{})
 	type outcome struct {
@@ -266,7 +266,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		t.Fatalf("prepare terminal Stage: %v", err)
 	}
 
-	input := RunFinalization{
+	input := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef:               runRef,
 		ExpectedVersion:      2,
 		ResultSummaryRef:     "expired-normal-summary-" + suffix,
