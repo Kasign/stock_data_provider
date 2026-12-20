@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 	"time"
+	"unicode/utf8"
 
 	llmapp "example.com/stock-analysis-flow/internal/llm"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"

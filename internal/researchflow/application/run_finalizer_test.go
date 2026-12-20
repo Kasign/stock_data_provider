@@ -91,13 +91,13 @@ func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord,
 		t.Fatalf("terminal finalization must persist RunResult identity and payload: %+v", record)
 	}
 	var payload struct {
-		SchemaVersion string `json:"schema_version"`
-		RunRef string `json:"run_ref"`
-		ReportStatus string `json:"report_status"`
+		SchemaVersion    string `json:"schema_version"`
+		RunRef           string `json:"run_ref"`
+		ReportStatus     string `json:"report_status"`
 		RunStatus    domain.RunStatus `json:"run_status"`
 		ReportDiagnostic struct {
 			ReasonCode string `json:"reason_code"`
-			Message string `json:"message"`
+			Message    string `json:"message"`
 		} `json:"report_diagnostic"`
 		ResultSummary json.RawMessage `json:"result_summary"`
 	}

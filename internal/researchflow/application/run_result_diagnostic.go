@@ -13,7 +13,7 @@ import (
 // runResultDiagnosticPayload 是无法生成完整研究报告时仍然保存的 Run 执行报告。
 // 它只记录真实的 Run 状态、Stage 汇总和失败原因，不伪造 Quant、News 或 Risk 内容。
 type runResultDiagnosticPayload struct {
-	SchemaVersion     string               `json:"schema_version"`
+	SchemaVersion    string               `json:"schema_version"`
 	RunRef            string               `json:"run_ref"`
 	SystemAsOf        string               `json:"system_as_of,omitempty"`
 	ReportStatus      string               `json:"report_status"`
@@ -36,13 +36,13 @@ func buildDiagnosticRunResult(run domain.Run, reasonCode, message string) (*RunR
 		return nil, errors.New("Researchflow diagnostic RunResult inputs are incomplete")
 	}
 	payload := runResultDiagnosticPayload{
-		SchemaVersion:     resultvalidation.RunResultPayloadSchemaVersion,
-		RunRef:            run.Ref,
-		ReportStatus:      "diagnostic",
-		RunStatus:         run.Status,
+		SchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
+		RunRef: run.Ref,
+		ReportStatus: "diagnostic",
+		RunStatus: run.Status,
 		TerminationReason: run.TerminationReason,
-		ReportDiagnostic:  reportDiagnostic{ReasonCode: reasonCode, Message: message},
-		ResultSummary:     *run.ResultSummary,
+		ReportDiagnostic: reportDiagnostic{ReasonCode: reasonCode, Message: message},
+		ResultSummary: *run.ResultSummary,
 	}
 	// SystemAsOf 是 Run 创建时冻结的研究时点；未知或非 UTC 时不伪造时间。
 	if !run.SystemAsOf.IsZero() && run.SystemAsOf.Location() == time.UTC {

@@ -2,9 +2,9 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
-	"encoding/json"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"

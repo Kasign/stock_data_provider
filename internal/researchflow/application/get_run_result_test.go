@@ -123,10 +123,7 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 }
 
 func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
-	for _, item := range []struct {
-		status domain.RunStatus
-		reason string
-	}{
+	for _, item := range []struct{ status domain.RunStatus; reason string }{
 		{domain.RunCancelled, "user_cancelled"}, {domain.RunFailed, "deadline_exceeded"}, {domain.RunPartial, "deadline_exceeded"},
 	} {
 		t.Run(string(item.status), func(t *testing.T) {

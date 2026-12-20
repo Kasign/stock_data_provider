@@ -196,8 +196,8 @@ func TestRunResultFromComposedRequiresConclusion(t *testing.T) {
 
 func TestRunResultFromComposedRejectsNonPersistableExplanation(t *testing.T) {
 	for name, mutate := range map[string]func(*LLMExplanation){
-		"empty text":      func(value *LLMExplanation) { value.Text = "  " },
-		"wrong authority": func(value *LLMExplanation) { value.Authority = "authoritative" },
+		"empty text":        func(value *LLMExplanation) { value.Text = "  " },
+		"wrong authority":   func(value *LLMExplanation) { value.Authority = "authoritative" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			composed := validPersistableComposedResult(t)
@@ -312,6 +312,7 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	}
 }
 
+
 func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
 	diagnostic := map[string]any{
 		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
@@ -327,13 +328,12 @@ func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
 		},
 	}
 	encoded, err := json.Marshal(diagnostic)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
 		t.Fatalf("diagnostic RunResult violates published schema: %v; json=%s", err, encoded)
 	}
 }
+
 
 func TestRunResultSchemaAllowsMissingModelMetadata(t *testing.T) {
 	payload, err := RunResultFromComposed(validPersistableComposedResult(t), "run-1")
