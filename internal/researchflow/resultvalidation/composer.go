@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 	"time"
 
 	llmapp "example.com/stock-analysis-flow/internal/llm"
@@ -93,7 +94,11 @@ type ComposedResearchResult struct {
 // 它分别检查 Research Context、Evidence、Claim、Quant Envelope、Risk 和 LLM 解释，
 // 然后把它们放在不同字段中。它不会把这些内容混成一个总分，也不允许 LLM 修改事实或风险结论。
 func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (ComposedResearchResult, error) {
-	if err := validateUTF8Value(input); err != nil {
+	// 模型返回内容属于可选解释层；即使编码异常，也只能丢弃解释，不能阻断确定性报告。
+	// 其余输入仍必须严格检查 UTF-8，避免权威数据在 JSON 编码时被静默替换。
+	utf8Input := input
+	utf8Input.LLMResponse = nil
+	if err := validateUTF8Value(utf8Input); err != nil {
 		return ComposedResearchResult{}, fmt.Errorf("%w: invalid UTF-8 in composition input: %v", ErrInvalidResultComposition, err)
 	}
 	if strings.TrimSpace(input.RunID) == "" || input.SystemAsOf.IsZero() || !isUTC(input.SystemAsOf) {
@@ -142,17 +147,28 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 		quantResults = append(quantResults, validated)
 	}
 
+	// LLM 解释是可选内容，任何模型元数据或输出形态异常都只能让解释降级，不能阻断权威报告。
+	// 研究时点、事实、结论和 Risk 已由上面的确定性输入独立校验，不使用模型回传值作为依据。
 	var explanation *LLMExplanation
+	explanationStatus := strings.ToLower(strings.TrimSpace(input.ExplanationStatus))
 	if input.LLMResponse != nil {
-		value, err := validateLLMExplanation(*input.LLMResponse, input.SystemAsOf)
-		if err != nil {
-			return ComposedResearchResult{}, err
+		value, explanationErr := validateLLMExplanation(*input.LLMResponse)
+		if explanationErr == nil {
+			explanation = &value
+			explanationStatus = "complete"
+		} else {
+			explanationStatus = "failed"
 		}
-		explanation = &value
+	} else if explanationStatus == "complete" {
+		// 上游声称解释成功却没有正文时，按解释失败记录，不影响报告本身。
+		explanationStatus = "failed"
 	}
-	explanationStatus, err := validateExplanationStatus(input.ExplanationStatus, explanation)
-	if err != nil {
-		return ComposedResearchResult{}, err
+	if explanationStatus == "" {
+		explanationStatus = "absent"
+	}
+	if explanationStatus != "complete" && explanationStatus != "absent" &&
+		explanationStatus != "failed" && explanationStatus != "unconfigured" {
+		return ComposedResearchResult{}, fmt.Errorf("%w: explanation_status is invalid", ErrInvalidResultComposition)
 	}
 
 	// RiskDecision 只能从已验证的 Quant risk Envelope 计算出来。
@@ -661,26 +677,28 @@ func validateResearchClaims(values []researchapp.Claim, evidenceIDs map[string]s
 	return claimIDs, nil
 }
 
-func validateLLMExplanation(value llmapp.ModelResponse, expectedSystemAsOf time.Time) (LLMExplanation, error) {
+func validateLLMExplanation(value llmapp.ModelResponse) (LLMExplanation, error) {
+	// 只有“模型确实完成且返回了正文”决定解释能否展示。
+	// Provider、模型版本、响应 ID、模型回传时间、工具调用元数据都不是研究事实，
+	// 缺失或不匹配时不能连带阻断已经生成的确定性报告。
 	if value.Status != llmapp.ResponseCompleted || strings.TrimSpace(value.OutputText) == "" ||
-		strings.TrimSpace(value.ProviderID) == "" || strings.TrimSpace(value.ModelRequested) == "" ||
-		strings.TrimSpace(value.ModelActual) == "" || strings.TrimSpace(value.ModelVersion) == "" ||
-		strings.TrimSpace(value.ResponseID) == "" ||
-		!isUTC(value.SystemAsOf) || !value.SystemAsOf.Equal(expectedSystemAsOf) ||
-		value.Error != nil || len(value.ToolCalls) > 0 {
+		!utf8.ValidString(value.OutputText) || value.Error != nil {
 		return LLMExplanation{}, ErrInvalidLLMExplanation
 	}
-	for _, item := range value.OutputItems {
-		if item.Type == llmapp.OutputItemFunctionCall || item.Type == llmapp.OutputItemRefusal {
-			return LLMExplanation{}, ErrInvalidLLMExplanation
-		}
-	}
 	return LLMExplanation{
-		Text: value.OutputText, ProviderID: value.ProviderID,
-		ModelRequested: value.ModelRequested, ModelActual: value.ModelActual,
-		ModelVersion: value.ModelVersion, ResponseID: value.ResponseID,
+		Text: value.OutputText, ProviderID: optionalLLMMetadata(value.ProviderID),
+		ModelRequested: optionalLLMMetadata(value.ModelRequested), ModelActual: optionalLLMMetadata(value.ModelActual),
+		ModelVersion: optionalLLMMetadata(value.ModelVersion), ResponseID: optionalLLMMetadata(value.ResponseID),
 		Authority: LLMExplanationAuthority,
 	}, nil
+}
+
+// optionalLLMMetadata 只保留可安全编码的模型追踪字段；缺失值不影响解释正文。
+func optionalLLMMetadata(value string) string {
+	if !utf8.ValidString(value) {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }
 
 func pointerValue(value *string) string {

@@ -128,16 +128,40 @@ func TestComposeResultRejectsMissingEvidenceReferencesAndAsOfMismatch(t *testing
 	}
 }
 
-func TestComposeResultRejectsIncompleteOrToolCallingLLMResponse(t *testing.T) {
+func TestComposeResultDegradesInvalidLLMExplanationWithoutBlockingFacts(t *testing.T) {
 	input := validCompositionInput()
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.Status = llmapp.ResponseIncomplete
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidLLMExplanation) {
-		t.Fatalf("incomplete LLM response should fail, got %v", err)
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
 	}
+	result, err := ComposeResult(input, registry)
+	if err != nil {
+		t.Fatalf("invalid optional LLM explanation must not block deterministic composition: %v", err)
+	}
+	if result.Explanation != nil || result.ExplanationStatus != "failed" ||
+		result.RiskDecision == nil || result.RiskDecision.Status != "reject" {
+		t.Fatalf("LLM failure must be isolated from the authoritative result: %+v", result)
+	}
+
 	input = validCompositionInput()
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.ToolCalls = []llmapp.ModelToolCall{{CallID: "call-1", Name: "tool", ArgumentsJSON: "{}"}}
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidLLMExplanation) {
-		t.Fatalf("tool call response should not be treated as explanation, got %v", err)
+	input.LLMResponse.SystemAsOf = time.Time{}
+	input.LLMResponse.ProviderID = ""
+	input.LLMResponse.ModelRequested = ""
+	input.LLMResponse.ModelActual = ""
+	input.LLMResponse.ModelVersion = ""
+	input.LLMResponse.ResponseID = ""
+	result, err = ComposeResult(input, registry)
+	if err != nil {
+		t.Fatalf("optional model metadata and tool-call metadata must not block report composition: %v", err)
+	}
+	if result.Explanation == nil || result.Explanation.Text == "" || result.ExplanationStatus != "complete" {
+		t.Fatalf("non-empty completed model text should remain available without metadata: %+v", result.Explanation)
 	}
 }
 
@@ -429,11 +453,25 @@ func TestComposeResultEmptyLimitationsRequireAuthoritativeDecision(t *testing.T)
 	}
 }
 
-func TestComposeResultRejectsIncompleteLLMResponseIdentity(t *testing.T) {
+func TestComposeResultAllowsMissingModelIdentityMetadata(t *testing.T) {
 	input := validCompositionInput()
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.ModelActual = ""
-	if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidLLMExplanation) {
-		t.Fatalf("LLM response without actual model identity must fail, got %v", err)
+	input.LLMResponse.ModelVersion = ""
+	input.LLMResponse.ProviderID = ""
+	input.LLMResponse.ModelRequested = ""
+	input.LLMResponse.ResponseID = ""
+	registry, err := NewQuantOwnerPayloadRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := ComposeResult(input, registry)
+	if err != nil {
+		t.Fatalf("missing model identity metadata must not block report composition: %v", err)
+	}
+	if result.Explanation == nil || result.Explanation.Text == "" {
+		t.Fatalf("completed model text should be retained: %+v", result.Explanation)
 	}
 }
 

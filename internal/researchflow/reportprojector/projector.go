@@ -890,9 +890,8 @@ func (p *Projector) generateExplanationDetailed(
 		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "generate_error")
 		return nil, ExplanationStatusFailed, buildExplanationFailure(modelCtx, "model_generate_failed", p.deps.ModelProviderID, p.deps.ModelID, requestID, timeoutBudget, modelStartedAt, response)
 	}
-	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" ||
-		strings.TrimSpace(response.ProviderID) == "" || strings.TrimSpace(response.ModelRequested) == "" ||
-		strings.TrimSpace(response.ResponseID) == "" || response.Error != nil {
+	// 网关的模型身份字段属于可选追踪信息，不是解释正文或确定性报告的成立条件。
+	if response.Status != llm.ResponseCompleted || strings.TrimSpace(response.OutputText) == "" || response.Error != nil {
 		logExplanationFailure(request.RunRef, requestID, timeoutBudget, modelStartedAt, modelCtx, response, "incomplete_response")
 		return nil, ExplanationStatusFailed, buildExplanationFailure(modelCtx, "model_response_incomplete", p.deps.ModelProviderID, p.deps.ModelID, requestID, timeoutBudget, modelStartedAt, response)
 	}

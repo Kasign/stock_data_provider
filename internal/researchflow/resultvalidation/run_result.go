@@ -44,11 +44,11 @@ type PersistedLLMFailure struct {
 // non-authoritative and records which response produced it.
 type PersistedLLMExplanation struct {
 	Text           string `json:"text"`
-	ProviderID     string `json:"provider_id"`
-	ModelRequested string `json:"model_requested"`
-	ModelActual    string `json:"model_actual"`
-	ModelVersion   string `json:"model_version"`
-	ResponseID     string `json:"response_id"`
+	ProviderID     string `json:"provider_id,omitempty"`
+	ModelRequested string `json:"model_requested,omitempty"`
+	ModelActual    string `json:"model_actual,omitempty"`
+	ModelVersion   string `json:"model_version,omitempty"`
+	ResponseID     string `json:"response_id,omitempty"`
 	Authority      string `json:"authority"`
 }
 
@@ -439,17 +439,7 @@ func persistableExplanation(value *LLMExplanation, status string) (*PersistedLLM
 		value.Authority != LLMExplanationAuthority {
 		return nil, fmt.Errorf("%w: non-authoritative explanation is invalid", ErrRunResultNotPersistable)
 	}
-	for name, field := range map[string]string{
-		"provider_id":     value.ProviderID,
-		"model_requested": value.ModelRequested,
-		"model_actual":    value.ModelActual,
-		"model_version":   value.ModelVersion,
-		"response_id":     value.ResponseID,
-	} {
-		if err := validateRunResultNamedRef(name, field); err != nil {
-			return nil, err
-		}
-	}
+	// 模型身份字段仅用于诊断，网关可能不提供或无法确认，不能作为报告可持久化条件。
 	return &PersistedLLMExplanation{
 		Text:           value.Text,
 		ProviderID:     value.ProviderID,
