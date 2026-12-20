@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"encoding/json"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -77,8 +78,19 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 		t.Fatalf("unexpected deadline finalization result: %+v", got)
 	}
 	if store.record.ExpectedVersion != 7 || store.record.TerminalStatus != domain.RunFailed ||
-		store.record.TerminationReason != "deadline_exceeded" || store.record.ResultSummaryRef == "" || store.record.OutboxRef == "" {
+		store.record.TerminationReason != "deadline_exceeded" || store.record.ResultSummaryRef == "" ||
+		store.record.OutboxRef == "" || store.record.ResultRef == "" ||
+		store.record.ResultSchemaVersion != "2.5.0" || len(store.record.ResultPayload) == 0 ||
+		got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
 		t.Fatalf("unexpected persistence record: %+v", store.record)
+	}
+	var report struct {
+		ReportStatus string `json:"report_status"`
+		RunStatus domain.RunStatus `json:"run_status"`
+	}
+	if err := json.Unmarshal(store.record.ResultPayload, &report); err != nil ||
+		report.ReportStatus != "diagnostic" || report.RunStatus != domain.RunFailed {
+		t.Fatalf("deadline RunResult must be a failed diagnostic report: %+v err=%v", report, err)
 	}
 }
 

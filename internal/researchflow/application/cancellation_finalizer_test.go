@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"encoding/json"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -55,8 +56,19 @@ func TestCancellationFinalizerAggregatesAndPersists(t *testing.T) {
 		t.Fatalf("unexpected result: %+v", got)
 	}
 	if store.record.ExpectedVersion != 8 || store.record.TerminalStatus != domain.RunCancelled ||
-		store.record.TerminationReason != "user_cancelled" || store.record.ResultSummaryRef == "" || store.record.OutboxRef == "" {
+		store.record.TerminationReason != "user_cancelled" || store.record.ResultSummaryRef == "" ||
+		store.record.OutboxRef == "" || store.record.ResultRef == "" ||
+		store.record.ResultSchemaVersion != "2.5.0" || len(store.record.ResultPayload) == 0 ||
+		got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
 		t.Fatalf("unexpected persistence record: %+v", store.record)
+	}
+	var report struct {
+		ReportStatus string `json:"report_status"`
+		RunStatus domain.RunStatus `json:"run_status"`
+	}
+	if err := json.Unmarshal(store.record.ResultPayload, &report); err != nil ||
+		report.ReportStatus != "diagnostic" || report.RunStatus != domain.RunCancelled {
+		t.Fatalf("cancellation RunResult must be a cancelled diagnostic report: %+v err=%v", report, err)
 	}
 }
 

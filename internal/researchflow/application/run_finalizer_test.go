@@ -84,6 +84,34 @@ func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 	}
 }
 
+
+func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord, expectedStatus domain.RunStatus) {
+	t.Helper()
+	if record.ResultRef == "" || record.ResultSchemaVersion != "2.5.0" || len(record.ResultPayload) == 0 {
+		t.Fatalf("terminal finalization must persist RunResult identity and payload: %+v", record)
+	}
+	var payload struct {
+		SchemaVersion string `json:"schema_version"`
+		RunRef string `json:"run_ref"`
+		ReportStatus string `json:"report_status"`
+		RunStatus domain.RunStatus `json:"run_status"`
+		ReportDiagnostic struct {
+			ReasonCode string `json:"reason_code"`
+			Message string `json:"message"`
+		} `json:"report_diagnostic"`
+		ResultSummary json.RawMessage `json:"result_summary"`
+	}
+	if err := json.Unmarshal(record.ResultPayload, &payload); err != nil {
+		t.Fatalf("decode diagnostic RunResult: %v", err)
+	}
+	if payload.SchemaVersion != "2.5.0" || payload.RunRef != record.RunRef ||
+		payload.ReportStatus != "diagnostic" || payload.RunStatus != expectedStatus ||
+		payload.ReportDiagnostic.ReasonCode == "" || payload.ReportDiagnostic.Message == "" ||
+		len(payload.ResultSummary) == 0 {
+		t.Fatalf("diagnostic RunResult identity or content is invalid: %+v", payload)
+	}
+}
+
 func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
@@ -109,8 +137,8 @@ func TestRunFinalizerDoesNotProjectCompleteReportAfterDeadline(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
@@ -127,8 +155,12 @@ func TestRunFinalizerDoesNotProjectCompleteReportAfterDeadline(t *testing.T) {
 	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummary == nil {
 		t.Fatalf("post-Deadline report projection must preserve a partial summary: %+v", got)
 	}
-	if projector.request.RunRef != "" || store.record.ResultRef != "" || len(store.record.ResultPayload) != 0 {
-		t.Fatalf("report projector must not run after Deadline: request=%+v record=%+v", projector.request, store.record)
+	if projector.request.RunRef != "" {
+		t.Fatalf("report projector must not run after Deadline: request=%+v", projector.request)
+	}
+	assertFinalizerDiagnosticReport(t, store.record, domain.RunPartial)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("deadline fallback did not expose its diagnostic report: %+v", got.Run)
 	}
 	foundDeadlineReason := false
 	for _, reason := range store.record.Summary.ReasonCodes {
@@ -148,8 +180,8 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 	clock := &runFinalizerSequenceClockFake{values: []time.Time{deadline.Add(-time.Minute), deadline.Add(time.Second)}}
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
-		ResultRef: "late-result", SchemaVersion: "2.4.0",
-		Payload: json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		ResultRef: "late-result", SchemaVersion: "2.5.0",
+		Payload: json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, clock, &runFinalizerIDsFake{}, projector,
 		runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
@@ -160,9 +192,10 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("late projection should fall back to the completed Stage summary: %v", err)
 	}
-	if !got.Finalized || got.Run.Status != domain.RunPartial || store.record.ResultRef != "" {
-		t.Fatalf("late projection was not downgraded to a summary-only partial Run: result=%+v record=%+v", got, store.record)
+	if !got.Finalized || got.Run.Status != domain.RunPartial {
+		t.Fatalf("late projection was not downgraded to a partial Run: result=%+v record=%+v", got, store.record)
 	}
+	assertFinalizerDiagnosticReport(t, store.record, domain.RunPartial)
 	found := false
 	for _, reason := range store.record.Summary.ReasonCodes {
 		if reason == "complete_report_deadline_exceeded" {
@@ -208,8 +241,8 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
@@ -219,7 +252,7 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.4.0" || len(store.record.ResultPayload) == 0 {
+	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.5.0" || len(store.record.ResultPayload) == 0 {
 		t.Fatalf("RunResult projection was not persisted: %+v", store.record)
 	}
 	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
@@ -246,18 +279,20 @@ func TestRunFinalizerRejectsUnboundRunResultProjection(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
-		t.Fatal("expected unbound RunResult projection to be rejected")
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized {
+		t.Fatalf("unbound projection should fall back to a diagnostic report: result=%+v err=%v", got, err)
 	}
-	if store.record.ResultRef != "" {
-		t.Fatalf("unbound RunResult reached persistence: %+v", store.record)
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("diagnostic fallback was not attached to Run: %+v", got.Run)
 	}
 }
 
@@ -265,19 +300,18 @@ func TestRunFinalizerRejectsRunResultWithDifferentSystemAsOf(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
-		t.Fatal("expected RunResult with mismatched SystemAsOf to be rejected")
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized {
+		t.Fatalf("PIT-mismatched projection should fall back to a diagnostic report: result=%+v err=%v", got, err)
 	}
-	if store.record.ResultRef != "" {
-		t.Fatalf("PIT-mismatched RunResult reached persistence: %+v", store.record)
-	}
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
 func TestRunFinalizerRejectsMissingConfiguredRunResultProjection(t *testing.T) {
@@ -287,12 +321,11 @@ func TestRunFinalizerRejectsMissingConfiguredRunResultProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
-		t.Fatal("expected configured projector returning nil to fail finalization")
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized {
+		t.Fatalf("nil projector result should fall back to a diagnostic report: result=%+v err=%v", got, err)
 	}
-	if store.record.RunRef != "" || store.record.ResultRef != "" {
-		t.Fatalf("incomplete report projection reached persistence: %+v", store.record)
-	}
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
 type runFinalizerOutputKindSpy struct {
@@ -308,8 +341,8 @@ func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.4.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.4.0","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		SchemaVersion: "2.5.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		projector, &runFinalizerOutputKindSpy{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
@@ -320,8 +353,12 @@ func TestRunFinalizerSummaryOnlyTemplateNeverProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.record.ResultRef != "" || got.Run.ResultRef != nil || projector.request.RunRef != "" {
-		t.Fatalf("summary-only template must never produce a RunResult: record=%+v run=%+v request=%+v", store.record, got.Run, projector.request)
+	if projector.request.RunRef != "" {
+		t.Fatalf("summary-only template must not invoke the complete-report projector: %+v", projector.request)
+	}
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("summary-only terminal Run did not expose its diagnostic report: %+v", got.Run)
 	}
 }
 
@@ -332,12 +369,11 @@ func TestRunFinalizerCompleteReportTemplateRequiresProjector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
-		t.Fatal("complete_report template without a projector must fail finalization")
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized {
+		t.Fatalf("missing projector should still persist a diagnostic report: result=%+v err=%v", got, err)
 	}
-	if store.record.RunRef != "" {
-		t.Fatalf("refused finalization still reached persistence: %+v", store.record)
-	}
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
 func TestRunFinalizerRejectsUnknownOrUnreadableOutputKind(t *testing.T) {
@@ -357,12 +393,11 @@ func TestRunFinalizerRejectsUnknownOrUnreadableOutputKind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.Finalize(context.Background(), "run-normal"); err == nil {
-				t.Fatal("unreadable or unknown output kind must fail finalization")
+			got, err := f.Finalize(context.Background(), "run-normal")
+			if err != nil || !got.Finalized {
+				t.Fatalf("unreadable or unknown output kind must still persist a diagnostic report: result=%+v err=%v", got, err)
 			}
-			if store.record.RunRef != "" {
-				t.Fatalf("refused finalization still reached persistence: %+v", store.record)
-			}
+			assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 		})
 	}
 }
@@ -407,8 +442,12 @@ func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *t
 	if err != nil {
 		t.Fatalf("unavailable complete report must not prevent summary finalization: %v", err)
 	}
-	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultRef != nil {
+	if !got.Finalized || got.Run.Status != domain.RunPartial {
 		t.Fatalf("Run without its declared complete report must not remain succeeded: %+v", got.Run)
+	}
+	assertFinalizerDiagnosticReport(t, store.record, domain.RunPartial)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("Run did not expose its diagnostic fallback: %+v", got.Run)
 	}
 	if got.Run.ResultSummary.QualityStatus != "degraded" || got.Run.ResultSummary.ActionabilityStatus != "blocked" || store.record.TerminalStatus != domain.RunPartial {
 		t.Fatalf("unavailable report was not reflected in the persisted Run summary: run=%+v record=%+v", got.Run, store.record)
@@ -424,7 +463,7 @@ func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *t
 	}
 }
 
-func TestRunFinalizerPropagatesUnexpectedProjectorErrorWithoutPersisting(t *testing.T) {
+func TestRunFinalizerPersistsDiagnosticReportWhenProjectorReturnsInfrastructureError(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projectorErr := errors.New("quant result storage unavailable")
 	projector := &runFinalizerProjectorFake{err: projectorErr}
@@ -436,12 +475,11 @@ func TestRunFinalizerPropagatesUnexpectedProjectorErrorWithoutPersisting(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Finalize(context.Background(), "run-normal"); !errors.Is(err, projectorErr) {
-		t.Fatalf("unexpected projector infrastructure error must propagate, got %v", err)
+	got, err := f.Finalize(context.Background(), "run-normal")
+	if err != nil || !got.Finalized {
+		t.Fatalf("projector error must not prevent a truthful diagnostic report: result=%+v err=%v", got, err)
 	}
-	if store.record.RunRef != "" {
-		t.Fatalf("unexpected projector error must not be converted into report-unavailable finalization: %+v", store.record)
-	}
+	assertFinalizerDiagnosticReport(t, store.record, got.Run.Status)
 }
 
 func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
@@ -481,15 +519,18 @@ func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unavailable report must not block Run finalization: %v", err)
 	}
-	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummaryRef == nil || got.Run.ResultRef != nil {
+	if !got.Finalized || got.Run.Status != domain.RunPartial || got.Run.ResultSummaryRef == nil {
 		t.Fatalf("Run should retain a partial summary without a complete report: %+v", got.Run)
+	}
+	assertFinalizerDiagnosticReport(t, store.record, domain.RunPartial)
+	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
+		t.Fatalf("partial Run did not expose diagnostic report: %+v", got.Run)
 	}
 	if got.Run.ResultSummary.StageOutcomes["quant.trend"] != domain.StageSucceeded ||
 		got.Run.ResultSummary.StageOutcomes["quant.risk"] != domain.StageFailed {
 		t.Fatalf("independent successful Stage and unavailable Risk outcome were not preserved: %+v", got.Run.ResultSummary.StageOutcomes)
 	}
-	if store.record.RunRef != "run-normal" || store.record.ResultRef != "" ||
-		store.record.ResultSchemaVersion != "" || len(store.record.ResultPayload) != 0 {
-		t.Fatalf("unavailable report must persist only the ResultSummary: %+v", store.record)
+	if store.record.RunRef != "run-normal" {
+		t.Fatalf("terminal Run must persist a diagnostic RunResult with its summary: %+v", store.record)
 	}
 }

@@ -319,10 +319,12 @@ func validateRunResultProjection(projection *RunResultProjection, trustedRunRef 
 		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
 		SystemAsOf    string `json:"system_as_of"`
+		ReportStatus  string `json:"report_status"`
 	}
 	if err := json.Unmarshal(projection.Payload, &identity); err != nil ||
 		identity.SchemaVersion != projection.SchemaVersion || identity.RunRef != trustedRunRef ||
-		identity.SystemAsOf != expectedSystemAsOf.UTC().Format(time.RFC3339Nano) {
+		identity.SystemAsOf != expectedSystemAsOf.UTC().Format(time.RFC3339Nano) ||
+		identity.ReportStatus != "complete" {
 		return errors.New("Researchflow RunResult payload is not bound to the finalizing Run and its SystemAsOf")
 	}
 	return nil
