@@ -295,7 +295,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 			RiskGateDecisions: map[string]string{}, Coverage: 1, QualityStatus: "valid",
 			ActionabilityStatus: "not_evaluated",
 		},
-	}
+	})
 	if finalized, err := repository.FinalizeRun(ctx, input); err == nil || finalized {
 		t.Fatalf("normal finalization after the persisted Deadline must not commit: finalized=%v err=%v", finalized, err)
 	}
