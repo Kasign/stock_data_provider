@@ -75,7 +75,33 @@ function pushResearchflowCollection(lines, title, values, fields, getTitle) {
   });
 }
 
+
+function buildResearchflowDiagnosticMarkdown(report) {
+  const summary = report.result_summary || {};
+  const lines = [
+    "# A 股研究执行诊断报告", "",
+    "- Run ID：" + valueText(report.run_ref),
+    "- Run 状态：" + valueText(report.run_status),
+    "- 终止原因：" + valueText(report.termination_reason),
+    "- 报告版本：" + valueText(report.schema_version),
+    "- 原因代码：" + valueText(report.report_diagnostic?.reason_code),
+    "- 诊断说明：" + valueText(report.report_diagnostic?.message),
+    "",
+    "> 这是执行诊断报告，不是完整研究报告。未生成的研究结论和 RiskDecision 不代表通过，也不构成交易建议。",
+    "", "## 执行摘要", ""
+  ];
+  pushFields(lines, summary, [
+    ["Stage 覆盖率", "coverage"], ["质量状态", "quality_status"],
+    ["可操作性状态", "actionability_status"], ["Stage Outcomes", "stage_outcomes"],
+    ["缺失 Stage", "missing_stage_codes"], ["降级 Stage", "degraded_stage_codes"],
+    ["阻断 Stage", "blocked_stage_codes"], ["排除 Stage", "excluded_stages"],
+    ["Risk Gate Decisions", "risk_gate_decisions"], ["汇总原因", "reason_codes"]
+  ]);
+  return lines.join("\\n") + "\\n";
+}
+
 function buildResearchflowReportMarkdown(report) {
+  if (report.report_status === "diagnostic") return buildResearchflowDiagnosticMarkdown(report);
   const conclusion = report.conclusion || {};
   const risk = report.risk_decision || {};
   const explanation = report.explanation || {};

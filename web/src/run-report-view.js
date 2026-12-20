@@ -146,8 +146,72 @@ function appendKeyValueLines(document, parent, lines) {
   return grid;
 }
 
+
+function renderDiagnosticReportView({ document, view, runStatusLabel }) {
+  const metricRoot = document.querySelector("#task-result-metrics");
+  const root = document.querySelector("#task-result-structured");
+  const note = document.querySelector("#task-result-note");
+  metricRoot.replaceChildren();
+  root.replaceChildren();
+  if (note) {
+    note.textContent = "这是 Run 执行诊断报告，不是完整研究报告；未生成的研究结论和 RiskDecision 不代表通过，也不构成交易建议。";
+    note.className = "task-result-note is-report-research-only";
+  }
+  const metrics = [
+    ["报告性质", "执行诊断报告"],
+    ["Run 状态", runStatusLabel ? runStatusLabel(view.runStatus) : view.runStatus],
+    ["数据质量", view.resultSummary.qualityStatus],
+    ["可操作性", view.resultSummary.actionabilityStatus]
+  ];
+  for (const [label, value] of metrics) {
+    const card = document.createElement("div");
+    card.className = "task-result-metric";
+    const caption = document.createElement("small");
+    caption.textContent = label;
+    const amount = document.createElement("strong");
+    amount.textContent = display(value);
+    card.append(caption, amount);
+    metricRoot.append(card);
+  }
+  const reason = appendSection(document, root, "报告生成诊断", "report-diagnostic");
+  appendKeyValueLines(document, reason.body, [
+    ["原因代码", view.reportDiagnostic.reasonCode],
+    ["说明", view.reportDiagnostic.message],
+    ["Run 状态", view.runStatus],
+    ["终止原因", view.terminationReason],
+    ["Run 引用", view.runRef],
+    ["报告引用", view.resultRef],
+    ["结果 Schema", view.resultSchemaVersion]
+  ]);
+  const summary = view.resultSummary;
+  const coverage = appendSection(document, root, "执行覆盖与质量摘要", "report-run-summary");
+  appendKeyValueLines(document, coverage.body, [
+    ["Stage 覆盖率", (summary.coverage * 100).toFixed(1) + "%"],
+    ["质量状态", summary.qualityStatus],
+    ["可操作性状态", summary.actionabilityStatus],
+    ["缺失 Stage", summary.missingStageCodes],
+    ["降级 Stage", summary.degradedStageCodes],
+    ["阻断 Stage", summary.blockedStageCodes],
+    ["排除 Stage", summary.excludedStages],
+    ["风险门禁记录", summary.riskGateDecisions],
+    ["汇总原因", summary.reasonCodes]
+  ]);
+  const outcomes = appendSection(document, root, "Stage 执行结果", "report-stage-outcomes");
+  for (const [code, status] of Object.entries(summary.stageOutcomes)) {
+    const row = document.createElement("div");
+    row.className = "report-stage-row";
+    const name = document.createElement("strong");
+    name.textContent = code;
+    row.append(name);
+    appendBadge(document, row, display(status), status === "succeeded" ? "positive" : status === "degraded" ? "warning" : "muted");
+    outcomes.body.append(row);
+  }
+  return view;
+}
+
 export function renderRunReportView({ document, view, runStatusLabel, runSummary = null }) {
   if (!view || view.isFullReport !== true) throw fail("拒绝渲染非完整报告视图");
+  if (view.isDiagnosticReport === true) return renderDiagnosticReportView({ document, view, runStatusLabel });
   const metricRoot = document.querySelector("#task-result-metrics");
   const root = document.querySelector("#task-result-structured");
   const note = document.querySelector("#task-result-note");

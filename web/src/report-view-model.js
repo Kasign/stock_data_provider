@@ -82,16 +82,18 @@ function projectExplanation(status, value) {
     const explanation = requireObject(value, "explanation");
     if (!nonEmptyString(explanation.text)) throw fail("explanation.text 必须是非空文本");
     for (const field of ["provider_id", "model_requested", "model_actual", "model_version", "response_id"]) {
-      if (!nonEmptyString(explanation[field])) throw fail("explanation." + field + " 必须非空");
+      if (explanation[field] !== undefined && explanation[field] !== null && typeof explanation[field] !== "string") {
+        throw fail("explanation." + field + " 类型无效");
+      }
     }
     if (explanation.authority !== "non_authoritative") throw fail("explanation.authority 必须是 non_authoritative");
     return {
       text: explanation.text,
-      providerId: explanation.provider_id,
-      modelRequested: explanation.model_requested,
-      modelActual: explanation.model_actual,
-      modelVersion: explanation.model_version,
-      responseId: explanation.response_id,
+      providerId: explanation.provider_id || "",
+      modelRequested: explanation.model_requested || "",
+      modelActual: explanation.model_actual || "",
+      modelVersion: explanation.model_version || "",
+      responseId: explanation.response_id || "",
       authority: explanation.authority
     };
   }
@@ -178,6 +180,57 @@ function projectSources(value) {
   };
 }
 
+
+function projectDiagnosticReport(envelope, report) {
+  if (!["succeeded", "partial", "failed", "cancelled"].includes(report.run_status)) {
+    throw fail("diagnostic.run_status 不受支持");
+  }
+  const diagnostic = requireObject(report.report_diagnostic, "report_diagnostic");
+  if (!nonEmptyString(diagnostic.reason_code) || !nonEmptyString(diagnostic.message)) {
+    throw fail("report_diagnostic 必须包含原因代码和说明");
+  }
+  const summary = requireObject(report.result_summary, "result_summary");
+  if (!summary.stage_outcomes || typeof summary.stage_outcomes !== "object" || Array.isArray(summary.stage_outcomes)) {
+    throw fail("result_summary.stage_outcomes 必须是对象");
+  }
+  for (const field of ["excluded_stages", "missing_stage_codes", "degraded_stage_codes", "blocked_stage_codes", "reason_codes"]) {
+    stringList(summary[field], "result_summary." + field);
+  }
+  if (!summary.risk_gate_decisions || typeof summary.risk_gate_decisions !== "object" || Array.isArray(summary.risk_gate_decisions)) {
+    throw fail("result_summary.risk_gate_decisions 必须是对象");
+  }
+  if (typeof summary.coverage !== "number" || !Number.isFinite(summary.coverage) || summary.coverage < 0 || summary.coverage > 1) {
+    throw fail("result_summary.coverage 必须是 0 到 1 之间的数字");
+  }
+  if (!nonEmptyString(summary.quality_status) || !nonEmptyString(summary.actionability_status)) {
+    throw fail("result_summary 缺少质量或可操作性状态");
+  }
+  return {
+    isFullReport: true,
+    isDiagnosticReport: true,
+    rawReport: report,
+    runRef: envelope.run_ref,
+    resultRef: envelope.result_ref,
+    resultSchemaVersion: envelope.result_schema_version ?? report.schema_version ?? null,
+    reportStatus: "diagnostic",
+    runStatus: report.run_status,
+    terminationReason: report.termination_reason || "",
+    reportDiagnostic: { reasonCode: diagnostic.reason_code, message: diagnostic.message },
+    resultSummary: {
+      stageOutcomes: summary.stage_outcomes,
+      excludedStages: summary.excluded_stages,
+      missingStageCodes: summary.missing_stage_codes,
+      degradedStageCodes: summary.degraded_stage_codes,
+      blockedStageCodes: summary.blocked_stage_codes,
+      reasonCodes: summary.reason_codes,
+      coverage: summary.coverage,
+      qualityStatus: summary.quality_status,
+      riskGateDecisions: summary.risk_gate_decisions,
+      actionabilityStatus: summary.actionability_status
+    }
+  };
+}
+
 export function projectReportView(response) {
   const envelope = requireObject(response, "完整报告响应");
   // WebUI 只连接当前部署的一个 Server；版本号作为元数据保留，不作为接收门槛。
@@ -185,6 +238,8 @@ export function projectReportView(response) {
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
   const report = requireObject(envelope.report, "report");
   if (report.run_ref !== envelope.run_ref) throw fail("report 与包络的 run_ref 不一致");
+  if (report.report_status === "diagnostic") return projectDiagnosticReport(envelope, report);
+  if (report.report_status !== "complete") throw fail("report.report_status 必须是 complete 或 diagnostic");
   parseISO(report.system_as_of, "report.system_as_of");
   const conclusion = projectConclusion(report.conclusion);
   const explanation = projectExplanation(report.explanation_status, report.explanation);
@@ -247,6 +302,8 @@ export function projectReportView(response) {
   }
   return {
     isFullReport: true,
+    isDiagnosticReport: false,
+    reportStatus: "complete",
     // rawReport 保留已校验的原始载荷，供复制/下载使用；页面渲染只读视图字段。
     rawReport: report,
     runRef: envelope.run_ref,

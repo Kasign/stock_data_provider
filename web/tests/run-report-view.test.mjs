@@ -29,7 +29,8 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.4.0",
+    schema_version: "2.5.0",
+    report_status: "complete",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
     sources: {
@@ -96,7 +97,7 @@ function validEnvelope(overrides = {}) {
     schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.4.0",
+    result_schema_version: "2.5.0",
     report: validReport(),
     ...overrides
   };
@@ -114,7 +115,7 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.4.0");
+  assert.equal(view.resultSchemaVersion, "2.5.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
@@ -128,6 +129,32 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.newsItems[0].canonical_url, "https://publisher.example/article/1");
   assert.equal(view.newsClaims[0].statement, "新闻陈述");
   assert.equal(view.quantDetails[0].payload.value, 12.5);
+});
+
+
+test("诊断报告展示真实 Run 状态与 Stage 摘要，不生成 Risk 结论", () => {
+  const report = {
+    schema_version: "2.5.0", report_status: "diagnostic", run_ref: "run_report",
+    run_status: "cancelled", termination_reason: "user_cancelled",
+    report_diagnostic: { reason_code: "run_cancelled", message: "Run 已由用户取消" },
+    result_summary: {
+      stage_outcomes: { "news.collect": "succeeded", "quant.risk": "cancelled" },
+      excluded_stages: [], missing_stage_codes: ["quant.risk"], degraded_stage_codes: [],
+      blocked_stage_codes: [], reason_codes: ["user_cancelled"], coverage: 0.5,
+      quality_status: "degraded", actionability_status: "blocked", risk_gate_decisions: {}
+    }
+  };
+  const envelope = { run_ref: "run_report", result_ref: "run_result_01", result_schema_version: "2.5.0", report };
+  const view = projectReportView(envelope);
+  assert.equal(view.isDiagnosticReport, true);
+  assert.equal(view.runStatus, "cancelled");
+  const document = new FakeDocument();
+  renderRunReportView({ document, view, runStatusLabel: value => value });
+  const rendered = document.querySelector("#task-result-structured").textContent;
+  assert.match(rendered, /run_cancelled/);
+  assert.match(rendered, /quant.risk/);
+  assert.match(rendered, /cancelled/);
+  assert.match(document.querySelector("#task-result-note").textContent, /不代表通过/);
 });
 
 test("projectReportView 不按包络、结果或报告版本号拒绝结构有效的报告", () => {
@@ -146,6 +173,16 @@ test("projectReportView 不按包络、结果或报告版本号拒绝结构有�
   const versionless = projectReportView(withoutVersions);
   assert.equal(versionless.isFullReport, true);
   assert.equal(versionless.resultSchemaVersion, null);
+});
+
+
+test("projectReportView 不要求 LLM 模型身份元数据", () => {
+  const report = validReport();
+  report.explanation = { text: "有效解释正文", authority: "non_authoritative" };
+  const view = projectReportView(validEnvelope({ report }));
+  assert.equal(view.explanation.text, "有效解释正文");
+  assert.equal(view.explanation.providerId, "");
+  assert.equal(view.explanation.modelActual, "");
 });
 
 test("projectReportView 接受未配置大模型的降级报告", () => {
