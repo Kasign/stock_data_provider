@@ -418,7 +418,6 @@ func TestRunResultFromComposedRevalidatesQuantRiskProjection(t *testing.T) {
 	assertRunResultRejected(t, composed, "run-1")
 }
 
-
 func TestRunResultFromComposedNormalizesInvalidLLMFailureTelemetry(t *testing.T) {
 	composed := validPersistableComposedResult(t)
 	composed.Explanation = nil

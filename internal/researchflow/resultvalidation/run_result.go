@@ -464,9 +464,10 @@ func persistableExplanation(value *LLMExplanation, status string) *PersistedLLME
 	return &PersistedLLMExplanation{
 		Text: value.Text, ProviderID: optionalLLMMetadata(value.ProviderID),
 		ModelRequested: optionalLLMMetadata(value.ModelRequested),
-		ModelActual: optionalLLMMetadata(value.ModelActual),
+		ModelActual:  optionalLLMMetadata(value.ModelActual),
 		ModelVersion: optionalLLMMetadata(value.ModelVersion),
-		ResponseID: optionalLLMMetadata(value.ResponseID), Authority: value.Authority,
+		ResponseID:   optionalLLMMetadata(value.ResponseID),
+		Authority:    value.Authority,
 	}
 }
 
