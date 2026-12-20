@@ -428,6 +428,7 @@ func TestRunResultFromComposedNormalizesInvalidLLMFailureTelemetry(t *testing.T)
 	composed.ExplanationFailure = &PersistedLLMFailure{
 		ReasonCode: " ", SafeMessage: " ", HTTPStatus: &invalidHTTP,
 		RetryAfterSeconds: &negativeRetryAfter, DurationMS: -5, TimeoutBudgetMS: -10,
+		ContextStatus: "gateway_unknown", ProviderID: "\xff",
 	}
 	payload, err := RunResultFromComposed(composed, "run-1")
 	if err != nil {
@@ -436,7 +437,8 @@ func TestRunResultFromComposedNormalizesInvalidLLMFailureTelemetry(t *testing.T)
 	if payload.ExplanationFailure == nil || payload.ExplanationFailure.ReasonCode == "" ||
 		payload.ExplanationFailure.SafeMessage == "" || payload.ExplanationFailure.DurationMS != 0 ||
 		payload.ExplanationFailure.TimeoutBudgetMS != 0 || payload.ExplanationFailure.HTTPStatus != nil ||
-		payload.ExplanationFailure.RetryAfterSeconds != nil {
+		payload.ExplanationFailure.RetryAfterSeconds != nil || payload.ExplanationFailure.ContextStatus != "" ||
+		payload.ExplanationFailure.ProviderID != "" {
 		t.Fatalf("LLM failure telemetry was not safely normalized: %+v", payload.ExplanationFailure)
 	}
 	encoded, err := json.Marshal(payload)

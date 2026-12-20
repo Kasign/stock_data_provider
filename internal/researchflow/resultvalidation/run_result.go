@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // ErrRunResultNotPersistable is returned when a complete report lacks its
@@ -405,11 +406,25 @@ func persistableExplanationFailure(value *PersistedLLMFailure, status string) *P
 		value = &PersistedLLMFailure{}
 	}
 	copy := *value
-	if strings.TrimSpace(copy.ReasonCode) == "" {
+	copy.ReasonCode = optionalLLMMetadata(copy.ReasonCode)
+	copy.SafeMessage = optionalLLMMetadata(copy.SafeMessage)
+	if copy.ReasonCode == "" {
 		copy.ReasonCode = "explanation_failed"
 	}
-	if strings.TrimSpace(copy.SafeMessage) == "" {
+	if copy.SafeMessage == "" {
 		copy.SafeMessage = "模型解释生成失败；完整研究报告仍可使用确定性结论和风险信息。"
+	}
+	// 这些字段是模型调用遥测，未知状态或非法编码时直接丢弃，不影响报告。
+	copy.ProviderID = optionalLLMMetadata(copy.ProviderID)
+	copy.ModelID = optionalLLMMetadata(copy.ModelID)
+	copy.RequestID = optionalLLMMetadata(copy.RequestID)
+	copy.GatewayRequestID = optionalLLMMetadata(copy.GatewayRequestID)
+	copy.UpstreamRequestID = optionalLLMMetadata(copy.UpstreamRequestID)
+	copy.ResponseStatus = optionalLLMMetadata(copy.ResponseStatus)
+	copy.ErrorKind = optionalLLMMetadata(copy.ErrorKind)
+	copy.ErrorCode = optionalLLMMetadata(copy.ErrorCode)
+	if copy.ContextStatus != "deadline_exceeded" && copy.ContextStatus != "cancelled" {
+		copy.ContextStatus = ""
 	}
 	if copy.DurationMS < 0 {
 		copy.DurationMS = 0
@@ -442,14 +457,16 @@ func persistableExplanationFailure(value *PersistedLLMFailure, status string) *P
 
 // persistableExplanation 只保存有效的非权威解释正文；模型身份元数据始终是可选字段。
 func persistableExplanation(value *LLMExplanation, status string) *PersistedLLMExplanation {
-	if status != "complete" || value == nil ||
+	if status != "complete" || value == nil || !utf8.ValidString(value.Text) ||
 		strings.TrimSpace(value.Text) == "" || value.Authority != LLMExplanationAuthority {
 		return nil
 	}
 	return &PersistedLLMExplanation{
-		Text: value.Text, ProviderID: value.ProviderID, ModelRequested: value.ModelRequested,
-		ModelActual: value.ModelActual, ModelVersion: value.ModelVersion,
-		ResponseID: value.ResponseID, Authority: value.Authority,
+		Text: value.Text, ProviderID: optionalLLMMetadata(value.ProviderID),
+		ModelRequested: optionalLLMMetadata(value.ModelRequested),
+		ModelActual: optionalLLMMetadata(value.ModelActual),
+		ModelVersion: optionalLLMMetadata(value.ModelVersion),
+		ResponseID: optionalLLMMetadata(value.ResponseID), Authority: value.Authority,
 	}
 }
 
