@@ -533,10 +533,10 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 	input.ResultSchemaVersion = "2.5.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
-		"run_status":        "cancelled",
+		"run_status":         "cancelled",
 		"termination_reason": "user_cancelled",
-		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
-		"result_summary":    input.Summary,
+		"report_diagnostic":  map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
+		"result_summary":     input.Summary,
 	})
 	updated, err := repository.FinalizeCancellationRun(ctx, input)
 	if err != nil || !updated {
