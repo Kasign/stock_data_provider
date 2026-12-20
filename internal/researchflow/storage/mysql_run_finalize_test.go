@@ -414,14 +414,14 @@ func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFi
 	input.ResultSchemaVersion = "2.5.0"
 	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 		payload := map[string]any{
-			"schema_version": input.ResultSchemaVersion,
-			"run_ref": input.RunRef,
-			"report_status": "diagnostic",
-			"run_status": string(input.TerminalStatus),
+			"schema_version":     input.ResultSchemaVersion,
+			"run_ref":            input.RunRef,
+			"report_status":      "diagnostic",
+			"run_status":         string(input.TerminalStatus),
 			"termination_reason": input.TerminationReason,
 			"report_diagnostic": map[string]string{
 				"reason_code": "terminal_run_diagnostic",
-				"message": "Run 已终结，保存执行诊断摘要。",
+				"message":     "Run 已终结，保存执行诊断摘要。",
 			},
 			"result_summary": input.Summary,
 		}
@@ -434,9 +434,9 @@ func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFi
 	}
 	payload := map[string]string{
 		"schema_version": input.ResultSchemaVersion,
-		"run_ref": input.RunRef,
+		"run_ref":       input.RunRef,
 		"report_status": "complete",
-		"system_as_of": "2026-11-09T10:00:00Z",
+		"system_as_of":  "2026-11-09T10:00:00Z",
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
