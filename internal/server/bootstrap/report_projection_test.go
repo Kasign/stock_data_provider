@@ -244,7 +244,7 @@ func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 	ledger := &evidenceLedgerStub{refs: map[string]string{"run:1/news:1": "res_evidence_winner"}}
 	sourceVersion, sourceLocator := "version:1", "news:1"
 	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
-	publishedAt := asOf.Add(-time.Hour)
+	availableAt := asOf.Add(-time.Hour)
 	research.evidence = map[string]researchapp.EvidenceRecord{
 		"res_evidence_winner": {
 			EvidenceID: "res_evidence_winner",

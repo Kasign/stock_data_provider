@@ -203,24 +203,44 @@ func (f *newsResearchFixture) listRequest() newsapp.ListEvidenceRequest {
 	}
 }
 
-// seedPublishedAtForSuccessPath 仅为 B 组成功链路写入一个测试专用、
-// 已审核的 publication time Evidence/Decision。它不注册真实来源，不声称生产环境已有
-// 合格字段；断言仍以 News Facade 实际返回的 published_at 为唯一基准。
-// seedPublishedAtForSuccessPath 为测试版本写入明确的来源发布时间，验证 PublishedAt 是历史 PIT 的唯一业务时间。
-func (f *newsResearchFixture) seedPublishedAtForSuccessPath(t *testing.T, ctx context.Context) {
+// seedVerifiedAvailabilityForSuccessPath 仅为 B 组成功链路写入一个测试专用、
+// 已审核的 availability Evidence/Decision。它不注册真实来源，不声称生产环境已有
+// 合格字段；断言仍以 News Facade 实际返回的 available_at 为唯一基准。
+func (f *newsResearchFixture) seedVerifiedAvailabilityForSuccessPath(t *testing.T, ctx context.Context) {
 	t.Helper()
-	// 以本次 Observation 的时间为参照，构造一个早于采集、也早于 Run 截止时间的发布时间。
-	publishedAt := f.observation.ObservedAt.Add(-time.Minute).UTC()
-	if publishedAt.IsZero() || publishedAt.After(f.systemAsOf) {
-		t.Fatalf("测试新闻发布时间超出 Run 截止时间: published_at=%s system_as_of=%s", publishedAt, f.systemAsOf)
+	decisionAt := f.systemAsOf.Add(-time.Second).UTC()
+	recordedAt := decisionAt.Add(-time.Microsecond).UTC()
+	observedAt := f.observation.ObservedAt.UTC()
+	candidateAt := observedAt.Add(-time.Minute).Truncate(time.Second).UTC()
+	if !observedAt.Before(recordedAt) || !candidateAt.Before(observedAt) ||
+		!recordedAt.Before(decisionAt) || !decisionAt.After(f.version.ObservedAt) {
+		t.Fatalf("invalid availability fixture timeline: candidate=%s observed=%s recorded=%s decision=%s as_of=%s",
+			candidateAt, observedAt, recordedAt, decisionAt, f.systemAsOf)
 	}
-	if _, err := f.db.ExecContext(ctx, "UPDATE news_items SET published_at = ? WHERE news_id = ?", publishedAt, f.version.NewsID); err != nil {
-		t.Fatalf("更新测试 News 主体发布时间失败: %v", err)
+	evidenceID := f.version.ID + "-availability-evidence"
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
+		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
+		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
+		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
+		 retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
+		evidenceID, f.version.NewsID, f.version.ID, f.observation.ID,
+		"publisher.first_available_at", candidateAt.Format(time.RFC3339),
+		"Z", "second", candidateAt, "bootstrap-integration-parser/1",
+		"evidence://news-research-integration/success-path/available-at",
+		observedAt, recordedAt, f.observation.RetentionUntil.UTC(),
+	); err != nil {
+		t.Fatalf("insert B 组 availability Evidence 夹具失败: %v", err)
 	}
-	if _, err := f.db.ExecContext(ctx, "UPDATE news_item_versions SET published_at = ? WHERE version_id = ? AND news_id = ?", publishedAt, f.version.ID, f.version.NewsID); err != nil {
-		t.Fatalf("更新测试 News 版本发布时间失败: %v", err)
+	if _, err := f.db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
+		(decision_id, version_id, decision_seq, status, selected_evidence_id,
+		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
+		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
+		evidenceID+"-decision", f.version.ID, evidenceID, evidenceID,
+		"availability.integration_success_path_verified", "bootstrap-integration-review/1", decisionAt,
+	); err != nil {
+		t.Fatalf("insert B 组 availability Decision 夹具失败: %v", err)
 	}
-	f.version.PublishedAt = &publishedAt
 }
 
 // newNewsResearchFixture 用 News 公开 Application / Repository 入口在真实 MariaDB
@@ -323,7 +343,7 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 			t.Fatalf("发布 %s/%s/%s 策略失败: %v", policy.PolicyType, policy.PolicyRef, policy.PolicyVersion, err)
 		}
 	}
-	// 不写入 PublishedAt，以验证无来源时间证据时严格 PIT fail-closed。
+	// 不写入 available_at Evidence/Decision，以验证无来源时间证据时严格 PIT fail-closed。
 	systemAsOf := time.Now().UTC()
 
 	return &newsResearchFixture{
@@ -518,10 +538,10 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			}
 		})
 
-		t.Run("strict_pit_rejects_missing_published_at_before_authorization", func(t *testing.T) {
+		t.Run("strict_pit_rejects_missing_available_at_before_authorization", func(t *testing.T) {
 			record, err := f.query.GetEvidence(ctx, f.getRequest())
 			if !errors.Is(err, newsapp.ErrEvidencePITNotFound) {
-				t.Fatalf("News Query error = %v, want ErrEvidencePITNotFound when no known published_at exists", err)
+				t.Fatalf("News Query error = %v, want ErrEvidencePITNotFound when no verified available_at exists", err)
 			}
 			if record.NewsID != "" || record.ContentExcerpt != nil {
 				t.Fatalf("strict PIT rejection leaked Evidence DTO: %+v", record)
@@ -547,23 +567,23 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		// 先写入测试专用 verified Decision 夹具，使严格 PIT 有可消费的已审核时间证据；
 		// 时间值与内容级别仍以 News 输出为唯一基准，校验落库列/返回值与之严格一致，
 		// 从而拦截回填、篡改与静默改写。payload 只校验关键留痕键存在。
-		f.seedPublishedAtForSuccessPath(t, ctx)
-		t.Run("successful_import_with_published_at", func(t *testing.T) {
+		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
+		t.Run("successful_import_with_verified_available_at", func(t *testing.T) {
 			record, err := f.query.GetEvidence(ctx, f.getRequest())
 			if err != nil {
 				t.Fatalf("B 组授权读取失败: %v", err)
 			}
-			if record.PublishedAt == nil {
-				t.Fatal("strict PIT Query returned a record without published_at")
+			if record.AvailableAt == nil {
+				t.Fatal("strict PIT Query returned a record without available_at")
 			}
 			// GOV-CTR-002 约束的是「RFC3339Nano UTC / 零偏移 / 以 Z 结尾」的表示，
 			// 不是 Go 内部 time.Location 的指针身份；FixedZone("UTC",0) 与
 			// RFC3339Nano "+00:00" 解析结果都是合法零偏移 UTC，用 Location()==time.UTC
 			// 比较会误报。这里按契约语义判 offset，并检查 UTC 规范化后以 Z 结尾。
-			_, offset := record.PublishedAt.Zone()
-			formattedUTC := record.PublishedAt.UTC().Format(time.RFC3339Nano)
-			if offset != 0 || !strings.HasSuffix(formattedUTC, "Z") || record.PublishedAt.After(f.systemAsOf) {
-				t.Fatalf("published_at 不满足严格 PIT 边界: %v (offset=%d, utc=%s)", *record.PublishedAt, offset, formattedUTC)
+			_, offset := record.AvailableAt.Zone()
+			formattedUTC := record.AvailableAt.UTC().Format(time.RFC3339Nano)
+			if offset != 0 || !strings.HasSuffix(formattedUTC, "Z") || record.AvailableAt.After(f.systemAsOf) {
+				t.Fatalf("available_at 不满足严格 PIT 边界: %v (offset=%d, utc=%s)", *record.AvailableAt, offset, formattedUTC)
 			}
 			// News 返回的实际内容级别必须与请求一致。
 			if record.ContentLevel != newsapp.EvidenceContentSnippet {
@@ -581,9 +601,9 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if imported.EvidenceID == "" || imported.ContentFingerprint == "" {
 				t.Fatalf("Importer 返回结果缺少 EvidenceID / ContentFingerprint: %+v", imported)
 			}
-			if imported.PublishedAt == nil || !imported.PublishedAt.Equal(*record.PublishedAt) {
-				t.Fatalf("Importer 的 published_at 与 News 输出不一致（疑似回填或改写）: record=%v imported=%v",
-					record.PublishedAt, imported.PublishedAt)
+			if imported.AvailableAt == nil || !imported.AvailableAt.Equal(*record.AvailableAt) {
+				t.Fatalf("Importer 的 available_at 与 News 输出不一致（疑似回填或改写）: record=%v imported=%v",
+					record.AvailableAt, imported.AvailableAt)
 			}
 			var count int
 			if err := f.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM research_evidence_records").Scan(&count); err != nil {
@@ -594,26 +614,26 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			}
 
 			var evidenceID, systemObservedAt, systemAsOf, fingerprint, payloadSHA, payload, sourceRef, contentLevel string
-			var storedPublishedAt, sourceVersion sql.NullString
+			var storedAvailableAt, sourceVersion sql.NullString
 			// 列与格式依据 internal/research/storage/migrations.go 的
 			// research_evidence_records 定义及 repository.go 的 pitTimeLayout。
-			if err := f.db.QueryRowContext(ctx, `SELECT evidence_id, source_ref, source_version, published_at,
+			if err := f.db.QueryRowContext(ctx, `SELECT evidence_id, source_ref, source_version, available_at,
 				system_observed_at, system_as_of, content_fingerprint, payload_sha256, payload, content_level
 				FROM research_evidence_records WHERE evidence_id = ?`, imported.EvidenceID).Scan(
-				&evidenceID, &sourceRef, &sourceVersion, &storedPublishedAt, &systemObservedAt, &systemAsOf,
+				&evidenceID, &sourceRef, &sourceVersion, &storedAvailableAt, &systemObservedAt, &systemAsOf,
 				&fingerprint, &payloadSHA, &payload, &contentLevel,
 			); err != nil {
 				t.Fatalf("B 组读回 Evidence 失败: %v", err)
 			}
-			if !storedPublishedAt.Valid || storedPublishedAt.String == "" {
-				t.Fatal("B 组落库的 published_at 为 NULL（严格 PIT 不允许）")
+			if !storedAvailableAt.Valid || storedAvailableAt.String == "" {
+				t.Fatal("B 组落库的 available_at 为 NULL（严格 PIT 不允许）")
 			}
-			parsedPublished, err := time.Parse(newsResearchPITLayout, storedPublishedAt.String)
+			parsedAvailable, err := time.Parse(newsResearchPITLayout, storedAvailableAt.String)
 			if err != nil {
-				t.Fatalf("解析落库 published_at 失败: %v", err)
+				t.Fatalf("解析落库 available_at 失败: %v", err)
 			}
-			if !parsedPublished.Equal(*record.PublishedAt) {
-				t.Fatalf("落库 published_at = %v, News 输出 = %v（不得回填或改写）", parsedPublished, *record.PublishedAt)
+			if !parsedAvailable.Equal(*record.AvailableAt) {
+				t.Fatalf("落库 available_at = %v, News 输出 = %v（不得回填或改写）", parsedAvailable, *record.AvailableAt)
 			}
 			parsedAsOf, err := time.Parse(newsResearchPITLayout, systemAsOf)
 			if err != nil || !parsedAsOf.Equal(f.systemAsOf) {
@@ -633,7 +653,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			if err := json.Unmarshal([]byte(payload), &storedPayload); err != nil {
 				t.Fatalf("解析落库 payload 失败: %v", err)
 			}
-			for _, key := range []string{"published_at", "derived_from_refs", "system_as_of"} {
+			for _, key := range []string{"available_at", "derived_from_refs", "system_as_of"} {
 				if _, ok := storedPayload[key]; !ok {
 					t.Fatalf("落库 payload 缺少 %q 留痕", key)
 				}
@@ -645,12 +665,12 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 
 		t.Run("pit_invisible", func(t *testing.T) {
 			currentRecord, err := f.query.GetEvidence(ctx, f.getRequest())
-			if err != nil || currentRecord.PublishedAt == nil {
-				t.Fatalf("读取已知来源发布时间失败: record=%+v err=%v", currentRecord, err)
+			if err != nil || currentRecord.AvailableAt == nil {
+				t.Fatalf("读取已核验的来源可用时间失败: record=%+v err=%v", currentRecord, err)
 			}
 			request := f.getRequest()
 			// 历史准入按来源公开时间判断；本地 Observation 晚于 cutoff 本身不构成拒绝理由。
-			request.SystemAsOf = currentRecord.PublishedAt.Add(-time.Second)
+			request.SystemAsOf = currentRecord.AvailableAt.Add(-time.Second)
 			record, err := f.query.GetEvidence(ctx, request)
 			if err == nil {
 				t.Fatal("研究截止时间早于来源公开时间时仍返回了 Evidence")
@@ -673,7 +693,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 			}
 		})
 
-		t.Run("list_evidence_page_includes_published_at", func(t *testing.T) {
+		t.Run("list_evidence_page_includes_verified_available_at", func(t *testing.T) {
 			page, err := f.query.ListEvidence(ctx, f.listRequest())
 			if err != nil {
 				t.Fatalf("真实快照分页失败: %v", err)
@@ -682,15 +702,15 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("快照页边界异常: %+v", page)
 			}
 			if len(page.Items) != 1 {
-				t.Fatalf("严格 PIT 列表在 known published_at 后返回了 %d 条记录，want 1", len(page.Items))
+				t.Fatalf("严格 PIT 列表在 verified available_at 后返回了 %d 条记录，want 1", len(page.Items))
 			}
 			item := page.Items[0]
 			if item.NewsID != newsResearchNewsID || item.VersionID != f.version.ID ||
-				item.PublishedAt == nil || item.PublishedAt.After(f.systemAsOf) {
+				item.AvailableAt == nil || item.AvailableAt.After(f.systemAsOf) {
 				t.Fatalf("列表记录未保持严格 PIT 绑定: %+v", item)
 			}
-			if item.PublishedAt.Nanosecond() != 0 {
-				t.Fatalf("列表 published_at 必须为整秒: %v", *item.PublishedAt)
+			if item.AvailableAt.Nanosecond() != 0 {
+				t.Fatalf("列表 available_at 必须为整秒: %v", *item.AvailableAt)
 			}
 		})
 	})
@@ -699,7 +719,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 	// 确保请求能通过严格 PIT 门禁并进入策略复核。
 	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
-		f.seedPublishedAtForSuccessPath(t, ctx)
+		f.seedVerifiedAvailabilityForSuccessPath(t, ctx)
 		publisher, err := newsapp.NewPublishNewsPolicyVersion(f.repo)
 		if err != nil {
 			t.Fatalf("construct policy publisher: %v", err)
@@ -718,8 +738,8 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		}
 
 		_, err = f.query.GetEvidence(ctx, f.getRequest())
-		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnpublished) {
-			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnpublished", err)
+		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnavailable) {
+			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnavailable", err)
 		}
 	})
 }

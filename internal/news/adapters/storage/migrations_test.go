@@ -28,6 +28,7 @@ func TestMigrationsDefineFinalNewsBaseline(t *testing.T) {
 		"PRIMARY KEY (source_id, identifier_hash)",
 		"uk_news_observations_idempotency",
 		"uk_news_versions_number",
+		"FOREIGN KEY (version_id, news_id) REFERENCES news_item_versions (version_id, news_id)",
 	} {
 		if !strings.Contains(schema, fragment) {
 			t.Errorf("baseline is missing final schema fragment %q", fragment)

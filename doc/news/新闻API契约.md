@@ -77,7 +77,7 @@
 - 身份与版本：news_id、observation_id、version_id、version_no、content_fingerprint；
 - 来源：source_ref、可选 provider_ref（ProviderCode，即发现 Provider）；
 - 新闻元数据：可选 title、publisher_name、publisher_domain、published_at、published_at_raw；
-- 时间：available_at、system_observed_at、可选 fetched_at/normalized_at；
+- 时间：published_at、system_observed_at、可选 fetched_at/normalized_at；
 - 内容：content_level、可选 content_ref/content_excerpt；
 - PIT：system_as_of；
 - 关系：relation_status 根据 Observation.Candidate.SubjectRefs 是否为空返回 provided/not_provided；relation_refs 返回已明确建立的证券主体引用。
@@ -86,14 +86,14 @@ News 不拥有独立证券关系表。Run 创建前的关联只在标题或 Prov
 
 当前 GetEvidence 映射将 business_quality_status 和 quality_status 设为 unknown；不能将 unknown 解释为 valid，也不能用这两个字段过滤查询结果。
 
-## 4. PIT 与来源时间
+## 4. PIT 与发布时间
 
 - Query 只读取已持久化新闻，不隐式搜索 Provider、不触发采集。
-- Version 和 owning Observation 都必须在 system_as_of 之前可见。
-- 严格 PIT 额外要求经审核的 available_at 非空，且 available_at 不晚于对应 Observation 和 system_as_of。
-- available_at 缺失、未来或来源证据不合格时，Query 排除该记录；单条查询返回 PIT not found，不以 published_at/fetched_at/observed_at 补齐。
-- published_at 只表示来源声明的发布时间；fetched_at 表示响应体读取完成；normalized_at 表示解析标准化完成；system_observed_at 表示系统观察时间。
-- NEWS-CTR-001 3.0.0 允许在 DEC-PLAT-002-073 资格门禁下使用披露日保守边界；该值仍须有来源资格、字段语义、版本绑定和审核证据。没有这些证据时 available_at 继续为 null。
+- Version 和 owning Observation 都必须在 `system_as_of` 之前可见。
+- `published_at` 是新闻唯一业务时间：采用来源声明的发布时间，同时作为本项目历史研究的有效时间和可获取时间。
+- 历史 Evidence 必须有合法 `published_at`，且 `published_at <= system_as_of`；缺失、非法或晚于截止点时，Query 排除该记录，单条查询返回 PIT not found。
+- 不使用 `fetched_at`、`normalized_at`、`system_observed_at` 或当前时间填补发布时间；这些时间只用于采集诊断、审计和运维。
+- 本项目接受来源声明的发布时间作为历史研究时间依据，不额外证明它是否为具体内容版本首次公开时间；报告不得将其描述为系统已独立验证的首次公开时刻。
 
 固定排序版本 news-evidence-v1：
 
@@ -116,7 +116,7 @@ Search Observation 使用 `source_id=search-<provider_code>` 作为发现渠道�
 读取时在同一 MariaDB 事务内完成：
 
 1. 按稳定顺序锁定 Observation 对应的当前策略指针；Search Observation 只锁 Provider Output Policy 指针，Feed Observation 仍按其实际记录的 Source/Endpoint/Provider 策略锁定；
-2. 重新读取 Observation 和 News Item Version，确认身份、版本、观察时间及可用时间未变化；
+2. 重新读取 Observation 和 News Item Version，确认身份、版本、观察时间及 PublishedAt 未变化；
 3. 比较 Observation 记录的策略版本与当前策略版本；
 4. 根据本次 purpose/content level 计算当前策略是否允许；
 5. 授权通过后读取正文、裁剪内容级别并提交事务。
@@ -141,7 +141,7 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 | 错误码 | 语义 |
 |---|---|
 | news.evidence.invalid_query | 请求结构、枚举、范围或不支持的过滤字段非法 |
-| news.evidence.pit_not_found | 不存在满足 system_as_of 和严格 available_at 的证据版本 |
+| news.evidence.pit_not_found | 不存在满足 system_as_of 和 PublishedAt 条件的证据版本 |
 | news.evidence.cursor_invalid | Cursor 签名、格式或查询绑定不匹配 |
 | news.evidence.cursor_expired | Cursor 超过 15 分钟 TTL |
 | news.evidence.snapshot_invalid | Snapshot 结构或绑定非法 |
@@ -158,7 +158,7 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 NEWS-CTR-001 当前已发布：
 
 - ListEvidenceRequest 1.0.0：原始冻结版本；2.0.0 MAJOR：删除未实现过滤字段，当前 Application DTO 与 Repository 以 2.0.0 为准。
-- ResearchEvidencePage 1.0.0：原始冻结版本；2.0.0：available_at 秒级约束；3.0.0：DEC-PLAT-002-073 披露日保守边界语义。
+- ResearchEvidencePage 3.0.0：当前版本，要求历史 Evidence 携带 PublishedAt；旧版本仅作历史契约记录，不进入当前读取流程。
 
 冻结 Schema/Golden 不原地修改。ListEvidenceRequest 1.0.0 保留为历史冻结契约；当前代码只实现并接受 2.0.0 过滤字段集合。
 
@@ -168,13 +168,13 @@ NEWS-CTR-001 当前已发布：
 - HMAC Cursor Codec；
 - 固定 Snapshot Store 和稳定排序分页；
 - PIT 版本/Observation 可见性检查；
-- available_at 严格过滤；
+- PublishedAt 严格过滤；
 - Observation 策略版本复核和正文读取原子边界；
 - NewsEvidenceQuery 同进程 Facade。
 
 尚未完成：
 
-- 合格真实来源的 available_at 证据与持续生产数据；
+- 真实 Feed/Search 来源数据和 MariaDB/Run 端到端验收；
 - 当前查询过滤字段与冻结 Schema 的 MAJOR 收敛；
 - Researchflow 每次 Run 的可信 CallerRef/Purpose 注入、真实 Context/Evidence 消费和目标环境 E2E。
 

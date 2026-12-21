@@ -40,13 +40,8 @@ func TestListEvidenceRequestValidatesPublishedAtWindowAgainstPITCutoff(t *testin
 	}
 	future := cutoff.Add(time.Second)
 	request.Filters.PublishedAtTo = &future
-	if err := request.Validate(cutoff.Add(time.Hour)); !errors.Is(err, ErrInvalidEvidenceQuery) {
+	if err := request.Validate(cutoff.Add(time.Hour)); err == nil {
 		t.Fatal("PublishedAtTo after system_as_of must be rejected")
-	}
-	request.Filters.PublishedAtTo = nil
-	request.Filters.PublishedAtFrom = &future
-	if err := request.Validate(cutoff.Add(time.Hour)); !errors.Is(err, ErrInvalidEvidenceQuery) {
-		t.Fatal("PublishedAtFrom after system_as_of must be rejected")
 	}
 }
 

@@ -36,7 +36,7 @@
 3. 查询 Data Quote 取得证券名称；失败只降级查询词，不阻断 Run。
 4. 从已有 Feed Source 查询 PIT 可见的新闻，按目标证券代码/名称和发布时间窗口筛选。
 5. 对配置的 Search Provider 发起一次主动搜索，保留每个 Provider 的状态、候选数、耗时和错误码。
-6. 按发布时间窗口过滤候选；发布时间未知的候选保留但添加诊断。
+6. 按发布时间窗口过滤候选；发布时间缺失或非法的候选排除并添加数据质量诊断，不能用采集时间补齐。
 7. 通过专用 Search 入库适配器持久化允许保存的候选，得到 NewsID；Feed 与 Search NewsID 去重。
 8. 将 NewsIDs、Feed/Search 数量、Provider 搜索与入库 Outcome、诊断写入 CreateRun 参数。
 9. CreateRun 之后采样 `SystemAsOf` 并冻结 Run。
