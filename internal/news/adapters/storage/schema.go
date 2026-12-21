@@ -32,12 +32,6 @@ var requiredNewsSchemaColumns = map[string][]string{
 	"news_current_policy_versions": {
 		"policy_type", "policy_ref", "policy_version", "updated_at",
 	},
-	"news_version_availability_evidence": {
-		"evidence_id", "news_id", "version_id", "observation_id", "field_path", "raw_value", "source_timezone_or_offset", "source_precision", "parse_status", "parse_reason_code", "candidate_available_at_utc", "parser_version", "evidence_ref", "evidence_hash", "observed_at", "recorded_at", "retention_until", "payload_purged_at",
-	},
-	"news_version_availability_decisions": {
-		"decision_id", "version_id", "decision_seq", "status", "selected_evidence_id", "considered_evidence_ids", "reason_code", "review_rule_version", "supersedes_decision_id", "recorded_at",
-	},
 }
 
 type newsSchemaIndexDefinition struct {
@@ -76,15 +70,6 @@ var requiredNewsSchemaIndexes = []newsSchemaIndexDefinition{
 	{table: "news_policy_versions", name: "idx_news_policy_versions_created", unique: false, columns: []string{"policy_type", "policy_ref", "created_at"}},
 	{table: "news_current_policy_versions", name: "PRIMARY", unique: true, columns: []string{"policy_type", "policy_ref"}},
 	{table: "news_current_policy_versions", name: "idx_news_current_policy_version", unique: false, columns: []string{"policy_type", "policy_ref", "policy_version"}},
-	{table: "news_version_availability_evidence", name: "PRIMARY", unique: true, columns: []string{"evidence_id"}},
-	{table: "news_version_availability_evidence", name: "uk_news_availability_evidence_version", unique: true, columns: []string{"version_id", "evidence_id"}},
-	{table: "news_version_availability_evidence", name: "idx_news_availability_evidence_pit", unique: false, columns: []string{"version_id", "observed_at", "recorded_at"}},
-	{table: "news_version_availability_evidence", name: "idx_news_availability_evidence_observation", unique: false, columns: []string{"observation_id"}},
-	{table: "news_version_availability_decisions", name: "PRIMARY", unique: true, columns: []string{"decision_id"}},
-	{table: "news_version_availability_decisions", name: "uk_news_availability_decision_seq", unique: true, columns: []string{"version_id", "decision_seq"}},
-	{table: "news_version_availability_decisions", name: "uk_news_availability_decision_version_id", unique: true, columns: []string{"version_id", "decision_id"}},
-	{table: "news_version_availability_decisions", name: "uk_news_availability_decision_successor", unique: true, columns: []string{"supersedes_decision_id"}},
-	{table: "news_version_availability_decisions", name: "idx_news_availability_decision_pit", unique: false, columns: []string{"version_id", "recorded_at", "decision_seq"}},
 }
 
 type newsSchemaForeignKeyDefinition struct {
@@ -109,12 +94,6 @@ var requiredNewsSchemaForeignKeys = []newsSchemaForeignKeyDefinition{
 	{table: "news_item_versions", name: "fk_news_versions_item", columns: []string{"news_id"}, referencedTable: "news_items", referencedColumns: []string{"news_id"}},
 	{table: "news_item_versions", name: "fk_news_versions_observation", columns: []string{"observation_id"}, referencedTable: "news_observations", referencedColumns: []string{"observation_id"}},
 	{table: "news_current_policy_versions", name: "fk_news_current_policy_version", columns: []string{"policy_type", "policy_ref", "policy_version"}, referencedTable: "news_policy_versions", referencedColumns: []string{"policy_type", "policy_ref", "policy_version"}},
-	{table: "news_version_availability_evidence", name: "fk_news_availability_evidence_item", columns: []string{"news_id"}, referencedTable: "news_items", referencedColumns: []string{"news_id"}},
-	{table: "news_version_availability_evidence", name: "fk_news_availability_evidence_version", columns: []string{"version_id", "news_id"}, referencedTable: "news_item_versions", referencedColumns: []string{"version_id", "news_id"}},
-	{table: "news_version_availability_evidence", name: "fk_news_availability_evidence_observation", columns: []string{"observation_id", "news_id"}, referencedTable: "news_observations", referencedColumns: []string{"observation_id", "news_id"}},
-	{table: "news_version_availability_decisions", name: "fk_news_availability_decision_version", columns: []string{"version_id"}, referencedTable: "news_item_versions", referencedColumns: []string{"version_id"}},
-	{table: "news_version_availability_decisions", name: "fk_news_availability_decision_evidence", columns: []string{"version_id", "selected_evidence_id"}, referencedTable: "news_version_availability_evidence", referencedColumns: []string{"version_id", "evidence_id"}},
-	{table: "news_version_availability_decisions", name: "fk_news_availability_decision_parent", columns: []string{"version_id", "supersedes_decision_id"}, referencedTable: "news_version_availability_decisions", referencedColumns: []string{"version_id", "decision_id"}},
 }
 
 // ValidateSchema 只读检查 News 物理表、必需列、Migration V1 索引及外键。
@@ -125,7 +104,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("News schema validation requires context and MariaDB")
 	}
 
-	const tableNames = "'news_items', 'news_identifiers', 'news_observations', 'news_item_versions', 'news_evidence_snapshots', 'news_policy_versions', 'news_current_policy_versions', 'news_version_availability_evidence', 'news_version_availability_decisions'"
+	const tableNames = "'news_items', 'news_identifiers', 'news_observations', 'news_item_versions', 'news_evidence_snapshots', 'news_policy_versions', 'news_current_policy_versions'"
 	tableRows, err := db.QueryContext(ctx, "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND LEFT(table_name, 5) = 'news_' ORDER BY table_name")
 	if err != nil {
 		return fmt.Errorf("inspect News schema tables: %w", err)

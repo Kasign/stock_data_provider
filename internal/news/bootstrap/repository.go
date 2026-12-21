@@ -13,8 +13,6 @@ type repositoryPorts interface {
 	newsapp.EvidencePITRepository
 	newsapp.EvidenceAtomicContentRepository
 	newsapp.CurrentSourceCollectionPolicyResolver
-	newsapp.AvailabilityDecisionStore
-	newsapp.AvailabilityEvidenceBindingResolver
 	newsapp.ObservationRetentionRepository
 	newsapp.EvidenceSnapshotRetentionRepository
 	newsapp.EvidenceSnapshotRepository
