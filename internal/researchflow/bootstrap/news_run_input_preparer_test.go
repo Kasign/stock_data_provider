@@ -83,9 +83,9 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 		}},
 	}
 	news := &newsRunInputSourceFake{feedCandidates: []newscontract.FeedCandidate{
-			feed,
-			{NewsID: "feed-news-unrelated", PublishedAt: &published, Title: "市场整体行情"},
-		}, searchResult: search}
+		feed,
+		{NewsID: "feed-news-unrelated", PublishedAt: &published, Title: "市场整体行情"},
+	}, searchResult: search}
 	research := &candidateAdmissionFake{}
 	preparer, err := NewNewsRunInputPreparer(news, research)
 	if err != nil {
