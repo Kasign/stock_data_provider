@@ -203,11 +203,14 @@ func (f *newsResearchFixture) listRequest() newsapp.ListEvidenceRequest {
 	}
 }
 
+// seedPublishedAtForSuccessPath 仅为 B 组成功链路写入一个测试专用、
+// 已审核的 publication time Evidence/Decision。它不注册真实来源，不声称生产环境已有
+// 合格字段；断言仍以 News Facade 实际返回的 published_at 为唯一基准。
 // seedPublishedAtForSuccessPath 为测试版本写入明确的来源发布时间，验证 PublishedAt 是历史 PIT 的唯一业务时间。
 func (f *newsResearchFixture) seedPublishedAtForSuccessPath(t *testing.T, ctx context.Context) {
 	t.Helper()
 	// 以本次 Observation 的时间为参照，构造一个早于采集、也早于 Run 截止时间的发布时间。
-	publishedAt := f.observation.ObservedAt.Add(-time.Minute).Truncate(time.Second).UTC()
+	publishedAt := f.observation.ObservedAt.Add(-time.Minute).UTC()
 	if publishedAt.IsZero() || publishedAt.After(f.systemAsOf) {
 		t.Fatalf("测试新闻发布时间超出 Run 截止时间: published_at=%s system_as_of=%s", publishedAt, f.systemAsOf)
 	}
@@ -541,9 +544,9 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 
 		// B 组：真实 Facade → Importer → research_evidence_records 成功落库。
-		// 先为测试版本写入明确的来源发布时间，使严格 PIT 有可消费的业务时间；
+		// 先写入测试专用 verified Decision 夹具，使严格 PIT 有可消费的已审核时间证据；
 		// 时间值与内容级别仍以 News 输出为唯一基准，校验落库列/返回值与之严格一致，
-		// 从而拦截发布时间回填、篡改与静默改写。payload 只校验关键留痕键存在。
+		// 从而拦截回填、篡改与静默改写。payload 只校验关键留痕键存在。
 		f.seedPublishedAtForSuccessPath(t, ctx)
 		t.Run("successful_import_with_published_at", func(t *testing.T) {
 			record, err := f.query.GetEvidence(ctx, f.getRequest())
@@ -646,7 +649,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("读取已知来源发布时间失败: record=%+v err=%v", currentRecord, err)
 			}
 			request := f.getRequest()
-			// 历史准入只按 PublishedAt 判断；本地 Observation 晚于 cutoff 本身不构成拒绝理由。
+			// 历史准入按来源公开时间判断；本地 Observation 晚于 cutoff 本身不构成拒绝理由。
 			request.SystemAsOf = currentRecord.PublishedAt.Add(-time.Second)
 			record, err := f.query.GetEvidence(ctx, request)
 			if err == nil {
@@ -679,7 +682,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 				t.Fatalf("快照页边界异常: %+v", page)
 			}
 			if len(page.Items) != 1 {
-				t.Fatalf("严格 PIT 列表在 PublishedAt 后返回了 %d 条记录，want 1", len(page.Items))
+				t.Fatalf("严格 PIT 列表在 known published_at 后返回了 %d 条记录，want 1", len(page.Items))
 			}
 			item := page.Items[0]
 			if item.NewsID != newsResearchNewsID || item.VersionID != f.version.ID ||
@@ -692,7 +695,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 	})
 
-	// 当前策略版本变化在真实 MariaDB 读取链路中必须拒绝；测试先准备来源发布时间，
+	// 当前策略版本变化在真实 MariaDB 读取链路中必须拒绝；测试先准备来源时间证据，
 	// 确保请求能通过严格 PIT 门禁并进入策略复核。
 	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)

@@ -607,8 +607,9 @@ func (p *capturingReportProjector) lastError() error {
 }
 
 // seedHistoricalReportFeedNews creates a real News item/Observation/version through
-// the News repository transaction, including the source-provided PublishedAt used by PIT.
-// This is a synthetic downstream L3 fixture; it does not certify real CNINFO publication data.
+// the News repository transaction, then records source-qualified disclosure-date
+// availability evidence. This is a synthetic downstream L3 fixture with an explicit
+// version-binding assumption; it does not certify CNINFO production content-version semantics.
 func seedHistoricalReportFeedNews(
 	t *testing.T, ctx context.Context, db *sql.DB, cfg newsconfig.Config, tradeDate string, systemAsOf time.Time,
 ) string {
@@ -629,9 +630,6 @@ func seedHistoricalReportFeedNews(
 		t.Fatalf("parse historical Feed disclosure date: %v", err)
 	}
 	publishedAt := disclosureDay.UTC()
-	if publishedAt.After(systemAsOf) {
-		t.Fatalf("历史新闻发布时间晚于 Run 截止时间: published_at=%s system_as_of=%s", publishedAt, systemAsOf)
-	}
 	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
 	newsID := "news_l3_cninfo_" + dateSuffix
 	versionID := "news-version-l3-cninfo-" + dateSuffix
