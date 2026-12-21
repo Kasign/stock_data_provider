@@ -82,7 +82,7 @@ func TestPrepareCreateRunParametersFreezesSearchDiagnosticsBeforeRun(t *testing.
 	}
 }
 
-func TestFilterCandidatesToTradeDateAndExcludeUnknownPublicationTime(t *testing.T) {
+func TestFilterCandidatesToTradeDateDoesNotRequireSubjectRefs(t *testing.T) {
 	from, to, err := researchNewsWindow("2026-12-14")
 	if err != nil {
 		t.Fatal(err)
@@ -91,57 +91,18 @@ func TestFilterCandidatesToTradeDateAndExcludeUnknownPublicationTime(t *testing.
 	outside := from.Add(-time.Hour)
 	candidates := []newsdomain.Candidate{
 		{Title: "inside", PublishedAt: &inside},
+		// Search Provider 不提供 SubjectRefs 时，仍按真实发布时间判断是否进入候选集。
+		{Title: "行业背景新闻", ProviderSummary: "目标证券研究查询返回的候选", PublishedAt: &inside},
 		{Title: "outside", PublishedAt: &outside},
 		{Title: "unknown"},
 	}
 	diagnostics := []string{}
 	filtered := filterCandidatesToTradeDate(candidates, from, to, &diagnostics)
-	if len(filtered) != 1 || filtered[0].Title != "inside" {
-		t.Fatalf("filtered candidates = %+v, want only the candidate with a known in-window PublishedAt", filtered)
+	if len(filtered) != 2 || filtered[0].Title != "inside" || filtered[1].Title != "行业背景新闻" {
+		t.Fatalf("filtered candidates = %+v, want all candidates with a known in-window PublishedAt", filtered)
 	}
 	if !containsDiagnostic(diagnostics, "news_search_publication_time_unknown") {
 		t.Fatalf("unknown publication time was not diagnosed: %v", diagnostics)
-	}
-}
-
-func TestFilterCandidatesRelatedToTargetDropsUnrelatedSearchResults(t *testing.T) {
-	candidates := []newsdomain.Candidate{
-		{Title: "华电辽能发布公告", ProviderSummary: "证券代码600396.SH"},
-		{Title: "电力行业设备招标", SubjectRefs: []string{"600396.SH"}},
-		{Title: "Riot Blockchain stock price", ProviderSummary: "Bitcoin mining company"},
-		{Title: "*ST亿晶重整进展", ProviderSummary: "600537.SH"},
-		{Title: "其他公司公告", SubjectRefs: []string{"600537.SH"}},
-	}
-	diagnostics := []string{}
-	got := filterCandidatesRelatedToTarget(candidates, "600396.SH", "华电辽能", &diagnostics)
-	if len(got) != 2 {
-		t.Fatalf("related candidates = %+v, want only direct target references", got)
-	}
-	for _, candidate := range got {
-		found := false
-		for _, ref := range candidate.SubjectRefs {
-			if ref == "600396.SH" {
-				found = true
-			}
-		}
-		if !found {
-			t.Fatalf("candidate without target relation survived: %+v", candidate)
-		}
-	}
-	if !containsDiagnostic(diagnostics, "news_search_unrelated_candidates_filtered") {
-		t.Fatalf("unrelated candidate filtering was not diagnosed: %v", diagnostics)
-	}
-	if hasNewsPreparationDegradeDiagnostics(diagnostics) {
-		t.Fatalf("normal relevance filtering must not degrade the News stage: %v", diagnostics)
-	}
-	if hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_skipped"}) {
-		t.Fatal("policy-required historical Search skipping must not degrade News evidence")
-	}
-	if !hasNewsPreparationDegradeDiagnostics([]string{"news_feed_evidence_limit_exceeded"}) {
-		t.Fatal("truncated historical Feed evidence must remain visible as degradation")
-	}
-	if !hasNewsPreparationDegradeDiagnostics([]string{"news_online_search_degraded"}) {
-		t.Fatal("actual News search degradation must remain visible")
 	}
 }
 
@@ -203,26 +164,6 @@ func TestContainsSearchCompanyNameReferenceRequiresFullCompanyName(t *testing.T)
 	}
 	if containsSearchCompanyNameReference("贵州茅台", "茅台行业市场变化") {
 		t.Fatal("partial company-name mention was accepted")
-	}
-}
-
-func TestAssociateSearchCandidateUsesExplicitTickerOrFullCompanyName(t *testing.T) {
-	base := newsdomain.Candidate{Title: "贵州茅台发布年度报告", ProviderSummary: "公司公告"}
-	byName := associateSearchCandidate(base, "600519.SH", "贵州茅台")
-	if len(byName.SubjectRefs) != 1 || byName.SubjectRefs[0] != "600519.SH" {
-		t.Fatalf("full company-name match did not associate target: %+v", byName.SubjectRefs)
-	}
-	partialName := associateSearchCandidate(
-		newsdomain.Candidate{Title: "茅台行业市场变化"}, "600519.SH", "贵州茅台",
-	)
-	if len(partialName.SubjectRefs) != 0 {
-		t.Fatalf("partial company-name match was associated: %+v", partialName.SubjectRefs)
-	}
-	byTicker := associateSearchCandidate(
-		newsdomain.Candidate{Title: "证券代码 600519.SH"}, "600519.SH", "贵州茅台",
-	)
-	if len(byTicker.SubjectRefs) != 1 || byTicker.SubjectRefs[0] != "600519.SH" {
-		t.Fatalf("explicit ticker match did not associate target: %+v", byTicker.SubjectRefs)
 	}
 }
 

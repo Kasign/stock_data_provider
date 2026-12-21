@@ -101,7 +101,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		Limit:          20,
 	})
 	searchCandidates := filterCandidatesToTradeDate(searchResult.Candidates, from, to, &prepared.Diagnostics)
-	searchCandidates = filterCandidatesRelatedToTarget(searchCandidates, target.Symbol, targetName, &prepared.Diagnostics)
+	// Search 查询本身已按研究对象构造；Provider 不一定会把证券代码写入 SubjectRefs。
+	// 证券关联判断属于 Research，News 在这里仅校验新闻自身的发布时间窗口。
 	prepared.SearchStatus = string(searchResult.Status)
 	prepared.SearchCandidateCount = len(searchCandidates)
 	prepared.SearchOutcomes = buildPreparedSearchOutcomes(searchResult.Outcomes, nil)
@@ -118,8 +119,6 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		ingestResult := c.IngestSearchCandidates(
 			ctx,
 			searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters),
-			target.Symbol,
-			targetName,
 			searchCandidates,
 		)
 		searchNewsIDs = append(searchNewsIDs, ingestResult.NewsIDs...)
@@ -261,43 +260,10 @@ func shanghaiLocation() *time.Location {
 	return location
 }
 
-// filterCandidatesRelatedToTarget prevents broad provider results from becoming
-// Run evidence unless the candidate explicitly identifies the target security.
-// Industry/background material without a verified target relation is not
-// discarded from News globally; it simply is not attached to this Run.
-func filterCandidatesRelatedToTarget(
-	candidates []newsdomain.Candidate,
-	targetSymbol, targetName string,
-	diagnostics *[]string,
-) []newsdomain.Candidate {
-	result := make([]newsdomain.Candidate, 0, len(candidates))
-	filtered := 0
-	for _, candidate := range candidates {
-		candidate = associateSearchCandidate(candidate, targetSymbol, targetName)
-		related := false
-		for _, subjectRef := range candidate.SubjectRefs {
-			if subjectRef == targetSymbol {
-				related = true
-				break
-			}
-		}
-		if !related {
-			filtered++
-			continue
-		}
-		result = append(result, candidate)
-	}
-	if filtered > 0 && diagnostics != nil {
-		*diagnostics = append(*diagnostics, "news_search_unrelated_candidates_filtered")
-	}
-	return result
-}
-
 func hasNewsPreparationDegradeDiagnostics(values []string) bool {
 	for _, value := range values {
 		switch value {
-		case "news_search_unrelated_candidates_filtered",
-			"news_online_search_skipped":
+		case "news_online_search_skipped":
 			// 与历史证据质量无关的正常结果：相关性过滤，或当前未配置可用的 Search Provider。
 			continue
 		default:

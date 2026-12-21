@@ -61,7 +61,7 @@ func TestRecordSearchCandidateIngestFailureCountsEveryReason(t *testing.T) {
 
 func TestSearchCandidateIngestWithoutPolicyReportsProviderReason(t *testing.T) {
 	ingestor := &SearchCandidateIngestor{policies: map[string]newsconfig.ProviderOutputPolicyRegistration{}}
-	result := ingestor.Ingest(context.Background(), "run-key", "600000.SH", "", []newsdomain.Candidate{
+	result := ingestor.Ingest(context.Background(), "run-key", []newsdomain.Candidate{
 		{ProviderCode: "bocha", CanonicalURL: "https://example.com/a"},
 		{ProviderCode: "bocha", CanonicalURL: "https://example.com/b"},
 	})
