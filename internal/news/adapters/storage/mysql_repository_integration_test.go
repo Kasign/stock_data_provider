@@ -205,7 +205,7 @@ func applyNewsBaselineAndVerifySchema(t *testing.T, ctx context.Context, db *sql
 	t.Helper()
 	migrations := Migrations()
 	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 9 {
-		t.Fatalf("News migration baseline = %#v, want one V1 with nine tables", migrations)
+		t.Fatalf("News migration baseline = %#v, want one V1 with seven tables", migrations)
 	}
 	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, migrations); err != nil {
 		t.Fatalf("apply News baseline: %v", err)

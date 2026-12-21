@@ -199,8 +199,8 @@ func TestNewsEvidenceQueryContractGoldens(t *testing.T) {
 	if page.SnapshotRef == "" || page.Items == nil || page.Diagnostics == nil {
 		t.Fatalf("page golden has missing required values: %+v", page)
 	}
-	if page.Items[0].PublishedAt != nil || page.NextCursor != nil {
-		t.Fatalf("nullable PublishedAt and cursor fields were not preserved: %+v", page.Items[0])
+	if page.Items[0].PublishedAt == nil || page.NextCursor != nil {
+		t.Fatalf("required PublishedAt or nullable cursor was not preserved: %+v", page.Items[0])
 	}
 	if page.Items[0].RelationStatus != EvidenceRelationNotProvided || len(page.Items[0].RelationRefs) != 0 {
 		t.Fatalf("relation status must distinguish an unqueried relation set: %+v", page.Items[0])

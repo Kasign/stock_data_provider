@@ -1163,11 +1163,6 @@ func explanationInput(
 			} else {
 				input.WriteString("发布时间未知。")
 			}
-			if values := uniqueSorted(publishedTimes); len(values) > 0 {
-				input.WriteString("发布时间：")
-				input.WriteString(strings.Join(values, "、"))
-				input.WriteString("。")
-			}
 			if excerpt := truncateModelText(content.ContentExcerpt, 500); excerpt != "" {
 				input.WriteString("内容摘要：")
 				input.WriteString(excerpt)
