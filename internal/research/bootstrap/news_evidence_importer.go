@@ -30,7 +30,7 @@ type EvidenceImportRequest struct {
 type EvidenceImportResult struct {
 	EvidenceID         string
 	ContentFingerprint string
-	PublishedAt         *time.Time
+	PublishedAt        *time.Time
 }
 
 // EvidenceImporter 是 Research Bootstrap 对外提供的 News→Research 导入用例。
