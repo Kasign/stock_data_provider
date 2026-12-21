@@ -78,7 +78,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		ID: "version-evidence-1", NewsID: "news-evidence-1", VersionNo: 1,
 		Fingerprint: strings.Repeat("b", 64), Title: "headline",
 		PublisherName: "publisher", PublisherDomain: "publisher.example",
-		ObservedAt: observedAt, ObservationID: observation.ID,
+		ObservedAt: observedAt, ObservationID: observation.ID, PublishedAt: timePointer(observedAt.Add(-time.Minute)),
 		Content: domain.ContentLayers{
 			SourceSummary: "source summary",
 			Body:          &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText, Kind: domain.ContentFullText, Text: "full article body"},
@@ -89,8 +89,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		RequestedContentLevel: EvidenceContentSummary, SystemAsOf: now.Add(-time.Hour).UTC(),
 		NewsID: version.NewsID, VersionID: version.ID,
 	}
-	availableAt := observedAt.Add(-time.Minute)
-	return request, EvidencePITRecord{SourceRef: observation.SourceID, CanonicalURL: "https://publisher.example/article/1", Observation: observation, Version: version, AvailableAt: &availableAt}
+	return request, EvidencePITRecord{SourceRef: observation.SourceID, CanonicalURL: "https://publisher.example/article/1", Observation: observation, Version: version}
 }
 
 func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) {
@@ -110,7 +109,7 @@ func TestGetEvidenceAppliesCurrentAuthorizationBeforeReturningDTO(t *testing.T) 
 	if authorizer.calls != 1 || !authorizationBeforeContent || !contentRead || result.Title == nil || *result.Title != "headline" || result.CanonicalURL != "https://publisher.example/article/1" {
 		t.Fatalf("unexpected authorized evidence result: %+v calls=%d", result, authorizer.calls)
 	}
-	if result.ContentLevel != EvidenceContentSummary || result.AvailableAt == nil || result.ContentExcerpt == nil ||
+	if result.ContentLevel != EvidenceContentSummary || result.PublishedAt == nil || result.ContentExcerpt == nil ||
 		strings.Contains(*result.ContentExcerpt, "full article body") {
 		t.Fatalf("content level or PIT availability was not preserved: %+v", result)
 	}
@@ -150,25 +149,18 @@ func TestGetEvidenceExposesProviderSummaryWithExplicitOrigin(t *testing.T) {
 	}
 }
 
-func TestGetEvidenceAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
+func TestGetEvidenceAcceptsPublishedAtAtInclusiveCutoff(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
-	availableAt := request.SystemAsOf
-	pit.AvailableAt = &availableAt
-	if !pit.Observation.ObservedAt.Before(availableAt) {
-		t.Fatal("fixture must place the conservative disclosure boundary after first observation")
-	}
+	publishedAt := request.SystemAsOf
+	pit.Version.PublishedAt = &publishedAt
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil {
-		t.Fatalf("valid disclosure-date boundary at the inclusive Run cutoff was rejected: %v", err)
-	}
-	if result.AvailableAt == nil || !result.AvailableAt.Equal(availableAt) {
-		t.Fatalf("available_at = %v, want inclusive cutoff %s", result.AvailableAt, availableAt)
+	if err != nil { t.Fatalf("PublishedAt equal to Run cutoff must be accepted: %v", err) }
+	if result.PublishedAt == nil || !result.PublishedAt.Equal(publishedAt) {
+		t.Fatalf("PublishedAt = %v, want %s", result.PublishedAt, publishedAt)
 	}
 }
 
@@ -188,17 +180,17 @@ func TestGetEvidenceAllowsLateObservationWhenSourceVersionWasAlreadyAvailable(t 
 	if err != nil {
 		t.Fatalf("late observation must not reject verified historical source content: %v", err)
 	}
-	if result.AvailableAt == nil || result.AvailableAt.After(request.SystemAsOf) ||
+	if result.PublishedAt == nil || result.PublishedAt.After(request.SystemAsOf) ||
 		!result.SystemObservedAt.Equal(lateObservedAt) {
-		t.Fatalf("business availability or audit observation was not preserved: %+v", result)
+		t.Fatalf("PublishedAt or audit observation was not preserved: %+v", result)
 	}
 }
 
 func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
-	availableAt := request.SystemAsOf.Add(time.Second)
-	pit.AvailableAt = &availableAt
+	futurePublishedAt := request.SystemAsOf.Add(time.Second)
+	pit.Version.PublishedAt = &futurePublishedAt
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
 	if err != nil {
@@ -287,23 +279,17 @@ func TestGetEvidencePreservesObservationTombstone(t *testing.T) {
 	}
 }
 
-func TestGetEvidenceDegradedModeKeepsUnknownAvailabilityExplicit(t *testing.T) {
+func TestGetEvidenceRejectsMissingPublishedAt(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)
-	pit.AvailableAt = nil
-	request.AvailabilityMode = AvailabilityModeDegraded
+	pit.Version.PublishedAt = nil
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	usecase.now = func() time.Time { return now }
-	result, err := usecase.Execute(context.Background(), request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.AvailableAt != nil || result.AvailabilityStatus != AvailabilityUnverified || authorizer.calls != 1 {
-		t.Fatalf("degraded read did not preserve unknown availability: %+v", result)
+	_, err = usecase.Execute(context.Background(), request)
+	if !errors.Is(err, ErrInvalidEvidenceQuery) || authorizer.calls != 0 {
+		t.Fatalf("missing PublishedAt must fail before authorization, err=%v calls=%d", err, authorizer.calls)
 	}
 }
 

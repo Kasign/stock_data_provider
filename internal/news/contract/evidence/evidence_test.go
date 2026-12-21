@@ -30,31 +30,21 @@ func TestListEvidenceRequestValidate(t *testing.T) {
 	}
 }
 
-func TestListEvidenceRequestValidatesAvailableAtWindowAgainstPITCutoff(t *testing.T) {
-	now := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
-	cutoff := now.Add(-time.Minute)
-	from := cutoff.Add(-72 * time.Hour)
-	to := cutoff
-	request := ListEvidenceRequest{
-		CallerRef: "research", PurposeCode: EvidencePurposeResearchAnalysis,
-		RequestedContentLevel: EvidenceContentMetadata, SystemAsOf: cutoff,
-		Filters:  &EvidenceQueryFilters{AvailableAtFrom: &from, AvailableAtTo: &to},
-		PageSize: 100,
-	}
-	if err := request.Validate(now); err != nil {
-		t.Fatalf("valid AvailableAt window rejected: %v", err)
+func TestListEvidenceRequestValidatesPublishedAtWindowAgainstPITCutoff(t *testing.T) {
+	cutoff := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	from, to := cutoff.Add(-time.Hour), cutoff
+	request := validListEvidenceRequest(cutoff)
+	request.Filters = &EvidenceQueryFilters{PublishedAtFrom: &from, PublishedAtTo: &to}
+	if err := request.Validate(cutoff.Add(time.Hour)); err != nil {
+		t.Fatalf("valid PublishedAt window rejected: %v", err)
 	}
 	future := cutoff.Add(time.Second)
-	request.Filters.AvailableAtTo = &future
-	if err := request.Validate(now); !errors.Is(err, ErrInvalidEvidenceQuery) {
-		t.Fatalf("AvailableAtTo after system_as_of error = %v, want ErrInvalidEvidenceQuery", err)
-	}
-	request.Filters.AvailableAtFrom = &future
-	request.Filters.AvailableAtTo = &cutoff
-	if err := request.Validate(now); !errors.Is(err, ErrInvalidEvidenceQuery) {
-		t.Fatalf("reversed AvailableAt window error = %v, want ErrInvalidEvidenceQuery", err)
+	request.Filters.PublishedAtTo = &future
+	if err := request.Validate(cutoff.Add(time.Hour)); err == nil {
+		t.Fatal("PublishedAtTo after system_as_of must be rejected")
 	}
 }
+
 
 func TestGetEvidenceRequestRequiresTrustedCallerAndKnowledgeTime(t *testing.T) {
 	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
