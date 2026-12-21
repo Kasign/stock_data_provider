@@ -1163,7 +1163,7 @@ func explanationInput(
 			} else {
 				input.WriteString("发布时间未知。")
 			}
-			if values := uniqueSorted(availableTimes); len(values) > 0 {
+			if values := uniqueSorted(publishedTimes); len(values) > 0 {
 				input.WriteString("发布时间：")
 				input.WriteString(strings.Join(values, "、"))
 				input.WriteString("。")

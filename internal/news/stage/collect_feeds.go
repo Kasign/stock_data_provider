@@ -116,6 +116,14 @@ func NewFeedCollectionAdapter(
 	return &FeedCollectionAdapter{registrations: owned, collect: collect, ingest: ingest}, nil
 }
 
+// SourceEndpointResourceRef 返回来源与端点的稳定身份，不包含配置版本摘要。
+func SourceEndpointResourceRef(sourceID, endpointID string) string {
+	if !validFeedResourceID(sourceID) || !validFeedResourceID(endpointID) {
+		return ""
+	}
+	return sourceID + "/" + endpointID
+}
+
 func SourceEndpointSnapshotRef(registration app.SourceEndpointRegistration) string {
 	identity := SourceEndpointResourceRef(registration.SourceID, registration.EndpointID)
 	if identity == "" {

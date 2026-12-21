@@ -30,7 +30,7 @@ type EvidenceImportRequest struct {
 type EvidenceImportResult struct {
 	EvidenceID         string
 	ContentFingerprint string
-	AvailableAt        *time.Time
+	PublishedAt         *time.Time
 }
 
 // EvidenceImporter 是 Research Bootstrap 对外提供的 News→Research 导入用例。
@@ -74,7 +74,7 @@ func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request Evide
 	}
 	return EvidenceImportResult{
 		EvidenceID: record.EvidenceID, ContentFingerprint: record.ContentFingerprint,
-		AvailableAt: cloneEvidenceImportTime(record.AvailableAt),
+		PublishedAt: cloneEvidenceImportTime(record.PublishedAt),
 	}, nil
 }
 

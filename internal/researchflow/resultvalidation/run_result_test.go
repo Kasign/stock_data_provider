@@ -319,8 +319,7 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	payload.NewsItems = []PersistedNewsItem{{
 		EvidenceID: "ev-1", NewsID: "news-1", SourceRef: "source-1", CanonicalURL: "https://publisher.example/article/1",
 		Title: "新闻标题", PublisherName: "发布方", PublisherDomain: "publisher.example",
-		ContentLevel: "summary", ContentExcerpt: "新闻摘要", QualityStatus: "valid",
-		AvailabilityStatus: "verified", Limitations: []string{},
+		ContentLevel: "summary", ContentExcerpt: "新闻摘要", QualityStatus: "valid", Limitations: []string{},
 	}}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

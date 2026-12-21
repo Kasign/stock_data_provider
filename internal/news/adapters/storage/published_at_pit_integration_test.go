@@ -93,8 +93,8 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 	if record.Version.PublishedAt == nil || !record.Version.PublishedAt.Equal(publishedAt) {
 		t.Fatalf("Version.PublishedAt = %v, want %s", record.Version.PublishedAt, publishedAt)
 	}
-	if record.AvailableAt == nil || !record.AvailableAt.Equal(publishedAt) {
-		t.Fatalf("legacy PIT timestamp alias = %v, want PublishedAt %s", record.AvailableAt, publishedAt)
+	if record.Version.PublishedAt == nil || !record.Version.PublishedAt.Equal(publishedAt) {
+		t.Fatalf("Version.PublishedAt = %v, want %s", record.Version.PublishedAt, publishedAt)
 	}
 
 	records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
