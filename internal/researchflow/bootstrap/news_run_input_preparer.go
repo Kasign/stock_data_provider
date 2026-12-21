@@ -123,7 +123,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 			if admissionErr != nil || !admission.Accepted {
 				rejected++
 				if admissionErr != nil {
-					prepared.Diagnostics = append(prepared.Diagnostics, "news_research_candidate_admission_failed")
+					prepared.Diagnostics = appendResearchflowDiagnostic(prepared.Diagnostics, "news_research_candidate_admission_failed")
 				}
 				continue
 			}
@@ -180,7 +180,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 				prepared.Diagnostics = append(prepared.Diagnostics, "news_research_candidate_admission_failed")
 			}
 			if admission.ReasonCode == "published_at_missing" {
-				prepared.Diagnostics = append(prepared.Diagnostics, "news_search_publication_time_unknown")
+				prepared.Diagnostics = appendResearchflowDiagnostic(prepared.Diagnostics, "news_search_publication_time_unknown")
 			}
 			continue
 		}
@@ -208,6 +208,9 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 			return nil, err
 		}
 		prepared.SearchOutcomes = buildResearchPreparedSearchOutcomes(searchResult.Outcomes, ingest.ProviderRuns)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	prepared.NewsIDs = uniqueResearchNewsIDs(append(prepared.NewsIDs, searchNewsIDs...))
 	if len(prepared.NewsIDs) == 0 && hasResearchNewsPreparationDegrade(prepared.Diagnostics) {
@@ -366,6 +369,13 @@ func hasResearchNewsPreparationDegrade(values []string) bool {
 		}
 	}
 	return false
+}
+
+func appendResearchflowDiagnostic(values []string, code string) []string {
+	if containsResearchflowDiagnostic(values, code) {
+		return values
+	}
+	return append(values, code)
 }
 
 func containsResearchflowDiagnostic(values []string, target string) bool {
