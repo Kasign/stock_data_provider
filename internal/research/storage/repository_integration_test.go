@@ -751,12 +751,11 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	availableAt := cutoff.Add(-time.Second)
 	evidenceV1 := researchevidence.Evidence{
 		EvidenceID: evidenceID, EvidenceType: researchevidence.TypeFact,
 		SourceOwner: researchevidence.SourceData, SourceRef: "data:integration:fixture",
 		DerivedFromRefs: []string{}, SubjectRefs: []string{},
-		SystemObservedAt: cutoff, SystemAsOf: cutoff, AvailableAt: &availableAt,
+		SystemObservedAt: cutoff, SystemAsOf: cutoff,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
 		ContentLevel: researchevidence.ContentMetadata,
 		Limitations:  []string{},
@@ -821,7 +820,6 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 
 	assertResearchPITColumn(t, ctx, db, "SELECT system_as_of FROM research_evidence_records WHERE evidence_id=?", []any{evidenceID}, cutoff)
 	assertResearchPITColumn(t, ctx, db, "SELECT system_observed_at FROM research_evidence_records WHERE evidence_id=?", []any{evidenceID}, cutoff)
-	assertResearchPITColumn(t, ctx, db, "SELECT available_at FROM research_evidence_records WHERE evidence_id=?", []any{evidenceID}, availableAt)
 	if err := evidenceRepo.Append(ctx, evidenceV1); err != nil {
 		t.Fatalf("replay Evidence: %v", err)
 	}

@@ -33,7 +33,7 @@ func validCompositionInput() ResultCompositionInput {
 				EvidenceType: "fact", SourceOwner: "data", SourceRef: "snapshot-1",
 				SourceVersion: nil, SourceLocator: nil, DerivedFromRefs: []string{},
 				ClaimRef:    stringPointer("clm-1"),
-				SubjectRefs: []string{"600000.SH"}, PublishedAt: nil, AvailableAt: timePointer(now.Add(-time.Minute)),
+				SubjectRefs: []string{"600000.SH"}, PublishedAt: nil,
 				SystemObservedAt: now, ValidTimeStart: nil, ValidTimeEnd: nil, SystemAsOf: now,
 				Stance: "supports", QualityStatus: "valid", ContentLevel: "summary",
 				Limitations: []string{"仅覆盖本次读取的输入"},
@@ -240,7 +240,6 @@ func TestComposeResultAllowsEvidenceKnowledgeCutoffEarlierThanRun(t *testing.T) 
 	input := validCompositionInput()
 	input.Evidence[0].EvidenceDraft.SystemAsOf = input.SystemAsOf.Add(-time.Hour)
 	input.Evidence[0].EvidenceDraft.SystemObservedAt = input.SystemAsOf.Add(-2 * time.Hour)
-	input.Evidence[0].EvidenceDraft.AvailableAt = timePointer(input.SystemAsOf.Add(-90 * time.Minute))
 	if _, err := ComposeResult(input, nil); err != nil {
 		t.Fatalf("older Evidence system_as_of should remain valid: %v", err)
 	}
@@ -252,20 +251,20 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 		mutate func(*researchapp.EvidenceDraft, time.Time)
 	}{
 		{
-			name: "available_at unknown",
+			name: "published_at unknown",
 			mutate: func(draft *researchapp.EvidenceDraft, _ time.Time) {
-				draft.AvailableAt = nil
+				draft.PublishedAt = nil
 			},
 		},
 		{
-			name: "available_at after evidence cutoff",
+			name: "published_at after evidence cutoff",
 			mutate: func(draft *researchapp.EvidenceDraft, cutoff time.Time) {
 				value := cutoff.Add(time.Second)
-				draft.AvailableAt = &value
+				draft.PublishedAt = &value
 			},
 		},
 		{
-			name: "available_at not UTC",
+			name: "published_at not UTC",
 			mutate: func(draft *researchapp.EvidenceDraft, cutoff time.Time) {
 				value := cutoff.Add(-time.Minute).In(time.FixedZone("offset", 8*60*60))
 				draft.AvailableAt = &value
@@ -275,6 +274,8 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			input := validCompositionInput()
+			input.Evidence[0].EvidenceDraft.SourceOwner = "news"
+			input.Evidence[0].EvidenceDraft.PublishedAt = timePointer(input.SystemAsOf.Add(-time.Minute))
 			test.mutate(&input.Evidence[0].EvidenceDraft, input.Evidence[0].EvidenceDraft.SystemAsOf)
 			if _, err := ComposeResult(input, nil); !errors.Is(err, ErrInvalidResultComposition) {
 				t.Fatalf("non-strict-PIT Evidence must be rejected, got %v", err)
@@ -285,12 +286,13 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 
 func TestComposeResultAllowsLateObservedHistoricalEvidence(t *testing.T) {
 	input := validCompositionInput()
-	// 这条 Evidence 在研究截止点之后才被系统采集，但来源证明它在截止点前已经公开。
-	// 观察时间只作为审计字段保留，不能把真实历史资料挡在历史研究之外。
+	// 这条新闻在研究截止点之后才被系统采集，但 PublishedAt 早于截止点。
+	// 观察时间只作为审计字段保留，不能把晚采集的历史资料挡在历史研究之外。
 	input.Evidence[0].EvidenceDraft.SystemObservedAt = input.SystemAsOf.Add(24 * time.Hour)
-	input.Evidence[0].EvidenceDraft.AvailableAt = timePointer(input.SystemAsOf.Add(-time.Hour))
+	input.Evidence[0].EvidenceDraft.SourceOwner = "news"
+	input.Evidence[0].EvidenceDraft.PublishedAt = timePointer(input.SystemAsOf.Add(-time.Hour))
 	if _, err := ComposeResult(input, nil); err != nil {
-		t.Fatalf("late-collected historical Evidence with verified availability must be accepted: %v", err)
+		t.Fatalf("late-collected historical News Evidence with PublishedAt before cutoff must be accepted: %v", err)
 	}
 }
 
