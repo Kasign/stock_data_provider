@@ -1,11 +1,12 @@
 # News / Research / Researchflow 新闻候选准入与 Run 输入准备收敛方案
 
-- 状态：代码职责迁移已完成，待 CI 与整体 Review 验收
-- 最近实现基线：`543a9d7cfe8ec37d2ba28ad4892151e4f101759c`
+- 状态：候选准入职责迁移已完成；正在统一 CreateRun 与新闻输入准备的 SystemAsOf
+- 最近实现基线：`b4eb50932a48c12cc945c78b4961ad493873393b`
 - 已完成：Research 候选准入 Application、News Search/Feed 候选 DTO 与入库入口、Researchflow Run 输入准备器、Server 依赖装配。
 - 已删除：News Bootstrap 原 Run 输入准备器及其旧测试；News 不再承担证券关联和 Run NewsID 冻结。
 - 已新增：Research 准入规则测试、Researchflow “先准入后入库”编排测试。
-- 待完成：检查 CI 结果、根据失败修复、全量代码 Review、确认跨模块边界与文档一致。
+- 本轮修正：CreateRun 在输入准备前冻结 SystemAsOf，并将同一时间传给 Researchflow 新闻输入准备器；Feed/Search 准入截止统一为 `min(TradeDateEnd, SystemAsOf)`。
+- 待完成：验证接口调用点与回归测试、整体代码 Review、整组 CI 和真实链路验收。
 - 未执行：本地 gofmt、go test、race、vet；不能将其记录为通过。
 - 分支：`repair_all`
 - 制定基线：`69647c2f8f7fb17615736f3f14198b950d70eeec`
@@ -142,8 +143,8 @@ Researchflow 负责将 News DTO 映射为 Research DTO。Research 不依赖 News
 
 ## 6. 目标执行流程
 
-1. CreateRun 幂等检查通过后，Researchflow 输入准备器解析 `report.research` 的目标证券和 TradeDate。
-2. Researchflow 计算既有 3 日新闻窗口和 PIT 截止点。
+1. CreateRun 先完成幂等检查，并统一冻结本次 Run 的 SystemAsOf。
+2. Researchflow 输入准备器解析 `report.research` 的目标证券和 TradeDate，沿用既有 3 日新闻窗口；新闻准入截止取 `min(TradeDateEnd, SystemAsOf)`。
 3. Researchflow 请求 News 获取 Feed 候选元数据和 Search 候选。
 4. Researchflow 将两类候选映射为 Research DTO，调用同一个 Research 准入用例。
 5. Feed：只把准入通过的既有 NewsID 加入 Run 候选集合；不重复入库。

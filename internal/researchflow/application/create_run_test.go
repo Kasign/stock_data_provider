@@ -27,16 +27,14 @@ type inputPreparerStub struct {
 	output             json.RawMessage
 	err                error
 	lastIdempotencyKey string
+	lastSystemAsOf     time.Time
 }
 
-func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
+func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, systemAsOf time.Time, key, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
 	s.calls++
-	return append(json.RawMessage(nil), s.output...), s.err
-}
-
-func (s *inputPreparerStub) PrepareCreateRunParametersWithIdempotency(ctx context.Context, key, templateRef, templateVersion string, parameters json.RawMessage) (json.RawMessage, error) {
 	s.lastIdempotencyKey = key
-	return s.PrepareCreateRunParameters(ctx, templateRef, templateVersion, parameters)
+	s.lastSystemAsOf = systemAsOf
+	return append(json.RawMessage(nil), s.output...), s.err
 }
 
 type clockStub struct{ now time.Time }
@@ -242,7 +240,7 @@ func TestCreateRunReplaysBeforeTemplateLookup(t *testing.T) {
 	}
 }
 
-func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T) {
+func TestCreateRunPreparesInputsAfterIdempotencyWithFrozenSystemAsOf(t *testing.T) {
 	now := time.Date(2026, 12, 14, 4, 0, 0, 0, time.UTC)
 	repo := &repositoryStub{}
 	clock := &countingClockStub{now: now}
@@ -259,11 +257,46 @@ func TestCreateRunPreparesInputsAfterIdempotencyAndBeforeSystemAsOf(t *testing.T
 	if _, err := service.CreateRun(context.Background(), command(now)); err != nil {
 		t.Fatal(err)
 	}
-	if preparer.calls != 1 || clock.calls != 1 || preparer.lastIdempotencyKey != "idem_1" {
-		t.Fatalf("preparer/clock calls = %d/%d, want 1/1", preparer.calls, clock.calls)
+	if preparer.calls != 1 || clock.calls != 2 || preparer.lastIdempotencyKey != "idem_1" ||
+		!preparer.lastSystemAsOf.Equal(now) {
+		t.Fatalf("preparer/clock/SystemAsOf = %d/%d/%s, want 1/2/%s",
+			preparer.calls, clock.calls, preparer.lastSystemAsOf, now)
 	}
 	if repo.created == nil || string(repo.created.Parameters) != `{"prepared_news_ids":["news_1"]}` {
 		t.Fatalf("prepared parameters were not frozen into Run: %#v", repo.created)
+	}
+}
+
+func TestCreateRunPassesHistoricalSystemAsOfToInputPreparer(t *testing.T) {
+	createdAt := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)
+	wantSystemAsOf := time.Date(2026, 12, 14, 15, 59, 59, 0, time.UTC)
+	repo := &repositoryStub{}
+	clock := &countingClockStub{now: createdAt}
+	tmpl := validTemplate()
+	tmpl.Ref = "report.research"
+	reader := &templatesStub{value: tmpl}
+	preparer := &inputPreparerStub{output: json.RawMessage(`{"prepared":true}`)}
+	service, err := NewCreateRunService(
+		identityStub{caller: "caller_1"}, clock, 30*time.Minute, &idsStub{},
+		reader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.SetInputPreparer(preparer)
+	cmd := command(createdAt)
+	cmd.TemplateRef = "report.research"
+	cmd.Parameters = json.RawMessage(`{"stages":{"quant.risk":{"trade_date":"2026-12-14"}}}`)
+	got, err := service.CreateRun(context.Background(), cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !preparer.lastSystemAsOf.Equal(wantSystemAsOf) || !got.Run.SystemAsOf.Equal(wantSystemAsOf) {
+		t.Fatalf("preparer/Run SystemAsOf = %s/%s, want %s",
+			preparer.lastSystemAsOf, got.Run.SystemAsOf, wantSystemAsOf)
+	}
+	if !got.Run.CreatedAt.Equal(createdAt) || clock.calls != 2 {
+		t.Fatalf("CreatedAt/clock calls = %s/%d, want %s/2", got.Run.CreatedAt, clock.calls, createdAt)
 	}
 }
 

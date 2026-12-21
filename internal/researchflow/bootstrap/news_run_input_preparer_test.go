@@ -14,13 +14,17 @@ type newsRunInputSourceFake struct {
 	feedCandidates []newscontract.FeedCandidate
 	searchResult   newscontract.SearchCandidateResult
 	ingested       []newscontract.SearchCandidate
+	feedFrom       time.Time
+	feedTo         time.Time
+	feedSystemAsOf time.Time
 }
 
 func (f *newsRunInputSourceFake) SearchForResearch(context.Context, string, string, int) newscontract.SearchCandidateResult {
 	return f.searchResult
 }
 
-func (f *newsRunInputSourceFake) ListFeedCandidates(context.Context, time.Time, time.Time, time.Time) ([]newscontract.FeedCandidate, []string, error) {
+func (f *newsRunInputSourceFake) ListFeedCandidates(_ context.Context, from, to, systemAsOf time.Time) ([]newscontract.FeedCandidate, []string, error) {
+	f.feedFrom, f.feedTo, f.feedSystemAsOf = from, to, systemAsOf
 	return f.feedCandidates, []string{}, nil
 }
 
@@ -61,7 +65,7 @@ func (f *candidateAdmissionFake) EvaluateNewsCandidate(_ context.Context, reques
 
 func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 	tradeDate := "2026-12-14"
-	from, _, err := researchNewsWindow(tradeDate)
+	from, to, err := researchNewsWindow(tradeDate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +101,8 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 		"quant.trend":{"symbol":"600000.SH"},
 		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
 	}}`)
-	prepared, err := preparer.PrepareCreateRunParametersWithIdempotency(
-		context.Background(), "create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters,
+	prepared, err := preparer.PrepareCreateRunParameters(
+		context.Background(), to, "create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +134,68 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 	}
 }
 
+func TestNewsRunInputPreparerUsesRunSystemAsOfForBothSources(t *testing.T) {
+	tradeDate := "2026-12-14"
+	from, tradeDateEnd, err := researchNewsWindow(tradeDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	systemAsOf := tradeDateEnd.Add(-time.Hour)
+	publishedAfterCutoff := systemAsOf.Add(time.Minute)
+	news := &newsRunInputSourceFake{
+		feedCandidates: []newscontract.FeedCandidate{{
+			NewsID: "feed-after-cutoff", PublishedAt: &publishedAfterCutoff,
+			SubjectRefs: []string{"security:600000.SH"}, Title: "截止时间之后发布",
+		}},
+		searchResult: newscontract.SearchCandidateResult{
+			Status: "success",
+			Candidates: []newscontract.SearchCandidate{{
+				ProviderCode: "bocha", Title: "截止时间之后发布", PublishedAt: &publishedAfterCutoff,
+			}},
+		},
+	}
+	research := &candidateAdmissionFake{}
+	preparer, err := NewNewsRunInputPreparer(news, research)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600000.SH"},
+		"quant.factor":{"symbol":"600000.SH"},
+		"quant.trend":{"symbol":"600000.SH"},
+		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
+	}}`)
+	prepared, err := preparer.PrepareCreateRunParameters(
+		context.Background(), systemAsOf, "cutoff-test", reportResearchTemplateRef, "1.1.0", parameters,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope reportResearchInputEnvelope
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	value, err := newscontractPreparedEvidence(envelope.Stages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(value.NewsIDs) != 0 || len(news.ingested) != 0 {
+		t.Fatalf("candidate published after SystemAsOf entered Run or News: ids=%v ingested=%v", value.NewsIDs, news.ingested)
+	}
+	if !news.feedFrom.Equal(from) || !news.feedTo.Equal(systemAsOf) || !news.feedSystemAsOf.Equal(systemAsOf) {
+		t.Fatalf("Feed query bounds = %s..%s (SystemAsOf %s), want %s..%s (%s)",
+			news.feedFrom, news.feedTo, news.feedSystemAsOf, from, systemAsOf, systemAsOf)
+	}
+	if len(research.requests) != 2 {
+		t.Fatalf("expected Feed and Search to share Research admission, got %d requests", len(research.requests))
+	}
+	for _, request := range research.requests {
+		if !request.PublishedAtTo.Equal(systemAsOf) {
+			t.Fatalf("candidate admission cutoff = %v, want %s", request.PublishedAtTo, systemAsOf)
+		}
+	}
+}
+
 func TestNewsRunInputPreparerDoesNotChangeOtherTemplates(t *testing.T) {
 	news := &newsRunInputSourceFake{}
 	preparer, err := NewNewsRunInputPreparer(news, &candidateAdmissionFake{})
@@ -137,7 +203,7 @@ func TestNewsRunInputPreparerDoesNotChangeOtherTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := json.RawMessage(`{"stages":{"example":{"value":1}}}`)
-	result, err := preparer.PrepareCreateRunParameters(context.Background(), "news.search_candidates", "1.0.0", input)
+	result, err := preparer.PrepareCreateRunParameters(context.Background(), time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), "", "news.search_candidates", "1.0.0", input)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -96,13 +96,10 @@ func runDeadlineFromContext(ctx context.Context) (time.Time, bool) {
 	return deadline, ok && !deadline.IsZero()
 }
 
+// CreateRunInputPreparer 在创建 Run 前准备外部输入。
+// SystemAsOf 和幂等键由 CreateRun 统一提供，避免准备器自行计算时间或身份。
 type CreateRunInputPreparer interface {
-	PrepareCreateRunParameters(context.Context, string, string, json.RawMessage) (json.RawMessage, error)
-}
-
-// IdempotentCreateRunInputPreparer 可选扩展：将 CreateRun 请求幂等键传给输入准备器。
-type IdempotentCreateRunInputPreparer interface {
-	PrepareCreateRunParametersWithIdempotency(context.Context, string, string, string, json.RawMessage) (json.RawMessage, error)
+	PrepareCreateRunParameters(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
 }
 
 type CreateRunService struct {
@@ -194,24 +191,30 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		existing.Replayed = true
 		return existing, nil
 	}
-	// 只有确认不是重复请求，才准备外部输入，例如补齐本次分析需要的行情参数。
-	// 如果是重放请求，直接返回第一次创建的 Run，不能重新取一遍数据覆盖原来的输入快照。
-	// Prepare optional external inputs only after idempotency replay has been ruled out.
-	// The original request fingerprint remains the idempotency identity; prepared
-	// parameters are frozen into this Run and are never re-fetched on replay.
-	if s.inputPreparer != nil {
-		var prepared json.RawMessage
-		var prepareErr error
-		inputParameters := append(json.RawMessage(nil), command.Parameters...)
-		if idempotentPreparer, ok := s.inputPreparer.(IdempotentCreateRunInputPreparer); ok {
-			prepared, prepareErr = idempotentPreparer.PrepareCreateRunParametersWithIdempotency(
-				ctx, command.IdempotencyKey, command.TemplateRef, command.TemplateVersion, inputParameters,
-			)
-		} else {
-			prepared, prepareErr = s.inputPreparer.PrepareCreateRunParameters(
-				ctx, command.TemplateRef, command.TemplateVersion, inputParameters,
-			)
+	// 先冻结本次研究的时间边界，再准备外部输入。
+	// 这样新闻等外部数据只能使用 Run 最终保存的同一个 SystemAsOf，不能在准备过程中重新取时间。
+	systemAsOfNow, err := s.clock.NowUTC(ctx)
+	if err != nil {
+		return CreateRunResult{}, fmt.Errorf("read database UTC clock for SystemAsOf: %w", err)
+	}
+	systemAsOfNow = systemAsOfNow.UTC()
+	systemAsOf := systemAsOfNow
+	if historicalAsOf, applies, resolveErr := resolveHistoricalResearchSystemAsOf(command.TemplateRef, command.Parameters); resolveErr != nil {
+		return CreateRunResult{}, fmt.Errorf("%w: resolve historical system_as_of: %v", domain.ErrInvalidCommand, resolveErr)
+	} else if applies {
+		if historicalAsOf.After(systemAsOfNow) {
+			return CreateRunResult{}, fmt.Errorf("%w: historical system_as_of is later than Run creation time", domain.ErrInvalidCommand)
 		}
+		systemAsOf = historicalAsOf
+	}
+
+	// 幂等检查通过后才准备外部输入；重复请求已在上面直接返回，不会再次搜索或入库。
+	// 原始请求指纹仍作为幂等身份，准备后的参数只冻结到本次 Run。
+	if s.inputPreparer != nil {
+		inputParameters := append(json.RawMessage(nil), command.Parameters...)
+		prepared, prepareErr := s.inputPreparer.PrepareCreateRunParameters(
+			ctx, systemAsOf, command.IdempotencyKey, command.TemplateRef, command.TemplateVersion, inputParameters,
+		)
 		if prepareErr != nil {
 			return CreateRunResult{}, fmt.Errorf("prepare CreateRun inputs: %w", prepareErr)
 		}
@@ -282,25 +285,13 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	if err != nil {
 		return CreateRunResult{}, fmt.Errorf("%w: canonicalize parameters for snapshot: %v", domain.ErrInvalidCommand, err)
 	}
-	// 使用数据库 UTC 时钟作为 Run 创建时刻，避免 Server 主机和数据库时间不一致。
-	// 注意：创建时刻不是历史研究的截止时间，下面会单独计算 SystemAsOf。
+	// CreatedAt 和 Deadline 以输入准备完成后的数据库时间为基准。
+	// SystemAsOf 则保持准备前冻结的值；两者用途不同，不能互相替代。
 	now, err := s.clock.NowUTC(ctx)
 	if err != nil {
-		return CreateRunResult{}, fmt.Errorf("read database UTC clock: %w", err)
+		return CreateRunResult{}, fmt.Errorf("read database UTC clock after input preparation: %w", err)
 	}
 	now = now.UTC()
-	// SystemAsOf 表示“这次研究站在什么时候，只允许使用截至该时刻已经公开的信息”。
-	// 普通实时研究默认使用当前数据库时间；历史研究则从请求参数读取指定的历史截止时间。
-	// 采集时间可以晚于 SystemAsOf，但来源业务时间必须证明信息在截止时点前已可用。
-	systemAsOf := now
-	if historicalAsOf, applies, resolveErr := resolveHistoricalResearchSystemAsOf(command.TemplateRef, command.Parameters); resolveErr != nil {
-		return CreateRunResult{}, fmt.Errorf("%w: resolve historical system_as_of: %v", domain.ErrInvalidCommand, resolveErr)
-	} else if applies {
-		if historicalAsOf.After(now) {
-			return CreateRunResult{}, fmt.Errorf("%w: historical system_as_of is later than Run creation time", domain.ErrInvalidCommand)
-		}
-		systemAsOf = historicalAsOf
-	}
 	// Deadline 是整次 Run 的执行时间预算，与 SystemAsOf 完全不同。
 	// SystemAsOf 限制能看哪些历史信息；Deadline 限制任务最晚什么时候必须结束。
 	deadlineBudget := s.runDeadline

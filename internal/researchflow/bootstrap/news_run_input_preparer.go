@@ -55,16 +55,10 @@ type reportResearchQuantTarget struct {
 	TradeDate string `json:"trade_date"`
 }
 
-func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
-	ctx context.Context, templateRef, templateVersion string, parameters json.RawMessage,
-) (json.RawMessage, error) {
-	return p.PrepareCreateRunParametersWithIdempotency(ctx, "", templateRef, templateVersion, parameters)
-}
-
-// PrepareCreateRunParametersWithIdempotency 在 CreateRun 幂等检查之后执行。
+// PrepareCreateRunParameters 使用 CreateRun 冻结的 SystemAsOf 准备新闻输入。
 // CreateRun 重放会直接返回原 Run，因此不会重复搜索或入库。
-func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
-	ctx context.Context, idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage,
+func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
+	ctx context.Context, systemAsOf time.Time, idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
 	if p == nil || ctx == nil || templateRef != reportResearchTemplateRef {
 		return append(json.RawMessage(nil), parameters...), nil
@@ -90,16 +84,23 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		return injectResearchNewsInputs(envelope, prepared)
 	}
 
-	from, to, err := researchNewsWindow(target.TradeDate)
+	from, tradeDateEnd, err := researchNewsWindow(target.TradeDate)
 	if err != nil {
 		prepared.Status = "skipped"
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_trade_date_invalid")
 		return injectResearchNewsInputs(envelope, prepared)
 	}
-	// 历史 Run 的新闻发布时间不能晚于交易日当天收盘；不使用采集时间回退。
-	cutoff := to
+	if systemAsOf.IsZero() {
+		return nil, errors.New("CreateRun SystemAsOf is required for news input preparation")
+	}
+	// 新闻必须同时满足交易日窗口和 Run 的研究时点，统一取两者较早值。
+	// 这里直接使用 CreateRun 传入的时间，不在 News 或 Researchflow 重新计算 SystemAsOf。
+	cutoff := tradeDateEnd
+	if systemAsOf.Before(cutoff) {
+		cutoff = systemAsOf.UTC()
+	}
 
-	feedCandidates, feedDiagnostics, feedErr := p.news.ListFeedCandidates(ctx, from, to, cutoff)
+	feedCandidates, feedDiagnostics, feedErr := p.news.ListFeedCandidates(ctx, from, cutoff, systemAsOf)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -148,7 +149,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		prepared.NewsIDs = append(prepared.NewsIDs, feedIDs...)
 	}
 
-	searchQuery := buildResearchNewsQuery(target.Symbol, from, to)
+	searchQuery := buildResearchNewsQuery(target.Symbol, from, cutoff)
 	searchResult := p.news.SearchForResearch(ctx, searchQuery, "report_research", 20)
 	if err := ctx.Err(); err != nil {
 		return nil, err
