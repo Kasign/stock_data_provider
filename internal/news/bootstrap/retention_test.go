@@ -23,7 +23,7 @@ func (r *newsRetentionTestRepository) PurgeExpiredObservationPayloads(
 	r.observationCalls++
 	r.observationNow = now
 	r.observationLimit = limit
-	return newsapp.ObservationPayloadPurgeResult{Scanned: 2, Purged: 2, EvidenceScanned: 1, EvidencePurged: 1}, nil
+	return newsapp.ObservationPayloadPurgeResult{Scanned: 2, Purged: 2}, nil
 }
 
 func (r *newsRetentionTestRepository) DeleteExpiredEvidenceSnapshots(

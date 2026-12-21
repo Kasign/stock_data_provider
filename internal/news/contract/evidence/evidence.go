@@ -245,7 +245,9 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceRefList(filters.SourceRefs, 50) ||
 		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
 		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
-		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) {
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) ||
+		!evidenceTimeWithinPITCutoff(filters.PublishedAtFrom, r.SystemAsOf) ||
+		!evidenceTimeWithinPITCutoff(filters.PublishedAtTo, r.SystemAsOf) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil
@@ -320,6 +322,11 @@ func validEvidenceOptionalTime(value *time.Time) bool {
 func validEvidenceUTC(value time.Time) bool {
 	_, offset := value.Zone()
 	return offset == 0
+}
+
+// evidenceTimeWithinPITCutoff 确保查询窗口不会要求读取 Run 截止时间之后的新闻。
+func evidenceTimeWithinPITCutoff(value *time.Time, cutoff time.Time) bool {
+	return value == nil || !value.After(cutoff)
 }
 
 func orderedEvidenceTimes(from, to *time.Time) bool {

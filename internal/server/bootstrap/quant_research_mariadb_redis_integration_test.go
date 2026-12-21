@@ -622,21 +622,6 @@ func seedHistoricalReportFeedNews(
 	if source.SourceID == "" || source.EndpointID == "" || source.EndpointPolicy == nil {
 		t.Fatalf("configured Feed source is incomplete: %+v", source)
 	}
-	var qualification *newsapp.AvailabilitySourceQualification
-	for _, candidate := range cfg.AvailabilityQualifications() {
-		if candidate.SourceID == source.SourceID && candidate.EndpointID == source.EndpointID {
-			copy := candidate
-			qualification = &copy
-			break
-		}
-	}
-	if qualification == nil {
-		t.Fatalf("Feed source %s/%s has no qualified availability-time rule", source.SourceID, source.EndpointID)
-	}
-	// 该 L3 fixture 只验证已具备版本绑定证明时的下游 Research/Report 闭环。
-	// 这里显式使用测试假设，不代表 CNINFO 生产来源已经证明公告内容版本不可变。
-	qualification.VersionBindingVerified = true
-
 	observedAt := systemAsOf.UTC().Add(-30 * time.Minute)
 	retentionUntil := observedAt.Add(24 * time.Hour)
 	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
@@ -644,16 +629,7 @@ func seedHistoricalReportFeedNews(
 	if err != nil {
 		t.Fatalf("parse historical Feed disclosure date: %v", err)
 	}
-	rawAnnouncementTime := fmt.Sprintf("%d", disclosureDay.UnixMilli())
-	availabilityCandidate := newsdomain.ParseDisclosureDateConservativeBoundary(
-		rawAnnouncementTime, qualification.DeclaredTimezoneOrOffset,
-	)
-	if availabilityCandidate.Status != newsdomain.AvailabilityTimeParsed ||
-		availabilityCandidate.CandidateAvailableAt == nil ||
-		availabilityCandidate.CandidateAvailableAt.After(systemAsOf) {
-		t.Fatalf("CNINFO disclosure-date candidate exceeds the historical Run cutoff: %+v", availabilityCandidate)
-	}
-	availableAt := availabilityCandidate.CandidateAvailableAt.UTC()
+	publishedAt := disclosureDay.UTC()
 	dateSuffix := strings.ReplaceAll(tradeDate, "-", "")
 	newsID := "news_l3_cninfo_" + dateSuffix
 	versionID := "news-version-l3-cninfo-" + dateSuffix
@@ -663,6 +639,7 @@ func seedHistoricalReportFeedNews(
 		Title:         "招商银行（600036.SH）披露公告",
 		RawURL:        "https://www.cninfo.com.cn/new/disclosure/detail?stockCode=600036",
 		PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
+		PublishedAt: &publishedAt,
 	}, observedAt, "")
 	content := newsdomain.ContentLayers{
 		SourceSummary:       "招商银行（600036.SH）披露公告。",
@@ -671,7 +648,7 @@ func seedHistoricalReportFeedNews(
 	fingerprint := newsdomain.BuildVersionFingerprint(candidate, content)
 	item := newsdomain.NewsItem{
 		ID: newsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
-		PublisherDomain: candidate.PublisherDomain,
+		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
 		Content:         content, ContentFingerprint: fingerprint,
 		CreatedAt: observedAt, UpdatedAt: observedAt,
 	}
@@ -688,7 +665,7 @@ func seedHistoricalReportFeedNews(
 	version := newsdomain.NewsItemVersion{
 		ID: versionID, NewsID: newsID, VersionNo: 1, Fingerprint: fingerprint,
 		Title: candidate.Title, PublisherName: candidate.PublisherName,
-		PublisherDomain: candidate.PublisherDomain,
+		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
 		Content:         content, ObservedAt: observedAt, ObservationID: observation.ID,
 	}
 	credentials, err := newsdomain.BuildIdentityCredentials(source.SourceID, candidate.SourceItemID)
@@ -720,38 +697,6 @@ func seedHistoricalReportFeedNews(
 		t.Fatalf("persist historical Feed News item/Observation/version: %v", err)
 	}
 
-	evidenceID := versionID + "-availability"
-	recordedAt := observedAt.Add(time.Second)
-	decisionAt := observedAt.Add(2 * time.Second)
-	if !observedAt.Before(recordedAt) || !recordedAt.Before(decisionAt) ||
-		!decisionAt.Before(systemAsOf) || availableAt.After(systemAsOf) ||
-		!systemAsOf.Before(retentionUntil) {
-		t.Fatalf("historical Feed availability timeline is invalid: available=%s observed=%s recorded=%s decision=%s cutoff=%s retention=%s",
-			availableAt, observedAt, recordedAt, decisionAt, systemAsOf, retentionUntil)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
-		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
-		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
-		 retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
-		evidenceID, newsID, versionID, observationID, qualification.FieldPath, rawAnnouncementTime,
-		qualification.DeclaredTimezoneOrOffset, string(newsdomain.AvailabilityTimePrecisionDisclosureBoundary),
-		availableAt, qualification.ParserVersion,
-		"test-fixture://cninfo/announcementTime/"+tradeDate,
-		observedAt, recordedAt, retentionUntil,
-	); err != nil {
-		t.Fatalf("persist historical Feed availability evidence: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
-		(decision_id, version_id, decision_seq, status, selected_evidence_id,
-		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
-		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		evidenceID+"-decision", versionID, evidenceID, evidenceID,
-		"availability.integration_historical_feed_verified", qualification.ReviewRuleVersion, decisionAt,
-	); err != nil {
-		t.Fatalf("persist historical Feed availability decision: %v", err)
-	}
 	return newsID
 }
 
