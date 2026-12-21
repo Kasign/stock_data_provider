@@ -121,7 +121,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 				AND (
 					newer.published_at > v.published_at OR
 					(newer.published_at = v.published_at AND newer.fingerprint <> v.fingerprint) OR
-					(newer.available_at = v.available_at AND newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
+					(newer.published_at = v.published_at AND newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()
@@ -146,15 +146,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		query += " AND v.published_at <= ?"
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
-	// 兼容性过滤字段也按发布时间解释，业务调用统一使用 PublishedAtFrom/To。
-	if filters.PublishedAtFrom != nil {
-		query += " AND v.published_at >= ?"
-		args = append(args, filters.AvailableAtFrom.UTC())
-	}
-	if filters.PublishedAtTo != nil {
-		query += " AND v.published_at <= ?"
-		args = append(args, filters.AvailableAtTo.UTC())
-	}
+
 	query += " ORDER BY v.version_observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
 	args = append(args, app.MaximumEvidenceSnapshotSize+1)
 
@@ -196,11 +188,11 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		candidate_json, observation_observed_at, retention_until, payload_purged_at,
 		identity_status, observation_news_id, reason_code, version_id, news_id,
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
-		published_at, version_observed_at, version_observation_id, available_at, canonical_url
+		published_at, version_observed_at, version_observation_id, canonical_url
 	) AS (` + evidencePITSelect + `)
 		SELECT COUNT(DISTINCT v.news_id)
 		FROM evidence_versions v
-		WHERE v.payload_purged_at IS NULL AND v.available_at IS NOT NULL AND v.available_at <= ?
+		WHERE v.payload_purged_at IS NULL AND v.published_at IS NOT NULL AND v.published_at <= ?
 		AND EXISTS (
 			SELECT 1 FROM evidence_versions other
 			WHERE other.news_id = v.news_id
@@ -228,14 +220,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		query += " AND v.published_at <= ?"
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
-	if filters.AvailableAtFrom != nil {
-		query += " AND v.available_at >= ?"
-		args = append(args, filters.AvailableAtFrom.UTC())
-	}
-	if filters.AvailableAtTo != nil {
-		query += " AND v.available_at <= ?"
-		args = append(args, filters.AvailableAtTo.UTC())
-	}
+
 	var count int
 	if err := r.db.QueryRowContext(ctx, query, args...).Scan(&count); err != nil {
 		return 0, err
