@@ -144,7 +144,7 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 	}
 	// 新闻以 PublishedAt 作为唯一业务时间；采集时间只用于诊断。
 	if e.SourceOwner == SourceNews {
-		if e.PublishedAt == nil {
+		if e.PublishedAt == nil || e.PublishedAt.IsZero() {
 			return fmt.Errorf("published_at is unknown; news evidence is not strict-PIT eligible")
 		}
 		if e.PublishedAt.After(e.SystemAsOf) {

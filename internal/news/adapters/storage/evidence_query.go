@@ -197,9 +197,11 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 			SELECT 1 FROM evidence_versions other
 			WHERE other.news_id = v.news_id
 				AND other.fingerprint <> v.fingerprint
+				AND other.payload_purged_at IS NULL
+				AND other.published_at IS NOT NULL AND other.published_at <= ?
 				AND other.published_at = v.published_at
 		)`
-	args := []any{request.SystemAsOf.UTC()}
+	args := []any{request.SystemAsOf.UTC(), request.SystemAsOf.UTC()}
 	if len(filters.NewsIDs) > 0 {
 		query += " AND v.news_id IN (" + evidencePlaceholders(len(filters.NewsIDs)) + ")"
 		for _, value := range filters.NewsIDs {
