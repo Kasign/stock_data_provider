@@ -37,6 +37,8 @@ type IdentityTransaction interface {
 	SaveIdentityCredentials(context.Context, []domain.IdentityCredential) error
 	AppendObservation(context.Context, domain.Observation) (domain.Observation, error)
 	LatestNewsItemVersion(context.Context, string) (domain.NewsItemVersion, bool, error)
+	// NewsItemVersionByObservationID 只返回由这次 Observation 实际创建的版本，不按 NewsID 猜版本。
+	NewsItemVersionByObservationID(context.Context, string) (domain.NewsItemVersion, bool, error)
 	AppendNewsItemVersion(context.Context, domain.NewsItemVersion) error
 }
 
@@ -366,16 +368,16 @@ func (u *candidateIngest) executeCoreWithVersion(
 		if err != nil {
 			return err
 		}
+		// 幂等重放可能发生在新闻已经产生更新版本之后。
+		// 这里必须按原 ObservationID 查询历史版本，不能只看当前最新版本，
+		// 更不能根据 NewsID 或内容指纹推测当时对应的版本。
+		if persisted.ID != observation.ID {
+			persistedVersion, _, err = tx.NewsItemVersionByObservationID(ctx, persisted.ID)
+			return err
+		}
 		current, exists, err := tx.LatestNewsItemVersion(ctx, item.ID)
 		if err != nil {
 			return err
-		}
-		if exists && current.ObservationID == persisted.ID {
-			persistedVersion = current
-		}
-		// 幂等重放只返回第一次提交的 Observation，不重复改写主体或追加版本。
-		if persisted.ID != observation.ID {
-			return nil
 		}
 
 		versionCandidate, versionContent := candidate, content

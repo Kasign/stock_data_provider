@@ -466,6 +466,19 @@ func (t *mysqlNewsTransaction) NewsItemVersionByID(ctx context.Context, versionI
 	return version, err == nil, err
 }
 
+// NewsItemVersionByObservationID 按版本记录中的 ObservationID 精确回查历史版本。
+// 同一条新闻可能已经有更新版本，因此幂等重放不能只查询当前最新版本。
+func (t *mysqlNewsTransaction) NewsItemVersionByObservationID(ctx context.Context, observationID string) (domain.NewsItemVersion, bool, error) {
+	if t == nil || t.tx == nil || strings.TrimSpace(observationID) == "" {
+		return domain.NewsItemVersion{}, false, app.ErrInvalidRequest
+	}
+	version, err := scanVersion(t.tx.QueryRowContext(ctx, versionSelect+" WHERE observation_id = ? LIMIT 1", observationID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.NewsItemVersion{}, false, nil
+	}
+	return version, err == nil, err
+}
+
 const versionSelect = `SELECT version_id, news_id, version_no, fingerprint, title,
 	publisher_name, publisher_domain, author, published_at, content_json, observed_at, observation_id
 	FROM news_item_versions`

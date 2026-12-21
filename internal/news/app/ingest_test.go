@@ -154,12 +154,95 @@ func (tx memoryIdentityTransaction) LatestNewsItemVersion(_ context.Context, new
 	return latest, found, nil
 }
 
+func (tx memoryIdentityTransaction) NewsItemVersionByObservationID(_ context.Context, observationID string) (domain.NewsItemVersion, bool, error) {
+	for _, version := range tx.repository.versions {
+		if version.ObservationID == observationID {
+			return version, true, nil
+		}
+	}
+	return domain.NewsItemVersion{}, false, nil
+}
+
 func (tx memoryIdentityTransaction) AppendNewsItemVersion(_ context.Context, version domain.NewsItemVersion) error {
 	if tx.repository.failAppendVersion {
 		return errors.New("append version failed")
 	}
 	tx.repository.versions = append(tx.repository.versions, version)
 	return nil
+}
+
+
+func TestIngestCandidateIdempotentReplayReturnsOnlyItsExactHistoricalVersion(t *testing.T) {
+	ids := []string{"observation-1", "news-1", "version-1", "observation-2", "version-2", "observation-3", "replay-1", "replay-3"}
+	nextID := 0
+	repository := &memoryIdentityRepository{}
+	usecase := newCandidateIngest(repository, func() string {
+		value := ids[nextID]
+		nextID++
+		return value
+	})
+	now := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	usecase.now = func() time.Time { return now }
+
+	ingest := func(key, title string) (domain.Observation, domain.NewsItemVersion, error) {
+		return usecase.executeWithPolicyTraceAndCheckAndContentWithVersion(
+			context.Background(), "feed-source", key,
+			domain.Candidate{
+				SourceItemID: "article-1", RawURL: "https://news.example/article/1",
+				Title: title,
+			},
+			domain.ContentLayers{}, identityURLPolicy(), identityTrace(), nil,
+		)
+	}
+
+	firstObservation, firstVersion, err := ingest("run-1/article-1", "headline A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstVersion.ID == "" || firstVersion.ObservationID != firstObservation.ID {
+		t.Fatalf("first version is not bound to its Observation: observation=%+v version=%+v", firstObservation, firstVersion)
+	}
+
+	// 第二次采集更新了新闻内容，产生更新版本；旧版本仍必须保留可回查。
+	secondObservation, secondVersion, err := ingest("run-2/article-1", "headline B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if secondVersion.ID == "" || secondVersion.ID == firstVersion.ID ||
+		secondVersion.ObservationID != secondObservation.ID {
+		t.Fatalf("second version is not bound to its Observation: observation=%+v version=%+v", secondObservation, secondVersion)
+	}
+
+	// 第三次采集内容没有变化，因此不会创建第三个版本。
+	thirdObservation, thirdVersion, err := ingest("run-3/article-1", "headline B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if thirdVersion.ID != "" {
+		t.Fatalf("unchanged content must not claim an existing version as this Observation's version: %+v", thirdVersion)
+	}
+
+	// 重放第一次请求时，当前最新版本已经是第二版；仍应返回第一版，而不是空值或第二版。
+	replayedFirst, replayedFirstVersion, err := ingest("run-1/article-1", "headline A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayedFirst.ID != firstObservation.ID || replayedFirstVersion.ID != firstVersion.ID ||
+		replayedFirstVersion.ObservationID != replayedFirst.ID {
+		t.Fatalf("idempotent replay did not return the original exact version: observation=%+v version=%+v wantVersion=%+v", replayedFirst, replayedFirstVersion, firstVersion)
+	}
+
+	// 重放没有产生内容版本的第三次请求时，明确返回空版本，不能按 NewsID 猜测第二版。
+	replayedThird, replayedThirdVersion, err := ingest("run-3/article-1", "headline B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayedThird.ID != thirdObservation.ID || replayedThirdVersion.ID != "" {
+		t.Fatalf("replay invented a version for an unchanged-content Observation: observation=%+v version=%+v", replayedThird, replayedThirdVersion)
+	}
+	if len(repository.versions) != 2 {
+		t.Fatalf("idempotent replay or unchanged content unexpectedly created versions: %+v", repository.versions)
+	}
 }
 
 func identityTrace() ObservationPolicyTrace {

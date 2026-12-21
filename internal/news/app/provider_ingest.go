@@ -200,7 +200,8 @@ func (u *IngestSearchProviderCandidate) Execute(
 	return observation, err
 }
 
-// ExecuteWithVersion 返回同一事务实际写入的内容版本；没有新版本或幂等重放时，版本可能为空。
+// ExecuteWithVersion 返回与 Observation 精确关联的内容版本。
+// 内容未变化、没有为该 Observation 新建版本时，Version 为空；幂等重放会按原 ObservationID 回查历史版本。
 // 调用方不得根据 NewsID、指纹或本地版本号自行拼出版本绑定。
 func (u *IngestSearchProviderCandidate) ExecuteWithVersion(
 	ctx context.Context,
