@@ -133,7 +133,6 @@ func (c *RetentionWorker) runOnce(ctx context.Context) {
 		(observation.Purged > 0 || snapshots > 0) {
 		c.logger.Info("News 保留期清理完成",
 			"observation_payloads", observation.Purged,
-			"availability_evidence_payloads", observation.EvidencePurged,
 			"evidence_snapshots", snapshots,
 		)
 	}
