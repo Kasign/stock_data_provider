@@ -51,7 +51,7 @@ func (f *researchPortFake) GetEvidence(context.Context, researchapp.EvidenceRef)
 }
 
 func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
-	available, observed := asOf.Add(-time.Hour), asOf.Add(-30*time.Minute)
+	published, observed := asOf.Add(-time.Hour), asOf.Add(-30*time.Minute)
 	return newscontract.ResearchEvidenceRecord{
 		NewsID: "news_001", ObservationID: "obs_001", VersionID: "version_001", VersionNo: 1,
 		ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -59,7 +59,7 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 		PublisherName: stringPointer("贵州茅台"), PublisherDomain: stringPointer("www.sse.com.cn"),
 		QualityStatus:         newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
-		AvailableAt:           &available, SystemObservedAt: observed,
+		PublishedAt:            &published, SystemObservedAt: observed,
 		ContentLevel:   newscontract.EvidenceContentSummary,
 		SystemAsOf:     asOf,
 		RelationStatus: newscontract.EvidenceRelationNotProvided, RelationRefs: []string{},
@@ -90,7 +90,7 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 		got.PublisherName == nil || *got.PublisherName != "贵州茅台" ||
 		got.PublisherDomain == nil || *got.PublisherDomain != "www.sse.com.cn" || got.SourceLocator == nil || *got.SourceLocator != "news_001" ||
 		got.SourceVersion == nil || *got.SourceVersion != "version_001" ||
-		got.AvailableAt == nil || got.SystemAsOf != asOf ||
+		got.PublishedAt == nil || !got.PublishedAt.Equal(asOf.Add(-time.Hour)) || got.SystemAsOf != asOf ||
 		got.SubjectRefs == nil || len(got.SubjectRefs) != 0 || got.DerivedFromRefs == nil || len(got.DerivedFromRefs) != 0 {
 		t.Fatalf("unexpected Research Evidence mapping: %+v", got)
 	}
@@ -124,20 +124,15 @@ func TestImporterAllowsLateObservationWhenSourceAvailabilityIsBeforeCutoff(t *te
 	}
 }
 
-func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t *testing.T) {
+func TestImporterRejectsMissingOrFuturePublishedAtWithoutPersisting(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	tests := []struct {
-		name   string
+		name string
 		mutate func(*newscontract.ResearchEvidenceRecord)
-		want   error
 	}{
-		{"missing available_at", func(r *newscontract.ResearchEvidenceRecord) { r.AvailableAt = nil }, ErrEvidenceNotPITSafe},
-		{"future available_at", func(r *newscontract.ResearchEvidenceRecord) { future := asOf.Add(time.Second); r.AvailableAt = &future }, ErrEvidenceNotPITSafe},
-		{"subsecond available_at", func(r *newscontract.ResearchEvidenceRecord) {
-			value := asOf.Add(-time.Hour).Add(250 * time.Millisecond)
-			r.AvailableAt = &value
-		}, ErrEvidenceNotPITSafe},
-		{"wrong cutoff", func(r *newscontract.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }, ErrEvidenceNotPITSafe},
+		{"missing published_at", func(r *newscontract.ResearchEvidenceRecord) { r.PublishedAt = nil }},
+		{"future published_at", func(r *newscontract.ResearchEvidenceRecord) { future := asOf.Add(time.Second); r.PublishedAt = &future }},
+		{"wrong cutoff", func(r *newscontract.ResearchEvidenceRecord) { r.SystemAsOf = asOf.Add(-time.Second) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -149,41 +144,13 @@ func TestImporterRejectsMissingFutureAndSubsecondAvailableAtWithoutPersisting(t 
 				CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 				RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
 			})
-			if !errors.Is(err, tt.want) {
-				t.Fatalf("error = %v, want %v", err, tt.want)
-			}
-			if research.calls != 0 {
-				t.Fatal("invalid evidence must not be persisted")
+			if !errors.Is(err, ErrEvidenceNotPITSafe) || research.calls != 0 {
+				t.Fatalf("invalid PublishedAt must be rejected before persistence, err=%v calls=%d", err, research.calls)
 			}
 		})
 	}
 }
 
-func TestImporterAllowsConservativeDisclosureBoundaryAfterObservation(t *testing.T) {
-	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
-	record := validNewsRecord(asOf)
-	available := asOf
-	record.AvailableAt = &available
-	if !record.SystemObservedAt.Before(available) {
-		t.Fatal("fixture must place disclosure boundary after first observation")
-	}
-	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
-	importer, err := NewImporter(query, research)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
-		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
-		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
-	})
-	if err != nil {
-		t.Fatalf("valid disclosure boundary at Run cutoff rejected: %v", err)
-	}
-	if research.calls != 1 || research.command.Draft.AvailableAt == nil ||
-		!research.command.Draft.AvailableAt.Equal(available) {
-		t.Fatalf("conservative availability boundary was not imported: calls=%d draft=%+v", research.calls, research.command.Draft)
-	}
-}
 
 func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
@@ -193,12 +160,12 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 		t.Fatal(err)
 	}
 	version := "version_001"
-	available := asOf.Add(-time.Hour)
+	published := asOf.Add(-time.Hour)
 	newsID := "news_001"
 	value := researchevidence.Evidence{
 		EvidenceID: "ev_001", SourceOwner: researchevidence.SourceNews, SourceRef: "source_001",
 		DiscoveryProvider: stringPointer("brave"), PublisherName: stringPointer("贵州茅台"),
-		PublisherDomain: stringPointer("www.sse.com.cn"), SourceVersion: &version, SourceLocator: &newsID, AvailableAt: &available,
+		PublisherDomain: stringPointer("www.sse.com.cn"), SourceVersion: &version, SourceLocator: &newsID, PublishedAt: &published,
 		SystemObservedAt: asOf.Add(-30 * time.Minute), SystemAsOf: asOf,
 		ContentLevel: researchevidence.ContentSummary,
 	}
@@ -215,34 +182,28 @@ func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T)
 	}
 
 	query.record = validNewsRecord(asOf)
-	subsecond := available.Add(250 * time.Millisecond)
-	value.AvailableAt = &subsecond
+	future := asOf.Add(time.Second)
+	value.PublishedAt = &future
 	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, value); err == nil {
-		t.Fatal("subsecond News available_at must fail closed")
+		t.Fatal("future PublishedAt must fail closed")
 	}
 }
 
-func TestImporterRejectsUnverifiedAvailability(t *testing.T) {
+func TestImporterRejectsNewsWithoutPublishedAt(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	record := validNewsRecord(asOf)
-	record.AvailableAt = nil
-	record.AvailabilityStatus = newscontract.AvailabilityUnverified
+	record.PublishedAt = nil
 	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
-	importer, err := NewImporter(query, research)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
+	importer, _ := NewImporter(query, research)
+	_, err := importer.ImportEvidence(context.Background(), ImportRequest{
 		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
 	})
 	if !errors.Is(err, ErrEvidenceNotPITSafe) || research.calls != 0 {
-		t.Fatalf("unverified availability must be rejected before persistence, err=%v calls=%d", err, research.calls)
-	}
-	if len(query.requests) != 1 || query.requests[0].AvailabilityMode != "" {
-		t.Fatalf("Research importer must use News strict PIT mode: %+v", query.requests)
+		t.Fatalf("news without PublishedAt must be rejected, err=%v calls=%d", err, research.calls)
 	}
 }
+
 
 func TestAuthorizerRejectsUnverifiedEvidence(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
@@ -257,12 +218,12 @@ func TestAuthorizerRejectsUnverifiedEvidence(t *testing.T) {
 		SourceOwner: researchevidence.SourceNews, SourceRef: "source_001",
 		SourceVersion: &version, SourceLocator: &locator,
 		DerivedFromRefs: []string{}, SubjectRefs: []string{}, Limitations: []string{},
-		AvailableAt: nil, SystemObservedAt: asOf.Add(time.Hour), SystemAsOf: asOf,
+		PublishedAt: nil, SystemObservedAt: asOf.Add(time.Hour), SystemAsOf: asOf,
 		Stance: researchevidence.StanceNeutral, QualityStatus: researchevidence.QualityValid,
 		ContentLevel: researchevidence.ContentSummary,
 	}
 	if err := authorizer.AuthorizeEvidence(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, stored); err == nil {
-		t.Fatal("Evidence without source-proven available_at must not be re-authorized")
+		t.Fatal("Evidence without PublishedAt must not be re-authorized")
 	}
 	if len(query.requests) != 0 {
 		t.Fatalf("unverified Evidence must be rejected before a degraded News read: %+v", query.requests)

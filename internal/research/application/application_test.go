@@ -108,12 +108,11 @@ func evidenceFixtureWithStance(t *testing.T, id string, systemAsOf time.Time, st
 
 func evidenceFixture(t *testing.T, id string, systemAsOf time.Time) researchevidence.Evidence {
 	t.Helper()
-	availableAt := systemAsOf.Add(-time.Hour)
-	value := researchevidence.Evidence{
+		value := researchevidence.Evidence{
 		EvidenceID: id, EvidenceType: researchevidence.TypeFact,
 		SourceOwner: researchevidence.SourceData, SourceRef: "data:" + id,
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
-		AvailableAt: &availableAt, SystemObservedAt: systemAsOf.Add(-30 * time.Minute),
+		SystemObservedAt: systemAsOf.Add(-30 * time.Minute),
 		SystemAsOf: systemAsOf, Stance: researchevidence.StanceNeutral,
 		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, Limitations: []string{},
 	}
@@ -423,7 +422,7 @@ func TestAddEvidenceReconcilesConcurrentIdempotentAppend(t *testing.T) {
 			SourceRef: "news:source:1", SourceVersion: stringPointer("version-1"), SourceLocator: stringPointer("news-1"),
 			DerivedFromRefs: []string{}, SubjectRefs: []string{}, SystemObservedAt: now.Add(-time.Minute),
 			SystemAsOf: now, Stance: string(researchevidence.StanceNeutral),
-			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary), Limitations: []string{"news_available_at_unverified"},
+			QualityStatus: string(researchevidence.QualityDegraded), ContentLevel: string(researchevidence.ContentSummary), Limitations: []string{"news_published_at_missing"},
 		},
 	}
 	existing := toDomainEvidence(command.Draft)
@@ -971,9 +970,6 @@ func (mutatingEvidenceAuthorizer) AuthorizeEvidence(_ context.Context, _ string,
 	if value.PublishedAt != nil {
 		*value.PublishedAt = value.PublishedAt.Add(time.Hour)
 	}
-	if value.AvailableAt != nil {
-		*value.AvailableAt = value.AvailableAt.Add(time.Hour)
-	}
 	if value.ValidTimeStart != nil {
 		*value.ValidTimeStart = value.ValidTimeStart.Add(time.Hour)
 	}
@@ -996,12 +992,12 @@ func TestEvidenceApplicationDeepCopiesDTOAndAdapterBoundaries(t *testing.T) {
 	now := time.Date(2026, 11, 9, 4, 0, 0, 0, time.UTC)
 	sourceVersion, locator, claimRef := "v1", "paragraph:2", "claim:1"
 	confidence, method, methodVersion := 0.7, "manual", "1"
-	published, available, validStart, validEnd := now, now.Add(time.Minute), now.Add(-time.Hour), now.Add(time.Hour)
+	published, validStart, validEnd := now, now.Add(-time.Hour), now.Add(time.Hour)
 	draft := EvidenceDraft{
 		EvidenceType: string(researchevidence.TypeFact), SourceOwner: string(researchevidence.SourceData),
 		SourceRef: "data:fact:deep-copy", SourceVersion: &sourceVersion, SourceLocator: &locator,
 		DerivedFromRefs: []string{"ev_parent"}, ClaimRef: &claimRef,
-		SubjectRefs: []string{"security:600000"}, PublishedAt: &published, AvailableAt: &available,
+		SubjectRefs: []string{"security:600000"}, PublishedAt: &published,
 		SystemObservedAt: now, ValidTimeStart: &validStart, ValidTimeEnd: &validEnd, SystemAsOf: now,
 		Stance: string(researchevidence.StanceNeutral), Confidence: &confidence,
 		ConfidenceMethod: &method, ConfidenceMethodVersion: &methodVersion,
@@ -1022,7 +1018,7 @@ func TestEvidenceApplicationDeepCopiesDTOAndAdapterBoundaries(t *testing.T) {
 		*repo.value.Confidence != 0.7 || *repo.value.ConfidenceMethod != "manual" || *repo.value.ConfidenceMethodVersion != "1" {
 		t.Fatal("authorization adapter mutation leaked into the persisted Evidence")
 	}
-	if !repo.value.PublishedAt.Equal(published) || !repo.value.AvailableAt.Equal(available) ||
+	if !repo.value.PublishedAt.Equal(published) ||
 		!repo.value.ValidTimeStart.Equal(validStart) || !repo.value.ValidTimeEnd.Equal(validEnd) {
 		t.Fatal("authorization adapter timestamp mutation leaked into the persisted Evidence")
 	}
@@ -1031,7 +1027,7 @@ func TestEvidenceApplicationDeepCopiesDTOAndAdapterBoundaries(t *testing.T) {
 	}
 	// Mutating the caller's original pointers after the call must not mutate storage.
 	sourceVersion, locator, claimRef, confidence, method, methodVersion = "caller", "caller", "caller", 0.1, "caller", "caller"
-	published, available, validStart, validEnd = now.Add(2*time.Hour), now.Add(2*time.Hour), now.Add(2*time.Hour), now.Add(2*time.Hour)
+	published, validStart, validEnd = now.Add(2*time.Hour), now.Add(2*time.Hour), now.Add(2*time.Hour)
 	if *repo.value.SourceVersion != "v1" || *repo.value.Confidence != 0.7 || !repo.value.PublishedAt.Equal(now) {
 		t.Fatal("caller-owned pointer mutation leaked into stored Evidence")
 	}

@@ -8,12 +8,11 @@ import (
 	"time"
 )
 
-const goldenFingerprint = "c75cba198bcdbf549860d76c95c5e91a624fd654b5c7b031f25462b929d77959"
+const goldenFingerprint = "e7c0c653ea54db1fdccc75e9eeb1ca4bb2aac3d88564020e1da1ace2da4af4e5"
 
 func goldenEvidence(t *testing.T) Evidence {
 	t.Helper()
 	publishedAt := mustTime(t, "2026-11-05T08:00:00Z")
-	availableAt := mustTime(t, "2026-11-05T08:00:00Z")
 	observedAt := mustTime(t, "2026-11-05T08:01:00Z")
 	systemAsOf := mustTime(t, "2026-11-06T05:00:00Z")
 	sourceVersion := "v1"
@@ -29,7 +28,6 @@ func goldenEvidence(t *testing.T) Evidence {
 		ClaimRef:                nil,
 		SubjectRefs:             []string{"600000.SH"},
 		PublishedAt:             &publishedAt,
-		AvailableAt:             &availableAt,
 		SystemObservedAt:        observedAt,
 		ValidTimeStart:          nil,
 		ValidTimeEnd:            nil,
@@ -120,32 +118,32 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 	}
 }
 
-func TestEvidenceStrictPITRequiresAvailableBeforeCutoffAndKeepsObservationAudit(t *testing.T) {
+func TestEvidenceStrictPITUsesPublishedAtAndKeepsObservationAudit(t *testing.T) {
 	value := goldenEvidence(t)
 	if err := value.ValidateForStrictPIT(value.SystemAsOf); err != nil {
 		t.Fatalf("strict PIT validation unexpectedly failed: %v", err)
 	}
 
-	lateAvailable := goldenEvidence(t)
-	available := lateAvailable.SystemAsOf.Add(time.Second)
-	lateAvailable.AvailableAt = &available
-	setFingerprint(t, &lateAvailable)
-	if err := lateAvailable.ValidateForStrictPIT(lateAvailable.SystemAsOf); err == nil || !strings.Contains(err.Error(), "available_at is later") {
-		t.Fatalf("late available_at should be rejected, got %v", err)
+	futurePublication := goldenEvidence(t)
+	future := futurePublication.SystemAsOf.Add(time.Second)
+	futurePublication.PublishedAt = &future
+	setFingerprint(t, &futurePublication)
+	if err := futurePublication.ValidateForStrictPIT(futurePublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "published_at is later") {
+		t.Fatalf("future PublishedAt should be rejected, got %v", err)
 	}
 
-	withoutAvailable := goldenEvidence(t)
-	withoutAvailable.AvailableAt = nil
-	setFingerprint(t, &withoutAvailable)
-	if err := withoutAvailable.ValidateForStrictPIT(withoutAvailable.SystemAsOf); err == nil || !strings.Contains(err.Error(), "available_at is unknown") {
-		t.Fatalf("unknown available_at should be rejected, got %v", err)
+	withoutPublication := goldenEvidence(t)
+	withoutPublication.PublishedAt = nil
+	setFingerprint(t, &withoutPublication)
+	if err := withoutPublication.ValidateForStrictPIT(withoutPublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "published_at is unknown") {
+		t.Fatalf("missing PublishedAt should be rejected, got %v", err)
 	}
 
 	lateObservation := goldenEvidence(t)
 	lateObservation.SystemObservedAt = lateObservation.SystemAsOf.Add(time.Second)
 	setFingerprint(t, &lateObservation)
 	if err := lateObservation.ValidateForStrictPIT(lateObservation.SystemAsOf); err != nil {
-		t.Fatalf("late observation is audit metadata and must not reject source-available Evidence: %v", err)
+		t.Fatalf("late observation is audit metadata and must not reject historical Evidence: %v", err)
 	}
 
 	lateEvidenceCutoff := goldenEvidence(t)
@@ -164,7 +162,7 @@ func TestEvidenceJSONRoundTripKeepsNullableAndRequiredFields(t *testing.T) {
 	if err := json.Unmarshal(encoded, &fields); err != nil {
 		t.Fatalf("Unmarshal raw fields: %v", err)
 	}
-	for _, name := range []string{"source_version", "source_locator", "claim_ref", "published_at", "available_at", "valid_time_start", "valid_time_end", "confidence", "confidence_method", "confidence_method_version"} {
+	for _, name := range []string{"source_version", "source_locator", "claim_ref", "published_at", "valid_time_start", "valid_time_end", "confidence", "confidence_method", "confidence_method_version"} {
 		if string(fields[name]) == "" {
 			t.Fatalf("required nullable field %q was omitted", name)
 		}
@@ -329,7 +327,6 @@ func TestEvidenceValidateRejectsZeroOffsetNonUTCLocations(t *testing.T) {
 		{"system_observed_at", func(e *Evidence) { e.SystemObservedAt = nonUTC }},
 		{"system_as_of", func(e *Evidence) { e.SystemAsOf = nonUTC }},
 		{"published_at", func(e *Evidence) { e.PublishedAt = &nonUTC }},
-		{"available_at", func(e *Evidence) { e.AvailableAt = &nonUTC }},
 		{"valid_time_start", func(e *Evidence) {
 			end := nonUTC.Add(time.Hour).UTC()
 			e.ValidTimeStart = &nonUTC
@@ -363,7 +360,6 @@ func TestEvidenceJSONSerializationPreservesUTCNanosecondsAndExplicitNulls(t *tes
 	value.SourceLocator = nil
 	value.ClaimRef = nil
 	value.PublishedAt = nil
-	value.AvailableAt = nil
 	value.ValidTimeStart = nil
 	value.ValidTimeEnd = nil
 	value.Confidence = nil
@@ -388,7 +384,6 @@ func TestEvidenceJSONSerializationPreservesUTCNanosecondsAndExplicitNulls(t *tes
 		"source_locator":            "null",
 		"claim_ref":                 "null",
 		"published_at":              "null",
-		"available_at":              "null",
 		"valid_time_start":          "null",
 		"valid_time_end":            "null",
 		"confidence":                "null",
