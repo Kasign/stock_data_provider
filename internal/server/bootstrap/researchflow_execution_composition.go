@@ -266,6 +266,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 			return nil, fmt.Errorf("assemble Research repositories for report projection: %w", repoErr)
 		}
 		reportCallerRef := reportProjectionCallerRef(declarations)
+		var serviceErr error
 		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
 		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
