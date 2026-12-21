@@ -35,12 +35,6 @@ type NewsCandidateAdmissionResult struct {
 	ReasonCode string
 }
 
-// EvaluateNewsCandidate 判断一条新闻候选是否可以进入目标证券的研究 Run。
-// Search 的目标证券限定查询可以作为关联依据；Feed 必须有明确关联信息或正文中的证券代码。
-func (s *Service) EvaluateNewsCandidate(_ context.Context, request NewsCandidateAdmissionRequest) (NewsCandidateAdmissionResult, error) {
-	return evaluateNewsCandidate(request), nil
-}
-
 // evaluateNewsCandidate 是纯规则判断，不访问数据库，也不修改 News 事实。
 func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateAdmissionResult {
 	target := strings.ToUpper(strings.TrimSpace(request.TargetSymbol))
@@ -67,7 +61,7 @@ func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateA
 		if !request.SearchQueryScoped || strings.ToUpper(strings.TrimSpace(request.SearchQuerySymbol)) != target {
 			return NewsCandidateAdmissionResult{ReasonCode: "search_query_not_scoped_to_target"}
 		}
-		if len(request.SubjectRefs) > 0 && !hasTargetRef {
+		if hasOtherSecurityRef && !hasTargetRef {
 			return NewsCandidateAdmissionResult{ReasonCode: "subject_ref_conflicts_with_target"}
 		}
 		return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "search_query_scoped_to_target"}
@@ -75,12 +69,13 @@ func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateA
 		if hasTargetRef {
 			return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "subject_ref_matches_target"}
 		}
-		if len(request.SubjectRefs) > 0 {
+		if hasOtherSecurityRef {
 			return NewsCandidateAdmissionResult{ReasonCode: "subject_ref_conflicts_with_target"}
 		}
 		// Feed 是通用来源，没有明确 SubjectRefs 时，只按完整证券代码匹配；
 		// 不使用公司名称，避免当前名称被带入历史时点。
-		if containsNewsCandidateSymbol(request.Title+" "+request.Summary, target) {
+		if containsNewsCandidateSymbol(request.Title+" "+request.Summary, target) ||
+			containsNewsCandidateSymbol(request.Title+" "+request.Summary, target[:6]) {
 			return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "security_symbol_in_text"}
 		}
 		return NewsCandidateAdmissionResult{ReasonCode: "feed_security_relation_unconfirmed"}

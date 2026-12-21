@@ -73,6 +73,25 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			accepted: true, reason: "security_symbol_in_text",
 		},
 		{
+			name: "Feed accepts exact six digit security code",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
+				Title: "600000 发布经营公告",
+			},
+			accepted: true, reason: "security_symbol_in_text",
+		},
+		{
+			name: "Feed ignores non-security subject references when checking conflict",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"industry:banking"},
+				Title: "600000.SH 发布经营公告",
+			},
+			accepted: true, reason: "security_symbol_in_text",
+		},
+		{
 			name: "Feed rejects partial numeric match",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
