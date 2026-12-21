@@ -102,7 +102,7 @@ func TestImporterMapsAuthorizedPITNewsRecordToResearchEvidence(t *testing.T) {
 	}
 }
 
-func TestImporterAllowsLateObservationWhenSourceAvailabilityIsBeforeCutoff(t *testing.T) {
+func TestImporterAllowsLateObservationWhenPublishedAtIsBeforeCutoff(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	record := validNewsRecord(asOf)
 	lateObservedAt := asOf.Add(time.Minute)

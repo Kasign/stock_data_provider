@@ -161,7 +161,7 @@ type GetEvidenceRequest struct {
 }
 
 // ResearchEvidenceRecord is the stable, read-only DTO consumed by Research.
-// Nullable source times remain nil when News has no verifiable evidence.
+// Historical Evidence must carry PublishedAt; collection timestamps remain optional audit metadata.
 type ResearchEvidenceRecord struct {
 	NewsID                string                        `json:"news_id"`
 	ObservationID         string                        `json:"observation_id"`
