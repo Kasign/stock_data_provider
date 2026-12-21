@@ -24,15 +24,6 @@ func TestLoadG1RegistrationsAreBuiltInAndBound(t *testing.T) {
 			t.Fatalf("CNINFO source retention policy = %+v", source.SourcePolicy)
 		}
 	}
-	qualifications := cfg.AvailabilityQualifications()
-	if len(qualifications) != 2 {
-		t.Fatalf("qualifications=%d want 2", len(qualifications))
-	}
-	for _, qualification := range qualifications {
-		if err := qualification.Validate(); err != nil {
-			t.Fatalf("qualification invalid: %v", err)
-		}
-	}
 }
 
 func TestCNINFOPolicyBindingsAreNotDeploymentJSON(t *testing.T) {
@@ -45,14 +36,14 @@ func TestCNINFOPolicyBindingsAreNotDeploymentJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("obsolete News JSON settings must no longer be read: %v", err)
 	}
-	if len(cfg.FeedSources()) != 2 || len(cfg.ProviderOutputPolicies()) != 1 || len(cfg.AvailabilityQualifications()) != 2 {
+	if len(cfg.FeedSources()) != 2 || len(cfg.ProviderOutputPolicies()) != 1 {
 		t.Fatal("built-in CNINFO registrations were not assembled")
 	}
 }
 
 func TestCNINFOFeedDoesNotEnableWhenFlagIsMissing(t *testing.T) {
 	cfg := mustLoad(t, nil)
-	if len(cfg.FeedSources()) != 0 || len(cfg.AvailabilityQualifications()) != 0 {
+	if len(cfg.FeedSources()) != 0 {
 		t.Fatal("CNINFO Feed should remain disabled unless explicitly enabled")
 	}
 }

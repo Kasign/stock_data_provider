@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"example.com/stock-analysis-flow/internal/news/app"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 )
 
@@ -65,7 +64,6 @@ type Config struct {
 	evidenceCursorKeys         map[string]platformconfig.Secret
 	feedSources                []FeedSource
 	providerOutputPolicies     []ProviderOutputPolicyRegistration
-	availabilityQualifications []app.AvailabilitySourceQualification
 }
 
 func (c Config) Bocha() ProviderConfig {
@@ -159,14 +157,7 @@ func Load(env platformconfig.Env) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	qualifications, err := defaultAvailabilityQualifications(feedSources)
-	if err != nil {
-		return Config{}, err
-	}
 	if err := validateProviderPolicyBindings(feedSources, providerPolicies); err != nil {
-		return Config{}, err
-	}
-	if err := validateQualificationBindings(feedSources, providerPolicies, qualifications); err != nil {
 		return Config{}, err
 	}
 
@@ -176,7 +167,6 @@ func Load(env platformconfig.Env) (Config, error) {
 		evidenceCursorKeys:         cursorKeys,
 		feedSources:                feedSources,
 		providerOutputPolicies:     providerPolicies,
-		availabilityQualifications: qualifications,
 	}, nil
 }
 
