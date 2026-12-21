@@ -102,4 +102,3 @@ func TestValidateNewsG1BindingsRejectsInvalidProviderBinding(t *testing.T) {
 		t.Fatal("invalid Provider binding must be rejected")
 	}
 }
-
