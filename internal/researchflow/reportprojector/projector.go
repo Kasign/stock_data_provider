@@ -265,7 +265,7 @@ func (p *Projector) ProjectRunResult(
 	if err != nil {
 		return nil, fmt.Errorf("%w: build report conclusion: %v", ErrReportNotAvailable, err)
 	}
-	// LLM 只负责把已验证材料组织成自然语言解释。它不是行情、新闻公开时间、指标或 Risk 的权威来源。
+	// LLM 只负责把已验证材料组织成自然语言解释。它不是行情、新闻 PublishedAt、指标或 Risk 的权威来源。
 	// 模型失败时记录解释失败状态，但不改变上面已经计算出的确定性结论。
 	modelResponse, explanationStatus, explanationFailure := p.generateExplanationDetailed(ctx, request, contextValue, evidence, evidenceContents, quantResults, claims, conclusion)
 
@@ -1410,7 +1410,7 @@ func classifyNewsTimePosition(publishedAt *time.Time, tradeDates []string, syste
 	if publishedDay > tradeDates[0] {
 		return "来源发布时间晚于目标交易日，仅作事后背景"
 	}
-	return "来源发布时间显示为目标交易日" + classifyTradeSessionTime(publishedLocal) + "；不能据此确认当时已知"
+	return "来源发布时间显示为目标交易日" + classifyTradeSessionTime(publishedLocal)
 }
 
 func classifyTradeSessionTime(value time.Time) string {
