@@ -219,7 +219,7 @@ func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (
 			DiscoveryProvider: item.DiscoveryProvider, SourceRef: item.SourceRef, CanonicalURL: item.CanonicalURL, Title: item.Title, PublisherName: item.PublisherName,
 			PublisherDomain: item.PublisherDomain, NewsContentFingerprint: item.NewsContentFingerprint,
 			ContentLevel: item.ContentLevel, ContentExcerpt: item.ContentExcerpt,
-			PublishedAt: cloneReportEvidenceTime(item.PublishedAt),
+			PublishedAt:      cloneReportEvidenceTime(item.PublishedAt),
 			SystemObservedAt: item.SystemObservedAt, SystemAsOf: item.SystemAsOf,
 			QualityStatus: item.QualityStatus,
 		})
