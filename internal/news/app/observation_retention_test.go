@@ -66,7 +66,9 @@ func TestObservationRetentionCleanerPropagatesRepositoryError(t *testing.T) {
 	repositoryErr := errors.New("storage transaction failed")
 	repository := &observationRetentionRepositoryStub{err: repositoryErr}
 	cleaner, err := NewObservationRetentionCleaner(repository)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := cleaner.Execute(context.Background(), time.Now().UTC(), 10); !errors.Is(err, repositoryErr) {
 		t.Fatalf("Execute() error=%v, want repository error", err)
 	}

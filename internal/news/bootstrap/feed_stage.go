@@ -21,7 +21,6 @@ type feedStage struct {
 	ResourceRefs     []string
 	SourcePolicies   []newsconfig.FeedSource
 	ProviderPolicies []newsconfig.ProviderOutputPolicyRegistration
-
 }
 
 // newFeedSourceCatalog builds the immutable source catalog shared by Feed
@@ -171,4 +170,3 @@ func validateG1Bindings(
 
 	return nil
 }
-

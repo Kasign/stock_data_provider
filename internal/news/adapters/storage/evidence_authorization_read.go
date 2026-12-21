@@ -127,7 +127,6 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	return content, currentObservation, nil
 }
 
- 
 // sameEvidencePublishedAt 比较预检与事务内重读的发布时间，确保时间字段没有被并发替换。
 func sameEvidencePublishedAt(left, right *time.Time) bool {
 	if left == nil || right == nil {

@@ -155,10 +155,14 @@ func TestGetEvidenceAcceptsPublishedAtAtInclusiveCutoff(t *testing.T) {
 	publishedAt := request.SystemAsOf
 	pit.Version.PublishedAt = &publishedAt
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil { t.Fatalf("PublishedAt equal to Run cutoff must be accepted: %v", err) }
+	if err != nil {
+		t.Fatalf("PublishedAt equal to Run cutoff must be accepted: %v", err)
+	}
 	if result.PublishedAt == nil || !result.PublishedAt.Equal(publishedAt) {
 		t.Fatalf("PublishedAt = %v, want %s", result.PublishedAt, publishedAt)
 	}

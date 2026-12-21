@@ -1667,7 +1667,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now,
-		Filters: &app.EvidenceQueryFilters{NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"}},
+		Filters:  &app.EvidenceQueryFilters{NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"}},
 		PageSize: 20,
 	})
 	if err != nil || len(expiredList) != 1 {
@@ -1869,18 +1869,22 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	// 精确到期边界的 Observation 候选载荷应清理，数据库保留 tombstone。
 	boundary := now.Add(time.Minute).Truncate(time.Microsecond)
 	boundaryObservation := domain.Observation{
-		ID: fmt.Sprintf("news-retention-boundary-%d", time.Now().UnixNano()),
+		ID:             fmt.Sprintf("news-retention-boundary-%d", time.Now().UnixNano()),
 		IdempotencyKey: fmt.Sprintf("news-retention-boundary-key-%d", time.Now().UnixNano()),
-		SourceID: "news-retention-boundary",
-		Candidate: domain.Candidate{SourceItemID: "retention-boundary-item", Title: "boundary payload"},
-		ObservedAt: boundary.Add(-time.Hour), RetentionUntil: boundary,
+		SourceID:       "news-retention-boundary",
+		Candidate:      domain.Candidate{SourceItemID: "retention-boundary-item", Title: "boundary payload"},
+		ObservedAt:     boundary.Add(-time.Hour), RetentionUntil: boundary,
 		IdentityStatus: domain.ObservationUnidentified,
 	}
-	defer func() { _, _ = db.ExecContext(context.Background(), "DELETE FROM news_observations WHERE observation_id = ?", boundaryObservation.ID) }()
+	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_observations WHERE observation_id = ?", boundaryObservation.ID)
+	}()
 	if err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
 		_, err := tx.AppendObservation(ctx, boundaryObservation)
 		return err
-	}); err != nil { t.Fatalf("insert retention boundary observation: %v", err) }
+	}); err != nil {
+		t.Fatalf("insert retention boundary observation: %v", err)
+	}
 	boundaryResult, err := repository.PurgeExpiredObservationPayloads(ctx, boundary, 10)
 	if err != nil || boundaryResult.Scanned != 1 || boundaryResult.Purged != 1 {
 		t.Fatalf("boundary observation purge result=%+v err=%v", boundaryResult, err)
@@ -1891,7 +1895,9 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("read boundary observation after purge: %v", err)
 	}
 	var boundaryCandidate domain.Candidate
-	if err := json.Unmarshal(boundaryPayload, &boundaryCandidate); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(boundaryPayload, &boundaryCandidate); err != nil {
+		t.Fatal(err)
+	}
 	if boundaryCandidate.Title != "" || !boundaryPurgedAt.Valid {
 		t.Fatalf("observation at exact expiry was not purged: candidate=%+v purged_at=%+v", boundaryCandidate, boundaryPurgedAt)
 	}

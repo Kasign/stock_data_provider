@@ -135,14 +135,20 @@ func compileNewsEvidencePageSchemaV3(t *testing.T) *jsonschema.Schema {
 func TestNewsEvidenceQueryContractV3Golden(t *testing.T) {
 	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.0.0.golden.json")
 	payload, err := os.ReadFile(goldenPath)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var instance any
-	if err := json.Unmarshal(payload, &instance); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(payload, &instance); err != nil {
+		t.Fatal(err)
+	}
 	if err := compileNewsEvidencePageSchemaV3(t).Validate(instance); err != nil {
 		t.Fatalf("NEWS-CTR-001 3.0.0 schema rejected golden: %v", err)
 	}
 	var page ResearchEvidencePage
-	if err := json.Unmarshal(payload, &page); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(payload, &page); err != nil {
+		t.Fatal(err)
+	}
 	if len(page.Items) != 1 || page.Items[0].PublishedAt == nil {
 		t.Fatalf("3.0.0 golden must contain only historical records with PublishedAt: %+v", page.Items)
 	}
