@@ -99,6 +99,9 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 	cutoff := to
 
 	feedCandidates, feedDiagnostics, feedErr := p.news.ListFeedCandidates(ctx, from, to, cutoff)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	prepared.Diagnostics = append(prepared.Diagnostics, feedDiagnostics...)
 	if feedErr != nil {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_lookup_failed")
@@ -114,6 +117,9 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 				PublishedAt: candidate.PublishedAt, PublishedAtFrom: from, PublishedAtTo: cutoff,
 				SubjectRefs: candidate.SubjectRefs, Title: candidate.Title, Summary: candidate.Summary,
 			})
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if admissionErr != nil || !admission.Accepted {
 				rejected++
 				if admissionErr != nil {
@@ -136,9 +142,11 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		prepared.NewsIDs = append(prepared.NewsIDs, feedIDs...)
 	}
 
-	searchResult := p.news.SearchForResearch(
-		ctx, buildResearchNewsQuery(target.Symbol, from, to), "report_research", 20,
-	)
+	searchQuery := buildResearchNewsQuery(target.Symbol, from, to)
+	searchResult := p.news.SearchForResearch(ctx, searchQuery, "report_research", 20)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	prepared.SearchStatus = searchResult.Status
 	prepared.SearchFailureCode = searchResult.FailureCode
 	if searchResult.Status == "skipped" {
@@ -158,11 +166,14 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		}
 		admission, admissionErr := p.research.EvaluateNewsCandidate(ctx, researchapp.NewsCandidateAdmissionRequest{
 			Source: researchapp.NewsCandidateSourceSearch, TargetSymbol: target.Symbol,
-			SearchQuery: buildResearchNewsQuery(target.Symbol, from, to),
+			SearchQuery: searchQuery,
 			SearchQueryDimension: "report_research", SearchQuerySymbol: target.Symbol, SearchQueryScoped: true,
 			PublishedAt: candidate.PublishedAt, PublishedAtFrom: from, PublishedAtTo: cutoff,
 			SubjectRefs: candidate.SubjectRefs, Title: candidate.Title, Summary: candidate.ProviderSummary,
 		})
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if admissionErr != nil || !admission.Accepted {
 			rejectedSearchCandidates++
 			if admissionErr != nil {
@@ -192,6 +203,9 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 			prepared.Diagnostics = append(prepared.Diagnostics, "news_search_ingest_degraded")
 		} else if ingest.Status == "skipped" {
 			prepared.Diagnostics = append(prepared.Diagnostics, "news_search_ingest_skipped")
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 		prepared.SearchOutcomes = buildResearchPreparedSearchOutcomes(searchResult.Outcomes, ingest.ProviderRuns)
 	}

@@ -11,6 +11,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 	to := time.Date(2026, 12, 21, 15, 59, 59, 0, time.UTC)
 	published := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	outside := from.Add(-time.Second)
+	outside := from.Add(-time.Second)
 
 	tests := []struct {
 		name    string
@@ -24,6 +25,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
@@ -33,6 +35,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "Search explicit other security is rejected",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 				SubjectRefs: []string{"security:000001"},
@@ -108,6 +111,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "Missing PublishedAt is rejected",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAtFrom: from, PublishedAtTo: to,
 			},
@@ -117,6 +121,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "PublishedAt outside window is rejected",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &outside, PublishedAtFrom: from, PublishedAtTo: to,
 			},
@@ -142,7 +147,8 @@ func TestServiceEvaluateNewsCandidateUsesResearchAdmissionRule(t *testing.T) {
 	published := now.Add(-time.Hour)
 	result, err := service.EvaluateNewsCandidate(context.Background(), NewsCandidateAdmissionRequest{
 		Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
-		SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+		SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
+				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 		PublishedAt: &published, PublishedAtFrom: now.Add(-24 * time.Hour), PublishedAtTo: now,
 	})
 	if err != nil || !result.Accepted {
