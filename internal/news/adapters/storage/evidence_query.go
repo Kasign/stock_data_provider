@@ -117,6 +117,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		AND NOT EXISTS (
 			SELECT 1 FROM evidence_versions newer
 			WHERE newer.news_id = v.news_id
+				AND newer.payload_purged_at IS NULL
 				AND newer.published_at IS NOT NULL AND newer.published_at <= ?
 				AND (
 					newer.published_at > v.published_at OR
