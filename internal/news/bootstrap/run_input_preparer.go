@@ -82,8 +82,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_trade_date_invalid")
 		return injectPreparedEvidence(envelope, prepared)
 	}
-	// 历史 PIT 研究不能使用当前证券名称；在线 Search 只作发现线索，不能直接成为历史 Evidence。
-	// 只有能证明具体内容版本在截止点前已公开的来源版本，才允许进入历史证据链。
+	// 历史 PIT 研究不能使用当前证券名称，避免把当前公司名称带入历史时点。
+	// 新闻业务时间统一采用来源提供的发布时间；采集时间只用于诊断。
 	targetName := ""
 	feedIDs, feedErr := c.findPreparedFeedNews(ctx, target.Symbol, targetName, from, to, cutoff, &prepared.Diagnostics)
 	if errors.Is(feedErr, errResearchFeedEvidenceLimitExceeded) {
@@ -93,8 +93,8 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	}
 	prepared.FeedNewsCount = len(feedIDs)
 
-	// 历史 Run 仍主动检索，避免只依赖 Feed 的有限覆盖；但搜索结果只作发现线索。
-	// 搜索发生在当前时点，且 Provider 未证明具体正文版本的历史公开时间，不能把它们加入本次历史 Evidence。
+	// 历史 Run 同时使用 Feed 和 Search，避免只依赖 Feed 的有限覆盖。
+	// Search 候选必须有合法发布时间，并在查询窗口内，才允许进入本次 Run。
 	searchResult := c.searchCandidates.Execute(ctx, newsdomain.SearchRequest{
 		Query:          buildResearchNewsQuery(target.Symbol, targetName, from, to),
 		QueryDimension: "report_research",
@@ -112,9 +112,9 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 	} else if searchResult.Status == newsdomain.SearchFailed || searchResult.Status == newsdomain.SearchPartial {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_online_search_degraded")
 	}
+	searchNewsIDs := []string{}
 	if len(searchCandidates) > 0 {
-		// 入库用于后续发现/核验，不代表这些内容版本在历史截止点前已经公开。
-		// 因此搜索入库返回的 NewsID 不并入 prepared.NewsIDs。
+		// Search 与 Feed 使用相同 News 身份；入库返回的 NewsID 直接参与本次 Run 去重合并。
 		ingestResult := c.IngestSearchCandidates(
 			ctx,
 			searchCandidateIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters),
@@ -122,6 +122,7 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 			targetName,
 			searchCandidates,
 		)
+		searchNewsIDs = append(searchNewsIDs, ingestResult.NewsIDs...)
 		prepared.SearchIngestedCount = ingestResult.Ingested
 		prepared.SearchIngestFailedCount = ingestResult.Failed
 		prepared.SearchIngestFailureReasons = ingestResult.FailureReasons
@@ -132,13 +133,9 @@ func (c *ResearchflowCapabilities) PrepareCreateRunParametersWithIdempotency(
 		}
 		prepared.SearchOutcomes = buildPreparedSearchOutcomes(searchResult.Outcomes, ingestResult.ProviderRuns)
 	}
-	if len(searchCandidates) > 0 {
-		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_results_discovery_only_not_historical_evidence")
-	}
-
-	ids := make([]string, 0, len(feedIDs))
+	ids := make([]string, 0, len(feedIDs)+len(searchNewsIDs))
 	seen := make(map[string]struct{}, len(feedIDs))
-	for _, id := range feedIDs {
+	for _, id := range append(feedIDs, searchNewsIDs...) {
 		if id == "" {
 			continue
 		}
@@ -362,11 +359,11 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 		RequestedContentLevel: newsapp.EvidenceContentMetadata,
 		SystemAsOf:            systemAsOf.UTC(),
 		Filters: &newsapp.EvidenceQueryFilters{
-			SourceRefs: sourceRefs, AvailableAtFrom: &from, AvailableAtTo: &to,
+			SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to,
 		},
 		PageSize: 100,
 	}
-	// 先统计已知歧义，再读取列表；若两次查询之间新增冲突，列表查询仍会自行排除它。
+	// 先统计同一发布时间对应多个不同内容版本的歧义；列表查询也会自行排除并列版本。
 	if diagnosticReader, ok := c.repository.ports.(interface {
 		CountAmbiguousEvidenceVersionsAt(context.Context, newsapp.ListEvidenceRequest) (int, error)
 	}); ok {
@@ -385,7 +382,7 @@ func (c *ResearchflowCapabilities) findPreparedFeedNews(
 	}
 	ids := make([]string, 0, len(records))
 	for _, record := range records {
-		if record.Version.NewsID == "" || record.AvailableAt == nil {
+		if record.Version.NewsID == "" || record.Version.PublishedAt == nil {
 			continue
 		}
 		if containsSearchSecurityReference(targetSymbol, record.Version.Title+" "+record.Observation.Candidate.ProviderSummary) ||

@@ -12,10 +12,8 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// GetEvidenceVersionAt returns an explicitly requested version or the unique
-// latest version visible at system_as_of. Implicit selection rejects tied
-// source-availability timestamps instead of inferring source order locally.
-// Strict reads require verified source availability.
+// GetEvidenceVersionAt 按新闻发布时间读取截止点前的内容版本。
+// 同一发布时间存在不同内容版本时返回歧义，不猜测版本先后。
 func (r *MySQLRepository) GetEvidenceVersionAt(
 	ctx context.Context,
 	request app.GetEvidenceRequest,
@@ -34,13 +32,8 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		query += " AND v.version_id = ?"
 		args = append(args, request.VersionID)
 	}
-	// 显式版本也必须按来源业务可用时间判断；ObservedAt 只作采集审计，不能代替历史准入。
-	// 严格模式拒绝未知可用时间；降级模式允许未知值用于诊断，但仍排除截止点之后公开的版本。
-	if request.DegradesAvailability() {
-		query += " HAVING available_at IS NULL OR available_at <= ?"
-	} else {
-		query += " HAVING available_at IS NOT NULL AND available_at <= ?"
-	}
+	// 发布时间是唯一业务时间。缺失发布时间的新闻不进入历史研究，不能用采集时间补齐。
+	query += " HAVING available_at IS NOT NULL AND available_at <= ?"
 	args = append(args, asOf)
 	if request.VersionID != "" {
 		record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
@@ -96,9 +89,8 @@ func sameEvidenceAvailableAt(left, right *time.Time) bool {
 	return left.Equal(*right)
 }
 
-// ListEvidenceVersionsAt returns the unique latest version of each News Item
-// visible at system_as_of. News Items with tied source-availability timestamps
-// across distinct versions are excluded as historically ambiguous.
+// ListEvidenceVersionsAt 按 PublishedAt 返回截止点前每条新闻的最新版本。
+// 不同内容版本具有相同发布时间时无法确定先后，因此排除该新闻。
 // One extra row is read so the caller can detect a result set larger than the snapshot limit.
 func (r *MySQLRepository) ListEvidenceVersionsAt(
 	ctx context.Context,
@@ -110,9 +102,8 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		return nil, app.ErrInvalidEvidenceQuery
 	}
 	filters := request.Filters
-	// 先按来源业务可用时间筛选，再从每条新闻中选取截止点前可用的最新内容版本。
-	// 这样即使旧版本在截止日之后才被采集，也不会因为 observed_at 较晚而被排除；
-	// 截止日之后才公开的修订版本则不会覆盖截止点前的版本。
+	// 先按发布时间筛选，再从每条新闻中选取截止点前发布时间最新的内容版本。
+	// 采集时间只作诊断；晚采集的旧新闻仍可进入历史研究，截止点之后发布的内容不能进入。
 	query := `WITH evidence_versions (
 		observation_id, idempotency_key, source_id, provider_code, query_dimension,
 		endpoint_id, source_policy_version_id, endpoint_policy_version_id,
@@ -155,7 +146,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		query += " AND v.published_at <= ?"
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
-	// 不可证明来源业务可用时间的版本不进入严格历史快照。
+	// 兼容性过滤字段也按发布时间解释，业务调用统一使用 PublishedAtFrom/To。
 	if filters.AvailableAtFrom != nil {
 		query += " AND v.available_at >= ?"
 		args = append(args, filters.AvailableAtFrom.UTC())
@@ -187,8 +178,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 	return records, nil
 }
 
-// CountAmbiguousEvidenceVersionsAt reports how many News Items are excluded
-// because distinct content versions share the same verified source availability time.
+// CountAmbiguousEvidenceVersionsAt 统计同一发布时间存在多个不同内容版本的新闻数。
 func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 	ctx context.Context,
 	request app.ListEvidenceRequest,
@@ -257,8 +247,8 @@ func evidencePlaceholders(count int) string {
 	return strings.TrimRight(strings.Repeat("?,", count), ",")
 }
 
-// evidencePITSelect 返回载荷清理状态；显式版本查询与 CTE 查询分别在外层过滤已清理载荷。
-// retention_until 仅用于清理调度和创建时完整性校验，不作为当前历史读取门槛。
+// evidencePITSelect 将 PublishedAt 作为统一业务时间返回给现有 PIT 查询结构。
+// 观察时间和载荷保留字段仍用于诊断、审计及实际清理，不参与历史准入。
 const evidencePITSelect = `SELECT
 	o.observation_id, o.idempotency_key, o.source_id, o.provider_code,
 	o.query_dimension, o.endpoint_id, o.source_policy_version_id, o.endpoint_policy_version_id,
@@ -270,65 +260,7 @@ const evidencePITSelect = `SELECT
 	v.version_id, v.news_id, v.version_no, v.fingerprint, v.title,
 	v.publisher_name, v.publisher_domain, v.author, v.published_at,
 	v.observed_at, v.observation_id,
-	(
-		SELECT availability_evidence.candidate_available_at_utc
-		FROM news_version_availability_decisions availability_decision
-		INNER JOIN news_version_availability_evidence availability_evidence
-			ON availability_evidence.version_id = availability_decision.version_id
-			AND availability_evidence.evidence_id = availability_decision.selected_evidence_id
-			AND availability_evidence.news_id = o.news_id
-			AND availability_evidence.observation_id = o.observation_id
-			AND availability_evidence.observed_at = o.observed_at
-		WHERE availability_decision.version_id = v.version_id
-			AND availability_decision.decision_seq = (
-				SELECT MAX(latest_decision.decision_seq)
-				FROM news_version_availability_decisions latest_decision
-				WHERE latest_decision.version_id = v.version_id
-			)
-			
-			AND availability_decision.status = 'verified'
-			AND JSON_CONTAINS(availability_decision.considered_evidence_ids,
-				JSON_QUOTE(availability_decision.selected_evidence_id)) = 1
-			AND availability_evidence.parse_status = 'parsed'
-			AND availability_evidence.parse_reason_code = ''
-			AND availability_evidence.source_precision IN ('second', 'minute', 'disclosure_boundary')
-			AND NULLIF(TRIM(availability_evidence.source_timezone_or_offset), '') IS NOT NULL
-			AND NULLIF(TRIM(availability_evidence.field_path), '') IS NOT NULL
-			AND availability_evidence.field_path = TRIM(availability_evidence.field_path)
-			AND NULLIF(TRIM(availability_evidence.parser_version), '') IS NOT NULL
-			AND availability_evidence.parser_version = TRIM(availability_evidence.parser_version)
-			AND availability_evidence.recorded_at >= availability_evidence.observed_at
-			AND availability_evidence.recorded_at <= availability_decision.recorded_at
-			AND availability_evidence.observed_at <= availability_decision.recorded_at
-			AND availability_evidence.retention_until > availability_evidence.recorded_at
-			-- retention_until 只决定清理时机；只要载荷未实际清理，历史 PIT 仍可读取。
-			AND availability_evidence.retention_until <= o.retention_until
-			AND availability_evidence.payload_purged_at IS NULL
-			AND availability_evidence.raw_value IS NOT NULL
-			AND availability_evidence.raw_value <> ''
-			AND availability_evidence.candidate_available_at_utc IS NOT NULL
-			AND MICROSECOND(availability_evidence.candidate_available_at_utc) = 0
-			AND (
-				availability_evidence.evidence_ref IS NULL OR
-				(availability_evidence.evidence_ref <> '' AND
-				 availability_evidence.evidence_ref = TRIM(availability_evidence.evidence_ref))
-			)
-			AND (
-				availability_evidence.evidence_hash IS NULL OR
-				(CHAR_LENGTH(availability_evidence.evidence_hash) = 64 AND
-				 availability_evidence.evidence_hash = LOWER(availability_evidence.evidence_hash) AND
-				 availability_evidence.evidence_hash REGEXP '^[0-9a-f]+$')
-			)
-			AND (
-				(availability_evidence.evidence_ref IS NOT NULL AND availability_evidence.evidence_ref <> '') OR
-				(availability_evidence.evidence_hash IS NOT NULL AND availability_evidence.evidence_hash <> '')
-			)
-			AND o.payload_purged_at IS NULL
-			-- 返回已核验的原始来源时间，由外层按研究截止点筛选。
-			-- 不能在这里把未来时间压成 NULL，否则降级模式会误判为“时间未知”。
-			AND availability_evidence.candidate_available_at_utc IS NOT NULL
-		LIMIT 1
-	) AS available_at,
+	v.published_at AS available_at,
 	i.canonical_url
 	FROM news_item_versions v
 	INNER JOIN news_observations o

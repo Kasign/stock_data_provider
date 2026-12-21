@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kasign.github.io/stock_data_provider/news/NEWS-CTR-001-research-evidence-page-3.0.0.schema.json",
   "title": "News Research Evidence Page",
-  "description": "NEWS-CTR-001 3.0.0：available_at 表示经来源准入和审核确定的首次公开可获取时间，或来源仅提供披露日时经 DEC-PLAT-002-073 资格化的披露日保守边界（当天最后一秒，UTC 整秒）；非 null 时必须是 UTC 整秒，不得由抓取时间、普通发布时间或解析时间替代。v1 provisional，日级精度，可被官方秒级语义来源 supersede。",
+  "description": "NEWS-CTR-001 3.0.0：新闻发布时间 published_at 是唯一业务时间，作为历史研究的有效时间和可获取时间；不再要求独立的 available_at 来源资格审核。采集/观察/存储时间仅用于诊断与审计。",
   "type": "object",
   "additionalProperties": false,
   "required": [
