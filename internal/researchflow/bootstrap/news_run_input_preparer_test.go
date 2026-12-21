@@ -134,6 +134,68 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 	}
 }
 
+func TestNewsRunInputPreparerPreservesPartialSearchProviderOutcomes(t *testing.T) {
+	tradeDate := "2026-12-14"
+	from, to, err := researchNewsWindow(tradeDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	published := from.Add(time.Hour)
+	observed := time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)
+	news := &newsRunInputSourceFake{
+		searchResult: newscontract.SearchCandidateResult{
+			Status: "partial", FailureCode: "provider_partial_failure",
+			Candidates: []newscontract.SearchCandidate{{
+				ProviderCode: "bocha", Title: "目标证券相关公告", PublishedAt: &published,
+			}},
+			Outcomes: []newscontract.SearchProviderOutcome{
+				{ProviderCode: "bocha", Status: "success", CandidateCount: 1, ObservedAt: observed},
+				{ProviderCode: "tavily", Status: "failed", ErrorCode: "provider_timeout", Retryable: true, ObservedAt: observed},
+			},
+		},
+	}
+	preparer, err := NewNewsRunInputPreparer(news, &candidateAdmissionFake{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600000.SH"},
+		"quant.factor":{"symbol":"600000.SH"},
+		"quant.trend":{"symbol":"600000.SH"},
+		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
+	}}`)
+	prepared, err := preparer.PrepareCreateRunParameters(
+		context.Background(), to, "partial-search", reportResearchTemplateRef, "1.1.0", parameters,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope reportResearchInputEnvelope
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	value, err := newscontractPreparedEvidence(envelope.Stages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Status != "partial" || value.SearchStatus != "partial" ||
+		value.SearchFailureCode != "provider_partial_failure" || value.SearchIngestedCount != 1 {
+		t.Fatalf("partial Search status was not preserved: %+v", value)
+	}
+	if len(value.NewsIDs) != 1 || value.NewsIDs[0] != "search-news-1" || len(value.SearchOutcomes) != 2 {
+		t.Fatalf("successful Search candidate or provider outcomes were lost: %+v", value)
+	}
+	if value.SearchOutcomes[0].ProviderCode != "bocha" ||
+		value.SearchOutcomes[0].Status != "success" ||
+		value.SearchOutcomes[0].IngestStatus != "success" ||
+		value.SearchOutcomes[1].ProviderCode != "tavily" ||
+		value.SearchOutcomes[1].Status != "failed" ||
+		value.SearchOutcomes[1].ErrorCode != "provider_timeout" ||
+		!value.SearchOutcomes[1].Retryable {
+		t.Fatalf("provider-level Search outcomes are incomplete: %+v", value.SearchOutcomes)
+	}
+}
+
 func TestNewsRunInputPreparerUsesRunSystemAsOfForBothSources(t *testing.T) {
 	tradeDate := "2026-12-14"
 	from, tradeDateEnd, err := researchNewsWindow(tradeDate)

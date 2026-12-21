@@ -11,6 +11,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 	to := time.Date(2026, 12, 21, 15, 59, 59, 0, time.UTC)
 	published := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	outside := from.Add(-time.Second)
+	after := to.Add(time.Second)
 
 	tests := []struct {
 		name     string
@@ -59,6 +60,15 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
 			reason: "search_query_not_scoped_to_target",
+		},
+		{
+			name: "Feed explicit other security is rejected",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"security:000001.SZ"},
+			},
+			reason: "subject_ref_conflicts_with_target",
 		},
 		{
 			name: "Feed without relation evidence is rejected",
@@ -135,12 +145,22 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			reason: "published_at_missing",
 		},
 		{
-			name: "PublishedAt outside window is rejected",
+			name: "PublishedAt before window is rejected",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &outside, PublishedAtFrom: from, PublishedAtTo: to,
+			},
+			reason: "published_at_out_of_window",
+		},
+		{
+			name: "PublishedAt after Run cutoff is rejected",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
+				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+				PublishedAt: &after, PublishedAtFrom: from, PublishedAtTo: to,
 			},
 			reason: "published_at_out_of_window",
 		},
