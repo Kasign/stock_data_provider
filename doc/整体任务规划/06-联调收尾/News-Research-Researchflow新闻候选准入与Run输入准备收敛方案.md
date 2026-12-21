@@ -32,7 +32,7 @@ News 是新闻事实、来源身份、内容版本和授权读取的唯一权威
 负责：
 - Feed 与 Search Provider 的候选获取和规范化。
 - 提供不暴露 News Domain 类型的候选查询 DTO。
-- Feed 已正式入库新闻的候选元数据读取。
+- Feed 已正式入库新闻的候选元数据读取；必须复用 News 正式 Evidence Reader 复核当前策略，摘要只在当前策略允许时提供，元数据权限不足的候选不得进入 Run。
 - Search 通过 Research 准入后执行正式入库。
 - 正式入库返回本次写入对应的准确 News 身份，不按 NewsID、指纹或“最新版本”猜测。
 - 保留逐 Provider 搜索结果、失败原因、耗时、观察时间和逐 Provider 入库诊断。

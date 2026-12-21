@@ -3,12 +3,105 @@ package bootstrap
 import (
 	"context"
 	"testing"
+	"time"
 
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 )
+
+type researchflowFeedRepositoryFake struct {
+	repositoryPorts
+	records []newsapp.EvidencePITRecord
+}
+
+func (f *researchflowFeedRepositoryFake) ListEvidenceVersionsAt(_ context.Context, request newsapp.ListEvidenceRequest) ([]newsapp.EvidencePITRecord, error) {
+	return append([]newsapp.EvidencePITRecord(nil), f.records...), nil
+}
+
+type researchflowEvidenceReaderFake struct {
+	denied   map[string]map[newscontract.EvidenceContentLevel]bool
+	records  map[string]newscontract.ResearchEvidenceRecord
+	requests []newscontract.GetEvidenceRequest
+}
+
+func (f *researchflowEvidenceReaderFake) Execute(_ context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
+	f.requests = append(f.requests, request)
+	if f.denied[request.NewsID][request.RequestedContentLevel] {
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAuthorizationDenied
+	}
+	return f.records[request.NewsID], nil
+}
+
+func TestListFeedCandidatesUsesNewsAuthorizedEvidenceReader(t *testing.T) {
+	systemAsOf := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	published := systemAsOf.Add(-time.Hour)
+	title := "浦发银行公告"
+	relationRefs := []string{"security:600000.SH"}
+	repository := &researchflowFeedRepositoryFake{records: []newsapp.EvidencePITRecord{
+		{
+			SourceRef: "feed-source-1",
+			Observation: newsdomain.Observation{
+				ID: "observation-1", SourceID: "feed-source-1", ProviderCode: "provider-1",
+				Candidate: newsdomain.Candidate{
+					SubjectRefs: relationRefs, ProviderSummary: "600000.SH 这段摘要不应绕过授权读取",
+				},
+			},
+			Version: newsdomain.NewsItemVersion{ID: "version-1", NewsID: "news-1", PublishedAt: &published, Title: title},
+		},
+		{
+			SourceRef: "feed-source-2",
+			Observation: newsdomain.Observation{
+				ID: "observation-2", SourceID: "feed-source-2", ProviderCode: "provider-1",
+				Candidate: newsdomain.Candidate{ProviderSummary: "600000.SH 已撤销来源的摘要"},
+			},
+			Version: newsdomain.NewsItemVersion{ID: "version-2", NewsID: "news-2", PublishedAt: &published, Title: "普通标题"},
+		},
+	}}
+	metadataRecord := newscontract.ResearchEvidenceRecord{
+		NewsID: "news-1", VersionID: "version-1", SourceRef: "feed-source-1",
+		Title: &title, PublishedAt: &published, RelationRefs: relationRefs,
+		SystemAsOf: systemAsOf, ContentLevel: newscontract.EvidenceContentMetadata,
+	}
+	reader := &researchflowEvidenceReaderFake{
+		denied: map[string]map[newscontract.EvidenceContentLevel]bool{
+			"news-1": {newscontract.EvidenceContentSummary: true},
+			"news-2": {
+				newscontract.EvidenceContentSummary: true,
+				newscontract.EvidenceContentMetadata: true,
+			},
+		},
+		records: map[string]newscontract.ResearchEvidenceRecord{"news-1": metadataRecord},
+	}
+	capabilities := &ResearchflowCapabilities{
+		repository: newRepositoryForTest(repository), evidenceReader: reader,
+		feedSources: []newsconfig.FeedSource{{SourceID: "feed-source-1"}, {SourceID: "feed-source-2"}},
+	}
+	from := published.Add(-24 * time.Hour)
+	to := systemAsOf
+	candidates, diagnostics, err := capabilities.ListFeedCandidates(context.Background(), from, to, systemAsOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(candidates) != 1 || candidates[0].NewsID != "news-1" ||
+		candidates[0].Title != title || candidates[0].Summary != "" ||
+		len(candidates[0].SubjectRefs) != 1 || candidates[0].SubjectRefs[0] != relationRefs[0] {
+		t.Fatalf("Feed candidates must contain only authorized metadata: %+v", candidates)
+	}
+	if len(reader.requests) != 3 ||
+		reader.requests[0].RequestedContentLevel != newscontract.EvidenceContentSummary ||
+		reader.requests[1].RequestedContentLevel != newscontract.EvidenceContentMetadata ||
+		reader.requests[2].RequestedContentLevel != newscontract.EvidenceContentSummary {
+		t.Fatalf("unexpected authorized read sequence: %+v", reader.requests)
+	}
+	if len(diagnostics) != 1 || diagnostics[0] != "news_feed_candidate_not_authorized" {
+		t.Fatalf("unauthorized Feed candidate should be diagnosed and skipped: %v", diagnostics)
+	}
+}
 
 func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.T) {
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))

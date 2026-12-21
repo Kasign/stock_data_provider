@@ -29,6 +29,7 @@ type ResearchflowCapabilities struct {
 	feedResourceRefs    []string
 	searchIngestor      *searchCandidateIngestor
 	searchCandidates    *newsapp.SearchCandidates
+	evidenceReader      newscontract.EvidenceReader
 	repository          *Repository
 }
 
@@ -136,11 +137,16 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		return nil, fmt.Errorf("validate News Researchflow capabilities: %w", err)
 	}
 
+	evidenceReader, err := NewResearchEvidenceReader(repository)
+	if err != nil {
+		return nil, fmt.Errorf("assemble authorized News Evidence reader for Researchflow Feed candidates: %w", err)
+	}
 	result := &ResearchflowCapabilities{
 		declaration:         declaration,
 		providerPolicies:    cfg.ProviderOutputPolicies(),
 		searchProviderCodes: append([]string(nil), providerCodes...),
 		searchCandidates:    newsapp.NewSearchCandidates(providers),
+		evidenceReader:      evidenceReader,
 		repository:          repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
@@ -238,6 +244,9 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 	if c == nil || c.repository == nil || c.repository.ports == nil || len(c.feedSources) == 0 {
 		return []newscontract.FeedCandidate{}, []string{}, nil
 	}
+	if c.evidenceReader == nil {
+		return nil, nil, newscontract.ErrEvidenceAuthorizationUnavailable
+	}
 	if ctx == nil || from.IsZero() || to.IsZero() || systemAsOf.IsZero() || from.After(to) || to.After(systemAsOf) {
 		return nil, nil, newsapp.ErrInvalidEvidenceQuery
 	}
@@ -284,15 +293,62 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 		return nil, append(diagnostics, "news_feed_evidence_limit_exceeded"), errResearchFeedEvidenceLimitExceeded
 	}
 	candidates := make([]newscontract.FeedCandidate, 0, len(records))
+	authorizationDenied := false
 	for _, record := range records {
-		if record.Version.NewsID == "" || record.Version.PublishedAt == nil || record.Version.PublishedAt.IsZero() {
+		if err := ctx.Err(); err != nil {
+			return nil, diagnostics, err
+		}
+		if record.Version.NewsID == "" || record.Version.ID == "" ||
+			record.Version.PublishedAt == nil || record.Version.PublishedAt.IsZero() {
 			continue
 		}
+
+		// Feed 候选也必须经过 News 的正式读取授权。
+		// 先申请摘要级别，让 Research 可以使用允许披露的标题/摘要做关联判断；
+		// 如果来源只允许元数据，则降级为元数据读取，不直接从 Repository 偷读摘要。
+		readRequest := newscontract.GetEvidenceRequest{
+			CallerRef: "service:researchflow", PurposeCode: newscontract.EvidencePurposeResearchAnalysis,
+			RequestedContentLevel: newscontract.EvidenceContentSummary, SystemAsOf: systemAsOf.UTC(),
+			PublishedAtTo: cloneNewsTime(&to), NewsID: record.Version.NewsID, VersionID: record.Version.ID,
+		}
+		authorized, readErr := c.evidenceReader.Execute(ctx, readRequest)
+		if errors.Is(readErr, newscontract.ErrEvidenceAuthorizationDenied) {
+			readRequest.RequestedContentLevel = newscontract.EvidenceContentMetadata
+			authorized, readErr = c.evidenceReader.Execute(ctx, readRequest)
+		}
+		if errors.Is(readErr, newscontract.ErrEvidenceAuthorizationDenied) {
+			if !authorizationDenied {
+				diagnostics = append(diagnostics, "news_feed_candidate_not_authorized")
+				authorizationDenied = true
+			}
+			continue
+		}
+		if errors.Is(readErr, newscontract.ErrEvidencePITNotFound) {
+			diagnostics = append(diagnostics, "news_feed_candidate_pit_unavailable")
+			continue
+		}
+		if readErr != nil {
+			return nil, diagnostics, readErr
+		}
+		if authorized.NewsID != record.Version.NewsID || authorized.VersionID != record.Version.ID ||
+			authorized.SourceRef == "" || authorized.SourceRef != record.SourceRef ||
+			!authorized.SystemAsOf.Equal(systemAsOf.UTC()) || authorized.PublishedAt == nil ||
+			authorized.PublishedAt.After(systemAsOf) || authorized.PublishedAt.After(to) {
+			return nil, diagnostics, newsapp.ErrInvalidEvidenceQuery
+		}
+
+		title, summary := "", ""
+		if authorized.Title != nil {
+			title = *authorized.Title
+		}
+		if authorized.ContentExcerpt != nil {
+			summary = *authorized.ContentExcerpt
+		}
 		candidates = append(candidates, newscontract.FeedCandidate{
-			NewsID: record.Version.NewsID, SourceRef: record.Observation.SourceID,
-			PublishedAt: cloneNewsTime(record.Version.PublishedAt),
-			SubjectRefs: append([]string(nil), record.Observation.Candidate.SubjectRefs...),
-			Title:       record.Version.Title, Summary: record.Observation.Candidate.ProviderSummary,
+			NewsID: authorized.NewsID, SourceRef: authorized.SourceRef,
+			PublishedAt: cloneNewsTime(authorized.PublishedAt),
+			SubjectRefs: append([]string(nil), authorized.RelationRefs...),
+			Title: title, Summary: summary,
 		})
 	}
 	return candidates, diagnostics, nil
