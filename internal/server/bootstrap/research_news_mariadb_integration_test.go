@@ -715,7 +715,7 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		}
 
 		_, err = f.query.GetEvidence(ctx, f.getRequest())
-		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnpublished) {
+		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnavailable) {
 			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnpublished", err)
 		}
 	})
