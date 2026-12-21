@@ -75,7 +75,7 @@ func (e Evidence) Validate() error {
 		name  string
 		value *time.Time
 	}{
-		{name: "published_at", value: e.PublishedAt},,
+		{name: "published_at", value: e.PublishedAt},
 		{name: "valid_time_start", value: e.ValidTimeStart},
 		{name: "valid_time_end", value: e.ValidTimeEnd},
 	} {
@@ -157,7 +157,7 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 // ComputeContentFingerprint applies the RSC-CTR-001 fingerprint input rules:
 // JCS over all semantic fields except evidence_id and content_fingerprint, followed by SHA-256.
 func (e Evidence) ComputeContentFingerprint() (string, error) {
-	fields := map[string]any{,
+	fields := map[string]any{
 		"claim_ref":                 nullableString(e.ClaimRef),
 		"confidence":                nullableFloat(e.Confidence),
 		"confidence_method":         nullableString(e.ConfidenceMethod),

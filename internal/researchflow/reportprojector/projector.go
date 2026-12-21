@@ -1464,7 +1464,7 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
 			ContentLevel: record.ContentLevel, QualityStatus: record.QualityStatus,
 			PublishedAt: record.PublishedAt,
-			Limitations:        append([]string{}, record.Limitations...),,
+			Limitations: append([]string{}, record.Limitations...),
 		}
 		if record.SourceLocator != nil {
 			item.NewsID = *record.SourceLocator
@@ -1505,4 +1505,13 @@ func projectQuantDetails(results []resultvalidation.QuantResultEnvelope) []resul
 		})
 	}
 	return items
+}
+
+ 
+// sameOptionalTime 比较两个可空时间，避免报告投影时把缺失值当成一致。
+func sameOptionalTime(left, right *time.Time) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.Equal(*right)
 }
