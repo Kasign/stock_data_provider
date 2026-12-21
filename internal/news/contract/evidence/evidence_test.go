@@ -33,7 +33,7 @@ func TestListEvidenceRequestValidate(t *testing.T) {
 func TestListEvidenceRequestValidatesPublishedAtWindowAgainstPITCutoff(t *testing.T) {
 	cutoff := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	from, to := cutoff.Add(-time.Hour), cutoff
-	request := validListEvidenceRequest(cutoff)
+	request := ListEvidenceRequest{CallerRef: "research", PurposeCode: EvidencePurposeResearchAnalysis, RequestedContentLevel: EvidenceContentSummary, SystemAsOf: cutoff, Filters: &EvidenceQueryFilters{}, PageSize: 10}
 	request.Filters = &EvidenceQueryFilters{PublishedAtFrom: &from, PublishedAtTo: &to}
 	if err := request.Validate(cutoff.Add(time.Hour)); err != nil {
 		t.Fatalf("valid PublishedAt window rejected: %v", err)
