@@ -33,7 +33,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		args = append(args, request.VersionID)
 	}
 	// 发布时间是唯一业务时间。缺失发布时间的新闻不进入历史研究，不能用采集时间补齐。
-	query += " HAVING published_at IS NOT NULL AND published_at <= ?"
+	query += " AND v.published_at IS NOT NULL AND v.published_at <= ?"
 	args = append(args, asOf)
 	if request.VersionID != "" {
 		record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
@@ -245,7 +245,6 @@ const evidencePITSelect = `SELECT
 	v.version_id, v.news_id, v.version_no, v.fingerprint, v.title,
 	v.publisher_name, v.publisher_domain, v.author, v.published_at,
 	v.observed_at, v.observation_id,
-	v.published_at,
 	i.canonical_url
 	FROM news_item_versions v
 	INNER JOIN news_observations o
