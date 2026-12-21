@@ -314,6 +314,7 @@ type Service struct {
 }
 
 var _ Port = (*Service)(nil)
+var _ NewsCandidateAdmissionPort = (*Service)(nil)
 var _ EventPort = (*Service)(nil)
 var _ ClaimPort = (*Service)(nil)
 
@@ -437,9 +438,6 @@ func sameResearchContextContent(existing, candidate researchcontext.Context) boo
 	return reflect.DeepEqual(existing, candidate)
 }
 
-// AddEvidence 将来源模块已经授权读取的事实登记为 Research Evidence。
-// 处理顺序是：转换 DTO、生成身份和指纹、校验领域/PIT、复核来源当前授权，最后才持久化。
-// 任一步失败都会停止写入，避免把未经验证的引用保存成可供后续分析使用的证据。
 // EvaluateNewsCandidate 统一判断 Feed/Search 新闻是否属于当前证券研究输入。
 func (s *Service) EvaluateNewsCandidate(ctx context.Context, request NewsCandidateAdmissionRequest) (NewsCandidateAdmissionResult, error) {
 	if s == nil {
@@ -454,6 +452,9 @@ func (s *Service) EvaluateNewsCandidate(ctx context.Context, request NewsCandida
 	return evaluateNewsCandidate(request), nil
 }
 
+// AddEvidence 将来源模块已经授权读取的事实登记为 Research Evidence。
+// 处理顺序是：转换 DTO、生成身份和指纹、校验领域/PIT、复核来源当前授权，最后才持久化。
+// 任一步失败都会停止写入，避免把未经验证的引用保存成可供后续分析使用的证据。
 func (s *Service) AddEvidence(ctx context.Context, command AddEvidenceCommand) (EvidenceRecord, error) {
 	if s == nil {
 		return EvidenceRecord{}, applicationFault(fault.ClassInternal, "research_application_not_configured", "Research Application is not configured", researcherrors.ErrInvalidRepository)
