@@ -316,8 +316,8 @@ func filterCandidatesToTradeDate(
 	unknownPublishedAt := false
 	for _, candidate := range candidates {
 		if candidate.PublishedAt == nil {
+			// 发布时间缺失时无法判断新闻是否属于历史研究窗口，不能用抓取时间代替。
 			unknownPublishedAt = true
-			result = append(result, candidate)
 			continue
 		}
 		publishedAt := candidate.PublishedAt.UTC()

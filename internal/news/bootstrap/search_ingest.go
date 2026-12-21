@@ -15,7 +15,7 @@ import (
 )
 
 type SearchCandidateIngestResult struct {
-	// Ingest 保存本轮实际返回的 Observation/Version 绑定，供统一可用性证据流程使用。
+	// Ingest 保存本轮实际返回的精确 Observation/Version 绑定，避免后续按 NewsID 猜测内容版本。
 	Ingest         []newsapp.IngestCollectedSourceResult
 	Status         string
 	NewsIDs        []string

@@ -82,7 +82,7 @@ func TestPrepareCreateRunParametersFreezesSearchDiagnosticsBeforeRun(t *testing.
 	}
 }
 
-func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T) {
+func TestFilterCandidatesToTradeDateAndExcludeUnknownPublicationTime(t *testing.T) {
 	from, to, err := researchNewsWindow("2026-12-14")
 	if err != nil {
 		t.Fatal(err)
@@ -96,8 +96,8 @@ func TestFilterCandidatesToTradeDateAndRecordUnknownPublicationTime(t *testing.T
 	}
 	diagnostics := []string{}
 	filtered := filterCandidatesToTradeDate(candidates, from, to, &diagnostics)
-	if len(filtered) != 2 || filtered[0].Title != "inside" || filtered[1].Title != "unknown" {
-		t.Fatalf("filtered candidates = %+v", filtered)
+	if len(filtered) != 1 || filtered[0].Title != "inside" {
+		t.Fatalf("filtered candidates = %+v, want only the candidate with a known in-window PublishedAt", filtered)
 	}
 	if !containsDiagnostic(diagnostics, "news_search_publication_time_unknown") {
 		t.Fatalf("unknown publication time was not diagnosed: %v", diagnostics)

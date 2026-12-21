@@ -127,16 +127,11 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		(!validEvidenceUTC(observation.RetentionUntil) || !observation.RetentionUntil.After(observation.ObservedAt)) {
 		return false
 	}
-	if pit.AvailableAt == nil || pit.AvailableAt.IsZero() ||
-		!validEvidenceUTC(*pit.AvailableAt) ||
-		pit.AvailableAt.Nanosecond() != 0 ||
-		pit.AvailableAt.After(request.SystemAsOf) {
-		// Unknown availability is only servable in the explicit degraded mode.
-		// The record then carries AvailabilityUnverified so no consumer can
-		// mistake it for a PIT-verified observation.
-		if !(request.DegradesAvailability() && pit.AvailableAt == nil) {
-			return false
-		}
+	if version.PublishedAt == nil || version.PublishedAt.IsZero() ||
+		!validEvidenceUTC(*version.PublishedAt) ||
+		version.PublishedAt.After(request.SystemAsOf) {
+		// 发布时间缺失或晚于研究截止点的新闻，不属于本次历史 Evidence。
+		return false
 	}
 	if observation.PayloadPurgedAt != nil {
 		if observation.PayloadPurgedAt.IsZero() || !validEvidenceUTC(*observation.PayloadPurgedAt) ||
