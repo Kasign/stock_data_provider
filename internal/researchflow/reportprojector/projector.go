@@ -1507,7 +1507,6 @@ func projectQuantDetails(results []resultvalidation.QuantResultEnvelope) []resul
 	return items
 }
 
- 
 // sameOptionalTime 比较两个可空时间，避免报告投影时把缺失值当成一致。
 func sameOptionalTime(left, right *time.Time) bool {
 	if left == nil || right == nil {
