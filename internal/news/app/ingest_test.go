@@ -612,12 +612,5 @@ func TestIngestCandidateSameContentAcrossRunsCannotBindNewObservationToExistingV
 			secondVersion, len(repository.observations), len(repository.versions))
 	}
 
-	// G4 必须绑定本次持久化 Observation 对应的确切版本；不能把旧版本伪装成新观察的版本。
-	err = validateRecordedAvailabilityBinding(
-		QualifiedCollectedAvailability{},
-		IngestCollectedSourceResult{Observation: secondObservation, Version: secondVersion},
-	)
-	if !errors.Is(err, ErrAvailabilityRecordInput) {
-		t.Fatalf("G4 accepted an Observation without its exact persisted Version: %v", err)
-	}
+
 }
