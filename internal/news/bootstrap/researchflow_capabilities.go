@@ -310,7 +310,14 @@ func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
 		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
 		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
 		FailureReasons: cloneSearchFailureReasons(result.FailureReasons),
-		ProviderRuns:   make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
+		IngestIdentities: make([]newscontract.SearchCandidateIngestIdentity, 0, len(result.Ingest)),
+		ProviderRuns:     make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
+	}
+	for _, identity := range result.Ingest {
+		out.IngestIdentities = append(out.IngestIdentities, newscontract.SearchCandidateIngestIdentity{
+			NewsID: identity.Observation.NewsID, ObservationID: identity.Observation.ID,
+			VersionID: identity.Version.ID, VersionNo: identity.Version.VersionNo,
+		})
 	}
 	for _, value := range result.ProviderRuns {
 		out.ProviderRuns = append(out.ProviderRuns, newscontract.SearchProviderIngestOutcome{

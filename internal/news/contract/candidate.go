@@ -63,12 +63,22 @@ type SearchProviderIngestOutcome struct {
 	FailureReasons map[string]int
 }
 
+// SearchCandidateIngestIdentity 保留本次写事务返回的准确身份绑定。
+// VersionID 为空表示本次 Observation 没有创建新版本；调用方不得按 NewsID 或指纹反查。
+type SearchCandidateIngestIdentity struct {
+	NewsID        string
+	ObservationID string
+	VersionID     string
+	VersionNo     int
+}
+
 type SearchCandidateIngestResult struct {
-	Status         string
-	NewsIDs        []string
-	Ingested       int
-	Failed         int
-	FailureCode    string
-	FailureReasons map[string]int
-	ProviderRuns   []SearchProviderIngestOutcome
+	Status           string
+	NewsIDs          []string
+	IngestIdentities []SearchCandidateIngestIdentity
+	Ingested         int
+	Failed           int
+	FailureCode      string
+	FailureReasons   map[string]int
+	ProviderRuns     []SearchProviderIngestOutcome
 }
