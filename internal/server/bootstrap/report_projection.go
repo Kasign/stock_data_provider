@@ -17,6 +17,7 @@ import (
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
 // reportProjectionPurpose is the Research purpose code used for every
@@ -35,8 +36,9 @@ type runEvidenceMaterializer struct {
 	research     researchbootstrap.Service
 	ledger       researchflowbootstrap.RunEvidenceLedger
 	callerRef    string
-	systemAsOf   func(context.Context, string) (time.Time, error)
-	now          func() time.Time
+	systemAsOf    func(context.Context, string) (time.Time, error)
+	publishedAtTo func(context.Context, string) (time.Time, error)
+	now           func() time.Time
 }
 
 // ReadEvidenceForRun returns the Research Evidence records bound to this Run.
@@ -55,8 +57,21 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		Contents:       make([]researchflowbootstrap.ReportEvidenceContent, 0, len(newsIDs)),
 		DegradeReasons: make([]string, 0),
 	}
+	if len(newsIDs) == 0 {
+		return input, nil
+	}
+	if m.publishedAtTo == nil {
+		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_trade_date_cutoff_unavailable")
+		return input, nil
+	}
+	publishedAtTo, cutoffErr := m.publishedAtTo(ctx, runRef)
+	if cutoffErr != nil || publishedAtTo.IsZero() || publishedAtTo.Location() != time.UTC {
+		// 无法确定研究日期时，宁可不导入新闻，也不能按当前系统时间放宽历史边界。
+		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_trade_date_cutoff_unavailable")
+		return input, nil
+	}
 	for _, newsID := range newsIDs {
-		record, err := m.evidenceFor(ctx, runRef, newsID)
+		record, err := m.evidenceFor(ctx, runRef, newsID, publishedAtTo)
 		if errors.Is(err, newscontract.ErrEvidencePITNotFound) {
 			// News Feed runs after Run.SystemAsOf is fixed. Newly observed items
 			// are not historical facts at that cutoff; omit only this item.
@@ -72,7 +87,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		if err != nil {
 			return researchflowbootstrap.ReportEvidenceInput{}, err
 		}
-		content, contentErr := m.readReportContent(ctx, runRef, newsID, record)
+		content, contentErr := m.readReportContent(ctx, runRef, newsID, record, publishedAtTo)
 		if errors.Is(contentErr, newscontract.ErrEvidencePITNotFound) {
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_not_pit_visible")
 			continue
@@ -112,7 +127,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 	return input, nil
 }
 
-func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsID string) (researchapp.EvidenceRecord, error) {
+func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsID string, publishedAtTo time.Time) (researchapp.EvidenceRecord, error) {
 	if m.systemAsOf == nil {
 		return researchapp.EvidenceRecord{}, errors.New("report Evidence materialization has no Run system_as_of source")
 	}
@@ -125,12 +140,20 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		return researchapp.EvidenceRecord{}, err
 	}
 	if found {
-		return m.research.GetEvidence(ctx, researchapp.EvidenceRef{
+		record, readErr := m.research.GetEvidence(ctx, researchapp.EvidenceRef{
 			EvidenceID: existing, CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 		})
+		if readErr != nil {
+			return researchapp.EvidenceRecord{}, readErr
+		}
+		if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+			// 重用旧 Ledger 记录时也要复核研究日期，不能让旧的越界版本绕过新截止规则。
+			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+		}
+		return record, nil
 	}
 	importer, err := researchbootstrap.NewEvidenceImporter(
-		runBoundEvidenceQuery{materializer: m, runRef: runRef}, m.research,
+		runBoundEvidenceQuery{materializer: m, runRef: runRef, publishedAtTo: publishedAtTo}, m.research,
 	)
 	if err != nil {
 		return researchapp.EvidenceRecord{}, fmt.Errorf("create report Evidence importer: %w", err)
@@ -139,6 +162,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 		RequestedContentLevel: string(newscontract.EvidenceContentSummary),
 		SystemAsOf:            systemAsOf,
+		PublishedAtTo:         &publishedAtTo,
 		NewsID:                newsID,
 		// 只有 News 的 PublishedAt 不晚于 Run 截止点时，才允许导入 Research。
 		// 未证明的新闻由上面的 ErrEvidencePITNotFound 分支省略，不进入 Context/Claim。
@@ -154,19 +178,33 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		return researchapp.EvidenceRecord{}, err
 	}
 	if recorded == imported.EvidenceID {
-		return m.research.GetEvidence(ctx, researchapp.EvidenceRef{
+		record, readErr := m.research.GetEvidence(ctx, researchapp.EvidenceRef{
 			EvidenceID: imported.EvidenceID, CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 		})
+		if readErr != nil {
+			return researchapp.EvidenceRecord{}, readErr
+		}
+		if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+		}
+		return record, nil
 	}
 	// A concurrent finalization won the ledger; reuse its Evidence instead of
-	// the row this call appended.
-	return m.research.GetEvidence(ctx, researchapp.EvidenceRef{
+	// the row this call appended, but still enforce the same TradeDate cutoff.
+	record, readErr := m.research.GetEvidence(ctx, researchapp.EvidenceRef{
 		EvidenceID: recorded, CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 	})
+	if readErr != nil {
+		return researchapp.EvidenceRecord{}, readErr
+	}
+	if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+		return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+	}
+	return record, nil
 }
 
 func (m *runEvidenceMaterializer) readReportContent(
-	ctx context.Context, runRef, newsID string, record researchapp.EvidenceRecord,
+	ctx context.Context, runRef, newsID string, record researchapp.EvidenceRecord, publishedAtTo time.Time,
 ) (newscontract.ResearchEvidenceRecord, error) {
 	if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 		*record.SourceLocator != newsID || record.SystemAsOf.IsZero() {
@@ -175,6 +213,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 	value, err := m.readEvidence(ctx, runRef, newscontract.GetEvidenceRequest{
 		CallerRef: m.callerRef, PurposeCode: newscontract.EvidencePurposeCode(reportProjectionPurpose),
 		RequestedContentLevel: newscontract.EvidenceContentSummary, SystemAsOf: record.SystemAsOf,
+		PublishedAtTo: &publishedAtTo,
 		NewsID: newsID, VersionID: *record.SourceVersion,
 	})
 	if err != nil {
@@ -216,14 +255,16 @@ func cloneReportProjectionTime(value *time.Time) *time.Time {
 // runBoundEvidenceQuery binds the materializer's Run to the News read port so an
 // import can never read Evidence outside the Run's own association.
 type runBoundEvidenceQuery struct {
-	materializer *runEvidenceMaterializer
-	runRef       string
+	materializer  *runEvidenceMaterializer
+	runRef        string
+	publishedAtTo time.Time
 }
 
 func (q runBoundEvidenceQuery) GetEvidence(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	if q.materializer == nil {
 		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
+	request.PublishedAtTo = &q.publishedAtTo
 	return q.materializer.readEvidence(ctx, q.runRef, request)
 }
 
@@ -350,6 +391,27 @@ func reportProjectionCallerRef(declarations []stageport.ModuleCapabilities) stri
 		}
 	}
 	return "service:researchflow"
+}
+
+func reportNewsPublishedAtCutoff(results []researchflowbootstrap.ReportQuantResult) (time.Time, error) {
+	tradeDate := ""
+	for _, result := range results {
+		value := strings.TrimSpace(result.TradeDate)
+		if value == "" {
+			continue
+		}
+		if tradeDate == "" {
+			tradeDate = value
+			continue
+		}
+		if tradeDate != value {
+			return time.Time{}, errors.New("Run Quant results contain inconsistent TradeDate values")
+		}
+	}
+	if tradeDate == "" {
+		return time.Time{}, errors.New("Run Quant results do not contain TradeDate")
+	}
+	return platformtime.EndOfDayUTC(tradeDate, "Asia/Shanghai")
 }
 
 func pointerReportText(value *string) string {

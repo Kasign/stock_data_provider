@@ -19,6 +19,8 @@ type EvidenceImportRequest struct {
 	PurposeCode           string
 	RequestedContentLevel string
 	SystemAsOf            time.Time
+	// PublishedAtTo 限制新闻发布时间不晚于本次研究 TradeDate。
+	PublishedAtTo         *time.Time
 	NewsID                string
 	// VersionID is optional; empty means the PIT-visible version at SystemAsOf.
 	VersionID string
@@ -63,6 +65,7 @@ func (i *newsEvidenceImporter) ImportEvidence(ctx context.Context, request Evide
 	record, err := i.importer.ImportEvidence(ctx, researchnews.ImportRequest{
 		CallerRef: request.CallerRef, PurposeCode: request.PurposeCode,
 		RequestedContentLevel: request.RequestedContentLevel, SystemAsOf: request.SystemAsOf,
+		PublishedAtTo: request.PublishedAtTo,
 		NewsID: request.NewsID, VersionID: request.VersionID,
 		IdempotencyKey: request.IdempotencyKey,
 	})

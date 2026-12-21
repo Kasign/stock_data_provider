@@ -262,6 +262,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 			return nil, fmt.Errorf("assemble Research repositories for report projection: %w", repoErr)
 		}
 		reportCallerRef := reportProjectionCallerRef(declarations)
+		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
 		researchService, serviceErr := researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
 		)
@@ -282,6 +283,15 @@ func newResearchflowCompositionWithSearchProviderSet(
 				}
 				return run.Run.SystemAsOf.UTC(), nil
 			},
+			publishedAtTo: func(ctx context.Context, runRef string) (time.Time, error) {
+				// 复用当前 Run 已授权的 Quant 结果，取得用户实际研究的 TradeDate。
+				// 新闻发布时间必须不晚于该日期，不能只按 Run 创建时的真实系统时间过滤。
+				results, readErr := reportQuantSource.ReadQuantResults(ctx, runRef)
+				if readErr != nil {
+					return time.Time{}, readErr
+				}
+				return reportNewsPublishedAtCutoff(results)
+			},
 			now: func() time.Time { return time.Now().UTC() },
 		}
 		if materializer.ledger == nil {
@@ -290,7 +300,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		projector, projectorErr := researchflowbootstrap.NewReportProjector(
 			reportProjectionInputs{
 				evidence: materializer,
-				quant:    &runQuantResultSource{runs: runRepository, results: quantResultsForRun},
+				quant:    reportQuantSource,
 			},
 			researchService,
 			researchflowbootstrap.ReportProjectionConfig{

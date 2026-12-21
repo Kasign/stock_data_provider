@@ -97,6 +97,40 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("Version.PublishedAt = %v, want %s", record.Version.PublishedAt, publishedAt)
 	}
 
+
+	// 同一 NewsID 后来产生了一个发布时间晚于研究日的新版本。
+	// Run 的真实 SystemAsOf 可以更晚，但历史研究仍必须使用 TradeDate 的 PublishedAt 截止点。
+	laterObservationID := observationID + "-later"
+	laterVersionID := versionID + "-later"
+	laterPublishedAt := publishedAt.Add(24 * time.Hour)
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_observations
+		(observation_id, idempotency_key, source_id, provider_code, candidate_json,
+		 observed_at, identity_status, news_id, retention_until)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		laterObservationID, laterObservationID+"-key", "published-at-pit-source", "test-provider",
+		[]byte(`{"title":"Later version"}`), observedAt.Add(time.Hour), "matched", newsID, retentionUntil.Add(time.Hour),
+	); err != nil {
+		t.Fatalf("insert later Observation: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
+		(version_id, news_id, version_no, fingerprint, title, content_json, published_at, observed_at, observation_id)
+		VALUES (?, ?, 2, ?, ?, ?, ?, ?, ?)`,
+		laterVersionID, newsID, strings.Repeat("b", 64), "Later version",
+		[]byte(`{"title":"Later version"}`), laterPublishedAt, observedAt.Add(time.Hour), laterObservationID,
+	); err != nil {
+		t.Fatalf("insert later Version: %v", err)
+	}
+	laterSystemAsOf := now.Add(48 * time.Hour)
+	historical, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
+		NewsID: newsID, SystemAsOf: laterSystemAsOf, PublishedAtTo: &cutoff,
+	})
+	if err != nil {
+		t.Fatalf("historical read with TradeDate cutoff: %v", err)
+	}
+	if historical.Version.ID != versionID {
+		t.Fatalf("historical read selected version %q, want pre-cutoff version %q", historical.Version.ID, versionID)
+	}
+
 	records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: cutoff,

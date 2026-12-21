@@ -55,6 +55,9 @@ func (s *evidenceReadStub) read(_ context.Context, _ string, request newscontrac
 	if !ok {
 		return newscontract.ResearchEvidenceRecord{}, errors.New("unknown news id")
 	}
+	if request.PublishedAtTo != nil && record.PublishedAt != nil && record.PublishedAt.After(*request.PublishedAtTo) {
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+	}
 	return record, nil
 }
 
@@ -170,8 +173,9 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 		research:     research,
 		ledger:       ledger,
 		callerRef:    "service:researchflow",
-		systemAsOf:   func(context.Context, string) (time.Time, error) { return asOf, nil },
-		now:          func() time.Time { return asOf },
+		systemAsOf:    func(context.Context, string) (time.Time, error) { return asOf, nil },
+		publishedAtTo: func(context.Context, string) (time.Time, error) { return asOf, nil },
+		now:           func() time.Time { return asOf },
 	}
 	return materializer, read
 }
@@ -189,6 +193,11 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	}
 	if len(read.requests) != 2 || read.requests[1].VersionID != "version:1" {
 		t.Fatalf("import and report-content reads must both be authorized and the latter version-bound: %+v", read.requests)
+	}
+	for _, request := range read.requests {
+		if request.PublishedAtTo == nil || !request.PublishedAtTo.Equal(time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)) {
+			t.Fatalf("News read did not carry the independent TradeDate cutoff: %+v", request)
+		}
 	}
 	if len(result.Contents) != 1 || result.Contents[0].EvidenceID != result.Records[0].EvidenceID ||
 		result.Contents[0].ContentExcerpt != "公司披露了最新经营数据，收入同比增长。" || result.Contents[0].CanonicalURL != "https://publisher.example/article/1" {
@@ -208,6 +217,31 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	}
 	if research.imported != 1 || len(again.Records) != 1 || again.Records[0].EvidenceID != result.Records[0].EvidenceID {
 		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again.Records))
+	}
+}
+
+
+func TestRunEvidenceMaterializerSkipsNewsPublishedAfterTradeDate(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+	cutoff := time.Date(2026, 12, 4, 23, 59, 59, 0, time.UTC)
+	materializer.publishedAtTo = func(context.Context, string) (time.Time, error) { return cutoff, nil }
+
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Records) != 0 || len(result.Contents) != 0 ||
+		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" {
+		t.Fatalf("post-TradeDate News must be omitted from historical report: %+v", result)
+	}
+	if research.imported != 0 || ledger.recorded != 0 {
+		t.Fatalf("post-TradeDate News must not enter Research Evidence: imported=%d ledger=%d", research.imported, ledger.recorded)
+	}
+	if len(read.requests) != 1 || read.requests[0].PublishedAtTo == nil ||
+		!read.requests[0].PublishedAtTo.Equal(cutoff) {
+		t.Fatalf("historical cutoff was not passed to News: %+v", read.requests)
 	}
 }
 

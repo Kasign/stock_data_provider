@@ -127,7 +127,8 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 	}
 	if version.PublishedAt == nil || version.PublishedAt.IsZero() ||
 		!validEvidenceUTC(*version.PublishedAt) ||
-		version.PublishedAt.After(request.SystemAsOf) {
+		version.PublishedAt.After(request.SystemAsOf) ||
+		(request.PublishedAtTo != nil && version.PublishedAt.After(*request.PublishedAtTo)) {
 		// 发布时间缺失或晚于研究截止点的新闻，不属于本次历史 Evidence。
 		return false
 	}

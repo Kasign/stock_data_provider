@@ -156,6 +156,8 @@ type GetEvidenceRequest struct {
 	PurposeCode           EvidencePurposeCode  `json:"purpose_code"`
 	RequestedContentLevel EvidenceContentLevel `json:"requested_content_level"`
 	SystemAsOf            time.Time            `json:"system_as_of"`
+	// PublishedAtTo 是研究业务日期的发布时间上限，与真实系统截止时间 SystemAsOf 分开。
+	PublishedAtTo         *time.Time           `json:"published_at_to,omitempty"`
 	NewsID                string               `json:"news_id"`
 	VersionID             string               `json:"version_id,omitempty"`
 }
@@ -223,6 +225,8 @@ func (r GetEvidenceRequest) Validate(now time.Time) error {
 		!validEvidencePurpose(r.PurposeCode) ||
 		!validEvidenceContentLevel(r.RequestedContentLevel) ||
 		!validEvidenceTime(r.SystemAsOf, now) ||
+		!validEvidenceOptionalTime(r.PublishedAtTo) ||
+		!evidenceTimeWithinPITCutoff(r.PublishedAtTo, r.SystemAsOf) ||
 		!validEvidenceOpaqueRef(r.NewsID) ||
 		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) {
 		return ErrInvalidEvidenceQuery

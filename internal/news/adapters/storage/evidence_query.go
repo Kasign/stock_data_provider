@@ -26,6 +26,10 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	}
 
 	asOf := request.SystemAsOf.UTC()
+	if request.PublishedAtTo != nil && request.PublishedAtTo.Before(asOf) {
+		// SystemAsOf 记录真实系统时点；PublishedAtTo 限制研究日期，两者不能混为一个时间。
+		asOf = request.PublishedAtTo.UTC()
+	}
 	query := evidencePITSelect + ` WHERE o.payload_purged_at IS NULL AND v.news_id = ?`
 	args := []any{request.NewsID}
 	if request.VersionID != "" {

@@ -25,6 +25,8 @@ type ImportRequest struct {
 	PurposeCode           string
 	RequestedContentLevel string
 	SystemAsOf            time.Time
+	// PublishedAtTo 是本次研究 TradeDate 对应的新闻发布时间上限。
+	PublishedAtTo         *time.Time
 	NewsID                string
 	// VersionID is optional. Empty means "the PIT-visible version at SystemAsOf",
 	// which is resolved by News and then asserted against the returned record.
@@ -70,6 +72,7 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 		PurposeCode:           newscontract.EvidencePurposeCode(request.PurposeCode),
 		RequestedContentLevel: newscontract.EvidenceContentLevel(request.RequestedContentLevel),
 		SystemAsOf:            request.SystemAsOf,
+		PublishedAtTo:         cloneTime(request.PublishedAtTo),
 		NewsID:                request.NewsID, VersionID: request.VersionID,
 	})
 	if err != nil {
@@ -168,7 +171,8 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
 	if record.PublishedAt == nil || record.PublishedAt.IsZero() ||
-		!isUTC(*record.PublishedAt) || record.PublishedAt.After(request.SystemAsOf) {
+		!isUTC(*record.PublishedAt) || record.PublishedAt.After(request.SystemAsOf) ||
+		(request.PublishedAtTo != nil && record.PublishedAt.After(*request.PublishedAtTo)) {
 		// 缺少发布时间或发布时间晚于 Run 截止点，不能进入历史研究证据。
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
