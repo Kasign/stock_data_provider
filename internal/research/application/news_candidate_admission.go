@@ -27,7 +27,7 @@ type NewsCandidateAdmissionRequest struct {
 	PublishedAtTo        time.Time
 	SubjectRefs          []string
 	Title                string
-	Summary               string
+	Summary              string
 }
 
 // NewsCandidateAdmissionResult 返回明确的准入结论和原因码。

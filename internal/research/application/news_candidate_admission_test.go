@@ -11,7 +11,6 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 	to := time.Date(2026, 12, 21, 15, 59, 59, 0, time.UTC)
 	published := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	outside := from.Add(-time.Second)
-	outside := from.Add(-time.Second)
 
 	tests := []struct {
 		name     string
@@ -24,9 +23,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
-				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
-				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
-		SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
 			accepted: true, reason: "search_query_scoped_to_target",
@@ -73,7 +70,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			reason: "feed_security_relation_unconfirmed",
 		},
 		{
-			name: "Feed with matching SubjectRef is accepted",
+			name: "Feed with matching six digit SubjectRef is accepted",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
@@ -82,11 +79,20 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			accepted: true, reason: "subject_ref_matches_target",
 		},
 		{
+			name: "Feed with matching full SubjectRef is accepted",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"security:600000.SH"},
+			},
+			accepted: true, reason: "subject_ref_matches_target",
+		},
+		{
 			name: "Feed can match complete security symbol in text",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
-				Title:       "600000.SH 发布经营公告",
+				Title: "600000.SH 发布经营公告",
 			},
 			accepted: true, reason: "security_symbol_in_text",
 		},
@@ -100,12 +106,12 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			accepted: true, reason: "security_symbol_in_text",
 		},
 		{
-			name: "Feed ignores non-security subject references when checking conflict",
+			name: "Feed ignores non-security subject references",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 				SubjectRefs: []string{"industry:banking"},
-				Title: "600000.SH 发布经营公告",
+				Title:       "600000.SH 发布经营公告",
 			},
 			accepted: true, reason: "security_symbol_in_text",
 		},
@@ -159,7 +165,7 @@ func TestServiceEvaluateNewsCandidateUsesResearchAdmissionRule(t *testing.T) {
 	result, err := service.EvaluateNewsCandidate(context.Background(), NewsCandidateAdmissionRequest{
 		Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 		SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
-				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+		SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 		PublishedAt: &published, PublishedAtFrom: now.Add(-24 * time.Hour), PublishedAtTo: now,
 	})
 	if err != nil || !result.Accepted {

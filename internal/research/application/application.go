@@ -290,6 +290,7 @@ type EvidenceRepository interface {
 type EvidenceAuthorizer interface {
 	AuthorizeEvidence(context.Context, string, researchevidence.PurposeCode, researchevidence.Evidence) error
 }
+
 // NewsCandidateAdmissionPort 是 Research 对新闻候选关联准入的稳定 Application Port。
 type NewsCandidateAdmissionPort interface {
 	EvaluateNewsCandidate(context.Context, NewsCandidateAdmissionRequest) (NewsCandidateAdmissionResult, error)
