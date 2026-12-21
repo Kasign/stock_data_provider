@@ -55,11 +55,9 @@ type ReportEvidenceContent struct {
 	ContentLevel           string
 	ContentExcerpt         string
 	PublishedAt            *time.Time
-	AvailableAt            *time.Time
 	SystemObservedAt       time.Time
 	SystemAsOf             time.Time
 	QualityStatus          string
-	AvailabilityStatus     string
 }
 
 type ReportEvidenceInput struct {
