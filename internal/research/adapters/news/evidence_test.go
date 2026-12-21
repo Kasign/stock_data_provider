@@ -127,7 +127,7 @@ func TestImporterAllowsLateObservationWhenPublishedAtIsBeforeCutoff(t *testing.T
 func TestImporterRejectsMissingOrFuturePublishedAtWithoutPersisting(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	tests := []struct {
-		name string
+		name   string
 		mutate func(*newscontract.ResearchEvidenceRecord)
 	}{
 		{"missing published_at", func(r *newscontract.ResearchEvidenceRecord) { r.PublishedAt = nil }},
@@ -202,7 +202,6 @@ func TestImporterRejectsNewsWithoutPublishedAt(t *testing.T) {
 		t.Fatalf("news without PublishedAt must be rejected, err=%v calls=%d", err, research.calls)
 	}
 }
-
 
 func TestAuthorizerRejectsUnverifiedEvidence(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)

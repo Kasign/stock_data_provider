@@ -157,9 +157,13 @@ func TestNewsEvidenceQueryContractV3Golden(t *testing.T) {
 func TestNewsEvidenceQueryContractV3RejectsMissingPublishedAt(t *testing.T) {
 	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.0.0.golden.json")
 	payload, err := os.ReadFile(goldenPath)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var instance map[string]any
-	if err := json.Unmarshal(payload, &instance); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(payload, &instance); err != nil {
+		t.Fatal(err)
+	}
 	items := instance["items"].([]any)
 	item := items[0].(map[string]any)
 	item["published_at"] = nil

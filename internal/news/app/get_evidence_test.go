@@ -289,7 +289,9 @@ func TestGetEvidenceRejectsMissingPublishedAt(t *testing.T) {
 	pit.Version.PublishedAt = nil
 	authorizer := &getEvidenceAuthorizerStub{}
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, authorizer)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	_, err = usecase.Execute(context.Background(), request)
 	if !errors.Is(err, ErrInvalidEvidenceQuery) || authorizer.calls != 0 {

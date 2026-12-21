@@ -265,4 +265,3 @@ func cloneEvidenceTime(value *time.Time) *time.Time {
 	clone := value.UTC()
 	return &clone
 }
-
