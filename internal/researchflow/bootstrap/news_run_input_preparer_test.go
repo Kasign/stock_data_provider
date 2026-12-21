@@ -61,7 +61,7 @@ func (f *candidateAdmissionFake) EvaluateNewsCandidate(_ context.Context, reques
 
 func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 	tradeDate := "2026-12-14"
-	from, to, err := researchNewsWindow(tradeDate)
+	from, _, err := researchNewsWindow(tradeDate)
 	if err != nil {
 		t.Fatal(err)
 	}

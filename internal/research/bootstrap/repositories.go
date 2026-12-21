@@ -26,7 +26,6 @@ type Repositories struct {
 type Service interface {
 	application.Port
 	application.ConclusionPort
-	application.NewsCandidateAdmissionPort
 }
 
 var _ Service = (*application.Service)(nil)
