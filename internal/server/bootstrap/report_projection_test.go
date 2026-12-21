@@ -113,6 +113,10 @@ func (s *reportServiceStub) GetEvidence(_ context.Context, ref researchapp.Evide
 	return record, nil
 }
 
+func (s *reportServiceStub) EvaluateNewsCandidate(context.Context, researchapp.NewsCandidateAdmissionRequest) (researchapp.NewsCandidateAdmissionResult, error) {
+	return researchapp.NewsCandidateAdmissionResult{}, errors.New("not used")
+}
+
 func (s *reportServiceStub) BuildNewsConclusion(context.Context, researchapp.BuildNewsConclusionCommand) (researchapp.NewsConclusion, error) {
 	return researchapp.NewsConclusion{}, errors.New("not used")
 }

@@ -82,8 +82,8 @@ func newResearchflowOwnerCompositionFromExecution(
 	identity := ownerSessionResearchflowIdentity{}
 	var err error
 	var inputPreparer researchflowbootstrap.CreateRunInputPreparer
-	if execution.researchCandidateAdmission != nil {
-		inputPreparer, err = researchflowbootstrap.NewNewsRunInputPreparer(execution.newsCapabilities, execution.researchCandidateAdmission)
+	if execution.researchService != nil {
+		inputPreparer, err = researchflowbootstrap.NewNewsRunInputPreparer(execution.newsCapabilities, execution.researchService)
 		if err != nil {
 			return nil, fmt.Errorf("create Researchflow News Run input preparer: %w", err)
 		}

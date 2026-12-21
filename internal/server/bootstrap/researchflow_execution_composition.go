@@ -13,7 +13,6 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -29,7 +28,7 @@ type researchflowComposition struct {
 	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
-	researchCandidateAdmission researchapp.NewsCandidateAdmissionPort
+	researchService    researchbootstrap.Service
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
@@ -252,8 +251,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 	// 如果必要的 Quant 读取能力没有装配，就不创建 Projector；报告型 Run 会在创建时被拒绝，
 	// 避免所有 Stage 都执行完了，最后才发现根本没有生成完整报告的能力。
 	var (
-		reportProjector            researchflowbootstrap.ReportProjector
-		researchCandidateAdmission researchapp.NewsCandidateAdmissionPort
+		reportProjector researchflowbootstrap.ReportProjector
+		researchService researchbootstrap.Service
 	)
 	if quantCapabilities != nil && quantResultsForRun != nil {
 		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)
@@ -263,17 +262,13 @@ func newResearchflowCompositionWithSearchProviderSet(
 		reportCallerRef := reportProjectionCallerRef(declarations)
 		var serviceErr error
 		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
-		researchService, serviceErr := researchbootstrap.NewServiceWithClaims(
+		var serviceErr error
+		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
 		)
 		if serviceErr != nil {
 			return nil, fmt.Errorf("assemble Research service for report projection: %w", serviceErr)
 		}
-		admissionPort, ok := researchService.(researchapp.NewsCandidateAdmissionPort)
-		if !ok {
-			return nil, errors.New("Research service does not expose News candidate admission")
-		}
-		researchCandidateAdmission = admissionPort
 		runReader := persistence.RunReader()
 		materializer := &runEvidenceMaterializer{
 			identities:   newsEvidenceVerifier,
@@ -335,7 +330,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		moduleCapabilities: declarations,
 		clock:              clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
-		projector: reportProjector, researchCandidateAdmission: researchCandidateAdmission,
+		projector: reportProjector, researchService: researchService,
 	}, nil
 }
 
