@@ -107,7 +107,7 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err := validateResearchContext(input.Context, input.SystemAsOf); err != nil {
 		return ComposedResearchResult{}, err
 	}
-	// 历史研究只接受来源证明在截止点前可见的 Evidence；未知 available_at 必须排除。
+	// 历史研究中的 News Evidence 必须具有截止点前的 PublishedAt；采集时间不参与准入。
 	evidenceIDs, err := validateResearchEvidence(input.Evidence, input.SystemAsOf)
 	if err != nil {
 		return ComposedResearchResult{}, err
@@ -591,10 +591,10 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 			(draft.ClaimRef != nil && (strings.TrimSpace(*draft.ClaimRef) == "" || *draft.ClaimRef != strings.TrimSpace(*draft.ClaimRef))) {
 			return nil, fmt.Errorf("%w: invalid Research Evidence %q", ErrInvalidResultComposition, value.EvidenceID)
 		}
-		// SystemObservedAt 是采集审计时间，可以晚于研究截止点；只有 AvailableAt 决定业务 PIT。
-		if draft.AvailableAt == nil || draft.AvailableAt.IsZero() || !isUTC(*draft.AvailableAt) ||
-			draft.AvailableAt.After(draft.SystemAsOf) {
-			return nil, fmt.Errorf("%w: Evidence %q has an invalid available_at for its system_as_of",
+		// SystemObservedAt 是采集审计时间；只有 News 的 PublishedAt 决定新闻业务 PIT。
+		if draft.SourceOwner == "news" && (draft.PublishedAt == nil || draft.PublishedAt.IsZero() ||
+			!isUTC(*draft.PublishedAt) || draft.PublishedAt.After(draft.SystemAsOf)) {
+			return nil, fmt.Errorf("%w: News Evidence %q has an invalid published_at for its system_as_of",
 				ErrInvalidResultComposition, value.EvidenceID)
 		}
 		if _, exists := ids[value.EvidenceID]; exists {

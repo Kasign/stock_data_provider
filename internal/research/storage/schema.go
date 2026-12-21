@@ -16,7 +16,7 @@ var requiredResearchSchemaColumns = map[string][]string{
 		"context_id", "context_version", "system_as_of", "payload_sha256", "payload", "created_at",
 	},
 	"research_evidence_records": {
-		"evidence_id", "source_owner", "source_ref", "source_version", "available_at",
+		"evidence_id", "source_owner", "source_ref", "source_version", "published_at",
 		"system_observed_at", "system_as_of", "quality_status", "content_level",
 		"content_fingerprint", "payload_sha256", "payload", "created_at",
 	},
@@ -54,7 +54,7 @@ var requiredResearchSchemaIndexes = []researchSchemaIndexDefinition{
 	{table: "research_context_versions", name: "idx_research_context_asof", columns: []string{"context_id", "system_as_of"}},
 	{table: "research_evidence_records", name: "PRIMARY", unique: true, columns: []string{"evidence_id"}},
 	{table: "research_evidence_records", name: "idx_research_evidence_source", columns: []string{"source_owner", "source_ref", "source_version"}},
-	{table: "research_evidence_records", name: "idx_research_evidence_pit", columns: []string{"system_as_of", "available_at"}},
+	{table: "research_evidence_records", name: "idx_research_evidence_pit", columns: []string{"system_as_of", "published_at"}},
 	{table: "research_event_versions", name: "PRIMARY", unique: true, columns: []string{"event_id", "event_version"}},
 	{table: "research_event_versions", name: "idx_research_event_status_asof", columns: []string{"status", "system_as_of"}},
 	{table: "research_claim_versions", name: "PRIMARY", unique: true, columns: []string{"claim_id", "claim_version"}},

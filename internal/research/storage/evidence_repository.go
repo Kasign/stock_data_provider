@@ -43,17 +43,17 @@ func (r *EvidenceRepository) Append(ctx context.Context, value researchevidence.
 		return errors.New("repository clock returned zero time")
 	}
 
-	var availableAt any
-	if value.AvailableAt != nil {
-		availableAt = formatPIT(*value.AvailableAt)
+	var publishedAt any
+	if value.PublishedAt != nil {
+		publishedAt = formatPIT(*value.PublishedAt)
 	}
 	query := "INSERT INTO research_evidence_records " +
-		"(evidence_id, source_owner, source_ref, source_version, available_at, system_observed_at, system_as_of, quality_status, content_level, content_fingerprint, payload_sha256, payload, created_at) " +
+		"(evidence_id, source_owner, source_ref, source_version, published_at, system_observed_at, system_as_of, quality_status, content_level, content_fingerprint, payload_sha256, payload, created_at) " +
 		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
 		"ON DUPLICATE KEY UPDATE evidence_id=evidence_id"
 	if _, err := r.base.db.ExecContext(ctx, query,
 		value.EvidenceID, string(value.SourceOwner), value.SourceRef, nullableStringValue(value.SourceVersion),
-		availableAt, formatPIT(value.SystemObservedAt), formatPIT(value.SystemAsOf),
+		publishedAt, formatPIT(value.SystemObservedAt), formatPIT(value.SystemAsOf),
 		string(value.QualityStatus), string(value.ContentLevel),
 		value.ContentFingerprint, digest, string(payload), now,
 	); err != nil {

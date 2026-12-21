@@ -46,9 +46,9 @@ func TestValidateResearchSchemaColumnsRejectsMissingTableAndColumn(t *testing.T)
 	})
 	t.Run("missing PIT column", func(t *testing.T) {
 		actual := completeResearchSchemaColumns()
-		delete(actual["research_evidence_records"], "available_at")
+		delete(actual["research_evidence_records"], "published_at")
 		err := validateResearchSchemaColumns(actual)
-		if err == nil || !strings.Contains(err.Error(), "available_at") {
+		if err == nil || !strings.Contains(err.Error(), "published_at") {
 			t.Fatalf("missing PIT column error = %v", err)
 		}
 	})

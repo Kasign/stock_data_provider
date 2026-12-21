@@ -345,7 +345,7 @@ func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
 
 	t.Run("missing PublishedAt is unavailable", func(t *testing.T) {
 		value := validEvidenceSnapshot(t, researchevidence.QualityValid)
-		value.AvailableAt = nil
+		value.PublishedAt = nil
 		fingerprint, err := value.ComputeContentFingerprint()
 		if err != nil {
 			t.Fatal(err)
