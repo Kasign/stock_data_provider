@@ -143,7 +143,7 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		searchCandidates:    newsapp.NewSearchCandidates(providers),
 		repository:          repository,
 	}
-	result.searchIngestor, err = newsearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
+	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search candidate ingestor: %w", err)
 	}
