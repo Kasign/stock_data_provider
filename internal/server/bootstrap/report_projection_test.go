@@ -153,14 +153,14 @@ func (s *evidenceLedgerStub) RecordRunEvidenceRef(_ context.Context, runRef, new
 
 func testMaterializer(identity []string, research *reportServiceStub, ledger *evidenceLedgerStub) (*runEvidenceMaterializer, *evidenceReadStub) {
 	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
-	availableAt := asOf.Add(-time.Hour)
+	publishedAt := asOf.Add(-time.Hour)
 	read := &evidenceReadStub{records: map[string]newscontract.ResearchEvidenceRecord{
 		"news:1": {
 			NewsID: "news:1", VersionID: "version:1", VersionNo: 1, SourceRef: "source:1", CanonicalURL: "https://publisher.example/article/1",
 			ContentFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			ContentExcerpt:     stringPointer("公司披露了最新经营数据，收入同比增长。"),
-			SystemObservedAt:   asOf.Add(time.Hour), SystemAsOf: asOf, AvailableAt: &availableAt,
-			ContentLevel: newscontract.EvidenceContentSummary, AvailabilityStatus: newscontract.AvailabilityVerified,
+			SystemObservedAt:   asOf.Add(time.Hour), SystemAsOf: asOf, PublishedAt: &publishedAt,
+			ContentLevel: newscontract.EvidenceContentSummary,
 			QualityStatus: newscontract.EvidenceQualityValid, BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
 		},
 	}}
@@ -187,8 +187,7 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	if len(result.Records) != 1 || research.imported != 1 || ledger.recorded != 1 {
 		t.Fatalf("first materialization must import exactly once: records=%d imported=%d recorded=%d", len(result.Records), research.imported, ledger.recorded)
 	}
-	if len(read.requests) != 2 || read.requests[0].AvailabilityMode != "" ||
-		read.requests[1].AvailabilityMode != "" || read.requests[1].VersionID != "version:1" {
+	if len(read.requests) != 2 || read.requests[1].VersionID != "version:1" {
 		t.Fatalf("import and report-content reads must both be authorized and the latter version-bound: %+v", read.requests)
 	}
 	if len(result.Contents) != 1 || result.Contents[0].EvidenceID != result.Records[0].EvidenceID ||
@@ -252,7 +251,7 @@ func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 			EvidenceDraft: researchapp.EvidenceDraft{
 				SourceOwner: "news", SourceRef: "source:1",
 				SourceVersion: &sourceVersion, SourceLocator: &sourceLocator,
-				ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(time.Hour),
+				ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(time.Hour),
 			},
 		},
 	}

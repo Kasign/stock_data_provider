@@ -63,8 +63,6 @@ func newsEvidenceRecord() newscontract.ResearchEvidenceRecord {
 		QualityStatus:         newscontract.EvidenceQualityValid,
 		Title:                 &title,
 		PublishedAt:           &now,
-		AvailableAt:           &now,
-		AvailabilityStatus:    newscontract.AvailabilityVerified,
 		SystemObservedAt:      now,
 		ContentLevel:          newscontract.EvidenceContentSummary,
 		SystemAsOf:            now,
@@ -107,9 +105,6 @@ func TestNewsEvidenceGetInjectsTrustedContextAndProjectsRestrictedView(t *testin
 	}
 	if reader.last.RequestedContentLevel != newscontract.EvidenceContentSummary {
 		t.Fatalf("ContentLevel = %q", reader.last.RequestedContentLevel)
-	}
-	if reader.last.AvailabilityMode != newscontract.AvailabilityModeDegraded {
-		t.Fatalf("AvailabilityMode = %q", reader.last.AvailabilityMode)
 	}
 	if reader.last.NewsID != "news_01" {
 		t.Fatalf("NewsID = %q", reader.last.NewsID)
