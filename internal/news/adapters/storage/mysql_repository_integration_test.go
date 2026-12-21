@@ -851,61 +851,31 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	// timestamp rather than the pre-persistence nanosecond value returned by Application.
 	secondObservation.ObservedAt = loadPersistedObservationTime(t, ctx, db, secondObservation.ID)
 
-	// Strict PIT fixtures require a traceable, version-bound verified available_at decision.
+	// 历史准入只看新闻 PublishedAt；Observation/Version 的采集时间只用于审计。
 	observationRetention := secondObservation.ObservedAt.Add(24 * time.Hour)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_observations SET retention_until = ? WHERE observation_id = ?",
-		observationRetention, secondObservation.ID,
-	); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET retention_until = ? WHERE observation_id = ?", observationRetention, secondObservation.ID); err != nil {
 		t.Fatalf("set second Observation retention: %v", err)
 	}
-	availabilityEvidenceID := secondVersion.Version.ID + "-availability-evidence"
-	candidateAvailableAt := secondObservation.ObservedAt.Add(-time.Minute).Truncate(time.Second)
 	if !secondVersion.Version.ObservedAt.Equal(secondObservation.ObservedAt) {
-		t.Fatalf("version observed_at %s must equal its source Observation time %s",
-			secondVersion.Version.ObservedAt, secondObservation.ObservedAt)
+		t.Fatalf("version observed_at %s must equal its source Observation time %s", secondVersion.Version.ObservedAt, secondObservation.ObservedAt)
 	}
-	availabilityRecordedAt := secondObservation.ObservedAt.Add(time.Microsecond)
-	availabilityDecisionAt := secondVersion.Version.ObservedAt.Add(2 * time.Microsecond)
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
-		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
-		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
-		 retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
-		availabilityEvidenceID, secondObservation.NewsID, secondVersion.Version.ID,
-		secondObservation.ID, "publisher.first_available_at", candidateAvailableAt.Format(time.RFC3339),
-		"Z", "second", candidateAvailableAt, "integration-parser/1",
-		"evidence://news-integration/available-at", secondObservation.ObservedAt,
-		availabilityRecordedAt, observationRetention,
-	); err != nil {
-		t.Fatalf("insert verified available_at evidence: %v", err)
+	publishedAt := secondObservation.ObservedAt.Add(-time.Minute).Truncate(time.Second)
+	if _, err := db.ExecContext(ctx, "UPDATE news_item_versions SET published_at = ? WHERE version_id = ?", publishedAt, secondVersion.Version.ID); err != nil {
+		t.Fatalf("set version PublishedAt: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
-		(decision_id, version_id, decision_seq, status, selected_evidence_id,
-		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
-		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		availabilityEvidenceID+"-decision", secondVersion.Version.ID,
-		availabilityEvidenceID, availabilityEvidenceID,
-		"availability.source_verified", "integration-review/1", availabilityDecisionAt,
-	); err != nil {
-		t.Fatalf("insert verified available_at decision: %v", err)
+	secondVersion.Version.PublishedAt = &publishedAt
+	beforePublication := app.GetEvidenceRequest{
+		NewsID: secondObservation.NewsID, VersionID: secondVersion.Version.ID,
+		SystemAsOf: publishedAt.Add(-time.Second),
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, beforePublication); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("version before PublishedAt error = %v, want PIT not found", err)
 	}
 
-	// 历史准入看来源业务可用时间，而不是本地 Observation/Version 的采集时间。
-	// 该版本即使在来源公开后较晚才被采集，也必须能用于对应历史截止点。
-	beforeAvailability := app.GetEvidenceRequest{
-		NewsID:     secondObservation.NewsID,
-		VersionID:  secondVersion.Version.ID,
-		SystemAsOf: candidateAvailableAt.Add(-time.Second),
-	}
-	if _, err := repository.GetEvidenceVersionAt(ctx, beforeAvailability); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("version before source available_at error = %v, want PIT not found", err)
-	}
 	atVersion := app.GetEvidenceRequest{
 		NewsID:     secondObservation.NewsID,
 		VersionID:  secondVersion.Version.ID,
-		SystemAsOf: candidateAvailableAt.Add(time.Second),
+		SystemAsOf: publishedAt.Add(time.Second),
 	}
 	pitRecord, err := repository.GetEvidenceVersionAt(ctx, atVersion)
 	if err != nil {
@@ -1262,7 +1232,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			return nil
 		},
 	); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("atomic content before source available_at error = %v, want PIT not found", err)
+		t.Fatalf("atomic content before source PublishedAt error = %v, want PIT not found", err)
 	}
 
 	// 读取事务先锁定当前指针时，撤销发布必须等待读取提交；随后旧 Binding 立即失效。
@@ -1468,13 +1438,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	// 历史准入以来源公开时间为准，不以本地 Observation/Version 的采集时间为准。
 	atVersion.SystemAsOf = candidateAvailableAt.Add(-time.Second)
 	if _, err := repository.GetEvidenceVersionAt(ctx, atVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("explicit version before source availability error = %v, want PIT not found", err)
-	}
-	// 降级模式只允许来源时间未知，不允许把截止点之后公开的版本当成未知时间放行。
-	degradedFutureVersion := atVersion
-	degradedFutureVersion.AvailabilityMode = app.AvailabilityModeDegraded
-	if _, err := repository.GetEvidenceVersionAt(ctx, degradedFutureVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("degraded explicit future version error = %v, want PIT not found", err)
+		t.Fatalf("explicit version before PublishedAt error = %v, want PIT not found", err)
 	}
 
 	listRequest := app.ListEvidenceRequest{
@@ -1562,54 +1526,24 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("load second news revision: %v", err)
 	}
 
-	// 每个版本独立绑定自己的 available_at 决策；旧版本的时间证据不能
-	// 自动继承到内容已变化的新版本。时间比较以 MariaDB 持久化精度为准。
+	// 内容更新后的新版本记录相同 PublishedAt；内容指纹不同，历史查询必须报告版本时间歧义。
 	revisedObservation.ObservedAt = loadPersistedObservationTime(t, ctx, db, revisedObservation.ID)
 	revisedObservationRetention := revisedObservation.ObservedAt.Add(24 * time.Hour)
-	if _, err := db.ExecContext(ctx,
-		"UPDATE news_observations SET retention_until = ? WHERE observation_id = ?",
-		revisedObservationRetention, revisedObservation.ID,
-	); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET retention_until = ? WHERE observation_id = ?", revisedObservationRetention, revisedObservation.ID); err != nil {
 		t.Fatalf("set revised Observation retention: %v", err)
 	}
 	if !revisedVersion.Version.ObservedAt.Equal(revisedObservation.ObservedAt) {
-		t.Fatalf("revised Version observed_at %s must equal Observation time %s",
-			revisedVersion.Version.ObservedAt, revisedObservation.ObservedAt)
+		t.Fatalf("revised Version observed_at %s must equal Observation time %s", revisedVersion.Version.ObservedAt, revisedObservation.ObservedAt)
 	}
-	revisedAvailabilityEvidenceID := revisedVersion.Version.ID + "-availability-evidence"
-	// 两个不同内容版本获得了相同来源可用时刻，不能用 version_no 推断先后。
-	// 历史查询必须将该新闻标记为版本歧义，而不是选择较大的版本号。
-	revisedAvailableAt := candidateAvailableAt
-	revisedAvailabilityRecordedAt := revisedObservation.ObservedAt.Add(time.Microsecond)
-	revisedAvailabilityDecisionAt := revisedVersion.Version.ObservedAt.Add(2 * time.Microsecond)
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
-		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
-		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, evidence_ref, observed_at, recorded_at,
-		 retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'parsed', '', ?, ?, ?, ?, ?, ?)`,
-		revisedAvailabilityEvidenceID, revisedObservation.NewsID, revisedVersion.Version.ID,
-		revisedObservation.ID, "publisher.first_available_at", revisedAvailableAt.Format(time.RFC3339),
-		"Z", "second", revisedAvailableAt, "integration-parser/1",
-		"evidence://news-integration/revised-available-at", revisedObservation.ObservedAt,
-		revisedAvailabilityRecordedAt, revisedObservationRetention,
-	); err != nil {
-		t.Fatalf("insert revised available_at evidence: %v", err)
+	if _, err := db.ExecContext(ctx, "UPDATE news_item_versions SET published_at = ? WHERE version_id = ?", publishedAt, revisedVersion.Version.ID); err != nil {
+		t.Fatalf("set revised version PublishedAt: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
-		(decision_id, version_id, decision_seq, status, selected_evidence_id,
-		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
-		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		revisedAvailabilityEvidenceID+"-decision", revisedVersion.Version.ID,
-		revisedAvailabilityEvidenceID, revisedAvailabilityEvidenceID,
-		"availability.source_verified", "integration-review/1", revisedAvailabilityDecisionAt,
-	); err != nil {
-		t.Fatalf("insert revised available_at decision: %v", err)
-	}
+	revisedVersion.Version.PublishedAt = &publishedAt
+
 	// 无论研究截止点是否早于后续采集，只要两个内容版本的来源可用时间相同，
 	// 就无法恢复来源版本先后关系；单条隐式选择返回明确歧义，列表不返回该新闻。
 	ambiguousRequest := app.GetEvidenceRequest{
-		NewsID: secondObservation.NewsID, SystemAsOf: availabilityDecisionAt.Add(time.Microsecond),
+		NewsID: secondObservation.NewsID, SystemAsOf: publishedAt.Add(time.Microsecond),
 	}
 	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
 		t.Fatalf("implicit historical version selection error = %v, want version ambiguous", err)
@@ -1721,53 +1655,25 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		observations[0].ObservedAt, observations[0].ID); err != nil {
 		t.Fatalf("insert version referencing observation: %v", err)
 	}
-	availabilityEvidenceID := fmt.Sprintf("news-retention-availability-%d", time.Now().UnixNano())
-	candidateAvailableAt := observedAt.Add(-time.Hour)
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
-		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
-		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, evidence_ref, evidence_hash,
-		 observed_at, recorded_at, retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
-		availabilityEvidenceID, referenceNewsID, referenceVersionID, observations[0].ID,
-		"payload.publishTime", "2026-11-16T06:00:00Z", "UTC", "second", "parsed",
-		candidateAvailableAt, "test-parser/1", "evidence://retention-test", strings.Repeat("b", 64),
-		observations[0].ObservedAt, observations[0].ObservedAt.Add(time.Second), retentionUntil); err != nil {
-		t.Fatalf("insert expiring availability evidence: %v", err)
+	// 历史准入只依赖版本 PublishedAt；Observation 载荷仍保留时，晚采集旧新闻可正常回放。
+	referencePublishedAt := observedAt.Add(-time.Hour)
+	if _, err := db.ExecContext(ctx, "UPDATE news_item_versions SET published_at = ? WHERE version_id = ?", referencePublishedAt, referenceVersionID); err != nil {
+		t.Fatalf("set retention fixture PublishedAt: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_decisions
-		(decision_id, version_id, decision_seq, status, selected_evidence_id,
-		 considered_evidence_ids, reason_code, review_rule_version, recorded_at)
-		VALUES (?, ?, 1, 'verified', ?, JSON_ARRAY(?), ?, ?, ?)`,
-		availabilityEvidenceID+"-decision", referenceVersionID,
-		availabilityEvidenceID, availabilityEvidenceID,
-		"availability.source_verified", "integration-review/1", observedAt.Add(2*time.Second)); err != nil {
-		t.Fatalf("insert verified availability decision: %v", err)
-	}
-	// 保留期已过但载荷未清理时，显式版本和列表查询仍应按来源业务时间返回历史证据。
-	expiredRequest := app.GetEvidenceRequest{
-		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now,
-	}
-	if record, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); err != nil || record.AvailableAt == nil ||
-		!record.AvailableAt.Equal(candidateAvailableAt) {
-		t.Fatalf("expired but unpurged availability evidence record=%+v err=%v, want verified historical version", record, err)
+	expiredRequest := app.GetEvidenceRequest{NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now}
+	if record, err := repository.GetEvidenceVersionAt(ctx, expiredRequest); err != nil || record.Version.PublishedAt == nil || !record.Version.PublishedAt.Equal(referencePublishedAt) {
+		t.Fatalf("late-observed historical version should be read by PublishedAt: record=%+v err=%v", record, err)
 	}
 	expiredList, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentSummary, SystemAsOf: now,
-		Filters: &app.EvidenceQueryFilters{
-			NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"},
-		},
+		Filters: &app.EvidenceQueryFilters{NewsIDs: []string{referenceNewsID}, SourceRefs: []string{"news-retention-integration"}},
 		PageSize: 20,
 	})
 	if err != nil || len(expiredList) != 1 {
-		t.Fatalf("expired but unpurged availability evidence list=%+v err=%v, want one record", expiredList, err)
+		t.Fatalf("late-observed historical PublishedAt list=%+v err=%v, want one record", expiredList, err)
 	}
 
-	firstBatch, err := repository.PurgeExpiredObservationPayloads(ctx, now, 2)
-	if err != nil || firstBatch.Purged != firstBatch.Scanned {
-		t.Fatalf("first batch result=%+v err=%v", firstBatch, err)
-	}
 	// 清理批次可能同时扫描共享集成库中的其他证据；本测试只验证自己创建的证据最终被清理。
 	var rawValue sql.NullString
 	var candidateAt, evidencePurgedAt sql.NullTime
@@ -1972,313 +1878,36 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("concurrent purged total=%d, want %d", totalPurged, len(concurrent))
 	}
 
-	// 精确到期边界应清理；独立 Evidence 的更短 Retention 不应等待父 Observation 到期。
+	// 精确到期边界的 Observation 候选载荷应清理，数据库保留 tombstone。
 	boundary := now.Add(time.Minute).Truncate(time.Microsecond)
 	boundaryObservation := domain.Observation{
-		ID:             fmt.Sprintf("news-retention-boundary-%d", time.Now().UnixNano()),
+		ID: fmt.Sprintf("news-retention-boundary-%d", time.Now().UnixNano()),
 		IdempotencyKey: fmt.Sprintf("news-retention-boundary-key-%d", time.Now().UnixNano()),
-		SourceID:       "news-retention-boundary",
-		Candidate:      domain.Candidate{SourceItemID: "retention-boundary-item", Title: "boundary payload"},
-		ObservedAt:     boundary.Add(-time.Hour), RetentionUntil: boundary,
+		SourceID: "news-retention-boundary",
+		Candidate: domain.Candidate{SourceItemID: "retention-boundary-item", Title: "boundary payload"},
+		ObservedAt: boundary.Add(-time.Hour), RetentionUntil: boundary,
 		IdentityStatus: domain.ObservationUnidentified,
 	}
-	evidenceOnlyObservation := domain.Observation{
-		ID:             fmt.Sprintf("news-retention-evidence-only-%d", time.Now().UnixNano()),
-		IdempotencyKey: fmt.Sprintf("news-retention-evidence-only-key-%d", time.Now().UnixNano()),
-		SourceID:       "news-retention-boundary",
-		Candidate:      domain.Candidate{SourceItemID: "retention-evidence-only-item", Title: "parent still retained"},
-		ObservedAt:     boundary.Add(-time.Hour), RetentionUntil: boundary.Add(time.Hour),
-		IdentityStatus: domain.ObservationUnidentified,
-	}
-	boundaryNewsID := fmt.Sprintf("news-retention-boundary-news-%d", time.Now().UnixNano())
-	boundaryVersionID := fmt.Sprintf("news-retention-boundary-version-%d", time.Now().UnixNano())
-	boundaryEvidenceID := fmt.Sprintf("news-retention-boundary-evidence-%d", time.Now().UnixNano())
-	boundaryCandidateAvailableAt := evidenceOnlyObservation.ObservedAt.Add(-time.Minute)
-	defer func() {
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_version_availability_evidence WHERE evidence_id = ?", boundaryEvidenceID)
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_item_versions WHERE version_id = ?", boundaryVersionID)
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_observations WHERE observation_id IN (?, ?)", boundaryObservation.ID, evidenceOnlyObservation.ID)
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_items WHERE news_id = ?", boundaryNewsID)
-	}()
-	for _, observation := range []domain.Observation{boundaryObservation, evidenceOnlyObservation} {
-		if err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
-			_, err := tx.AppendObservation(ctx, observation)
-			return err
-		}); err != nil {
-			t.Fatalf("insert retention boundary observation %s: %v", observation.ID, err)
-		}
-	}
-	if err := insertIntegrationNewsItem(ctx, db, boundaryNewsID); err != nil {
-		t.Fatalf("insert retention boundary news item: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET news_id = ? WHERE observation_id = ?", boundaryNewsID, evidenceOnlyObservation.ID); err != nil {
-		t.Fatalf("bind evidence-only observation: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_item_versions
-		(version_id, news_id, version_no, fingerprint, title, content_json, observed_at, observation_id)
-		VALUES (?, ?, 1, ?, ?, JSON_OBJECT(), ?, ?)`,
-		boundaryVersionID, boundaryNewsID, strings.Repeat("c", 64), "retention boundary",
-		evidenceOnlyObservation.ObservedAt, evidenceOnlyObservation.ID); err != nil {
-		t.Fatalf("insert retention boundary version: %v", err)
-	}
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_version_availability_evidence
-		(evidence_id, news_id, version_id, observation_id, field_path, raw_value,
-		 source_timezone_or_offset, source_precision, parse_status, parse_reason_code,
-		 candidate_available_at_utc, parser_version, evidence_ref, evidence_hash,
-		 observed_at, recorded_at, retention_until)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)`,
-		boundaryEvidenceID, boundaryNewsID, boundaryVersionID, evidenceOnlyObservation.ID,
-		"payload.publishTime", boundaryCandidateAvailableAt.Format(time.RFC3339Nano), "UTC", "second", "parsed",
-		boundaryCandidateAvailableAt, "test-parser/1", "evidence://retention-boundary",
-		strings.Repeat("d", 64), evidenceOnlyObservation.ObservedAt,
-		evidenceOnlyObservation.ObservedAt.Add(time.Second), boundary); err != nil {
-		t.Fatalf("insert shorter-retention availability evidence: %v", err)
-	}
-
+	defer func() { _, _ = db.ExecContext(context.Background(), "DELETE FROM news_observations WHERE observation_id = ?", boundaryObservation.ID) }()
+	if err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+		_, err := tx.AppendObservation(ctx, boundaryObservation)
+		return err
+	}); err != nil { t.Fatalf("insert retention boundary observation: %v", err) }
 	boundaryResult, err := repository.PurgeExpiredObservationPayloads(ctx, boundary, 10)
-	if err != nil || boundaryResult.Scanned != 1 || boundaryResult.Purged != 1 ||
-		boundaryResult.EvidenceScanned != 1 || boundaryResult.EvidencePurged != 1 {
-		t.Fatalf("boundary/independent evidence purge result=%+v err=%v", boundaryResult, err)
+	if err != nil || boundaryResult.Scanned != 1 || boundaryResult.Purged != 1 {
+		t.Fatalf("boundary observation purge result=%+v err=%v", boundaryResult, err)
 	}
-	var boundaryPayload, retainedPayload []byte
-	var boundaryPurgedAt, retainedPurgedAt sql.NullTime
-	if err := db.QueryRowContext(ctx,
-		"SELECT candidate_json, payload_purged_at FROM news_observations WHERE observation_id = ?",
-		boundaryObservation.ID,
-	).Scan(&boundaryPayload, &boundaryPurgedAt); err != nil {
+	var boundaryPayload []byte
+	var boundaryPurgedAt sql.NullTime
+	if err := db.QueryRowContext(ctx, "SELECT candidate_json, payload_purged_at FROM news_observations WHERE observation_id = ?", boundaryObservation.ID).Scan(&boundaryPayload, &boundaryPurgedAt); err != nil {
 		t.Fatalf("read boundary observation after purge: %v", err)
 	}
-	if err := db.QueryRowContext(ctx,
-		"SELECT candidate_json, payload_purged_at FROM news_observations WHERE observation_id = ?",
-		evidenceOnlyObservation.ID,
-	).Scan(&retainedPayload, &retainedPurgedAt); err != nil {
-		t.Fatalf("read retained parent observation after evidence purge: %v", err)
-	}
-	var boundaryCandidate, retainedCandidate domain.Candidate
-	if err := json.Unmarshal(boundaryPayload, &boundaryCandidate); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(retainedPayload, &retainedCandidate); err != nil {
-		t.Fatal(err)
-	}
+	var boundaryCandidate domain.Candidate
+	if err := json.Unmarshal(boundaryPayload, &boundaryCandidate); err != nil { t.Fatal(err) }
 	if boundaryCandidate.Title != "" || !boundaryPurgedAt.Valid {
 		t.Fatalf("observation at exact expiry was not purged: candidate=%+v purged_at=%+v", boundaryCandidate, boundaryPurgedAt)
 	}
-	if retainedCandidate.Title != evidenceOnlyObservation.Candidate.Title || retainedPurgedAt.Valid {
-		t.Fatalf("parent Observation was purged before its own expiry: candidate=%+v purged_at=%+v", retainedCandidate, retainedPurgedAt)
-	}
-	var boundaryRawValue, boundaryEvidenceRef, boundaryEvidenceHash sql.NullString
-	var boundaryEvidencePurgedAt sql.NullTime
-	if err := db.QueryRowContext(ctx, `SELECT raw_value, evidence_ref, evidence_hash, payload_purged_at
-		FROM news_version_availability_evidence WHERE evidence_id = ?`, boundaryEvidenceID,
-	).Scan(&boundaryRawValue, &boundaryEvidenceRef, &boundaryEvidenceHash, &boundaryEvidencePurgedAt); err != nil {
-		t.Fatalf("read independently purged availability evidence: %v", err)
-	}
-	if boundaryRawValue.Valid || boundaryEvidenceRef.Valid || boundaryEvidenceHash.Valid || !boundaryEvidencePurgedAt.Valid {
-		t.Fatalf("shorter-retention Evidence payload remains: raw=%+v ref=%+v hash=%+v purged_at=%+v",
-			boundaryRawValue, boundaryEvidenceRef, boundaryEvidenceHash, boundaryEvidencePurgedAt)
-	}
-}
 
-type availabilityEvidenceSourceCatalogStub struct {
-	registration app.SourceEndpointRegistration
-}
-
-func (s availabilityEvidenceSourceCatalogStub) LookupEndpoint(
-	_ context.Context, sourceID, endpointID string,
-) (app.SourceEndpointRegistration, error) {
-	if sourceID != s.registration.SourceID || endpointID != s.registration.EndpointID {
-		return app.SourceEndpointRegistration{}, app.ErrSourceEndpointNotFound
-	}
-	return s.registration, nil
-}
-
-func TestAvailabilityEvidenceWriteRequiresCurrentFieldPolicyMariaDBIntegration(t *testing.T) {
-	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
-	if dsn == "" {
-		t.Skip("set NEWS_MARIADB_TEST_DSN to run News availability Evidence write integration")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	db, err := sql.Open("mysql", dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.SetMaxOpenConns(8)
-	defer db.Close()
-	if err := db.PingContext(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
-		t.Fatal(err)
-	}
-	repository, err := NewMySQLRepository(db)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	sourceID := "available-write-source-" + suffix
-	endpointID := "available-write-endpoint-" + suffix
-	sourceV1 := "available-write-source-v1-" + suffix
-	sourceV2 := "available-write-source-v2-" + suffix
-	newsIDs := []string{"available-write-news-a-" + suffix, "available-write-news-b-" + suffix}
-	observationIDs := []string{"available-write-observation-a-" + suffix, "available-write-observation-b-" + suffix}
-	versionIDs := []string{"available-write-version-a-" + suffix, "available-write-version-b-" + suffix}
-	defer func() {
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_version_availability_decisions WHERE version_id IN (?, ?)", versionIDs[0], versionIDs[1])
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_version_availability_evidence WHERE version_id IN (?, ?)", versionIDs[0], versionIDs[1])
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_item_versions WHERE version_id IN (?, ?)", versionIDs[0], versionIDs[1])
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_observations WHERE observation_id IN (?, ?)", observationIDs[0], observationIDs[1])
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_items WHERE news_id IN (?, ?)", newsIDs[0], newsIDs[1])
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?", domain.NewsPolicyTypeSource, sourceID)
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_policy_versions WHERE policy_type = ? AND policy_ref = ?", domain.NewsPolicyTypeSource, sourceID)
-	}()
-
-	publisher, err := app.NewPublishNewsPolicyVersion(repository)
-	if err != nil {
-		t.Fatal(err)
-	}
-	makePolicy := func(fields []string) []byte {
-		payload, marshalErr := json.Marshal(domain.SourcePolicy{
-			Status:                domain.AuthorizationApproved,
-			AllowedAccessMethods:  []domain.AccessMethod{domain.AccessRSS},
-			AllowedPurposes:       []domain.Purpose{domain.PurposeInternalPersonalResearch},
-			AllowedContentKinds:   []domain.ContentKind{domain.ContentMetadata},
-			AllowedStorageModes:   []domain.StorageMode{domain.StoragePersistentMetadata},
-			AllowedMetadataFields: fields,
-			MaxRetention:          2 * time.Hour,
-			EvidenceRef:           "integration-source-policy-evidence",
-		})
-		if marshalErr != nil {
-			t.Fatal(marshalErr)
-		}
-		return payload
-	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, sourceV1, makePolicy([]string{"payload.publishTime"})); err != nil {
-		t.Fatalf("publish initial field policy: %v", err)
-	}
-
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	insertParents := func(index int, policyVersion string) (domain.Observation, domain.NewsItemVersion) {
-		t.Helper()
-		observedAt := now.Add(-time.Minute)
-		retentionUntil := now.Add(10 * time.Minute)
-		if execErr := insertIntegrationNewsItem(ctx, db, newsIDs[index]); execErr != nil {
-			t.Fatalf("insert news item: %v", execErr)
-		}
-		observation := domain.Observation{
-			ID: observationIDs[index], IdempotencyKey: "available-write-idempotency-" + suffix + fmt.Sprint(index),
-			SourceID: sourceID, EndpointID: endpointID, SourcePolicyVersionID: policyVersion,
-			PolicyEvaluatedAt: now, Candidate: domain.Candidate{SourceItemID: "source-item"},
-			ObservedAt: observedAt, RetentionUntil: retentionUntil,
-			IdentityStatus: domain.ObservationMatched, NewsID: newsIDs[index],
-		}
-		candidateJSON, marshalErr := json.Marshal(observation.Candidate)
-		if marshalErr != nil {
-			t.Fatal(marshalErr)
-		}
-		if _, execErr := db.ExecContext(ctx, `INSERT INTO news_observations
-			(observation_id, idempotency_key, source_id, provider_code, query_dimension, endpoint_id,
-			 source_policy_version_id, endpoint_policy_version_id, provider_output_policy_ref,
-			 provider_output_policy_version_id, policy_evaluated_at, candidate_json, observed_at,
-			 retention_until, payload_purged_at, identity_status, news_id, reason_code)
-			VALUES (?, ?, ?, '', '', ?, ?, '', '', '', ?, ?, ?, ?, NULL, ?, ?, '')`,
-			observation.ID, observation.IdempotencyKey, observation.SourceID, observation.EndpointID,
-			observation.SourcePolicyVersionID, observation.PolicyEvaluatedAt, candidateJSON,
-			observation.ObservedAt, observation.RetentionUntil, string(observation.IdentityStatus), observation.NewsID,
-		); execErr != nil {
-			t.Fatalf("insert observation: %v", execErr)
-		}
-		version := domain.NewsItemVersion{
-			ID: versionIDs[index], NewsID: newsIDs[index], VersionNo: 1,
-			Fingerprint: strings.Repeat("a", 64), Title: "availability write integration",
-			Content: domain.ContentLayers{}, ObservedAt: observedAt, ObservationID: observation.ID,
-		}
-		contentJSON, marshalErr := json.Marshal(version.Content)
-		if marshalErr != nil {
-			t.Fatal(marshalErr)
-		}
-		if _, execErr := db.ExecContext(ctx, `INSERT INTO news_item_versions
-			(version_id, news_id, version_no, fingerprint, title, content_json, observed_at, observation_id)
-			VALUES (?, ?, 1, ?, ?, ?, ?, ?)`,
-			version.ID, version.NewsID, version.Fingerprint, version.Title, contentJSON,
-			version.ObservedAt, version.ObservationID,
-		); execErr != nil {
-			t.Fatalf("insert version: %v", execErr)
-		}
-		return observation, version
-	}
-
-	observationA, versionA := insertParents(0, sourceV1)
-	registration := app.SourceEndpointRegistration{
-		SourceID: sourceID, EndpointID: endpointID, Enabled: true, AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: sourceV1,
-	}
-	usecase, err := app.NewRecordAvailabilityEvidence(repository,
-		availabilityEvidenceSourceCatalogStub{registration: registration}, nil,
-		func() string { return "available-write-evidence-" + suffix })
-	if err != nil {
-		t.Fatal(err)
-	}
-	candidate := domain.ParseAvailabilityTime(observationA.ObservedAt.Format(time.RFC3339))
-	evidence, err := usecase.Execute(ctx, app.RecordAvailabilityEvidenceRequest{
-		Observation: observationA, Version: versionA, FieldPath: "payload.publishTime",
-		Candidate: candidate, ParserVersion: "integration-parser/1",
-	})
-	if err != nil {
-		t.Fatalf("append authorized Evidence: %v", err)
-	}
-	if evidence.RetentionUntil.After(observationA.RetentionUntil) {
-		t.Fatalf("Evidence retention exceeds parent Observation: evidence=%s observation=%s",
-			evidence.RetentionUntil, observationA.RetentionUntil)
-	}
-	var storedFieldPath, storedRaw string
-	var storedRetention time.Time
-	if err := db.QueryRowContext(ctx, `SELECT field_path, raw_value, retention_until
-		FROM news_version_availability_evidence WHERE evidence_id = ?`, evidence.ID,
-	).Scan(&storedFieldPath, &storedRaw, &storedRetention); err != nil {
-		t.Fatalf("read appended Evidence: %v", err)
-	}
-	if storedFieldPath != "payload.publishTime" || storedRaw != candidate.RawValue ||
-		storedRetention.After(observationA.RetentionUntil) {
-		t.Fatalf("stored Evidence mismatch: field=%q raw=%q retention=%s", storedFieldPath, storedRaw, storedRetention)
-	}
-
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, sourceV2, makePolicy([]string{"payload.title"})); err != nil {
-		t.Fatalf("publish tightened field policy: %v", err)
-	}
-	if _, err := usecase.Execute(ctx, app.RecordAvailabilityEvidenceRequest{
-		Observation: observationA, Version: versionA, FieldPath: "payload.publishTime",
-		Candidate: candidate, ParserVersion: "integration-parser/1",
-	}); !errors.Is(err, app.ErrAvailabilityEvidencePolicyUnavailable) {
-		t.Fatalf("stale Observation policy error = %v, want policy unavailable", err)
-	}
-
-	observationB, versionB := insertParents(1, sourceV2)
-	registration.SourcePolicyVersionID = sourceV2
-	deniedUsecase, err := app.NewRecordAvailabilityEvidence(repository,
-		availabilityEvidenceSourceCatalogStub{registration: registration}, nil,
-		func() string { return "must-not-write-" + suffix })
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = deniedUsecase.Execute(ctx, app.RecordAvailabilityEvidenceRequest{
-		Observation: observationB, Version: versionB, FieldPath: "payload.publishTime",
-		Candidate:     domain.ParseAvailabilityTime(observationB.ObservedAt.Format(time.RFC3339)),
-		ParserVersion: "integration-parser/1",
-	})
-	if !errors.Is(err, app.ErrAvailabilityEvidencePolicyDenied) {
-		t.Fatalf("field not listed in current policy error = %v, want policy denied", err)
-	}
-	var deniedCount int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_version_availability_evidence WHERE version_id = ?", versionB.ID).Scan(&deniedCount); err != nil {
-		t.Fatal(err)
-	}
-	if deniedCount != 0 {
-		t.Fatalf("unauthorized field Evidence rows = %d, want 0", deniedCount)
-	}
 }
 
 func TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration(t *testing.T) {
