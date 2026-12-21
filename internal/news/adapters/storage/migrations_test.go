@@ -7,15 +7,14 @@ import (
 
 func TestMigrationsDefineFinalNewsBaseline(t *testing.T) {
 	migrations := Migrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 9 {
-		t.Fatalf("migration baseline = %#v, want one V1 with nine tables", migrations)
+	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 7 {
+		t.Fatalf("migration baseline = %#v, want one V1 with seven tables", migrations)
 	}
 	schema := strings.Join(migrations[0].Statements, "\n")
 	for _, table := range []string{
 		"news_items", "news_identifiers", "news_observations", "news_item_versions",
 		"news_evidence_snapshots", "news_policy_versions",
-		"news_current_policy_versions", "news_version_availability_evidence",
-		"news_version_availability_decisions",
+		"news_current_policy_versions",
 	} {
 		if !strings.Contains(schema, "CREATE TABLE "+table+" (") {
 			t.Errorf("baseline is missing table %s", table)
@@ -30,8 +29,6 @@ func TestMigrationsDefineFinalNewsBaseline(t *testing.T) {
 		"uk_news_observations_idempotency",
 		"uk_news_versions_number",
 		"FOREIGN KEY (version_id, news_id) REFERENCES news_item_versions (version_id, news_id)",
-		"FOREIGN KEY (version_id, selected_evidence_id)",
-		"FOREIGN KEY (version_id, supersedes_decision_id)",
 	} {
 		if !strings.Contains(schema, fragment) {
 			t.Errorf("baseline is missing final schema fragment %q", fragment)

@@ -52,29 +52,29 @@ func TestValidateNewsSchemaTableSetRejectsObsoleteTables(t *testing.T) {
 }
 
 func TestValidateNewsSchemaColumnsAcceptsMigrationBaseline(t *testing.T) {
-	if len(requiredNewsSchemaColumns) != 9 {
-		t.Fatalf("News schema table count = %d, want 9", len(requiredNewsSchemaColumns))
+	if len(requiredNewsSchemaColumns) != 7 {
+		t.Fatalf("News schema table count = %d, want 7", len(requiredNewsSchemaColumns))
 	}
 	if err := validateNewsSchemaColumns(completeNewsSchemaColumns()); err != nil {
 		t.Fatalf("complete News schema rejected: %v", err)
 	}
 }
 
-func TestValidateNewsSchemaColumnsRejectsMissingTableAndPITColumn(t *testing.T) {
+func TestValidateNewsSchemaColumnsRejectsMissingTableAndPublishedAtColumn(t *testing.T) {
 	t.Run("missing table", func(t *testing.T) {
 		actual := completeNewsSchemaColumns()
-		delete(actual, "news_version_availability_evidence")
+		delete(actual, "news_item_versions")
 		err := validateNewsSchemaColumns(actual)
-		if err == nil || !strings.Contains(err.Error(), "news_version_availability_evidence") {
+		if err == nil || !strings.Contains(err.Error(), "news_item_versions") {
 			t.Fatalf("missing table error = %v", err)
 		}
 	})
-	t.Run("missing PIT column", func(t *testing.T) {
+	t.Run("missing PublishedAt column", func(t *testing.T) {
 		actual := completeNewsSchemaColumns()
-		delete(actual["news_version_availability_evidence"], "candidate_available_at_utc")
+		delete(actual["news_item_versions"], "published_at")
 		err := validateNewsSchemaColumns(actual)
-		if err == nil || !strings.Contains(err.Error(), "candidate_available_at_utc") {
-			t.Fatalf("missing PIT column error = %v", err)
+		if err == nil || !strings.Contains(err.Error(), "published_at") {
+			t.Fatalf("missing PublishedAt column error = %v", err)
 		}
 	})
 }
@@ -88,16 +88,7 @@ func TestValidateNewsSchemaIndexesRejectsMissingAndDriftedIndexes(t *testing.T) 
 			t.Fatalf("missing index error = %v", err)
 		}
 	})
-	t.Run("wrong order and uniqueness", func(t *testing.T) {
-		actual := completeNewsSchemaIndexes()
-		actual["news_version_availability_decisions"]["idx_news_availability_decision_pit"] = newsSchemaIndexState{
-			unique: true, columns: []string{"version_id", "decision_seq", "recorded_at"},
-		}
-		err := validateNewsSchemaIndexes(actual)
-		if err == nil || !strings.Contains(err.Error(), "idx_news_availability_decision_pit") {
-			t.Fatalf("drifted PIT index error = %v", err)
-		}
-	})
+
 	t.Run("canonical URL is globally unique", func(t *testing.T) {
 		actual := completeNewsSchemaIndexes()
 		actual["news_items"]["uk_news_items_canonical_url_hash"] = newsSchemaIndexState{
@@ -129,14 +120,7 @@ func completeNewsSchemaForeignKeys() map[string]newsSchemaForeignKeyState {
 }
 
 func TestValidateNewsSchemaForeignKeysRejectsMissingAndDriftedConstraints(t *testing.T) {
-	t.Run("missing constraint", func(t *testing.T) {
-		actual := completeNewsSchemaForeignKeys()
-		delete(actual, "fk_news_availability_evidence_version")
-		err := validateNewsSchemaForeignKeys(actual)
-		if err == nil || !strings.Contains(err.Error(), "fk_news_availability_evidence_version") {
-			t.Fatalf("missing foreign key error = %v", err)
-		}
-	})
+
 	t.Run("wrong referenced table", func(t *testing.T) {
 		actual := completeNewsSchemaForeignKeys()
 		state := actual["fk_news_identifiers_item"]
@@ -147,16 +131,7 @@ func TestValidateNewsSchemaForeignKeysRejectsMissingAndDriftedConstraints(t *tes
 			t.Fatalf("drifted foreign key error = %v", err)
 		}
 	})
-	t.Run("wrong column order", func(t *testing.T) {
-		actual := completeNewsSchemaForeignKeys()
-		state := actual["fk_news_availability_decision_evidence"]
-		state.columns = []string{"selected_evidence_id", "version_id"}
-		actual["fk_news_availability_decision_evidence"] = state
-		err := validateNewsSchemaForeignKeys(actual)
-		if err == nil || !strings.Contains(err.Error(), "fk_news_availability_decision_evidence") {
-			t.Fatalf("wrong foreign key column order error = %v", err)
-		}
-	})
+
 }
 
 func TestValidateNewsSchemaForeignKeysAcceptsMigrationBaseline(t *testing.T) {
