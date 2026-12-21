@@ -82,7 +82,6 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	return record, nil
 }
 
-
 // ListEvidenceVersionsAt 按 PublishedAt 返回截止点前每条新闻的最新版本。
 // 不同内容版本具有相同发布时间时无法确定先后，因此排除该新闻。
 // One extra row is read so the caller can detect a result set larger than the snapshot limit.

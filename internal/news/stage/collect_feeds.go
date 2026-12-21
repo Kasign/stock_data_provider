@@ -84,9 +84,9 @@ type FeedSourceIngester interface {
 }
 
 type FeedCollectionAdapter struct {
-	registrations           []app.SourceEndpointRegistration
-	collect                 FeedSourceCollector
-	ingest                  FeedSourceIngester
+	registrations []app.SourceEndpointRegistration
+	collect       FeedSourceCollector
+	ingest        FeedSourceIngester
 }
 
 func NewFeedCollectionAdapter(
@@ -343,8 +343,8 @@ func (a *FeedCollectionAdapter) Execute(
 	return FeedCollectionResult{
 		OutputType: CollectFeedsOutputType, SchemaVersion: CollectFeedsSchemaVersion,
 		Payload: payload, QualitySummary: quality,
-		Retryable:             retryableFailureCount > 0 && retryableFailureCount == output.FailedSourceCount && output.SkippedSourceCount == 0,
-		ReasonCodes:           reasons,
+		Retryable:   retryableFailureCount > 0 && retryableFailureCount == output.FailedSourceCount && output.SkippedSourceCount == 0,
+		ReasonCodes: reasons,
 	}, nil
 }
 
