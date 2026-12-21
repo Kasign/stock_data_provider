@@ -310,7 +310,7 @@ func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
 	out := newscontract.SearchCandidateIngestResult{
 		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
 		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
-		FailureReasons: cloneSearchFailureReasons(result.FailureReasons),
+		FailureReasons:   cloneSearchFailureReasons(result.FailureReasons),
 		IngestIdentities: make([]newscontract.SearchCandidateIngestIdentity, 0, len(result.Ingest)),
 		ProviderRuns:     make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
 	}
