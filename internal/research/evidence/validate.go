@@ -75,8 +75,7 @@ func (e Evidence) Validate() error {
 		name  string
 		value *time.Time
 	}{
-		{name: "published_at", value: e.PublishedAt},
-		{name: "available_at", value: e.AvailableAt},
+		{name: "published_at", value: e.PublishedAt},,
 		{name: "valid_time_start", value: e.ValidTimeStart},
 		{name: "valid_time_end", value: e.ValidTimeEnd},
 	} {
@@ -128,8 +127,7 @@ func (e Evidence) Validate() error {
 	return nil
 }
 
-// ValidateForStrictPIT 只用来源证明的 available_at 判断业务信息是否在研究截止点前可见。
-// SystemObservedAt 是采集审计时间，允许晚于 Run 截止点，不能拿它替代业务可用时间。
+// ValidateForStrictPIT 使用新闻发布时间校验历史可见性；采集时间只用于诊断。
 func (e Evidence) ValidateForStrictPIT(runAsOf time.Time) error {
 	return e.validatePITEnvelope(runAsOf)
 }
@@ -144,11 +142,14 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 	if e.SystemAsOf.After(runAsOf) {
 		return fmt.Errorf("evidence system_as_of is later than Run system_as_of")
 	}
-	if e.AvailableAt == nil {
-		return fmt.Errorf("available_at is unknown; evidence is not strict-PIT eligible")
-	}
-	if e.AvailableAt.After(e.SystemAsOf) {
-		return fmt.Errorf("available_at is later than evidence system_as_of")
+	// 新闻以 PublishedAt 作为唯一业务时间；采集时间只用于诊断。
+	if e.SourceOwner == SourceNews {
+		if e.PublishedAt == nil {
+			return fmt.Errorf("published_at is unknown; news evidence is not strict-PIT eligible")
+		}
+		if e.PublishedAt.After(e.SystemAsOf) {
+			return fmt.Errorf("published_at is later than evidence system_as_of")
+		}
 	}
 	return nil
 }
@@ -156,8 +157,7 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 // ComputeContentFingerprint applies the RSC-CTR-001 fingerprint input rules:
 // JCS over all semantic fields except evidence_id and content_fingerprint, followed by SHA-256.
 func (e Evidence) ComputeContentFingerprint() (string, error) {
-	fields := map[string]any{
-		"available_at":              nullableTime(e.AvailableAt),
+	fields := map[string]any{,
 		"claim_ref":                 nullableString(e.ClaimRef),
 		"confidence":                nullableFloat(e.Confidence),
 		"confidence_method":         nullableString(e.ConfidenceMethod),

@@ -65,11 +65,9 @@ type EvidenceContent struct {
 	ContentLevel           string
 	ContentExcerpt         string
 	PublishedAt            *time.Time
-	AvailableAt            *time.Time
 	SystemObservedAt       time.Time
 	SystemAsOf             time.Time
 	QualityStatus          string
-	AvailabilityStatus     string
 }
 
 type EvidenceReadResult struct {
@@ -1015,8 +1013,8 @@ func explanationInput(
 			return "", errors.New("report Evidence identity is incomplete")
 		}
 		// LLM 解释只能接收已经通过严格 PIT 的证据，不能先把未知时间的内容发给模型、再等最终组合校验拒绝。
-		if record.AvailableAt == nil || record.AvailableAt.IsZero() ||
-			record.AvailableAt.After(record.SystemAsOf) || record.SystemAsOf.After(request.SystemAsOf) {
+		if (record.SourceOwner == "news" && (record.PublishedAt == nil || record.PublishedAt.IsZero() ||
+			record.PublishedAt.After(record.SystemAsOf))) || record.SystemAsOf.After(request.SystemAsOf) {
 			return "", fmt.Errorf("report Evidence %q is not eligible for strict historical PIT", record.EvidenceID)
 		}
 		content, hasContent := contentByEvidence[record.EvidenceID]
@@ -1029,8 +1027,7 @@ func explanationInput(
 				optionalEvidenceText(record.PublisherDomain) != content.PublisherDomain ||
 				len(content.NewsContentFingerprint) != 64 || content.NewsContentFingerprint != strings.ToLower(content.NewsContentFingerprint) ||
 				content.ContentLevel != record.ContentLevel || !content.SystemAsOf.Equal(record.SystemAsOf) ||
-				!content.SystemObservedAt.Equal(record.SystemObservedAt) || content.AvailableAt == nil ||
-				!content.AvailableAt.Equal(*record.AvailableAt) {
+				!content.SystemObservedAt.Equal(record.SystemObservedAt) || !sameOptionalTime(content.PublishedAt, record.PublishedAt) {
 				return "", fmt.Errorf("report Evidence content identity mismatch for %q", record.EvidenceID)
 			}
 			delete(contentByEvidence, record.EvidenceID)
@@ -1114,7 +1111,7 @@ func explanationInput(
 		input.WriteString("具体新闻以各自的发布时间、关联判断和时间位置为准。\n")
 	}
 	for _, group := range groups {
-		var evidenceRefs, newsRefs, publishers, publishedTimes, availableTimes, relations, timePositions, qualities, levels, limitations []string
+		var evidenceRefs, newsRefs, publishers, publishedTimes, relations, timePositions, qualities, levels, limitations []string
 		for index, record := range group.records {
 			evidenceRefs = append(evidenceRefs, record.EvidenceID)
 			if record.SourceLocator != nil {
@@ -1126,7 +1123,7 @@ func explanationInput(
 				publishedAt = group.contents[index].PublishedAt
 			}
 			relations = append(relations, classifyNewsSubjectRelation(record.SubjectRefs, targetSecurities))
-			position := classifyNewsTimePosition(publishedAt, record.AvailableAt, tradeDates, request.SystemAsOf)
+			position := classifyNewsTimePosition(publishedAt, tradeDates, request.SystemAsOf)
 			timePositions = append(timePositions, position)
 			qualities = append(qualities, formatModelQualityStatus(record.QualityStatus))
 			levels = append(levels, formatModelContentLevel(record.ContentLevel))
@@ -1136,9 +1133,6 @@ func explanationInput(
 				publishers = append(publishers, content.PublisherName)
 				if content.PublishedAt != nil {
 					publishedTimes = append(publishedTimes, formatModelTimestamp(*content.PublishedAt))
-				}
-				if record.AvailableAt != nil {
-					availableTimes = append(availableTimes, formatModelTimestamp(*record.AvailableAt))
 				}
 				qualities = append(qualities, formatModelQualityStatus(content.QualityStatus))
 			}
@@ -1393,7 +1387,7 @@ func classifyNewsSubjectRelation(subjectRefs, targetSecurities []string) string 
 	return "主体引用未与研究标的代码匹配，关联关系未确认"
 }
 
-func classifyNewsTimePosition(publishedAt, availableAt *time.Time, tradeDates []string, systemAsOf time.Time) string {
+func classifyNewsTimePosition(publishedAt *time.Time, tradeDates []string, systemAsOf time.Time) string {
 	if len(tradeDates) != 1 {
 		return "量化交易日缺失或不唯一，无法判断相对位置"
 	}
@@ -1401,20 +1395,6 @@ func classifyNewsTimePosition(publishedAt, availableAt *time.Time, tradeDates []
 	tradeDay, err := time.ParseInLocation("2006-01-02", tradeDates[0], location)
 	if err != nil || tradeDay.Format("2006-01-02") != tradeDates[0] {
 		return "量化交易日格式无效，无法判断相对位置"
-	}
-	if availableAt != nil {
-		if availableAt.After(systemAsOf) {
-			return "公开可见时间晚于分析截止时间，与本次截止时点不一致"
-		}
-		availableLocal := availableAt.In(location)
-		availableDay := availableLocal.Format("2006-01-02")
-		if availableDay < tradeDates[0] {
-			return "已验证公开可见时间早于目标交易日"
-		}
-		if availableDay > tradeDates[0] {
-			return "已验证公开可见时间晚于目标交易日，仅作事后背景"
-		}
-		return "已验证公开可见时间为目标交易日" + classifyTradeSessionTime(availableLocal)
 	}
 	if publishedAt == nil {
 		return "发布时间未知"
@@ -1483,16 +1463,13 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 		item := resultvalidation.PersistedNewsItem{
 			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
 			ContentLevel: record.ContentLevel, QualityStatus: record.QualityStatus,
-			PublishedAt: record.PublishedAt, AvailableAt: record.AvailableAt,
-			Limitations:        append([]string{}, record.Limitations...),
-			AvailabilityStatus: "verified",
+			PublishedAt: record.PublishedAt,
+			Limitations:        append([]string{}, record.Limitations...),,
 		}
 		if record.SourceLocator != nil {
 			item.NewsID = *record.SourceLocator
 		}
-		if record.AvailableAt == nil {
-			item.AvailabilityStatus = "unverified"
-		}
+
 		if content, ok := contentByID[record.EvidenceID]; ok {
 			item.Title, item.PublisherName, item.PublisherDomain = content.Title, content.PublisherName, content.PublisherDomain
 			item.CanonicalURL = content.CanonicalURL

@@ -93,7 +93,6 @@ type EvidenceDraft struct {
 	ClaimRef                *string    `json:"claim_ref"`
 	SubjectRefs             []string   `json:"subject_refs"`
 	PublishedAt             *time.Time `json:"published_at"`
-	AvailableAt             *time.Time `json:"available_at"`
 	SystemObservedAt        time.Time  `json:"system_observed_at"`
 	ValidTimeStart          *time.Time `json:"valid_time_start"`
 	ValidTimeEnd            *time.Time `json:"valid_time_end"`
@@ -609,7 +608,7 @@ func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 		PublisherName: cloneString(v.PublisherName), PublisherDomain: cloneString(v.PublisherDomain),
 		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef), SubjectRefs: cloneStrings(v.SubjectRefs),
-		PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
+		PublishedAt: cloneTime(v.PublishedAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: researchevidence.Stance(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
@@ -624,7 +623,7 @@ func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 		DiscoveryProvider: cloneString(v.DiscoveryProvider), PublisherName: cloneString(v.PublisherName),
 		PublisherDomain: cloneString(v.PublisherDomain), SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef),
-		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt), AvailableAt: cloneTime(v.AvailableAt),
+		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: string(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
@@ -643,7 +642,6 @@ func cloneDomainEvidence(v researchevidence.Evidence) researchevidence.Evidence 
 	v.ClaimRef = cloneString(v.ClaimRef)
 	v.SubjectRefs = cloneStrings(v.SubjectRefs)
 	v.PublishedAt = cloneTime(v.PublishedAt)
-	v.AvailableAt = cloneTime(v.AvailableAt)
 	v.ValidTimeStart = cloneTime(v.ValidTimeStart)
 	v.ValidTimeEnd = cloneTime(v.ValidTimeEnd)
 	v.Confidence = cloneFloat(v.Confidence)
@@ -1026,8 +1024,8 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 			if value.EvidenceID != ref {
 				return applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", researcherrors.ErrCorruptRecord)
 			}
-			// Claim 是研究结论，引用的 Evidence 必须有来源证明的可用时间。
-			// SystemObservedAt 只保留采集审计信息，晚于研究截止点不构成拒绝理由。
+			// Claim 是研究结论；新闻引用必须具有截止点前的 PublishedAt。
+			// SystemObservedAt 只保留采集审计信息，不参与新闻历史准入。
 			if err := value.ValidateForStrictPIT(systemAsOf); err != nil {
 				return validationFault("invalid_research_evidence_reference", "Research Evidence reference is not valid at the requested PIT cutoff", err)
 			}
@@ -1045,7 +1043,7 @@ func (s *Service) validateClaimEvidenceReferences(ctx context.Context, supportin
 }
 
 // validateEvidenceReferences 检查 Event 等领域对象引用的 Evidence 是否存在且满足严格 PIT。
-// PIT 只依据来源业务可用时间 AvailableAt 判断；SystemObservedAt 是采集审计时间，不能拿来替代业务可用时间门槛。
+
 func (s *Service) validateEvidenceReferences(ctx context.Context, refs []string, systemAsOf time.Time) error {
 	if len(refs) == 0 {
 		return nil

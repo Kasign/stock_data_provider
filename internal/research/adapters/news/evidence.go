@@ -111,7 +111,7 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	if err := ctx.Err(); err != nil {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationTimeout, err)
 	}
-	if value.AvailableAt == nil {
+	if value.PublishedAt == nil || value.PublishedAt.After(value.SystemAsOf) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotPITSafe)
 	}
 	record, err := a.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
@@ -142,11 +142,10 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 		string(record.ContentLevel) != string(value.ContentLevel) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
 	}
-	// 重新授权时必须再次取得已验证的来源可用时间，并与 Research 保存的值完全一致。
-	if record.AvailableAt == nil || record.AvailabilityStatus == newscontract.AvailabilityUnverified ||
-		record.AvailableAt.Nanosecond() != 0 || value.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(record.SystemAsOf) || value.AvailableAt.After(value.SystemAsOf) ||
-		!record.AvailableAt.Equal(*value.AvailableAt) {
+	// 重新授权时必须再次取得相同的新闻发布时间，防止版本时间被替换。
+	if record.PublishedAt == nil || value.PublishedAt == nil ||
+		record.PublishedAt.After(record.SystemAsOf) || value.PublishedAt.After(value.SystemAsOf) ||
+		!record.PublishedAt.Equal(*value.PublishedAt) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotAuthorized)
 	}
 	return nil
@@ -168,17 +167,12 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		record.SystemObservedAt.IsZero() || !isUTC(record.SystemObservedAt) {
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
-	switch {
-	case record.AvailableAt == nil:
-		// 没有来源可用时间证明，就不能把这条新闻导入 Research 历史证据。
-		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
-	case record.AvailableAt.IsZero() || !isUTC(*record.AvailableAt) || record.AvailableAt.Nanosecond() != 0 ||
-		record.AvailableAt.After(request.SystemAsOf):
+	if record.PublishedAt == nil || record.PublishedAt.IsZero() ||
+		!isUTC(*record.PublishedAt) || record.PublishedAt.After(request.SystemAsOf) {
+		// 缺少发布时间或发布时间晚于 Run 截止点，不能进入历史研究证据。
 		return researchapp.EvidenceDraft{}, ErrEvidenceNotPITSafe
 	}
-	if record.PublishedAt != nil && (record.PublishedAt.IsZero() || !isUTC(*record.PublishedAt)) {
-		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
-	}
+
 	if !validContentLevel(string(record.ContentLevel)) ||
 		contentLevelRank(string(record.ContentLevel)) > contentLevelRank(request.RequestedContentLevel) {
 		return researchapp.EvidenceDraft{}, ErrEvidenceMapping
@@ -207,7 +201,6 @@ func mapNewsEvidence(record newscontract.ResearchEvidenceRecord, request ImportR
 		ClaimRef:          nil,
 		SubjectRefs:       append([]string{}, record.RelationRefs...),
 		PublishedAt:       cloneTime(record.PublishedAt),
-		AvailableAt:       cloneTime(record.AvailableAt),
 		SystemObservedAt:  record.SystemObservedAt.UTC(),
 		SystemAsOf:        request.SystemAsOf.UTC(),
 		Stance:            string(researchevidence.StanceNeutral),
