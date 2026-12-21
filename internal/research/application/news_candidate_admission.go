@@ -18,8 +18,10 @@ const (
 type NewsCandidateAdmissionRequest struct {
 	Source          NewsCandidateSource
 	TargetSymbol    string
-	SearchQuerySymbol string
-	SearchQueryScoped bool
+	SearchQuery          string
+	SearchQueryDimension string
+	SearchQuerySymbol    string
+	SearchQueryScoped    bool
 	PublishedAt     *time.Time
 	PublishedAtFrom time.Time
 	PublishedAtTo   time.Time
@@ -58,7 +60,9 @@ func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateA
 	switch request.Source {
 	case NewsCandidateSourceSearch:
 		// Search 只有在查询本身确实限定目标证券时，才可在 Provider 未返回 SubjectRefs 时作为关联依据。
-		if !request.SearchQueryScoped || strings.ToUpper(strings.TrimSpace(request.SearchQuerySymbol)) != target {
+		if !request.SearchQueryScoped || strings.ToUpper(strings.TrimSpace(request.SearchQuerySymbol)) != target ||
+			strings.TrimSpace(request.SearchQueryDimension) == "" ||
+			(!containsNewsCandidateSymbol(request.SearchQuery, target) && !containsNewsCandidateSymbol(request.SearchQuery, target[:6])) {
 			return NewsCandidateAdmissionResult{ReasonCode: "search_query_not_scoped_to_target"}
 		}
 		if hasOtherSecurityRef && !hasTargetRef {
@@ -112,8 +116,14 @@ func matchNewsCandidateSubjectRefs(values []string, target string) (bool, bool) 
 		if ref == "" {
 			continue
 		}
+		// Research 的 SubjectRef 历史数据可能只保存六位证券代码；
+		// 完整交易所代码和六位代码都按同一证券身份比较。
+		code := ref
 		if validNewsCandidateSymbol(ref) {
-			if ref == target {
+			code = ref[:6]
+		}
+		if len(code) == 6 && onlyNewsCandidateDigits(code) {
+			if code == target[:6] {
 				hasTarget = true
 			} else {
 				hasOther = true
@@ -121,6 +131,15 @@ func matchNewsCandidateSubjectRefs(values []string, target string) (bool, bool) 
 		}
 	}
 	return hasTarget, hasOther
+}
+
+func onlyNewsCandidateDigits(value string) bool {
+	for _, char := range value {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return len(value) == 6
 }
 
 func containsNewsCandidateSymbol(text, symbol string) bool {

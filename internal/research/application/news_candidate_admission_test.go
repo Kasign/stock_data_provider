@@ -21,6 +21,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "Search without SubjectRefs uses target-scoped query",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
@@ -32,7 +33,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
-				SubjectRefs: []string{"security:000001.SZ"},
+				SubjectRefs: []string{"security:000001"},
 			},
 			reason: "subject_ref_conflicts_with_target",
 		},
@@ -40,6 +41,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "Search query must be scoped to the requested security",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "000001.SZ A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "000001.SZ", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
@@ -59,7 +61,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
-				SubjectRefs: []string{"security:600000.SH"},
+				SubjectRefs: []string{"security:600000"},
 			},
 			accepted: true, reason: "subject_ref_matches_target",
 		},
