@@ -16,6 +16,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
+var errResearchFeedEvidenceLimitExceeded = errors.New("news.feed.evidence_limit_exceeded")
+
 // ResearchflowCapabilities is the complete News-owned Researchflow integration.
 // Concrete News adapters and provider/source configuration never escape this package.
 type ResearchflowCapabilities struct {
