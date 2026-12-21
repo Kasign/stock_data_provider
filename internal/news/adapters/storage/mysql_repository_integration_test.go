@@ -1436,7 +1436,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			changedVersionErr, authorizationCallbackCalled)
 	}
 	// 历史准入以来源公开时间为准，不以本地 Observation/Version 的采集时间为准。
-	atVersion.SystemAsOf = candidateAvailableAt.Add(-time.Second)
+	atVersion.SystemAsOf = publishedAt.Add(-time.Second)
 	if _, err := repository.GetEvidenceVersionAt(ctx, atVersion); !errors.Is(err, app.ErrEvidencePITNotFound) {
 		t.Fatalf("explicit version before PublishedAt error = %v, want PIT not found", err)
 	}
@@ -1486,7 +1486,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("ListEvidence PIT lost policy trace: %+v", gotObservation)
 	}
 	// 列表准入与显式版本读取一致：按来源公开时间判断，不按本地版本观察时间判断。
-	listRequest.SystemAsOf = candidateAvailableAt.Add(-time.Second)
+	listRequest.SystemAsOf = publishedAt.Add(-time.Second)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
 		t.Fatalf("list evidence before system_as_of: %v", err)
