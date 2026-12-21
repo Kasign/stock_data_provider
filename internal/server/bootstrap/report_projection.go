@@ -102,7 +102,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			PublisherDomain:        pointerReportText(content.PublisherDomain),
 			NewsContentFingerprint: content.ContentFingerprint,
 			ContentLevel:           string(content.ContentLevel), ContentExcerpt: excerpt,
-			PublishedAt: cloneReportProjectionTime(content.PublishedAt),
+			PublishedAt:      cloneReportProjectionTime(content.PublishedAt),
 			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
 			QualityStatus: string(content.QualityStatus),
 		})

@@ -19,7 +19,6 @@ func g1BootstrapValues() map[string]string {
 		newsconfig.CNINFOMarketsEnv:      "sse,szse",
 	}
 }
-
 func g1BootstrapConfig(t *testing.T) newsconfig.Config {
 	t.Helper()
 	values := g1BootstrapValues()
@@ -79,7 +78,9 @@ func TestNewsFeedCompositionUsesUnifiedPublishedAtFlow(t *testing.T) {
 	composition, err := newFeedStage(
 		context.Background(), cfg, &platformhttpclient.Client{}, &Repository{ports: &newsstorage.MySQLRepository{}}, func() string { return "test-ingest" },
 	)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if composition == nil || composition.Adapter == nil {
 		t.Fatalf("Feed collection adapter not assembled: %+v", composition)
 	}
