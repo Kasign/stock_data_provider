@@ -196,37 +196,47 @@ func (u *IngestSearchProviderCandidate) Execute(
 	ctx context.Context,
 	request IngestSearchProviderCandidateRequest,
 ) (domain.Observation, error) {
+	observation, _, err := u.ExecuteWithVersion(ctx, request)
+	return observation, err
+}
+
+// ExecuteWithVersion 返回同一事务实际写入的内容版本；没有新版本或幂等重放时，版本可能为空。
+// 调用方不得根据 NewsID、指纹或本地版本号自行拼出版本绑定。
+func (u *IngestSearchProviderCandidate) ExecuteWithVersion(
+	ctx context.Context,
+	request IngestSearchProviderCandidateRequest,
+) (domain.Observation, domain.NewsItemVersion, error) {
 	if u == nil || u.ingest == nil || u.policies == nil || ctx == nil {
-		return domain.Observation{}, ErrInvalidRequest
+		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
 	}
 	request.IdempotencyKey = strings.TrimSpace(request.IdempotencyKey)
 	request.Candidate.ProviderCode = strings.TrimSpace(request.Candidate.ProviderCode)
 	if request.IdempotencyKey == "" ||
 		request.Candidate.ProviderCode == "" || request.Purpose == "" ||
 		request.ContentKind == "" || request.StorageMode == "" || request.Retention <= 0 {
-		return domain.Observation{}, ErrInvalidRequest
+		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
 	}
 	rawURL := strings.TrimSpace(request.Candidate.CanonicalURL)
 	if rawURL == "" {
 		rawURL = strings.TrimSpace(request.Candidate.RawURL)
 	}
 	if rawURL == "" {
-		return domain.Observation{}, ErrInvalidRequest
+		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
 	}
 	urlDecision := domain.EvaluateSearchResultURL(rawURL)
 	if !urlDecision.Allowed {
-		return domain.Observation{}, errors.New(urlDecision.ReasonCode)
+		return domain.Observation{}, domain.NewsItemVersion{}, errors.New(urlDecision.ReasonCode)
 	}
 	request.Candidate.CanonicalURL = urlDecision.CanonicalURL
 	request.Candidate.RawURL = urlDecision.CanonicalURL
 
 	binding, err := u.policies.ResolveProviderOutputPolicy(ctx, request.Candidate.ProviderCode)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return domain.Observation{}, ctxErr
+		return domain.Observation{}, domain.NewsItemVersion{}, ctxErr
 	}
 	if err != nil || strings.TrimSpace(binding.ProviderCode) != request.Candidate.ProviderCode ||
 		strings.TrimSpace(binding.PolicyRef) == "" || strings.TrimSpace(binding.PolicyVersion) == "" {
-		return domain.Observation{}, ErrProviderOutputPolicyUnavailable
+		return domain.Observation{}, domain.NewsItemVersion{}, ErrProviderOutputPolicyUnavailable
 	}
 	evaluatedAt := u.now().UTC()
 	policyRequest := domain.CollectionPolicyRequest{
@@ -240,9 +250,9 @@ func (u *IngestSearchProviderCandidate) Execute(
 		PolicyEvaluatedAt:             evaluatedAt, Retention: request.Retention,
 		PreserveExistingContent: true,
 	}
-	return u.ingest.executeWithPolicyTraceAndCheck(
+	return u.ingest.executeWithPolicyTraceAndCheckAndContentWithVersion(
 		ctx, "search-"+request.Candidate.ProviderCode, request.IdempotencyKey, request.Candidate,
-		domain.SourceURLPolicy{}, trace,
+		domain.ContentLayers{}, domain.SourceURLPolicy{}, trace,
 		func(tx IdentityTransaction) error {
 			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 			if !ok {

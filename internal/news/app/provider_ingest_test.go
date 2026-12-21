@@ -294,6 +294,45 @@ func TestIngestProviderCandidateStopsAfterContextCancellationAtPolicyBoundaries(
 	}
 }
 
+// TestIngestSearchProviderCandidateReturnsExactPersistedVersion verifies that
+// Search receives the version created by the same identity transaction as its Observation.
+func TestIngestSearchProviderCandidateReturnsExactPersistedVersion(t *testing.T) {
+	registration := validProviderIngestRegistration()
+	binding := validProviderIngestPolicy()
+	binding.Policy.AllowedContentKinds = []domain.ContentKind{domain.ContentAbstract}
+	binding.Policy.AllowedStorageModes = []domain.StorageMode{domain.StoragePersistentExcerpt}
+	binding.Policy.MaxPersistenceRetention = 2 * time.Hour
+	repository := newProviderPersistenceMemoryRepository(registration, binding)
+	ingest := newCandidateIngest(repository, func() string { return "search-version-test" })
+	useCase, err := NewIngestSearchProviderCandidate(
+		ingest.repository, ingest.newID, providerIngestPolicyStub{binding: binding},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	observation, version, err := useCase.ExecuteWithVersion(context.Background(), IngestSearchProviderCandidateRequest{
+		IdempotencyKey: "search-version-test",
+		Candidate: domain.Candidate{
+			ProviderCode: "brave", ProviderItemID: "item-1", SourceItemID: "item-1",
+			RawURL: "https://publisher.example/article/1", Title: "publisher headline",
+			ProviderSummary: "provider excerpt",
+		},
+		Purpose: domain.PurposeInternalPersonalResearch, ContentKind: domain.ContentAbstract,
+		StorageMode: domain.StoragePersistentExcerpt, Retention: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("ExecuteWithVersion() error = %v", err)
+	}
+	if observation.ID == "" || observation.NewsID == "" || version.ID == "" {
+		t.Fatalf("expected persisted Observation and Version, got observation=%+v version=%+v", observation, version)
+	}
+	if version.NewsID != observation.NewsID || version.ObservationID != observation.ID ||
+		!version.ObservedAt.Equal(observation.ObservedAt) {
+		t.Fatalf("returned version is not bound to the exact observation: observation=%+v version=%+v", observation, version)
+	}
+}
+
 func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 	registration := validProviderIngestRegistration()
 	binding := validProviderIngestPolicy()

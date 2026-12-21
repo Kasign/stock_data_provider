@@ -15,6 +15,8 @@ import (
 )
 
 type SearchCandidateIngestResult struct {
+	// Ingest 保存本轮实际返回的 Observation/Version 绑定，供统一可用性证据流程使用。
+	Ingest         []newsapp.IngestCollectedSourceResult
 	Status         string
 	NewsIDs        []string
 	Ingested       int
@@ -147,7 +149,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		}
 		digest := sha256.Sum256([]byte(runKey + "\x00" + code + "\x00" + identity))
 		idempotencyKey := "search-" + hex.EncodeToString(digest[:])
-		observation, err := i.useCase.Execute(ctx, newsapp.IngestSearchProviderCandidateRequest{
+		observation, version, err := i.useCase.ExecuteWithVersion(ctx, newsapp.IngestSearchProviderCandidateRequest{
 			IdempotencyKey: idempotencyKey,
 			Candidate:      candidate,
 			Purpose:        newsdomain.PurposeInternalPersonalResearch,
@@ -162,6 +164,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		}
 		providerResult.Ingested++
 		result.Ingested++
+		result.Ingest = append(result.Ingest, newsapp.IngestCollectedSourceResult{Observation: observation, Version: version})
 		if _, exists := seenNews[observation.NewsID]; !exists {
 			seenNews[observation.NewsID] = struct{}{}
 			result.NewsIDs = append(result.NewsIDs, observation.NewsID)
