@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kasign.github.io/stock_data_provider/news/NEWS-CTR-001-research-evidence-page-3.0.0.schema.json",
   "title": "News Research Evidence Page",
-  "description": "NEWS-CTR-001 3.0.0：新闻发布时间 published_at 是唯一业务时间，作为历史研究的有效时间和可获取时间；不再要求独立的 available_at 来源资格审核。采集/观察/存储时间仅用于诊断与审计。",
+  "description": "NEWS-CTR-001 3.0.0：新闻发布时间 published_at 是唯一业务时间，作为历史研究的有效时间和可获取时间。当前 DTO 中 available_at 是待清理的旧重复字段，不再具有独立语义；清理完成前其值必须与 published_at 一致。采集/观察/存储时间仅用于诊断与审计。",
   "type": "object",
   "additionalProperties": false,
   "required": [
