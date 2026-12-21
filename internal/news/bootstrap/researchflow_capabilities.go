@@ -19,15 +19,15 @@ import (
 // ResearchflowCapabilities is the complete News-owned Researchflow integration.
 // Concrete News adapters and provider/source configuration never escape this package.
 type ResearchflowCapabilities struct {
-	declaration          stageport.ModuleCapabilities
-	feedSources          []newsconfig.FeedSource
-	providerPolicies     []newsconfig.ProviderOutputPolicyRegistration
-	searchProviderCodes  []string
-	feedAdapter          *newsstage.FeedCollectionAdapter
-	feedResourceRefs     []string
-	searchIngestor       *SearchCandidateIngestor
-	searchCandidates     *newsapp.SearchCandidates
-	repository           *Repository
+	declaration         stageport.ModuleCapabilities
+	feedSources         []newsconfig.FeedSource
+	providerPolicies    []newsconfig.ProviderOutputPolicyRegistration
+	searchProviderCodes []string
+	feedAdapter         *newsstage.FeedCollectionAdapter
+	feedResourceRefs    []string
+	searchIngestor      *SearchCandidateIngestor
+	searchCandidates    *newsapp.SearchCandidates
+	repository          *Repository
 }
 
 // NewResearchflowCapabilities assembles News Search and optional Feed execution
@@ -135,11 +135,11 @@ func NewResearchflowCapabilitiesWithProviderSet(
 	}
 
 	result := &ResearchflowCapabilities{
-		declaration:          declaration,
-		providerPolicies:     cfg.ProviderOutputPolicies(),
-		searchProviderCodes:  append([]string(nil), providerCodes...),
-		searchCandidates:     newsapp.NewSearchCandidates(providers),
-		repository:           repository,
+		declaration:         declaration,
+		providerPolicies:    cfg.ProviderOutputPolicies(),
+		searchProviderCodes: append([]string(nil), providerCodes...),
+		searchCandidates:    newsapp.NewSearchCandidates(providers),
+		repository:          repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {
@@ -195,7 +195,7 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 }
 
 // SearchForResearch 获取目标证券研究所需的 Search 候选。
- // 查询范围由调用方构造并显式传入，News 只执行 Provider 搜索，不判断证券关联。
+// 查询范围由调用方构造并显式传入，News 只执行 Provider 搜索，不判断证券关联。
 func (c *ResearchflowCapabilities) SearchForResearch(
 	ctx context.Context,
 	query string,
@@ -211,7 +211,7 @@ func (c *ResearchflowCapabilities) SearchForResearch(
 	out := newscontract.SearchCandidateResult{
 		Status: string(result.Status), FailureCode: result.FailureCode,
 		Candidates: make([]newscontract.SearchCandidate, 0, len(result.Candidates)),
-		Outcomes: make([]newscontract.SearchProviderOutcome, 0, len(result.Outcomes)),
+		Outcomes:   make([]newscontract.SearchProviderOutcome, 0, len(result.Outcomes)),
 	}
 	for _, candidate := range result.Candidates {
 		out.Candidates = append(out.Candidates, searchCandidateToContract(candidate))
@@ -260,7 +260,7 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 	request := newsapp.ListEvidenceRequest{
 		CallerRef: "service:researchflow", PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: newsapp.EvidenceContentMetadata, SystemAsOf: systemAsOf.UTC(),
-		Filters: &newsapp.EvidenceQueryFilters{SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to},
+		Filters:  &newsapp.EvidenceQueryFilters{SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to},
 		PageSize: 100,
 	}
 	diagnostics := []string{}
@@ -289,7 +289,7 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 		candidates = append(candidates, newscontract.FeedCandidate{
 			NewsID: record.Version.NewsID, PublishedAt: cloneNewsTime(record.Version.PublishedAt),
 			SubjectRefs: append([]string(nil), record.Observation.Candidate.SubjectRefs...),
-			Title: record.Version.Title, Summary: record.Observation.Candidate.ProviderSummary,
+			Title:       record.Version.Title, Summary: record.Observation.Candidate.ProviderSummary,
 		})
 	}
 	return candidates, diagnostics, nil
@@ -310,7 +310,7 @@ func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
 		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
 		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
 		FailureReasons: cloneSearchFailureReasons(result.FailureReasons),
-		ProviderRuns: make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
+		ProviderRuns:   make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
 	}
 	for _, value := range result.ProviderRuns {
 		out.ProviderRuns = append(out.ProviderRuns, newscontract.SearchProviderIngestOutcome{

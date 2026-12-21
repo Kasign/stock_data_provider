@@ -55,12 +55,12 @@ type FeedCandidate struct {
 
 // SearchProviderIngestOutcome 保留逐 Provider 正式入库结果。
 type SearchProviderIngestOutcome struct {
-	ProviderCode    string
-	Status          string
-	Ingested        int
-	Failed          int
-	FailureCode     string
-	FailureReasons  map[string]int
+	ProviderCode   string
+	Status         string
+	Ingested       int
+	Failed         int
+	FailureCode    string
+	FailureReasons map[string]int
 }
 
 type SearchCandidateIngestResult struct {

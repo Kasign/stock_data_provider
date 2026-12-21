@@ -33,7 +33,7 @@ type NewsRunInputPreparer struct {
 }
 
 const (
-	reportResearchTemplateRef = "report.research"
+	reportResearchTemplateRef  = "report.research"
 	maximumPreparedFeedNewsIDs = 100
 )
 
@@ -166,7 +166,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		}
 		admission, admissionErr := p.research.EvaluateNewsCandidate(ctx, researchapp.NewsCandidateAdmissionRequest{
 			Source: researchapp.NewsCandidateSourceSearch, TargetSymbol: target.Symbol,
-			SearchQuery: searchQuery,
+			SearchQuery:          searchQuery,
 			SearchQueryDimension: "report_research", SearchQuerySymbol: target.Symbol, SearchQueryScoped: true,
 			PublishedAt: candidate.PublishedAt, PublishedAtFrom: from, PublishedAtTo: cutoff,
 			SubjectRefs: candidate.SubjectRefs, Title: candidate.Title, Summary: candidate.ProviderSummary,

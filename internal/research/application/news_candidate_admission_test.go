@@ -14,10 +14,10 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 	outside := from.Add(-time.Second)
 
 	tests := []struct {
-		name    string
-		request NewsCandidateAdmissionRequest
+		name     string
+		request  NewsCandidateAdmissionRequest
 		accepted bool
-		reason  string
+		reason   string
 	}{
 		{
 			name: "Search without SubjectRefs uses target-scoped query",
@@ -26,7 +26,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
-				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+		SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
 			},
 			accepted: true, reason: "search_query_scoped_to_target",
@@ -86,7 +86,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
-				Title: "600000.SH 发布经营公告",
+				Title:       "600000.SH 发布经营公告",
 			},
 			accepted: true, reason: "security_symbol_in_text",
 		},
@@ -166,4 +166,3 @@ func TestServiceEvaluateNewsCandidateUsesResearchAdmissionRule(t *testing.T) {
 		t.Fatalf("Research candidate admission = %+v, err=%v", result, err)
 	}
 }
-
