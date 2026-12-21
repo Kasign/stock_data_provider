@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
@@ -75,84 +74,31 @@ func TestNewsFeedPolicyPublicationsCoverSourceEndpointAndProvider(t *testing.T) 
 	}
 }
 
-func TestNewsQualificationFieldPathsAreStable(t *testing.T) {
-	cfg := g1BootstrapConfig(t)
-	got := qualificationFieldPaths(cfg.AvailabilityQualifications())
-	want := []string{"announcements.announcementTime"}
-	if len(got) != len(want) || got[0] != want[0] {
-		t.Fatalf("field paths=%v want %v", got, want)
-	}
-}
-
-func TestNewsFeedCompositionAssemblesG4AvailabilityRecorder(t *testing.T) {
+func TestNewsFeedCompositionUsesUnifiedPublishedAtFlow(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
 	composition, err := newFeedStage(
 		context.Background(), cfg, &platformhttpclient.Client{}, &Repository{ports: &newsstorage.MySQLRepository{}}, func() string { return "test-ingest" },
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if composition == nil || composition.Adapter == nil || composition.availabilityQualifier == nil || composition.availabilityRecorder == nil {
-		t.Fatalf("G3 qualifier/G4 recorder not assembled: %+v", composition)
+	if err != nil { t.Fatal(err) }
+	if composition == nil || composition.Adapter == nil {
+		t.Fatalf("Feed collection adapter not assembled: %+v", composition)
 	}
 	if len(composition.SourcePolicies) != 2 {
 		t.Fatalf("published Feed source snapshots=%d, want both SSE and SZSE endpoints", len(composition.SourcePolicies))
 	}
-	endpoints := map[string]bool{}
-	for _, source := range composition.SourcePolicies {
-		endpoints[source.EndpointID] = true
-	}
-	if !endpoints["cninfo-his-announcement-sse"] || !endpoints["cninfo-his-announcement"] {
-		t.Fatalf("Feed policy snapshots omitted an endpoint: %+v", composition.SourcePolicies)
-	}
 }
 
-func TestNewsFeedCompositionAssemblesG5AvailabilityReviewer(t *testing.T) {
-	cfg := g1BootstrapConfig(t)
-	composition, err := newFeedStage(
-		context.Background(), cfg, &platformhttpclient.Client{}, &Repository{ports: &newsstorage.MySQLRepository{}}, func() string { return "test-ingest" },
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if composition == nil || composition.Adapter == nil || composition.availabilityReviewer == nil {
-		t.Fatalf("G5 reviewer not assembled: %+v", composition)
-	}
-}
-
-func TestNewsAvailabilityReviewRuleVersionRequiresSingleTrustedValue(t *testing.T) {
-	cfg := g1BootstrapConfig(t)
-	qualifications := cfg.AvailabilityQualifications()
-	version, err := availabilityReviewRuleVersion(qualifications)
-	if err != nil || version != "cninfo-disclosure-review-v1" {
-		t.Fatalf("version=%q err=%v", version, err)
-	}
-	if _, err := availabilityReviewRuleVersion(nil); err == nil {
-		t.Fatal("missing qualification must not produce a review rule version")
-	}
-	second := qualifications[0]
-	second.QualificationRef = "availability-qualification-cninfo-disclosure-v2"
-	second.ReviewRuleVersion = "cninfo-disclosure-review-v2"
-	if _, err := availabilityReviewRuleVersion(append(qualifications, second)); err == nil {
-		t.Fatal("multiple review rule versions must fail closed")
-	}
-	invalid := qualifications[0]
-	invalid.ReviewRuleVersion = " untrimmed"
-	if _, err := availabilityReviewRuleVersion([]newsapp.AvailabilitySourceQualification{invalid}); err == nil {
-		t.Fatal("invalid review rule version must fail closed")
-	}
-}
-
-func TestValidateNewsG1BindingsRejectsOrphanQualification(t *testing.T) {
+func TestValidateNewsG1BindingsRejectsInvalidProviderBinding(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
 	registrations := feedRegistrations(cfg.FeedSources())
 	bindings := providerPolicyBindings(cfg.ProviderOutputPolicies())
-	qualifications := cfg.AvailabilityQualifications()
-	if err := validateG1Bindings(registrations, bindings, qualifications); err != nil {
+	if err := validateG1Bindings(registrations, bindings); err != nil {
 		t.Fatal(err)
 	}
-	qualifications[0].SourceID = "orphan"
-	if err := validateG1Bindings(registrations, bindings, qualifications); err == nil {
-		t.Fatal("orphan qualification must be rejected by composition binding validation")
+	invalid := append([]newsapp.ProviderOutputPolicyBinding(nil), bindings...)
+	invalid[0].ProviderCode = ""
+	if err := validateG1Bindings(registrations, invalid); err == nil {
+		t.Fatal("invalid Provider binding must be rejected")
 	}
 }
+

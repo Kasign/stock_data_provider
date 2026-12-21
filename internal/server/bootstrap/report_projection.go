@@ -102,9 +102,9 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			PublisherDomain:        pointerReportText(content.PublisherDomain),
 			NewsContentFingerprint: content.ContentFingerprint,
 			ContentLevel:           string(content.ContentLevel), ContentExcerpt: excerpt,
-			PublishedAt: cloneReportProjectionTime(content.PublishedAt), AvailableAt: cloneReportProjectionTime(content.AvailableAt),
+			PublishedAt: cloneReportProjectionTime(content.PublishedAt),
 			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
-			QualityStatus: string(content.QualityStatus), AvailabilityStatus: content.AvailabilityStatus,
+			QualityStatus: string(content.QualityStatus),
 		})
 	}
 	sort.Slice(input.Records, func(i, j int) bool { return input.Records[i].EvidenceID < input.Records[j].EvidenceID })
@@ -187,10 +187,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
 		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||
-		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) ||
-		!sameReportProjectionTime(value.AvailableAt, record.AvailableAt) ||
-		(record.AvailableAt == nil && value.AvailabilityStatus != newscontract.AvailabilityUnverified) ||
-		(record.AvailableAt != nil && value.AvailabilityStatus == newscontract.AvailabilityUnverified) {
+		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) || {
 		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
 	}
 	return value, nil

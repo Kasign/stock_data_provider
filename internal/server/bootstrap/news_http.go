@@ -121,7 +121,6 @@ func (h *newsEvidenceHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 		RequestedContentLevel: newscontract.EvidenceContentSummary,
 		SystemAsOf:            now,
 		NewsID:                newsID,
-		AvailabilityMode:      newscontract.AvailabilityModeDegraded,
 	})
 	if err != nil {
 		h.writeError(w, r, err)
@@ -274,8 +273,6 @@ type newsEvidenceItem struct {
 	PublisherName         *string    `json:"publisher_name,omitempty"`
 	PublisherDomain       *string    `json:"publisher_domain,omitempty"`
 	PublishedAt           *time.Time `json:"published_at,omitempty"`
-	AvailableAt           *time.Time `json:"available_at,omitempty"`
-	AvailabilityStatus    string     `json:"availability_status,omitempty"`
 	SystemObservedAt      time.Time  `json:"system_observed_at"`
 	ContentLevel          string     `json:"content_level"`
 	ContentExcerpt        *string    `json:"content_excerpt,omitempty"`
@@ -295,8 +292,6 @@ func projectNewsEvidenceItem(record newscontract.ResearchEvidenceRecord) newsEvi
 		PublisherName:         record.PublisherName,
 		PublisherDomain:       record.PublisherDomain,
 		PublishedAt:           record.PublishedAt,
-		AvailableAt:           record.AvailableAt,
-		AvailabilityStatus:    record.AvailabilityStatus,
 		SystemObservedAt:      record.SystemObservedAt,
 		ContentLevel:          string(record.ContentLevel),
 		ContentExcerpt:        record.ContentExcerpt,
