@@ -143,7 +143,6 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("effective cutoff ignored SystemAsOf: selected version %q, want %q", earlySystemRead.Version.ID, versionID)
 	}
 
-
 	records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: cutoff,
