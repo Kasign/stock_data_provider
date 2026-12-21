@@ -1225,14 +1225,14 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("atomic read Observation was not refreshed: %+v", atomicReadObservation)
 	}
 
-	// 即使内容在本地较晚采集，只要来源可用时间尚未到达，历史正文读取仍必须拒绝。
+	// 即使内容在本地较晚采集，只要PublishedAt 尚未到达，历史正文读取仍必须拒绝。
 	if _, _, err := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, candidateAvailableAt.Add(-time.Second),
+		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, publishedAt.Add(-time.Second),
 		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
 			return nil
 		},
 	); !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("atomic content before source PublishedAt error = %v, want PIT not found", err)
+		t.Fatalf("atomic content before PublishedAt error = %v, want PIT not found", err)
 	}
 
 	// 读取事务先锁定当前指针时，撤销发布必须等待读取提交；随后旧 Binding 立即失效。
@@ -1548,7 +1548,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if _, err := repository.GetEvidenceVersionAt(ctx, ambiguousRequest); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
 		t.Fatalf("implicit historical version selection error = %v, want version ambiguous", err)
 	}
-	listRequest.SystemAsOf = availabilityDecisionAt.Add(time.Microsecond)
+	listRequest.SystemAsOf = publishedAt.Add(time.Microsecond)
 	listed, err = repository.ListEvidenceVersionsAt(ctx, listRequest)
 	if err != nil {
 		t.Fatalf("list evidence with same-time version ambiguity: %v", err)
@@ -1674,18 +1674,6 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("late-observed historical PublishedAt list=%+v err=%v, want one record", expiredList, err)
 	}
 
-	// 清理批次可能同时扫描共享集成库中的其他证据；本测试只验证自己创建的证据最终被清理。
-	var rawValue sql.NullString
-	var candidateAt, evidencePurgedAt sql.NullTime
-	var evidenceRef, evidenceHash sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT raw_value, candidate_available_at_utc, evidence_ref,
-		evidence_hash, payload_purged_at FROM news_version_availability_evidence WHERE evidence_id = ?`,
-		availabilityEvidenceID).Scan(&rawValue, &candidateAt, &evidenceRef, &evidenceHash, &evidencePurgedAt); err != nil {
-		t.Fatalf("read purged availability evidence: %v", err)
-	}
-	if rawValue.Valid || candidateAt.Valid || evidenceRef.Valid || evidenceHash.Valid || !evidencePurgedAt.Valid {
-		t.Fatalf("availability evidence payload was not fully purged: raw=%+v candidate=%+v ref=%+v hash=%+v purged=%+v", rawValue, candidateAt, evidenceRef, evidenceHash, evidencePurgedAt)
-	}
 	// 清理器面向整个 News 库，其他集成测试可能留下更早到期的 tombstone。
 	// 持续执行有界批次，直到本测试创建的三条 Observation 都已清理，不依赖全库批次总数。
 	for attempt := 0; attempt < 100; attempt++ {
@@ -1739,10 +1727,10 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		NewsID: referenceNewsID, VersionID: referenceVersionID, SystemAsOf: now.Add(time.Minute),
 	})
 	if !errors.Is(err, app.ErrEvidencePITNotFound) {
-		t.Fatalf("strict PIT query after availability evidence purge error = %v, want PIT not found", err)
+		t.Fatalf("strict PIT query after Observation payload purge error = %v, want PIT not found", err)
 	}
 
-	// available_at 证据已过期并清理后，列表也必须排除该版本，不能把 Tombstone
+	// Observation 载荷已清理后，列表也必须排除该版本，不能把 Tombstone
 	// 误当成仍满足严格 PIT 的可用事实。
 	listed, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef:             "service:research",
@@ -1759,7 +1747,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("ListEvidence PIT query after observation payload purge: %v", err)
 	}
 	if len(listed) != 0 {
-		t.Fatalf("ListEvidence PIT returned %d records after available_at evidence purge, want 0", len(listed))
+		t.Fatalf("ListEvidence PIT returned %d records after Observation payload purge, want 0", len(listed))
 	}
 	var retainedVersionRows int
 	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM news_item_versions WHERE version_id = ? AND observation_id = ?", referenceVersionID, observations[0].ID).Scan(&retainedVersionRows); err != nil {
