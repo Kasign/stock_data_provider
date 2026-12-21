@@ -73,9 +73,6 @@ type FeedCollectionResult struct {
 	QualitySummary json.RawMessage
 	Retryable      bool
 	ReasonCodes    []string
-	// QualifiedAvailability is an in-process G3 artifact for G4/G5. It is not
-	// part of the frozen Stage payload and is never serialized to Stage output.
-	QualifiedAvailability []app.QualifiedCollectedAvailability `json:"-"`
 }
 
 type FeedSourceCollector interface {
@@ -86,43 +83,10 @@ type FeedSourceIngester interface {
 	Execute(context.Context, app.IngestCollectedSourceRequest) ([]domain.Observation, error)
 }
 
-// FeedSourceIngesterWithVersions returns the persisted Observation together
-// with the exact Version written in the same transaction. G4 requires this
-// binding; a plain Observation-only ingester is not sufficient once a recorder
-// is configured.
-type FeedSourceIngesterWithVersions interface {
-	FeedSourceIngester
-	ExecuteWithVersions(context.Context, app.IngestCollectedSourceRequest) ([]app.IngestCollectedSourceResult, error)
-}
-
-// CollectedAvailabilityRecorder is the G4 boundary. It records already
-// qualified candidates; it never creates a Decision or available_at value.
-type CollectedAvailabilityRecorder interface {
-	Execute(context.Context, app.RecordCollectedAvailabilityRequest) ([]domain.AvailabilityEvidence, error)
-}
-
-// CollectedAvailabilityQualifier is the G3 boundary. It consumes an already
-// collected result and returns untrusted availability candidates; it never
-// records Evidence or reaches available_at.
-type CollectedAvailabilityQualifier interface {
-	Execute(context.Context, app.QualifyCollectedAvailabilityRequest) ([]app.QualifiedCollectedAvailability, error)
-}
-
-// CollectedAvailabilityReviewer is the G5 boundary. It reviews only the
-// Evidence returned by the G4 recorder in this same execution, producing
-// append-only Decisions through the source-bound rule and binding resolver.
-type CollectedAvailabilityReviewer interface {
-	Execute(context.Context, app.ReviewCollectedAvailabilityRequest) ([]domain.AvailabilityDecision, error)
-}
-
 type FeedCollectionAdapter struct {
 	registrations           []app.SourceEndpointRegistration
 	collect                 FeedSourceCollector
 	ingest                  FeedSourceIngester
-	availabilityQualifier   CollectedAvailabilityQualifier
-	qualificationFieldPaths []string
-	availabilityRecorder    CollectedAvailabilityRecorder
-	availabilityReviewer    CollectedAvailabilityReviewer
 }
 
 func NewFeedCollectionAdapter(
@@ -152,103 +116,6 @@ func NewFeedCollectionAdapter(
 	return &FeedCollectionAdapter{registrations: owned, collect: collect, ingest: ingest}, nil
 }
 
-// NewFeedCollectionAdapterWithAvailabilityQualifier adds the G3 in-memory
-// qualification step. Field paths are supplied only by the trusted startup
-// qualification catalog and are copied/deduplicated before use.
-func NewFeedCollectionAdapterWithAvailabilityQualifier(
-	registrations []app.SourceEndpointRegistration,
-	collect FeedSourceCollector,
-	ingest FeedSourceIngester,
-	qualifier CollectedAvailabilityQualifier,
-	fieldPaths []string,
-) (*FeedCollectionAdapter, error) {
-	adapter, err := NewFeedCollectionAdapter(registrations, collect, ingest)
-	if err != nil {
-		return nil, err
-	}
-	if qualifier == nil || len(fieldPaths) == 0 {
-		return nil, ErrFeedCollectionAdapterRequired
-	}
-	ownedPaths := make([]string, 0, len(fieldPaths))
-	seen := make(map[string]struct{}, len(fieldPaths))
-	for _, fieldPath := range fieldPaths {
-		fieldPath = strings.TrimSpace(fieldPath)
-		if fieldPath == "" {
-			return nil, ErrFeedCollectionAdapterRequired
-		}
-		if _, exists := seen[fieldPath]; exists {
-			continue
-		}
-		seen[fieldPath] = struct{}{}
-		ownedPaths = append(ownedPaths, fieldPath)
-	}
-	sort.Strings(ownedPaths)
-	adapter.availabilityQualifier = qualifier
-	adapter.qualificationFieldPaths = ownedPaths
-	return adapter, nil
-}
-
-// NewFeedCollectionAdapterWithAvailabilityRecording adds the G4 in-process
-// Evidence recording step after a successful formal ingest. The ingester must
-// expose persisted Version bindings; the frozen Stage payload is unchanged.
-func NewFeedCollectionAdapterWithAvailabilityRecording(
-	registrations []app.SourceEndpointRegistration,
-	collect FeedSourceCollector,
-	ingest FeedSourceIngester,
-	qualifier CollectedAvailabilityQualifier,
-	fieldPaths []string,
-	recorder CollectedAvailabilityRecorder,
-) (*FeedCollectionAdapter, error) {
-	adapter, err := NewFeedCollectionAdapterWithAvailabilityQualifier(registrations, collect, ingest, qualifier, fieldPaths)
-	if err != nil {
-		return nil, err
-	}
-	if recorder == nil {
-		return nil, ErrFeedCollectionAdapterRequired
-	}
-	if _, ok := ingest.(FeedSourceIngesterWithVersions); !ok {
-		return nil, ErrFeedCollectionAdapterRequired
-	}
-	adapter.availabilityRecorder = recorder
-	return adapter, nil
-}
-
-// NewFeedCollectionAdapterWithAvailabilityReview adds the G5 in-process review
-// step after G4 Evidence recording. The reviewer receives only Evidence
-// returned by this execution's recorder; the frozen Stage payload is unchanged.
-func NewFeedCollectionAdapterWithAvailabilityReview(
-	registrations []app.SourceEndpointRegistration,
-	collect FeedSourceCollector,
-	ingest FeedSourceIngester,
-	qualifier CollectedAvailabilityQualifier,
-	fieldPaths []string,
-	recorder CollectedAvailabilityRecorder,
-	reviewer CollectedAvailabilityReviewer,
-) (*FeedCollectionAdapter, error) {
-	adapter, err := NewFeedCollectionAdapterWithAvailabilityRecording(
-		registrations, collect, ingest, qualifier, fieldPaths, recorder,
-	)
-	if err != nil {
-		return nil, err
-	}
-	if reviewer == nil {
-		return nil, ErrFeedCollectionAdapterRequired
-	}
-	adapter.availabilityReviewer = reviewer
-	return adapter, nil
-}
-
-// SourceEndpointResourceRef is the stable, URL-free Source/Endpoint identity used for collection requests.
-func SourceEndpointResourceRef(sourceID, endpointID string) string {
-	if !validFeedResourceID(sourceID) || !validFeedResourceID(endpointID) {
-		return ""
-	}
-	return sourceID + "/" + endpointID
-}
-
-// SourceEndpointSnapshotRef fingerprints the complete startup registration. A Run stores
-// this opaque digest, not the endpoint URL or policy payload, so a restarted Worker cannot
-// silently execute an older Run against a changed endpoint configuration.
 func SourceEndpointSnapshotRef(registration app.SourceEndpointRegistration) string {
 	identity := SourceEndpointResourceRef(registration.SourceID, registration.EndpointID)
 	if identity == "" {
@@ -331,17 +198,7 @@ func (a *FeedCollectionAdapter) Execute(
 	}
 	reasonSet := make(map[string]struct{})
 	retryableFailureCount := 0
-	allQualifiedAvailability := make([]app.QualifiedCollectedAvailability, 0)
-	// Availability evidence/review enriches News records but is not required for
-	// the records themselves to be useful. Keep a successful ingest successful;
-	// expose enrichment failures as warnings instead of hiding persisted News IDs.
-	setAvailabilityWarning := func(outcome *FeedSourceOutcome, warningCode string, cause error, reason string) {
-		outcome.WarningCode = warningCode
-		if cause != nil {
-			outcome.WarningDetail = cause.Error()
-		}
-		reasonSet[reason] = struct{}{}
-	}
+
 	for _, resourceRef := range resourceRefs {
 		if err := ctx.Err(); err != nil {
 			return FeedCollectionResult{}, err
@@ -402,43 +259,14 @@ func (a *FeedCollectionAdapter) Execute(
 		}
 		outcome.CollectedCount = len(collection.Entries)
 		output.CollectedEntryCount += len(collection.Entries)
-		var qualifiedAvailability []app.QualifiedCollectedAvailability
-		if a.availabilityQualifier != nil && len(a.qualificationFieldPaths) > 0 {
-			qualifiedAvailability, err = a.availabilityQualifier.Execute(ctx, app.QualifyCollectedAvailabilityRequest{
-				Registration: registration,
-				Collection:   collection,
-				FieldPaths:   a.qualificationFieldPaths,
-			})
-			if err != nil {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return FeedCollectionResult{}, ctxErr
-				}
-				// Availability qualification is optional enrichment. If it fails,
-				// continue with the collected News instead of blocking ingestion.
-				setAvailabilityWarning(&outcome, "availability_qualification_failed", err, "news_feed_availability_qualification_failed")
-				qualifiedAvailability = nil
-			}
-		}
+
 		ingestRequest := app.IngestCollectedSourceRequest{
 			Collection:        collection,
 			IdempotencyPrefix: strings.Join([]string{runID, stageCode, registration.SourceID, registration.EndpointID}, "/"),
 			Purpose:           domain.PurposeInternalPersonalResearch,
 			Retention:         retention,
 		}
-		var observations []domain.Observation
-		var ingestedResults []app.IngestCollectedSourceResult
-		if a.availabilityRecorder != nil {
-			versionedIngest, ok := a.ingest.(FeedSourceIngesterWithVersions)
-			if !ok {
-				return FeedCollectionResult{}, ErrFeedCollectionAdapterRequired
-			}
-			ingestedResults, err = versionedIngest.ExecuteWithVersions(ctx, ingestRequest)
-			for _, result := range ingestedResults {
-				observations = append(observations, result.Observation)
-			}
-		} else {
-			observations, err = a.ingest.Execute(ctx, ingestRequest)
-		}
+		observations, err := a.ingest.Execute(ctx, ingestRequest)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return FeedCollectionResult{}, ctxErr
@@ -464,33 +292,7 @@ func (a *FeedCollectionAdapter) Execute(
 		sort.Strings(outcome.NewsIDs)
 		outcome.IngestedCount = len(observations)
 		output.IngestedCount += len(observations)
-		// 到这里正式 News 记录已经成功入库，NewsIDs 和 IngestedCount 已经从持久化结果生成。
-		// 后续 Availability Evidence 记录和复核只是补充“来源何时可用”的证据，失败不能
-		// 抹掉已入库的新闻，也不能把正式采集结果伪装成失败；具体失败原因写入 Warning。
-		if a.availabilityRecorder != nil && len(qualifiedAvailability) > 0 {
-			recordedEvidence, recordErr := a.availabilityRecorder.Execute(ctx, app.RecordCollectedAvailabilityRequest{
-				Qualified: qualifiedAvailability, Ingest: ingestedResults,
-			})
-			if recordErr != nil {
-				if ctxErr := ctx.Err(); ctxErr != nil {
-					return FeedCollectionResult{}, ctxErr
-				}
-				setAvailabilityWarning(&outcome, "availability_evidence_record_failed", recordErr, "news_feed_availability_record_failed")
-				qualifiedAvailability = nil
-			}
-			if recordErr == nil && a.availabilityReviewer != nil && len(recordedEvidence) > 0 {
-				if _, reviewErr := a.availabilityReviewer.Execute(ctx, app.ReviewCollectedAvailabilityRequest{
-					Evidence: recordedEvidence,
-				}); reviewErr != nil {
-					if ctxErr := ctx.Err(); ctxErr != nil {
-						return FeedCollectionResult{}, ctxErr
-					}
-					setAvailabilityWarning(&outcome, "availability_decision_review_failed", reviewErr, "news_feed_availability_review_failed")
-					qualifiedAvailability = nil
-				}
-			}
-		}
-		allQualifiedAvailability = append(allQualifiedAvailability, qualifiedAvailability...)
+
 		if len(collection.Entries) == 0 {
 			outcome.Status = "empty"
 			output.EmptySourceCount++
@@ -543,7 +345,6 @@ func (a *FeedCollectionAdapter) Execute(
 		Payload: payload, QualitySummary: quality,
 		Retryable:             retryableFailureCount > 0 && retryableFailureCount == output.FailedSourceCount && output.SkippedSourceCount == 0,
 		ReasonCodes:           reasons,
-		QualifiedAvailability: allQualifiedAvailability,
 	}, nil
 }
 
