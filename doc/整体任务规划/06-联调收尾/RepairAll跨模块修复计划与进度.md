@@ -1,3 +1,15 @@
+## 2026-12-21 News 发布时间规则与当前收尾基线
+
+- 当前分支：`repair_all`；当前 HEAD：`4e7df52bcc13a399b0e7ec1df65d83a5867eb254`。
+- News 唯一业务时间是 `PublishedAt`；按本项目规则，发布时间 = 有效时间 = 可获取时间。News `FetchedAt`、`ObservedAt`、`StoredAt` 只用于系统诊断，不参与历史 PIT。
+- Feed/Search 统一按 `PublishedAt` 过滤，Search 成功入库的 NewsID 与 Feed NewsID 合并去重并冻结到 Run 参数。发布时间缺失不以采集时间补值。
+- 历史段落中提到 News `AvailableAt`、Availability Evidence/Decision、首次公开时间证明或 News 来源资格门禁的内容，均为旧规则记录，已被本节取代。Data/Quant 的同名来源业务时间字段属于其他模块规则，继续独立执行。
+- 当前 HEAD 的 Go Test Suite 和 Required checks 为 success；Integration CI 为 failure。失败来自 Integration CI 工作流仍使用旧的 News 子测试名称，并且关键 continue-on-error 步骤没有纳入最终汇总。修复后必须重跑整组 CI。
+- Search NewsID 已并入 Run Prepare Evidence 参数；仍需完成精确 Observation/Version 与 Run 关联的专项核验，不能只以 ID 合并作为最终验收。
+- 真实部署、真实 Provider 历史 Run、真实报告持久化回读仍未验收。
+
+---
+
 ## 2026-12-19 Data PIT Service 边界 Review
 
 - **代码基线**：分支 `repair_all`，起始 HEAD `138891196929b65d14b3b1fae3a3ad60ae7486b3`。

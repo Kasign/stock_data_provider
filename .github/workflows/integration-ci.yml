@@ -177,7 +177,7 @@ jobs:
             fi
           done
           # read_chain_and_fail_closed_import 内的五个子测试逐一要求 PASS。
-          for case_name in composition_and_schema strict_pit_rejects_missing_available_at_before_authorization pit_invisible context_cancelled list_evidence_page_includes_verified_available_at; do
+          for case_name in composition_and_schema strict_pit_rejects_missing_published_at_before_authorization pit_invisible context_cancelled list_evidence_page_includes_published_at; do
             if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsResearchMariaDBIntegration/read_chain_and_fail_closed_import/${case_name} \\(" /tmp/news_research_verbose.log; then
               echo "::error::A 组子测试 ${case_name} 缺少精确 PASS 记录"
               exit 1
@@ -191,9 +191,9 @@ jobs:
             fi
           done
           # B 组必须明确 PASS；SKIP 或缺席都按失败处理。测试夹具只验证跨模块成功链路。
-          b_case='TestNewsResearchMariaDBIntegration/read_chain_and_fail_closed_import/successful_import_with_verified_available_at'
+          b_case='TestNewsResearchMariaDBIntegration/read_chain_and_fail_closed_import/successful_import_with_published_at'
           if grep -Eq "^[[:space:]]*--- PASS: ${b_case} \\(" /tmp/news_research_verbose.log; then
-            echo "- B 组 successful_import_with_verified_available_at: PASS" >> "$GITHUB_STEP_SUMMARY"
+            echo "- B 组 successful_import_with_published_at: PASS" >> "$GITHUB_STEP_SUMMARY"
           elif grep -Eq "^[[:space:]]*--- SKIP: ${b_case} \\(" /tmp/news_research_verbose.log; then
             echo "::error::B 组成功路径仍为 SKIP；成功链路必须实际执行"
             exit 1
@@ -283,7 +283,9 @@ jobs:
           GOFMT: ${{ steps.gofmt.outcome }}
           VET_ROOT: ${{ steps.vet-root.outcome }}
           TEST_ROOT: ${{ steps.test-root.outcome }}
+          TEST_QUANT_STORAGE: ${{ steps.test-quant-storage.outcome }}
           TEST_INTEGRATION_VERBOSE: ${{ steps.test-integration-verbose.outcome }}
+          TEST_QUANT_RESEARCH_L3: ${{ steps.test-quant-research-l3.outcome }}
           TEST_WORKER_BOOTSTRAP: ${{ steps.test-worker-bootstrap.outcome }}
           PREPARE_ENV: ${{ steps.prepare-env.outcome }}
           COMPOSE: ${{ steps.compose.outcome }}
@@ -303,16 +305,18 @@ jobs:
           }
 
           echo "========== Integration CI 检查汇总 =========="
-          printf 'CHECKOUT=%s SETUP_GO=%s GOFMT=%s VET_ROOT=%s TEST_ROOT=%s TEST_INTEGRATION_VERBOSE=%s TEST_WORKER_BOOTSTRAP=%s PREPARE_ENV=%s COMPOSE=%s SETUP_NODE=%s JS_CHECK=%s WEB_TEST=%s WEB_BUILD=%s\n' \
-            "$CHECKOUT" "$SETUP_GO" "$GOFMT" "$VET_ROOT" "$TEST_ROOT" "$TEST_INTEGRATION_VERBOSE" "$TEST_WORKER_BOOTSTRAP" \
+          printf 'CHECKOUT=%s SETUP_GO=%s GOFMT=%s VET_ROOT=%s TEST_ROOT=%s TEST_QUANT_STORAGE=%s TEST_INTEGRATION_VERBOSE=%s TEST_WORKER_BOOTSTRAP=%s TEST_QUANT_RESEARCH_L3=%s PREPARE_ENV=%s COMPOSE=%s SETUP_NODE=%s JS_CHECK=%s WEB_TEST=%s WEB_BUILD=%s\n' \
+            "$CHECKOUT" "$SETUP_GO" "$GOFMT" "$VET_ROOT" "$TEST_ROOT" "$TEST_QUANT_STORAGE" "$TEST_INTEGRATION_VERBOSE" "$TEST_WORKER_BOOTSTRAP" "$TEST_QUANT_RESEARCH_L3" \
             "$PREPARE_ENV" "$COMPOSE" "$SETUP_NODE" "$JS_CHECK" "$WEB_TEST" "$WEB_BUILD"
           report "Checkout" "$CHECKOUT"
           report "Go 环境准备" "$SETUP_GO"
           report "Go 格式检查（全部已跟踪文件）" "$GOFMT"
           report "go vet（根模块）" "$VET_ROOT"
           report "go test（根模块）" "$TEST_ROOT"
+          report "Quant MariaDB Repository/AccessAuditor 集成" "$TEST_QUANT_STORAGE"
           report "News/Research/Researchflow 跨模块测试（-v 逐用例）" "$TEST_INTEGRATION_VERBOSE"
           report "Worker Bootstrap MariaDB/Redis 生命周期" "$TEST_WORKER_BOOTSTRAP"
+          report "quant.research MariaDB/Redis L3" "$TEST_QUANT_RESEARCH_L3"
           report "Web 环境准备" "$PREPARE_ENV"
           report "Docker Compose 配置检查" "$COMPOSE"
           report "Node.js 环境准备" "$SETUP_NODE"
