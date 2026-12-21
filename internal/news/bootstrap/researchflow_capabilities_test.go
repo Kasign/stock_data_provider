@@ -71,7 +71,7 @@ func TestListFeedCandidatesUsesNewsAuthorizedEvidenceReader(t *testing.T) {
 		denied: map[string]map[newscontract.EvidenceContentLevel]bool{
 			"news-1": {newscontract.EvidenceContentSummary: true},
 			"news-2": {
-				newscontract.EvidenceContentSummary: true,
+				newscontract.EvidenceContentSummary:  true,
 				newscontract.EvidenceContentMetadata: true,
 			},
 		},

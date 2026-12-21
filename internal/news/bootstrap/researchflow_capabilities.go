@@ -348,7 +348,7 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 			NewsID: authorized.NewsID, SourceRef: authorized.SourceRef,
 			PublishedAt: cloneNewsTime(authorized.PublishedAt),
 			SubjectRefs: append([]string(nil), authorized.RelationRefs...),
-			Title: title, Summary: summary,
+			Title:       title, Summary: summary,
 		})
 	}
 	return candidates, diagnostics, nil
