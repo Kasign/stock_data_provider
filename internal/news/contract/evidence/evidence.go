@@ -245,7 +245,7 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceRefList(filters.SourceRefs, 50) ||
 		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
 		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
-		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) || {
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil
