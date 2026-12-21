@@ -309,4 +309,401 @@
             "type": "string",
             "format": "date-time"
           },
-
+          "content_level": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "content_excerpt": {
+            "type": "string"
+          },
+          "quality_status": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "limitations": {
+            "$ref": "#/$defs/nonBlankRefList"
+          },
+          "canonical_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          }
+        }
+      }
+    },
+    "news_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "statement",
+          "epistemic_type",
+          "supporting_evidence_refs",
+          "contradicting_evidence_refs",
+          "limitations"
+        ],
+        "properties": {
+          "claim_id": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "statement": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "epistemic_type": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "supporting_evidence_refs": {
+            "$ref": "#/$defs/nonBlankRefList"
+          },
+          "contradicting_evidence_refs": {
+            "$ref": "#/$defs/nonBlankRefList"
+          },
+          "limitations": {
+            "$ref": "#/$defs/nonBlankRefList"
+          }
+        }
+      }
+    },
+    "quant_details": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "result_id",
+          "result_type",
+          "security_id",
+          "trade_date",
+          "period",
+          "quality_status",
+          "result_status",
+          "payload",
+          "input_snapshot_refs"
+        ],
+        "properties": {
+          "result_id": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "result_type": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "security_id": {
+            "type": "string"
+          },
+          "trade_date": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "quality_status": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "result_status": {
+            "$ref": "#/$defs/nonBlankString"
+          },
+          "payload": {
+            "type": "object"
+          },
+          "input_snapshot_refs": {
+            "$ref": "#/$defs/nonBlankRefList"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "$ref": "#/$defs/nonBlankRefList"
+    },
+    "explanation_failure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason_code",
+        "safe_message",
+        "duration_ms",
+        "timeout_budget_ms"
+      ],
+      "properties": {
+        "reason_code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "safe_message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_id": {
+          "type": "string"
+        },
+        "model_id": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "gateway_request_id": {
+          "type": "string"
+        },
+        "upstream_request_id": {
+          "type": "string"
+        },
+        "response_status": {
+          "type": "string"
+        },
+        "error_kind": {
+          "type": "string"
+        },
+        "error_code": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retry_after_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context_status": {
+          "enum": [
+            "deadline_exceeded",
+            "cancelled"
+          ]
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeout_budget_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "report_status": {
+      "enum": [
+        "complete",
+        "diagnostic"
+      ]
+    },
+    "run_status": {
+      "enum": [
+        "succeeded",
+        "partial",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "termination_reason": {
+      "type": "string"
+    },
+    "report_diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason_code",
+        "message"
+      ],
+      "properties": {
+        "reason_code": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "message": {
+          "$ref": "#/$defs/nonBlankString"
+        }
+      }
+    },
+    "result_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage_outcomes",
+        "excluded_stages",
+        "missing_stage_codes",
+        "degraded_stage_codes",
+        "blocked_stage_codes",
+        "reason_codes",
+        "coverage",
+        "quality_status",
+        "risk_gate_decisions",
+        "actionability_status"
+      ],
+      "properties": {
+        "stage_outcomes": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "pending",
+              "ready",
+              "retry_wait",
+              "running",
+              "succeeded",
+              "degraded",
+              "skipped",
+              "failed",
+              "timed_out",
+              "cancelled",
+              "blocked"
+            ]
+          }
+        },
+        "excluded_stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stage_code",
+              "rule_version",
+              "reason_code"
+            ],
+            "properties": {
+              "stage_code": {
+                "$ref": "#/$defs/nonBlankString"
+              },
+              "rule_version": {
+                "$ref": "#/$defs/nonBlankString"
+              },
+              "reason_code": {
+                "$ref": "#/$defs/nonBlankString"
+              }
+            }
+          }
+        },
+        "missing_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "degraded_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "blocked_stage_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "reason_codes": {
+          "$ref": "#/$defs/nonBlankRefList"
+        },
+        "coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "quality_status": {
+          "$ref": "#/$defs/nonBlankString"
+        },
+        "risk_gate_decisions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "actionability_status": {
+          "$ref": "#/$defs/nonBlankString"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "nonBlankString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
+    },
+    "nonBlankRefList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonBlankString"
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "explanation_status": {
+            "const": "failed"
+          }
+        },
+        "required": [
+          "explanation_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "explanation_failure"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "explanation_status": {
+            "enum": [
+              "complete",
+              "unconfigured",
+              "absent"
+            ]
+          }
+        },
+        "required": [
+          "explanation_status"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "explanation_failure"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "report_status": {
+            "const": "complete"
+          }
+        },
+        "required": [
+          "report_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "system_as_of",
+          "sources",
+          "conclusion",
+          "risk_decision",
+          "news_items",
+          "news_claims",
+          "quant_details",
+          "limitations",
+          "explanation_status"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "report_status": {
+            "const": "diagnostic"
+          }
+        },
+        "required": [
+          "report_status"
+        ]
+      },
+      "then": {
+        "required": [
+          "run_status",
+          "report_diagnostic",
+          "result_summary"
+        ]
+      }
+    }
+  ]
+}
