@@ -1,20 +1,22 @@
 # News / Research / Researchflow 新闻候选准入与 Run 输入准备收敛方案
 
-- 状态：候选准入职责迁移已完成；正在统一 CreateRun 与新闻输入准备的 SystemAsOf
-- 最近实现基线：`b4eb50932a48c12cc945c78b4961ad493873393b`
-- 已完成：Research 候选准入 Application、News Search/Feed 候选 DTO 与入库入口、Researchflow Run 输入准备器、Server 依赖装配。
+- 状态：代码修改与跨模块 Review 已完成；自动化验收和真实部署验收待完成
+- 最近代码基线：`cda363500d57f1601eeb8c0c95bb408e1fb9fd05`
+- 已完成：Research 候选准入 Application、News Search/Feed DTO 与 Search 正式入库入口、Researchflow Run 输入准备器、Server 依赖装配。
 - 已删除：News Bootstrap 原 Run 输入准备器及其旧测试；News 不再承担证券关联和 Run NewsID 冻结。
-- 已新增：Research 准入规则测试、Researchflow “先准入后入库”编排测试。
-- 本轮修正：CreateRun 在输入准备前冻结 SystemAsOf，并将同一时间传给 Researchflow 新闻输入准备器；Feed/Search 准入截止统一为 `min(TradeDateEnd, SystemAsOf)`。
-- 待完成：验证接口调用点与回归测试、整体代码 Review、整组 CI 和真实链路验收。
-- 未执行：本地 gofmt、go test、race、vet；不能将其记录为通过。
+- 已完成：CreateRun 在输入准备前冻结 SystemAsOf，并将同一值传给准备器；Feed/Search 截止统一为 `min(TradeDateEnd, SystemAsOf)`。
+- 已完成：Feed 候选改走 News 正式 Evidence Reader，当前授权不通过的候选不会进入 Run；摘要权限不足时只退回元数据。
+- 已补充：Research 准入、Feed 授权、Search 超窗、Provider 部分失败、历史 SystemAsOf 和幂等重放相关回归测试。
+- Review 未发现需要增加第二套新闻处理链或新建通用规则引擎的问题；修复了 Feed 候选读取绕过 News 当前授权的问题。
+- CI：`16963b2f` 的 Required checks 因两个 gofmt 字段对齐失败，已在 `cda3635` 修正；cda3635 尚无新 Actions 运行。该 HEAD 的 Go Test Suite/Integration 不能作为最终通过结论。
+- 未执行：本地 gofmt、go test、race、vet；不能将其记录为通过。NAS 真实 Provider/Run/报告回读未验收。
 - 分支：`repair_all`
 - 制定基线：`69647c2f8f7fb17615736f3f14198b950d70eeec`
 - 目标：统一 Feed/Search 新闻进入 Run 的正式证据链，恢复 Research 对证券关联的准入职责，并将 Run 输入准备迁回 Researchflow。
 
-## 1. 当前问题
+## 1. 原始问题（本轮已解决）
 
-上一轮修复已经删除 News 根据目标证券代码/名称推断 Search 候选关联的逻辑，避免 News 越权。但当前过渡实现仍由 News 的 `ResearchflowCapabilities.PrepareCreateRunParameters` 负责完整 Run 输入准备，并且 Search 候选只要发布时间落入窗口就会被正式入库。
+制定本方案时，上一轮修复已经删除 News 根据目标证券代码/名称推断 Search 候选关联的逻辑，避免 News 越权；但当时的过渡实现仍由 News 的 `ResearchflowCapabilities.PrepareCreateRunParameters` 负责完整 Run 输入准备，并且 Search 候选只要发布时间落入窗口就会被正式入库。
 
 这会产生两个问题：
 
@@ -71,7 +73,7 @@ Researchflow 负责 Run 创建前的输入准备与编排。
 - 只将准入通过的 Search 候选交给 News 正式入库。
 - 合并 Feed 已存在的 NewsID 与 Search 正式入库返回的 NewsID，去重后冻结到 Prepare Evidence 参数。
 - 保留逐 Provider 搜索/入库 Outcome、部分失败状态和诊断。
-- 复用现有 CreateRunInputPreparer / IdempotentCreateRunInputPreparer，不创建第二套 Run 输入准备入口。
+- 使用单一 CreateRunInputPreparer 契约传入冻结的 SystemAsOf 和幂等键，不创建第二套 Run 输入准备入口。
 
 不负责：
 - 实现证券关联规则、新闻 PIT 规则或 News 入库逻辑。
@@ -168,7 +170,7 @@ Researchflow 负责将 News DTO 映射为 Research DTO。Research 不依赖 News
 - 从 `internal/news/bootstrap` 移除 Run 输入准备器及其证券目标解析、研究窗口计算、Feed 关联筛选和 NewsID 合并职责。
 - News Bootstrap 保留 Feed/Search Stage 能力、候选获取能力和 Search 正式入库能力。
 - 在 `internal/research/application` 与 `internal/research/bootstrap` 增加最小公开候选准入用例及 DTO；Research 内部实现规则。
-- 在 `internal/researchflow` 的 Bootstrap/Application 组合层实现 Run 输入准备器，复用现有 CreateRun 输入准备接口。
+- 在 `internal/researchflow` 的 Bootstrap/Application 组合层实现 Run 输入准备器，通过唯一 CreateRun 输入准备接口接收 SystemAsOf 和幂等键。
 - Server 组合根将 News 能力、Research 准入用例装配给 Researchflow 输入准备器；不再将 `NewsCapabilities` 直接作为 CreateRunInputPreparer。
 - 同步删除/迁移旧 News preparer 测试，补充跨模块真实调用链测试。
 
