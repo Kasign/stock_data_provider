@@ -162,7 +162,6 @@ func (tx memoryIdentityTransaction) AppendNewsItemVersion(_ context.Context, ver
 	return nil
 }
 
-
 func identityTrace() ObservationPolicyTrace {
 	now := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	return ObservationPolicyTrace{SourcePolicyVersionID: "source-policy-v1", PolicyEvaluatedAt: now, Retention: time.Hour}
@@ -611,6 +610,5 @@ func TestIngestCandidateSameContentAcrossRunsCannotBindNewObservationToExistingV
 		t.Fatalf("same content must not create a duplicate version: second_version=%+v observations=%d versions=%d",
 			secondVersion, len(repository.observations), len(repository.versions))
 	}
-
 
 }

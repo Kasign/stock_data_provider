@@ -75,7 +75,6 @@ const (
 
 	EvidenceRelationNotProvided = evidencecontract.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidencecontract.EvidenceRelationProvided
-
 )
 
 // EvidenceReader is the News-owned authorized single-item read Port.
