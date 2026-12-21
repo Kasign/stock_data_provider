@@ -113,7 +113,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
 		published_at, version_observed_at, version_observation_id, available_at, canonical_url
 	) AS (` + evidencePITSelect + `) SELECT * FROM evidence_versions v
-		WHERE v.available_at IS NOT NULL AND v.available_at <= ?
+		WHERE v.payload_purged_at IS NULL AND v.available_at IS NOT NULL AND v.available_at <= ?
 		AND NOT EXISTS (
 			SELECT 1 FROM evidence_versions newer
 			WHERE newer.news_id = v.news_id
