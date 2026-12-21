@@ -26,8 +26,8 @@ type ImportRequest struct {
 	RequestedContentLevel string
 	SystemAsOf            time.Time
 	// PublishedAtTo 是本次研究 TradeDate 对应的新闻发布时间上限。
-	PublishedAtTo         *time.Time
-	NewsID                string
+	PublishedAtTo *time.Time
+	NewsID        string
 	// VersionID is optional. Empty means "the PIT-visible version at SystemAsOf",
 	// which is resolved by News and then asserted against the returned record.
 	VersionID string

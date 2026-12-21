@@ -168,11 +168,11 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 		},
 	}}
 	materializer := &runEvidenceMaterializer{
-		identities:   evidenceIdentityStub{ids: identity},
-		readEvidence: read.read,
-		research:     research,
-		ledger:       ledger,
-		callerRef:    "service:researchflow",
+		identities:    evidenceIdentityStub{ids: identity},
+		readEvidence:  read.read,
+		research:      research,
+		ledger:        ledger,
+		callerRef:     "service:researchflow",
 		systemAsOf:    func(context.Context, string) (time.Time, error) { return asOf, nil },
 		publishedAtTo: func(context.Context, string) (time.Time, error) { return asOf, nil },
 		now:           func() time.Time { return asOf },
@@ -219,7 +219,6 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 		t.Fatalf("repeated materialization must reuse recorded Evidence: imported=%d ids=%v", research.imported, evidenceIDs(again.Records))
 	}
 }
-
 
 func TestRunEvidenceMaterializerSkipsNewsPublishedAfterTradeDate(t *testing.T) {
 	research := &reportServiceStub{}

@@ -97,7 +97,6 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("Version.PublishedAt = %v, want %s", record.Version.PublishedAt, publishedAt)
 	}
 
-
 	// 同一 NewsID 后来产生了一个发布时间晚于研究日的新版本。
 	// Run 的真实 SystemAsOf 可以更晚，但历史研究仍必须使用 TradeDate 的 PublishedAt 截止点。
 	laterObservationID := observationID + "-later"

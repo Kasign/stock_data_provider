@@ -171,7 +171,6 @@ func (tx memoryIdentityTransaction) AppendNewsItemVersion(_ context.Context, ver
 	return nil
 }
 
-
 func TestIngestCandidateIdempotentReplayReturnsOnlyItsExactHistoricalVersion(t *testing.T) {
 	ids := []string{"observation-1", "news-1", "version-1", "observation-2", "version-2", "observation-3", "replay-1", "replay-3"}
 	nextID := 0

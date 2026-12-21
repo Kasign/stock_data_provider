@@ -12,12 +12,12 @@ import (
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
-	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
 // reportProjectionPurpose is the Research purpose code used for every
@@ -31,11 +31,11 @@ const reportProjectionPurpose = "research_analysis"
 // runEvidenceMaterializer turns the News identities a Run actually produced into
 // Research Evidence, exactly once per (Run, News identity).
 type runEvidenceMaterializer struct {
-	identities   newscontract.RunEvidenceAssociationVerifier
-	readEvidence func(context.Context, string, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
-	research     researchbootstrap.Service
-	ledger       researchflowbootstrap.RunEvidenceLedger
-	callerRef    string
+	identities    newscontract.RunEvidenceAssociationVerifier
+	readEvidence  func(context.Context, string, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
+	research      researchbootstrap.Service
+	ledger        researchflowbootstrap.RunEvidenceLedger
+	callerRef     string
 	systemAsOf    func(context.Context, string) (time.Time, error)
 	publishedAtTo func(context.Context, string) (time.Time, error)
 	now           func() time.Time
@@ -214,7 +214,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 		CallerRef: m.callerRef, PurposeCode: newscontract.EvidencePurposeCode(reportProjectionPurpose),
 		RequestedContentLevel: newscontract.EvidenceContentSummary, SystemAsOf: record.SystemAsOf,
 		PublishedAtTo: &publishedAtTo,
-		NewsID: newsID, VersionID: *record.SourceVersion,
+		NewsID:        newsID, VersionID: *record.SourceVersion,
 	})
 	if err != nil {
 		return newscontract.ResearchEvidenceRecord{}, err
