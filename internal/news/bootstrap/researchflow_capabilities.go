@@ -287,7 +287,8 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 			continue
 		}
 		candidates = append(candidates, newscontract.FeedCandidate{
-			NewsID: record.Version.NewsID, PublishedAt: cloneNewsTime(record.Version.PublishedAt),
+			NewsID: record.Version.NewsID, SourceRef: record.Observation.SourceID,
+			PublishedAt: cloneNewsTime(record.Version.PublishedAt),
 			SubjectRefs: append([]string(nil), record.Observation.Candidate.SubjectRefs...),
 			Title:       record.Version.Title, Summary: record.Observation.Candidate.ProviderSummary,
 		})

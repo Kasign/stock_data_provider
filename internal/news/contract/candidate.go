@@ -47,6 +47,7 @@ type SearchCandidateResult struct {
 // FeedCandidate 是已正式入库 Feed 新闻在 Run 准入阶段所需的最小元数据。
 type FeedCandidate struct {
 	NewsID      string
+	SourceRef   string
 	PublishedAt *time.Time
 	SubjectRefs []string
 	Title       string
