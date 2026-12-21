@@ -284,7 +284,6 @@
           "content_level",
           "content_excerpt",
           "quality_status",
-          "availability_status",
           "limitations"
         ],
         "properties": {
