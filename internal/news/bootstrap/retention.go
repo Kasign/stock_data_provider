@@ -130,7 +130,7 @@ func (c *RetentionWorker) runOnce(ctx context.Context) {
 		c.logger.Warn("News Evidence Snapshot 清理失败", "error", snapshotErr.Error())
 	}
 	if observationErr == nil && snapshotErr == nil &&
-		(observation.Purged > 0 || observation.EvidencePurged > 0 || snapshots > 0) {
+		(observation.Purged > 0 || snapshots > 0) {
 		c.logger.Info("News 保留期清理完成",
 			"observation_payloads", observation.Purged,
 			"availability_evidence_payloads", observation.EvidencePurged,

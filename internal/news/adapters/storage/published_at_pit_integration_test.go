@@ -106,6 +106,6 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("list historical News by PublishedAt: %v", err)
 	}
 	if len(records) != 1 || records[0].Version.ID != versionID {
-		t.Fatalf("historical versions = %v, want [%s]", evidenceVersionIDs(records), versionID)
+		t.Fatalf("historical versions count=%d, got version=%q want=%q", len(records), func() string { if len(records) == 0 { return "" }; return records[0].Version.ID }(), versionID)
 	}
 }
