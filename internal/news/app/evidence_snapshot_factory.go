@@ -75,8 +75,9 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 			record.Observation.NewsID != record.Version.NewsID ||
 			record.Version.ObservedAt.IsZero() ||
 			record.Observation.ObservedAt.IsZero() ||
-			record.PublishedAt == nil ||
-			record.PublishedAt.After(request.SystemAsOf) {
+			record.Version.PublishedAt == nil ||
+			record.Version.PublishedAt.IsZero() ||
+			record.Version.PublishedAt.After(request.SystemAsOf) {
 			return EvidenceSnapshot{}, ErrInvalidEvidenceSnapshot
 		}
 		items = append(items, EvidenceSnapshotItem{

@@ -15,7 +15,6 @@ import (
 type memoryIdentityRepository struct {
 	credentials                   []domain.IdentityCredential
 	observations                  []domain.Observation
-	availabilityEvidence          []domain.AvailabilityEvidence
 	items                         []string
 	newsItems                     []domain.NewsItem
 	versions                      []domain.NewsItemVersion
@@ -39,7 +38,6 @@ func (r *memoryIdentityRepository) WithinIdentityTransaction(ctx context.Context
 	working := *r
 	working.credentials = append([]domain.IdentityCredential(nil), r.credentials...)
 	working.observations = append([]domain.Observation(nil), r.observations...)
-	working.availabilityEvidence = append([]domain.AvailabilityEvidence(nil), r.availabilityEvidence...)
 	working.items = append([]string(nil), r.items...)
 	working.newsItems = append([]domain.NewsItem(nil), r.newsItems...)
 	working.versions = append([]domain.NewsItemVersion(nil), r.versions...)
@@ -164,40 +162,6 @@ func (tx memoryIdentityTransaction) AppendNewsItemVersion(_ context.Context, ver
 	return nil
 }
 
-func (tx memoryIdentityTransaction) AppendAvailabilityEvidence(_ context.Context, evidence domain.AvailabilityEvidence, _ domain.Observation, _ domain.NewsItemVersion) error {
-	if tx.repository == nil {
-		return ErrAvailabilityEvidenceWriteUnavailable
-	}
-	for _, existing := range tx.repository.availabilityEvidence {
-		if existing.ID != evidence.ID {
-			continue
-		}
-		if !sameAvailabilityEvidencePayload(existing, evidence) {
-			return ErrAvailabilityEvidenceIDConflict
-		}
-		return nil
-	}
-	tx.repository.availabilityEvidence = append(tx.repository.availabilityEvidence, evidence)
-	return nil
-}
-
-func sameAvailabilityEvidencePayload(a, b domain.AvailabilityEvidence) bool {
-	if a.NewsID != b.NewsID || a.VersionID != b.VersionID || a.ObservationID != b.ObservationID ||
-		a.FieldPath != b.FieldPath || a.RawValue != b.RawValue ||
-		a.SourceTimezoneOrOffset != b.SourceTimezoneOrOffset || a.Precision != b.Precision ||
-		a.ParseStatus != b.ParseStatus || a.ParseReasonCode != b.ParseReasonCode ||
-		a.ParserVersion != b.ParserVersion || !a.ObservedAt.Equal(b.ObservedAt) {
-		return false
-	}
-	if availabilityStringValue(a.EvidenceRef) != availabilityStringValue(b.EvidenceRef) ||
-		availabilityStringValue(a.EvidenceHash) != availabilityStringValue(b.EvidenceHash) {
-		return false
-	}
-	if (a.CandidateAvailableAt == nil) != (b.CandidateAvailableAt == nil) {
-		return false
-	}
-	return a.CandidateAvailableAt == nil || a.CandidateAvailableAt.Equal(*b.CandidateAvailableAt)
-}
 
 func identityTrace() ObservationPolicyTrace {
 	now := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)

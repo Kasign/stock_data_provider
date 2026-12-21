@@ -39,15 +39,7 @@ func TestCNINFOFeedIsOptionalAndUsesDynamicMarketAndDateParameters(t *testing.T)
 	if !markets["sse"] || !markets["szse"] {
 		t.Fatalf("CNINFO markets = %v, want sse and szse", markets)
 	}
-	qualifications := cfg.AvailabilityQualifications()
-	if len(qualifications) != 2 {
-		t.Fatalf("CNINFO qualifications = %d, want one per endpoint", len(qualifications))
-	}
-	for _, qualification := range qualifications {
-		if qualification.VersionBindingVerified {
-			t.Fatalf("CNINFO qualification must not claim content-version binding without source proof: %+v", qualification)
-		}
-	}
+
 }
 
 func TestCNINFOFeedRejectsInvalidSimpleSettings(t *testing.T) {

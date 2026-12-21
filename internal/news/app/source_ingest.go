@@ -29,6 +29,15 @@ var (
 
 // IngestCollectedSourceRequest 将一次已完成的 Feed 采集结果转为 Observation 与 NewsItemVersion。
 // Observation 仅保存候选元数据；Feed 正文/摘要不在本用例中持久化。
+// IngestCollectedSourceResult 将一次写入得到的 Observation 与精确内容版本绑定返回。
+//
+// 两个对象来自同一数据库事务；调用方不能通过 NewsID 或指纹反查“最新版本”，
+// 否则并发写入时可能把另一条请求的版本误当成本次写入结果。
+type IngestCollectedSourceResult struct {
+	Observation domain.Observation
+	Version     domain.NewsItemVersion
+}
+
 type IngestCollectedSourceRequest struct {
 	Collection        CollectSourceResult
 	IdempotencyPrefix string
