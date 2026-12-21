@@ -130,6 +130,20 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("historical read selected version %q, want pre-cutoff version %q", historical.Version.ID, versionID)
 	}
 
+	// 如果 TradeDate 日末晚于 Run 创建时点，实际可见上限仍必须由 SystemAsOf 收紧。
+	futureTradeDateCutoff := laterPublishedAt.Add(time.Hour)
+	earlySystemAsOf := publishedAt.Add(time.Hour)
+	earlySystemRead, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
+		NewsID: newsID, SystemAsOf: earlySystemAsOf, PublishedAtTo: &futureTradeDateCutoff,
+	})
+	if err != nil {
+		t.Fatalf("read with future TradeDate cutoff and earlier SystemAsOf: %v", err)
+	}
+	if earlySystemRead.Version.ID != versionID {
+		t.Fatalf("effective cutoff ignored SystemAsOf: selected version %q, want %q", earlySystemRead.Version.ID, versionID)
+	}
+
+
 	records, err := repository.ListEvidenceVersionsAt(ctx, app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: cutoff,

@@ -70,7 +70,6 @@ func TestGetEvidenceRequestRequiresTrustedCallerAndKnowledgeTime(t *testing.T) {
 	}
 }
 
-
 func TestGetEvidenceRequestAllowsTradeDateCutoffAfterSystemAsOf(t *testing.T) {
 	systemAsOf := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 	// 当天收盘后立即运行时，TradeDate 的日末可能晚于 Run 实际创建时点。
