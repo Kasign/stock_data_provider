@@ -34,8 +34,8 @@ func TestSearchCandidateIngestFailureCodePreservesUnderlyingReason(t *testing.T)
 }
 
 func TestRecordSearchCandidateIngestFailureKeepsFirstReason(t *testing.T) {
-	result := SearchCandidateIngestResult{}
-	provider := SearchProviderIngestResult{}
+	result := searchCandidateIngestResult{}
+	provider := searchProviderIngestResult{}
 	recordSearchCandidateIngestFailure(&result, &provider, "provider_output_policy_denied")
 	recordSearchCandidateIngestFailure(&result, &provider, "news_identity_transaction_failed")
 	if result.Failed != 2 || provider.Failed != 2 ||
@@ -46,8 +46,8 @@ func TestRecordSearchCandidateIngestFailureKeepsFirstReason(t *testing.T) {
 }
 
 func TestRecordSearchCandidateIngestFailureCountsEveryReason(t *testing.T) {
-	result := SearchCandidateIngestResult{}
-	provider := SearchProviderIngestResult{}
+	result := searchCandidateIngestResult{}
+	provider := searchProviderIngestResult{}
 	recordSearchCandidateIngestFailure(&result, &provider, "provider_output_policy_denied")
 	recordSearchCandidateIngestFailure(&result, &provider, "news_identity_transaction_failed")
 	recordSearchCandidateIngestFailure(&result, &provider, "provider_output_policy_denied")
@@ -60,7 +60,7 @@ func TestRecordSearchCandidateIngestFailureCountsEveryReason(t *testing.T) {
 }
 
 func TestSearchCandidateIngestWithoutPolicyReportsProviderReason(t *testing.T) {
-	ingestor := &SearchCandidateIngestor{policies: map[string]newsconfig.ProviderOutputPolicyRegistration{}}
+	ingestor := &searchCandidateIngestor{policies: map[string]newsconfig.ProviderOutputPolicyRegistration{}}
 	result := ingestor.Ingest(context.Background(), "run-key", []newsdomain.Candidate{
 		{ProviderCode: "bocha", CanonicalURL: "https://example.com/a"},
 		{ProviderCode: "bocha", CanonicalURL: "https://example.com/b"},

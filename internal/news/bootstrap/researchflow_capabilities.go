@@ -27,7 +27,7 @@ type ResearchflowCapabilities struct {
 	searchProviderCodes []string
 	feedAdapter         *newsstage.FeedCollectionAdapter
 	feedResourceRefs    []string
-	searchIngestor      *SearchCandidateIngestor
+	searchIngestor      *searchCandidateIngestor
 	searchCandidates    *newsapp.SearchCandidates
 	repository          *Repository
 }
@@ -143,7 +143,7 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		searchCandidates:    newsapp.NewSearchCandidates(providers),
 		repository:          repository,
 	}
-	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
+	result.searchIngestor, err = newsearchCandidateIngestor(cfg, providerCodes, repository, ingestID)
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search candidate ingestor: %w", err)
 	}
@@ -303,13 +303,13 @@ func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
 	ctx context.Context,
 	runKey string,
 	candidates []newscontract.SearchCandidate,
-) newscontract.SearchCandidateIngestResult {
+) newscontract.searchCandidateIngestResult {
 	domainCandidates := make([]newsdomain.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		domainCandidates = append(domainCandidates, searchCandidateFromContract(candidate))
 	}
-	result := c.IngestSearchCandidates(ctx, runKey, domainCandidates)
-	out := newscontract.SearchCandidateIngestResult{
+	result := c.ingestSearchCandidates(ctx, runKey, domainCandidates)
+	out := newscontract.searchCandidateIngestResult{
 		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
 		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
 		FailureReasons:   cloneSearchFailureReasons(result.FailureReasons),
@@ -377,13 +377,13 @@ func cloneSearchFailureReasons(values map[string]int) map[string]int {
 
 // IngestSearchCandidates persists active-search results as News observations.
 // Provider identity remains separate from the article publisher metadata.
-func (c *ResearchflowCapabilities) IngestSearchCandidates(
+func (c *ResearchflowCapabilities) ingestSearchCandidates(
 	ctx context.Context,
 	runKey string,
 	candidates []newsdomain.Candidate,
-) SearchCandidateIngestResult {
+) searchCandidateIngestResult {
 	if c == nil || c.searchIngestor == nil {
-		return SearchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
+		return searchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
 	}
-	return c.searchIngestor.Ingest(ctx, runKey, candidates)
+	return c.searchIngestor.ingest(ctx, runKey, candidates)
 }

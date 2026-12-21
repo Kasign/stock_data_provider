@@ -14,7 +14,7 @@ import (
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
 
-type SearchCandidateIngestResult struct {
+type searchCandidateIngestResult struct {
 	// Ingest 保存本轮实际返回的 Observation/Version 绑定。
 	// Version 为空表示这次 Observation 没有创建新内容版本；不能按 NewsID 或指纹猜测旧版本。
 	Ingest         []newsapp.IngestCollectedSourceResult
@@ -24,10 +24,10 @@ type SearchCandidateIngestResult struct {
 	Failed         int
 	FailureCode    string
 	FailureReasons map[string]int
-	ProviderRuns   []SearchProviderIngestResult
+	ProviderRuns   []searchProviderIngestResult
 }
 
-type SearchProviderIngestResult struct {
+type searchProviderIngestResult struct {
 	ProviderCode   string
 	Status         string
 	Ingested       int
@@ -36,17 +36,17 @@ type SearchProviderIngestResult struct {
 	FailureReasons map[string]int
 }
 
-type SearchCandidateIngestor struct {
+type searchCandidateIngestor struct {
 	useCase  *newsapp.IngestSearchProviderCandidate
 	policies map[string]newsconfig.ProviderOutputPolicyRegistration
 }
 
-func newSearchCandidateIngestor(
+func newsearchCandidateIngestor(
 	cfg newsconfig.Config,
 	providerCodes []string,
 	repository *Repository,
 	newID func() string,
-) (*SearchCandidateIngestor, error) {
+) (*searchCandidateIngestor, error) {
 	if len(providerCodes) == 0 {
 		return nil, nil
 	}
@@ -60,7 +60,7 @@ func newSearchCandidateIngestor(
 	}
 	bindings := providerPolicyBindings(policies)
 	if len(bindings) == 0 {
-		return &SearchCandidateIngestor{policies: policyByCode}, nil
+		return &searchCandidateIngestor{policies: policyByCode}, nil
 	}
 	policyCatalog, err := newsprovider.NewStaticOutputPolicyCatalog(bindings)
 	if err != nil {
@@ -70,25 +70,25 @@ func newSearchCandidateIngestor(
 	if err != nil {
 		return nil, err
 	}
-	return &SearchCandidateIngestor{useCase: useCase, policies: policyByCode}, nil
+	return &searchCandidateIngestor{useCase: useCase, policies: policyByCode}, nil
 }
 
-func (i *SearchCandidateIngestor) Ingest(
+func (i *searchCandidateIngestor) ingest(
 	ctx context.Context,
 	runKey string,
 	candidates []newsdomain.Candidate,
-) SearchCandidateIngestResult {
-	result := SearchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
+) searchCandidateIngestResult {
+	result := searchCandidateIngestResult{Status: "success", NewsIDs: []string{}}
 	if i == nil || ctx == nil || strings.TrimSpace(runKey) == "" {
-		return SearchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
+		return searchCandidateIngestResult{Status: "skipped", FailureCode: "search_ingest_not_configured"}
 	}
-	providerResults := make(map[string]*SearchProviderIngestResult)
+	providerResults := make(map[string]*searchProviderIngestResult)
 	if i.useCase == nil {
 		for _, candidate := range candidates {
 			code := strings.TrimSpace(candidate.ProviderCode)
 			providerResult := providerResults[code]
 			if providerResult == nil {
-				providerResult = &SearchProviderIngestResult{ProviderCode: code}
+				providerResult = &searchProviderIngestResult{ProviderCode: code}
 				providerResults[code] = providerResult
 			}
 			if err := ctx.Err(); err != nil {
@@ -105,7 +105,7 @@ func (i *SearchCandidateIngestor) Ingest(
 			}
 			recordSearchCandidateIngestFailure(&result, providerResult, failureCode)
 		}
-		return finalizeSearchCandidateIngestResult(result, providerResults)
+		return finalizesearchCandidateIngestResult(result, providerResults)
 	}
 	seenNews := make(map[string]struct{})
 	for _, original := range candidates {
@@ -113,7 +113,7 @@ func (i *SearchCandidateIngestor) Ingest(
 		code := strings.TrimSpace(candidate.ProviderCode)
 		providerResult := providerResults[code]
 		if providerResult == nil {
-			providerResult = &SearchProviderIngestResult{ProviderCode: code}
+			providerResult = &searchProviderIngestResult{ProviderCode: code}
 			providerResults[code] = providerResult
 		}
 		if err := ctx.Err(); err != nil {
@@ -170,10 +170,10 @@ func (i *SearchCandidateIngestor) Ingest(
 			result.NewsIDs = append(result.NewsIDs, observation.NewsID)
 		}
 	}
-	return finalizeSearchCandidateIngestResult(result, providerResults)
+	return finalizesearchCandidateIngestResult(result, providerResults)
 }
 
-func finalizeSearchCandidateIngestResult(result SearchCandidateIngestResult, providerResults map[string]*SearchProviderIngestResult) SearchCandidateIngestResult {
+func finalizesearchCandidateIngestResult(result searchCandidateIngestResult, providerResults map[string]*searchProviderIngestResult) searchCandidateIngestResult {
 	for _, value := range providerResults {
 		switch {
 		case value.Failed > 0 && value.Ingested > 0:
@@ -199,8 +199,8 @@ func finalizeSearchCandidateIngestResult(result SearchCandidateIngestResult, pro
 }
 
 func recordSearchCandidateIngestFailure(
-	result *SearchCandidateIngestResult,
-	provider *SearchProviderIngestResult,
+	result *searchCandidateIngestResult,
+	provider *searchProviderIngestResult,
 	failureCode string,
 ) {
 	if result == nil || provider == nil {
