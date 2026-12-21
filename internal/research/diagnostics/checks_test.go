@@ -248,16 +248,15 @@ func TestResearchChecksAreSafeForConcurrentRunnerExecution(t *testing.T) {
 
 func validEvidenceSnapshot(t *testing.T, quality researchevidence.QualityStatus) researchevidence.Evidence {
 	t.Helper()
-	available := time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC)
-	published := available
+	published := time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC)
 	version := "v1"
 	locator := "news://news_001/version/v1"
 	value := researchevidence.Evidence{
 		EvidenceID: "evidence-diagnostic", EvidenceType: researchevidence.TypeReportedFact,
 		SourceOwner: researchevidence.SourceNews, SourceRef: "news_evidence_version:news_001:v1",
 		SourceVersion: &version, SourceLocator: &locator, DerivedFromRefs: []string{},
-		SubjectRefs: []string{"600000.SH"}, PublishedAt: &published, AvailableAt: &available,
-		SystemObservedAt: available.Add(time.Minute), SystemAsOf: available.Add(time.Hour),
+		SubjectRefs: []string{"600000.SH"}, PublishedAt: &published,
+		SystemObservedAt: published.Add(time.Minute), SystemAsOf: published.Add(time.Hour),
 		Stance: researchevidence.StanceSupports, QualityStatus: quality,
 		ContentLevel: researchevidence.ContentSnippet,
 		Limitations:  []string{"snippet_only"},
@@ -325,9 +324,9 @@ func TestEvidenceCheckUsesImmutableSnapshot(t *testing.T) {
 }
 
 func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
-	t.Run("invalid quality takes precedence over unknown available_at", func(t *testing.T) {
+	t.Run("invalid quality takes precedence over missing PublishedAt", func(t *testing.T) {
 		value := validEvidenceSnapshot(t, researchevidence.QualityInvalid)
-		value.AvailableAt = nil
+		value.PublishedAt = nil
 		fingerprint, err := value.ComputeContentFingerprint()
 		if err != nil {
 			t.Fatal(err)
@@ -344,7 +343,7 @@ func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown available_at is unavailable", func(t *testing.T) {
+	t.Run("missing PublishedAt is unavailable", func(t *testing.T) {
 		value := validEvidenceSnapshot(t, researchevidence.QualityValid)
 		value.AvailableAt = nil
 		fingerprint, err := value.ComputeContentFingerprint()
@@ -358,7 +357,7 @@ func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
 		}
 		result := runCheck(t, check)
 		if result.Observation.Status != platformdiagnostics.StatusUnavailable ||
-			result.Observation.ReasonCode != "research.evidence.pit_unavailable" {
+			result.Observation.ReasonCode != "research.evidence.published_at_missing" {
 			t.Fatalf("observation = %+v, want unavailable PIT", result.Observation)
 		}
 		futureRunAsOf := value.SystemAsOf.Add(-time.Nanosecond)
@@ -369,7 +368,7 @@ func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
 		futureResult := runCheck(t, futureCheck)
 		if futureResult.Observation.Status != platformdiagnostics.StatusFailed ||
 			futureResult.Observation.ReasonCode != "research.evidence.pit_invalid" {
-			t.Fatalf("future Evidence with unknown available_at = %+v, want PIT failure", futureResult.Observation)
+			t.Fatalf("future Evidence with missing PublishedAt = %+v, want PIT failure", futureResult.Observation)
 		}
 	})
 
@@ -387,10 +386,10 @@ func TestEvidenceCheckRequiresComparableStrictPIT(t *testing.T) {
 		}
 	})
 
-	t.Run("available_at after system_as_of is failed", func(t *testing.T) {
+	t.Run("PublishedAt after system_as_of is failed", func(t *testing.T) {
 		value := validEvidenceSnapshot(t, researchevidence.QualityValid)
 		late := value.SystemAsOf.Add(time.Nanosecond)
-		value.AvailableAt = &late
+		value.PublishedAt = &late
 		fingerprint, err := value.ComputeContentFingerprint()
 		if err != nil {
 			t.Fatal(err)

@@ -178,6 +178,9 @@ func NewEvidenceCheck(id, name string, required bool, value researchevidence.Evi
 			if snapshot.SystemAsOf.After(runAsOf) {
 				return failedObservation("research.evidence.pit_invalid", "Research Evidence 不满足严格 PIT 约束", attributes), nil
 			}
+			if snapshot.QualityStatus == researchevidence.QualityInvalid {
+				return failedObservation("research.evidence.quality_invalid", "Research Evidence 质量状态无效", attributes), nil
+			}
 			if snapshot.SourceOwner == researchevidence.SourceNews && (snapshot.PublishedAt == nil || snapshot.PublishedAt.IsZero()) {
 				return platformdiagnostics.Observation{
 					Status:      platformdiagnostics.StatusUnavailable,
