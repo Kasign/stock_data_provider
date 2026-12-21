@@ -18,10 +18,6 @@ import (
 
 // ResearchflowCapabilities is the complete News-owned Researchflow integration.
 // Concrete News adapters and provider/source configuration never escape this package.
-type SecurityNameResolver interface {
-	ResolveSecurityName(context.Context, string) (string, error)
-}
-
 type ResearchflowCapabilities struct {
 	declaration          stageport.ModuleCapabilities
 	feedSources          []newsconfig.FeedSource
@@ -31,7 +27,6 @@ type ResearchflowCapabilities struct {
 	feedResourceRefs     []string
 	searchIngestor       *SearchCandidateIngestor
 	searchCandidates     *newsapp.SearchCandidates
-	securityNameResolver SecurityNameResolver
 	repository           *Repository
 }
 
@@ -43,9 +38,8 @@ func NewResearchflowCapabilities(
 	client *platformhttpclient.Client,
 	repository *Repository,
 	ingestID func() string,
-	securityNameResolvers ...SecurityNameResolver,
 ) (*ResearchflowCapabilities, error) {
-	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil || len(securityNameResolvers) > 1 {
+	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil {
 		return nil, errors.New("News Researchflow Bootstrap requires context, News Repository and ingest ID generator")
 	}
 	if err := ctx.Err(); err != nil {
@@ -55,11 +49,7 @@ func NewResearchflowCapabilities(
 	if err != nil {
 		return nil, fmt.Errorf("assemble News Search providers: %w", err)
 	}
-	var securityNameResolver SecurityNameResolver
-	if len(securityNameResolvers) == 1 {
-		securityNameResolver = securityNameResolvers[0]
-	}
-	return NewResearchflowCapabilitiesWithProviderSet(ctx, cfg, client, repository, ingestID, providers, securityNameResolver)
+	return NewResearchflowCapabilitiesWithProviderSet(ctx, cfg, client, repository, ingestID, providers)
 }
 
 // NewResearchflowCapabilitiesWithProviderSet composes the same production News
@@ -73,7 +63,6 @@ func NewResearchflowCapabilitiesWithProviderSet(
 	repository *Repository,
 	ingestID func() string,
 	providers newsapp.ProviderSet,
-	securityNameResolver SecurityNameResolver,
 ) (*ResearchflowCapabilities, error) {
 	if ctx == nil || repository == nil || repository.ports == nil || ingestID == nil || providers == nil {
 		return nil, errors.New("News Researchflow Bootstrap requires context, Repository, ingest ID and ProviderSet")
@@ -150,7 +139,6 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		providerPolicies:     cfg.ProviderOutputPolicies(),
 		searchProviderCodes:  append([]string(nil), providerCodes...),
 		searchCandidates:     newsapp.NewSearchCandidates(providers),
-		securityNameResolver: securityNameResolver,
 		repository:           repository,
 	}
 	result.searchIngestor, err = newSearchCandidateIngestor(cfg, providerCodes, repository, ingestID)

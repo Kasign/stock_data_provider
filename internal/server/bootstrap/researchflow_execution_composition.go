@@ -103,23 +103,17 @@ func newResearchflowCompositionWithSearchProviderSet(
 		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
-	// News 搜索需要证券名称时，复用 Data 模块已有的证券名称查询能力。
-	// 这里只传递接口，不把 Data 的内部实现搬进 News；新闻和股票的长期关联也不由 News 负责。
-	var securityNameResolver newsmodulebootstrap.SecurityNameResolver
-	if dataModule != nil {
-		securityNameResolver = dataModule
-	}
 	var (
 		err              error
 		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
 	)
 	if searchProviders == nil {
 		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilities(
-			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, securityNameResolver,
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID,
 		)
 	} else {
 		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilitiesWithProviderSet(
-			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, searchProviders, securityNameResolver,
+			ctx, newsConfig, shared.HTTPClient, newsRepository, newsFeedIngestID, searchProviders,
 		)
 	}
 	if err != nil {
