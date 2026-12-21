@@ -154,9 +154,7 @@ func validateG1Bindings(
 	for _, binding := range providerBindings {
 		providerByCode[binding.ProviderCode] = binding
 	}
-	registrationByEndpoint := make(map[string]newsapp.SourceEndpointRegistration, len(registrations))
 	for _, registration := range registrations {
-		registrationByEndpoint[registration.SourceID+"\x00"+registration.EndpointID] = registration
 		if registration.ProviderCode == "" {
 			if registration.ProviderOutputPolicyRef != "" || registration.ProviderOutputPolicyVersionID != "" {
 				return errors.New("News Feed registration has a partial provider policy binding")
@@ -174,11 +172,3 @@ func validateG1Bindings(
 	return nil
 }
 
-func policyAllowsField(values []string, fieldPath string) bool {
-	for _, value := range values {
-		if value == fieldPath {
-			return true
-		}
-	}
-	return false
-}
