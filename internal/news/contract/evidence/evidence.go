@@ -133,8 +133,6 @@ type EvidenceQueryFilters struct {
 	SourceRefs      []string   `json:"source_refs,omitempty"`
 	PublishedAtFrom *time.Time `json:"published_at_from,omitempty"`
 	PublishedAtTo   *time.Time `json:"published_at_to,omitempty"`
-	AvailableAtFrom *time.Time `json:"available_at_from,omitempty"`
-	AvailableAtTo   *time.Time `json:"available_at_to,omitempty"`
 }
 
 // ListEvidenceRequest is an in-process Application request. CallerRef must be
@@ -150,21 +148,6 @@ type ListEvidenceRequest struct {
 	Cursor                *string               `json:"cursor,omitempty"`
 }
 
-// Availability modes select how News treats Evidence whose source-verified
-// availability time is unknown. The zero value is strict: such Evidence is not
-// served at all. Degraded mode serves it with an explicit unverified marker so
-// downstream consumers can build a degraded result instead of nothing.
-const (
-	AvailabilityModeStrict   = ""
-	AvailabilityModeDegraded = "degraded"
-)
-
-// Availability status values carried on ResearchEvidenceRecord.
-const (
-	AvailabilityVerified   = "verified"
-	AvailabilityUnverified = "unverified"
-)
-
 // GetEvidenceRequest identifies one News Item and an optional immutable
 // version. CallerRef must be injected from trusted in-process context. SystemAsOf
 // is mandatory even when VersionID is supplied.
@@ -175,7 +158,6 @@ type GetEvidenceRequest struct {
 	SystemAsOf            time.Time            `json:"system_as_of"`
 	NewsID                string               `json:"news_id"`
 	VersionID             string               `json:"version_id,omitempty"`
-	AvailabilityMode      string               `json:"availability_mode,omitempty"`
 }
 
 // ResearchEvidenceRecord is the stable, read-only DTO consumed by Research.
@@ -197,8 +179,6 @@ type ResearchEvidenceRecord struct {
 	PublisherDomain       *string                       `json:"publisher_domain,omitempty"`
 	PublishedAt           *time.Time                    `json:"published_at"`
 	PublishedAtRaw        *string                       `json:"published_at_raw,omitempty"`
-	AvailableAt           *time.Time                    `json:"available_at"`
-	AvailabilityStatus    string                        `json:"availability_status,omitempty"`
 	SystemObservedAt      time.Time                     `json:"system_observed_at"`
 	FetchedAt             *time.Time                    `json:"fetched_at,omitempty"`
 	NormalizedAt          *time.Time                    `json:"normalized_at,omitempty"`
@@ -244,17 +224,10 @@ func (r GetEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceContentLevel(r.RequestedContentLevel) ||
 		!validEvidenceTime(r.SystemAsOf, now) ||
 		!validEvidenceOpaqueRef(r.NewsID) ||
-		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) ||
-		(r.AvailabilityMode != AvailabilityModeStrict && r.AvailabilityMode != AvailabilityModeDegraded) {
+		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil
-}
-
-// DegradesAvailability reports whether unknown availability is served instead of
-// refused. Only the explicit degraded mode widens the PIT contract.
-func (r GetEvidenceRequest) DegradesAvailability() bool {
-	return r.AvailabilityMode == AvailabilityModeDegraded
 }
 
 func (r ListEvidenceRequest) Validate(now time.Time) error {
@@ -272,12 +245,7 @@ func (r ListEvidenceRequest) Validate(now time.Time) error {
 		!validEvidenceRefList(filters.SourceRefs, 50) ||
 		!validEvidenceOptionalTime(filters.PublishedAtFrom) ||
 		!validEvidenceOptionalTime(filters.PublishedAtTo) ||
-		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) ||
-		!validEvidenceOptionalTime(filters.AvailableAtFrom) ||
-		!validEvidenceOptionalTime(filters.AvailableAtTo) ||
-		!orderedEvidenceTimes(filters.AvailableAtFrom, filters.AvailableAtTo) ||
-		(filters.AvailableAtFrom != nil && filters.AvailableAtFrom.After(r.SystemAsOf)) ||
-		(filters.AvailableAtTo != nil && filters.AvailableAtTo.After(r.SystemAsOf)) {
+		!orderedEvidenceTimes(filters.PublishedAtFrom, filters.PublishedAtTo) || {
 		return ErrInvalidEvidenceQuery
 	}
 	return nil

@@ -33,7 +33,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		args = append(args, request.VersionID)
 	}
 	// 发布时间是唯一业务时间。缺失发布时间的新闻不进入历史研究，不能用采集时间补齐。
-	query += " HAVING available_at IS NOT NULL AND available_at <= ?"
+	query += " HAVING published_at IS NOT NULL AND published_at <= ?"
 	args = append(args, asOf)
 	if request.VersionID != "" {
 		record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
@@ -48,7 +48,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 
 	// 同一来源可用时刻若对应多个不同内容指纹，无法证明哪个内容版本先后生效。
 	// 相同指纹只是重复记录，可按稳定 ID 去重；不同指纹必须返回歧义。
-	query += " ORDER BY available_at DESC, v.version_id ASC"
+	query += " ORDER BY published_at DESC, v.version_id ASC"
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
@@ -69,7 +69,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 		if scanErr != nil {
 			return app.EvidencePITRecord{}, scanErr
 		}
-		if !sameEvidenceAvailableAt(record.AvailableAt, second.AvailableAt) {
+		if !sameEvidencePublishedAt(record.Version.PublishedAt, second.Version.PublishedAt) {
 			break
 		}
 		if record.Version.Fingerprint != second.Version.Fingerprint {
@@ -82,7 +82,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	return record, nil
 }
 
-func sameEvidenceAvailableAt(left, right *time.Time) bool {
+func sameEvidencePublishedAt(left, right *time.Time) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
@@ -111,16 +111,16 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		candidate_json, observation_observed_at, retention_until, payload_purged_at,
 		identity_status, observation_news_id, reason_code, version_id, news_id,
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
-		published_at, version_observed_at, version_observation_id, available_at, canonical_url
+		published_at, version_observed_at, version_observation_id, canonical_url
 	) AS (` + evidencePITSelect + `) SELECT * FROM evidence_versions v
-		WHERE v.payload_purged_at IS NULL AND v.available_at IS NOT NULL AND v.available_at <= ?
+		WHERE v.payload_purged_at IS NULL AND v.published_at IS NOT NULL AND v.published_at <= ?
 		AND NOT EXISTS (
 			SELECT 1 FROM evidence_versions newer
 			WHERE newer.news_id = v.news_id
-				AND newer.available_at IS NOT NULL AND newer.available_at <= ?
+				AND newer.published_at IS NOT NULL AND newer.published_at <= ?
 				AND (
-					newer.available_at > v.available_at OR
-					(newer.available_at = v.available_at AND newer.fingerprint <> v.fingerprint) OR
+					newer.published_at > v.published_at OR
+					(newer.published_at = v.published_at AND newer.fingerprint <> v.fingerprint) OR
 					(newer.available_at = v.available_at AND newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
 				)
 		)`
@@ -147,12 +147,12 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		args = append(args, filters.PublishedAtTo.UTC())
 	}
 	// 兼容性过滤字段也按发布时间解释，业务调用统一使用 PublishedAtFrom/To。
-	if filters.AvailableAtFrom != nil {
-		query += " AND v.available_at >= ?"
+	if filters.PublishedAtFrom != nil {
+		query += " AND v.published_at >= ?"
 		args = append(args, filters.AvailableAtFrom.UTC())
 	}
-	if filters.AvailableAtTo != nil {
-		query += " AND v.available_at <= ?"
+	if filters.PublishedAtTo != nil {
+		query += " AND v.published_at <= ?"
 		args = append(args, filters.AvailableAtTo.UTC())
 	}
 	query += " ORDER BY v.version_observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
@@ -205,7 +205,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 			SELECT 1 FROM evidence_versions other
 			WHERE other.news_id = v.news_id
 				AND other.fingerprint <> v.fingerprint
-				AND other.available_at = v.available_at
+				AND other.published_at = v.published_at
 		)`
 	args := []any{request.SystemAsOf.UTC()}
 	if len(filters.NewsIDs) > 0 {
@@ -260,7 +260,7 @@ const evidencePITSelect = `SELECT
 	v.version_id, v.news_id, v.version_no, v.fingerprint, v.title,
 	v.publisher_name, v.publisher_domain, v.author, v.published_at,
 	v.observed_at, v.observation_id,
-	v.published_at AS available_at,
+	v.published_at,
 	i.canonical_url
 	FROM news_item_versions v
 	INNER JOIN news_observations o
@@ -271,7 +271,7 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	var result app.EvidencePITRecord
 	var observation domain.Observation
 	var version domain.NewsItemVersion
-	var policyAt, retentionUntil, payloadPurgedAt, publishedAt, availableAt sql.NullTime
+	var policyAt, retentionUntil, payloadPurgedAt, publishedAt sql.NullTime
 	var newsID, canonicalURL sql.NullString
 	var candidateJSON []byte
 	var identityStatus string
@@ -285,7 +285,7 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 		&newsID, &observation.ReasonCode,
 		&version.ID, &version.NewsID, &version.VersionNo, &version.Fingerprint,
 		&version.Title, &version.PublisherName, &version.PublisherDomain, &version.Author,
-		&publishedAt, &version.ObservedAt, &version.ObservationID, &availableAt, &canonicalURL,
+		&publishedAt, &version.ObservedAt, &version.ObservationID, &canonicalURL,
 	)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
@@ -303,10 +303,7 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 		value := publishedAt.Time.UTC()
 		version.PublishedAt = &value
 	}
-	if availableAt.Valid {
-		value := availableAt.Time.UTC()
-		result.AvailableAt = &value
-	}
+
 	if canonicalURL.Valid {
 		result.CanonicalURL = canonicalURL.String
 	}

@@ -29,7 +29,6 @@ type EvidenceAtomicContentRepository interface {
 		domain.NewsItemVersion,
 		time.Time,
 		func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
-		...*time.Time,
 	) (domain.ContentLayers, domain.Observation, error)
 }
 
@@ -89,7 +88,6 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
 			return u.authorizer.ExecuteWithCurrentPolicies(readCtx, observation, string(request.PurposeCode), contentLevel, current)
 		},
-		pit.AvailableAt,
 	)
 	if err != nil {
 		if errors.Is(err, ErrNewsCurrentPolicyUnavailable) {
@@ -112,7 +110,7 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 
 func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) bool {
 	observation, version := pit.Observation, pit.Version
-	// observed_at 必须是合法审计值，但允许晚于研究截止点；真正的 PIT 门槛是 AvailableAt。
+	// observed_at 必须是合法审计值，但允许晚于研究截止点；真正的 PIT 门槛是 PublishedAt。
 	if observation.ID == "" || observation.NewsID != request.NewsID ||
 		version.ID == "" || version.NewsID != request.NewsID ||
 		(request.VersionID != "" && version.ID != request.VersionID) ||
@@ -161,8 +159,6 @@ func researchEvidenceRecordFromPIT(
 		BusinessQualityStatus: EvidenceBusinessQualityUnknown,
 		QualityStatus:         EvidenceQualityUnknown,
 		PublishedAt:           cloneEvidenceTime(pit.Version.PublishedAt),
-		AvailableAt:           cloneEvidenceTime(pit.AvailableAt),
-		AvailabilityStatus:    availabilityStatus(pit.AvailableAt),
 		SystemObservedAt:      pit.Version.ObservedAt.UTC(),
 		ContentLevel:          actualEvidenceContentLevel(layers),
 		SystemAsOf:            request.SystemAsOf.UTC(),
@@ -204,8 +200,6 @@ func researchEvidenceRecordFromPIT(
 	if excerpt := evidenceExcerpt(layers, providerSummary, pit.ProviderRef); excerpt != "" {
 		record.ContentExcerpt = &excerpt
 	}
-	// available_at requires independent, source-backed provenance; observed_at is
-	// knowledge time and must never be substituted for source availability time.
 	return record
 }
 
@@ -272,12 +266,3 @@ func cloneEvidenceTime(value *time.Time) *time.Time {
 	return &clone
 }
 
-// availabilityStatus marks whether the served Evidence carries a
-// source-verified availability time. Strict requests always end up verified;
-// degraded requests may serve unverified Evidence with a nil AvailableAt.
-func availabilityStatus(value *time.Time) string {
-	if value == nil {
-		return evidence.AvailabilityUnverified
-	}
-	return evidence.AvailabilityVerified
-}

@@ -32,11 +32,6 @@ const (
 	EvidenceRelationNotProvided = evidence.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidence.EvidenceRelationProvided
 
-	AvailabilityModeStrict   = evidence.AvailabilityModeStrict
-	AvailabilityModeDegraded = evidence.AvailabilityModeDegraded
-	AvailabilityVerified     = evidence.AvailabilityVerified
-	AvailabilityUnverified   = evidence.AvailabilityUnverified
-
 	evidenceSortVersion = "news-evidence-v1"
 	evidenceCursorTTL   = 15 * time.Minute
 )
@@ -69,13 +64,12 @@ type EvidencePITRecord struct {
 	SourceRef    string
 	CanonicalURL string
 	ProviderRef  string
-	AvailableAt  *time.Time
 	Observation  domain.Observation
 	Version      domain.NewsItemVersion
 }
 
 // EvidencePITRepository is the storage port used only by the News query Facade.
-// 历史准入按具体版本的来源业务可用时间判断；Observation/Version 的观察时间只作审计。
+// 历史准入按具体版本的 PublishedAt 判断；Observation/Version 的观察时间只作审计。
 type EvidencePITRepository interface {
 	GetEvidenceVersionAt(context.Context, GetEvidenceRequest) (EvidencePITRecord, error)
 	ListEvidenceVersionsAt(context.Context, ListEvidenceRequest) ([]EvidencePITRecord, error)

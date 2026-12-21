@@ -23,7 +23,6 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	version domain.NewsItemVersion,
 	systemAsOf time.Time,
 	authorize func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
-	expectedAvailableAt ...*time.Time,
 ) (domain.ContentLayers, domain.Observation, error) {
 	if r == nil || r.db == nil || ctx == nil || authorize == nil ||
 		observation.ID == "" || purposeCode == "" || contentLevel == "" ||
@@ -56,11 +55,8 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 
 	// 元数据定位发生在事务外；这里重新读取 Observation 与 Version，防止并发策略轨迹
 	// 修改、载荷清理或版本变更在预检之后、正文读取之前形成 TOCTOU。
-	if len(expectedAvailableAt) > 1 {
-		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
-	}
 	asOf := systemAsOf.UTC()
-	// 在事务内重读同一版本及来源业务可用时间；observed_at 仅核对审计值，不与截止点比较。
+	// 在事务内重读同一版本并再次校验 PublishedAt；observed_at 仅核对审计值，不与截止点比较。
 	record, err := scanEvidencePITRecord(tx.QueryRowContext(ctx, evidencePITSelect+` WHERE
 		v.news_id = ? AND v.version_id = ? FOR UPDATE`,
 		version.NewsID, version.ID,
@@ -71,13 +67,9 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
-	// 正文读取必须再次确认该版本的来源业务可用时间不晚于研究截止点。
-	// 仅完成元数据定位或授权，不代表正文版本已满足历史 PIT。
-	if record.AvailableAt == nil || record.AvailableAt.After(asOf) {
+	// 正文读取必须再次确认同一版本的 PublishedAt 不晚于研究截止点。
+	if record.Version.PublishedAt == nil || record.Version.PublishedAt.After(asOf) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
-	}
-	if len(expectedAvailableAt) == 1 && !sameAvailabilityTime(record.AvailableAt, expectedAvailableAt[0]) {
-		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
 	currentObservation := record.Observation
 	currentVersion := record.Version
@@ -87,6 +79,7 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		currentVersion.VersionNo != version.VersionNo ||
 		currentVersion.ObservationID != version.ObservationID ||
 		currentVersion.Fingerprint != version.Fingerprint ||
+		!sameEvidencePublishedAt(currentVersion.PublishedAt, version.PublishedAt) ||
 		!currentVersion.ObservedAt.Equal(version.ObservedAt) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}
@@ -134,9 +127,11 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	return content, currentObservation, nil
 }
 
-func sameAvailabilityTime(left, right *time.Time) bool {
+ 
+// sameEvidencePublishedAt 比较预检与事务内重读的发布时间，确保时间字段没有被并发替换。
+func sameEvidencePublishedAt(left, right *time.Time) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
-	return left.Equal(*right) && left.Nanosecond() == 0 && right.Nanosecond() == 0
+	return left.Equal(*right)
 }
