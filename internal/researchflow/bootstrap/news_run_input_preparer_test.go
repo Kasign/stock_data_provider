@@ -50,7 +50,10 @@ func (f *candidateAdmissionFake) EvaluateNewsCandidate(_ context.Context, reques
 	if request.Source == researchapp.NewsCandidateSourceFeed && len(request.SubjectRefs) == 0 {
 		return researchapp.NewsCandidateAdmissionResult{ReasonCode: "feed_security_relation_unconfirmed"}, nil
 	}
-	if request.PublishedAt == nil || request.PublishedAt.Before(request.PublishedAtFrom) || request.PublishedAt.After(request.PublishedAtTo) {
+	if request.PublishedAt == nil {
+		return researchapp.NewsCandidateAdmissionResult{ReasonCode: "published_at_missing"}, nil
+	}
+	if request.PublishedAt.Before(request.PublishedAtFrom) || request.PublishedAt.After(request.PublishedAtTo) {
 		return researchapp.NewsCandidateAdmissionResult{ReasonCode: "published_at_out_of_window"}, nil
 	}
 	return researchapp.NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "accepted"}, nil
