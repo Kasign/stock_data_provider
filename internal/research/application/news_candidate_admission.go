@@ -1,0 +1,150 @@
+package application
+
+import (
+	"strings"
+	"time"
+)
+
+// NewsCandidateSource 标记新闻候选来自通用 Feed，还是目标证券限定的 Search。
+type NewsCandidateSource string
+
+const (
+	NewsCandidateSourceFeed   NewsCandidateSource = "feed"
+	NewsCandidateSourceSearch NewsCandidateSource = "search"
+)
+
+// NewsCandidateAdmissionRequest 是 Research 判断新闻是否进入某次证券 Run 的输入。
+// 这里只传递研究判断需要的字段，不暴露 News Domain Candidate。
+type NewsCandidateAdmissionRequest struct {
+	Source          NewsCandidateSource
+	TargetSymbol    string
+	SearchQuerySymbol string
+	SearchQueryScoped bool
+	PublishedAt     *time.Time
+	PublishedAtFrom time.Time
+	PublishedAtTo   time.Time
+	SubjectRefs     []string
+	Title           string
+	Summary         string
+}
+
+// NewsCandidateAdmissionResult 返回明确的准入结论和原因码。
+// 拒绝只表示不进入当前 Run，不表示 News 记录需要删除。
+type NewsCandidateAdmissionResult struct {
+	Accepted   bool
+	ReasonCode string
+}
+
+// EvaluateNewsCandidate 判断一条新闻候选是否可以进入目标证券的研究 Run。
+// Search 的目标证券限定查询可以作为关联依据；Feed 必须有明确关联信息或正文中的证券代码。
+func (s *Service) EvaluateNewsCandidate(_ context.Context, request NewsCandidateAdmissionRequest) (NewsCandidateAdmissionResult, error) {
+	return evaluateNewsCandidate(request), nil
+}
+
+// evaluateNewsCandidate 是纯规则判断，不访问数据库，也不修改 News 事实。
+func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateAdmissionResult {
+	target := strings.ToUpper(strings.TrimSpace(request.TargetSymbol))
+	if !validNewsCandidateSymbol(target) || request.PublishedAtFrom.IsZero() ||
+		request.PublishedAtTo.IsZero() || request.PublishedAtFrom.After(request.PublishedAtTo) {
+		return NewsCandidateAdmissionResult{ReasonCode: "invalid_admission_request"}
+	}
+	if request.PublishedAt == nil || request.PublishedAt.IsZero() {
+		return NewsCandidateAdmissionResult{ReasonCode: "published_at_missing"}
+	}
+	publishedAt := request.PublishedAt.UTC()
+	if publishedAt.Before(request.PublishedAtFrom.UTC()) || publishedAt.After(request.PublishedAtTo.UTC()) {
+		return NewsCandidateAdmissionResult{ReasonCode: "published_at_out_of_window"}
+	}
+
+	hasTargetRef, hasOtherSecurityRef := matchNewsCandidateSubjectRefs(request.SubjectRefs, target)
+	if hasOtherSecurityRef && !hasTargetRef {
+		return NewsCandidateAdmissionResult{ReasonCode: "subject_ref_conflicts_with_target"}
+	}
+
+	switch request.Source {
+	case NewsCandidateSourceSearch:
+		// Search 只有在查询本身确实限定目标证券时，才可在 Provider 未返回 SubjectRefs 时作为关联依据。
+		if !request.SearchQueryScoped || strings.ToUpper(strings.TrimSpace(request.SearchQuerySymbol)) != target {
+			return NewsCandidateAdmissionResult{ReasonCode: "search_query_not_scoped_to_target"}
+		}
+		if len(request.SubjectRefs) > 0 && !hasTargetRef {
+			return NewsCandidateAdmissionResult{ReasonCode: "subject_ref_conflicts_with_target"}
+		}
+		return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "search_query_scoped_to_target"}
+	case NewsCandidateSourceFeed:
+		if hasTargetRef {
+			return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "subject_ref_matches_target"}
+		}
+		if len(request.SubjectRefs) > 0 {
+			return NewsCandidateAdmissionResult{ReasonCode: "subject_ref_conflicts_with_target"}
+		}
+		// Feed 是通用来源，没有明确 SubjectRefs 时，只按完整证券代码匹配；
+		// 不使用公司名称，避免当前名称被带入历史时点。
+		if containsNewsCandidateSymbol(request.Title+" "+request.Summary, target) {
+			return NewsCandidateAdmissionResult{Accepted: true, ReasonCode: "security_symbol_in_text"}
+		}
+		return NewsCandidateAdmissionResult{ReasonCode: "feed_security_relation_unconfirmed"}
+	default:
+		return NewsCandidateAdmissionResult{ReasonCode: "candidate_source_invalid"}
+	}
+}
+
+func validNewsCandidateSymbol(value string) bool {
+	if len(value) != 9 || value[6] != '.' {
+		return false
+	}
+	for _, char := range value[:6] {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	switch value[7:] {
+	case "SH", "SZ", "BJ":
+		return true
+	default:
+		return false
+	}
+}
+
+func matchNewsCandidateSubjectRefs(values []string, target string) (bool, bool) {
+	hasTarget, hasOther := false, false
+	for _, value := range values {
+		ref := strings.TrimSpace(value)
+		if strings.HasPrefix(strings.ToLower(ref), "security:") {
+			ref = strings.TrimSpace(ref[len("security:"):])
+		}
+		ref = strings.ToUpper(ref)
+		if ref == "" {
+			continue
+		}
+		if validNewsCandidateSymbol(ref) {
+			if ref == target {
+				hasTarget = true
+			} else {
+				hasOther = true
+			}
+		}
+	}
+	return hasTarget, hasOther
+}
+
+func containsNewsCandidateSymbol(text, symbol string) bool {
+	text = strings.ToUpper(text)
+	// 证券代码必须作为完整代码出现，避免 600000.SH 命中 1600000.SH 等其它数字串。
+	for start := 0; start+len(symbol) <= len(text); start++ {
+		if text[start:start+len(symbol)] != symbol {
+			continue
+		}
+		beforeOK := start == 0 || !isNewsCandidateCodeChar(text[start-1])
+		end := start + len(symbol)
+		afterOK := end == len(text) || !isNewsCandidateCodeChar(text[end])
+		if beforeOK && afterOK {
+			return true
+		}
+	}
+	return false
+}
+
+func isNewsCandidateCodeChar(value byte) bool {
+	return value >= 'A' && value <= 'Z' || value >= '0' && value <= '9' || value == '.'
+}
