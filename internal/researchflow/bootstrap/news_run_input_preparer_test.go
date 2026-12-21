@@ -82,7 +82,10 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 			ProviderCode: "bocha", Status: "success", CandidateCount: 3, ObservedAt: observed,
 		}},
 	}
-	news := &newsRunInputSourceFake{feedCandidates: []newscontract.FeedCandidate{feed}, searchResult: search}
+	news := &newsRunInputSourceFake{feedCandidates: []newscontract.FeedCandidate{
+			feed,
+			{NewsID: "feed-news-unrelated", PublishedAt: &published, Title: "市场整体行情"},
+		}, searchResult: search}
 	research := &candidateAdmissionFake{}
 	preparer, err := NewNewsRunInputPreparer(news, research)
 	if err != nil {
@@ -119,7 +122,10 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 		t.Fatalf("News received candidates before Research admission: %+v", news.ingested)
 	}
 	if !containsResearchflowDiagnostic(value.Diagnostics, "news_search_candidates_rejected") ||
-		!containsResearchflowDiagnostic(value.Diagnostics, "news_search_publication_time_unknown") {
+		!containsResearchflowDiagnostic(value.Diagnostics, "news_search_publication_time_unknown") ||
+		!containsResearchflowDiagnostic(value.Diagnostics, "news_feed_candidates_rejected") ||
+		!containsResearchflowDiagnostic(value.Diagnostics, "news_feed_candidate_rejected:feed_security_relation_unconfirmed:1") ||
+		!containsResearchflowDiagnostic(value.Diagnostics, "news_search_candidate_rejected:subject_ref_conflicts_with_target:1") {
 		t.Fatalf("candidate rejection diagnostics are incomplete: %v", value.Diagnostics)
 	}
 }

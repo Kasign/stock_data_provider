@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -107,7 +108,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_lookup_failed")
 	} else {
 		feedIDs := make([]string, 0, len(feedCandidates))
-		rejected := 0
+		feedRejectedReasons := make(map[string]int)
 		for _, candidate := range feedCandidates {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -121,18 +122,23 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 				return nil, err
 			}
 			if admissionErr != nil || !admission.Accepted {
-				rejected++
+				reason := admission.ReasonCode
 				if admissionErr != nil {
-					prepared.Diagnostics = appendResearchflowDiagnostic(prepared.Diagnostics, "news_research_candidate_admission_failed")
+					reason = "admission_failed"
 				}
+				if reason == "" {
+					reason = "relation_unconfirmed"
+				}
+				feedRejectedReasons[reason]++
 				continue
 			}
 			if candidate.NewsID != "" {
 				feedIDs = append(feedIDs, candidate.NewsID)
 			}
 		}
-		if rejected > 0 {
+		if len(feedRejectedReasons) > 0 {
 			prepared.Diagnostics = append(prepared.Diagnostics, "news_feed_candidates_rejected")
+			prepared.Diagnostics = appendCandidateRejectionCounts(prepared.Diagnostics, "news_feed_candidate_rejected", feedRejectedReasons)
 		}
 		if len(feedIDs) > maximumPreparedFeedNewsIDs {
 			feedIDs = feedIDs[:maximumPreparedFeedNewsIDs]
@@ -159,7 +165,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 	prepared.SearchOutcomes = buildResearchPreparedSearchOutcomes(searchResult.Outcomes, nil)
 
 	acceptedCandidates := make([]newscontract.SearchCandidate, 0, len(searchResult.Candidates))
-	rejectedSearchCandidates := 0
+	searchRejectedReasons := make(map[string]int)
 	for _, candidate := range searchResult.Candidates {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -186,8 +192,9 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 		}
 		acceptedCandidates = append(acceptedCandidates, candidate)
 	}
-	if rejectedSearchCandidates > 0 {
+	if len(searchRejectedReasons) > 0 {
 		prepared.Diagnostics = append(prepared.Diagnostics, "news_search_candidates_rejected")
+		prepared.Diagnostics = appendCandidateRejectionCounts(prepared.Diagnostics, "news_search_candidate_rejected", searchRejectedReasons)
 	}
 
 	searchNewsIDs := []string{}
@@ -359,10 +366,26 @@ func researchSearchIngestRunKey(idempotencyKey, templateRef, templateVersion str
 	return "prepare-" + hex.EncodeToString(digest[:])
 }
 
+func appendCandidateRejectionCounts(values []string, prefix string, counts map[string]int) []string {
+	reasons := make([]string, 0, len(counts))
+	for reason := range counts {
+		reasons = append(reasons, reason)
+	}
+	sort.Strings(reasons)
+	for _, reason := range reasons {
+		values = append(values, fmt.Sprintf("%s:%s:%d", prefix, reason, counts[reason]))
+	}
+	return values
+}
+
 func hasResearchNewsPreparationDegrade(values []string) bool {
 	for _, value := range values {
-		switch value {
-		case "news_online_search_skipped", "news_feed_candidates_rejected", "news_search_candidates_rejected":
+		switch {
+		case value == "news_online_search_skipped",
+			value == "news_feed_candidates_rejected",
+			value == "news_search_candidates_rejected",
+			strings.HasPrefix(value, "news_feed_candidate_rejected:"),
+			strings.HasPrefix(value, "news_search_candidate_rejected:"):
 			continue
 		default:
 			return true
