@@ -43,6 +43,17 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			reason: "subject_ref_conflicts_with_target",
 		},
 		{
+			name: "Search explicit same code on another exchange is rejected",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
+				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
+				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"security:600000.SZ"},
+			},
+			reason: "subject_ref_conflicts_with_target",
+		},
+		{
 			name: "Search query must be scoped to the requested security",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",

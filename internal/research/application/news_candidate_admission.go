@@ -116,14 +116,17 @@ func matchNewsCandidateSubjectRefs(values []string, target string) (bool, bool) 
 		if ref == "" {
 			continue
 		}
-		// Research 的 SubjectRef 历史数据可能只保存六位证券代码；
-		// 完整交易所代码和六位代码都按同一证券身份比较。
-		code := ref
-		if validNewsCandidateSymbol(ref) {
-			code = ref[:6]
-		}
-		if len(code) == 6 && onlyNewsCandidateDigits(code) {
-			if code == target[:6] {
+		// 完整交易所代码必须精确匹配，不能把同代码不同交易所当成同一证券。
+		// 历史 SubjectRef 若只保存六位代码，则按六位代码比较。
+		switch {
+		case validNewsCandidateSymbol(ref):
+			if ref == target {
+				hasTarget = true
+			} else {
+				hasOther = true
+			}
+		case len(ref) == 6 && onlyNewsCandidateDigits(ref):
+			if ref == target[:6] {
 				hasTarget = true
 			} else {
 				hasOther = true
