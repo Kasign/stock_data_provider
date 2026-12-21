@@ -22,7 +22,7 @@ Feed Source（RSS/Atom、Licensed Feed、Official API）是另一类来源配置
 2. CreateRun 输入准备器从 Quant 参数读取唯一目标证券和用户选择的 `TradeDate`。
 3. Data Quote 提供证券名称；查询词包含证券代码、名称和动态日期窗口。
 4. 所有已配置 Search Provider 并发执行，保留各自独立 Outcome；单个 Provider 有独立 20 秒超时，不因前一个 Provider 慢而挤占后续 Provider 的执行机会。
-5. 本地按 `TradeDate` 窗口过滤候选；发布时间未知的候选保留并记录诊断。
+5. 本地按 `TradeDate` 窗口过滤候选；发布时间缺失或非法的候选排除并记录数据质量诊断，不以采集时间补齐。
 6. 允许持久化的候选进入 Search 专用入库适配器，使用现有 News 全局 URL 身份和来源原生身份。
 7. Feed 与 Search 结果合并为 NewsID 列表，冻结进 Run 参数。候选入库幂等键复用 CreateRun 请求幂等键，同一请求重试不会因准备时间变化而重复创建 Observation。
 8. `news.prepare_evidence` 只输出准备结果；不在 Run 内重复调用 Search Provider。
