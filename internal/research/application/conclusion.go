@@ -111,7 +111,7 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if record.EvidenceID != command.EvidenceRef {
 		return NewsConclusion{}, applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", nil)
 	}
-	if record.SourceOwner == researchevidence.SourceNews && (record.PublishedAt == nil || record.PublishedAt.After(command.SystemAsOf)) {
+	if record.SourceOwner == "news" && (record.PublishedAt == nil || record.PublishedAt.After(command.SystemAsOf)) {
 		return NewsConclusion{}, validationFault("news_conclusion_strict_pit_required", "news conclusion requires PublishedAt not later than Run cutoff", nil)
 	}
 	// Evidence metadata is not a news conclusion. Without an authorized source
