@@ -262,7 +262,6 @@ func newResearchflowCompositionWithSearchProviderSet(
 		reportCallerRef := reportProjectionCallerRef(declarations)
 		var serviceErr error
 		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
-		var serviceErr error
 		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
 		)
