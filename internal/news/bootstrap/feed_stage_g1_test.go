@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
+	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"

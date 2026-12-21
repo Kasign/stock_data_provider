@@ -651,7 +651,7 @@ func seedHistoricalReportFeedNews(
 	item := newsdomain.NewsItem{
 		ID: newsID, Title: candidate.Title, PublisherName: candidate.PublisherName,
 		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
-		Content:         content, ContentFingerprint: fingerprint,
+		Content: content, ContentFingerprint: fingerprint,
 		CreatedAt: observedAt, UpdatedAt: observedAt,
 	}
 	observation := newsdomain.Observation{
@@ -668,7 +668,7 @@ func seedHistoricalReportFeedNews(
 		ID: versionID, NewsID: newsID, VersionNo: 1, Fingerprint: fingerprint,
 		Title: candidate.Title, PublisherName: candidate.PublisherName,
 		PublisherDomain: candidate.PublisherDomain, PublishedAt: candidate.PublishedAt,
-		Content:         content, ObservedAt: observedAt, ObservationID: observation.ID,
+		Content: content, ObservedAt: observedAt, ObservationID: observation.ID,
 	}
 	credentials, err := newsdomain.BuildIdentityCredentials(source.SourceID, candidate.SourceItemID)
 	if err != nil {
