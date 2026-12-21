@@ -799,6 +799,31 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	var originalObservationID string
+	if err := db.QueryRowContext(ctx, `SELECT observation_id FROM news_item_versions
+		WHERE news_id = ? AND version_no = 1`, newsID).Scan(&originalObservationID); err != nil {
+		t.Fatalf("read original version ObservationID: %v", err)
+	}
+	var originalVersion domain.NewsItemVersion
+	err = repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
+		version, exists, err := tx.NewsItemVersionByObservationID(ctx, originalObservationID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return errors.New("original Observation version missing")
+		}
+		originalVersion = version
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read original version by ObservationID: %v", err)
+	}
+	if originalVersion.VersionNo != 1 || originalVersion.ObservationID != originalObservationID {
+		t.Fatalf("original Observation resolved to the wrong version: %+v", originalVersion)
+	}
+
 	if latest.VersionNo != workers+1 {
 		t.Fatalf("latest VersionNo = %d, want %d (initial plus concurrent content revisions)", latest.VersionNo, workers+1)
 	}

@@ -28,8 +28,8 @@ type ImportRequest struct {
 	// PublishedAtTo 是本次研究 TradeDate 对应的新闻发布时间上限。
 	PublishedAtTo *time.Time
 	NewsID        string
-	// VersionID is optional. Empty means "the PIT-visible version at SystemAsOf",
-	// which is resolved by News and then asserted against the returned record.
+	// VersionID is optional. Empty means the PIT-visible version at the earlier of
+	// SystemAsOf and PublishedAtTo, resolved by News and asserted against the returned record.
 	VersionID string
 	// IdempotencyKey 用于同一 Run/News 身份的导入重试复用 Evidence。
 	IdempotencyKey string

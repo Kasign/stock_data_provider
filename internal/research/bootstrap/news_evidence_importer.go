@@ -22,7 +22,7 @@ type EvidenceImportRequest struct {
 	// PublishedAtTo 限制新闻发布时间不晚于本次研究 TradeDate。
 	PublishedAtTo *time.Time
 	NewsID        string
-	// VersionID is optional; empty means the PIT-visible version at SystemAsOf.
+	// VersionID is optional; empty means the PIT-visible version at the earlier of SystemAsOf and PublishedAtTo.
 	VersionID string
 	// IdempotencyKey 用于同一 Run/News 身份的导入重试复用 Evidence。
 	IdempotencyKey string

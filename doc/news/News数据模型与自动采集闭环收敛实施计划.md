@@ -20,8 +20,8 @@
 - 每次 `report.research` Run 创建前主动搜索一次，不能只依赖 Feed。
 - 搜索查询包含证券代码、Data Quote 返回的证券名称和由 `TradeDate` 计算的日期范围。
 - 名称查询最多等待 5 秒；失败时回退到代码查询并记录诊断。
-- 新闻窗口以用户选定 `TradeDate` 为基准，覆盖交易日前 3 天至交易日后 1 天（上海时区）。
-- `SystemAsOf` 在新闻准备完成后采样，保持真实当前系统时点；不等于分析交易日。
+- 新闻窗口以用户选定 `TradeDate` 为基准，覆盖交易日前 3 天至交易日当日结束（上海时区）；不把交易日之后的新闻纳入历史研究。
+- `SystemAsOf` 在新闻准备完成后采样，保持真实当前系统时点；不等于分析交易日。报告证据查询另传 `PublishedAtTo`，其值为 `TradeDate` 日末，实际可见截止取 `SystemAsOf` 与 `PublishedAtTo` 的较早者。
 - Feed/Search 候选统一进入现有 News 身份体系。规范 URL 全局去重，Feed 和 Search 复用 NewsID。
 - Search Provider 的摘要只作为 Observation 候选元数据；不能伪装为 Publisher 的 SourceSummary 或正文。
 - Search 发现已有 Feed News 时，保留现有发布者内容和元数据，不允许空搜索内容覆盖正文。
@@ -56,7 +56,7 @@
 - Search SourceRef 表示发现渠道，PublisherName/PublisherDomain 表示文章实际发布者。
 - ProviderSummary 留在 Observation Candidate；NewsItemVersion.Content 只保存来源侧授权内容。
 - 搜索重复候选不能清空已存在 Feed 摘要、正文、作者、发布者或发布时间。
-- Run Evidence 通过准备 Stage 输出的 NewsID 关联；Evidence 读取仍遵守 Run 的 `SystemAsOf` 和现有授权/PIT 规则。
+- Run Evidence 通过准备 Stage 输出的 NewsID 关联；报告导入时按 Run 的 `SystemAsOf` 和研究日 `PublishedAtTo` 双重限制新闻版本，Research Evidence 保存实际 VersionID，后续读取仍按该 VersionID 回到 News 复核授权。
 
 ## 6. 降级和诊断
 
@@ -76,7 +76,7 @@
 
 - 代码单测：覆盖 Run 输入准备、TradeDate 窗口、Provider 诊断、NewsID 去重、搜索候选主体标记和 Stage 契约。
 - MariaDB：覆盖 News Repository/Migration 和统一正式入库；Feed/Search 共用身份路径。
-- Researchflow：覆盖模板、Stage Output、Evidence Association 和报告消费。
+- Researchflow：覆盖模板、Stage Output、Evidence Association、Search 幂等重放版本绑定、TradeDate 发布时间截止和报告消费。
 - 当前代码基线和 GitHub Actions 状态以[当前任务状态和进度](./当前任务状态和进度.md)为准。
 - 真实 NAS 部署和真实 Run 尚未完成；不得将 CI 通过等同于真实新闻源可用。
 
