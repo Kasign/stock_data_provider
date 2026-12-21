@@ -59,7 +59,7 @@ func validNewsRecord(asOf time.Time) newscontract.ResearchEvidenceRecord {
 		PublisherName: stringPointer("贵州茅台"), PublisherDomain: stringPointer("www.sse.com.cn"),
 		QualityStatus:         newscontract.EvidenceQualityValid,
 		BusinessQualityStatus: newscontract.EvidenceBusinessQualityValid,
-		PublishedAt:            &published, SystemObservedAt: observed,
+		PublishedAt:           &published, SystemObservedAt: observed,
 		ContentLevel:   newscontract.EvidenceContentSummary,
 		SystemAsOf:     asOf,
 		RelationStatus: newscontract.EvidenceRelationNotProvided, RelationRefs: []string{},
@@ -150,7 +150,6 @@ func TestImporterRejectsMissingOrFuturePublishedAtWithoutPersisting(t *testing.T
 		})
 	}
 }
-
 
 func TestAuthorizerRechecksCurrentNewsAuthorizationAndExactVersion(t *testing.T) {
 	asOf := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)

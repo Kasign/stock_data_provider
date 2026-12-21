@@ -45,7 +45,6 @@ func TestListEvidenceRequestValidatesPublishedAtWindowAgainstPITCutoff(t *testin
 	}
 }
 
-
 func TestGetEvidenceRequestRequiresTrustedCallerAndKnowledgeTime(t *testing.T) {
 	now := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 	request := GetEvidenceRequest{

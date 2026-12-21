@@ -108,12 +108,12 @@ func evidenceFixtureWithStance(t *testing.T, id string, systemAsOf time.Time, st
 
 func evidenceFixture(t *testing.T, id string, systemAsOf time.Time) researchevidence.Evidence {
 	t.Helper()
-		value := researchevidence.Evidence{
+	value := researchevidence.Evidence{
 		EvidenceID: id, EvidenceType: researchevidence.TypeFact,
 		SourceOwner: researchevidence.SourceData, SourceRef: "data:" + id,
 		DerivedFromRefs: []string{}, SubjectRefs: []string{"security:600000"},
 		SystemObservedAt: systemAsOf.Add(-30 * time.Minute),
-		SystemAsOf: systemAsOf, Stance: researchevidence.StanceNeutral,
+		SystemAsOf:       systemAsOf, Stance: researchevidence.StanceNeutral,
 		QualityStatus: researchevidence.QualityValid, ContentLevel: researchevidence.ContentMetadata, Limitations: []string{},
 	}
 	fingerprint, err := value.ComputeContentFingerprint()

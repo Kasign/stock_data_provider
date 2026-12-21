@@ -608,7 +608,7 @@ func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 		PublisherName: cloneString(v.PublisherName), PublisherDomain: cloneString(v.PublisherDomain),
 		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef), SubjectRefs: cloneStrings(v.SubjectRefs),
-		PublishedAt: cloneTime(v.PublishedAt),
+		PublishedAt:      cloneTime(v.PublishedAt),
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: researchevidence.Stance(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),

@@ -56,14 +56,14 @@ func (c ProviderConfig) Configured() bool {
 // Config is a startup snapshot of News provider settings.
 // Fields are private to prevent accidental mutation after loading.
 type Config struct {
-	bocha                      ProviderConfig
-	tavily                     ProviderConfig
-	brave                      ProviderConfig
-	searxng                    ProviderConfig
-	evidenceCursorActiveKeyID  string
-	evidenceCursorKeys         map[string]platformconfig.Secret
-	feedSources                []FeedSource
-	providerOutputPolicies     []ProviderOutputPolicyRegistration
+	bocha                     ProviderConfig
+	tavily                    ProviderConfig
+	brave                     ProviderConfig
+	searxng                   ProviderConfig
+	evidenceCursorActiveKeyID string
+	evidenceCursorKeys        map[string]platformconfig.Secret
+	feedSources               []FeedSource
+	providerOutputPolicies    []ProviderOutputPolicyRegistration
 }
 
 func (c Config) Bocha() ProviderConfig {
@@ -163,10 +163,10 @@ func Load(env platformconfig.Env) (Config, error) {
 
 	return Config{
 		bocha: bocha, tavily: tavily, brave: brave, searxng: searxng,
-		evidenceCursorActiveKeyID:  activeCursorKeyID,
-		evidenceCursorKeys:         cursorKeys,
-		feedSources:                feedSources,
-		providerOutputPolicies:     providerPolicies,
+		evidenceCursorActiveKeyID: activeCursorKeyID,
+		evidenceCursorKeys:        cursorKeys,
+		feedSources:               feedSources,
+		providerOutputPolicies:    providerPolicies,
 	}, nil
 }
 

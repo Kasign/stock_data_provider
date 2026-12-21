@@ -79,18 +79,18 @@ type PersistedConclusion struct {
 
 // PersistedNewsItem is the authorized News metadata and optional source excerpt shown in the report.
 type PersistedNewsItem struct {
-	EvidenceID         string     `json:"evidence_id"`
-	NewsID             string     `json:"news_id"`
-	SourceRef          string     `json:"source_ref"`
-	CanonicalURL       string     `json:"canonical_url,omitempty"`
-	Title              string     `json:"title"`
-	PublisherName      string     `json:"publisher_name"`
-	PublisherDomain    string     `json:"publisher_domain"`
-	PublishedAt        *time.Time `json:"published_at"`
-	ContentLevel       string     `json:"content_level"`
-	ContentExcerpt     string     `json:"content_excerpt"`
-	QualityStatus      string     `json:"quality_status"`
-	Limitations        []string   `json:"limitations"`
+	EvidenceID      string     `json:"evidence_id"`
+	NewsID          string     `json:"news_id"`
+	SourceRef       string     `json:"source_ref"`
+	CanonicalURL    string     `json:"canonical_url,omitempty"`
+	Title           string     `json:"title"`
+	PublisherName   string     `json:"publisher_name"`
+	PublisherDomain string     `json:"publisher_domain"`
+	PublishedAt     *time.Time `json:"published_at"`
+	ContentLevel    string     `json:"content_level"`
+	ContentExcerpt  string     `json:"content_excerpt"`
+	QualityStatus   string     `json:"quality_status"`
+	Limitations     []string   `json:"limitations"`
 }
 
 // PersistedNewsClaim is the Research-owned rule conclusion tied to Evidence.
