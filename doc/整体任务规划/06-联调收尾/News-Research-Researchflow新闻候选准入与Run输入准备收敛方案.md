@@ -1,6 +1,12 @@
 # News / Research / Researchflow 新闻候选准入与 Run 输入准备收敛方案
 
-- 状态：开发契约基线，待按本文实施
+- 状态：代码职责迁移已完成，待 CI 与整体 Review 验收
+- 最近实现基线：`543a9d7cfe8ec37d2ba28ad4892151e4f101759c`
+- 已完成：Research 候选准入 Application、News Search/Feed 候选 DTO 与入库入口、Researchflow Run 输入准备器、Server 依赖装配。
+- 已删除：News Bootstrap 原 Run 输入准备器及其旧测试；News 不再承担证券关联和 Run NewsID 冻结。
+- 已新增：Research 准入规则测试、Researchflow “先准入后入库”编排测试。
+- 待完成：检查 CI 结果、根据失败修复、全量代码 Review、确认跨模块边界与文档一致。
+- 未执行：本地 gofmt、go test、race、vet；不能将其记录为通过。
 - 分支：`repair_all`
 - 制定基线：`69647c2f8f7fb17615736f3f14198b950d70eeec`
 - 目标：统一 Feed/Search 新闻进入 Run 的正式证据链，恢复 Research 对证券关联的准入职责，并将 Run 输入准备迁回 Researchflow。
