@@ -16,18 +16,18 @@ const (
 // NewsCandidateAdmissionRequest 是 Research 判断新闻是否进入某次证券 Run 的输入。
 // 这里只传递研究判断需要的字段，不暴露 News Domain Candidate。
 type NewsCandidateAdmissionRequest struct {
-	Source          NewsCandidateSource
-	TargetSymbol    string
-	SearchQuery          string
+	Source              NewsCandidateSource
+	TargetSymbol        string
+	SearchQuery         string
 	SearchQueryDimension string
-	SearchQuerySymbol    string
-	SearchQueryScoped    bool
-	PublishedAt     *time.Time
-	PublishedAtFrom time.Time
-	PublishedAtTo   time.Time
-	SubjectRefs     []string
-	Title           string
-	Summary         string
+	SearchQuerySymbol   string
+	SearchQueryScoped   bool
+	PublishedAt         *time.Time
+	PublishedAtFrom     time.Time
+	PublishedAtTo       time.Time
+	SubjectRefs         []string
+	Title               string
+	Summary             string
 }
 
 // NewsCandidateAdmissionResult 返回明确的准入结论和原因码。

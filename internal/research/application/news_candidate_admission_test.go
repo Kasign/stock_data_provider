@@ -10,6 +10,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 	from := time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 12, 21, 15, 59, 59, 0, time.UTC)
 	published := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	outside := from.Add(-time.Second)
 
 	tests := []struct {
 		name    string
@@ -21,6 +22,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			name: "Search without SubjectRefs uses target-scoped query",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
+				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuery: "600000.SH A股新闻", SearchQueryDimension: "report_research",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
 				PublishedAt: &published, PublishedAtFrom: from, PublishedAtTo: to,
@@ -116,7 +118,7 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
 				SearchQuerySymbol: "600000.SH", SearchQueryScoped: true,
-				PublishedAt: timePointer(from.Add(-time.Second)), PublishedAtFrom: from, PublishedAtTo: to,
+				PublishedAt: &outside, PublishedAtFrom: from, PublishedAtTo: to,
 			},
 			reason: "published_at_out_of_window",
 		},
@@ -148,4 +150,3 @@ func TestServiceEvaluateNewsCandidateUsesResearchAdmissionRule(t *testing.T) {
 	}
 }
 
-func timePointer(value time.Time) *time.Time { return &value }
