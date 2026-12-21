@@ -5,6 +5,7 @@ package contract
 import (
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	evidencecontract "example.com/stock-analysis-flow/internal/news/contract/evidence"
+	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 )
 
 // 配置 DTO 与入口别名。
@@ -36,6 +37,12 @@ const (
 	EvidenceCursorActiveKeyIDEnv = newsconfig.EvidenceCursorActiveKeyIDEnv
 	EvidenceCursorKeyRingEnv     = newsconfig.EvidenceCursorKeyRingEnv
 )
+
+// Run 输入准备参数由 News Stage 定义，跨模块只通过此稳定别名传递。
+type PreparedEvidenceParameters = newsstage.PreparedEvidenceParameters
+type PreparedProviderOutcome = newsstage.PreparedProviderOutcome
+
+const PrepareEvidenceStageCode = newsstage.PrepareEvidenceStageCode
 
 // Evidence 查询请求、响应与稳定枚举。
 type (
