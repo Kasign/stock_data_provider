@@ -33,7 +33,6 @@ func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization
 	ctx context.Context, observation domain.Observation, purpose string, level domain.AuthorizationContentLevel,
 	version domain.NewsItemVersion, _ time.Time,
 	authorize func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
-	_ ...*time.Time,
 ) (domain.ContentLayers, domain.Observation, error) {
 	current := domain.CurrentAuthorizationPolicySet{EvaluatedAt: time.Now().UTC(), Policies: []domain.CurrentAuthorizationPolicy{{
 		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
