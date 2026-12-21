@@ -2,7 +2,7 @@
 
 - 最后核验：2026-12-21
 - 核验分支：`repair_all`
-- 核验 HEAD：`4e7df52bcc13a399b0e7ec1df65d83a5867eb254`
+- 核验 HEAD：`973cab8943180accca39c11d930f8d2f974c71a7`
 - 模块当前状态：[News 当前任务状态](../../news/当前任务状态和进度.md)
 - 模块任务范围：[News 模块总规划](../../news/模块总任务规划和进度.md)
 
@@ -18,19 +18,17 @@
 ## 当前代码与自动化状态
 
 - News Repository/Migration、Feed Stage、Researchflow News Evidence 读取及 Search 入库代码已迁移到 PublishedAt 语义。
-- Search 成功入库时，News Application 精确返回 Observation/Version；但当前 Run 参数只冻结 NewsID，没有冻结这次入库对应的 VersionID/ObservationID。报告导入会按 NewsID + SystemAsOf 解析唯一 PIT 可见版本，并将解析后的 VersionID 写入 Research Evidence，后续授权读取会核对该版本。该行为不能替代“Run 精确绑定本次 Search 入库版本”，此项仍未完成。
-- HEAD `4e7df52bcc13a399b0e7ec1df65d83a5867eb254` 的 Go Test Suite 与 Required checks 已通过。
-- 同一 HEAD 的 Integration CI 失败：工作流中的逐用例校验仍使用旧的 `available_at` 子测试名；不是当前测试代码失败。修正门禁名称并补齐门禁结果汇总后重跑。
-- 当前尚未完成最新 HEAD 的完整 Integration CI。
+- Search 成功入库时，News Application 返回精确 Observation/Version；Run 只冻结合并去重后的 NewsID。报告导入时由 News 按 PublishedAt + SystemAsOf 选择唯一 PIT 可见版本，Research Evidence 保存该 VersionID；后续报告读取按同一 VersionID 回到 News，News 根据版本记录定位关联 Observation 并复核授权。ObservationID 不需要在 Research 中重复保存，也不需要再次冻结到 Run 参数。
+- 当前 HEAD `973cab89` 的 Required checks 已通过；Go Test Suite 在父提交 `93b98d74` 通过，Integration CI 在代码修复提交 `0b4facd1` 通过。HEAD `973cab89` 只改文档，没有新的 Integration CI 运行。
 
 ## 仍需完成的收尾
 
 | 优先级 | 项目 | 完成条件 |
 |---|---|---|
-| P1 | Integration CI 门禁修复 | 使用当前 PublishedAt 子测试名称；所有 continue-on-error 的关键集成步骤都纳入最终汇总，不能漏报 |
-| P1 | Search 精确版本绑定 | 将 Search 入库返回的 ObservationID/VersionID 与 NewsID 一起冻结到 Run 证据关联，并在报告导入时使用该 VersionID；补充版本变化/重试回归测试 |
+| 已完成 | Integration CI 门禁修复 | PublishedAt 测试名称已更新，关键集成步骤已纳入最终汇总；对应 Integration CI 通过 |
+| 已完成 | News / Research 证据链 Review | 已确认 Run 只冻结 NewsID、Research Evidence 保存实际 VersionID、后续读取复用该版本；不增加重复的 Run 级版本绑定 |
 | P1 | 真实部署与历史 Run | 在目标环境执行真实 Feed/Search、Research Context/Claim、报告持久化与授权回读 |
-| P2 | 文档与 Schema 最终扫尾 | 确认当前有效文档、Schema、Golden 不再描述 News AvailableAt 规则 |
+| P2 | 文档与 Schema 最终扫尾 | 继续检查当前有效文档、Schema、Golden 是否残留已废弃的 News AvailableAt 规则 |
 
 ## 模块职责边界
 
