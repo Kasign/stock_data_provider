@@ -23,9 +23,6 @@ type feedStage struct {
 	SourcePolicies   []newsconfig.FeedSource
 	ProviderPolicies []newsconfig.ProviderOutputPolicyRegistration
 
-	availabilityQualifier *newsapp.QualifyCollectedAvailability
-	availabilityRecorder  *newsapp.RecordCollectedAvailability
-	availabilityReviewer  *newsapp.ReviewCollectedAvailability
 }
 
 // newFeedSourceCatalog builds the immutable source catalog shared by Feed
@@ -51,7 +48,6 @@ func newFeedStage(
 ) (*feedStage, error) {
 	feedSources := cfg.FeedSources()
 	providerPolicies := cfg.ProviderOutputPolicies()
-	qualifications := cfg.AvailabilityQualifications()
 	if len(feedSources) == 0 {
 		if len(qualifications) > 0 {
 			return nil, errors.New("News availability qualifications require explicit trusted Feed source registrations")
@@ -69,63 +65,14 @@ func newFeedStage(
 		return nil, err
 	}
 	providerBindings := providerPolicyBindings(providerPolicies)
-	if err := validateG1Bindings(registrations, providerBindings, qualifications); err != nil {
-		return nil, fmt.Errorf("validate News G1 source/provider/qualification bindings: %w", err)
+	if err := validateG1Bindings(registrations, providerBindings, nil); err != nil {
+		return nil, fmt.Errorf("validate News Feed source/provider bindings: %w", err)
 	}
 	var outputPolicyCatalog *newsprovider.StaticOutputPolicyCatalog
 	if len(providerBindings) > 0 {
 		outputPolicyCatalog, err = newsprovider.NewStaticOutputPolicyCatalog(providerBindings)
 		if err != nil {
 			return nil, fmt.Errorf("validate trusted News Provider output policy catalog: %w", err)
-		}
-	}
-	qualificationCatalog, err := newssource.NewStaticAvailabilityQualificationCatalog(qualifications)
-	if err != nil {
-		return nil, fmt.Errorf("validate trusted News availability qualification catalog: %w", err)
-	}
-	qualificationFieldPaths := qualificationFieldPaths(qualifications)
-	var availabilityQualifier *newsapp.QualifyCollectedAvailability
-	var availabilityRecorder *newsapp.RecordCollectedAvailability
-	var availabilityReviewer *newsapp.ReviewCollectedAvailability
-	var reviewRuleVersion string
-	if len(qualifications) > 0 {
-		reviewRuleVersion, err = availabilityReviewRuleVersion(qualifications)
-		if err != nil {
-			return nil, fmt.Errorf("resolve News availability review rule version: %w", err)
-		}
-	}
-	if len(qualificationFieldPaths) > 0 {
-		availabilityQualifier, err = newsapp.NewQualifyCollectedAvailability(qualificationCatalog)
-		if err != nil {
-			return nil, fmt.Errorf("create News collected availability qualifier: %w", err)
-		}
-		var providerResolver newsapp.ProviderOutputPolicyResolver
-		if outputPolicyCatalog != nil {
-			providerResolver = outputPolicyCatalog
-		}
-		recordEvidence, err := newsapp.NewRecordAvailabilityEvidence(
-			ports, sourceCatalog, providerResolver, ingestID,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("create News availability evidence recorder: %w", err)
-		}
-		availabilityRecorder, err = newsapp.NewRecordCollectedAvailability(recordEvidence)
-		if err != nil {
-			return nil, fmt.Errorf("create News collected availability recorder: %w", err)
-		}
-		reviewRule, err := newsapp.NewSourceQualifiedAvailabilityReviewRule(qualificationCatalog, reviewRuleVersion)
-		if err != nil {
-			return nil, fmt.Errorf("create News source-qualified availability review rule: %w", err)
-		}
-		reviewDecision, err := newsapp.NewReviewAvailabilityDecision(
-			ports, reviewRule, ingestID, ports,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("create News availability decision reviewer: %w", err)
-		}
-		availabilityReviewer, err = newsapp.NewReviewCollectedAvailability(reviewDecision, reviewRuleVersion)
-		if err != nil {
-			return nil, fmt.Errorf("create News collected availability reviewer: %w", err)
 		}
 	}
 
@@ -143,19 +90,8 @@ func newFeedStage(
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed IngestCollectedSource use case: %w", err)
 	}
-	var adapter *newsstage.FeedCollectionAdapter
-	if availabilityReviewer != nil {
-		adapter, err = newsstage.NewFeedCollectionAdapterWithAvailabilityReview(
-			registrations, collect, ingest, availabilityQualifier, qualificationFieldPaths,
-			availabilityRecorder, availabilityReviewer,
-		)
-	} else if availabilityQualifier != nil {
-		adapter, err = newsstage.NewFeedCollectionAdapterWithAvailabilityRecording(
-			registrations, collect, ingest, availabilityQualifier, qualificationFieldPaths, availabilityRecorder,
-		)
-	} else {
-		adapter, err = newsstage.NewFeedCollectionAdapter(registrations, collect, ingest)
-	}
+	// Feed 与 Search 统一使用 PublishedAt；采集后不再执行独立 AvailableAt 资格审核。
+	adapter, err := newsstage.NewFeedCollectionAdapter(registrations, collect, ingest)
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed collection Stage adapter: %w", err)
 	}
@@ -175,9 +111,6 @@ func newFeedStage(
 	return &feedStage{
 		Adapter: adapter, ResourceRefs: resourceRefs,
 		SourcePolicies: sourcePolicies, ProviderPolicies: providerPolicies,
-		availabilityQualifier: availabilityQualifier,
-		availabilityRecorder:  availabilityRecorder,
-		availabilityReviewer:  availabilityReviewer,
 	}, nil
 }
 
