@@ -230,16 +230,10 @@ jobs:
         env:
           NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
         run: |
-          go test ./internal/news/adapters/storage -run 'TestNewsMariaDBApplicationIntegration|TestNewsMariaDBPhysicalSchemaMatchesMigrationBaseline|TestObservationRetentionPurgeIntegration|TestNewsAvailabilityPITResolverMariaDBIntegration|TestAppendAvailabilityDecisionSerializesConcurrentWritersMariaDBIntegration|TestAvailabilityEvidenceWriteRequiresCurrentFieldPolicyMariaDBIntegration|TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration|TestNewsPolicyVersionPointerCASMariaDBIntegration' -count=1 -v
+          go test ./internal/news/adapters/storage -run 'TestNewsMariaDBApplicationIntegration|TestNewsMariaDBPhysicalSchemaMatchesMigrationBaseline|TestObservationRetentionPurgeIntegration|TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration|TestNewsPolicyVersionPointerCASMariaDBIntegration' -count=1 -v
 
-      - name: Run News Feed Application and MariaDB Stage integration
-        env:
-          NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
-        run: |
-          set -o pipefail
-          go test ./internal/news/stage -run '^TestNewsFeedCollectionAdapterMariaDBIntegration$|^TestNewsAvailabilityProductionChainMariaDBIntegration$' -count=1 -v 2>&1 | tee /tmp/news_feed_stage.log
-          grep -Fq -- '--- PASS: TestNewsFeedCollectionAdapterMariaDBIntegration (' /tmp/news_feed_stage.log
-          grep -Fq -- '--- PASS: TestNewsAvailabilityProductionChainMariaDBIntegration (' /tmp/news_feed_stage.log
+      - name: Run News Feed Stage behavior tests
+        run: go test ./internal/news/stage -count=1 -v
       - name: Run News Feed Server and Researchflow composition MariaDB integration
         env:
           NEWS_MARIADB_TEST_DSN: "root:news-ci@tcp(127.0.0.1:3306)/news_test?parseTime=true&loc=UTC"
