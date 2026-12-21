@@ -303,13 +303,13 @@ func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
 	ctx context.Context,
 	runKey string,
 	candidates []newscontract.SearchCandidate,
-) newscontract.searchCandidateIngestResult {
+) newscontract.SearchCandidateIngestResult {
 	domainCandidates := make([]newsdomain.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		domainCandidates = append(domainCandidates, searchCandidateFromContract(candidate))
 	}
 	result := c.ingestSearchCandidates(ctx, runKey, domainCandidates)
-	out := newscontract.searchCandidateIngestResult{
+	out := newscontract.SearchCandidateIngestResult{
 		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
 		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
 		FailureReasons:   cloneSearchFailureReasons(result.FailureReasons),

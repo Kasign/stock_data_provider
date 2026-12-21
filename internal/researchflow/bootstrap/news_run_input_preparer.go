@@ -181,11 +181,15 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParametersWithIdempotency(
 			return nil, err
 		}
 		if admissionErr != nil || !admission.Accepted {
-			rejectedSearchCandidates++
+			reason := admission.ReasonCode
 			if admissionErr != nil {
-				prepared.Diagnostics = append(prepared.Diagnostics, "news_research_candidate_admission_failed")
+				reason = "admission_failed"
 			}
-			if admission.ReasonCode == "published_at_missing" {
+			if reason == "" {
+				reason = "relation_unconfirmed"
+			}
+			searchRejectedReasons[reason]++
+			if reason == "published_at_missing" {
 				prepared.Diagnostics = appendResearchflowDiagnostic(prepared.Diagnostics, "news_search_publication_time_unknown")
 			}
 			continue

@@ -41,7 +41,7 @@ type searchCandidateIngestor struct {
 	policies map[string]newsconfig.ProviderOutputPolicyRegistration
 }
 
-func newsearchCandidateIngestor(
+func newSearchCandidateIngestor(
 	cfg newsconfig.Config,
 	providerCodes []string,
 	repository *Repository,
