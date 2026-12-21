@@ -28,6 +28,7 @@ type researchflowComposition struct {
 	quantCapabilities  *quantbootstrap.ResearchflowCapabilities
 	quantResultReader  *researchflowQuantResultReader
 	newsEvidenceReader *researchflowNewsEvidenceReader
+	researchService    researchbootstrap.Service
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
 	quantResultsForRun quantResultsForRunUseCase
@@ -255,7 +256,10 @@ func newResearchflowCompositionWithSearchProviderSet(
 	// Report Projector 是完整报告的唯一生产者：把已验证的 Quant 结果、News Evidence 和 Research 结论组合起来。
 	// 如果必要的 Quant 读取能力没有装配，就不创建 Projector；报告型 Run 会在创建时被拒绝，
 	// 避免所有 Stage 都执行完了，最后才发现根本没有生成完整报告的能力。
-	var reportProjector researchflowbootstrap.ReportProjector
+	var (
+		reportProjector researchflowbootstrap.ReportProjector
+		researchService researchbootstrap.Service
+	)
 	if quantCapabilities != nil && quantResultsForRun != nil {
 		researchRepositories, repoErr := researchbootstrap.NewRepositories(shared.DB)
 		if repoErr != nil {
@@ -263,7 +267,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		}
 		reportCallerRef := reportProjectionCallerRef(declarations)
 		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
-		researchService, serviceErr := researchbootstrap.NewServiceWithClaims(
+		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
 		)
 		if serviceErr != nil {
@@ -330,7 +334,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		moduleCapabilities: declarations,
 		clock:              clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,
-		projector: reportProjector,
+		projector: reportProjector, researchService: researchService,
 	}, nil
 }
 

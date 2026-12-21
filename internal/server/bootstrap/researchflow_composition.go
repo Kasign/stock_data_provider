@@ -80,12 +80,19 @@ func newResearchflowOwnerCompositionFromExecution(
 		return nil, errors.New("Researchflow Owner composition requires execution dependencies and a positive Run Deadline")
 	}
 	identity := ownerSessionResearchflowIdentity{}
+	var inputPreparer researchflowbootstrap.CreateRunInputPreparer
+	if execution.researchService != nil {
+		inputPreparer, err = researchflowbootstrap.NewNewsRunInputPreparer(execution.newsCapabilities, execution.researchService)
+		if err != nil {
+			return nil, fmt.Errorf("create Researchflow News Run input preparer: %w", err)
+		}
+	}
 	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
 		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
 		IDs: execution.ids, WorkflowSet: execution.workflowSet,
 		Persistence:              execution.persistence,
 		CompleteReportsAvailable: execution.projector != nil,
-		CreateRunInputPreparer:   execution.newsCapabilities,
+		CreateRunInputPreparer:   inputPreparer,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
