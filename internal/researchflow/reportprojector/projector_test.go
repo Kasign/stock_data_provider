@@ -372,14 +372,14 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 	version1, locator1 := "version-1", "news-1"
 	version2, locator2 := "version-2", "news-2"
 	asOf := projectionRequest().SystemAsOf
-	availableAt := asOf.Add(-2 * time.Hour)
+	publishedAt := asOf.Add(-2 * time.Hour)
 	evidence := []researchapp.EvidenceRecord{
 		{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:1", SourceVersion: &version1, SourceLocator: &locator1, ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)}},
-		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:2", SourceVersion: &version2, SourceLocator: &locator2, ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)}},
+		{EvidenceID: "ev-2", EvidenceDraft: researchapp.EvidenceDraft{SourceOwner: "news", SourceRef: "news:2", SourceVersion: &version2, SourceLocator: &locator2, ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)}},
 	}
 	contents := []EvidenceContent{
-		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", Title: "公告一", ContentLevel: "summary", ContentExcerpt: "营业收入同比增长。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
-		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "version-2", SourceRef: "news:2", Title: "公告二", ContentLevel: "summary", ContentExcerpt: "净利润同比下降。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
+		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "version-1", SourceRef: "news:1", Title: "公告一", ContentLevel: "summary", ContentExcerpt: "营业收入同比增长。", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
+		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "version-2", SourceRef: "news:2", Title: "公告二", ContentLevel: "summary", ContentExcerpt: "净利润同比下降。", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 	}
 	claims, refs, reasons, err := projector.buildNewsConclusions(context.Background(), projectionRequest(), evidence, contents)
 	if err != nil {
@@ -416,42 +416,38 @@ func TestBuildNewsConclusionsPropagatesFailure(t *testing.T) {
 	}
 }
 
-func TestClassifyNewsTimePositionPrefersVerifiedAvailabilityTime(t *testing.T) {
+func TestClassifyNewsTimePositionUsesPublishedAt(t *testing.T) {
 	tradeDates := []string{"2026-12-03"}
 	systemAsOf := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
-	publishedAt := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
-	availableAt := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
-	got := classifyNewsTimePosition(&availableAt, tradeDates, systemAsOf)
-	if !strings.Contains(got, "来源发布时间显示为目标交易日晚些时候") {
-		t.Fatalf("verified availability must determine the historical position, got %q", got)
+	publishedAt := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
+	got := classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "来源发布时间晚于目标交易日") {
+		t.Fatalf("PublishedAt after trade date should be described as later background, got %q", got)
 	}
-
-	availableAt = time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)
-	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	publishedAt = time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)
+	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
 	if !strings.Contains(got, "来源发布时间早于目标交易日") {
-		t.Fatalf("verified pre-trade-date availability must be explicit, got %q", got)
+		t.Fatalf("PublishedAt before trade date should be explicit, got %q", got)
 	}
-
-	availableAt = time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC) // 09:00 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
-	if !strings.Contains(got, "目标交易日盘前") {
-		t.Fatalf("verified pre-market availability must be distinguished, got %q", got)
+	publishedAt = time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC) // 09:00 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	if !strings.Contains(got, "盘前") {
+		t.Fatalf("pre-market publication should be distinguished, got %q", got)
 	}
-	availableAt = time.Date(2026, 12, 3, 2, 30, 0, 0, time.UTC) // 10:30 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	publishedAt = time.Date(2026, 12, 3, 2, 30, 0, 0, time.UTC) // 10:30 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
 	if !strings.Contains(got, "上午交易时段") {
-		t.Fatalf("verified intraday availability must be distinguished, got %q", got)
+		t.Fatalf("intraday publication should be distinguished, got %q", got)
 	}
-	availableAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC) // 15:30 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, &availableAt, tradeDates, systemAsOf)
+	publishedAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC) // 15:30 Asia/Shanghai
+	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
 	if !strings.Contains(got, "收盘后") {
-		t.Fatalf("verified post-close availability must be distinguished, got %q", got)
+		t.Fatalf("post-close publication should be distinguished, got %q", got)
 	}
-
-	var noPublishedAt *time.Time
-	got = classifyNewsTimePosition(noPublishedAt, tradeDates, systemAsOf)
-	if !strings.Contains(got, "来源发布时间显示为目标交易日收盘后") || strings.Contains(got, "已验证") {
-		t.Fatalf("unverified publication time must be described as source-declared, got %q", got)
+	var missing *time.Time
+	got = classifyNewsTimePosition(missing, tradeDates, systemAsOf)
+	if !strings.Contains(got, "发布时间未知") {
+		t.Fatalf("missing PublishedAt should remain unknown, got %q", got)
 	}
 }
 
@@ -460,18 +456,17 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 	sourceVersion, sourceLocator := "version:1", "news:1"
 	excerpt := "公司披露了最新经营数据，收入同比增长。"
 	publishedAt := asOf.Add(-2 * time.Hour)
-	publishedAt := asOf.Add(-time.Hour)
 	evidence := []researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
 		SubjectRefs: []string{"600519.SH"}, SourceOwner: "news", SourceRef: "source:1",
 		DiscoveryProvider: stringPtr("brave"), PublisherName: stringPtr("贵州茅台"), PublisherDomain: stringPtr("www.sse.com.cn"),
-		SourceVersion: &sourceVersion, SourceLocator: &sourceLocator, ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf,
+		SourceVersion: &sourceVersion, SourceLocator: &sourceLocator, ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf,
 		SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid", Limitations: []string{},
 	}}}
 	evidence[0].ContentFingerprint = strings.Repeat("a", 64)
 	contents := []EvidenceContent{{EvidenceID: "ev-1", NewsID: "news:1", VersionID: "version:1", SourceRef: "source:1",
 		DiscoveryProvider: "brave", PublisherName: "贵州茅台", PublisherDomain: "www.sse.com.cn",
 		NewsContentFingerprint: evidence[0].ContentFingerprint, ContentLevel: "summary", ContentExcerpt: excerpt,
-		PublishedAt: &publishedAt, AvailableAt: &availableAt, SystemObservedAt: asOf.Add(2 * time.Hour), SystemAsOf: asOf, QualityStatus: "valid", }}
+		PublishedAt: &publishedAt, PublishedAt: &publishedAt, SystemObservedAt: asOf.Add(2 * time.Hour), SystemAsOf: asOf, QualityStatus: "valid", }}
 	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "quant-1", ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-03", Period: "20d", QualityStatus: "valid", ResultStatus: "completed",
 		Payload: json.RawMessage("{\"sma20\":123.45,\"metrics\":[{\"metric_code\":\"momentum_5d\",\"value\":\"0.12\",\"unit\":\"ratio\",\"period\":\"5d\",\"metric_status\":\"available\"}]}")}}
@@ -576,12 +571,12 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 
 func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
-	availableAt := asOf.Add(-time.Hour)
+	publishedAt := asOf.Add(-time.Hour)
 	makeEvidence := func(id, newsID, version, source string) researchapp.EvidenceRecord {
 		locator, sourceVersion := newsID, version
 		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: source, SourceVersion: &sourceVersion, SourceLocator: &locator,
-			ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid",
+			ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid",
 		}}
 		record.ContentFingerprint = strings.Repeat("b", 64)
 		return record
@@ -589,9 +584,9 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 	evidence := []researchapp.EvidenceRecord{makeEvidence("ev-1", "news-1", "v1", "source-1"), makeEvidence("ev-2", "news-2", "v2", "source-2")}
 	contents := []EvidenceContent{
 		{EvidenceID: "ev-1", NewsID: "news-1", VersionID: "v1", SourceRef: "source-1", NewsContentFingerprint: evidence[0].ContentFingerprint,
-			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 		{EvidenceID: "ev-2", NewsID: "news-2", VersionID: "v2", SourceRef: "source-2", NewsContentFingerprint: evidence[1].ContentFingerprint,
-			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
+			Title: "同一公告", ContentLevel: "summary", ContentExcerpt: "完全相同的新闻摘要。", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour)},
 	}
 	input, err := explanationInput(projectionRequest(), researchapp.ResearchContext{}, evidence, contents, nil, nil, researchapp.ReportConclusion{})
 	if err != nil {
@@ -609,12 +604,12 @@ func TestExplanationInputDeduplicatesExactContentFingerprints(t *testing.T) {
 
 func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
-	availableAt := asOf.Add(-time.Hour)
+	publishedAt := asOf.Add(-time.Hour)
 	makeEvidence := func(id, newsID, fingerprint string) researchapp.EvidenceRecord {
 		version, locator := "version-"+id, newsID
 		record := researchapp.EvidenceRecord{EvidenceID: id, EvidenceDraft: researchapp.EvidenceDraft{
 			SourceOwner: "news", SourceRef: "source-" + id, SourceVersion: &version, SourceLocator: &locator,
-			ContentLevel: "summary", AvailableAt: &availableAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "unknown",
+			ContentLevel: "summary", PublishedAt: &publishedAt, SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "unknown",
 		}}
 		record.ContentFingerprint = fingerprint
 		return record
@@ -625,7 +620,7 @@ func TestExplanationInputMarksIdenticalExcerptsAsNonIndependent(t *testing.T) {
 		return EvidenceContent{
 			EvidenceID: record.EvidenceID, NewsID: newsID, VersionID: *record.SourceVersion,
 			SourceRef: record.SourceRef, NewsContentFingerprint: record.ContentFingerprint,
-			Title: "不同转载标题", ContentLevel: "summary", ContentExcerpt: "完全相同的摘要文本。", AvailableAt: &availableAt,
+			Title: "不同转载标题", ContentLevel: "summary", ContentExcerpt: "完全相同的摘要文本。", PublishedAt: &publishedAt,
 			SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "unknown",
 		}
 	}
@@ -650,7 +645,7 @@ func TestGenerateExplanationRecordsEveryState(t *testing.T) {
 	publishedAt := request.SystemAsOf.Add(-time.Hour)
 	base := []researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
 		SourceOwner: "news", SourceRef: "news:1", ContentLevel: "summary",
-		AvailableAt: &availableAt, SystemAsOf: request.SystemAsOf,
+		PublishedAt: &publishedAt, SystemAsOf: request.SystemAsOf,
 		SystemObservedAt: request.SystemAsOf.Add(time.Hour),
 	}}}
 	quant := []resultvalidation.QuantResultEnvelope{{ResultID: "q1"}}
