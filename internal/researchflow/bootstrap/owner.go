@@ -11,6 +11,9 @@ import (
 // OwnerServicesDependencies are the trusted Root inputs required to assemble
 // Researchflow's authenticated Run use cases. The concrete Application Services
 // remain owned by Researchflow Bootstrap.
+// CreateRunInputPreparer 是 Researchflow Bootstrap 对外公开的 Run 输入准备契约。
+type CreateRunInputPreparer = application.CreateRunInputPreparer
+
 type OwnerServicesDependencies struct {
 	Identity    RequestIdentity
 	Clock       DatabaseClock
