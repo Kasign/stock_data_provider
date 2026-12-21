@@ -140,7 +140,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		RequestedContentLevel: string(newscontract.EvidenceContentSummary),
 		SystemAsOf:            systemAsOf,
 		NewsID:                newsID,
-		// 只有 News 能证明 available_at 不晚于 Run 截止点时，才允许导入 Research。
+		// 只有 News 的 PublishedAt 不晚于 Run 截止点时，才允许导入 Research。
 		// 未证明的新闻由上面的 ErrEvidencePITNotFound 分支省略，不进入 Context/Claim。
 		IdempotencyKey: fmt.Sprintf("researchflow:run-evidence:%q:%q:%q:%q:strict",
 			runRef, newsID, systemAsOf.UTC().Format(time.RFC3339Nano),
@@ -187,7 +187,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
 		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||
-		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) || {
+		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) {
 		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
 	}
 	return value, nil
