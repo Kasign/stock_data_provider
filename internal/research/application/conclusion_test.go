@@ -24,7 +24,7 @@ func newsConclusionService(t *testing.T, now time.Time, evidence *evidenceRepoFa
 func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
-		"ev_news_1": evidenceFixtureWithStance(t, "ev_news_1", now, researchevidence.StanceNeutral),
+		"ev_news_1": newsConclusionEvidenceFixture(t, "ev_news_1", now),
 	}}
 	service, claimRepo, authorizer := newsConclusionService(t, now, evidence)
 
@@ -70,10 +70,13 @@ func TestBuildNewsConclusionAcceptsNeutralEvidenceAsSupportingBasis(t *testing.T
 	}
 }
 
-func evidenceWithoutAvailableAt(t *testing.T, id string, now time.Time) researchevidence.Evidence {
+func evidenceWithoutPublishedAt(t *testing.T, id string, now time.Time) researchevidence.Evidence {
 	t.Helper()
 	value := evidenceFixture(t, id, now)
-	value.AvailableAt = nil
+	value.SourceOwner = researchevidence.SourceNews
+	version, locator := "version:"+id, "news:"+id
+	value.SourceVersion, value.SourceLocator = &version, &locator
+	value.PublishedAt = nil
 	fingerprint, err := value.ComputeContentFingerprint()
 	if err != nil {
 		t.Fatalf("ComputeContentFingerprint() error = %v", err)
@@ -82,9 +85,9 @@ func evidenceWithoutAvailableAt(t *testing.T, id string, now time.Time) research
 	return value
 }
 
-func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
+func TestBuildNewsConclusionStrictRejectsUnknownPublishedAt(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
-	value := evidenceWithoutAvailableAt(t, "ev_news_2", now)
+	value := evidenceWithoutPublishedAt(t, "ev_news_2", now)
 	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{"ev_news_2": value}}
 	service, claimRepo, _ := newsConclusionService(t, now, evidence)
 
@@ -92,7 +95,7 @@ func TestBuildNewsConclusionStrictRejectsUnknownAvailableAt(t *testing.T) {
 		RunRef: "run-1", EvidenceRef: "ev_news_2", SystemAsOf: now, CallerRef: "researchflow:worker",
 	})
 	if err == nil {
-		t.Fatal("strict news conclusion must reject unknown available_at")
+		t.Fatal("strict news conclusion must reject unknown PublishedAt")
 	}
 	if claimRepo.appended {
 		t.Fatal("rejected news conclusion must not persist a Claim")
@@ -124,7 +127,7 @@ func TestBuildNewsConclusionRejectsMissingEvidenceAndUntrustedCaller(t *testing.
 func TestBuildNewsConclusionDoesNotCreateClaimWithoutAuthorizedExcerpt(t *testing.T) {
 	now := time.Date(2026, 12, 4, 8, 0, 0, 0, time.UTC)
 	evidence := &evidenceRepoFake{values: map[string]researchevidence.Evidence{
-		"ev_news_no_body": evidenceFixtureWithStance(t, "ev_news_no_body", now, researchevidence.StanceNeutral),
+		"ev_news_no_body": newsConclusionEvidenceFixture(t, "ev_news_no_body", now),
 	}}
 	service, claimRepo, _ := newsConclusionService(t, now, evidence)
 	got, err := service.BuildNewsConclusion(context.Background(), BuildNewsConclusionCommand{
@@ -369,4 +372,19 @@ func TestBuildReportConclusionFailsClosedWithoutRiskOrQuant(t *testing.T) {
 	if _, err := service.BuildReportConclusion(context.Background(), invalidStatus); err == nil {
 		t.Fatal("unknown risk status must fail closed")
 	}
+}
+
+func newsConclusionEvidenceFixture(t *testing.T, id string, now time.Time) researchevidence.Evidence {
+	t.Helper()
+	value := evidenceFixtureWithStance(t, id, now, researchevidence.StanceNeutral)
+	value.SourceOwner = researchevidence.SourceNews
+	version, locator := "version:"+id, "news:"+id
+	published := now.Add(-time.Hour)
+	value.SourceVersion, value.SourceLocator, value.PublishedAt = &version, &locator, &published
+	fingerprint, err := value.ComputeContentFingerprint()
+	if err != nil {
+		t.Fatalf("ComputeContentFingerprint() error = %v", err)
+	}
+	value.ContentFingerprint = fingerprint
+	return value
 }

@@ -111,8 +111,8 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 	if record.EvidenceID != command.EvidenceRef {
 		return NewsConclusion{}, applicationFault(fault.ClassInternal, "stored_evidence_identity_mismatch", "Stored Research Evidence identity does not match the requested reference", nil)
 	}
-	if record.AvailableAt == nil {
-		return NewsConclusion{}, validationFault("news_conclusion_strict_pit_required", "strict news conclusion requires a source-proven available_at", nil)
+	if record.SourceOwner == researchevidence.SourceNews && (record.PublishedAt == nil || record.PublishedAt.After(command.SystemAsOf)) {
+		return NewsConclusion{}, validationFault("news_conclusion_strict_pit_required", "news conclusion requires PublishedAt not later than Run cutoff", nil)
 	}
 	// Evidence metadata is not a news conclusion. Without an authorized source
 	// excerpt, keep the Evidence but do not persist a metadata-only reported_fact Claim.
@@ -282,10 +282,6 @@ func newsConclusionText(record EvidenceRecord, title, excerpt string) string {
 	if record.PublishedAt != nil {
 		published = record.PublishedAt.UTC().Format(time.RFC3339)
 	}
-	available := "公开可见时间未证实"
-	if record.AvailableAt != nil {
-		available = record.AvailableAt.UTC().Format(time.RFC3339)
-	}
 	subjects := "标的未提供"
 	if len(record.SubjectRefs) > 0 {
 		subjects = strings.Join(uniqueNonBlankSorted(record.SubjectRefs), ",")
@@ -295,8 +291,8 @@ func newsConclusionText(record EvidenceRecord, title, excerpt string) string {
 		title = "未提供标题"
 	}
 	return fmt.Sprintf(
-		"来源公告《%s》的授权内容摘录记载：%s。来源：%s（%s）；发布时间：%s；公开可见时间：%s；涉及标的：%s；证据质量：%s，内容级别：%s。",
-		title, excerpt, record.SourceRef, record.SourceOwner, published, available,
+		"来源公告《%s》的授权内容摘录记载：%s。来源：%s（%s）；发布时间：%s；涉及标的：%s；证据质量：%s，内容级别：%s。",
+		title, excerpt, record.SourceRef, record.SourceOwner, published,
 		subjects, record.QualityStatus, record.ContentLevel,
 	)
 }
