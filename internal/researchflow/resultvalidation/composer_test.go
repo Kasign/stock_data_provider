@@ -267,7 +267,7 @@ func TestComposeResultRejectsEvidenceOutsideStrictPIT(t *testing.T) {
 			name: "published_at not UTC",
 			mutate: func(draft *researchapp.EvidenceDraft, cutoff time.Time) {
 				value := cutoff.Add(-time.Minute).In(time.FixedZone("offset", 8*60*60))
-				draft.AvailableAt = &value
+				draft.PublishedAt = &value
 			},
 		},
 	}
