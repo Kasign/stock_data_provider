@@ -37,6 +37,16 @@ const (
 	EvidenceCursorKeyRingEnv     = newsconfig.EvidenceCursorKeyRingEnv
 )
 
+// Run 新闻候选查询与正式入库 DTO。
+type (
+	SearchCandidate               = SearchCandidate
+	SearchProviderOutcome         = SearchProviderOutcome
+	SearchCandidateResult         = SearchCandidateResult
+	FeedCandidate                 = FeedCandidate
+	SearchProviderIngestOutcome   = SearchProviderIngestOutcome
+	SearchCandidateIngestResult   = SearchCandidateIngestResult
+)
+
 // Evidence 查询请求、响应与稳定枚举。
 type (
 	EvidencePurposeCode           = evidencecontract.EvidencePurposeCode

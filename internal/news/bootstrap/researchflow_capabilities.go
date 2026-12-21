@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
@@ -202,6 +204,177 @@ func (c *ResearchflowCapabilities) PublishPolicies(ctx context.Context, reposito
 		return err
 	}
 	return nil
+}
+
+// SearchForResearch 获取目标证券研究所需的 Search 候选。
+ // 查询范围由调用方构造并显式传入，News 只执行 Provider 搜索，不判断证券关联。
+func (c *ResearchflowCapabilities) SearchForResearch(
+	ctx context.Context,
+	query string,
+	queryDimension string,
+	limit int,
+) newscontract.SearchCandidateResult {
+	if c == nil || c.searchCandidates == nil {
+		return newscontract.SearchCandidateResult{Status: string(newsdomain.SearchSkipped), FailureCode: "provider_set_not_configured"}
+	}
+	result := c.searchCandidates.Execute(ctx, newsdomain.SearchRequest{
+		Query: query, QueryDimension: queryDimension, Limit: limit,
+	})
+	out := newscontract.SearchCandidateResult{
+		Status: string(result.Status), FailureCode: result.FailureCode,
+		Candidates: make([]newscontract.SearchCandidate, 0, len(result.Candidates)),
+		Outcomes: make([]newscontract.SearchProviderOutcome, 0, len(result.Outcomes)),
+	}
+	for _, candidate := range result.Candidates {
+		out.Candidates = append(out.Candidates, searchCandidateToContract(candidate))
+	}
+	for _, outcome := range result.Outcomes {
+		out.Outcomes = append(out.Outcomes, newscontract.SearchProviderOutcome{
+			ProviderCode: outcome.ProviderCode, QueryDimension: outcome.QueryDimension,
+			Status: string(outcome.Status), CandidateCount: outcome.CandidateCount,
+			ErrorCode: outcome.ErrorCode, Retryable: outcome.Retryable,
+			DurationNS: outcome.Duration.Nanoseconds(), ObservedAt: outcome.ObservedAt.UTC(),
+		})
+	}
+	return out
+}
+
+// ListFeedCandidates 读取已正式入库且处于发布时间窗口内的 Feed 新闻。
+// 这里只返回候选事实和既有 NewsID，是否关联目标证券由 Research 判断。
+func (c *ResearchflowCapabilities) ListFeedCandidates(
+	ctx context.Context,
+	from, to, systemAsOf time.Time,
+) ([]newscontract.FeedCandidate, []string, error) {
+	if c == nil || c.repository == nil || c.repository.ports == nil || len(c.feedSources) == 0 {
+		return []newscontract.FeedCandidate{}, []string{}, nil
+	}
+	if ctx == nil || from.IsZero() || to.IsZero() || systemAsOf.IsZero() || from.After(to) || to.After(systemAsOf) {
+		return nil, nil, newsapp.ErrInvalidEvidenceQuery
+	}
+	sourceRefs := make([]string, 0, len(c.feedSources))
+	seenSources := make(map[string]struct{}, len(c.feedSources))
+	for _, source := range c.feedSources {
+		if source.SourceID == "" {
+			continue
+		}
+		if _, exists := seenSources[source.SourceID]; exists {
+			continue
+		}
+		seenSources[source.SourceID] = struct{}{}
+		sourceRefs = append(sourceRefs, source.SourceID)
+	}
+	if len(sourceRefs) == 0 {
+		return []newscontract.FeedCandidate{}, []string{}, nil
+	}
+	if len(sourceRefs) > 50 {
+		sourceRefs = sourceRefs[:50]
+	}
+	request := newsapp.ListEvidenceRequest{
+		CallerRef: "service:researchflow", PurposeCode: newsapp.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: newsapp.EvidenceContentMetadata, SystemAsOf: systemAsOf.UTC(),
+		Filters: &newsapp.EvidenceQueryFilters{SourceRefs: sourceRefs, PublishedAtFrom: &from, PublishedAtTo: &to},
+		PageSize: 100,
+	}
+	diagnostics := []string{}
+	if diagnosticReader, ok := c.repository.ports.(interface {
+		CountAmbiguousEvidenceVersionsAt(context.Context, newsapp.ListEvidenceRequest) (int, error)
+	}); ok {
+		count, err := diagnosticReader.CountAmbiguousEvidenceVersionsAt(ctx, request)
+		if err != nil {
+			diagnostics = append(diagnostics, "news_feed_version_ambiguity_check_failed")
+		} else if count > 0 {
+			diagnostics = append(diagnostics, "news_evidence_version_ambiguous")
+		}
+	}
+	records, err := c.repository.ports.ListEvidenceVersionsAt(ctx, request)
+	if err != nil {
+		return nil, diagnostics, err
+	}
+	if len(records) > newsapp.MaximumEvidenceSnapshotSize {
+		return nil, append(diagnostics, "news_feed_evidence_limit_exceeded"), errResearchFeedEvidenceLimitExceeded
+	}
+	candidates := make([]newscontract.FeedCandidate, 0, len(records))
+	for _, record := range records {
+		if record.Version.NewsID == "" || record.Version.PublishedAt == nil || record.Version.PublishedAt.IsZero() {
+			continue
+		}
+		candidates = append(candidates, newscontract.FeedCandidate{
+			NewsID: record.Version.NewsID, PublishedAt: cloneNewsTime(record.Version.PublishedAt),
+			SubjectRefs: append([]string(nil), record.Observation.Candidate.SubjectRefs...),
+			Title: record.Version.Title, Summary: record.Observation.Candidate.ProviderSummary,
+		})
+	}
+	return candidates, diagnostics, nil
+}
+
+// IngestResearchSearchCandidates 只接收 Research 已准入的候选并执行正式入库。
+func (c *ResearchflowCapabilities) IngestResearchSearchCandidates(
+	ctx context.Context,
+	runKey string,
+	candidates []newscontract.SearchCandidate,
+) newscontract.SearchCandidateIngestResult {
+	domainCandidates := make([]newsdomain.Candidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		domainCandidates = append(domainCandidates, searchCandidateFromContract(candidate))
+	}
+	result := c.IngestSearchCandidates(ctx, runKey, domainCandidates)
+	out := newscontract.SearchCandidateIngestResult{
+		Status: result.Status, NewsIDs: append([]string(nil), result.NewsIDs...),
+		Ingested: result.Ingested, Failed: result.Failed, FailureCode: result.FailureCode,
+		FailureReasons: cloneSearchFailureReasons(result.FailureReasons),
+		ProviderRuns: make([]newscontract.SearchProviderIngestOutcome, 0, len(result.ProviderRuns)),
+	}
+	for _, value := range result.ProviderRuns {
+		out.ProviderRuns = append(out.ProviderRuns, newscontract.SearchProviderIngestOutcome{
+			ProviderCode: value.ProviderCode, Status: value.Status, Ingested: value.Ingested,
+			Failed: value.Failed, FailureCode: value.FailureCode,
+			FailureReasons: cloneSearchFailureReasons(value.FailureReasons),
+		})
+	}
+	return out
+}
+
+func searchCandidateToContract(value newsdomain.Candidate) newscontract.SearchCandidate {
+	return newscontract.SearchCandidate{
+		ProviderCode: value.ProviderCode, ProviderItemID: value.ProviderItemID, SourceItemID: value.SourceItemID,
+		PublisherName: value.PublisherName, Author: value.Author, PublisherDomain: value.PublisherDomain,
+		Title: value.Title, ProviderSummary: value.ProviderSummary, SubjectRefs: append([]string(nil), value.SubjectRefs...),
+		RawURL: value.RawURL, CanonicalURL: value.CanonicalURL, PublishedAtRaw: value.PublishedAtRaw,
+		PublishedAt: cloneNewsTime(value.PublishedAt), FetchedAt: cloneNewsTime(value.FetchedAt),
+		NormalizedAt: cloneNewsTime(value.NormalizedAt), ObservedAt: value.ObservedAt,
+		QueryDimension: value.QueryDimension, MissingFields: append([]string(nil), value.MissingFields...),
+	}
+}
+
+func searchCandidateFromContract(value newscontract.SearchCandidate) newsdomain.Candidate {
+	return newsdomain.Candidate{
+		ProviderCode: value.ProviderCode, ProviderItemID: value.ProviderItemID, SourceItemID: value.SourceItemID,
+		PublisherName: value.PublisherName, Author: value.Author, PublisherDomain: value.PublisherDomain,
+		Title: value.Title, ProviderSummary: value.ProviderSummary, SubjectRefs: append([]string(nil), value.SubjectRefs...),
+		RawURL: value.RawURL, CanonicalURL: value.CanonicalURL, PublishedAtRaw: value.PublishedAtRaw,
+		PublishedAt: cloneNewsTime(value.PublishedAt), FetchedAt: cloneNewsTime(value.FetchedAt),
+		NormalizedAt: cloneNewsTime(value.NormalizedAt), ObservedAt: value.ObservedAt,
+		QueryDimension: value.QueryDimension, MissingFields: append([]string(nil), value.MissingFields...),
+	}
+}
+
+func cloneNewsTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := value.UTC()
+	return &copy
+}
+
+func cloneSearchFailureReasons(values map[string]int) map[string]int {
+	if values == nil {
+		return map[string]int{}
+	}
+	out := make(map[string]int, len(values))
+	for key, value := range values {
+		out[key] = value
+	}
+	return out
 }
 
 // IngestSearchCandidates persists active-search results as News observations.
