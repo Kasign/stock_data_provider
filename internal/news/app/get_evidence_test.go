@@ -74,11 +74,12 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 		ObservedAt: observedAt, Candidate: domain.Candidate{PublishedAtRaw: "2026-11-09T07:00:00Z"},
 		RetentionUntil: now.Add(time.Hour).UTC(),
 	}
+	publishedAt := observedAt.Add(-time.Minute)
 	version := domain.NewsItemVersion{
 		ID: "version-evidence-1", NewsID: "news-evidence-1", VersionNo: 1,
 		Fingerprint: strings.Repeat("b", 64), Title: "headline",
 		PublisherName: "publisher", PublisherDomain: "publisher.example",
-		ObservedAt: observedAt, ObservationID: observation.ID, PublishedAt: timePointer(observedAt.Add(-time.Minute)),
+		ObservedAt: observedAt, ObservationID: observation.ID, PublishedAt: &publishedAt,
 		Content: domain.ContentLayers{
 			SourceSummary: "source summary",
 			Body:          &domain.ContentPayload{Origin: domain.ContentOriginFeedBody, Format: domain.ContentFormatPlainText, Kind: domain.ContentFullText, Text: "full article body"},
