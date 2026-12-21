@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:researchflow:report-research-parameters:1.0.0",
+  "title": "Report Research Parameters",
+  "description": "Per-Stage envelope for one report-bearing Run that collects News Feeds and computes four Quant Stages. Stage subtrees are references to their owning frozen schemas; no field definition is copied here.",
+  "type": "object",
+  "properties": {
+    "stages": {
+      "type": "object",
+      "properties": {
+        "news.collect_feeds": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
+        },
+        "quant.sma20": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantSMA20"
+        },
+        "quant.factor": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantFactor"
+        },
+        "quant.trend": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantTrend"
+        },
+        "quant.risk": {
+          "$ref": "https://researchflow.invalid/parameter-schemas/doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json#/$defs/quantRisk"
+        }
+      },
+      "required": [
+        "news.collect_feeds",
+        "quant.sma20",
+        "quant.factor",
+        "quant.trend",
+        "quant.risk"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "stages"
+  ],
+  "additionalProperties": false
+}

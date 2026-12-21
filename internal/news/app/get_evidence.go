@@ -1,0 +1,267 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"strings"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/news/contract/evidence"
+	"example.com/stock-analysis-flow/internal/news/domain"
+)
+
+var ErrEvidenceAuthorizationUnavailable = evidence.ErrEvidenceAuthorizationUnavailable
+
+// EvidenceReadAuthorizer 根据 Observation 记录的策略版本复核当前 Source、Endpoint 和 Provider 策略。
+type EvidenceReadAuthorizer interface {
+	ExecuteWithCurrentPolicies(context.Context, domain.Observation, string, domain.AuthorizationContentLevel, domain.CurrentAuthorizationPolicySet) error
+}
+
+// EvidenceAtomicContentRepository 在当前策略指针行锁保护下完成授权回调和精确正文读取。
+// 只有事务提交成功后才允许返回正文。
+type EvidenceAtomicContentRepository interface {
+	GetEvidenceContentWithCurrentAuthorization(
+		context.Context,
+		domain.Observation,
+		string,
+		domain.AuthorizationContentLevel,
+		domain.NewsItemVersion,
+		time.Time,
+		func(context.Context, domain.CurrentAuthorizationPolicySet, domain.Observation) error,
+	) (domain.ContentLayers, domain.Observation, error)
+}
+
+// GetEvidence 组合单版本 PIT、当前策略复核和内容级别裁剪。
+// 在授权通过前，不构造任何可向跨模块返回的内容 DTO。
+type GetEvidence struct {
+	repository    EvidencePITRepository
+	atomicContent EvidenceAtomicContentRepository
+	authorizer    EvidenceReadAuthorizer
+	now           func() time.Time
+}
+
+// NewGetEvidence 创建单条 Evidence 查询 Facade。
+func NewGetEvidence(
+	repository EvidencePITRepository,
+	authorizer EvidenceReadAuthorizer,
+) (*GetEvidence, error) {
+	if repository == nil || authorizer == nil {
+		return nil, ErrEvidenceAuthorizationUnavailable
+	}
+	atomicContent, ok := repository.(EvidenceAtomicContentRepository)
+	if !ok {
+		return nil, ErrEvidenceAuthorizationUnavailable
+	}
+	return &GetEvidence{repository: repository, atomicContent: atomicContent, authorizer: authorizer, now: time.Now}, nil
+}
+
+// Execute 只返回 PIT 可见且当前授权仍有效的证据；授权失败时返回空 DTO。
+func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (ResearchEvidenceRecord, error) {
+	if u == nil || u.repository == nil || u.atomicContent == nil || u.authorizer == nil || u.now == nil || ctx == nil {
+		return ResearchEvidenceRecord{}, ErrInvalidEvidenceQuery
+	}
+	if err := ctx.Err(); err != nil {
+		return ResearchEvidenceRecord{}, err
+	}
+	now := u.now().UTC()
+	if request.Validate(now) != nil {
+		return ResearchEvidenceRecord{}, ErrInvalidEvidenceQuery
+	}
+	pit, err := u.repository.GetEvidenceVersionAt(ctx, request)
+	if err != nil {
+		return ResearchEvidenceRecord{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return ResearchEvidenceRecord{}, err
+	}
+	if !validEvidencePITRecord(pit, request) {
+		return ResearchEvidenceRecord{}, ErrInvalidEvidenceQuery
+	}
+	contentLevel := domain.AuthorizationContentLevel(request.RequestedContentLevel)
+	if err := ctx.Err(); err != nil {
+		return ResearchEvidenceRecord{}, err
+	}
+	// 当前策略锁定、授权复核和正文读取必须共享一个 MariaDB 事务。
+	content, currentObservation, err := u.atomicContent.GetEvidenceContentWithCurrentAuthorization(
+		ctx, pit.Observation, string(request.PurposeCode), contentLevel, pit.Version, request.SystemAsOf,
+		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
+			return u.authorizer.ExecuteWithCurrentPolicies(readCtx, observation, string(request.PurposeCode), contentLevel, current)
+		},
+	)
+	if err != nil {
+		if errors.Is(err, ErrNewsCurrentPolicyUnavailable) {
+			return ResearchEvidenceRecord{}, errors.Join(ErrEvidenceAuthorizationUnavailable, err)
+		}
+		return ResearchEvidenceRecord{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return ResearchEvidenceRecord{}, err
+	}
+	pit.Observation = currentObservation
+	// 以原子事务中重新读取的 Observation 为准。保留期过期不等于载荷已清理；
+	// 只有清理任务实际写入 PayloadPurgedAt 后，才隐藏对应的候选审计载荷。
+	if currentObservation.PayloadPurgedAt != nil {
+		pit.Observation.Candidate = domain.Candidate{}
+	}
+	pit.Version.Content = content
+	return researchEvidenceRecordFromPIT(pit, request), nil
+}
+
+func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) bool {
+	observation, version := pit.Observation, pit.Version
+	// observed_at 必须是合法审计值，但允许晚于研究截止点；真正的 PIT 门槛是 PublishedAt。
+	if observation.ID == "" || observation.NewsID != request.NewsID ||
+		version.ID == "" || version.NewsID != request.NewsID ||
+		(request.VersionID != "" && version.ID != request.VersionID) ||
+		version.VersionNo < 1 || version.ObservationID != observation.ID ||
+		pit.SourceRef == "" || pit.SourceRef != observation.SourceID ||
+		pit.ProviderRef != observation.ProviderCode ||
+		observation.ObservedAt.IsZero() || version.ObservedAt.IsZero() ||
+		!validEvidenceUTC(observation.ObservedAt) || !validEvidenceUTC(version.ObservedAt) {
+		return false
+	}
+	if !observation.RetentionUntil.IsZero() &&
+		(!validEvidenceUTC(observation.RetentionUntil) || !observation.RetentionUntil.After(observation.ObservedAt)) {
+		return false
+	}
+	if version.PublishedAt == nil || version.PublishedAt.IsZero() ||
+		!validEvidenceUTC(*version.PublishedAt) ||
+		version.PublishedAt.After(request.SystemAsOf) {
+		// 发布时间缺失或晚于研究截止点的新闻，不属于本次历史 Evidence。
+		return false
+	}
+	if observation.PayloadPurgedAt != nil {
+		if observation.PayloadPurgedAt.IsZero() || !validEvidenceUTC(*observation.PayloadPurgedAt) ||
+			observation.RetentionUntil.IsZero() || observation.PayloadPurgedAt.Before(observation.RetentionUntil) ||
+			!reflect.DeepEqual(observation.Candidate, domain.Candidate{}) {
+			return false
+		}
+	}
+	return true
+}
+
+func researchEvidenceRecordFromPIT(
+	pit EvidencePITRecord,
+	request GetEvidenceRequest,
+) ResearchEvidenceRecord {
+	kind := evidenceContentKind(request.RequestedContentLevel)
+	layers := domain.RestrictContentLayers(pit.Version.Content, kind)
+	record := ResearchEvidenceRecord{
+		NewsID:                pit.Version.NewsID,
+		ObservationID:         pit.Observation.ID,
+		VersionID:             pit.Version.ID,
+		VersionNo:             pit.Version.VersionNo,
+		ContentFingerprint:    pit.Version.Fingerprint,
+		SourceRef:             pit.Observation.SourceID,
+		CanonicalURL:          pit.CanonicalURL,
+		IdentityStatus:        string(pit.Observation.IdentityStatus),
+		BusinessQualityStatus: EvidenceBusinessQualityUnknown,
+		QualityStatus:         EvidenceQualityUnknown,
+		PublishedAt:           cloneEvidenceTime(pit.Version.PublishedAt),
+		SystemObservedAt:      pit.Version.ObservedAt.UTC(),
+		ContentLevel:          actualEvidenceContentLevel(layers),
+		SystemAsOf:            request.SystemAsOf.UTC(),
+		RelationStatus:        EvidenceRelationNotProvided,
+		RelationRefs:          append([]string{}, pit.Observation.Candidate.SubjectRefs...),
+	}
+	if len(record.RelationRefs) > 0 {
+		record.RelationStatus = EvidenceRelationProvided
+	}
+	if pit.ProviderRef != "" {
+		provider := pit.ProviderRef
+		record.ProviderRef = &provider
+	}
+	if pit.Version.Title != "" {
+		value := pit.Version.Title
+		record.Title = &value
+	}
+	if pit.Version.PublisherName != "" {
+		value := pit.Version.PublisherName
+		record.PublisherName = &value
+	}
+	if pit.Version.PublisherDomain != "" {
+		value := pit.Version.PublisherDomain
+		record.PublisherDomain = &value
+	}
+	if pit.Observation.Candidate.PublishedAtRaw != "" {
+		value := pit.Observation.Candidate.PublishedAtRaw
+		record.PublishedAtRaw = &value
+	}
+	record.FetchedAt = cloneEvidenceTime(pit.Observation.Candidate.FetchedAt)
+	record.NormalizedAt = cloneEvidenceTime(pit.Observation.Candidate.NormalizedAt)
+	providerSummary := ""
+	if request.RequestedContentLevel != EvidenceContentMetadata {
+		providerSummary = strings.TrimSpace(pit.Observation.Candidate.ProviderSummary)
+		if providerSummary != "" && record.ContentLevel == EvidenceContentMetadata {
+			record.ContentLevel = EvidenceContentSummary
+		}
+	}
+	if excerpt := evidenceExcerpt(layers, providerSummary, pit.ProviderRef); excerpt != "" {
+		record.ContentExcerpt = &excerpt
+	}
+	return record
+}
+
+func evidenceContentKind(level EvidenceContentLevel) domain.ContentKind {
+	switch level {
+	case EvidenceContentSummary:
+		return domain.ContentAbstract
+	case EvidenceContentSnippet:
+		return domain.ContentSnippet
+	case EvidenceContentFull:
+		return domain.ContentFullText
+	default:
+		return domain.ContentMetadata
+	}
+}
+
+func actualEvidenceContentLevel(layers domain.ContentLayers) EvidenceContentLevel {
+	level := EvidenceContentMetadata
+	if layers.SourceSummary != "" {
+		level = EvidenceContentSummary
+	}
+	if layers.Body != nil {
+		if bodyLevel, ok := domain.AuthorizationContentLevelForKind(layers.Body.Kind); ok {
+			switch bodyLevel {
+			case domain.AuthorizationContentSummary:
+				if level == EvidenceContentMetadata {
+					level = EvidenceContentSummary
+				}
+			case domain.AuthorizationContentSnippet:
+				level = EvidenceContentSnippet
+			case domain.AuthorizationContentFull:
+				level = EvidenceContentFull
+			}
+		}
+	}
+	return level
+}
+
+func evidenceExcerpt(layers domain.ContentLayers, providerSummary, providerRef string) string {
+	parts := make([]string, 0, 3)
+	if providerSummary = strings.TrimSpace(providerSummary); providerSummary != "" {
+		label := "搜索 Provider 摘要"
+		if providerRef = strings.TrimSpace(providerRef); providerRef != "" {
+			label += "（" + providerRef + "）"
+		}
+		parts = append(parts, label+"："+providerSummary)
+	}
+	if value := strings.TrimSpace(layers.SourceSummary); value != "" {
+		parts = append(parts, value)
+	}
+	if layers.Body != nil {
+		if value := strings.TrimSpace(layers.Body.Text); value != "" {
+			parts = append(parts, value)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+func cloneEvidenceTime(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	clone := value.UTC()
+	return &clone
+}

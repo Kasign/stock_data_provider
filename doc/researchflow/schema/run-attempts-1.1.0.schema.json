@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://researchflow.invalid/schema/run-attempts-1.1.0",
+  "title": "Researchflow Run Attempts 1.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_ref",
+    "attempts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "run_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "attempt_ref",
+          "run_ref",
+          "stage_ref",
+          "attempt_no",
+          "status",
+          "started_at",
+          "finished_at",
+          "fault_ref",
+          "output_ref",
+          "reason_codes",
+          "diagnostic_refs"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.1.0"
+          },
+          "attempt_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "run_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stage_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_no": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": [
+              "running",
+              "succeeded",
+              "degraded",
+              "failed",
+              "timed_out",
+              "cancelled"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "fault_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason_codes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "diagnostic_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

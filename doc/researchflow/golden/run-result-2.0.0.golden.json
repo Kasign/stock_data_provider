@@ -1,0 +1,66 @@
+{
+  "schema_version": "2.0.0",
+  "run_ref": "run-1",
+  "system_as_of": "2026-12-04T08:00:00Z",
+  "sources": {
+    "context_id": "ctx-1",
+    "context_version": 1,
+    "context_source_refs": [
+      "news_evidence_version:news_001:v1"
+    ],
+    "context_evidence_refs": [
+      "ev-1"
+    ],
+    "quant_result_refs": [
+      "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "quant_snapshot_refs": [
+      "snapshot-1"
+    ],
+    "evidence_refs": [
+      "ev-1"
+    ],
+    "claim_refs": [
+      "clm-0000000000000001"
+    ]
+  },
+  "conclusion": {
+    "text": "本次任务完成 4 个量化步骤并生成 1 条新闻结论；风险结论为 pass；新闻公开可见时间未证实，报告降级为仅供研究参考。",
+    "actionability": "research_only",
+    "data_status": "degraded",
+    "degrade_reasons": [
+      "news_available_at_unverified"
+    ],
+    "news_conclusion_refs": [
+      "clm-0000000000000001"
+    ],
+    "generator_version": "research-conclusion-rules/1.0.0"
+  },
+  "explanation_status": "absent",
+  "risk_decision": {
+    "decision_id": "risk-1",
+    "status": "pass",
+    "rule_set_version": "risk-v1",
+    "evaluated_at": "2026-12-04T08:00:00Z",
+    "system_as_of": "2026-12-04T08:00:00Z",
+    "reasons": [
+      {
+        "code": "max_drawdown",
+        "severity": "block",
+        "status": "not_triggered",
+        "safe_message": "未触发阻断条件",
+        "rule_ref": "rule-max-drawdown-v1",
+        "evidence_refs": [
+          "ev-1"
+        ]
+      }
+    ],
+    "input_refs": [
+      "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+  },
+  "limitations": [
+    "news_available_at_unverified",
+    "仅覆盖已授权的输入快照"
+  ]
+}
