@@ -73,12 +73,13 @@ func NewResultAssociationVerifier(
 }
 
 // NewGetResultsForRun constructs the Quant Application result-discovery use case.
-// The caller must pass a Run Stage set only after Researchflow Owner authorization.
+// Run/Stage snapshots are read internally from Researchflow persistence, never accepted from HTTP input.
 func NewGetResultsForRun(
+	runs quantcontract.RunStageReader,
 	outputs quantcontract.StageOutputAssociationReader,
 	results quantcontract.ResultReader,
 ) (quantcontract.GetResultsForRun, error) {
-	return quantapplication.NewGetResultsForRun(resultAssociationContracts(), outputs, results)
+	return quantapplication.NewGetResultsForRun(resultAssociationContracts(), runs, outputs, results)
 }
 
 func resultAssociationContracts() []quantapplication.ResultOutputContract {
