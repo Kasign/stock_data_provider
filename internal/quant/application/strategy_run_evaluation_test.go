@@ -159,9 +159,9 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	cases := []struct {
-		name  string
-		run   RunStageSet
-		ref   string
+		name string
+		run  RunStageSet
+		ref  string
 	}{
 		{
 			name: "another stage code",
