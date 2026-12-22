@@ -30,9 +30,9 @@ type StrategyMetricInput struct {
 	Metric        metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
 }
 
-// NewStrategyMetricInputFromFactor 把正式 Factor Decimal Payload 转成 Evaluator 使用的统一 Metric DTO。
+// newStrategyMetricInputFromFactor 把正式 Factor Decimal Payload 转成 Evaluator 使用的统一 Metric DTO。
 // 转换只搬运字段和精确十进制字符串，不经过 float64；调用方仍须保证源结果已通过授权读取。
-func NewStrategyMetricInputFromFactor(
+func newStrategyMetricInputFromFactor(
 	securityID, tradeDate, schemaVersion string, source factor.DecimalQuantMetric,
 ) (StrategyMetricInput, error) {
 	if err := source.Validate(); err != nil {
