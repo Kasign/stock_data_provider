@@ -15,6 +15,7 @@ import { createWatchlistRender } from "./views/watchlist/render.js";
 import { createScreeningView } from "./views/screening/index.js";
 import { bindStockSectors } from "./views/stocks/sectors.js";
 import { createResearchRunView } from "./views/research/run.js";
+import { bindQuantStrategies } from "./quant-strategies.js";
 import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSearchActiveOptionView } from "./stock-search-view.js";
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
@@ -2294,6 +2295,9 @@ async function runQuoteQuery(event) {
     }
   }
 }
+// 策略管理与研究任务共用同一份服务端策略清单；浏览器不缓存策略定义作为事实源。
+const quantStrategies = bindQuantStrategies({ getSettings: () => state.settings });
+
 const researchRun = createResearchRunView({
   state,
   errorMessage,
