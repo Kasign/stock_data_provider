@@ -4098,8 +4098,8 @@ func dailyBarQualityRank(status model.QualityStatus) int {
 // minimumRequiredPITDailyBars 计算本次 PIT 日线请求至少需要多少根历史数据。
 //
 // 有明确 start 日期时，优先使用 asOf 时点可见的交易所日历；日历不可用时，
-// 与覆盖率检查保持一致，退回工作日估算。没有 start 的回看请求按请求根数
-// 的 80% 计算，最少要求 20 根；短窗口至少要求 1 根。
+// 与覆盖率检查保持一致，退回工作日估算。没有 start 的回看请求把请求根数作为
+// 预期根数，沿用 PIT 覆盖率的 65% 门槛，避免短序列因自身日期范围很短而被误判达标。
 //
 // 这个值只用于在多个来源组之间选择更合适的一组，不会放宽后续正式覆盖率检查。
 func (s *DataService) minimumRequiredPITDailyBars(
@@ -4109,14 +4109,7 @@ func (s *DataService) minimumRequiredPITDailyBars(
 		return 1
 	}
 	if strings.TrimSpace(start) == "" {
-		if requested < 20 {
-			return 1
-		}
-		minimum := (requested*4 + 4) / 5
-		if minimum < 20 {
-			minimum = 20
-		}
-		return minimum
+		return minimumDailyBarCoverage(requested, requested)
 	}
 
 	// 有历史交易日历时，使用同一 asOf 时点的真实交易日数量。
