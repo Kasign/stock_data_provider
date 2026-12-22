@@ -124,7 +124,7 @@ func (reader runStageReader) GetRunStages(ctx context.Context, runRef string) (R
 			QualitySummaryRef: cloneStageAssociationRef(stage.QualitySummaryRef),
 		})
 	}
-	return RunStageSet{RunRef: result.Run.RunRef, Stages: stages}, nil
+	return RunStageSet{RunRef: result.Run.RunRef, RunStatus: result.Run.Status, Stages: stages}, nil
 }
 
 func cloneStageAssociationRef(value *string) *string {
