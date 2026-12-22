@@ -178,6 +178,17 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 			ref: "stage_strategy_1",
 		},
 		{
+			name: "running stage already has output",
+			run: func() RunStageSet {
+				outputRef := "output_already_written"
+				return RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+					RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode,
+					Status: "running", OutputRef: &outputRef,
+				}}}
+			}(),
+			ref: "stage_strategy_1",
+		},
+		{
 			name: "stage belongs to another run",
 			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
 				RunRef: "run_other", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running",
