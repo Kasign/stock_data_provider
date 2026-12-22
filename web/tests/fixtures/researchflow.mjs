@@ -47,7 +47,7 @@ export function makeRunAggregate({
       run_ref: runRef,
       status: runStatus,
       template_ref: "quant.research",
-      template_version: "1.0.0",
+      template_version: "1.1.0",
       created_at: CREATED_AT,
       started_at: CREATED_AT,
       finished_at: ["succeeded", "partial", "failed", "cancelled"].includes(runStatus) ? "2026-10-30T06:35:00Z" : null,
