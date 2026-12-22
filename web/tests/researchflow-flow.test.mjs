@@ -51,6 +51,29 @@ test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一
   assert.equal(command["Idempotency-Key"], undefined);
 });
 
+test("buildQuantResearchCommand 只接受明确策略引用和不可变版本，并写入可选 Stage", () => {
+  const command = buildQuantResearchCommand({
+    symbol: "600519.SH",
+    idempotencyKey: "strategy-run",
+    asOfDate: "2026-11-27",
+    strategyRef: "strategy_0123456789abcdef",
+    strategyVersion: 3
+  });
+  const stages = command.parameters.stages;
+  assert.deepEqual(stages["quant.strategy.evaluate"], {
+    strategy_ref: "strategy_0123456789abcdef",
+    strategy_version: 3
+  });
+  assert.throws(() => buildQuantResearchCommand({
+    symbol: "600519.SH", idempotencyKey: "bad-strategy",
+    strategyRef: "strategy_1"
+  }), /策略引用和正整数版本/);
+  assert.throws(() => buildQuantResearchCommand({
+    symbol: "600519.SH", idempotencyKey: "bad-version",
+    strategyRef: "strategy_1", strategyVersion: 0
+  }), /策略引用和正整数版本/);
+});
+
 test("buildQuantResearchCommand 拒绝非法标的格式（fail-closed，不发请求）", () => {
   for (const bad of ["", "600519", "600519.SH ", "abcdef", "600519.XY", "600519.SZ/../x", 123]) {
     assert.throws(() => buildQuantResearchCommand({ symbol: bad, idempotencyKey: "k" }),
