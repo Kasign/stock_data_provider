@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
+	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
 // StrategyVersionReader 只读取策略的一个不可变版本。
