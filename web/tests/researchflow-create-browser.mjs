@@ -219,9 +219,6 @@ try {
 
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
-    await page.locator('[data-open-run-ref="run-created-1"]').waitFor({ state: "visible" });
-    assert.equal(await page.locator("#recent-runs-count").textContent(), "1 条",
-      "登录后研究历史必须来自服务端 Run 列表");
     assert.deepEqual(pageErrors, [], "应用启动时不应有未捕获异常: " + pageErrors.join(" | "));
     await page.locator('.nav-link[data-view="research"]').click();
     await page.waitForTimeout(0);
@@ -232,6 +229,9 @@ try {
     await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
     await page.locator("#research-panel-run").waitFor({ state: "visible" });
     await page.locator("#tasks-view").waitFor({ state: "visible" });
+    await page.locator('[data-open-run-ref="run-created-1"]').waitFor({ state: "visible" });
+    assert.equal(await page.locator("#recent-runs-count").textContent(), "1 条",
+      "登录后研究历史必须来自服务端 Run 列表");
     await page.locator("#task-symbols").fill("600519");
     await page.locator("#idempotency-key").fill("browser-create-key");
     await page.locator("#task-strategy option[value=" + '"strategy_test|2"' + "]").waitFor({ state: "attached" });
@@ -325,6 +325,9 @@ try {
     });
     await secondPage.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     await secondPage.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+    await secondPage.locator('.nav-link[data-view="research"]').click();
+    await secondPage.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
+    await secondPage.locator("#tasks-view").waitFor({ state: "visible" });
     await secondPage.locator('[data-open-run-ref="run-created-1"]').waitFor({ state: "visible" });
     assert.equal(await secondPage.evaluate(() => localStorage.getItem("stock-provider-webui.recent-runs.v1")), null,
       "新浏览器没有本地历史副本");
