@@ -2240,8 +2240,6 @@ function activateTaskReference(record) {
     );
     return false;
   }
-  state.suppressedHistoryTaskId = "";
-  state.suppressedHistoryRunBase = "";
   state.taskContextGeneration += 1;
   abortRunResultRequest();
   state.runResultGeneration += 1;
@@ -3064,8 +3062,6 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     return;
   }
   // 导入完成后允许当前任务继续在页面中跟踪，但禁止它把引用重新写回被替换的本地历史。
-  const importedActiveTaskId = state.taskId;
-  const importedActiveTaskBase = state.runBase || state.settings.analysisBase;
   let nextSettings;
   try {
     nextSettings = saveSettings({
