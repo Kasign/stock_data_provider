@@ -106,7 +106,7 @@ func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
 	return quantcontract.StrategyDefinition{
 		Name: "均线策略", Description: "测试策略",
 		RuleSetVersion: "rules.v1", AlgorithmVersion: "strategy-evaluator.v1",
-		Rules: json.RawMessage(`{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma.v1","operator":"gt","threshold":"10"}]}`),
+		Rules: json.RawMessage(`{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]}`),
 		ParameterSchema: json.RawMessage(`{"type":"object"}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
@@ -151,7 +151,7 @@ func TestQuantStrategyHTTPCreateAndAppendImmutableVersions(t *testing.T) {
 	}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
 
-	body, _ := json.Marshal(definition)
+	body, _ := json.Marshal(quantStrategyCreateRequest{SchemaVersion: "1.0.0", Definition: definition})
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/quant/strategies", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(cookie)
@@ -166,7 +166,7 @@ func TestQuantStrategyHTTPCreateAndAppendImmutableVersions(t *testing.T) {
 		t.Fatalf("created response does not expose the generated immutable version: %+v", created)
 	}
 
-	appendBody, _ := json.Marshal(quantStrategyAppendVersionRequest{ExpectedVersion: 1, Definition: definition})
+	appendBody, _ := json.Marshal(quantStrategyAppendVersionRequest{SchemaVersion: "1.0.0", ExpectedVersion: 1, Definition: definition})
 	request = httptest.NewRequest(http.MethodPost, "/api/v1/owner/quant/strategies/strategy_test/versions", bytes.NewReader(appendBody))
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(cookie)
