@@ -186,7 +186,16 @@ try {
 
     // 创建走新 API；终态后读取降级结果。
     await page.waitForFunction(() => document.querySelector("#task-result-section") && !document.querySelector("#task-result-section").hidden, null, { timeout: 15000 });
-    await page.waitForFunction(() => (document.querySelector("#task-result-structured")?.children.length || 0) > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => (document.querySelector("#task-result-structured")?.children.length || 0) > 0, null, { timeout: 10000 }).catch(async (error) => {
+      const debug = await page.evaluate(() => ({
+        resultNote: document.querySelector("#task-result-note")?.textContent || "",
+        resultHTML: document.querySelector("#task-result-structured")?.innerHTML || "",
+        taskError: document.querySelector("#task-error")?.textContent || "",
+        taskStatus: document.querySelector("#task-status-pill")?.textContent || "",
+        runStatus: document.querySelector("#task-run-status-pill")?.textContent || ""
+      }));
+      throw new Error(error.message + " debug=" + JSON.stringify({ debug, createRequests, runPolls, resultReads, pageErrors }));
+    });
 
     assert.equal(createRequests, 1, "表单创建必须恰好调用一次 Researchflow 创建端点");
     assert.equal(csrfHeaderSeen, true, "创建请求必须携带 Owner Session CSRF Token");
