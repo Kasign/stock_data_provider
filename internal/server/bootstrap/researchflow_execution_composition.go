@@ -213,6 +213,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		}
 		quantResultReader = &researchflowQuantResultReader{getResult: getQuantResult}
 		quantResultsForRun, err = quantbootstrap.NewGetResultsForRun(
+			quantRunStageReaderAdapter{runs: runRepository},
 			quantStageOutputAssociationReader{reader: stageOutputReader}, quantResultReader,
 		)
 		if err != nil {
@@ -261,7 +262,7 @@ func newResearchflowCompositionWithSearchProviderSet(
 		}
 		reportCallerRef := reportProjectionCallerRef(declarations)
 		var serviceErr error
-		reportQuantSource := &runQuantResultSource{runs: runRepository, results: quantResultsForRun}
+		reportQuantSource := &runQuantResultSource{results: quantResultsForRun}
 		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
 			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
 		)
