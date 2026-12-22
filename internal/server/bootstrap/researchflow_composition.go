@@ -11,6 +11,7 @@ import (
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -60,6 +61,7 @@ type researchflowOwnerComposition struct {
 	cancelRun        researchflowCancelRunUseCase
 	getRunResult     researchflowGetRunResultUseCase
 	getRunAttempts   researchflowGetRunAttemptsUseCase
+	strategyDefinitions quantcontract.StrategyDefinitions // Owner API 只暴露 Quant 自己装配的策略定义服务。
 }
 
 func newResearchflowOwnerComposition(
@@ -114,6 +116,12 @@ func newResearchflowOwnerCompositionFromExecution(
 		getRun: services.GetRun, listRuns: services.ListRuns, cancelRun: services.CancelRun,
 		getRunAttempts: services.GetRunAttempts,
 		getRunResult:   services.GetRunResult,
+		strategyDefinitions: func() quantcontract.StrategyDefinitions {
+			if execution.quantCapabilities == nil {
+				return nil
+			}
+			return execution.quantCapabilities.StrategyDefinitions()
+		}(),
 	}, nil
 }
 
