@@ -16,7 +16,6 @@ import (
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
-	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -131,49 +130,10 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 }
 
 func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if len(r.Header.Values("Authorization")) > 0 {
-		status, code := http.StatusUnauthorized, "server.session_unauthenticated"
-		if hasCookie(r, h.cookieName) {
-			status, code = http.StatusBadRequest, "server.ambiguous_authentication"
-		}
-		writePublicError(w, r, status, publicError{
-			Class: "unauthenticated", Code: code,
-			Message: "Researchflow API requires Owner Session authentication only",
-		})
-		return nil, false
-	}
-	authenticated, cookie, err := h.authenticator.Authenticate(r)
-	if err != nil {
-		if !writePlatformFault(w, r, err) {
-			writePublicError(w, r, http.StatusInternalServerError, publicError{
-				Class: "internal", Code: "server.session_authentication_failed",
-				Message: "authentication is unavailable",
-			})
-		}
-		return nil, false
-	}
-	if authenticated == nil {
-		writePublicError(w, r, http.StatusInternalServerError, publicError{
-			Class: "internal", Code: "server.session_authentication_failed",
-			Message: "authentication is unavailable",
-		})
-		return nil, false
-	}
-	principal, ok := platformsecurity.PrincipalFromContextValue(authenticated.Context())
-	if !ok || principal.Kind != platformsecurity.IdentityOwner ||
-		principal.AuthMethod != platformsecurity.AuthMethodOwnerSession || principal.Subject != "owner" {
-		writePublicError(w, r, http.StatusForbidden, publicError{
-			Class: "forbidden", Code: "server.researchflow_owner_session_required",
-			Message: "Researchflow API requires a verified Owner Session",
-		})
-		return nil, false
-	}
-	if cookie != nil {
-		http.SetCookie(w, cookie)
-	}
-	return authenticated, true
+	return authenticateOwnerSessionRequest(
+		w, r, h.authenticator, h.cookieName,
+		"Researchflow", "server.researchflow_owner_session_required",
+	)
 }
 
 type researchflowHistoryItemResponse struct {
