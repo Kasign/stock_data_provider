@@ -4155,21 +4155,10 @@ func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.Adjustme
 }
 
 // coherentStoredSeriesWithPriority 负责分组和选择；coverageAware 决定使用哪套排序规则。
-// 这样 PIT 可以依据请求覆盖门槛选择来源，普通行情则继续遵守原有的最新日期优先规则。
+// PIT 按请求覆盖门槛选择来源；普通行情继续使用最新交易日优先的既有规则。
 func coherentStoredSeriesWithPriority(
 	bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int, coverageAware bool,
 ) ([]model.DailyBar, string) {
-// coherentStoredSeriesWithMinimum 只从同一来源、来源版本、周期、复权方式和归一化版本中选择一组日线。
-// 不同来源的数据不能拼接，否则会把不同 Provider 的价格口径混成一条历史序列。
-//
-// 选择顺序分两种情况：
-// 1. 至少有来源组达到本次请求的最低历史根数：只在达标组中优先选最新交易日，
-//    再比较平均质量。避免旧的完整组无条件压过更新且同样完整的组。
-// 2. 所有来源组都不达标：先选历史根数最多的组，再比较最新交易日和平均质量，
-//    尽可能返回最有希望满足覆盖率的单一来源；最终是否达标仍由后续覆盖率检查决定。
-//
-// FetchedAt、RecordedAt 等本地处理时间只用于审计，不能用于推断业务版本先后。
-func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int) ([]model.DailyBar, string) {
 	groups := map[string]*storedDailyBarSeriesGroup{}
 	for _, bar := range bars {
 		source := strings.TrimSpace(bar.Source)
@@ -4201,18 +4190,18 @@ func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.Adjustme
 		}
 		// 周期属于序列身份的一部分，不能把日线与其他周期放进同一个来源组。
 		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
-		g := groups[key]
-		if g == nil {
-			g = &storedDailyBarSeriesGroup{key: key}
-			groups[key] = g
+		group := groups[key]
+		if group == nil {
+			group = &storedDailyBarSeriesGroup{key: key}
+			groups[key] = group
 		}
-		g.bars = append(g.bars, bar)
-		g.qualityScore += dailyBarQualityRank(bar.QualityStatus)
-		if bar.TradeDate > g.newest {
-			g.newest = bar.TradeDate
+		group.bars = append(group.bars, bar)
+		group.qualityScore += dailyBarQualityRank(bar.QualityStatus)
+		if bar.TradeDate > group.newest {
+			group.newest = bar.TradeDate
 		}
-
 	}
+
 	if minimumRequiredBars < 1 {
 		minimumRequiredBars = 1
 	}
@@ -4239,7 +4228,6 @@ func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.Adjustme
 	return best.bars, ""
 }
 
-
 // storedSeriesGroupPreferredByRecency 保留普通行情原有的来源选择顺序：最新交易日优先，
 // 其次比较历史根数、质量总分和稳定分组键。这里只用于非 PIT 的缓存/增量读取。
 func storedSeriesGroupPreferredByRecency(candidate, current *storedDailyBarSeriesGroup) bool {
@@ -4255,7 +4243,7 @@ func storedSeriesGroupPreferredByRecency(candidate, current *storedDailyBarSerie
 	return candidate.key < current.key
 }
 
-// storedSeriesGroupPreferred 比较两个完整来源组，决定哪个更适合作为本次 PIT 结果。
+// storedSeriesGroupPreferred 比较两个 PIT 来源组，决定哪个更适合作为本次请求的历史输入。
 //
 // 达到最低根数的来源组优先于未达标组；两个组都达标时，最新交易日优先；
 // 两个组都未达标时，历史根数优先。质量比较使用平均等级，避免因为组内根数不同
