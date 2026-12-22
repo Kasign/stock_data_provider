@@ -789,7 +789,7 @@ test("活动 Run 引用仅作为当前浏览器入口，不再参与服务端历
   assert.match(persist, /localStorage\.setItem\(RUN_REFERENCE_KEY/);
   assert.doesNotMatch(persist, /safeReadRecentTasks|refreshHistoryAfterRunCreate|upsertRecentTask/);
   assert.match(app, /function refreshHistoryAfterRunCreate\(record\)[\s\S]*?refreshResearchflowHistory\(\)/);
-  assert.doesNotMatch(app, /suppressedHistoryTaskId|suppressedHistoryRunBase/);
+  assert.doesNotMatch(appSource, /suppressedHistoryTaskId|suppressedHistoryRunBase/);
 });
 
 test("task polling and saved task references are scoped to the analysis API base", () => {

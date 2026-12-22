@@ -123,12 +123,17 @@ export function taskStatusLabel(status) {
 
 export function runStatusLabel(status) {
   const map = {
+    created: "已创建",
+    queued: "排队中",
     running: "分析中",
+    cancelling: "正在取消",
+    succeeded: "分析完成",
     completed: "分析完成",
     blocked_data_quality: "数据质量阻断",
     rejected_request: "请求被拒绝",
     partial: "部分结果",
-    failed: "分析失败"
+    failed: "分析失败",
+    cancelled: "已取消"
   };
   return map[String(status ?? "").toLowerCase()] || String(status || "未知运行状态");
 }
