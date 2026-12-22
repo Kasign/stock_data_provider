@@ -64,7 +64,7 @@ func TestRunStageReaderProjectsOnlyAssociationFieldsAndCopiesReferences(t *testi
 	outputRef, qualityRef := "output:001", "quality:001"
 	underlying := &stageAssociationApplicationRunReaderStub{
 		result: application.CreateRunResult{
-			Run: application.RunSnapshot{RunRef: "run:001"},
+			Run: application.RunSnapshot{RunRef: "run:001", Status: application.RunStatusSucceeded},
 			Stages: []application.StageSnapshot{{
 				RunRef: "run:001", StageRef: "stage:001", StageCode: "quant.factor",
 				Status: application.StageStatusSucceeded, OutputRef: &outputRef,
@@ -77,7 +77,7 @@ func TestRunStageReaderProjectsOnlyAssociationFieldsAndCopiesReferences(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if underlying.runRef != "run:001" || result.RunRef != "run:001" || len(result.Stages) != 1 {
+	if underlying.runRef != "run:001" || result.RunRef != "run:001" || result.RunStatus != application.RunStatusSucceeded || len(result.Stages) != 1 {
 		t.Fatalf("unexpected Run Stage projection: source=%+v result=%+v", underlying, result)
 	}
 	stage := result.Stages[0]
