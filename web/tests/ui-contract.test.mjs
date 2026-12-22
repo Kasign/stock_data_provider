@@ -2189,26 +2189,12 @@ test("工作区导入与自选股存储使用同一规则识别带后缀的重�
 });
 
 
-test("清空或导入本地任务历史会隔离在途创建请求的晚到响应", () => {
-  assert.match(app, /taskHistoryGeneration: 0/);
-  const createStart = app.indexOf("async function createTask(event) {");
-  const createEnd = app.indexOf("async function startAnalysisForSymbol(", createStart + 1);
-  const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
-  assert.ok(creator, "任务创建方法必须存在");
-  assert.match(creator, /creationHistoryGeneration = state\.taskHistoryGeneration;/);
-  assert.match(creator, /const taskHistoryWasReplaced = creationHistoryGeneration !== state\.taskHistoryGeneration;/);
-  assert.match(creator, /if \(taskHistoryWasReplaced\) \{[\s\S]*?未重新写入该引用[\s\S]*?\} else \{[\s\S]*?refreshHistoryAfterRunCreate\(endpointRecord\)/);
-  const clearStart = app.indexOf("function clearRecentTaskHistory() {");
-  const clearEnd = app.indexOf("function setWatchlistFeedback(", clearStart + 1);
-  const clearBody = clearStart >= 0 && clearEnd > clearStart ? app.slice(clearStart, clearEnd) : "";
-  assert.match(clearBody, /state\.taskHistoryGeneration \+= 1;\s*state\.taskContextGeneration \+= 1;/);
-  const importBody = sourceBetween(
-    app,
-    "async function applyBrowserDataImport(imported, currentWatchlist, currentRecentTasks, currentWatchlistGroups, strategy, previewStorageSnapshot) {",
-    "\n\nsyncThemeControl(readTheme());",
-    "工作区导入"
-  );
-  assert.match(importBody, /applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?state\.taskHistoryGeneration \+= 1;\s*state\.taskContextGeneration \+= 1;/);
+test("研究历史刷新不依赖浏览器本地历史的清空或导入", () => {
+  assert.doesNotMatch(app, /taskHistoryGeneration|creationHistoryGeneration|taskHistoryWasReplaced/);
+  assert.match(app, /function refreshHistoryAfterRunCreate\(record\)[\s\S]*?record\?\.baseRef && record\.baseRef !== state\.settings\.analysisBase[\s\S]*?refreshResearchflowHistory\(\)/);
+  assert.match(researchRunModule, /refreshHistoryAfterRunCreate\(endpointRecord\)/);
+  assert.match(researchRunModule, /新建 Run .*已由服务端保存/);
+  assert.doesNotMatch(app, /function clearRecentTaskHistory\(|function removeRecentTaskReference\(/);
 });
 
 test("个股行情默认请求复用统一快照；旧服务仅在 404 时回退，显式日期范围尊重独立日 K 参数", () => {

@@ -67,7 +67,7 @@ import { bindAdminConfig } from "./admin-config-bindings.js";
 import { runHealthCheck } from "./health-check.js";
 import { bindMarketActivity } from "./market-activity.js";
 import { bindExistingApiTools } from "./existing-api-tools.js";
-import { clearRecentTasks, filterRecentTasks, readRecentTasks, readRecentTasksState, removeRecentTask, upsertRecentTask, recentTaskTypeLabel, recentTaskIdentity, mergeRecentTaskReferences, RECENT_TASKS_KEY, MAX_RECENT_TASKS } from "./recent-tasks.js";
+import { readRecentTasks, readRecentTasksState, recentTaskIdentity, mergeRecentTaskReferences, RECENT_TASKS_KEY, MAX_RECENT_TASKS } from "./recent-tasks.js";
 import { addWatchlistSymbol, importWatchlistSymbols, MAX_WATCHLIST_ITEMS, readWatchlistState, removeWatchlistSymbol, removeWatchlistSymbols, WATCHLIST_KEY } from "./watchlist.js";
 import { addScreeningResultsToWatchlist } from "./watchlist-batch.js";
 import { buildWatchlistItemNode } from "./watchlist-item-view.js";
@@ -151,7 +151,6 @@ const state = {
   chartMeta: { adjustmentBasis: "unknown", volumeUnit: "", amountUnit: "", qualityStatus: "unknown" },
   // 当前任务选择代际与最近任务历史代际分别隔离不同来源的晚到响应。
   taskContextGeneration: 0,
-  taskHistoryGeneration: 0,
   // Run 历史来自服务端；代际号用于丢弃切换服务地址或重新登录前发出的旧请求。
   runHistoryItems: [],
   runHistoryNextCursor: null,
@@ -466,90 +465,6 @@ function setRecentTasksFeedback(message, kind = "info") {
   target.className = "recent-runs-feedback" + (message ? " is-" + kind : "");
   target.textContent = message;
 }
-
-function removeRecentTaskReference(taskId, baseRef = "") {
-  const historyState = safeReadRecentTasksState();
-  if (!historyState.storageReadable || !historyState.storageValid) {
-    renderRecentTasks(historyState.items);
-    setRecentTasksFeedback(
-      !historyState.storageReadable
-        ? "无法读取浏览器最近任务存储，未移除任何记录。请检查浏览器存储权限后重试。"
-        : "本地最近任务数据格式异常，未修改历史记录。请先检查或备份浏览器数据。",
-      "error"
-    );
-    return;
-  }
-
-  // 先清理兼容旧版本的单任务引用，确认成功后再删除历史列表，避免刷新后旧任务重新出现。
-  try {
-    const last = JSON.parse(localStorage.getItem(RUN_REFERENCE_KEY) || "null");
-    if (last?.task_id === taskId && (!baseRef || last.baseRef === baseRef)) {
-      localStorage.removeItem(RUN_REFERENCE_KEY);
-      if (localStorage.getItem(RUN_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
-    }
-  } catch (error) {
-    renderRecentTasks();
-    setRecentTasksFeedback("无法确认旧任务引用已移除，最近任务历史未修改。请检查浏览器存储权限后重试。" +
-      (error?.message ? "（" + error.message + "）" : ""), "error");
-    return;
-  }
-
-  try {
-    removeRecentTask(taskId, localStorage, undefined, baseRef);
-  } catch (error) {
-    renderRecentTasks();
-    setRecentTasksFeedback("移除最近任务失败，已保留当前存储内容。" +
-      (error?.message ? "（" + error.message + "）" : ""), "error");
-    return;
-  }
-
-  // removeRecentTask 会尽量处理存储异常；必须回读确认目标记录确实不再存在，才能反馈成功。
-  const persistedState = safeReadRecentTasksState();
-  const targetStillExists = persistedState.items.some((item) =>
-    item.task_id === taskId && (!baseRef || item.baseRef === baseRef)
-  );
-  if (!persistedState.storageReadable || !persistedState.storageValid || targetStillExists) {
-    renderRecentTasks();
-    setRecentTasksFeedback("无法确认最近任务引用已移除。浏览器存储可能不可写，已保留可读取的记录，请检查后重试。", "error");
-    return;
-  }
-
-  if (state.taskId === taskId && (!baseRef || state.runBase === baseRef)) {
-    state.suppressedHistoryTaskId = taskId;
-    state.suppressedHistoryRunBase = state.runBase || state.settings.analysisBase;
-  }
-  renderRecentTasks(persistedState.items);
-  setRecentTasksFeedback("已从当前浏览器移除该任务引用；服务端任务和报告不会被删除。");
-}
-
-function clearRecentTaskHistory() {
-  if (!window.confirm("清空当前浏览器保存的最近任务引用？不会删除服务端任务或报告。")) return;
-  const currentTaskId = state.taskId;
-  let remaining = [];
-  try {
-    localStorage.removeItem(RUN_REFERENCE_KEY);
-    if (localStorage.getItem(RUN_REFERENCE_KEY) !== null) throw new Error("旧任务引用仍存在");
-    clearRecentTasks(localStorage);
-    const clearedState = safeReadRecentTasksState();
-    if (!clearedState.storageReadable || !clearedState.storageValid || clearedState.items.length !== 0) {
-      throw new Error("最近任务历史回读后仍有记录，无法确认清空完成");
-    }
-    remaining = clearedState.items;
-  } catch (error) {
-    renderRecentTasks();
-    setRecentTasksFeedback("未能确认最近任务历史已清空。浏览器存储可能不可写，请检查后重试。" +
-      (error?.message ? "（" + error.message + "）" : ""), "error");
-    return;
-  }
-  // 使清空之前发出的创建请求失效，防止晚到响应把历史重新写入。
-  state.taskHistoryGeneration += 1;
-  state.taskContextGeneration += 1;
-  state.suppressedHistoryTaskId = currentTaskId;
-  state.suppressedHistoryRunBase = currentTaskId ? (state.runBase || state.settings.analysisBase) : "";
-  renderRecentTasks(remaining);
-  setRecentTasksFeedback("本地最近任务列表已清空；当前页面中的任务不会被取消，服务端记录未删除。");
-}
-
 
 function setWatchlistFeedback(message, kind = "info") {
   const target = $("#watchlist-feedback");
@@ -3257,7 +3172,6 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
   try {
     applySettings(nextSettings, { persistPreviousActiveTask: false });
     // 将导入视为历史替换：在途的创建请求不能接管当前任务，也不能把新记录写回导入的列表。
-    state.taskHistoryGeneration += 1;
     state.taskContextGeneration += 1;
     state.suppressedHistoryTaskId = importedActiveTaskId;
     state.suppressedHistoryRunBase = importedActiveTaskId ? importedActiveTaskBase : "";
