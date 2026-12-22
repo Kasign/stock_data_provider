@@ -9,8 +9,8 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/metric"
-	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
+	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/trend"
 )
 
