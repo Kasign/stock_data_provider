@@ -157,6 +157,8 @@ const state = {
   runHistoryLoading: false,
   runHistoryError: "登录 Owner Session 后才能读取服务端研究历史。",
   runHistoryGeneration: 0,
+  // 工作区导入后不自动重写被替换的活动 Run 引用；用户重新选择 Run 后恢复保存。
+  activeTaskReferencePersistenceDisabled: false,
   taskId: "",
   runId: "",
   runBase: "",
@@ -288,7 +290,7 @@ function setMobileNavigationOpen(open, { restoreFocus = false } = {}) {
 
 function persistTaskReference() {
   // 这里只保存当前页面正在查看的 Run 引用，便于同一浏览器刷新后继续查看；完整历史始终以 Server 为准。
-  if (!state.taskId) return;
+  if (!state.taskId || state.activeTaskReferencePersistenceDisabled) return;
   const taskRunBase = state.runBase || state.settings.analysisBase;
   const record = {
     task_id: state.taskId,
@@ -2240,6 +2242,7 @@ function activateTaskReference(record) {
     );
     return false;
   }
+  state.activeTaskReferencePersistenceDisabled = false;
   state.taskContextGeneration += 1;
   abortRunResultRequest();
   state.runResultGeneration += 1;
@@ -3118,7 +3121,8 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
   // 存储事务已提交。界面刷新异常不能再回滚持久化数据，以免内存与已导入数据进一步分叉。
   try {
     applySettings(nextSettings, { persistPreviousActiveTask: false });
-    // 将导入视为历史替换：在途的创建请求不能接管当前任务，也不能把新记录写回导入的列表。
+    // 导入后保留页面中的旧任务跟踪，但不把旧活动引用重新写回刚替换的本地入口。
+    state.activeTaskReferencePersistenceDisabled = true;
     state.taskContextGeneration += 1;
     applyTheme(imported.theme);
     syncThemeControl(imported.theme);

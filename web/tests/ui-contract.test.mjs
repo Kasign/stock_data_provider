@@ -1744,9 +1744,10 @@ test("导入浏览器工作区不会把导入前的活动任务重新写回任�
     importBody,
     /localStorage\.removeItem\(RUN_REFERENCE_KEY\);[\s\S]*?applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?applyTheme\(imported\.theme\)/
   );
-  assert.match(importBody, /const importedActiveTaskId = state\.taskId;[\s\S]*?const importedActiveTaskBase = state\.runBase \|\| state\.settings\.analysisBase;/);
-  assert.match(importBody, /applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?state\.suppressedHistoryTaskId = importedActiveTaskId;[\s\S]*?state\.suppressedHistoryRunBase = importedActiveTaskId \? importedActiveTaskBase : "";/,
-    "导入工作区后，旧活动任务不能在后续轮询中重新写回本地历史");
+  assert.match(importBody, /applySettings\(nextSettings, \{ persistPreviousActiveTask: false \}\);[\s\S]*?state\.activeTaskReferencePersistenceDisabled = true/);
+  assert.match(app, /if \(!state\.taskId \|\| state\.activeTaskReferencePersistenceDisabled\) return/);
+  assert.match(app, /state\.activeTaskReferencePersistenceDisabled = false;[\s\S]*?state\.taskContextGeneration \+= 1/);
+  assert.match(app, /function persistTaskReference\(\)[\s\S]*?服务端研究历史找回/);
   const applyIndex = importBody.indexOf("applySettings(nextSettings, { persistPreviousActiveTask: false })");
   assert.ok(applyIndex >= 0, "workspace import must apply the validated settings");
   const rollbackIndex = importBody.indexOf("const rollbackFailures = []");

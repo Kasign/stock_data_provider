@@ -1140,6 +1140,7 @@ async function createTask(event) {
     }
     state.suppressedHistoryTaskId = "";
     state.suppressedHistoryRunBase = "";
+    state.activeTaskReferencePersistenceDisabled = false;
     state.taskId = task.task_id;
     state.taskCreatedAt = responseCreatedAt;
     state.runId = responseRunId;
