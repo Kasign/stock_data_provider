@@ -1061,6 +1061,11 @@ async function createTask(event) {
       }
       runInput.strategyRef = strategyRef;
       runInput.strategyVersion = strategyVersion;
+      // Factor Stage 一次只计算一个因子；单规则策略选择了因子时，让本次 Run 计算同一指标。
+      const selectedMetricCode = $("#task-strategy")?.selectedOptions?.[0]?.dataset?.metricCode || "";
+      if (["ma20_distance", "momentum_5d", "momentum_20d"].includes(selectedMetricCode)) {
+        runInput.factorCode = selectedMetricCode;
+      }
     }
     if (!runInput.asOfDate) {
       throw new Error("无法确定分析日期，请选择交易日或刷新上一个交易日。");
