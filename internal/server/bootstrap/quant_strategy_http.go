@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
-	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
@@ -73,48 +72,12 @@ func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, 
 	mux.HandleFunc("GET /api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}", handler.getVersion)
 	mux.HandleFunc("POST /api/v1/owner/quant/strategies/{strategy_ref}/versions", handler.appendVersion)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		if len(r.Header.Values("Authorization")) > 0 {
-			status, code := http.StatusUnauthorized, "server.session_unauthenticated"
-			// Bearer 与 Session Cookie 同时出现时身份来源不明确，必须拒绝请求。
-			if _, cookieErr := r.Cookie(handler.cookieName); cookieErr == nil {
-				status, code = http.StatusBadRequest, "server.ambiguous_authentication"
-			}
-			writePublicError(w, r, status, publicError{
-				Class: "unauthenticated", Code: code,
-				Message: "Quant strategy API requires Owner Session authentication only",
-			})
+		authenticated, ok := authenticateOwnerSessionRequest(
+			w, r, handler.authenticator, handler.cookieName,
+			"Quant strategy", "server.quant_strategy_owner_session_required",
+		)
+		if !ok {
 			return
-		}
-		authenticated, cookie, err := handler.authenticator.Authenticate(r)
-		if err != nil {
-			if !writePlatformFault(w, r, err) {
-				writePublicError(w, r, http.StatusInternalServerError, publicError{
-					Class: "internal", Code: "server.session_authentication_failed",
-					Message: "authentication is unavailable",
-				})
-			}
-			return
-		}
-		if authenticated == nil {
-			writePublicError(w, r, http.StatusInternalServerError, publicError{
-				Class: "internal", Code: "server.session_authentication_failed",
-				Message: "authentication is unavailable",
-			})
-			return
-		}
-		principal, ok := platformsecurity.PrincipalFromContextValue(authenticated.Context())
-		if !ok || principal.Kind != platformsecurity.IdentityOwner ||
-			principal.AuthMethod != platformsecurity.AuthMethodOwnerSession || principal.Subject != "owner" {
-			writePublicError(w, r, http.StatusForbidden, publicError{
-				Class: "forbidden", Code: "server.quant_strategy_owner_session_required",
-				Message: "Quant strategy API requires a verified Owner Session",
-			})
-			return
-		}
-		if cookie != nil {
-			http.SetCookie(w, cookie)
 		}
 		mux.ServeHTTP(w, authenticated)
 	}), nil
