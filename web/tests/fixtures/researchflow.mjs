@@ -6,7 +6,8 @@ export const QUANT_STAGE_CODES = Object.freeze([
   "quant.sma20",
   "quant.factor",
   "quant.trend",
-  "quant.risk"
+  "quant.risk",
+  "quant.strategy.evaluate"
 ]);
 
 export const RESULT_TYPES = Object.freeze(["indicator", "factor", "trend", "risk"]);
@@ -25,9 +26,17 @@ export function makeRunAggregate({
   reasonCodes = {},
   resultSummary
 } = {}) {
+  const defaultStageStatus = stageCode => {
+    // 未选择策略时，成功结束的 Run 中策略 Stage 应由 Applicability 标记为 skipped。
+    // queued/running 等非终态 Run 仍显示 pending；测试显式传入 stageStatuses 时可以覆盖。
+    if (stageCode === "quant.strategy.evaluate") {
+      return ["succeeded", "partial"].includes(runStatus) ? "skipped" : "pending";
+    }
+    return runStatus === "succeeded" ? "succeeded" : "pending";
+  };
   const stageOutcomes = Object.fromEntries(QUANT_STAGE_CODES.map((stageCode) => [
     stageCode,
-    stageStatuses[stageCode] || (runStatus === "succeeded" ? "succeeded" : "pending")
+    stageStatuses[stageCode] || defaultStageStatus(stageCode)
   ]));
   const normalizedResultSummary = resultSummary ?? {
     coverage: 1,
@@ -57,7 +66,7 @@ export function makeRunAggregate({
       stage_ref: "stage-" + runRef + "-" + stageCode,
       run_ref: runRef,
       stage_code: stageCode,
-      status: stageStatuses[stageCode] || (runStatus === "succeeded" ? "succeeded" : "pending"),
+      status: stageStatuses[stageCode] || defaultStageStatus(stageCode),
       required: true,
       reason_codes: Array.isArray(reasonCodes[stageCode]) ? reasonCodes[stageCode] : [],
       output_ref: "output-" + runRef + "-" + stageCode
