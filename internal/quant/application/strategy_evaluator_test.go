@@ -181,3 +181,44 @@ func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.
 func intPointer(value int) *int {
 	return &value
 }
+
+func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	secondMetric := testStrategyMetric("0.01")
+	secondMetric.Metric.MetricCode = "momentum_5d"
+	secondMetric.Metric.Period = "5d"
+	sampleCount := 6
+	secondMetric.Metric.SampleCount = &sampleCount
+
+	makeVersion := func(combination strategy.RuleCombination) strategy.Version {
+		version := testStrategyVersion(combination)
+		version.Definition.Rules = json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+		return version
+	}
+	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
+
+	allResult, err := evaluator.Evaluate(makeVersion(strategy.CombineAll), input)
+	if err != nil {
+		t.Fatalf("Evaluate(all) error = %v", err)
+	}
+	if allResult.Status != StrategyEvaluationNotMatched {
+		t.Fatalf("all combination status = %s, want not_matched", allResult.Status)
+	}
+
+	anyResult, err := evaluator.Evaluate(makeVersion(strategy.CombineAny), input)
+	if err != nil {
+		t.Fatalf("Evaluate(any) error = %v", err)
+	}
+	if anyResult.Status != StrategyEvaluationMatched {
+		t.Fatalf("any combination status = %s, want matched", anyResult.Status)
+	}
+
+	// 任一规则缺少输入时，即使 any 已有一条命中，也不能掩盖证据缺口。
+	anyWithMissing, err := evaluator.Evaluate(makeVersion(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
+	if err != nil {
+		t.Fatalf("Evaluate(any with missing input) error = %v", err)
+	}
+	if anyWithMissing.Status != StrategyEvaluationNotEvaluable {
+		t.Fatalf("any with missing input status = %s, want not_evaluable", anyWithMissing.Status)
+	}
+}
