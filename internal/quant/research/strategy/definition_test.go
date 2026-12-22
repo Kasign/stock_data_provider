@@ -8,12 +8,12 @@ import (
 
 func validDefinition() Definition {
 	return Definition{
-		Name: "趋势跟随",
-		Description: "基于已确认指标的研究规则",
-		RuleSetVersion: "rules.v1",
-		AlgorithmVersion: "strategy-evaluator.v1",
-		Rules: json.RawMessage(`{"combination":"all","rules":[{"code":"momentum","metric":"momentum_20d"}]}`),
-		ParameterSchema: json.RawMessage(`{"type":"object","properties":{}}`),
+		Name:              "趋势跟随",
+		Description:       "基于已确认指标的研究规则",
+		RuleSetVersion:    "rules.v1",
+		AlgorithmVersion:  "strategy-evaluator.v1",
+		Rules:             json.RawMessage(`{"combination":"all","rules":[{"code":"momentum","metric":"momentum_20d"}]}`),
+		ParameterSchema:   json.RawMessage(`{"type":"object","properties":{}}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
 }
@@ -26,7 +26,7 @@ func TestDefinitionValidateAcceptsStructuredDefinition(t *testing.T) {
 
 func TestDefinitionValidateRejectsInvalidRuleAndParameterDocuments(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		change func(*Definition)
 	}{
 		{name: "rules must be an object", change: func(v *Definition) { v.Rules = json.RawMessage(`[]`) }},

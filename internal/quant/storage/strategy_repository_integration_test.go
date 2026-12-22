@@ -12,12 +12,12 @@ import (
 
 func strategyStorageDefinition(name string) strategy.Definition {
 	return strategy.Definition{
-		Name: name,
-		Description: "用于验证策略定义版本持久化",
-		RuleSetVersion: "rules.v1",
-		AlgorithmVersion: "evaluator.v1",
-		Rules: []byte(`{"combination":"all","rules":[{"code":"momentum","metric":"momentum_20d"}]}`),
-		ParameterSchema: []byte(`{"type":"object","properties":{"threshold":{"type":"string"}}}`),
+		Name:              name,
+		Description:       "用于验证策略定义版本持久化",
+		RuleSetVersion:    "rules.v1",
+		AlgorithmVersion:  "evaluator.v1",
+		Rules:             []byte(`{"combination":"all","rules":[{"code":"momentum","metric":"momentum_20d"}]}`),
+		ParameterSchema:   []byte(`{"type":"object","properties":{"threshold":{"type":"string"}}}`),
 		DefaultParameters: []byte(`{"threshold":"0.05"}`),
 	}
 }
@@ -104,7 +104,7 @@ func TestMySQLStrategyRepositoryPreservesImmutableVersions(t *testing.T) {
 	// 两个编辑同时基于版本 2 时，只允许一个事务成功追加版本 3。
 	type appendResult struct {
 		version strategy.Version
-		err error
+		err     error
 	}
 	results := make(chan appendResult, 2)
 	for _, name := range []string{"并发编辑 A", "并发编辑 B"} {

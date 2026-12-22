@@ -10,10 +10,10 @@ import (
 )
 
 type strategyRepositoryStub struct {
-	created strategy.Version
-	appended strategy.Version
-	createErr error
-	appendErr error
+	created     strategy.Version
+	appended    strategy.Version
+	createErr   error
+	appendErr   error
 	createCalls int
 	appendCalls int
 }
@@ -40,11 +40,11 @@ func (stub *strategyRepositoryStub) List(context.Context, *strategy.Cursor, int)
 
 func applicationStrategyDefinition() strategy.Definition {
 	return strategy.Definition{
-		Name: "趋势策略",
-		RuleSetVersion: "rules.v1",
-		AlgorithmVersion: "evaluator.v1",
-		Rules: []byte(`{"rules":[{"code":"momentum"}]}`),
-		ParameterSchema: []byte(`{"type":"object"}`),
+		Name:              "趋势策略",
+		RuleSetVersion:    "rules.v1",
+		AlgorithmVersion:  "evaluator.v1",
+		Rules:             []byte(`{"rules":[{"code":"momentum"}]}`),
+		ParameterSchema:   []byte(`{"type":"object"}`),
 		DefaultParameters: []byte(`{}`),
 	}
 }

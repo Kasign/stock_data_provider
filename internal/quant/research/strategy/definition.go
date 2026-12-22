@@ -34,12 +34,12 @@ const (
 // Definition 是某个策略版本的完整定义。规则和参数结构以 JSON 保存，
 // 但本阶段只校验容器结构，不解释或执行规则；Evaluator 语义另行定义。
 type Definition struct {
-	Name             string          `json:"name"`
-	Description      string          `json:"description"`
-	RuleSetVersion   string          `json:"rule_set_version"`
-	AlgorithmVersion string          `json:"algorithm_version"`
-	Rules            json.RawMessage `json:"rules"`
-	ParameterSchema  json.RawMessage `json:"parameter_schema"`
+	Name              string          `json:"name"`
+	Description       string          `json:"description"`
+	RuleSetVersion    string          `json:"rule_set_version"`
+	AlgorithmVersion  string          `json:"algorithm_version"`
+	Rules             json.RawMessage `json:"rules"`
+	ParameterSchema   json.RawMessage `json:"parameter_schema"`
 	DefaultParameters json.RawMessage `json:"default_parameters"`
 }
 
@@ -124,7 +124,7 @@ type Version struct {
 
 // Cursor 使用创建时间和策略引用组成稳定排序键，避免翻页时仅按时间造成重复或遗漏。
 type Cursor struct {
-	CreatedAt  time.Time
+	CreatedAt   time.Time
 	StrategyRef string
 }
 

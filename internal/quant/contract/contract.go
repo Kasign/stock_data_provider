@@ -6,8 +6,8 @@ import (
 	"context"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
-	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 )
 
 // Data Snapshot 端口与 DTO。
@@ -41,9 +41,9 @@ const (
 // StrategyDefinition 与策略 Repository 是策略配置的稳定跨模块契约。
 type (
 	StrategyDefinition = quantstrategy.Definition
-	StrategySummary = quantstrategy.Strategy
-	StrategyVersion = quantstrategy.Version
-	StrategyCursor = quantstrategy.Cursor
+	StrategySummary    = quantstrategy.Strategy
+	StrategyVersion    = quantstrategy.Version
+	StrategyCursor     = quantstrategy.Cursor
 )
 
 // StrategyDefinitions 是 Quant 对 Server 暴露的策略定义应用入口。

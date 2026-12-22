@@ -8,8 +8,8 @@ import (
 
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/quant/application"
-	"example.com/stock-analysis-flow/internal/quant/storage"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	"example.com/stock-analysis-flow/internal/quant/storage"
 )
 
 const MigrationNamespace = storage.MigrationNamespace
@@ -23,7 +23,6 @@ func MigrationDefinitions() []platformstorage.Migration {
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	return storage.ValidateSchema(ctx, db)
 }
-
 
 // NewStrategyDefinitions 组装策略定义应用服务。Server 通过该入口使用策略配置，
 // 不直接依赖 Quant Storage 的 SQL Repository。

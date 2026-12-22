@@ -121,7 +121,7 @@ func (repository *MySQLStrategyRepository) Get(ctx context.Context, ref string) 
 	if repository == nil || repository.db == nil || ctx == nil || strategy.ValidateReference(ref) != nil {
 		return strategy.Strategy{}, ErrInvalidStrategyRepository
 	}
-	row := repository.db.QueryRowContext(ctx, strategyHeadQuery+ " WHERE s.strategy_ref = ?", ref)
+	row := repository.db.QueryRowContext(ctx, strategyHeadQuery+" WHERE s.strategy_ref = ?", ref)
 	value, err := scanStrategy(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return strategy.Strategy{}, strategy.ErrNotFound
