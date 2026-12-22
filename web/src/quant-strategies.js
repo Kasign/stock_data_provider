@@ -3,10 +3,10 @@ import { $ } from "./lib/dom.js";
 import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion } from "./api.js";
 
 const METRICS = Object.freeze({
-  sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1" },
-  ma20_distance: { label: "均线偏离（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
-  momentum_5d: { label: "5 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
-  momentum_20d: { label: "20 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" }
+  sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1", maxFractionDigits: 128 },
+  ma20_distance: { label: "均线偏离（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 },
+  momentum_5d: { label: "5 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 },
+  momentum_20d: { label: "20 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 }
 });
 const DECIMAL_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 
@@ -40,6 +40,10 @@ export function bindQuantStrategies({ getSettings }) {
     if (!name) throw new Error("请填写策略名称。");
     if (!metric) throw new Error("策略指标不受支持。");
     if (!DECIMAL_PATTERN.test(threshold)) throw new Error("阈值必须使用普通十进制写法，不能使用科学计数法。");
+    const [integerPart, fractionPart = ""] = threshold.replace(/^-/, "").split(".");
+    if (integerPart.length > 128 || fractionPart.length > metric.maxFractionDigits) {
+      throw new Error("阈值精度超过该指标的 Registry 限制，不能自动舍入。");
+    }
     return {
       name,
       description,
