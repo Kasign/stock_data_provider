@@ -61,8 +61,6 @@ func NewStrategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetr
 		}
 		input.ResultID = envelope.ResultID
 		input.ResultType = envelope.ResultType
-		input.ResultID = envelope.ResultID
-		input.ResultType = envelope.ResultType
 		if input.Metric.SystemAsOf != envelope.SystemAsOf {
 			return nil, fmt.Errorf("%w: Factor metric PIT time differs from Envelope", ErrStrategyEvaluationInput)
 		}
