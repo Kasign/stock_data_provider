@@ -59,6 +59,7 @@ type ResearchflowCapabilities struct {
 	limitPoolFactsPreparer       quantcontract.LimitPoolFactsPreparer
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
 	strategyEvaluationConfigured bool // 防止同一 Quant 能力集合重复注册策略 Stage。
+	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data
@@ -441,4 +442,13 @@ func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
 		declaration.ResourceInventories[i].Values = append([]string(nil), c.declaration.ResourceInventories[i].Values...)
 	}
 	return declaration
+}
+
+// StrategyDefinitions 返回 Quant 自己创建的策略定义应用端口，供 Server Owner API 调用。
+// 未完成策略评估能力装配时返回 nil，避免 Server 暴露无法实际用于 Run 的策略配置入口。
+func (c *ResearchflowCapabilities) StrategyDefinitions() quantcontract.StrategyDefinitions {
+	if c == nil || !c.strategyEvaluationConfigured {
+		return nil
+	}
+	return c.strategyDefinitions
 }
