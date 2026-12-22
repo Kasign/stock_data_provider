@@ -282,8 +282,8 @@ func strategyVersionResponse(value quantcontract.StrategyVersion) quantStrategyD
 		SchemaVersion: "1.0.0", StrategyRef: value.StrategyRef, Version: value.Number, CreatedAt: value.CreatedAt.UTC(),
 		Name: value.Name, Description: value.Description,
 		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
-		Rules: append(json.RawMessage(nil), value.Rules...),
-		ParameterSchema: append(json.RawMessage(nil), value.ParameterSchema...),
+		Rules:             append(json.RawMessage(nil), value.Rules...),
+		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
 		DefaultParameters: append(json.RawMessage(nil), value.DefaultParameters...),
 	}
 }
