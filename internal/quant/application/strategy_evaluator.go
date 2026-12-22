@@ -127,13 +127,13 @@ type StrategyRuleResult struct {
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
 type StrategyEvaluationResult struct {
 	RunRef          string                   `json:"run_ref,omitempty"` // 来源 Researchflow Run；纯 Evaluator 单独调用时为空。
-	StrategyRef     string                   `json:"strategy_ref"`     // 本次使用的策略身份。
-	StrategyVersion uint64                   `json:"strategy_version"` // 精确策略版本，避免编辑后覆盖历史解释。
-	SecurityID      string                   `json:"security_id"`      // 本次评估的证券。
-	TradeDate       string                   `json:"trade_date"`       // 本次评估的交易日。
-	SystemAsOf      string                   `json:"system_as_of"`     // 本次评估的 PIT 截止时点。
-	Status          StrategyEvaluationStatus `json:"status"`           // 整体求值状态。
-	RuleResults     []StrategyRuleResult     `json:"rule_results"`     // 保留每条规则的结果和不可评估原因。
+	StrategyRef     string                   `json:"strategy_ref"`      // 本次使用的策略身份。
+	StrategyVersion uint64                   `json:"strategy_version"`  // 精确策略版本，避免编辑后覆盖历史解释。
+	SecurityID      string                   `json:"security_id"`       // 本次评估的证券。
+	TradeDate       string                   `json:"trade_date"`        // 本次评估的交易日。
+	SystemAsOf      string                   `json:"system_as_of"`      // 本次评估的 PIT 截止时点。
+	Status          StrategyEvaluationStatus `json:"status"`            // 整体求值状态。
+	RuleResults     []StrategyRuleResult     `json:"rule_results"`      // 保留每条规则的结果和不可评估原因。
 }
 
 // StrategyEvaluator 只负责把已保存的策略规则与本次明确提供的 Quant Metric 做确定性比较。
