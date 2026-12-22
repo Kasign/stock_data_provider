@@ -19,18 +19,18 @@ const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
 type StrategyMetricInput struct {
-	SecurityID    string       // 证券身份；必须与本次评估的证券一致。
-	TradeDate     string       // 指标所属交易日；不能拿其他日期的结果代替。
-	SchemaVersion string       // Metric DTO 的 Schema 版本；不能从 Registry 活动版本猜测。
+	SecurityID    string        // 证券身份；必须与本次评估的证券一致。
+	TradeDate     string        // 指标所属交易日；不能拿其他日期的结果代替。
+	SchemaVersion string        // Metric DTO 的 Schema 版本；不能从 Registry 活动版本猜测。
 	Metric        metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
 }
 
 // StrategyEvaluationInput 固定本次评估的证券和 PIT 时点。
 // Metrics 只能来自调用方已完成授权的 Quant Result 读取；该结构本身不签发或验证 AuthorizationRef。
 type StrategyEvaluationInput struct {
-	SecurityID string               // 本次研究的证券代码。
-	TradeDate  string               // 本次研究的交易日。
-	SystemAsOf string               // 本次研究的系统观察截止时点，要求规范 UTC Z 时间。
+	SecurityID string                // 本次研究的证券代码。
+	TradeDate  string                // 本次研究的交易日。
+	SystemAsOf string                // 本次研究的系统观察截止时点，要求规范 UTC Z 时间。
 	Metrics    []StrategyMetricInput // 本次明确提供的指标集合；缺少规则所需指标会返回 not_evaluable。
 }
 
@@ -52,19 +52,19 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	RuleID  string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
-	Status  StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
-	Reason  string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
-	Actual  string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
+	RuleID string              `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
+	Status StrategyRuleStatus  `json:"status"`           // matched、not_matched 或 not_evaluable。
+	Reason string              `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
+	Actual string              `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
 }
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
 type StrategyEvaluationResult struct {
-	StrategyRef     string                   `json:"strategy_ref"`      // 本次使用的策略身份。
-	StrategyVersion uint64                   `json:"strategy_version"`  // 精确策略版本，避免编辑后覆盖历史解释。
-	SecurityID      string                   `json:"security_id"`       // 本次评估的证券。
-	TradeDate       string                   `json:"trade_date"`        // 本次评估的交易日。
-	SystemAsOf      string                   `json:"system_as_of"`      // 本次评估的 PIT 截止时点。
+	StrategyRef     string                   `json:"strategy_ref"`     // 本次使用的策略身份。
+	StrategyVersion uint64                   `json:"strategy_version"` // 精确策略版本，避免编辑后覆盖历史解释。
+	SecurityID      string                   `json:"security_id"`      // 本次评估的证券。
+	TradeDate       string                   `json:"trade_date"`       // 本次评估的交易日。
+	SystemAsOf      string                   `json:"system_as_of"`     // 本次评估的 PIT 截止时点。
 	Status          StrategyEvaluationStatus `json:"status"`             // 整体求值状态。
 	RuleResults     []StrategyRuleResult     `json:"rule_results"`      // 保留每条规则的结果和不可评估原因。
 }
@@ -124,7 +124,6 @@ func (evaluator *StrategyEvaluator) Evaluate(
 		}
 		metrics[item.Metric.MetricCode] = item
 	}
-
 
 	result := StrategyEvaluationResult{
 		StrategyRef:     version.StrategyRef,
@@ -262,7 +261,6 @@ func thresholdFitsPrecision(value string, maxIntegerDigits, maxFractionDigits in
 	}
 	return len(parts) == 1 || len(parts[1]) <= maxFractionDigits
 }
-
 
 // isPublishedStrategyMetric 只允许策略读取已有正式结果 Payload 的指标。
 // momentum_60d 虽然存在内部 Registry Entry，但目前只供 Trend 内部计算，尚无独立发布的 Factor Result。
