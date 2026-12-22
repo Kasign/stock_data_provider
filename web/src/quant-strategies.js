@@ -167,11 +167,13 @@ export function bindQuantStrategies({ getSettings }) {
         throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
       }
       hasLoaded = true;
-      strategies = response.items.filter(item =>
-        item && typeof item.strategy_ref === "string" &&
-        Number.isSafeInteger(item.current_version) && item.current_version > 0 &&
-        typeof item.name === "string" && item.rules && typeof item.rules === "object"
+      const invalidItem = response.items.some(item =>
+        !item || typeof item.strategy_ref !== "string" || !item.strategy_ref ||
+        !Number.isSafeInteger(item.current_version) || item.current_version < 1 ||
+        typeof item.name !== "string" || !item.name || !item.rules || typeof item.rules !== "object"
       );
+      if (invalidItem) throw new Error("策略列表包含不符合契约的定义，已拒绝部分展示。");
+      strategies = response.items;
       renderList();
       populateTaskSelect();
       showFeedback("已读取 " + strategies.length + " 个服务端策略。");
