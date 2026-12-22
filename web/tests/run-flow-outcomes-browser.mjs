@@ -13,13 +13,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const screenshotDir = path.resolve(root, "../browser-screenshots/run-flow-outcomes");
 await mkdir(screenshotDir, { recursive: true });
 
-// run_ref 直接作为历史记录 task_id；所有标的带交易所后缀，baseRef 为 Root Server 单入口。
-const tasks = [
-  { task_id: "run-partial", run_id: "run-partial", symbols: ["600519.SH"], task_type: "post_market_scan", status: "partial", baseRef: "/" },
-  { task_id: "run-failed", run_id: "run-failed", symbols: ["000001.SZ"], task_type: "post_market_scan", status: "failed", failure_code: "market_snapshot_failed", error_message: "读取行情快照失败", baseRef: "/" },
-  { task_id: "run-unavailable", run_id: "run-unavailable", symbols: ["600519.SH"], task_type: "post_market_scan", status: "succeeded", baseRef: "/" },
-  { task_id: "run-race-a", run_id: "run-race-a", symbols: ["600519.SH"], task_type: "post_market_scan", status: "succeeded", baseRef: "/" },
-  { task_id: "run-race-b", run_id: "run-race-b", symbols: ["000001.SZ"], task_type: "post_market_scan", status: "running", baseRef: "/" }
+// 服务端 Run 历史摘要不包含证券列表；本测试只用 RunRef 打开真实聚合与结果接口。
+const historyItems = [
+  { run_ref: "run-partial", status: "partial", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: "2026-10-30T06:21:00Z", result_available: true, termination_reason: null },
+  { run_ref: "run-failed", status: "failed", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:19:00Z", created_at: "2026-10-30T06:19:00Z", started_at: "2026-10-30T06:19:01Z", finished_at: "2026-10-30T06:19:30Z", result_available: true, termination_reason: "market_snapshot_failed" },
+  { run_ref: "run-unavailable", status: "succeeded", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:18:00Z", created_at: "2026-10-30T06:18:00Z", started_at: "2026-10-30T06:18:01Z", finished_at: "2026-10-30T06:18:30Z", result_available: true, termination_reason: null },
+  { run_ref: "run-race-a", status: "succeeded", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:17:00Z", created_at: "2026-10-30T06:17:00Z", started_at: "2026-10-30T06:17:01Z", finished_at: "2026-10-30T06:17:30Z", result_available: true, termination_reason: null },
+  { run_ref: "run-race-b", status: "running", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:16:00Z", created_at: "2026-10-30T06:16:00Z", started_at: "2026-10-30T06:16:01Z", finished_at: null, result_available: false, termination_reason: null }
 ];
 const server = createServer(async (req, res) => {
   const p = decodeURIComponent(new URL(req.url || "/", "http://127.0.0.1").pathname);
@@ -50,15 +50,20 @@ const resultReads = [];
 try {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
-  await context.addInitScript(seed => {
+  await context.addInitScript(() => {
     localStorage.setItem("stock-provider-webui.settings.v1", JSON.stringify({ marketBase: "/", analysisBase: "/" }));
-    localStorage.setItem("stock-provider-webui.recent-runs.v1", JSON.stringify(seed));
-  }, tasks);
+  });
   const page = await context.newPage(), pageErrors = [];
   page.on("pageerror", e => pageErrors.push(e.message));
   await page.route("**/*", async route => {
     const p = new URL(route.request().url()).pathname;
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (p === "/api/v1/owner/setup" && route.request().method() === "GET") return json(200, { mode: "login" });
+    if (p === "/api/v1/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
+    if (p === "/api/v1/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-outcomes-csrf" });
+    if (p === "/api/v1/researchflow/runs" && route.request().method() === "GET") {
+      return json(200, { schema_version: "1.0.0", items: historyItems, next_cursor: null });
+    }
     const attemptsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
     if (attemptsMatch) {
       const runRef = attemptsMatch[1];
@@ -121,8 +126,9 @@ try {
   await page.locator('.nav-link[data-view="research"]').click();
   await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
   await page.locator("#tasks-view").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
   // 1. partial：Stage 降级 + 授权领域结果降级渲染。
-  await page.locator('[data-open-task-id="run-partial"]').click();
+  await page.locator('[data-open-run-ref="run-partial"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await page.waitForFunction(() => document.querySelector("#task-run-status-pill")?.dataset.runStatus === "partial");
   const attemptsStartedBeforeAggregateWait = await Promise.race([
@@ -144,7 +150,7 @@ try {
   await page.locator("#close-run-flow-dialog").click();
   await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
   // 2. failed：失败状态由 Stage reason_codes 驱动，不伪造事件详情。
-  await page.locator('[data-open-task-id="run-failed"]').click();
+  await page.locator('[data-open-run-ref="run-failed"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await page.waitForFunction(() => document.querySelector("#task-run-status-pill")?.dataset.runStatus === "failed");
   assert.match(await page.locator("#task-status-pill").textContent(), /执行失败/);
@@ -157,7 +163,7 @@ try {
   await page.locator("#close-run-flow-dialog").click();
   await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
   // 3. Run 聚合暂不可用：无结果读取，刷新后恢复并读取降级结果。
-  await page.locator('[data-open-task-id="run-unavailable"]').click();
+  await page.locator('[data-open-run-ref="run-unavailable"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await page.waitForFunction(() => document.querySelector("#task-poll-label")?.textContent.includes("Run 状态刷新失败"));
   assert.equal(resultReads.includes("run-unavailable"), false, "no results read while Run aggregate is unavailable");
@@ -170,12 +176,12 @@ try {
   await page.locator("#close-run-flow-dialog").click();
   await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
   // 4. 慢响应竞态：切到 B 后，A 的迟到聚合响应不得覆盖当前 Run 或触发结果读取。
-  await page.locator('[data-open-task-id="run-race-a"]').click();
+  await page.locator('[data-open-run-ref="run-race-a"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await startedA;
   await page.locator("#close-run-flow-dialog").click();
   await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
-  await page.locator('[data-open-task-id="run-race-b"]').click();
+  await page.locator('[data-open-run-ref="run-race-b"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();
   await page.waitForFunction(() => document.querySelector("#task-id-value")?.textContent === "run-race-b" && document.querySelector("#task-status-pill")?.textContent.includes("执行中"));
   assert.equal(await page.locator("#task-run-status-pill").getAttribute("data-run-status"), "unknown");
