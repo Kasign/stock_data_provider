@@ -28,8 +28,9 @@ type RunStageSnapshot struct {
 }
 
 type RunStageSet struct {
-	RunRef string
-	Stages []RunStageSnapshot
+	RunRef    string
+	RunStatus string
+	Stages    []RunStageSnapshot
 }
 
 // RunStageReader is the cross-module port used to verify persisted Run/Stage association.
