@@ -51,3 +51,28 @@ func TestCompareDecimalUsesExactComparison(t *testing.T) {
 		t.Fatalf("equal decimal comparison = %v, %v; want true, nil", matched, err)
 	}
 }
+
+func TestCompareDecimalSupportsEveryDeclaredOperator(t *testing.T) {
+	cases := []struct {
+		name     string
+		left     string
+		right    string
+		operator ComparisonOperator
+		want     bool
+	}{
+		{name: "greater", left: "2", right: "1", operator: OperatorGT, want: true},
+		{name: "greater or equal", left: "1", right: "1.0", operator: OperatorGTE, want: true},
+		{name: "less", left: "0.9", right: "1", operator: OperatorLT, want: true},
+		{name: "less or equal", left: "1", right: "1", operator: OperatorLTE, want: true},
+		{name: "equal", left: "1.000", right: "1", operator: OperatorEQ, want: true},
+		{name: "not equal", left: "1", right: "2", operator: OperatorNEQ, want: true},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := CompareDecimal(test.left, test.right, test.operator)
+			if err != nil || got != test.want {
+				t.Fatalf("CompareDecimal() = %v, %v; want %v, nil", got, err, test.want)
+			}
+		})
+	}
+}
