@@ -28,9 +28,9 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 		t.Fatal(err)
 	}
 	envelope := buildStrategyTestEnvelope(t, "indicator", "1.0.0", "sma20-decimal-exact-v1", "20d", "completed", payload)
-	inputs, err := NewStrategyMetricInputsFromResult(envelope)
+	inputs, err := strategyMetricInputsFromResult(envelope)
 	if err != nil {
-		t.Fatalf("NewStrategyMetricInputsFromResult() error = %v", err)
+		t.Fatalf("strategyMetricInputsFromResult() error = %v", err)
 	}
 	if len(inputs) != 1 || inputs[0].SecurityID != testStrategySecurityID ||
 		inputs[0].TradeDate != testStrategyTradeDate || inputs[0].SchemaVersion != "1.0.0" ||
@@ -58,9 +58,9 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 		t.Fatal(err)
 	}
 	envelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "completed", payload)
-	inputs, err := NewStrategyMetricInputsFromResult(envelope)
+	inputs, err := strategyMetricInputsFromResult(envelope)
 	if err != nil {
-		t.Fatalf("NewStrategyMetricInputsFromResult() error = %v", err)
+		t.Fatalf("strategyMetricInputsFromResult() error = %v", err)
 	}
 	if len(inputs) != 1 || inputs[0].ResultID != envelope.ResultID ||
 		inputs[0].ResultType != "factor" || string(inputs[0].Metric.Value) != `"0.050000000001"` {
@@ -89,7 +89,7 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 		t.Fatal(err)
 	}
 	unavailableEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "insufficient_data", unavailable)
-	unavailableInputs, err := NewStrategyMetricInputsFromResult(unavailableEnvelope)
+	unavailableInputs, err := strategyMetricInputsFromResult(unavailableEnvelope)
 	if err != nil {
 		t.Fatalf("convert unavailable Factor result: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 		t.Fatal(err)
 	}
 	envelope := buildStrategyTestEnvelope(t, "trend", "1.0.0", "trend-algorithm.v1", "20d", "completed", payload)
-	if _, err := NewStrategyMetricInputsFromResult(envelope); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := strategyMetricInputsFromResult(envelope); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("unsupported Trend payload error = %v, want ErrStrategyEvaluationInput", err)
 	}
 
@@ -126,7 +126,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 	}
 	stockEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "completed", factorPayload)
 	stockEnvelope.Scope = "market"
-	if _, err := NewStrategyMetricInputsFromResult(stockEnvelope); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := strategyMetricInputsFromResult(stockEnvelope); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("non-stock result error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }

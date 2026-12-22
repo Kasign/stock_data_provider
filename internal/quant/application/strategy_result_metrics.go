@@ -7,7 +7,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-// NewStrategyMetricInputsFromResult 将已读取的 Quant Result Envelope 转成策略求值输入。
+// strategyMetricInputsFromResult 将已读取的 Quant Result Envelope 转成策略求值输入。
 //
 // 这个函数只做 DTO 转换，不负责授权，也不能单凭 Envelope 中的 AuthorizationRef
 // 证明调用方有权读取结果。生产调用方必须先通过 Researchflow 的 Run/Stage 关联读取流程
@@ -15,7 +15,7 @@ import (
 //
 // 当前只接受单证券 Indicator 和 Factor 结果。横截面研究、Trend、Risk 等结果不属于
 // 单证券策略规则的指标来源，明确拒绝，避免从摘要或解释字段中猜测一个可比较数值。
-func NewStrategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricInput, error) {
+func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricInput, error) {
 	if err := envelope.Validate(); err != nil {
 		return nil, fmt.Errorf("%w: invalid Quant Result Envelope: %v", ErrStrategyEvaluationInput, err)
 	}
