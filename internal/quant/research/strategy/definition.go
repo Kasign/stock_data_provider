@@ -81,28 +81,12 @@ func validJSONObject(raw json.RawMessage, max int) bool {
 // validRulesObject 要求规则配置是包含非空 rules 数组的对象，且每条规则也是对象。
 // 这里不预设指标、比较符或买卖阈值，避免在 Evaluator 规则尚未冻结前误定业务语义。
 func validRulesObject(raw json.RawMessage) bool {
-	if !validJSONObject(raw, maxRulesBytes) {
+	if len(raw) > maxRulesBytes {
 		return false
 	}
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &root); err != nil {
-		return false
-	}
-	rulesRaw, exists := root["rules"]
-	if !exists {
-		return false
-	}
-	var rules []json.RawMessage
-	if err := json.Unmarshal(rulesRaw, &rules); err != nil || len(rules) == 0 {
-		return false
-	}
-	for _, rule := range rules {
-		var fields map[string]json.RawMessage
-		if len(rule) == 0 || json.Unmarshal(rule, &fields) != nil || fields == nil {
-			return false
-		}
-	}
-	return true
+	// 策略定义写入和读取时使用同一套规则结构校验，避免“能保存但执行不了”的配置进入数据库。
+	_, err := ParseRuleSet(raw)
+	return err == nil
 }
 
 // Strategy 是当前策略定义的查询摘要；Definition 对应 CurrentVersion 的不可变内容。
