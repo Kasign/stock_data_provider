@@ -120,6 +120,19 @@ try {
       if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
       if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
+        return json(200, {
+          schema_version: "1.0.0",
+          items: [{
+            run_ref: "run-created-1", status: "succeeded",
+            template_ref: "quant.research", template_version: "1.1.0",
+            system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
+            started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
+            result_available: true, termination_reason: null
+          }],
+          next_cursor: null
+        });
+      }
       if (pathname === "/api/v1/owner/quant/strategies" && method === "GET") {
         return json(200, {
           schema_version: "1.0.0",
@@ -206,6 +219,9 @@ try {
 
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
     await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+    await page.locator('[data-open-run-ref="run-created-1"]').waitFor({ state: "visible" });
+    assert.equal(await page.locator("#recent-runs-count").textContent(), "1 条",
+      "登录后研究历史必须来自服务端 Run 列表");
     assert.deepEqual(pageErrors, [], "应用启动时不应有未捕获异常: " + pageErrors.join(" | "));
     await page.locator('.nav-link[data-view="research"]').click();
     await page.waitForTimeout(0);
@@ -272,6 +288,48 @@ try {
     assert.deepEqual(pageErrors, [], "页面不应有未捕获异常: " + pageErrors.join(" | "));
     await page.screenshot({ path: path.join(screenshotDir, viewport.width + "x" + viewport.height + "-researchflow-create.png"), fullPage: false, animations: "disabled" });
     console.log("PASS Researchflow create flow at " + viewport.width + "px");
+
+    // 新浏览器上下文没有旧 localStorage；登录后仍应从服务端恢复同一条 Run 历史。
+    const secondContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
+    await secondContext.addInitScript(() => {
+      localStorage.setItem("stock-provider-webui.settings.v1", JSON.stringify({
+        marketBase: "/", analysisBase: "/", apiKey: ""
+      }));
+    });
+    const secondPage = await secondContext.newPage();
+    const secondPageErrors = [];
+    secondPage.on("pageerror", (error) => secondPageErrors.push(error.message));
+    await secondPage.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      const pathname = url.pathname;
+      const method = route.request().method();
+      const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
+      if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
+      if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
+        return json(200, {
+          schema_version: "1.0.0",
+          items: [{
+            run_ref: "run-created-1", status: "succeeded",
+            template_ref: "quant.research", template_version: "1.1.0",
+            system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
+            started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
+            result_available: true, termination_reason: null
+          }],
+          next_cursor: null
+        });
+      }
+      if (pathname.startsWith("/api/")) return json(503, { error: "cross-browser history fixture: endpoint not included" });
+      return route.continue();
+    });
+    await secondPage.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
+    await secondPage.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+    await secondPage.locator('[data-open-run-ref="run-created-1"]').waitFor({ state: "visible" });
+    assert.equal(await secondPage.evaluate(() => localStorage.getItem("stock-provider-webui.recent-runs.v1")), null,
+      "新浏览器没有本地历史副本");
+    assert.deepEqual(secondPageErrors, [], "新浏览器恢复服务端历史不应产生未捕获异常");
+    await secondContext.close();
     await context.close();
   }
 } finally {

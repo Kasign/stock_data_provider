@@ -156,7 +156,7 @@ const state = {
   runHistoryItems: [],
   runHistoryNextCursor: null,
   runHistoryLoading: false,
-  runHistoryError: "",
+  runHistoryError: "登录 Owner Session 后才能读取服务端研究历史。",
   runHistoryGeneration: 0,
   taskId: "",
   runId: "",
@@ -4130,6 +4130,7 @@ $("#owner-session-logout")?.addEventListener("click", async () => {
     state.runHistoryGeneration += 1;
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
+    state.runHistoryLoading = false;
     state.runHistoryError = "登录后读取服务端研究历史。";
     renderRecentTasks();
     renderOwnerSessionControls("logged_out", { message: "已退出登录。" });
