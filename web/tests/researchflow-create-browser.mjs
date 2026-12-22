@@ -221,8 +221,8 @@ try {
     assert.match(riskText, /仅状态/);
     assert.doesNotMatch(riskText, /indicator_code|factor_code/, "risk 卡不得渲染 payload");
 
-    // Stage 聚合投影为 4 个有序事件项，含 degraded 警示。
-    assert.equal(await page.locator("#task-events .run-flow-node").count(), 4);
+    // Stage 聚合投影为四个基础 Stage 加一个可选策略 Stage，含 degraded 警示。
+    assert.equal(await page.locator("#task-events .run-flow-node").count(), 5);
     assert.equal(await page.locator("#task-events .event-row-degraded").count(), 1);
 
     assert.deepEqual(pageErrors, [], "页面不应有未捕获异常: " + pageErrors.join(" | "));
