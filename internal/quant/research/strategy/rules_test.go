@@ -1,0 +1,53 @@
+package strategy
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestParseRuleSetAcceptsExplicitMetricVersions(t *testing.T) {
+	raw := json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0.050000"}]}`)
+	set, err := ParseRuleSet(raw)
+	if err != nil {
+		t.Fatalf("ParseRuleSet() error = %v", err)
+	}
+	if set.Combination != CombineAll || len(set.Rules) != 1 || set.Rules[0].MetricCode != "momentum_20d" {
+		t.Fatalf("unexpected parsed rule set: %+v", set)
+	}
+}
+
+func TestParseRuleSetRejectsUnknownOrAmbiguousRules(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+	}{
+		{name: "unknown root field", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}],"script":"run"}`},
+		{name: "unknown rule field", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1","expression":"x"}]}`},
+		{name: "unsupported operator", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"contains","threshold":"0.1"}]}`},
+		{name: "duplicate rule id", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"},{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]}`},
+		{name: "scientific notation", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"1e-3"}]}`},
+		{name: "empty rule list", raw: `{"combination":"all","rules":[]}`},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := ParseRuleSet(json.RawMessage(test.raw)); err == nil {
+				t.Fatal("ParseRuleSet() unexpectedly accepted invalid rules")
+			}
+		})
+	}
+}
+
+func TestCompareDecimalUsesExactComparison(t *testing.T) {
+	matched, err := CompareDecimal("0.1000000000000000001", "0.1", OperatorGT)
+	if err != nil || !matched {
+		t.Fatalf("exact greater-than comparison = %v, %v; want true, nil", matched, err)
+	}
+	matched, err = CompareDecimal("10000000000000000000000000000000000001", "10000000000000000000000000000000000000", OperatorGT)
+	if err != nil || !matched {
+		t.Fatalf("large integer comparison = %v, %v; want true, nil", matched, err)
+	}
+	matched, err = CompareDecimal("1.000", "1", OperatorEQ)
+	if err != nil || !matched {
+		t.Fatalf("equal decimal comparison = %v, %v; want true, nil", matched, err)
+	}
+}
