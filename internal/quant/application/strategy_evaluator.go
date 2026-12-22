@@ -14,6 +14,8 @@ import (
 
 var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation input")
 
+const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
+
 type StrategyMetricInput struct {
 	SecurityID    string
 	TradeDate     string
@@ -89,6 +91,12 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	if err := strategy.ValidateReference(version.StrategyRef); err != nil || version.Number == 0 {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
+	if version.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: unsupported strategy evaluator version %q", ErrStrategyEvaluationInput, version.Definition.AlgorithmVersion)
+	}
+	if err := version.Definition.Validate(); err != nil {
+		return StrategyEvaluationResult{}, err
+	}
 	ruleSet, err := strategy.ParseRuleSet(version.Definition.Rules)
 	if err != nil {
 		return StrategyEvaluationResult{}, err
@@ -101,11 +109,16 @@ func (evaluator *StrategyEvaluator) Evaluate(
 			item.Metric.SystemAsOf != input.SystemAsOf {
 			return StrategyEvaluationResult{}, fmt.Errorf("%w: metric identity or PIT context mismatch", ErrStrategyEvaluationInput)
 		}
+		// 即使某条规则最终不会使用这份输入，也先检查 Metric 的基本结构，拒绝损坏数据混入求值上下文。
+		if err := item.Metric.Validate(); err != nil {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: malformed metric: %v", ErrStrategyEvaluationInput, err)
+		}
 		if _, exists := metrics[item.Metric.MetricCode]; exists {
 			return StrategyEvaluationResult{}, fmt.Errorf("%w: duplicate metric_code %q", ErrStrategyEvaluationInput, item.Metric.MetricCode)
 		}
 		metrics[item.Metric.MetricCode] = item
 	}
+
 
 	result := StrategyEvaluationResult{
 		StrategyRef:     version.StrategyRef,
