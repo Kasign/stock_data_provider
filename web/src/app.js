@@ -2296,7 +2296,7 @@ async function runQuoteQuery(event) {
   }
 }
 // 策略管理与研究任务共用同一份服务端策略清单；浏览器不缓存策略定义作为事实源。
-const quantStrategies = bindQuantStrategies({ getSettings: () => state.settings });
+bindQuantStrategies({ getSettings: () => state.settings });
 
 const researchRun = createResearchRunView({
   state,
