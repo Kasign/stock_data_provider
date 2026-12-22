@@ -4147,12 +4147,13 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 	}
 	var best *group
 	for _, g := range groups {
-		// 历史来源选择比较最新业务交易日、覆盖数量、质量和稳定分组键；FetchedAt 只作审计。
+		// 先比较同一来源组的历史覆盖数量，避免只有最新一两根日线的来源抢占完整历史序列。
+		// 覆盖数量相同时，再比较最新交易日、质量和稳定分组键；FetchedAt 只作审计。
 		if best == nil ||
-			g.newest > best.newest ||
-			(g.newest == best.newest && len(g.bars) > len(best.bars)) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore > best.qualityScore) ||
-			(g.newest == best.newest && len(g.bars) == len(best.bars) && g.qualityScore == best.qualityScore && g.key < best.key) {
+			len(g.bars) > len(best.bars) ||
+			(len(g.bars) == len(best.bars) && g.newest > best.newest) ||
+			(len(g.bars) == len(best.bars) && g.newest == best.newest && g.qualityScore > best.qualityScore) ||
+			(len(g.bars) == len(best.bars) && g.newest == best.newest && g.qualityScore == best.qualityScore && g.key < best.key) {
 			best = g
 		}
 	}
