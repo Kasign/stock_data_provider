@@ -4,11 +4,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
@@ -250,6 +252,9 @@ func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Req
 		})
 	default:
 		if !writePlatformFault(w, r, err) {
+			slog.Default().Error("Quant 策略定义 HTTP 请求失败",
+				"request_id", observability.FromContext(r.Context()),
+				"method", r.Method, "path", r.URL.Path, "error", err)
 			writePublicError(w, r, http.StatusInternalServerError, publicError{
 				Class: "internal", Code: "server.quant_strategy_request_failed",
 				Message: "Quant strategy request failed",
