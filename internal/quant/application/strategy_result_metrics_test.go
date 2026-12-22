@@ -35,7 +35,7 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 	if len(inputs) != 1 || inputs[0].SecurityID != testStrategySecurityID ||
 		inputs[0].TradeDate != testStrategyTradeDate || inputs[0].SchemaVersion != "1.0.0" ||
 		inputs[0].Metric.MetricCode != "sma" || inputs[0].ResultID != envelope.ResultID ||
-		inputs[0].ResultType != "indicator" || string(inputs[0].Metric.Value) != "12.345678901234" {
+		inputs[0].ResultType != "indicator" || string(inputs[0].Metric.Value) != `"12.345678901234"` {
 		t.Fatalf("converted Indicator input lost source identity or exact value: %+v", inputs)
 	}
 
