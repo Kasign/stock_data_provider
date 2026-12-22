@@ -867,7 +867,9 @@ test("watchlist bulk selection keeps select-all checked and indeterminate state 
 test("Researchflow 历史筛选使用服务端模板，不再显示旧任务类型", () => {
   assert.match(html, /<option value="quant\.research">量化\/策略研究<\/option>/);
   assert.match(html, /<option value="report\.research">综合研究<\/option>/);
-  const historyTypeFilter = html.match(/<select id="recent-runs-type">([\\s\\S]*?)<\\/select>/)?.[1] || "";
+  const historyTypeStart = html.indexOf('<select id="recent-runs-type">');
+  const historyTypeEnd = html.indexOf("</select>", historyTypeStart);
+  const historyTypeFilter = html.slice(historyTypeStart, historyTypeEnd);
   assert.doesNotMatch(historyTypeFilter, /position_review|post_market_scan|watchlist_scan/);
   assert.match(app, /listResearchflowRuns\(state\.settings, \{ limit: 20, cursor \}\)/);
   assert.match(app, /normalizeResearchflowHistoryResponse\(response\)/);
