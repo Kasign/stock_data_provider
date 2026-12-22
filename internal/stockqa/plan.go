@@ -23,13 +23,13 @@ const (
 // QuestionPlan 是经过业务规则约束的检索计划，不包含 SQL、URL 或任意工具参数。
 type QuestionPlan struct {
 	// Domains 是业务代码固定映射后的检索域；首版只允许一个域，避免隐式组合多个数据源。
-	Domains        []DataDomain
+	Domains []DataDomain
 	// Security 是 Data 证券目录确认后的稳定证券身份；General 问题必须为空。
-	Security       *SecurityRef
+	Security *SecurityRef
 	// DailyBarsLimit 仅对 DailyBars 生效，范围由 ValidateQuestionPlan 统一约束。
 	DailyBarsLimit int
 	// AnalysisTime 是服务端锚定的业务研究时点，不是数据采集或入库时间。
-	AnalysisTime   AnalysisTime
+	AnalysisTime AnalysisTime
 }
 
 // ValidateQuestionPlan 只放行当前已有读取契约支持的检索域；未完成生产者契约的域明确拒绝。
