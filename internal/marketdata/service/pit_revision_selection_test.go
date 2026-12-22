@@ -8,6 +8,8 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
+// TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource 验证同一来源的修订顺序
+// 只按业务时间判断；不同来源之间则按质量和业务时间进行来源偏好比较。
 func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T) {
 	earlier := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	later := earlier.Add(time.Hour)
@@ -37,6 +39,8 @@ func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T
 	}
 }
 
+// TestSamePITSourceRevisionPriority 验证两个版本是否具有相同优先级。
+// 返回 true 表示调用方无法仅凭这些字段区分先后，需要继续按歧义处理。
 func TestSamePITSourceRevisionPriority(t *testing.T) {
 	at := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
 	tests := []struct {
@@ -62,6 +66,8 @@ func TestSamePITSourceRevisionPriority(t *testing.T) {
 
 // makePITSelectionTestBars 构造属于同一来源版本的完整日线组，供来源选择测试复用。
 func makePITSelectionTestBars(t *testing.T, source string, count int, newest string, quality model.QualityStatus) []model.DailyBar {
+	// 生成同一 Provider、同一版本、同一复权口径的日线，模拟一个可独立比较的来源组。
+	// 测试重点是来源选择规则，不在这里验证交易日历，所以日期按自然日倒推即可。
 	t.Helper()
 	latest, err := time.Parse("2006-01-02", newest)
 	if err != nil {
@@ -137,6 +143,7 @@ func TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker(t *testing.T) {
 	}
 }
 
+// pitSelectionTestSource 读取测试结果中第一根日线的来源；空结果返回空字符串，便于断言。
 func pitSelectionTestSource(bars []model.DailyBar) string {
 	if len(bars) == 0 {
 		return ""
