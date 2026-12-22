@@ -176,39 +176,51 @@ func (verifier *resultAssociationVerifier) VerifyResultAssociation(ctx context.C
 // already-authorized Researchflow Stage set, then delegates each read to Quant GetResult.
 type GetResultsForRun struct {
 	catalog *resultOutputCatalog
+	runs    RunStageReader
 	outputs StageOutputAssociationReader
 	results ResultReader
 }
 
+// NewGetResultsForRun 创建 Run 级结果读取用例。
+// Stage 必须由用例自己从 Researchflow 持久化读取，不能由调用方提交一份可伪造的 Stage 列表。
 func NewGetResultsForRun(
 	contracts []ResultOutputContract,
+	runs RunStageReader,
 	outputs StageOutputAssociationReader,
 	results ResultReader,
 ) (*GetResultsForRun, error) {
-	if outputs == nil || results == nil {
+	if runs == nil || outputs == nil || results == nil {
 		return nil, ErrInvalidResultAssociationRead
 	}
 	catalog, err := newResultOutputCatalog(contracts)
 	if err != nil {
 		return nil, err
 	}
-	return &GetResultsForRun{catalog: catalog, outputs: outputs, results: results}, nil
+	return &GetResultsForRun{catalog: catalog, runs: runs, outputs: outputs, results: results}, nil
 }
 
-// Execute must receive the Stage set returned by Researchflow GetRun after Owner authorization.
+// Execute 只接收 RunRef，不接收外部 Stage 快照。
+// 它先读取数据库中的真实 Run/Stage 集合，再校验 Output 关联并通过可信 ResultReader 读取结果。
+// ResultReader 仍负责验证内部 Worker 身份；Owner 查询必须先经过 Researchflow GetRun 授权入口。
 func (reader *GetResultsForRun) Execute(
 	ctx context.Context,
 	runRef string,
-	stages []RunStageSnapshot,
 ) ([]result.Envelope, error) {
-	if reader == nil || reader.catalog == nil || reader.outputs == nil || reader.results == nil ||
+	if reader == nil || reader.catalog == nil || reader.runs == nil || reader.outputs == nil || reader.results == nil ||
 		ctx == nil || !validText(runRef) {
 		return nil, ErrInvalidResultAssociationRead
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	ids, err := discoverAssociatedResultIDs(ctx, runRef, stages, reader.catalog, reader.outputs)
+	set, err := reader.runs.GetRunStages(ctx, runRef)
+	if err != nil {
+		return nil, fmt.Errorf("read persisted Researchflow Run/Stage set: %w", err)
+	}
+	if set.RunRef != runRef || len(set.Stages) == 0 {
+		return nil, ErrInvalidStoredRecord
+	}
+	ids, err := discoverAssociatedResultIDs(ctx, runRef, set.Stages, reader.catalog, reader.outputs)
 	if err != nil {
 		return nil, err
 	}
