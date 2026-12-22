@@ -38,7 +38,7 @@ const (
 // 不支持脚本、表达式嵌套、指标间运算或隐式的买卖方向推导。
 type RuleSet struct {
 	Combination RuleCombination `json:"combination"`
-	Rules       []Rule           `json:"rules"`
+	Rules       []Rule          `json:"rules"`
 }
 
 // Rule 描述一条可重复执行的比较规则。
