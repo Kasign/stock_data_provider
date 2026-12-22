@@ -218,7 +218,7 @@ try {
     await page.locator("#tasks-view").waitFor({ state: "visible" });
     await page.locator("#task-symbols").fill("600519");
     await page.locator("#idempotency-key").fill("browser-create-key");
-    await page.locator("#task-strategy option[value=" + '"strategy_test|2"' + "]").waitFor();
+    await page.locator("#task-strategy option[value=" + '"strategy_test|2"' + "]").waitFor({ state: "attached" });
     await page.locator("#task-strategy").selectOption("strategy_test|2");
     await page.locator("#create-task-button").click();
 
