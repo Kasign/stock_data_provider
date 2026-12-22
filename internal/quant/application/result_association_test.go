@@ -157,12 +157,13 @@ func TestGetResultsForRunDiscoversOnlySuccessfulAssociatedQuantStages(t *testing
 	}}
 	reader, err := NewGetResultsForRun(
 		[]ResultOutputContract{associationContract(), associationContractFor("quant.factor")},
+		associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage, failed, unknown}}},
 		outputs, results,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelopes, err := reader.Execute(context.Background(), "run_1", []RunStageSnapshot{stage, failed, unknown})
+	envelopes, err := reader.Execute(context.Background(), "run_1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,17 +177,23 @@ func TestGetResultsForRunFailsClosedOnCrossRunOrMissingOutputRefs(t *testing.T) 
 	stage := associationStage()
 	outputs := &associationStageOutputReader{}
 	results := &associationResultReader{}
-	reader, err := NewGetResultsForRun([]ResultOutputContract{associationContract()}, outputs, results)
+	reader, err := NewGetResultsForRun(
+		[]ResultOutputContract{associationContract()},
+		associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage}}},
+		outputs, results,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	stage.RunRef = "another_run"
-	if _, err := reader.Execute(context.Background(), "run_1", []RunStageSnapshot{stage}); !errors.Is(err, ErrInvalidStoredRecord) {
+	reader.runs = associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage}}}
+	if _, err := reader.Execute(context.Background(), "run_1"); !errors.Is(err, ErrInvalidStoredRecord) {
 		t.Fatalf("cross-Run Stage error = %v, want ErrInvalidStoredRecord", err)
 	}
 	stage = associationStage()
 	stage.OutputRef = nil
-	if _, err := reader.Execute(context.Background(), "run_1", []RunStageSnapshot{stage}); !errors.Is(err, ErrInvalidStoredRecord) {
+	reader.runs = associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage}}}
+	if _, err := reader.Execute(context.Background(), "run_1"); !errors.Is(err, ErrInvalidStoredRecord) {
 		t.Fatalf("missing OutputRef error = %v, want ErrInvalidStoredRecord", err)
 	}
 }
@@ -195,7 +202,7 @@ func TestResultAssociationConstructorsRejectInvalidCatalog(t *testing.T) {
 	if _, err := NewResultAssociationVerifier(nil, associationRunStageReader{}, &associationStageOutputReader{}); err == nil {
 		t.Fatal("verifier accepted empty result output catalog")
 	}
-	if _, err := NewGetResultsForRun([]ResultOutputContract{associationContract(), associationContract()}, &associationStageOutputReader{}, &associationResultReader{}); err == nil {
+	if _, err := NewGetResultsForRun([]ResultOutputContract{associationContract(), associationContract()}, associationRunStageReader{}, &associationStageOutputReader{}, &associationResultReader{}); err == nil {
 		t.Fatal("Run result reader accepted duplicate Stage contract")
 	}
 }
