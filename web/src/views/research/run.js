@@ -1096,30 +1096,19 @@ async function createTask(event) {
     if (!responseRunIdValid) creationResponseWarnings.push("Run 引用缺失或格式无效");
     if (requestAnalysisGeneration !== state.analysisConnectionGeneration || requestRunBase !== state.settings.analysisBase) {
       if (typeof task?.task_id === "string" && task.task_id.trim()) {
-        const endpointRecord = {
-          task_id: task.task_id,
-          run_id: responseRunId,
-          created_at: responseCreatedAt,
-          symbols,
-          task_type: taskType,
-          status: responseStatus,
-          updated_at: new Date().toISOString(),
-          baseRef: requestRunBase
-        };
         setRecentTasksFeedback(
           "Run 已在旧研究服务地址 " + requestRunBase + " 创建；当前连接地址已变化，未向新地址读取该 Run。请切回原地址后从服务端历史恢复。",
           "warning"
         );
         feedback.hidden = false;
         feedback.textContent = "Run " + task.task_id + " 已由旧服务保存；当前页面不会把它绑定到新研究服务。";
-        }
       } else {
         feedback.hidden = false;
-        feedback.textContent = "提交期间研究 API 地址已变化，返回中没有可用 task_id。无法在当前连接确认任务状态；请核实旧服务，避免盲目重复提交。";
+        feedback.textContent = "提交期间研究 API 地址已变化，返回中没有可用 Run 引用。请核实旧服务，避免盲目重复提交。";
       }
       return;
     }
-    // 创建请求等待期间可能切换到历史任务；晚到的有效结果只保留引用，不接管当前页面。
+    // 创建请求等待期间可能切换到历史 Run；晚到的新 Run 只刷新历史列表，不抢回页面焦点。
     if (creationContextGeneration !== state.taskContextGeneration) {
       if (typeof task?.task_id === "string" && task.task_id.trim()) {
         const endpointRecord = {
@@ -1129,21 +1118,18 @@ async function createTask(event) {
           symbols,
           task_type: taskType,
           status: responseStatus,
-          updated_at: new Date().toISOString(),
           baseRef: requestRunBase
         };
-        // 创建请求期间用户切换了其他 Run；新 Run 仍由服务端保存，只刷新列表，不抢回页面焦点。
         refreshHistoryAfterRunCreate(endpointRecord);
         setRecentTasksFeedback(
           "新建 Run " + task.task_id + " 已由服务端保存；当前页面继续显示你刚才选择的任务。",
           "info"
         );
         feedback.hidden = false;
-        feedback.textContent = "新建 Run " + task.task_id + " 已由服务端保存；页面继续跟踪当前选中的任务。"
-        }
+        feedback.textContent = "新建 Run " + task.task_id + " 已由服务端保存；页面继续跟踪当前选中的任务。";
       } else {
         feedback.hidden = false;
-        feedback.textContent = "提交期间当前任务已切换，但新建任务响应没有有效 task_id，无法安全绑定或记录。请核实服务端任务记录，避免盲目重复提交。";
+        feedback.textContent = "提交期间当前任务已切换，但新建 Run 响应没有有效引用。请核实服务端记录，避免盲目重复提交。";
       }
       return;
     }
