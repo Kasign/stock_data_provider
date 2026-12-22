@@ -65,7 +65,7 @@ type StrategyEvaluationResult struct {
 	SecurityID      string                   `json:"security_id"`      // 本次评估的证券。
 	TradeDate       string                   `json:"trade_date"`       // 本次评估的交易日。
 	SystemAsOf      string                   `json:"system_as_of"`     // 本次评估的 PIT 截止时点。
-	Status          StrategyEvaluationStatus `json:"status"`            // 整体求值状态。
+	Status          StrategyEvaluationStatus `json:"status"`           // 整体求值状态。
 	RuleResults     []StrategyRuleResult     `json:"rule_results"`     // 保留每条规则的结果和不可评估原因。
 }
 
