@@ -17,7 +17,7 @@ const stages = [
   { stage_code: "quant.factor", status: "succeeded" },
   { stage_code: "quant.trend", status: "succeeded" },
   { stage_code: "quant.risk", status: "degraded" },
-  { stage_code: "quant.strategy.evaluate", status: "skipped" }
+  { stage_code: "quant.strategy.evaluate", status: "succeeded" }
 ].map((stage, index) => ({
   schema_version: "1.1.0",
   stage_ref: "stage-" + (index + 1),
@@ -48,7 +48,7 @@ const resultsResponse = {
       result_id: "res-factor", result_type: "factor", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
       authorization_ref: "auth-factor", payload_schema_version: "1.0.0",
-      payload: { factor_code: "momentum_5d", value: 0.031 }
+      payload: { factor_code: "momentum_20d", value: 0.081 }
     },
     {
       result_id: "res-trend", result_type: "trend", scope: { symbol: "600519.SH" },
@@ -159,7 +159,25 @@ try {
         });
       }
       if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
-        return json(404, { error: { code: "researchflow.stage_output_not_ready", message: "no strategy output" } });
+        return json(200, {
+          run_ref: "run-created-1",
+          stage_code: "quant.strategy.evaluate",
+          output_type: "quant.strategy_evaluation",
+          payload: {
+            run_ref: "run-created-1",
+            strategy_ref: "strategy_test",
+            strategy_version: 2,
+            security_id: "600519.SH",
+            trade_date: "2026-11-27",
+            system_as_of: "2026-11-28T02:00:00Z",
+            status: "matched",
+            rule_results: [{
+              rule_id: "rule_1", result_id: "res-factor", result_type: "factor",
+              status: "matched", actual: "0.081"
+            }]
+          },
+          quality_summary: { status: "valid", rules: 1 }
+        });
       }
       const runMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
       if (runMatch) {
