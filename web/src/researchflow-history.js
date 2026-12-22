@@ -85,7 +85,8 @@ export function researchflowHistoryToTaskReference(item, baseRef) {
     task_type: item.template_ref,
     status: item.status,
     failure_code: "",
-    error_message: item.termination_reason || "",
+    // termination_reason 是 Run 终止原因，不等同于可直接展示的错误消息；详情应读取 Run/Stage 真实诊断。
+    error_message: "",
     baseRef
   };
 }

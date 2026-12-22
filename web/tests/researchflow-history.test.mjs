@@ -38,5 +38,6 @@ test("converts a history row into the existing Run detail selector without symbo
   assert.deepEqual(reference.symbols, []);
   assert.equal(reference.task_type, "quant.research");
   assert.equal(reference.baseRef, "/");
+  assert.equal(reference.error_message, "", "Run 终止原因不伪装成用户可读错误消息");
   assert.equal(researchflowTemplateLabel("report.research"), "综合研究");
 });
