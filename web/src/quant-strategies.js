@@ -225,6 +225,7 @@ export function bindQuantStrategies({ getSettings }) {
     }
   });
 
+  taskSelect?.addEventListener("focus", () => { void refresh(); });
   $("#quant-strategy-refresh")?.addEventListener("click", () => { void refresh(); });
   $("#refresh-task-strategies")?.addEventListener("click", () => { void refresh(); });
   $("#quant-strategy-cancel-edit")?.addEventListener("click", resetForm);
