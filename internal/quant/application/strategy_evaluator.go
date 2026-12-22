@@ -121,7 +121,7 @@ type StrategyRuleResult struct {
 	ResultType string             `json:"result_type,omitempty"` // 来源结果类型，便于定位 Indicator/Factor 原始记录。
 	Status     StrategyRuleStatus `json:"status"`                // matched、not_matched 或 not_evaluable。
 	Reason     string             `json:"reason,omitempty"`      // 不可评估原因；成功比较时为空。
-	Actual     string             `json:"actual,omitempty"`       // Registry 校验通过的原始十进制值。
+	Actual     string             `json:"actual,omitempty"`      // Registry 校验通过的原始十进制值。
 }
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
