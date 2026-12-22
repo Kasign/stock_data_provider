@@ -540,6 +540,19 @@ export function createResearchflowRun(settings, command, signalOrOptions, option
   });
 }
 
+// 按当前 Owner Session 查询服务端保存的 Run 历史；游标只用于继续读取下一页。
+export function listResearchflowRuns(settings, { limit = 20, cursor = null, signal } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+    return Promise.reject(new Error("Researchflow 历史每页数量必须在 1 到 50 之间。"));
+  }
+  if (cursor !== null && (typeof cursor !== "string" || !cursor.trim() || cursor.length > 4096)) {
+    return Promise.reject(new Error("Researchflow 历史分页游标无效。"));
+  }
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor !== null) query.set("cursor", cursor);
+  return request("/api/v1/researchflow/runs?" + query.toString(), { signal });
+}
+
 export function getResearchflowRun(settings, runRef, signal) {
   const value = String(runRef ?? "").trim();
   if (!value || value !== String(runRef) || value.length > 255) {

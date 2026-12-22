@@ -32,6 +32,7 @@ import {
   createQuantResearchRun,
   getQuantResearchRunView,
   getQuantResearchResultsView,
+  listResearchflowRuns,
   getOwnerSetupStatus,
   loginOwnerSession,
   setupOwnerPassword,
@@ -96,7 +97,8 @@ import {
 } from "./format.js";
 import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from "./task-event-format.js";
 import { buildTaskFlowSummaryViewModel } from "./task-flow-summary-view-model.js";
-import { renderRecentTaskList } from "./recent-task-view.js";
+import { normalizeResearchflowHistoryResponse, filterResearchflowHistory, researchflowHistoryToTaskReference } from "./researchflow-history.js";
+import { renderResearchflowHistoryList } from "./researchflow-history-view.js";
 import { renderRunStatusView, renderSelectedTaskEventView } from "./task-event-view.js";
 import { buildTaskEventNode } from "./task-event-node.js";
 import { renderTaskResultView } from "./task-result-view.js";
@@ -150,6 +152,12 @@ const state = {
   // 当前任务选择代际与最近任务历史代际分别隔离不同来源的晚到响应。
   taskContextGeneration: 0,
   taskHistoryGeneration: 0,
+  // Run 历史来自服务端；代际号用于丢弃切换服务地址或重新登录前发出的旧请求。
+  runHistoryItems: [],
+  runHistoryNextCursor: null,
+  runHistoryLoading: false,
+  runHistoryError: "",
+  runHistoryGeneration: 0,
   taskId: "",
   runId: "",
   runBase: "",
@@ -359,30 +367,77 @@ function persistTaskReference() {
   }
 }
 
-function renderRecentTasks(records) {
-  const historyState = safeReadRecentTasksState();
-  const allItems = Array.isArray(records) ? records : historyState.items;
-  const filteredItems = filterRecentTasks(allItems, {
+function renderRecentTasks() {
+  const filteredItems = filterResearchflowHistory(state.runHistoryItems, {
     search: $("#recent-runs-search").value,
     status: $("#recent-runs-status").value,
-    taskType: $("#recent-runs-type").value,
+    templateRef: $("#recent-runs-type").value,
     from: $("#recent-runs-from").value,
     to: $("#recent-runs-to").value
   });
-  const result = renderRecentTaskList({
+  renderResearchflowHistoryList({
     root: $("#recent-runs-list"),
     countElement: $("#recent-runs-count"),
-    historyState,
-    records: filteredItems,
-    totalCount: allItems.length,
-    currentBaseRef: state.settings.analysisBase,
+    items: filteredItems,
+    totalCount: state.runHistoryItems.length,
+    loading: state.runHistoryLoading,
+    error: state.runHistoryError,
+    hasMore: Boolean(state.runHistoryNextCursor),
     formatDateTime,
-    taskStatusLabel,
-    recentTaskTypeLabel
+    runStatusLabel
   });
-  if (result.clearFeedback) setRecentTasksFeedback("");
-  else if (result.feedbackMessage) setRecentTasksFeedback(result.feedbackMessage, result.feedbackKind);
-  if (result.refreshResearchStockList) watchlistRender.renderResearchStockList();
+  const loadMore = $("#load-more-researchflow-runs");
+  if (loadMore) {
+    loadMore.hidden = !state.runHistoryNextCursor;
+    loadMore.disabled = state.runHistoryLoading;
+    loadMore.textContent = state.runHistoryLoading ? "正在读取…" : "加载更多";
+  }
+  const refresh = $("#refresh-researchflow-runs");
+  if (refresh) refresh.disabled = state.runHistoryLoading;
+}
+
+async function refreshResearchflowHistory({ append = false } = {}) {
+  if (!state.ownerSessionAuthenticated) {
+    state.runHistoryItems = [];
+    state.runHistoryNextCursor = null;
+    state.runHistoryError = "登录 Owner Session 后才能读取服务端研究历史。";
+    renderRecentTasks();
+    return false;
+  }
+  const cursor = append ? state.runHistoryNextCursor : null;
+  if (append && !cursor) return false;
+
+  const generation = ++state.runHistoryGeneration;
+  const connectionGeneration = state.analysisConnectionGeneration;
+  state.runHistoryLoading = true;
+  state.runHistoryError = "";
+  renderRecentTasks();
+  try {
+    const response = await listResearchflowRuns(state.settings, { limit: 20, cursor });
+    if (generation !== state.runHistoryGeneration ||
+        connectionGeneration !== state.analysisConnectionGeneration ||
+        !state.ownerSessionAuthenticated) return false;
+    const page = normalizeResearchflowHistoryResponse(response);
+    const merged = append ? [...state.runHistoryItems, ...page.items] : page.items;
+    const seen = new Set();
+    state.runHistoryItems = merged.filter((item) => {
+      if (seen.has(item.run_ref)) return false;
+      seen.add(item.run_ref);
+      return true;
+    });
+    state.runHistoryNextCursor = page.next_cursor;
+    return true;
+  } catch (error) {
+    if (generation !== state.runHistoryGeneration ||
+        connectionGeneration !== state.analysisConnectionGeneration) return false;
+    state.runHistoryError = errorMessage(error);
+    return false;
+  } finally {
+    if (generation === state.runHistoryGeneration) {
+      state.runHistoryLoading = false;
+      renderRecentTasks();
+    }
+  }
 }
 
 function safeReadRecentTasksState() {
@@ -397,43 +452,10 @@ function safeReadRecentTasks() {
   return safeReadRecentTasksState().items;
 }
 
-function persistRecentTaskHistory(record) {
-  const history = upsertRecentTask(record, localStorage);
-  renderRecentTasks(history);
-
-  const storageState = safeReadRecentTasksState();
-  if (!storageState.storageReadable || !storageState.storageValid) return false;
-  const expected = {
-    task_id: String(record.task_id || "").trim(),
-    run_id: typeof record.run_id === "string" ? record.run_id : "",
-    created_at: typeof record.created_at === "string" ? record.created_at : "",
-    symbols: Array.isArray(record.symbols) ? record.symbols.filter((item) => typeof item === "string") : [],
-    task_type: typeof record.task_type === "string" ? record.task_type : "post_market_scan",
-    status: typeof record.status === "string" ? record.status : "",
-    failure_code: typeof record.failure_code === "string" ? record.failure_code : "",
-    error_message: typeof record.error_message === "string" ? record.error_message : "",
-    baseRef: typeof record.baseRef === "string" ? record.baseRef.trim() : "",
-    updated_at: typeof record.updated_at === "string" ? record.updated_at : ""
-  };
-  const persisted = history.some((item) =>
-    item.task_id === expected.task_id &&
-    item.run_id === expected.run_id &&
-    item.created_at === expected.created_at &&
-    item.task_type === expected.task_type &&
-    item.status === expected.status &&
-    item.failure_code === expected.failure_code &&
-    item.error_message === expected.error_message &&
-    item.baseRef === expected.baseRef &&
-    item.updated_at === expected.updated_at &&
-    JSON.stringify(item.symbols) === JSON.stringify(expected.symbols)
-  );
-  if (!persisted) {
-    setRecentTasksFeedback(
-      "任务已创建，但最近任务引用未能确认持久化；刷新后可能无法从本地列表找回。",
-      "warning"
-    );
-  }
-  return persisted;
+// Run 创建或切换后重新读取服务端历史；浏览器不再写入本地历史副本。
+function persistRecentTaskHistory() {
+  void refreshResearchflowHistory();
+  return true;
 }
 
 function setRecentTasksFeedback(message, kind = "info") {
@@ -3749,21 +3771,13 @@ $("#recent-runs-status").addEventListener("change", () => renderRecentTasks());
 $("#recent-runs-type").addEventListener("change", () => renderRecentTasks());
 $("#recent-runs-from").addEventListener("change", () => renderRecentTasks());
 $("#recent-runs-to").addEventListener("change", () => renderRecentTasks());
-$("#clear-recent-runs").addEventListener("click", clearRecentTaskHistory);
+$("#refresh-researchflow-runs").addEventListener("click", () => { void refreshResearchflowHistory(); });
+$("#load-more-researchflow-runs").addEventListener("click", () => { void refreshResearchflowHistory({ append: true }); });
 $("#recent-runs-list").addEventListener("click", (event) => {
-  const removeButton = event.target.closest("button[data-remove-task-id]");
-  if (removeButton) {
-    removeRecentTaskReference(removeButton.dataset.removeTaskId, removeButton.dataset.removeTaskBase || "");
-    return;
-  }
-  const openButton = event.target.closest("button[data-open-task-id]");
+  const openButton = event.target.closest("button[data-open-run-ref]");
   if (!openButton) return;
-  const selectedBase = openButton.dataset.openTaskBase || state.settings.analysisBase;
-  const record = safeReadRecentTasks().find((item) =>
-    item.task_id === openButton.dataset.openTaskId &&
-    String(item.baseRef || state.settings.analysisBase) === selectedBase
-  );
-  if (record) activateTaskReference(record);
+  const item = state.runHistoryItems.find((record) => record.run_ref === openButton.dataset.openRunRef);
+  if (item) activateTaskReference(researchflowHistoryToTaskReference(item, state.settings.analysisBase));
 });
 $("#reload-run-result").addEventListener("click", () => {
   if (state.taskId && state.runId) void loadTaskRunResult(state.runId, state.taskId);
@@ -3962,6 +3976,7 @@ syncSettingsThemeButtons(readTheme());
 // Owner Session is scoped to its own protected APIs; it does not unlock legacy Bearer routes.
 function refreshAuthenticatedWorkspace() {
   if (!state.ownerSessionAuthenticated) return;
+  void refreshResearchflowHistory();
   void refreshServices();
   if (state.view === "market") {
     void refreshMarketWorkspace();
@@ -4110,6 +4125,11 @@ $("#owner-session-logout")?.addEventListener("click", async () => {
   try {
     await logoutOwnerSession(state.settings);
     state.ownerSessionAuthenticated = false;
+    state.runHistoryGeneration += 1;
+    state.runHistoryItems = [];
+    state.runHistoryNextCursor = null;
+    state.runHistoryError = "登录后读取服务端研究历史。";
+    renderRecentTasks();
     renderOwnerSessionControls("logged_out", { message: "已退出登录。" });
   } catch (error) {
     if (error?.code === "server.session_unauthenticated") {

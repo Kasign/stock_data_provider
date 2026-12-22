@@ -459,17 +459,18 @@
           </div>
           <div class="task-workspace-grid">
           <section class="panel recent-runs-panel">
-            <div class="panel-heading"><div><h2>最近研究 Run</h2><p>仅保存在当前浏览器的任务引用，不保存完整报告或替代服务端历史。</p></div><span class="soft-badge" id="recent-runs-count">0 / 10</span></div>
+            <div class="panel-heading"><div><h2>研究历史</h2><p>从服务端读取当前 Owner 的全部研究 Run；更换浏览器或清理缓存后仍可恢复。</p></div><span class="soft-badge" id="recent-runs-count">0 条</span></div>
             <div class="recent-runs-tools">
-              <label class="recent-runs-search"><span>搜索最近任务</span><input id="recent-runs-search" type="search" placeholder="股票代码、任务 ID、Run ID、失败代码或错误摘要…" autocomplete="off" /></label>
-              <label class="field recent-runs-filter"><span>状态</span><select id="recent-runs-status"><option value="all">全部状态</option><option value="queued">排队中</option><option value="running">运行中</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option></select></label>
-              <label class="field recent-runs-filter"><span>任务类型</span><select id="recent-runs-type"><option value="all">全部类型</option><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描</option><option value="position_review">持仓复核（历史记录）</option></select></label>
+              <label class="recent-runs-search"><span>搜索 Run 历史</span><input id="recent-runs-search" type="search" placeholder="Run 引用、模板、终止原因…" autocomplete="off" /></label>
+              <label class="field recent-runs-filter"><span>状态</span><select id="recent-runs-status"><option value="all">全部状态</option><option value="created">已创建</option><option value="queued">排队中</option><option value="running">运行中</option><option value="cancelling">正在取消</option><option value="succeeded">已完成</option><option value="partial">部分完成</option><option value="failed">失败</option><option value="cancelled">已取消</option></select></label>
+              <label class="field recent-runs-filter"><span>研究类型</span><select id="recent-runs-type"><option value="all">全部类型</option><option value="quant.research">量化/策略研究</option><option value="report.research">综合研究</option></select></label>
               <label class="field recent-runs-filter"><span>创建日期起</span><input id="recent-runs-from" type="date"></label>
               <label class="field recent-runs-filter"><span>创建日期止</span><input id="recent-runs-to" type="date"></label>
-              <button class="button button-secondary recent-runs-clear" id="clear-recent-runs" type="button">清空本地列表</button>
+              <button class="button button-secondary recent-runs-clear" id="refresh-researchflow-runs" type="button">刷新历史</button>
             </div>
             <p class="recent-runs-feedback" id="recent-runs-feedback" role="status" aria-live="polite" hidden></p>
-            <div class="recent-runs-list" id="recent-runs-list"><div class="empty-row">完成一次研究后，这里会显示最近任务。</div></div>
+            <div class="recent-runs-list" id="recent-runs-list"><div class="empty-row">登录 Owner Session 后读取服务端研究历史。</div></div>
+            <div class="recent-runs-pagination"><button class="button button-secondary" id="load-more-researchflow-runs" type="button" hidden>加载更多</button></div>
           </section>
 
             <section class="panel task-create-panel">

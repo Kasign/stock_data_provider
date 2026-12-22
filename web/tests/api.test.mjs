@@ -21,6 +21,7 @@ import {
   restoreOwnerSession,
   rotateOwnerSession,
   getResearchflowRun,
+  listResearchflowRuns,
   getResearchflowRunResults,
   getRuntimeConfig,
   probeLLMGateway,
@@ -134,6 +135,26 @@ test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async ()
     assert.equal(result.runRef, "run-1");
     assert.equal(requests[0].url, "/api/v1/researchflow/runs/run-1/stages/quant.strategy.evaluate/output");
     assert.equal(Object.hasOwn(requests[0].headers, "Authorization"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("按 Owner Session 分页读取服务端 Researchflow Run 历史", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({ schema_version: "1.0.0", items: [], next_cursor: "next-page" });
+  };
+  try {
+    const response = await listResearchflowRuns({ analysisBase: "/" }, { limit: 20, cursor: "cursor value" });
+    assert.equal(response.next_cursor, "next-page");
+    assert.equal(requests[0].url, "/api/v1/researchflow/runs?limit=20&cursor=cursor+value");
+    assert.equal(requests[0].headers["X-API-Key"], undefined);
+    assert.equal(requests[0].headers.Authorization, undefined);
+    await assert.rejects(listResearchflowRuns({ analysisBase: "/" }, { limit: 0 }), /1 到 50/);
+    await assert.rejects(listResearchflowRuns({ analysisBase: "/" }, { cursor: " " }), /游标无效/);
   } finally {
     globalThis.fetch = originalFetch;
   }
