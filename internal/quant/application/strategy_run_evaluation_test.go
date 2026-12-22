@@ -126,6 +126,95 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 	}
 }
 
+func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{version: version}
+	runReader := &strategyRunStageReader{set: RunStageSet{
+		RunStatus: "running",
+		Stages: []RunStageSnapshot{{
+			RunRef: "run_123", Ref: "stage_strategy_1",
+			Code: StrategyEvaluationStageCode, Status: "running",
+		}},
+	}}
+	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.080000000001"),
+	}}
+	usecase, err := NewEvaluateStrategyForRun(versionReader, runReader, resultReader, newTestStrategyEvaluator(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evaluation, err := usecase.ExecuteForStage(
+		context.Background(), "run_123", "stage_strategy_1", version.StrategyRef, version.Number,
+	)
+	if err != nil {
+		t.Fatalf("ExecuteForStage() error = %v", err)
+	}
+	if evaluation.RunRef != "run_123" || evaluation.Status != StrategyEvaluationMatched ||
+		resultReader.runRef != "run_123" {
+		t.Fatalf("strategy Stage did not evaluate the persisted Run results: evaluation=%+v resultRun=%q", evaluation, resultReader.runRef)
+	}
+}
+
+func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	cases := []struct {
+		name  string
+		run   RunStageSet
+		ref   string
+	}{
+		{
+			name: "another stage code",
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+				RunRef: "run_123", Ref: "stage_other", Code: "quant.factor", Status: "running",
+			}}},
+			ref: "stage_other",
+		},
+		{
+			name: "stage is not running",
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+				RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "queued",
+			}}},
+			ref: "stage_strategy_1",
+		},
+		{
+			name: "stage belongs to another run",
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+				RunRef: "run_other", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running",
+			}}},
+			ref: "stage_strategy_1",
+		},
+		{
+			name: "run is already terminal",
+			run: RunStageSet{RunStatus: "succeeded", Stages: []RunStageSnapshot{{
+				RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running",
+			}}},
+			ref: "stage_strategy_1",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			versionReader := &strategyRunVersionReader{version: version}
+			runReader := &strategyRunStageReader{set: testCase.run}
+			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
+			}}
+			usecase, err := NewEvaluateStrategyForRun(versionReader, runReader, resultReader, newTestStrategyEvaluator(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := usecase.ExecuteForStage(
+				context.Background(), "run_123", testCase.ref, version.StrategyRef, version.Number,
+			); !errors.Is(err, ErrStrategyEvaluationInput) {
+				t.Fatalf("ExecuteForStage() error = %v, want ErrStrategyEvaluationInput", err)
+			}
+			if resultReader.runRef != "" {
+				t.Fatalf("untrusted Stage reached Quant Result reader: %q", resultReader.runRef)
+			}
+		})
+	}
+}
+
 func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
