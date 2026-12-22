@@ -4,7 +4,7 @@
 // - 创建命令严格为 create-run-request 1.1.0：schema_version / idempotency_key /
 //   template_ref / template_version / input_snapshot_refs / parameters。幂等键只在 body，
 //   浏览器不持有也不发送 Idempotency-Key header。
-// - 首个业务链固定为 quant.research@1.0.0 单标的四 Stage；日期/窗口与 factor code
+// - 首个业务链固定为 quant.research@1.1.0 单标的四基础 Stage，策略评估为可选 Stage；日期/窗口与 factor code
 //   以保守默认填充，调用方可显式覆盖，但必须经过本层的范围校验。
 // - GetRun 聚合只投影 Run/Stage 状态；SRV-CTR-001 首期没有事件/Attempt 接口，
 //   本层绝不伪造事件或 Attempt 明细。
