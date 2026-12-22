@@ -1,0 +1,157 @@
+package application
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"example.com/stock-analysis-flow/internal/quant/metric"
+	"example.com/stock-analysis-flow/internal/quant/registry"
+	"example.com/stock-analysis-flow/internal/quant/research/strategy"
+)
+
+const (
+	testStrategySecurityID = "600000.SH"
+	testStrategyTradeDate  = "2026-12-21"
+	testStrategySystemAsOf = "2026-12-21T15:00:00Z"
+)
+
+func newTestStrategyEvaluator(t *testing.T) *StrategyEvaluator {
+	t.Helper()
+	metricRegistry, err := registry.NewProductionRegistry()
+	if err != nil {
+		t.Fatalf("NewProductionRegistry() error = %v", err)
+	}
+	evaluator, err := NewStrategyEvaluator(metricRegistry)
+	if err != nil {
+		t.Fatalf("NewStrategyEvaluator() error = %v", err)
+	}
+	return evaluator
+}
+
+func testStrategyVersion(combination strategy.RuleCombination) strategy.Version {
+	return strategy.Version{
+		StrategyRef: "strategy_0123456789abcdef",
+		Number:      3,
+		Definition: strategy.Definition{
+			Rules: json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
+		},
+	}
+}
+
+func testStrategyMetric(value string) StrategyMetricInput {
+	sampleCount := 21
+	return StrategyMetricInput{
+		SecurityID:    testStrategySecurityID,
+		TradeDate:     testStrategyTradeDate,
+		SchemaVersion: "1.0.0",
+		Metric: metric.Metric{
+			MetricCode:         "momentum_20d",
+			Value:              json.RawMessage(`"` + value + `"`),
+			Unit:               "ratio",
+			Period:             "20d",
+			SystemAsOf:         testStrategySystemAsOf,
+			QualityStatus:      metric.QualityValid,
+			MetricStatus:       metric.StatusAvailable,
+			CalculationVersion: "1.0.0",
+			SampleCount:        &sampleCount,
+			LowerBound:         json.RawMessage("null"),
+			UpperBound:         json.RawMessage("null"),
+		},
+	}
+}
+
+func testStrategyInput(metrics ...StrategyMetricInput) StrategyEvaluationInput {
+	return StrategyEvaluationInput{
+		SecurityID: testStrategySecurityID,
+		TradeDate:  testStrategyTradeDate,
+		SystemAsOf: testStrategySystemAsOf,
+		Metrics:    metrics,
+	}
+}
+
+func TestStrategyEvaluatorUsesExactDecimalAndReturnsStrategyVersion(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	result, err := evaluator.Evaluate(
+		testStrategyVersion(strategy.CombineAll),
+		testStrategyInput(testStrategyMetric("0.0500000000001")),
+	)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationMatched || result.StrategyVersion != 3 ||
+		len(result.RuleResults) != 1 || result.RuleResults[0].Status != StrategyRuleMatched {
+		t.Fatalf("unexpected strategy evaluation result: %+v", result)
+	}
+}
+
+func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	result, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAny), testStrategyInput())
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "metric_missing" {
+		t.Fatalf("missing metric must remain not_evaluable even for any: %+v", result)
+	}
+}
+
+func TestStrategyEvaluatorRejectsNonValidMetricQualityAsNotEvaluable(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	input := testStrategyMetric("0.08")
+	input.Metric.QualityStatus = metric.QualityDegraded
+	result, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "metric_quality_not_valid" {
+		t.Fatalf("degraded metric must not participate in comparison: %+v", result)
+	}
+}
+
+func TestStrategyEvaluatorRejectsVersionMismatchAsNotEvaluable(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	input := testStrategyMetric("0.08")
+	input.Metric.CalculationVersion = "2.0.0"
+	result, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "metric_version_mismatch" {
+		t.Fatalf("version mismatch must not use the metric: %+v", result)
+	}
+}
+
+func TestStrategyEvaluatorRejectsMixedPITIdentity(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	input := testStrategyMetric("0.08")
+	input.TradeDate = "2026-12-20"
+	if _, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input)); !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
+	}
+}
+
+func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	input := testStrategyMetric("0.08")
+	if _, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input, input)); !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
+	}
+}
+
+func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.0500000000001"}]}`)
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "threshold_precision_exceeded" {
+		t.Fatalf("threshold beyond Registry precision must not be rounded: %+v", result)
+	}
+}
