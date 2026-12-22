@@ -118,6 +118,14 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 		if ownerSession.llmProbe != nil {
 			mux.Handle("/api/v1/owner/runtime-config/llm-probe", ownerSession.llmProbe)
 		}
+		if ownerSession.researchflow != nil && ownerSession.researchflow.strategyDefinitions != nil {
+			strategyHandler, strategyErr := newQuantStrategyHTTPHandler(ownerSession)
+			if strategyErr != nil {
+				return nil, strategyErr
+			}
+			mux.Handle("/api/v1/owner/quant/strategies", strategyHandler)
+			mux.Handle("/api/v1/owner/quant/strategies/", strategyHandler)
+		}
 		if ownerSession.researchflowTemplates != nil {
 			mux.Handle("/api/v1/owner/researchflow/templates", ownerSession.researchflowTemplates)
 		}
