@@ -60,7 +60,6 @@ func TestSamePITSourceRevisionPriority(t *testing.T) {
 	}
 }
 
-
 // makePITSelectionTestBars 构造属于同一来源版本的完整日线组，供来源选择测试复用。
 func makePITSelectionTestBars(t *testing.T, source string, count int, newest string, quality model.QualityStatus) []model.DailyBar {
 	t.Helper()
@@ -74,9 +73,9 @@ func makePITSelectionTestBars(t *testing.T, source string, count int, newest str
 		bars = append(bars, model.DailyBar{
 			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
 			AdjustmentBasis: model.AdjustmentNone,
-			Source: source, SourceVersion: "provider-v1",
+			Source:          source, SourceVersion: "provider-v1",
 			NormalizationVer: normalize.Version,
-			QualityStatus: quality,
+			QualityStatus:    quality,
 		})
 	}
 	return bars
