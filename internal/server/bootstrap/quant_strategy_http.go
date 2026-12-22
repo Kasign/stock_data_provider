@@ -132,14 +132,13 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	items, err := h.definitions.List(r.Context(), cursor, limit+1)
+	items, err := h.definitions.List(r.Context(), cursor, limit)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
 	next := (*string)(nil)
-	if len(items) > limit {
-		items = items[:limit]
+	if len(items) == limit && len(items) > 0 {
 		last := items[len(items)-1]
 		value := encodeQuantStrategyCursor(quantcontract.StrategyCursor{
 			CreatedAt: last.CreatedAt.UTC(), StrategyRef: last.Ref,
