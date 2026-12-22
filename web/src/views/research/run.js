@@ -1047,6 +1047,21 @@ async function createTask(event) {
       idempotencyKey: effectiveIdempotencyKey,
       asOfDate: asOfDateValue || previousTradingDay || undefined
     };
+    const selectedStrategy = $("#task-strategy")?.value || "";
+    if (selectedStrategy) {
+      if (outputKind === "complete_report") {
+        feedback.hidden = false;
+        feedback.textContent = "当前策略评估 Stage 只接入量化摘要模板；完整报告暂不支持同时选择策略。";
+        return;
+      }
+      const [strategyRef, rawVersion, ...extra] = selectedStrategy.split("|");
+      const strategyVersion = Number(rawVersion);
+      if (extra.length || !strategyRef || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
+        throw new Error("所选策略引用或版本无效，请刷新策略列表后重新选择。");
+      }
+      runInput.strategyRef = strategyRef;
+      runInput.strategyVersion = strategyVersion;
+    }
     if (!runInput.asOfDate) {
       throw new Error("无法确定分析日期，请选择交易日或刷新上一个交易日。");
     }
