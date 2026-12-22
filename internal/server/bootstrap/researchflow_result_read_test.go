@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	factorpkg "example.com/stock-analysis-flow/internal/quant/factor"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -114,13 +113,11 @@ type resultReadForRunUseCaseStub struct {
 	err       error
 	calls     int
 	runRef    string
-	stages    []quantcontract.RunStageSnapshot
 }
 
-func (stub *resultReadForRunUseCaseStub) Execute(_ context.Context, runRef string, stages []quantcontract.RunStageSnapshot) ([]quantresult.Envelope, error) {
+func (stub *resultReadForRunUseCaseStub) Execute(_ context.Context, runRef string) ([]quantresult.Envelope, error) {
 	stub.calls++
 	stub.runRef = runRef
-	stub.stages = append([]quantcontract.RunStageSnapshot(nil), stages...)
 	return append([]quantresult.Envelope(nil), stub.envelopes...), stub.err
 }
 
@@ -168,7 +165,7 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 		}
 	})
 
-	t.Run("authorized Run Stage set is passed to Quant Application", func(t *testing.T) {
+	t.Run("Owner-authorized Run is checked before Quant reads persisted Stage associations", func(t *testing.T) {
 		runs := &resultReadRunPortStub{
 			result: researchflowbootstrap.CreateRunResult{
 				Run: researchflowbootstrap.RunSnapshot{RunRef: runRef},
@@ -190,8 +187,8 @@ func TestResultReadServiceAuthorizesBeforeReading(t *testing.T) {
 			t.Fatalf("ReadRunResults: %v", err)
 		}
 		if len(envelopes) != 1 || reads.calls != 1 || reads.runRef != runRef ||
-			len(reads.stages) != 1 || reads.stages[0].Code != "quant.sma20" {
-			t.Fatalf("Quant Application invocation = %+v, envelopes=%+v", reads, envelopes)
+			runs.calls != 1 || runs.runRef != runRef {
+			t.Fatalf("Owner authorization or Quant persisted association read was not performed: runs=%+v reads=%+v envelopes=%+v", runs, reads, envelopes)
 		}
 	})
 
