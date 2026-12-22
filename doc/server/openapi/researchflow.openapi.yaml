@@ -1,14 +1,43 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-001 Researchflow HTTP API
-  version: 1.1.0
-  description: Root Server API. Base Run operations remain 1.0.0; additive authorized domain-result read route/response is 1.1.0. Owner Session only.
+  version: 1.2.0
+  description: Root Server API. Base Run operations remain 1.0.0; authorized domain-result read is 1.1.0; Owner Run history is additive 1.2.0. Owner Session only.
 servers:
   - url: /
 security:
   - ownerSession: []
 paths:
   /api/v1/researchflow/runs:
+    get:
+      operationId: listResearchflowRuns
+      summary: List the authenticated Owner's Researchflow Run history
+      description: >-
+        Returns a bounded, newest-first summary page. Caller identity is derived
+        from the verified Owner Session and cannot be supplied by the client.
+        The opaque cursor contains only the previous page's stable sort key.
+        Stage Output, parameters and Attempt details are not returned.
+      security:
+        - ownerSession: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 1024 }
+      responses:
+        '200':
+          description: Owner Run history page
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-001/run-history-response-1.0.0.schema.json'
+        '400': { $ref: '#/components/responses/PublicError' }
+        '401': { $ref: '#/components/responses/PublicError' }
+        '5XX': { $ref: '#/components/responses/PublicError' }
     post:
       operationId: createResearchflowRun
       summary: Create or idempotently replay a Researchflow Run

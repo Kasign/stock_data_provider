@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:run-history-response:1.0.0",
+  "title": "SRV-CTR-001 Researchflow Run History Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "items", "next_cursor"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_ref", "status", "template_ref", "template_version",
+          "system_as_of", "created_at", "started_at", "finished_at",
+          "result_available", "termination_reason"
+        ],
+        "properties": {
+          "run_ref": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "status": {
+            "type": "string",
+            "enum": ["created", "queued", "running", "cancelling", "succeeded", "partial", "failed", "cancelled"]
+          },
+          "template_ref": { "type": "string", "minLength": 1, "maxLength": 255 },
+          "template_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "system_as_of": { "type": "string", "format": "date-time" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "started_at": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+          "finished_at": { "oneOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+          "result_available": { "type": "boolean" },
+          "termination_reason": { "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] }
+        }
+      }
+    },
+    "next_cursor": {
+      "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }]
+    }
+  }
+}

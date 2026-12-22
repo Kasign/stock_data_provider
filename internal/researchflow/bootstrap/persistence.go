@@ -14,6 +14,7 @@ import (
 type ownerStore interface {
 	application.RunRepository
 	application.RunReader
+	application.RunHistoryReader
 	application.RunAccessAuthorizer
 	application.RunCancellationStore
 }

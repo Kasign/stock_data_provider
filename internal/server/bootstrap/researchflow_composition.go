@@ -21,6 +21,10 @@ type researchflowCreateRunUseCase interface {
 	CreateRun(context.Context, researchflowbootstrap.CreateRunCommand) (researchflowbootstrap.CreateRunResult, error)
 }
 
+type researchflowListRunsUseCase interface {
+	ListRuns(context.Context, int, *researchflowbootstrap.RunHistoryCursor) (researchflowbootstrap.RunHistoryPage, error)
+}
+
 type researchflowGetRunUseCase interface {
 	GetRun(context.Context, string) (researchflowbootstrap.CreateRunResult, error)
 }
@@ -51,6 +55,7 @@ type researchflowOwnerComposition struct {
 	createRun        researchflowCreateRunUseCase
 	prepareRunInputs researchflowRunInputPreparer
 	getRun           researchflowGetRunUseCase
+	listRuns         researchflowListRunsUseCase
 	cancelRun        researchflowCancelRunUseCase
 	getRunResult     researchflowGetRunResultUseCase
 	getRunAttempts   researchflowGetRunAttemptsUseCase
@@ -105,7 +110,7 @@ func newResearchflowOwnerCompositionFromExecution(
 	return &researchflowOwnerComposition{
 		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
-		getRun: services.GetRun, cancelRun: services.CancelRun,
+		getRun: services.GetRun, listRuns: services.ListRuns, cancelRun: services.CancelRun,
 		getRunAttempts: services.GetRunAttempts,
 		getRunResult:   services.GetRunResult,
 	}, nil

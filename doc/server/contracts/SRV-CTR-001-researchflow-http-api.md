@@ -1,7 +1,7 @@
 # SRV-CTR-001 Researchflow HTTP API 契约
 
 - 契约编号：SRV-CTR-001
-- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：条件注册的授权领域结果读取路由/响应）
+- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：授权领域结果读取）；1.2.0（additive：Owner Run 历史列表）
 - 状态：FROZEN
 - 冻结日期：2026-11-23
 - 适用分支：repair_all
@@ -14,15 +14,16 @@
 
 ## 1. 范围与接口
 
-基础契约冻结以下三个接口；结果读取是第 9.2 节定义的后续 additive 路由，只有 Server 装配 Quant 授权读取链时才注册：
+基础契约冻结创建、单条读取和取消接口；Owner 历史列表为第 9.4 节定义的 additive 路由，完整报告与领域结果读取分别遵循第 9.2、9.3 节：
 
 | 方法 | 路径 | Application | 用途 |
 |---|---|---|---|
 | POST | `/api/v1/researchflow/runs` | `CreateRunService.CreateRun` | 创建 Run 或按幂等键重放 |
+| GET | `/api/v1/researchflow/runs` | `ListRunsService.ListRuns` | 查询当前 Owner 的 Run 历史摘要 |
 | GET | `/api/v1/researchflow/runs/{run_ref}` | `GetRunService.GetRun` | 查询 Run 与 Stage 聚合状态 |
 | POST | `/api/v1/researchflow/runs/{run_ref}/cancel` | `CancelRunService.CancelRun` | 持久化取消意图并返回最新聚合状态 |
 
-不开放 Run 列表/搜索、模板 CRUD、事件流、Attempt 明细、Stage Output 内容读取、通知管理或独立 Quant/Research API。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
+不开放 Run 搜索、模板 CRUD、事件流、Stage Output 内容读取、通知管理或独立 Quant/Research API。历史列表只返回分页摘要，不替代单条 Run、结果或报告授权读取。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
 
 ## 2. 认证与请求安全
 
@@ -191,3 +192,19 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 - `quant.research` 与 `report.research` 当前版本均为 `1.0.0`，分别绑定合并 Output Registry `1.8.0` 与 `2.0.0`；`quant.risk` 单 Stage 模板为 `2.0.1`，绑定 Risk Output Registry `2.0.1`。
 - Run 默认总 Deadline 为 120 分钟，可由 Server 配置覆盖；创建请求从输入准备入口开始计时，输入准备、排队、重试与全部 Stage 共用该预算。
 - Stage/Attempt 不再设置独立业务超时；Worker 执行只受 Run Deadline 约束。
+
+
+### 9.4 Owner Run 历史列表：run-history-response-1.0.0（additive 路由）
+
+- **新增路由**：`GET /api/v1/researchflow/runs`，契约 additive 版本为 1.2.0；不改变既有创建、单条读取、取消、领域结果和完整报告路由。
+- **认证**：仅允许通过现有 Root Owner Session。GET 继续执行 Session/CredentialVersion/Host/Origin 校验；拒绝 Owner Bearer、Service Token 和匿名访问。
+- **查询参数**：
+  - `limit` 可选，默认 20，范围 1～50。
+  - `cursor` 可选，为 Server 返回的不透明分页游标。客户端只回传，不应解析或自行生成。
+  - 不接受 `caller_ref`、Owner 身份或任意资源归属参数。CallerRef 只从已验证 Session Principal 取得。
+- **查询语义**：Researchflow Application 将可信 CallerRef 传给 Researchflow 自己的 Storage。Storage 通过现有 `researchflow_run_idempotency` 创建者关联过滤 Run，不新增第二套历史表。按 `created_at DESC, run_ref DESC` 稳定排序；游标由上一页末条记录的时间和 RunRef 组成。
+- **返回内容**：`schema_version=1.0.0`、`items` 和 `next_cursor`。每项仅包含 RunRef、状态、模板身份、SystemAsOf、创建/开始/完成时间、结果可用标志和终止原因。当前 Run 持久化模型没有独立标题/证券摘要字段，因此本版本不从任意参数快照猜测标题或证券。
+- **状态覆盖**：不按成功状态过滤。created、queued、running、cancelling、succeeded、partial、failed、cancelled 均可出现在列表中。
+- **数据边界**：列表不返回参数快照、Resolved Template、Stage、Attempt、Stage Output 或完整报告正文。用户点击记录后，仍通过既有单条 Run、`/results` 或 `/result` 接口执行资源级授权读取。
+- **错误语义**：无记录返回空 `items` 和 `next_cursor=null`；无效分页参数返回 400；未认证返回 401；Storage 故障返回 5xx。不能把查询失败伪装为空列表。
+- **Schema**：`doc/server/schema/SRV-CTR-001/run-history-response-1.0.0.schema.json`；OpenAPI 权威文件同步增加列表路由。响应设置 `Cache-Control: no-store`。

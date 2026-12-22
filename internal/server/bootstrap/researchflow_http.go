@@ -2,12 +2,14 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -31,6 +33,7 @@ type researchflowHTTPHandler struct {
 	// reportRead 是完整报告读取端口。它与 resultRead 有意分开：一个 Run 可能有
 	// 已授权的领域结果，但仍没有完整报告（摘要型模板或报告投影失败）。
 	reportRead researchflowGetRunResultUseCase
+	listRuns   researchflowListRunsUseCase
 }
 
 // researchflowResultReadPort 是 HTTP 层对 Server 结果读取用例的窄端口。
@@ -71,8 +74,12 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 		composition:   owner.researchflow,
 		resultRead:    resultRead,
 		reportRead:    owner.researchflow.getRunResult,
+		listRuns:      owner.researchflow.listRuns,
 	}
 	mux := http.NewServeMux()
+	if handler.listRuns != nil {
+		mux.HandleFunc("GET /api/v1/researchflow/runs", handler.list)
+	}
 	mux.HandleFunc("POST /api/v1/researchflow/runs", handler.create)
 	mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}", handler.get)
 	mux.HandleFunc("POST /api/v1/researchflow/runs/{run_ref}/cancel", handler.cancel)
@@ -138,6 +145,113 @@ func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Re
 		http.SetCookie(w, cookie)
 	}
 	return authenticated, true
+}
+
+type researchflowHistoryItemResponse struct {
+	RunRef            string     `json:"run_ref"`
+	Status             string     `json:"status"`
+	TemplateRef        string     `json:"template_ref"`
+	TemplateVersion    string     `json:"template_version"`
+	SystemAsOf         time.Time  `json:"system_as_of"`
+	CreatedAt          time.Time  `json:"created_at"`
+	StartedAt          *time.Time `json:"started_at"`
+	FinishedAt         *time.Time `json:"finished_at"`
+	ResultAvailable    bool       `json:"result_available"`
+	TerminationReason  *string    `json:"termination_reason"`
+}
+
+type researchflowHistoryResponse struct {
+	SchemaVersion string                           `json:"schema_version"`
+	Items         []researchflowHistoryItemResponse `json:"items"`
+	NextCursor    *string                          `json:"next_cursor"`
+}
+
+// list 返回当前 Owner 创建的 Run 历史摘要。
+// CallerRef 由 Researchflow Application 从已认证 Session 读取，HTTP 不接收身份参数。
+func (h *researchflowHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
+	if h.listRuns == nil {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.run_history_unavailable",
+			Message: "Researchflow Run history is not configured",
+		})
+		return
+	}
+	limit := 20
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 50 {
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "server.invalid_researchflow_history_limit",
+				Message: "Researchflow history limit must be between 1 and 50",
+			})
+			return
+		}
+		limit = parsed
+	}
+	cursor, err := decodeResearchflowHistoryCursor(r.URL.Query().Get("cursor"))
+	if err != nil {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "server.invalid_researchflow_history_cursor",
+			Message: "Researchflow history cursor is invalid",
+		})
+		return
+	}
+	page, err := h.listRuns.ListRuns(r.Context(), limit, cursor)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	response := researchflowHistoryResponse{
+		SchemaVersion: "1.0.0",
+		Items:         make([]researchflowHistoryItemResponse, 0, len(page.Items)),
+	}
+	for _, item := range page.Items {
+		response.Items = append(response.Items, researchflowHistoryItemResponse{
+			RunRef: item.RunRef, Status: item.Status,
+			TemplateRef: item.TemplateRef, TemplateVersion: item.TemplateVersion,
+			SystemAsOf: item.SystemAsOf, CreatedAt: item.CreatedAt,
+			StartedAt: item.StartedAt, FinishedAt: item.FinishedAt,
+			ResultAvailable: item.ResultAvailable, TerminationReason: item.TerminationReason,
+		})
+	}
+	if page.NextCursor != nil {
+		encoded := encodeResearchflowHistoryCursor(*page.NextCursor)
+		response.NextCursor = &encoded
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
+// 游标只携带上一页末条记录的排序键，不包含 Owner 身份或任何权限信息。
+func encodeResearchflowHistoryCursor(cursor researchflowbootstrap.RunHistoryCursor) string {
+	value := cursor.CreatedAt.UTC().Format(time.RFC3339Nano) + "\n" + cursor.RunRef
+	return base64.RawURLEncoding.EncodeToString([]byte(value))
+}
+
+func decodeResearchflowHistoryCursor(raw string) (*researchflowbootstrap.RunHistoryCursor, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	if len(raw) > 1024 {
+		return nil, errors.New("Researchflow history cursor is too long")
+	}
+	decoded, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		return nil, err
+	}
+	parts := strings.SplitN(string(decoded), "\n", 2)
+	if len(parts) != 2 || strings.TrimSpace(parts[1]) == "" ||
+		parts[1] != strings.TrimSpace(parts[1]) || strings.ContainsAny(parts[1], "\r\n") || len(parts[1]) > 255 {
+		return nil, errors.New("Researchflow history cursor payload is invalid")
+	}
+	createdAt, err := time.Parse(time.RFC3339Nano, parts[0])
+	if err != nil || createdAt.IsZero() {
+		return nil, errors.New("Researchflow history cursor timestamp is invalid")
+	}
+	return &researchflowbootstrap.RunHistoryCursor{CreatedAt: createdAt.UTC(), RunRef: parts[1]}, nil
 }
 
 func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request) {

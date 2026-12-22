@@ -37,6 +37,10 @@ type GetRunUseCase interface {
 	GetRun(context.Context, string) (CreateRunResult, error)
 }
 
+type ListRunsUseCase interface {
+	ListRuns(context.Context, int, *RunHistoryCursor) (RunHistoryPage, error)
+}
+
 type GetRunAttemptsUseCase interface {
 	GetRunAttempts(context.Context, string) ([]application.AttemptSnapshot, error)
 }
@@ -48,6 +52,7 @@ type CancelRunUseCase interface {
 type OwnerServices struct {
 	CreateRun      CreateRunUseCase
 	GetRun         GetRunUseCase
+	ListRuns       ListRunsUseCase
 	CancelRun      CancelRunUseCase
 	GetRunResult   GetRunResultUseCase
 	GetRunAttempts GetRunAttemptsUseCase
@@ -82,6 +87,10 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 	if err != nil {
 		return nil, err
 	}
+	listRuns, err := application.NewListRunsService(dependencies.Identity, store)
+	if err != nil {
+		return nil, err
+	}
 	getRunAttempts, err := application.NewGetRunAttemptsService(getRun, store)
 	if err != nil {
 		return nil, err
@@ -99,7 +108,7 @@ func NewOwnerServices(dependencies OwnerServicesDependencies) (*OwnerServices, e
 		return nil, err
 	}
 	return &OwnerServices{
-		CreateRun: createRun, GetRun: getRun, CancelRun: cancelRun,
+		CreateRun: createRun, GetRun: getRun, ListRuns: listRuns, CancelRun: cancelRun,
 		GetRunResult:   getRunResultUseCase{service: getRunResult},
 		GetRunAttempts: getRunAttempts,
 	}, nil
