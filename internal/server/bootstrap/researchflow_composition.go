@@ -107,8 +107,10 @@ func newResearchflowOwnerCompositionFromExecution(
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
 	}
 	var prepareRunInputs researchflowRunInputPreparer
+	var strategyDefinitions quantcontract.StrategyDefinitions
 	if execution.quantCapabilities != nil {
 		prepareRunInputs = execution.quantCapabilities
+		strategyDefinitions = execution.quantCapabilities.StrategyDefinitions()
 	}
 	return &researchflowOwnerComposition{
 		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,
@@ -116,12 +118,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		getRun: services.GetRun, listRuns: services.ListRuns, cancelRun: services.CancelRun,
 		getRunAttempts:      services.GetRunAttempts,
 		getRunResult:        services.GetRunResult,
-		strategyDefinitions: func() quantcontract.StrategyDefinitions {
-			if execution.quantCapabilities == nil {
-				return nil
-			}
-			return execution.quantCapabilities.StrategyDefinitions()
-		}(),
+		strategyDefinitions: strategyDefinitions,
 	}, nil
 }
 
