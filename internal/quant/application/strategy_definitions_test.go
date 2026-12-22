@@ -43,7 +43,7 @@ func applicationStrategyDefinition() strategy.Definition {
 		Name:              "趋势策略",
 		RuleSetVersion:    "rules.v1",
 		AlgorithmVersion:  "evaluator.v1",
-		Rules:             []byte(`{"rules":[{"code":"momentum"}]}`),
+		Rules:             []byte(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
 		ParameterSchema:   []byte(`{"type":"object"}`),
 		DefaultParameters: []byte(`{}`),
 	}
