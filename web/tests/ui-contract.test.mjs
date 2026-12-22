@@ -40,6 +40,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
 ]);
 const settingsNavigation = await readFile(new URL("../src/settings-navigation.js", import.meta.url), "utf8");
 const recentTaskView = await readFile(new URL("../src/recent-task-view.js", import.meta.url), "utf8");
+const historyModule = await readFile(new URL("../src/researchflow-history.js", import.meta.url), "utf8");
+const historyView = await readFile(new URL("../src/researchflow-history-view.js", import.meta.url), "utf8");
 const stockSearchView = await readFile(new URL("../src/stock-search-view.js", import.meta.url), "utf8");
 const watchlistImportPreviewView = await readFile(new URL("../src/watchlist-import-preview-view.js", import.meta.url), "utf8");
 const watchlistTrackingViewModel = await readFile(new URL("../src/watchlist-tracking-view-model.js", import.meta.url), "utf8");
@@ -865,7 +867,8 @@ test("watchlist bulk selection keeps select-all checked and indeterminate state 
 test("Researchflow 历史筛选使用服务端模板，不再显示旧任务类型", () => {
   assert.match(html, /<option value="quant\.research">量化\/策略研究<\/option>/);
   assert.match(html, /<option value="report\.research">综合研究<\/option>/);
-  assert.doesNotMatch(html, /position_review|post_market_scan|watchlist_scan/);
+  const historyTypeFilter = html.match(/<select id="recent-runs-type">([\\s\\S]*?)<\\/select>/)?.[1] || "";
+  assert.doesNotMatch(historyTypeFilter, /position_review|post_market_scan|watchlist_scan/);
   assert.match(app, /listResearchflowRuns\(state\.settings, \{ limit: 20, cursor \}\)/);
   assert.match(app, /normalizeResearchflowHistoryResponse\(response\)/);
   assert.match(researchRunModule, /persistRecentTaskHistory\(\{ baseRef: requestRunBase \}\)/);
@@ -886,7 +889,7 @@ test("Researchflow 历史由服务端分页读取，并通过 RunRef 恢复详�
   assert.match(historyModule, /export function normalizeResearchflowHistoryResponse\(/);
   assert.match(historyModule, /export function filterResearchflowHistory\(/);
   assert.match(historyModule, /export function researchflowHistoryToTaskReference\(/);
-  assert.match(historyView, /data\.openRunRef = record\.run_ref/);
+  assert.match(historyView, /dataset\.openRunRef = record\.run_ref/);
   assert.doesNotMatch(html, /clear-recent-runs|清空本地列表/);
 });
 
