@@ -361,6 +361,11 @@ async function refreshResearchflowHistory({ append = false } = {}) {
 
   const generation = ++state.runHistoryGeneration;
   const connectionGeneration = state.analysisConnectionGeneration;
+  // 切换服务地址或主动刷新时先清掉旧页面数据，避免短暂展示上一服务的历史。
+  if (!append) {
+    state.runHistoryItems = [];
+    state.runHistoryNextCursor = null;
+  }
   state.runHistoryLoading = true;
   state.runHistoryError = "";
   renderRecentTasks();
