@@ -2,10 +2,13 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/factor"
+	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/result"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
@@ -34,19 +37,41 @@ func (reader *strategyRunResultReader) Execute(_ context.Context, runRef string)
 	return reader.envelopes, reader.err
 }
 
-func newStrategyRunFactorEnvelope(t *testing.T, securityID, value string) result.Envelope {
+func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsOf, value string) result.Envelope {
 	t.Helper()
 	metricValue := value
 	payload, err := result.NewFactorPayload(factor.DecimalQuantMetric{
 		MetricCode: "momentum_20d", Value: &metricValue, Unit: "ratio", Period: "20d",
-		SystemAsOf: testStrategySystemAsOf, QualityStatus: factor.QualityValid,
+		SystemAsOf: systemAsOf, QualityStatus: factor.QualityValid,
 		MetricStatus: factor.StatusAvailable, CalculationVersion: "1.0.0", SampleCount: 21,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "completed", payload)
-	envelope.SecurityID = securityID
+	payloadJSON, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asOf, err := time.Parse(time.RFC3339Nano, systemAsOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 测试夹具也按真实生产路径构造 Manifest，避免通过修改 Envelope 字段制造不符合真实读取条件的数据。
+	source, err := manifest.BuildWithPayload(manifest.Input{
+		ResultType: "factor", Scope: "stock", SecurityID: securityID,
+		TradeDate: tradeDate, Period: "20d", QualityStatus: "valid",
+		ResultStatus: "completed", SchemaVersion: result.EnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "1.0.0",
+		ParameterFingerprint: "sha256:strategy-run-fixture", SystemAsOf: asOf,
+		InputSnapshotRefs: []string{"snapshot:strategy-run-fixture"},
+	}, payloadJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := result.BuildEnvelope(source, "authorization-ref:trusted-reader", payload)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return envelope
 }
 
@@ -55,7 +80,7 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 	versionReader := &strategyRunVersionReader{version: version}
 	resultReader := &strategyRunResultReader{
 		envelopes: []result.Envelope{
-			newStrategyRunFactorEnvelope(t, testStrategySecurityID, "0.080000000001"),
+			newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.080000000001"),
 		},
 	}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
@@ -86,8 +111,8 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
-		newStrategyRunFactorEnvelope(t, testStrategySecurityID, "0.08"),
-		newStrategyRunFactorEnvelope(t, "000001.SZ", "0.09"),
+		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
+		newStrategyRunFactorEnvelope(t, "000001.SZ", testStrategyTradeDate, testStrategySystemAsOf, "0.09"),
 	}}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
