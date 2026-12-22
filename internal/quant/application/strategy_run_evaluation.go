@@ -23,6 +23,7 @@ type RunQuantResultReader interface {
 // 它不自己读取数据库，也不接受浏览器传来的指标数值；结果只能来自可信 Run 结果读取入口。
 type EvaluateStrategyForRun struct {
 	strategies StrategyVersionReader
+	runs       RunStageReader
 	results    RunQuantResultReader
 	evaluator  *StrategyEvaluator
 }
@@ -31,14 +32,16 @@ type EvaluateStrategyForRun struct {
 // 个人研究场景只需要三个现有能力：读取策略版本、读取 Run 结果、执行规则比较。
 func NewEvaluateStrategyForRun(
 	strategies StrategyVersionReader,
+	runs RunStageReader,
 	results RunQuantResultReader,
 	evaluator *StrategyEvaluator,
 ) (*EvaluateStrategyForRun, error) {
-	if strategies == nil || results == nil || evaluator == nil {
+	if strategies == nil || runs == nil || results == nil || evaluator == nil {
 		return nil, ErrStrategyDefinitionsUnavailable
 	}
 	return &EvaluateStrategyForRun{
 		strategies: strategies,
+		runs:       runs,
 		results:    results,
 		evaluator:  evaluator,
 	}, nil
@@ -51,7 +54,7 @@ func (usecase *EvaluateStrategyForRun) Execute(
 	runRef, strategyRef string,
 	strategyVersion uint64,
 ) (StrategyEvaluationResult, error) {
-	if usecase == nil || usecase.strategies == nil || usecase.results == nil || usecase.evaluator == nil ||
+	if usecase == nil || usecase.strategies == nil || usecase.runs == nil || usecase.results == nil || usecase.evaluator == nil ||
 		ctx == nil || !validText(runRef) || strategyVersion == 0 {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
@@ -60,6 +63,19 @@ func (usecase *EvaluateStrategyForRun) Execute(
 	}
 	if err := strategy.ValidateReference(strategyRef); err != nil {
 		return StrategyEvaluationResult{}, err
+	}
+
+	// 策略评估只能使用已经结束的 Run，不能把执行中的部分结果当成完整研究结论。
+	// succeeded 和 partial 都是终态；partial 允许进入求值，但缺失指标仍会由 Evaluator 标记 not_evaluable。
+	run, err := usecase.runs.GetRunStages(ctx, runRef)
+	if err != nil {
+		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state: %w", err)
+	}
+	if run.RunRef != runRef {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Researchflow Run reader returned another Run", ErrStrategyEvaluationInput)
+	}
+	if run.RunStatus != "succeeded" && run.RunStatus != "partial" {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run status %q is not eligible for strategy evaluation", ErrStrategyEvaluationInput, run.RunStatus)
 	}
 
 	// 先固定策略版本，再读取 Run 的结果。即使策略后来被编辑，本次评估也不会悄悄换用新规则。
