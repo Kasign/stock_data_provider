@@ -38,8 +38,6 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 		inputs[0].ResultType != "indicator" || string(inputs[0].Metric.Value) != `"12.345678901234"` {
 		t.Fatalf("converted Indicator input lost source identity or exact value: %+v", inputs)
 	}
-
-
 }
 
 func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.T) {

@@ -69,4 +69,3 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 		return nil, fmt.Errorf("%w: unsupported Quant Result payload %T", ErrStrategyEvaluationInput, envelope.Payload)
 	}
 }
-
