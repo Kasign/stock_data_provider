@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/registry"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
@@ -23,6 +24,63 @@ type StrategyMetricInput struct {
 	TradeDate     string        // 指标所属交易日；不能拿其他日期的结果代替。
 	SchemaVersion string        // Metric DTO 的 Schema 版本；不能从 Registry 活动版本猜测。
 	Metric        metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
+}
+
+// NewStrategyMetricInputFromFactor 把正式 Factor Decimal Payload 转成 Evaluator 使用的统一 Metric DTO。
+// 转换只搬运字段和精确十进制字符串，不经过 float64；调用方仍须保证源结果已通过授权读取。
+func NewStrategyMetricInputFromFactor(
+	securityID, tradeDate, schemaVersion string, source factor.DecimalQuantMetric,
+) (StrategyMetricInput, error) {
+	if err := source.Validate(); err != nil {
+		return StrategyMetricInput{}, fmt.Errorf("%w: invalid factor metric: %v", ErrStrategyEvaluationInput, err)
+	}
+
+	// Factor DTO 用 *string 表达显式 null；通用 Metric DTO 用 RawMessage。
+	// 通过 json.Marshal 生成带引号的 JSON 字符串，不能直接把原始数值写成 JSON number。
+	value, err := marshalOptionalDecimalString(source.Value)
+	if err != nil {
+		return StrategyMetricInput{}, fmt.Errorf("%w: encode factor value: %v", ErrStrategyEvaluationInput, err)
+	}
+	lower, err := marshalOptionalDecimalString(source.LowerBound)
+	if err != nil {
+		return StrategyMetricInput{}, fmt.Errorf("%w: encode factor lower bound: %v", ErrStrategyEvaluationInput, err)
+	}
+	upper, err := marshalOptionalDecimalString(source.UpperBound)
+	if err != nil {
+		return StrategyMetricInput{}, fmt.Errorf("%w: encode factor upper bound: %v", ErrStrategyEvaluationInput, err)
+	}
+	sampleCount := source.SampleCount
+	return StrategyMetricInput{
+		SecurityID:    securityID,
+		TradeDate:     tradeDate,
+		SchemaVersion: schemaVersion,
+		Metric: metric.Metric{
+			MetricCode:         source.MetricCode,
+			Value:              value,
+			Unit:               source.Unit,
+			Period:             source.Period,
+			SystemAsOf:         source.SystemAsOf,
+			QualityStatus:      metric.QualityStatus(source.QualityStatus),
+			MetricStatus:       metric.Status(source.MetricStatus),
+			CalculationVersion: source.CalculationVersion,
+			SampleCount:        &sampleCount,
+			LowerBound:         lower,
+			UpperBound:         upper,
+		},
+	}, nil
+}
+
+// marshalOptionalDecimalString 保留 Factor Payload 中 nil 与真实十进制字符串的区别。
+// nil 序列化为 JSON null，不能转换成字符串 "0"，否则会把缺失数据伪装成正常数值。
+func marshalOptionalDecimalString(value *string) (json.RawMessage, error) {
+	if value == nil {
+		return json.RawMessage("null"), nil
+	}
+	raw, err := json.Marshal(*value)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
 }
 
 // StrategyEvaluationInput 固定本次评估的证券和 PIT 时点。
