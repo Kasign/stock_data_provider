@@ -130,10 +130,10 @@ try {
     new Promise(resolve => setTimeout(() => resolve(false), 3000))
   ]);
   assert.equal(attemptsStartedBeforeAggregateWait, true, "Attempt history request must start without waiting for the Run aggregate");
-  assert.equal(await page.locator("#task-events .run-flow-node").count(), 4, "Run/Stage flow must render while Attempt history is still pending");
+  assert.equal(await page.locator("#task-events .run-flow-node").count(), 5, "Run/Stage flow includes the optional strategy Stage while Attempt history is pending");
   assert.match(await page.locator("#task-status-pill").textContent(), /部分完成/);
   assert.match(await page.locator("#task-run-status-pill").textContent(), /部分结果/);
-  assert.equal(await page.locator("#task-events .run-flow-node").count(), 4);
+  assert.equal(await page.locator("#task-events .run-flow-node").count(), 5);
   assert.equal(await page.locator("#task-events .event-row-degraded").count(), 1, "degraded stage keeps its status in the aggregate projection");
   await page.locator('#task-events .event-row-degraded button[data-task-event-sequence]').click();
   assert.match(await page.locator("#task-event-json").textContent(), /"stage_code": "quant.factor"/);
