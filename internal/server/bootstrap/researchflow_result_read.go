@@ -44,23 +44,9 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 	if aggregate.Run.RunRef != runRef {
 		return nil, researchflowbootstrap.ErrStageOutputIntegrity
 	}
-	stages := make([]quantcontract.RunStageSnapshot, 0, len(aggregate.Stages))
-	for _, stage := range aggregate.Stages {
-		stages = append(stages, quantcontract.RunStageSnapshot{
-			RunRef: stage.RunRef, Ref: stage.StageRef, Code: stage.StageCode, Status: stage.Status,
-			OutputRef:         cloneQuantReadRef(stage.OutputRef),
-			QualitySummaryRef: cloneQuantReadRef(stage.QualitySummaryRef),
-		})
-	}
-	return s.reader.quantResultsForRun.Execute(ctx, runRef, stages)
-}
-
-func cloneQuantReadRef(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	copy := *value
-	return &copy
+	// GetRun 已先完成 Owner Session 与 Run 归属校验。
+	// Stage 集合由 Quant GetResultsForRun 自己从持久化读取，Server 不再拼装或传递 Stage 快照。
+	return s.reader.quantResultsForRun.Execute(ctx, runRef)
 }
 
 // researchflowResultReadItem 是 Server 对外公开的受限结果投影。
