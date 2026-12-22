@@ -67,7 +67,7 @@ export function makeRunAggregate({
       run_ref: runRef,
       stage_code: stageCode,
       status: stageStatuses[stageCode] || defaultStageStatus(stageCode),
-      required: true,
+      required: stageCode !== "quant.strategy.evaluate",
       reason_codes: Array.isArray(reasonCodes[stageCode]) ? reasonCodes[stageCode] : [],
       output_ref: "output-" + runRef + "-" + stageCode
     })),
