@@ -82,8 +82,8 @@ func (set RuleSet) Validate() error {
 	if set.Combination != CombineAll && set.Combination != CombineAny {
 		return fmt.Errorf("%w: unsupported rule combination", ErrInvalidDefinition)
 	}
-	if len(set.Rules) == 0 || len(set.Rules) > 32 {
-		return fmt.Errorf("%w: rule count must be between 1 and 32", ErrInvalidDefinition)
+	if len(set.Rules) == 0 {
+		return fmt.Errorf("%w: at least one rule is required", ErrInvalidDefinition)
 	}
 	seen := make(map[string]struct{}, len(set.Rules))
 	for index, rule := range set.Rules {
