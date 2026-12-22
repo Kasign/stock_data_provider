@@ -352,10 +352,11 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("L3 Run status=%s, want succeeded\n%s", loaded.Run.Status, child.output.String())
 	}
 	wantStageStatus := map[string]string{
-		"quant.sma20":  string(researchflowdomain.StageDegraded),
-		"quant.factor": string(researchflowdomain.StageSucceeded),
-		"quant.trend":  string(researchflowdomain.StageSucceeded),
-		"quant.risk":   string(researchflowdomain.StageSucceeded),
+		"quant.sma20":             string(researchflowdomain.StageDegraded),
+		"quant.factor":            string(researchflowdomain.StageSucceeded),
+		"quant.trend":             string(researchflowdomain.StageSucceeded),
+		"quant.risk":              string(researchflowdomain.StageSucceeded),
+		"quant.strategy.evaluate": string(researchflowdomain.StageSkipped),
 	}
 	stagesByCode := make(map[string]researchflowapplication.StageSnapshot, len(loaded.Stages))
 	for _, stage := range loaded.Stages {
@@ -366,6 +367,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		}
 		if stage.Status != want {
 			t.Fatalf("Stage %s status=%s reasons=%v, want %s\n%s", stage.StageCode, stage.Status, stage.ReasonCodes, want, child.output.String())
+		}
+		// 未选择策略时，该可选 Stage 应跳过且不生成 Stage Output。
+		if stage.StageCode == "quant.strategy.evaluate" {
+			if stage.OutputRef != nil {
+				t.Fatalf("skipped strategy Stage unexpectedly has OutputRef: %s", *stage.OutputRef)
+			}
+			continue
 		}
 		if stage.OutputRef == nil {
 			t.Fatalf("Stage %s has no persisted output; reasons=%v", stage.StageCode, stage.ReasonCodes)
@@ -435,6 +443,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 从四份真实 Stage Output 提取 result_id，并确认 Stage 已登记关联规格。
 	resultIDs := make(map[string]string, len(stagesByCode))
 	for code, stage := range stagesByCode {
+		// 策略 Stage 未选择时没有 Quant Result；四个基础 Stage 才提取 result_id。
+		if code == "quant.strategy.evaluate" {
+			if stage.Status != string(researchflowdomain.StageSkipped) || stage.OutputRef != nil {
+				t.Fatalf("unselected strategy Stage should be skipped without OutputRef: status=%s output_ref=%v", stage.Status, stage.OutputRef)
+			}
+			continue
+		}
 		resource, resourceErr := stageOutputResources.GetStageOutputResource(ctx, *stage.OutputRef)
 		if resourceErr != nil {
 			t.Fatalf("read %s Stage Output: %v", code, resourceErr)
