@@ -12,7 +12,7 @@ func validDefinition() Definition {
 		Description:       "基于已确认指标的研究规则",
 		RuleSetVersion:    "rules.v1",
 		AlgorithmVersion:  "strategy-evaluator.v1",
-		Rules:             json.RawMessage(`{"combination":"all","rules":[{"code":"momentum","metric":"momentum_20d"}]}`),
+		Rules:             json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
 		ParameterSchema:   json.RawMessage(`{"type":"object","properties":{}}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
