@@ -57,6 +57,14 @@ type StrategyDefinitions interface {
 
 var _ StrategyDefinitions = (*quantapplication.StrategyDefinitionsService)(nil)
 
+// 策略定义错误由 Quant 领域定义；Server 只通过稳定契约识别并映射 HTTP 状态。
+var (
+	ErrStrategyInvalidDefinition = quantstrategy.ErrInvalidDefinition
+	ErrStrategyInvalidReference  = quantstrategy.ErrInvalidReference
+	ErrStrategyNotFound          = quantstrategy.ErrNotFound
+	ErrStrategyVersionConflict   = quantstrategy.ErrVersionConflict
+)
+
 // ResultEnvelope 是 Quant 结果的稳定 DTO。
 type ResultEnvelope = quantresult.Envelope
 
