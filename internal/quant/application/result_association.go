@@ -201,7 +201,7 @@ func NewGetResultsForRun(
 
 // Execute 只接收 RunRef，不接收外部 Stage 快照。
 // 它先读取数据库中的真实 Run/Stage 集合，再校验 Output 关联并通过可信 ResultReader 读取结果。
-// ResultReader 仍负责验证内部 Worker 身份；Owner 查询必须先经过 Researchflow GetRun 授权入口。
+// ResultReader 负责验证内部 Worker 身份；本用例仅供可信 Worker 使用，不能替代 Owner-facing GetRun 授权读取。
 func (reader *GetResultsForRun) Execute(
 	ctx context.Context,
 	runRef string,
