@@ -4095,14 +4095,72 @@ func dailyBarQualityRank(status model.QualityStatus) int {
 	}
 }
 
-func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
-	type group struct {
-		key          string
-		bars         []model.DailyBar
-		newest       string
-		qualityScore int
+// minimumRequiredPITDailyBars 计算本次 PIT 日线请求至少需要多少根历史数据。
+//
+// 有明确 start 日期时，优先使用 asOf 时点可见的交易所日历；日历不可用时，
+// 与覆盖率检查保持一致，退回工作日估算。没有 start 的回看请求按请求根数
+// 的 80% 计算，最少要求 20 根；短窗口至少要求 1 根。
+//
+// 这个值只用于在多个来源组之间选择更合适的一组，不会放宽后续正式覆盖率检查。
+func (s *DataService) minimumRequiredPITDailyBars(
+	ctx context.Context, start, end string, requested int, asOf time.Time,
+) int {
+	if requested <= 0 {
+		return 1
 	}
-	groups := map[string]*group{}
+	if strings.TrimSpace(start) == "" {
+		if requested < 20 {
+			return 1
+		}
+		minimum := (requested*4 + 4) / 5
+		if minimum < 20 {
+			minimum = 20
+		}
+		return minimum
+	}
+
+	// 有历史交易日历时，使用同一 asOf 时点的真实交易日数量。
+	calendar, err := s.TradingCalendarAsOf(ctx, start, end, asOf)
+	if err == nil && calendar != nil && calendar.TradingDays > 0 {
+		return minimumDailyBarCoverage(calendar.TradingDays, requested)
+	}
+
+	// 日历缺失时沿用覆盖率评估的工作日估算，避免来源选择和最终质量判断采用两套门槛。
+	startDate, startErr := time.Parse("2006-01-02", start)
+	endDate, endErr := time.Parse("2006-01-02", end)
+	if startErr != nil || endErr != nil || startDate.After(endDate) {
+		return 1
+	}
+	expected := estimatedWeekdays(startDate, endDate)
+	if expected > requested {
+		expected = requested
+	}
+	if expected <= 0 {
+		return 1
+	}
+	return (expected*65 + 99) / 100
+}
+
+// storedDailyBarSeriesGroup 表示一组来源和行情口径完全一致的历史日线。
+type storedDailyBarSeriesGroup struct {
+	key          string
+	bars         []model.DailyBar
+	newest       string
+	qualityScore int
+}
+
+// coherentStoredSeries 只从同一来源、来源版本、周期、复权方式和归一化版本中选择一组日线。
+// 不同来源的数据不能拼接，否则会把不同 Provider 的价格口径混成一条历史序列。
+//
+// 选择顺序分两种情况：
+// 1. 至少有来源组达到本次请求的最低历史根数：只在达标组中优先选最新交易日，
+//    再比较平均质量。避免旧的完整组无条件压过更新且同样完整的组。
+// 2. 所有来源组都不达标：先选历史根数最多的组，再比较最新交易日和平均质量，
+//    尽可能返回最有希望满足覆盖率的单一来源；最终是否达标仍由后续覆盖率检查决定。
+//
+// FetchedAt、RecordedAt 等本地处理时间只用于审计，不能用于推断业务版本先后。
+func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int) ([]model.DailyBar, string) {
+	groups := map[string]*storedDailyBarSeriesGroup{}
 	for _, bar := range bars {
 		source := strings.TrimSpace(bar.Source)
 		sourceVersion := strings.TrimSpace(bar.SourceVersion)
@@ -4135,7 +4193,7 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
 		g := groups[key]
 		if g == nil {
-			g = &group{key: key}
+			g = &storedDailyBarSeriesGroup{key: key}
 			groups[key] = g
 		}
 		g.bars = append(g.bars, bar)
@@ -4145,16 +4203,13 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		}
 
 	}
-	var best *group
-	for _, g := range groups {
-		// 先比较同一来源组的历史覆盖数量，避免只有最新一两根日线的来源抢占完整历史序列。
-		// 覆盖数量相同时，再比较最新交易日、质量和稳定分组键；FetchedAt 只作审计。
-		if best == nil ||
-			len(g.bars) > len(best.bars) ||
-			(len(g.bars) == len(best.bars) && g.newest > best.newest) ||
-			(len(g.bars) == len(best.bars) && g.newest == best.newest && g.qualityScore > best.qualityScore) ||
-			(len(g.bars) == len(best.bars) && g.newest == best.newest && g.qualityScore == best.qualityScore && g.key < best.key) {
-			best = g
+	if minimumRequiredBars < 1 {
+		minimumRequiredBars = 1
+	}
+	var best *storedDailyBarSeriesGroup
+	for _, candidate := range groups {
+		if best == nil || storedSeriesGroupPreferred(candidate, best, minimumRequiredBars) {
+			best = candidate
 		}
 	}
 	if best == nil {
@@ -4164,6 +4219,35 @@ func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([
 		return nil, "stored bars do not contain a source-coherent normalized series"
 	}
 	return best.bars, ""
+}
+
+
+// storedSeriesGroupPreferred 比较两个完整来源组，决定哪个更适合作为本次 PIT 结果。
+//
+// 达到最低根数的来源组优先于未达标组；两个组都达标时，最新交易日优先；
+// 两个组都未达标时，历史根数优先。质量比较使用平均等级，避免因为组内根数不同
+// 而让“质量总分”天然偏向数据更多的来源。最后用稳定分组键打破完全相同的平局。
+func storedSeriesGroupPreferred(candidate, current *storedDailyBarSeriesGroup, minimumRequiredBars int) bool {
+	candidateMeets := len(candidate.bars) >= minimumRequiredBars
+	currentMeets := len(current.bars) >= minimumRequiredBars
+	if candidateMeets != currentMeets {
+		return candidateMeets
+	}
+	if !candidateMeets && len(candidate.bars) != len(current.bars) {
+		return len(candidate.bars) > len(current.bars)
+	}
+	if candidate.newest != current.newest {
+		return candidate.newest > current.newest
+	}
+
+	// 比较平均质量等级：candidate.score / candidate.count 与 current.score / current.count。
+	// 交叉相乘避免浮点数误差；两组都非空，因为它们只在加入至少一根日线后创建。
+	candidateQuality := candidate.qualityScore * len(current.bars)
+	currentQuality := current.qualityScore * len(candidate.bars)
+	if candidateQuality != currentQuality {
+		return candidateQuality > currentQuality
+	}
+	return candidate.key < current.key
 }
 
 // pitDailyBarsAbsenceDetail 只在失败路径使用：把"查不到可用日线"拆成可执行的三类，
@@ -5247,7 +5331,10 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		warnings = append(warnings, "daily_bar_partial_revisions_excluded")
 	}
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
-	coherent, coherenceErr := coherentStoredSeries(revisions, storageBasis)
+	// 先按本次请求计算最低历史覆盖根数，再选择来源组。
+	// 否则一个只有两根、但交易日期最新的来源，可能抢在完整历史来源前面。
+	minimumRequiredBars := s.minimumRequiredPITDailyBars(ctx, start, end, limit, asOf)
+	coherent, coherenceErr := coherentStoredSeries(revisions, storageBasis, minimumRequiredBars)
 	if partialRevisionCount > 0 {
 		detail := fmt.Sprintf("partial daily-bar revisions excluded=%d", partialRevisionCount)
 		if coherenceErr == "" {

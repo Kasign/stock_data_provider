@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
+	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
 func TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource(t *testing.T) {
@@ -60,41 +61,86 @@ func TestSamePITSourceRevisionPriority(t *testing.T) {
 }
 
 
-// TestCoherentStoredSeriesPrefersHistoricalCoverageBeforeLatestTradeDate
-// 验证最新日期只有少量数据的来源，不能挤掉历史覆盖更完整的来源。
-func TestCoherentStoredSeriesPrefersHistoricalCoverageBeforeLatestTradeDate(t *testing.T) {
-	makeBars := func(source string, count int, newest string) []model.DailyBar {
-		latest, err := time.Parse("2006-01-02", newest)
-		if err != nil {
-			t.Fatalf("解析测试交易日期失败: %v", err)
-		}
-		bars := make([]model.DailyBar, 0, count)
-		for index := 0; index < count; index++ {
-			tradeDate := latest.AddDate(0, 0, -index).Format("2006-01-02")
-			bars = append(bars, model.DailyBar{
-				Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
-				AdjustmentBasis: model.AdjustmentNone,
-				Source: source, SourceVersion: "provider-v1",
-				NormalizationVer: "daily-bars-v2",
-				QualityStatus: model.QualityValid,
-			})
-		}
-		return bars
+// makeStoredBars 构造属于同一来源版本的完整日线组，供来源选择测试复用。
+func makeStoredBars(t *testing.T, source string, count int, newest string, quality model.QualityStatus) []model.DailyBar {
+	t.Helper()
+	latest, err := time.Parse("2006-01-02", newest)
+	if err != nil {
+		t.Fatalf("解析测试交易日期失败: %v", err)
 	}
+	bars := make([]model.DailyBar, 0, count)
+	for index := 0; index < count; index++ {
+		tradeDate := latest.AddDate(0, 0, -index).Format("2006-01-02")
+		bars = append(bars, model.DailyBar{
+			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
+			AdjustmentBasis: model.AdjustmentNone,
+			Source: source, SourceVersion: "provider-v1",
+			NormalizationVer: normalize.Version,
+			QualityStatus: quality,
+		})
+	}
+	return bars
+}
 
-	// A 来源更新到 12 月 21 日，但只有两根；B 来源稍旧，却有完整的 61 根历史。
-	newerButShort := makeBars("provider-a", 2, "2026-12-21")
-	olderButComplete := makeBars("provider-b", 61, "2026-12-19")
-	candidates := append(newerButShort, olderButComplete...)
-
-	got, detail := coherentStoredSeries(candidates, model.AdjustmentNone)
+// TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest 验证来源选择先判断覆盖是否达标。
+// 最新但只有两根的来源不能挤掉满足历史窗口的来源。
+func TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest(t *testing.T) {
+	newerButShort := makeStoredBars(t, "provider-a", 2, "2026-12-21", model.QualityValid)
+	olderButComplete := makeStoredBars(t, "provider-b", 61, "2026-12-19", model.QualityValid)
+	got, detail := coherentStoredSeries(append(newerButShort, olderButComplete...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
-	if len(got) != 61 {
-		t.Fatalf("应优先选择历史覆盖更完整的来源，实际返回 %d 根", len(got))
+	if len(got) != 61 || got[0].Source != "provider-b" {
+		t.Fatalf("应选择达标的 provider-b 61 根历史序列，实际 source=%q bars=%d", sourceOf(got), len(got))
 	}
-	if got[0].Source != "provider-b" {
-		t.Fatalf("应选择 provider-b，实际选择 %q", got[0].Source)
+}
+
+// TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups 验证两个来源都满足最低根数时，
+// 应优先使用更新的完整序列，而不是机械选择数量最多但明显陈旧的来源。
+func TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups(t *testing.T) {
+	olderMoreBars := makeStoredBars(t, "provider-a", 61, "2026-12-19", model.QualityValid)
+	newerEnoughBars := makeStoredBars(t, "provider-b", 55, "2026-12-21", model.QualityValid)
+	got, detail := coherentStoredSeries(append(olderMoreBars, newerEnoughBars...), model.AdjustmentNone, 40)
+	if detail != "" {
+		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
+	if len(got) != 55 || sourceOf(got) != "provider-b" {
+		t.Fatalf("应选择更新且覆盖达标的 provider-b，实际 source=%q bars=%d", sourceOf(got), len(got))
+	}
+}
+
+// TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold 验证所有来源都不达标时，
+// 仍选择历史根数最多的一组，交由后续覆盖率门禁明确降级，而不是选一个更短的来源。
+func TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold(t *testing.T) {
+	moreHistory := makeStoredBars(t, "provider-a", 30, "2026-12-19", model.QualityValid)
+	newerButShorter := makeStoredBars(t, "provider-b", 20, "2026-12-21", model.QualityValid)
+	got, detail := coherentStoredSeries(append(moreHistory, newerButShorter...), model.AdjustmentNone, 40)
+	if detail != "" {
+		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
+	}
+	if len(got) != 30 || sourceOf(got) != "provider-a" {
+		t.Fatalf("应选择覆盖更好的 provider-a，实际 source=%q bars=%d", sourceOf(got), len(got))
+	}
+}
+
+// TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker 验证最新交易日相同后比较平均质量，
+// 不让数据根数对质量总分造成偏置。
+func TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker(t *testing.T) {
+	valid := makeStoredBars(t, "provider-a", 10, "2026-12-21", model.QualityValid)
+	degraded := makeStoredBars(t, "provider-b", 10, "2026-12-21", model.QualityDegraded)
+	got, detail := coherentStoredSeries(append(valid, degraded...), model.AdjustmentNone, 5)
+	if detail != "" {
+		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
+	}
+	if sourceOf(got) != "provider-a" {
+		t.Fatalf("应选择质量更好的 provider-a，实际 source=%q", sourceOf(got))
+	}
+}
+
+func sourceOf(bars []model.DailyBar) string {
+	if len(bars) == 0 {
+		return ""
+	}
+	return bars[0].Source
 }
