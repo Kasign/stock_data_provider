@@ -738,6 +738,45 @@ export function appendNotificationSubscriptionVersion(settings, subscriptionId, 
   });
 }
 
+// Quant 策略定义 API：数据始终来自服务端，浏览器只提交规则配置，不提交指标结果。
+export function getQuantStrategies(settings, { limit = 50, signal } = {}) {
+  const value = Number(limit);
+  if (!Number.isInteger(value) || value < 1 || value > 50) {
+    return Promise.reject(new Error("策略列表条数必须为 1–50。"));
+  }
+  const query = new URLSearchParams({ limit: String(value) });
+  return ownerRequest(settings, "/api/v1/owner/quant/strategies?" + query.toString(), { signal });
+}
+
+export function createQuantStrategy(settings, definition, signal) {
+  let payload;
+  try { payload = adminWriteBody(definition, "Quant 策略定义"); }
+  catch (error) { return Promise.reject(error); }
+  return ownerRequest(settings, "/api/v1/owner/quant/strategies", {
+    method: "POST",
+    body: { schema_version: "1.0.0", definition: payload },
+    signal,
+    csrf: true
+  });
+}
+
+export function appendQuantStrategyVersion(settings, strategyRef, expectedVersion, definition, signal) {
+  let ref, payload;
+  try {
+    ref = adminPathSegment(strategyRef, "strategy_ref");
+    payload = adminWriteBody(definition, "Quant 策略定义");
+  } catch (error) { return Promise.reject(error); }
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+    return Promise.reject(new Error("策略当前版本必须是正整数。"));
+  }
+  return ownerRequest(settings, "/api/v1/owner/quant/strategies/" + encodeURIComponent(ref) + "/versions", {
+    method: "POST",
+    body: { schema_version: "1.0.0", expected_version: expectedVersion, definition: payload },
+    signal,
+    csrf: true
+  });
+}
+
 export function getQuantResultAccessPolicy(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", { signal });
 }
