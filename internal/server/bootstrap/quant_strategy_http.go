@@ -77,7 +77,8 @@ func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, 
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if len(r.Header.Values("Authorization")) > 0 {
 			status, code := http.StatusUnauthorized, "server.session_unauthenticated"
-			if hasCookie(r, handler.cookieName) {
+			// Bearer 与 Session Cookie 同时出现时身份来源不明确，必须拒绝请求。
+			if _, cookieErr := r.Cookie(handler.cookieName); cookieErr == nil {
 				status, code = http.StatusBadRequest, "server.ambiguous_authentication"
 			}
 			writePublicError(w, r, status, publicError{
