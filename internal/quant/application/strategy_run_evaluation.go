@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"example.com/stock-analysis-flow/internal/quant/result"
@@ -114,10 +113,7 @@ func (usecase *EvaluateStrategyForRun) Execute(
 		inputs = append(inputs, converted...)
 	}
 	if usedResultCount == 0 {
-		return StrategyEvaluationResult{}, errors.Join(
-			ErrStrategyEvaluationInput,
-			errors.New("Run has no associated Indicator or Factor Result for strategy evaluation"),
-		)
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no associated Indicator or Factor Result for strategy evaluation", ErrStrategyEvaluationInput)
 	}
 
 	// Evaluator 负责 Registry、指标版本、质量和精确 Decimal 比较；
