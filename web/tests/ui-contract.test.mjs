@@ -509,7 +509,7 @@ test("late task creation responses cannot replace the task selected while submis
   const createEnd = app.indexOf("\nasync function startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /state\.taskContextGeneration \+= 1;\s*creationContextGeneration = state\.taskContextGeneration;/);
-  assert.match(creator, /if \(creationContextGeneration !== state\.taskContextGeneration\) \{[\s\S]*?persistRecentTaskHistory\(endpointRecord\)[\s\S]*?当前选中的任务不会被覆盖/);
+  assert.match(creator, /if \(creationContextGeneration !== state\.taskContextGeneration\) \{[\s\S]*?refreshHistoryAfterRunCreate\(endpointRecord\)[\s\S]*?当前选中的任务不会被覆盖/);
   assert.match(creator, /catch \(error\) \{\s*try \{\s*if \(creationContextGeneration !== state\.taskContextGeneration\)/, "late create errors must not hide the currently selected task");
   const activateStart = app.indexOf("function activateTaskReference(record) {");
   const activateEnd = app.indexOf("\nfunction restoreLastTask(", activateStart);
@@ -873,7 +873,7 @@ test("Researchflow 历史筛选使用服务端模板，不再显示旧任务类�
   assert.doesNotMatch(historyTypeFilter, /position_review|post_market_scan|watchlist_scan/);
   assert.match(app, /listResearchflowRuns\(state\.settings, \{ limit: 20, cursor \}\)/);
   assert.match(app, /normalizeResearchflowHistoryResponse\(response\)/);
-  assert.match(researchRunModule, /persistRecentTaskHistory\(\{ baseRef: requestRunBase \}\)/);
+  assert.match(researchRunModule, /refreshHistoryAfterRunCreate\(\{ baseRef: requestRunBase \}\)/);
 });
 
 test("Researchflow 历史由服务端分页读取，并通过 RunRef 恢复详情", async () => {
@@ -1897,9 +1897,9 @@ test("最近任务本地存储不可读或损坏时不覆盖原始历史，导�
 
 test("Run 历史刷新复用服务端持久化，不再写浏览器最近任务副本", () => {
   assert.match(apiClient, /export function listResearchflowRuns\(settings, \{ limit = 20, cursor = null, signal \} = \{\}\)/);
-  assert.match(app, /function persistRecentTaskHistory\(record\)[\s\S]*?record\?\.baseRef && record\.baseRef !== state\.settings\.analysisBase[\s\S]*?refreshResearchflowHistory\(\)/);
+  assert.match(app, /function refreshHistoryAfterRunCreate\(record\)[\s\S]*?record\?\.baseRef && record\.baseRef !== state\.settings\.analysisBase[\s\S]*?refreshResearchflowHistory\(\)/);
   assert.match(researchRunModule, /新 Run 已由服务端持久化；立即刷新服务端历史/);
-  assert.doesNotMatch(app, /function persistRecentTaskHistory\(record\)[\s\S]*?upsertRecentTask\(record, localStorage\)/);
+  assert.doesNotMatch(app, /function refreshHistoryAfterRunCreate\(record\)[\s\S]*?upsertRecentTask\(record, localStorage\)/);
 });
 
 
@@ -1910,7 +1910,7 @@ test("活动任务引用静默写入失败时仍独立保存最近任务历史�
   );
   assert.match(
     app,
-    /const historyPersisted = persistRecentTaskHistory\(record\);[\s\S]*?if \(!taskReferencePersisted\)[\s\S]*?最近任务已保存，但活动任务引用未能确认持久化/
+    /const historyPersisted = refreshHistoryAfterRunCreate\(record\);[\s\S]*?if \(!taskReferencePersisted\)[\s\S]*?最近任务已保存，但活动任务引用未能确认持久化/
   );
 });
 
@@ -2197,7 +2197,7 @@ test("清空或导入本地任务历史会隔离在途创建请求的晚到响�
   assert.ok(creator, "任务创建方法必须存在");
   assert.match(creator, /creationHistoryGeneration = state\.taskHistoryGeneration;/);
   assert.match(creator, /const taskHistoryWasReplaced = creationHistoryGeneration !== state\.taskHistoryGeneration;/);
-  assert.match(creator, /if \(taskHistoryWasReplaced\) \{[\s\S]*?未重新写入该引用[\s\S]*?\} else \{[\s\S]*?persistRecentTaskHistory\(endpointRecord\)/);
+  assert.match(creator, /if \(taskHistoryWasReplaced\) \{[\s\S]*?未重新写入该引用[\s\S]*?\} else \{[\s\S]*?refreshHistoryAfterRunCreate\(endpointRecord\)/);
   const clearStart = app.indexOf("function clearRecentTaskHistory() {");
   const clearEnd = app.indexOf("function setWatchlistFeedback(", clearStart + 1);
   const clearBody = clearStart >= 0 && clearEnd > clearStart ? app.slice(clearStart, clearEnd) : "";

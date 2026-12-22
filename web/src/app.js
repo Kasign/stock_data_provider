@@ -336,7 +336,7 @@ function persistTaskReference() {
       }) : "";
       if (historyComparable !== comparable) {
         record.updated_at = previous?.updated_at || new Date().toISOString();
-        persistRecentTaskHistory(record);
+        refreshHistoryAfterRunCreate(record);
       }
       return;
     }
@@ -349,7 +349,7 @@ function persistTaskReference() {
     } catch {
       // 活动任务引用与最近任务历史分别确认；单个键写入失败不应阻止历史列表尝试保存。
     }
-    const historyPersisted = persistRecentTaskHistory(record);
+    const historyPersisted = refreshHistoryAfterRunCreate(record);
     if (!taskReferencePersisted) {
       setRecentTasksFeedback(
         historyPersisted
@@ -453,7 +453,7 @@ function safeReadRecentTasks() {
 }
 
 // Run 创建或切换后重新读取服务端历史；浏览器不再写入本地历史副本。
-function persistRecentTaskHistory(record) {
+function refreshHistoryAfterRunCreate(record) {
   // 只有当前仍连接到创建 Run 的服务地址时，才刷新该服务的历史列表。
   if (record?.baseRef && record.baseRef !== state.settings.analysisBase) return false;
   void refreshResearchflowHistory();
@@ -2328,7 +2328,7 @@ const researchRun = createResearchRunView({
   persistTaskReference,
   responseIdentityError,
   setQualityPill,
-  persistRecentTaskHistory,
+  refreshHistoryAfterRunCreate,
   setRecentTasksFeedback,
   // 研究结果可能改变自选股卡片的最近任务信息，渲染完成后刷新一次。
   refreshWatchlist: () => watchlistRender.renderWatchlist()

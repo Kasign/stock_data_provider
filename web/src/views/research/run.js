@@ -46,7 +46,7 @@ const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "fai
  * }} ctx
  */
 export function createResearchRunView(ctx) {
-  const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, persistRecentTaskHistory, setRecentTasksFeedback } = ctx;
+  const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, refreshHistoryAfterRunCreate, setRecentTasksFeedback } = ctx;
   // 当前 Run 的策略 Stage Output 仅在相同 RunRef 下展示，切换 Run 时不会串用旧结果。
   let currentStrategyEvaluation = null;
 
@@ -1111,23 +1111,23 @@ async function createTask(event) {
         };
         if (taskHistoryWasReplaced) {
           setRecentTasksFeedback(
-            "任务已在其他研究服务地址创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。切回原地址后可手动核实。",
+            "任务已在其他研究服务地址创建，但服务端历史刷新状态在提交期间发生变化；本次不覆盖当前页面选择。任务 ID：" + task.task_id + "。切回原地址后可手动核实。",
             "warning"
           );
           feedback.hidden = false;
-          feedback.textContent = "旧连接已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
+          feedback.textContent = "旧连接已返回任务 ID，但服务端历史列表状态已变化；当前页面未切换到该 Run。任务 ID：" + task.task_id + "。";
         } else {
-          const historyPersisted = persistRecentTaskHistory(endpointRecord);
+          const historyRefreshed = refreshHistoryAfterRunCreate(endpointRecord);
           setRecentTasksFeedback(
-            historyPersisted
+            historyRefreshed
               ? "任务已在其他研究服务地址 " + requestRunBase + " 创建，；当前地址已改变，切回原地址后可从服务端历史读取。"
               : "任务已在其他研究服务地址创建，但当前地址未能刷新该服务的历史列表。任务 ID：" + task.task_id + "；请切回原地址核实。",
             "warning"
           );
           feedback.hidden = false;
-          feedback.textContent = historyPersisted
+          feedback.textContent = historyRefreshed
             ? "任务已在旧连接创建并记录；当前界面不会把它绑定到新研究服务。切回原地址后可从最近研究 Run 恢复。"
-            : "任务已在旧连接创建，但本地历史未能确认保存。任务 ID：" + task.task_id + "。";
+            : "任务已在旧连接创建；当前连接地址不同，未请求旧服务历史。任务 ID：" + task.task_id + "。";
         }
       } else {
         feedback.hidden = false;
@@ -1150,23 +1150,23 @@ async function createTask(event) {
         };
         if (taskHistoryWasReplaced) {
           setRecentTasksFeedback(
-            "新建任务已创建，但本地最近任务历史在提交期间已被清空或替换；按当前操作未重新写入该引用。任务 ID：" + task.task_id + "。",
+            "新建任务已创建，但服务端历史刷新状态在提交期间发生变化；本次不覆盖当前页面选择。任务 ID：" + task.task_id + "。",
             "warning"
           );
           feedback.hidden = false;
-          feedback.textContent = "提交前的任务请求已返回任务 ID，但本地历史已被替换；本次未重新写入任务引用。任务 ID：" + task.task_id + "。";
+          feedback.textContent = "提交前的任务请求已返回任务 ID，但服务端历史列表状态已变化；当前页面未切换到该 Run。任务 ID：" + task.task_id + "。";
         } else {
-          const historyPersisted = persistRecentTaskHistory(endpointRecord);
+          const historyRefreshed = refreshHistoryAfterRunCreate(endpointRecord);
           setRecentTasksFeedback(
-            historyPersisted
+            historyRefreshed
               ? "新建 Run 已由服务端保存；当前选中的任务不会被覆盖。"
               : "新建任务已创建，但当前地址未能刷新该服务的历史列表。任务 ID：" + task.task_id + "；当前选中的任务不会被覆盖。",
             "warning"
           );
           feedback.hidden = false;
-          feedback.textContent = historyPersisted
+          feedback.textContent = historyRefreshed
             ? "新建 Run " + task.task_id + " 已写入服务端历史；页面继续跟踪当前选中的任务。"
-            : "新建 Run " + task.task_id + " 已创建，但本地历史未能确认保存。页面继续跟踪当前选中的任务。";
+            : "新建 Run " + task.task_id + " 已创建，但服务端历史列表未能刷新。页面继续跟踪当前选中的任务。";
         }
       } else {
         feedback.hidden = false;
@@ -1191,7 +1191,7 @@ async function createTask(event) {
     state.taskStatusLoading = creationResponseWarnings.length > 0;
     persistTaskReference();
     // 新 Run 已由服务端持久化；立即刷新服务端历史，不写浏览器本地历史副本。
-    persistRecentTaskHistory({ baseRef: requestRunBase });
+    refreshHistoryAfterRunCreate({ baseRef: requestRunBase });
     feedback.hidden = true;
     const normalizedTask = {
       ...task,
