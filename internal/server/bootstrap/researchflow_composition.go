@@ -51,15 +51,15 @@ type researchflowCancelRunUseCase interface {
 }
 
 type researchflowOwnerComposition struct {
-	execution        *researchflowComposition
-	runDeadline      time.Duration
-	newsStage        *newsmodulebootstrap.ResearchflowCapabilities
-	createRun        researchflowCreateRunUseCase
-	prepareRunInputs researchflowRunInputPreparer
-	getRun           researchflowGetRunUseCase
-	listRuns         researchflowListRunsUseCase
-	cancelRun        researchflowCancelRunUseCase
-	getRunResult     researchflowGetRunResultUseCase
+	execution           *researchflowComposition
+	runDeadline         time.Duration
+	newsStage           *newsmodulebootstrap.ResearchflowCapabilities
+	createRun           researchflowCreateRunUseCase
+	prepareRunInputs    researchflowRunInputPreparer
+	getRun              researchflowGetRunUseCase
+	listRuns            researchflowListRunsUseCase
+	cancelRun           researchflowCancelRunUseCase
+	getRunResult        researchflowGetRunResultUseCase
 	getRunAttempts      researchflowGetRunAttemptsUseCase
 	strategyDefinitions quantcontract.StrategyDefinitions // Owner API 只暴露 Quant 自己装配的策略定义服务。
 }
@@ -114,7 +114,7 @@ func newResearchflowOwnerCompositionFromExecution(
 		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,
 		createRun: services.CreateRun, prepareRunInputs: prepareRunInputs,
 		getRun: services.GetRun, listRuns: services.ListRuns, cancelRun: services.CancelRun,
-		getRunAttempts: services.GetRunAttempts,
+		getRunAttempts:      services.GetRunAttempts,
 		getRunResult:        services.GetRunResult,
 		strategyDefinitions: func() quantcontract.StrategyDefinitions {
 			if execution.quantCapabilities == nil {
