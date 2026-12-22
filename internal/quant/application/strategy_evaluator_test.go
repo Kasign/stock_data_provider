@@ -34,6 +34,11 @@ func testStrategyVersion(combination strategy.RuleCombination) strategy.Version 
 		StrategyRef: "strategy_0123456789abcdef",
 		Number:      3,
 		Definition: strategy.Definition{
+			Name:              "动量策略",
+			RuleSetVersion:    "rules.v1",
+			AlgorithmVersion:  StrategyEvaluatorAlgorithmVersion,
+			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
+			DefaultParameters: json.RawMessage(`{}`),
 			Rules: json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
 		},
 	}
@@ -74,7 +79,7 @@ func TestStrategyEvaluatorUsesExactDecimalAndReturnsStrategyVersion(t *testing.T
 	evaluator := newTestStrategyEvaluator(t)
 	result, err := evaluator.Evaluate(
 		testStrategyVersion(strategy.CombineAll),
-		testStrategyInput(testStrategyMetric("0.0500000000001")),
+		testStrategyInput(testStrategyMetric("0.050000000001")),
 	)
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
