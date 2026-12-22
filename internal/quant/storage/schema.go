@@ -17,6 +17,11 @@ var requiredQuantSchemaColumns = map[string][]string{
 		"audit_id", "subject_ref", "run_ref", "resource_ref",
 		"decision", "reason_code", "authorization_ref", "occurred_at",
 	},
+	"quant_strategies": {"strategy_ref", "current_version", "created_at", "updated_at"},
+	"quant_strategy_versions": {
+		"strategy_ref", "version_number", "name", "description", "rule_set_version",
+		"algorithm_version", "rules_json", "parameter_schema_json", "default_parameters_json", "created_at",
+	},
 }
 
 type quantSchemaIndexDefinition struct {
@@ -35,6 +40,9 @@ var requiredQuantSchemaIndexes = []quantSchemaIndexDefinition{
 	{table: "quant_results", name: "PRIMARY", unique: true, columns: []string{"result_id"}},
 	{table: "quant_access_audit", name: "PRIMARY", unique: true, columns: []string{"audit_id"}},
 	{table: "quant_access_audit", name: "idx_quant_access_audit_run_id", columns: []string{"run_ref", "audit_id"}},
+	{table: "quant_strategies", name: "PRIMARY", unique: true, columns: []string{"strategy_ref"}},
+	{table: "quant_strategies", name: "idx_quant_strategies_created_ref", columns: []string{"created_at", "strategy_ref"}},
+	{table: "quant_strategy_versions", name: "PRIMARY", unique: true, columns: []string{"strategy_ref", "version_number"}},
 }
 
 // ValidateSchema performs a read-only check of the physical Quant tables,
@@ -45,7 +53,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("Quant schema validation requires context and MariaDB")
 	}
 
-	const tableNames = "'quant_results', 'quant_access_audit'"
+	const tableNames = "'quant_results', 'quant_access_audit', 'quant_strategies', 'quant_strategy_versions'"
 	rows, err := db.QueryContext(ctx, "SELECT table_name, column_name\n"+
 		"FROM information_schema.columns\n"+
 		"WHERE table_schema = DATABASE() AND table_name IN ("+tableNames+")\n"+

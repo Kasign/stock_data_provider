@@ -7,6 +7,7 @@ import (
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
 // Data Snapshot 端口与 DTO。
@@ -36,6 +37,25 @@ const (
 	LimitPoolFactsPayloadKind = quantapplication.LimitPoolFactsPayloadKind
 	RiskDecisionPurpose       = "risk_decision"
 )
+
+// StrategyDefinition 与策略 Repository 是策略配置的稳定跨模块契约。
+type (
+	StrategyDefinition = quantstrategy.Definition
+	StrategySummary = quantstrategy.Strategy
+	StrategyVersion = quantstrategy.Version
+	StrategyCursor = quantstrategy.Cursor
+)
+
+// StrategyDefinitions 是 Quant 对 Server 暴露的策略定义应用入口。
+type StrategyDefinitions interface {
+	Create(context.Context, StrategyDefinition) (StrategyVersion, error)
+	AppendVersion(context.Context, string, uint64, StrategyDefinition) (StrategyVersion, error)
+	Get(context.Context, string) (StrategySummary, error)
+	GetVersion(context.Context, string, uint64) (StrategyVersion, error)
+	List(context.Context, *StrategyCursor, int) ([]StrategySummary, error)
+}
+
+var _ StrategyDefinitions = (*quantapplication.StrategyDefinitionsService)(nil)
 
 // ResultEnvelope 是 Quant 结果的稳定 DTO。
 type ResultEnvelope = quantresult.Envelope
