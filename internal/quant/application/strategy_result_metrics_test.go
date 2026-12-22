@@ -10,6 +10,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/result"
+	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 	"example.com/stock-analysis-flow/internal/quant/trend"
 )
 
@@ -33,7 +34,8 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 	}
 	if len(inputs) != 1 || inputs[0].SecurityID != testStrategySecurityID ||
 		inputs[0].TradeDate != testStrategyTradeDate || inputs[0].SchemaVersion != "1.0.0" ||
-		inputs[0].Metric.MetricCode != "sma" || string(inputs[0].Metric.Value) != "12.345678901234" {
+		inputs[0].Metric.MetricCode != "sma" || inputs[0].ResultID != envelope.ResultID ||
+		inputs[0].ResultType != "indicator" || string(inputs[0].Metric.Value) != "12.345678901234" {
 		t.Fatalf("converted Indicator input lost source identity or exact value: %+v", inputs)
 	}
 
@@ -60,8 +62,21 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 	if err != nil {
 		t.Fatalf("NewStrategyMetricInputsFromResult() error = %v", err)
 	}
-	if len(inputs) != 1 || string(inputs[0].Metric.Value) != `"0.050000000001"` {
+	if len(inputs) != 1 || inputs[0].ResultID != envelope.ResultID ||
+		inputs[0].ResultType != "factor" || string(inputs[0].Metric.Value) != `"0.050000000001"` {
 		t.Fatalf("Factor decimal value changed: %+v", inputs)
+	}
+	// 求值结果也要保留原始 Result ID，便于按规则回查实际使用的证据。
+	evaluator := newTestStrategyEvaluator(t)
+	evaluation, err := evaluator.Evaluate(
+		testStrategyVersion(strategy.CombineAll),
+		testStrategyInput(inputs...),
+	)
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if len(evaluation.RuleResults) != 1 || evaluation.RuleResults[0].ResultID != envelope.ResultID {
+		t.Fatalf("rule result lost source Result ID: %+v", evaluation.RuleResults)
 	}
 
 	// 样本不足时必须保留 null；不能把无值指标伪装成 0。

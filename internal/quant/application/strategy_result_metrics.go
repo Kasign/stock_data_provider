@@ -37,6 +37,8 @@ func NewStrategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetr
 				return nil, fmt.Errorf("%w: Indicator metric %q PIT time differs from Envelope", ErrStrategyEvaluationInput, source.MetricCode)
 			}
 			inputs = append(inputs, StrategyMetricInput{
+				ResultID:      envelope.ResultID,
+				ResultType:    envelope.ResultType,
 				SecurityID:    envelope.SecurityID,
 				TradeDate:     envelope.TradeDate,
 				SchemaVersion: envelope.PayloadSchemaVersion,
@@ -57,6 +59,8 @@ func NewStrategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetr
 		if err != nil {
 			return nil, err
 		}
+		input.ResultID = envelope.ResultID
+		input.ResultType = envelope.ResultType
 		if input.Metric.SystemAsOf != envelope.SystemAsOf {
 			return nil, fmt.Errorf("%w: Factor metric PIT time differs from Envelope", ErrStrategyEvaluationInput)
 		}

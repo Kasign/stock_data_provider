@@ -22,6 +22,8 @@ const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
 type StrategyMetricInput struct {
+	ResultID      string        // 来源 Quant Result 的稳定 ID；由 Result Payload 转换器原样保留。
+	ResultType    string        // 来源 Result 类型，便于定位指标来自 Indicator 还是 Factor。
 	SecurityID    string        // 证券身份；必须与本次评估的证券一致。
 	TradeDate     string        // 指标所属交易日；不能拿其他日期的结果代替。
 	SchemaVersion string        // Metric DTO 的 Schema 版本；不能从 Registry 活动版本猜测。
@@ -114,10 +116,11 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	RuleID string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
-	Status StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
-	Reason string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
-	Actual string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
+	RuleID   string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
+	ResultID string             `json:"result_id,omitempty"` // 本条规则实际读取的 Quant Result；缺失指标时为空。
+	Status   StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
+	Reason   string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
+	Actual   string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
 }
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
@@ -235,6 +238,9 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		result.Reason = "metric_missing"
 		return result, nil
 	}
+	// 规则结果保留实际使用的 Result ID，后续诊断时可以回查原始证据。
+	// ResultID 本身不是授权凭证；授权仍由上游 Researchflow Run/Stage 读取链路保证。
+	result.ResultID = input.ResultID
 	if input.SchemaVersion != rule.SchemaVersion ||
 		input.Metric.CalculationVersion != rule.AlgorithmVersion {
 		result.Status = StrategyRuleNotEvaluable
