@@ -52,10 +52,10 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	RuleID string              `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
-	Status StrategyRuleStatus  `json:"status"`           // matched、not_matched 或 not_evaluable。
-	Reason string              `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
-	Actual string              `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
+	RuleID string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
+	Status StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
+	Reason string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
+	Actual string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
 }
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
@@ -65,8 +65,8 @@ type StrategyEvaluationResult struct {
 	SecurityID      string                   `json:"security_id"`      // 本次评估的证券。
 	TradeDate       string                   `json:"trade_date"`       // 本次评估的交易日。
 	SystemAsOf      string                   `json:"system_as_of"`     // 本次评估的 PIT 截止时点。
-	Status          StrategyEvaluationStatus `json:"status"`             // 整体求值状态。
-	RuleResults     []StrategyRuleResult     `json:"rule_results"`      // 保留每条规则的结果和不可评估原因。
+	Status          StrategyEvaluationStatus `json:"status"`            // 整体求值状态。
+	RuleResults     []StrategyRuleResult     `json:"rule_results"`     // 保留每条规则的结果和不可评估原因。
 }
 
 // StrategyEvaluator 只负责把已保存的策略规则与本次明确提供的 Quant Metric 做确定性比较。
