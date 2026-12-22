@@ -1,5 +1,5 @@
 // Quant 策略管理页面：只编辑并读取服务端保存的策略定义，不在浏览器计算指标或评估结果。
-import { $, setText } from "./lib/dom.js";
+import { $ } from "./lib/dom.js";
 import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion } from "./api.js";
 
 const METRICS = Object.freeze({
