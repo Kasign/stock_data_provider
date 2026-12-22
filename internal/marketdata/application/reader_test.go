@@ -26,6 +26,8 @@ type fakeDataService struct {
 	fundamentalsErr          error
 	valuations               *model.ValuationSnapshot
 	valuationsErr            error
+	stockSearch              *model.StockSearchSnapshot
+	stockSearchErr           error
 	currentCalls             int
 	pitCalls                 int
 	currentFundamentalsCalls int
@@ -39,6 +41,10 @@ type fakeDataService struct {
 
 func (f *fakeDataService) Quote(context.Context, string) (*model.Quote, bool, error) {
 	return f.quote, false, f.quoteErr
+}
+
+func (f *fakeDataService) SearchStocks(context.Context, string, int) (*model.StockSearchSnapshot, error) {
+	return f.stockSearch, f.stockSearchErr
 }
 
 func (f *fakeDataService) DailyBars(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, bool, []string, error) {
@@ -744,5 +750,62 @@ func TestAggregateQualityTreatsHistoricalCalendarTimestampGapAsInformational(t *
 	}
 	if got := aggregateQuality(bars, []string{"daily_bar_coverage_uses_degraded_trading_calendar"}); got != app.QualityDegraded {
 		t.Fatalf("genuinely degraded trading-calendar coverage must degrade valid PIT bars, got %q", got)
+	}
+}
+
+func TestReaderSearchStocksPreservesIdentityAndSourceQuality(t *testing.T) {
+	fetchedAt := time.Date(2026, 12, 18, 1, 2, 3, 0, time.UTC)
+	backend := &fakeDataService{stockSearch: &model.StockSearchSnapshot{
+		Query: "贵州茅台", Total: 1,
+		Items:  []model.StockSearchItem{{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH"}},
+		Source: "tencent", SourceVersion: "directory-v1", FetchedAt: fetchedAt,
+		QualityStatus: model.QualityDegraded, QualityReasons: []string{"provider_directory_timestamp_not_exposed"},
+	}}
+	reader := &Reader{backend: backend}
+	got, err := reader.SearchStocks(context.Background(), app.SecuritySearchQuery{Query: "贵州茅台", Limit: 10})
+	if err != nil {
+		t.Fatalf("SearchStocks() error = %v", err)
+	}
+	if got.Query != "贵州茅台" || got.Total != 1 || len(got.Items) != 1 ||
+		got.Items[0].Symbol != "600519.SH" || got.Items[0].Code != "600519" ||
+		got.Items[0].Name != "贵州茅台" || got.Items[0].Exchange != "SH" {
+		t.Fatalf("SearchStocks() identity mapping = %+v", got)
+	}
+	if got.Source != "tencent" || got.SourceVersion != "directory-v1" ||
+		!got.FetchedAt.Equal(fetchedAt) || got.QualityStatus != app.QualityDegraded ||
+		len(got.QualityReasons) != 1 || got.QualityReasons[0] != "provider_directory_timestamp_not_exposed" {
+		t.Fatalf("SearchStocks() provenance mapping = %+v", got)
+	}
+	got.Items[0].Name = "changed"
+	got.QualityReasons[0] = "changed"
+	if backend.stockSearch.Items[0].Name != "贵州茅台" ||
+		backend.stockSearch.QualityReasons[0] != "provider_directory_timestamp_not_exposed" {
+		t.Fatal("SearchStocks() result must not alias DataService response")
+	}
+}
+
+func TestReaderSearchStocksDistinguishesEmptyResultAndFailure(t *testing.T) {
+	empty := &fakeDataService{stockSearch: &model.StockSearchSnapshot{
+		Query: "不存在的证券", Total: 0, Items: []model.StockSearchItem{},
+		Source: "tencent", SourceVersion: "directory-v1",
+		QualityStatus: model.QualityValid,
+	}}
+	reader := &Reader{backend: empty}
+	got, err := reader.SearchStocks(context.Background(), app.SecuritySearchQuery{Query: "不存在的证券", Limit: 10})
+	if err != nil || got.Total != 0 || len(got.Items) != 0 {
+		t.Fatalf("successful empty search must remain a successful empty result: got=%+v err=%v", got, err)
+	}
+
+	failed := &fakeDataService{stockSearchErr: errors.New("provider unavailable")}
+	reader = &Reader{backend: failed}
+	if _, err := reader.SearchStocks(context.Background(), app.SecuritySearchQuery{Query: "贵州茅台", Limit: 10}); err == nil {
+		t.Fatal("provider failure must be returned as an error")
+	}
+}
+
+func TestReaderSearchStocksRejectsNilContext(t *testing.T) {
+	reader := &Reader{backend: &fakeDataService{}}
+	if _, err := reader.SearchStocks(nil, app.SecuritySearchQuery{Query: "贵州茅台", Limit: 10}); err == nil {
+		t.Fatal("SearchStocks() must reject nil context")
 	}
 }

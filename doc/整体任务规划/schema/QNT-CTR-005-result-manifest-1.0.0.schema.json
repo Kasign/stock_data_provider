@@ -41,7 +41,9 @@
         "strategy",
         "backtest",
         "risk",
-        "evaluation"
+        "evaluation",
+        "factor_research",
+        "factor_research_series"
       ]
     },
     "schema_version": {

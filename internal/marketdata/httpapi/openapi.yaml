@@ -414,10 +414,11 @@ components:
         exchange: {type: string, enum: [SH, SZ, BJ]}
     StockSearchSnapshot:
       type: object
-      required: [query, total, items, source, fetched_at, quality_status]
+      required: [query, total, total_is_exact, items, source, fetched_at, quality_status]
       properties:
         query: {type: string}
         total: {type: integer, minimum: 0, description: Number of matching candidates reported/retained by the selected Provider; not the total number of listed A-share securities}
+        total_is_exact: {type: boolean, description: Whether total is the exact number of matching securities; false when the selected Provider cannot prove completeness}
         items: {type: array, items: {$ref: '#/components/schemas/StockSearchItem'}}
         source: {type: string}
         source_version: {type: string}

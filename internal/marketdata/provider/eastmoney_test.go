@@ -855,8 +855,8 @@ func TestEastmoneySearchStocksContinuesAfterProviderPageCap(t *testing.T) {
 	if got.Total != 1 || len(got.Items) != 1 || got.Items[0].Symbol != "600519.SH" || got.Items[0].Name != "贵州茅台" {
 		t.Fatalf("later-page Chinese name match was lost: %+v", got)
 	}
-	if got.QualityStatus != model.QualityValid || len(got.QualityReasons) != 0 {
-		t.Fatalf("complete multi-page directory should have valid quality: %+v", got)
+	if got.QualityStatus != model.QualityValid || !got.TotalIsExact || len(got.QualityReasons) != 0 {
+		t.Fatalf("complete multi-page directory should have valid quality and exact match count: %+v", got)
 	}
 }
 
@@ -877,7 +877,7 @@ func TestEastmoneySearchStocksUsesAndCachesRealDirectoryShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SearchStocks returned error: %v", err)
 	}
-	if got.Total != 1 || len(got.Items) != 1 {
+	if got.Total != 1 || !got.TotalIsExact || len(got.Items) != 1 {
 		t.Fatalf("unexpected exact-name search result: %+v", got)
 	}
 	if got.Items[0].Symbol != "600519.SH" || got.Items[0].Code != "600519" || got.Items[0].Name != "贵州茅台" || got.Items[0].Exchange != "SH" {

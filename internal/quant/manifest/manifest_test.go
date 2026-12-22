@@ -431,3 +431,23 @@ func FuzzFingerprintPayloadNoPanic(f *testing.F) {
 		}
 	})
 }
+
+func TestBuildAcceptsFactorResearchResultType(t *testing.T) {
+	_, err := Build(Input{
+		ResultType:           "factor_research",
+		Scope:                "market",
+		Period:               "5d",
+		QualityStatus:        "valid",
+		ResultStatus:         "completed",
+		SchemaVersion:        "1.0.0",
+		PayloadSchemaVersion: "1.0.0",
+		AlgorithmVersion:     "rank-ic.v1",
+		ParameterFingerprint: "sha256:factor-research-parameters",
+		SystemAsOf:           time.Date(2026, 11, 30, 16, 0, 0, 0, time.UTC),
+		InputSnapshotRefs:    []string{"data_snapshot:sha256:abc"},
+		ResultFingerprint:    strings.Repeat("a", 64),
+	})
+	if err != nil {
+		t.Fatalf("Build() rejected factor_research result type: %v", err)
+	}
+}

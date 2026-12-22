@@ -17,6 +17,7 @@ var errReaderUnavailable = errors.New("market-data application reader is not con
 
 type serviceBackend interface {
 	Quote(context.Context, string) (*model.Quote, bool, error)
+	SearchStocks(context.Context, string, int) (*model.StockSearchSnapshot, error)
 	DailyBars(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, bool, []string, error)
 	DailyBarsAsOf(context.Context, string, string, string, int, model.AdjustmentBasis, time.Time) ([]model.DailyBar, []string, error)
 	Fundamentals(context.Context, string, int, int) (*model.FundamentalsSnapshot, bool, error)
@@ -32,6 +33,7 @@ type Reader struct {
 
 var _ app.MarketDataReader = (*Reader)(nil)
 var _ app.DailyBarsV2Reader = (*Reader)(nil)
+var _ app.SecuritySearchReader = (*Reader)(nil)
 
 // NewReader creates an Application Port adapter over the existing DataService.
 func NewReader(svc *service.DataService) (*Reader, error) {
@@ -97,6 +99,39 @@ func (r *Reader) GetValuations(ctx context.Context, query app.ValuationsQuery) (
 		return app.ValuationsSnapshot{}, errors.New("DataService returned an empty valuations snapshot without error")
 	}
 	return mapValuations(*snapshot), nil
+}
+
+// SearchStocks 复用 DataService 已有证券搜索流程，并保留来源质量信息。
+func (r *Reader) SearchStocks(ctx context.Context, query app.SecuritySearchQuery) (app.SecuritySearchSnapshot, error) {
+	if r == nil || r.backend == nil {
+		return app.SecuritySearchSnapshot{}, errReaderUnavailable
+	}
+	if ctx == nil {
+		return app.SecuritySearchSnapshot{}, errors.New("context must not be nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return app.SecuritySearchSnapshot{}, err
+	}
+	snapshot, err := r.backend.SearchStocks(ctx, query.Query, query.Limit)
+	if err != nil {
+		return app.SecuritySearchSnapshot{}, err
+	}
+	if snapshot == nil {
+		return app.SecuritySearchSnapshot{}, errors.New("DataService returned an empty stock-search snapshot without error")
+	}
+	result := app.SecuritySearchSnapshot{
+		Query: snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
+		Items:  make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
+		Source: snapshot.Source, SourceVersion: snapshot.SourceVersion,
+		FetchedAt: snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons: cloneStrings(snapshot.QualityReasons),
+	}
+	for _, item := range snapshot.Items {
+		result.Items = append(result.Items, app.SecuritySearchItem{
+			Symbol: item.Symbol, Code: item.Code, Name: item.Name, Exchange: item.Exchange,
+		})
+	}
+	return result, nil
 }
 
 func (r *Reader) GetQuote(ctx context.Context, symbol string) (app.QuoteSnapshot, error) {

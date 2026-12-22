@@ -1,3 +1,17 @@
+## 2026-12-18 feat/quant：QSR-003 因子研究应用用例推进
+
+- 代码基线：`cbb6fdfc82b4211a42e965e838993bb174a6ae14`。
+- 横截面 Snapshot 契约已从 `internal/quant/contract` 移至独立 `internal/quant/researchdata`，避免 `application -> contract -> application` 循环依赖；旧聚合契约的 `QuantPurposeCode` 引用新包常量。
+- 新增 `application.CreateFactorResearchService`：因子代码预校验 → Data Snapshot Creator → 授权 Reader → PIT Rank IC 输入构建 → Rank IC → FactorResearch Payload → 现有 Quant Result Repository。
+- 请求参数指纹包含因子、Universe、决策时间、研究截止、历史窗口、未来收益窗口、复权口径、字段和 Provider allowlist。
+- 样本少于 3 只时持久化 `insufficient_sample` 且 RankIC=null；不支持因子在调用 Data 前拒绝；Data 失败和 Snapshot 身份不匹配不落结果。
+- 应用用例测试覆盖成功持久化、样本不足、Data Reader 失败、SnapshotRef 不匹配、无效请求、取消 Context、空依赖、不支持因子预校验及 Snapshot 创建失败。
+- Quant workflow run `50305086962` 在本记录时已通过 Go 格式、Quant 单测、MariaDB 集成和不可变结果持久化检查；Manifest Fuzz、Race、Vet 仍执行中。
+- Go Test Suite run `50305086886` 的根模块 Go Test 仍执行中，Race/Vet 尚未开始；不可提前宣布全仓通过。
+- 当前未完成：MarketData Snapshot 实现、Server Data Adapter、Researchflow Stage/Template/Output/Validation/Projector、研究定义服务端持久化与跨浏览器恢复、真实历史 PIT 数据验收。
+- 下一步：完成 CI 后，跨模块接入需先获授权；本轮不修改 Data、Server、Researchflow 或 WebUI。
+
+
 # Quant 模块卡点
 
 ## 2026-12-11 Risk 三类事实 Run 前预准备（代码已提交，自动验证通过）
@@ -170,3 +184,44 @@ SMA20、Factor、Trend、Risk Stage 已进入 Server/Researchflow 生产组合�
 - 修复：PIT 缺口哨兵下沉 `marketdata/app`（`ErrDailyBarsPITNotFound` / `ErrTradingStatusPITNotFound`），`service` 哨兵改别名；`application` 分类为 `CloseSeriesInputError` / 新增 `TradingFactsInputError`；Quant 新增 `ReasonInputTradingFactsUnavailable`，Risk Stage 接入，Risk Executor 增加 `quant_risk_` 映射分支。
 - 未覆盖：order-book / limit-pool facts 的 PIT 缺口仍走 `quant_risk_execution_failed`（无现场证据）；DNS/网络/DB 故障不算输入缺口。
 - 验证：`go test ./internal/...` 全绿；变异验证（绕过分类、移除 risk 分支）均先红后绿；CI 记 `not_run`。
+
+
+## Quant Research 前置卡点（QSR）
+
+- QSR-002 是 Quant 内部纯算法任务，可独立完成，不需要 Data、Researchflow 或 WebUI 接入。
+- QSR-003 的 Quant 消费协议已在 `internal/quant/contract/research_snapshot.go` 和 `doc/quant/依赖/02-Quant与MarketData横截面研究数据协议.md` 定义。当前按用户要求，Quant 侧先假定 MarketData 后续提供历史证券池/成分及横截面 PIT 能力；Data 实现和真实数据验收由后续 MarketData 专项完成。在 Data 能力真实落地前，不得将 Quant 研究链路标记为生产可用。
+- QSR-006 在进入真实回测前，必须核实 OHLC Decimal、复权、交易日历、停牌、涨跌停、历史证券状态和交易制度事实。现有 Close-only 因子输入不能替代这些回测事实。
+- QSR 任务状态和完成条件只以 `doc/quant/模块总任务规划和进度.md` 为准。
+
+
+## QSR 研究数据持久化约束（新增）
+
+- 研究定义、策略版本、研究运行记录、研究结果和回测账本必须由服务端持久化；浏览器只负责编辑和展示，localStorage/IndexedDB/缓存不能作为唯一数据源。
+- QSR-003/004/005/007/008 必须复用现有 Quant Storage、Quant Result Repository/Manifest/Envelope 和 Researchflow Run/Stage Output 关联；如发现现有链路无法承载某项数据，再提出最小必要扩展，不新建第二套结果仓库或运行状态机。
+- 策略定义版本 append-only；单次参数实验作为 Run 输入保存，不因参数变化无意义地创建策略版本。
+- 结果需保留 SnapshotRef、历史证券池/数据版本引用、策略/规则/算法版本和质量状态。行情与财务原始事实继续归 Data 管理，不在策略定义中复制。
+- 更换浏览器、清理缓存或更换设备后，必须能从服务端恢复研究定义、历史运行及结果；持久化失败不得显示为研究成功。
+- 本约束已纳入 `doc/quant/策略与因子研究规划.md` 和 Quant 总任务表；具体数据库 Schema/Migration 仍按真实消费者在 Quant 范围内定点设计，跨模块修改需先确认授权。
+
+
+## QSR-003 历史证券池与横截面 PIT 能力历史核验（feat/quant @ 10682a9）
+
+- Data 当前 StockUniverse 由 BaoStock/Eastmoney 获取最新目录，不是历史证券池快照；BaoStock 目录按最近交易日请求、进程内缓存 6 小时、排除北交所，并将 TotalIsLowerBound 标记为 true。
+- MarketStocks 仅提供当前证券目录上的实时行情概览，不能作为历史 DecisionAsOf 的证券池。
+- Data 已有公司行动/复权因子来源 AvailableAt 历史版本及单证券交易状态 PIT，但当前核验未发现可证明指定历史日期全市场上市/退市证券全集或历史指数成分的闭环。
+- Close Series Snapshot 是单证券 Close-only 输入，不等于横截面 PIT 数据服务，也不满足完整回测 OHLC 输入。
+- 当时基线缺少历史全市场证券池闭环；本轮用户明确要求先按 Data 将补齐该能力处理，因此 Quant 已转向冻结消费协议。该历史核验不等于当前 Data 实现状态已变化。
+- 当前代码修改范围仍限定为 `internal/quant/**`；本轮不修改 Data。MarketData 后续按协议独立实现并在 Server 侧接入。
+- Quant 现有 Quant Result Repository 可服务端保存已注册类型的不可变结果，但 strategy/backtest/evaluation 尚未注册强类型 Payload；策略定义也没有独立持久化 Repository。后续策略定义在 Quant Storage 内做最小追加式存储，不能复活旧 Owner 发布/撤销管理体系。
+
+
+## QSR-003 Quant / MarketData 协议冻结（feat/quant，2026-12-18）
+
+- Quant Contract 新增 `ResearchDataSnapshotCreator` / `ResearchDataSnapshotReader`，通过 Server Data Adapter 对接 MarketData Application Port；Quant 不 import MarketData，Data 不依赖 Quant。
+- 请求统一描述历史证券池、DecisionDate、DecisionAsOf、ResearchSystemAsOf、历史特征窗口、未来标签窗口、复权口径、必需字段和 Data Provider allowlist。
+- Data 返回单一不可变横截面 Snapshot，包含完整证券成员列表、每证券 FeatureBars / OutcomeBars、精确 Decimal Evidence、业务可用时间、来源引用、质量原因和同一交易日历引用。
+- FeatureBars 只允许 TradeDate <= DecisionDate 且 BusinessAvailableAt <= DecisionAsOf；OutcomeBars 必须 TradeDate > DecisionDate 且 DecisionAsOf < BusinessAvailableAt <= ResearchSystemAsOf。FeatureAdjustmentBasis 与 OutcomeAdjustmentBasis 分离，调整参考日分别为 DecisionDate 和 OutcomeEndDate；OutcomeBaseClose 按 OutcomeAdjustmentBasis 与未来终点价格配对，防止未来公司行动调整泄漏进特征。非 none 复权口径必须固定 Snapshot 级算法版本。采集/入库/观察时间只作审计。
+- 每个历史证券池成员都必须保留一条证券记录；缺行情不得静默删股。全 A 股/指数股票池要求 UniverseComplete=true，显式证券清单逐个返回。
+- Quant 消费端 `research/factor.BuildRankICInput` 已复用三项已发布 Decimal Factor，按连续且实际交易的历史日线构建因子值，使用 OutcomeBaseClose 与未来终点价格计算收益，并保留被排除证券的 reason code；`factor.DecimalReturn` 复用 scale=12、half-even。
+- 第一版一个 Data Snapshot 对应一个 forward horizon，避免不同收益终点误用相同的公司行动调整基准。多窗口研究分别创建 Snapshot/研究输入。
+- Data 实现、Server Adapter、Researchflow Stage、FactorResearch 强类型 Result Payload/持久化和真实 PIT 数据验收尚未完成；Quant 侧协议与纯算法不代表生产研究已可用。

@@ -34,7 +34,9 @@
         "trend",
         "risk",
         "indicator",
-        "factor"
+        "factor",
+        "factor_research",
+        "factor_research_series"
       ]
     },
     "scope": {
@@ -201,6 +203,42 @@
             },
             "payload": {
               "$ref": "#/$defs/factor_payload"
+            }
+          },
+          "required": [
+            "result_type",
+            "payload_schema_version",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "result_type": {
+              "const": "factor_research"
+            },
+            "payload_schema_version": {
+              "const": "2.0.0"
+            },
+            "payload": {
+              "$ref": "#/$defs/factor_research_payload_v2"
+            }
+          },
+          "required": [
+            "result_type",
+            "payload_schema_version",
+            "payload"
+          ]
+        },
+        {
+          "properties": {
+            "result_type": {
+              "const": "factor_research_series"
+            },
+            "payload_schema_version": {
+              "const": "1.0.0"
+            },
+            "payload": {
+              "$ref": "#/$defs/factor_research_series_payload"
             }
           },
           "required": [
@@ -1407,10 +1445,17 @@
       "properties": {
         "metric_code": {
           "type": "string",
-          "enum": ["ma20_distance", "momentum_5d", "momentum_20d"]
+          "enum": [
+            "ma20_distance",
+            "momentum_5d",
+            "momentum_20d"
+          ]
         },
         "value": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
         },
         "unit": {
@@ -1418,7 +1463,10 @@
         },
         "period": {
           "type": "string",
-          "enum": ["5d", "20d"]
+          "enum": [
+            "5d",
+            "20d"
+          ]
         },
         "system_as_of": {
           "type": "string",
@@ -1427,11 +1475,19 @@
         },
         "quality_status": {
           "type": "string",
-          "enum": ["valid", "degraded", "invalid", "unknown"]
+          "enum": [
+            "valid",
+            "degraded",
+            "invalid",
+            "unknown"
+          ]
         },
         "metric_status": {
           "type": "string",
-          "enum": ["available", "insufficient_data"]
+          "enum": [
+            "available",
+            "insufficient_data"
+          ]
         },
         "calculation_version": {
           "type": "string",
@@ -1451,88 +1507,706 @@
       "allOf": [
         {
           "if": {
-            "properties": {"metric_code": {"const": "ma20_distance"}},
-            "required": ["metric_code"]
-          },
-          "then": {"properties": {"period": {"const": "20d"}}}
-        },
-        {
-          "if": {
-            "properties": {"metric_code": {"const": "momentum_5d"}},
-            "required": ["metric_code"]
-          },
-          "then": {"properties": {"period": {"const": "5d"}}}
-        },
-        {
-          "if": {
-            "properties": {"metric_code": {"const": "momentum_20d"}},
-            "required": ["metric_code"]
-          },
-          "then": {"properties": {"period": {"const": "20d"}}}
-        },
-        {
-          "if": {
             "properties": {
-              "metric_code": {"const": "ma20_distance"},
-              "metric_status": {"const": "available"}
+              "metric_code": {
+                "const": "ma20_distance"
+              }
             },
-            "required": ["metric_code", "metric_status"]
+            "required": [
+              "metric_code"
+            ]
           },
           "then": {
             "properties": {
-              "sample_count": {"minimum": 20},
-              "quality_status": {"enum": ["valid", "degraded"]}
+              "period": {
+                "const": "20d"
+              }
             }
           }
         },
         {
           "if": {
             "properties": {
-              "metric_code": {"const": "momentum_5d"},
-              "metric_status": {"const": "available"}
+              "metric_code": {
+                "const": "momentum_5d"
+              }
             },
-            "required": ["metric_code", "metric_status"]
+            "required": [
+              "metric_code"
+            ]
           },
           "then": {
             "properties": {
-              "sample_count": {"minimum": 6},
-              "quality_status": {"enum": ["valid", "degraded"]}
+              "period": {
+                "const": "5d"
+              }
             }
           }
         },
         {
           "if": {
             "properties": {
-              "metric_code": {"const": "momentum_20d"},
-              "metric_status": {"const": "available"}
+              "metric_code": {
+                "const": "momentum_20d"
+              }
             },
-            "required": ["metric_code", "metric_status"]
+            "required": [
+              "metric_code"
+            ]
           },
           "then": {
             "properties": {
-              "sample_count": {"minimum": 21},
-              "quality_status": {"enum": ["valid", "degraded"]}
+              "period": {
+                "const": "20d"
+              }
             }
           }
         },
         {
           "if": {
-            "properties": {"metric_status": {"const": "available"}},
-            "required": ["metric_status"]
+            "properties": {
+              "metric_code": {
+                "const": "ma20_distance"
+              },
+              "metric_status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "metric_code",
+              "metric_status"
+            ]
           },
-          "then": {"properties": {"value": {"type": "string"}}},
-          "else": {"properties": {"value": {"type": "null"}}}
+          "then": {
+            "properties": {
+              "sample_count": {
+                "minimum": 20
+              },
+              "quality_status": {
+                "enum": [
+                  "valid",
+                  "degraded"
+                ]
+              }
+            }
+          }
         },
         {
           "if": {
-            "properties": {"quality_status": {"enum": ["invalid", "unknown"]}},
-            "required": ["quality_status"]
+            "properties": {
+              "metric_code": {
+                "const": "momentum_5d"
+              },
+              "metric_status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "metric_code",
+              "metric_status"
+            ]
           },
           "then": {
-            "properties": {"metric_status": {"not": {"const": "available"}}}
+            "properties": {
+              "sample_count": {
+                "minimum": 6
+              },
+              "quality_status": {
+                "enum": [
+                  "valid",
+                  "degraded"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric_code": {
+                "const": "momentum_20d"
+              },
+              "metric_status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "metric_code",
+              "metric_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sample_count": {
+                "minimum": 21
+              },
+              "quality_status": {
+                "enum": [
+                  "valid",
+                  "degraded"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric_status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "metric_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "quality_status": {
+                "enum": [
+                  "invalid",
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "quality_status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "metric_status": {
+                "not": {
+                  "const": "available"
+                }
+              }
+            }
           }
         }
       ]
+    },
+    "factor_research_payload": {
+      "title": "Quant Factor Research Payload 1.0.0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factor_code",
+        "snapshot_ref",
+        "forward_return_trading_days",
+        "decision_date",
+        "decision_as_of",
+        "research_system_as_of",
+        "forward_return_start_date",
+        "forward_return_end_date",
+        "sample_count",
+        "rank_ic",
+        "exclusions"
+      ],
+      "properties": {
+        "factor_code": {
+          "enum": [
+            "ma20_distance",
+            "momentum_5d",
+            "momentum_20d"
+          ]
+        },
+        "snapshot_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_return_trading_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "decision_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "decision_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "research_system_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "forward_return_start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "forward_return_end_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rank_ic": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1,
+          "maximum": 1
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "symbol",
+              "reason_code"
+            ],
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason_code": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "factor_research_payload_v2": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "QNT-CTR-007-factor-research-payload-2.0.0",
+      "title": "Quant Factor Research Payload 2.0.0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factor_code",
+        "snapshot_ref",
+        "forward_return_trading_days",
+        "decision_date",
+        "decision_as_of",
+        "research_system_as_of",
+        "forward_return_start_date",
+        "forward_return_end_date",
+        "sample_count",
+        "rank_ic",
+        "group_count",
+        "group_return_status",
+        "groups",
+        "top_bottom_spread",
+        "exclusions"
+      ],
+      "properties": {
+        "factor_code": {
+          "enum": [
+            "ma20_distance",
+            "momentum_5d",
+            "momentum_20d"
+          ]
+        },
+        "snapshot_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_return_trading_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "decision_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "decision_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "research_system_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "forward_return_start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "forward_return_end_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rank_ic": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1,
+          "maximum": 1
+        },
+        "group_count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "group_return_status": {
+          "enum": [
+            "completed",
+            "insufficient_sample"
+          ]
+        },
+        "groups": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "group",
+              "sample_count",
+              "return"
+            ],
+            "properties": {
+              "group": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sample_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "return": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+              }
+            }
+          }
+        },
+        "top_bottom_spread": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "symbol",
+              "reason_code"
+            ],
+            "properties": {
+              "symbol": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason_code": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "factor_research_series_payload": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "$id": "QNT-CTR-007-factor-research-series-payload-1.0.0",
+      "title": "Quant Factor Research Series Payload 1.0.0",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factor_code",
+        "batch_snapshot_ref",
+        "forward_return_trading_days",
+        "research_system_as_of",
+        "group_count",
+        "decision_count",
+        "decisions",
+        "ic_series",
+        "group_return_series"
+      ],
+      "properties": {
+        "factor_code": {
+          "enum": [
+            "ma20_distance",
+            "momentum_5d",
+            "momentum_20d"
+          ]
+        },
+        "batch_snapshot_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "forward_return_trading_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "research_system_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "group_count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 20
+        },
+        "decision_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "decisions": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decision_date",
+              "decision_as_of",
+              "forward_return_start_date",
+              "forward_return_end_date",
+              "sample_count",
+              "rank_ic_status",
+              "rank_ic",
+              "group_return_status",
+              "groups",
+              "top_bottom_spread",
+              "exclusions"
+            ],
+            "properties": {
+              "decision_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "decision_as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "forward_return_start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "forward_return_end_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "sample_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rank_ic_status": {
+                "enum": [
+                  "completed",
+                  "undefined",
+                  "insufficient_sample",
+                  "insufficient_data"
+                ]
+              },
+              "rank_ic": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": -1,
+                "maximum": 1
+              },
+              "group_return_status": {
+                "enum": [
+                  "completed",
+                  "insufficient_sample",
+                  "insufficient_data"
+                ]
+              },
+              "groups": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "group",
+                    "sample_count",
+                    "return"
+                  ],
+                  "properties": {
+                    "group": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "sample_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "return": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+                    }
+                  }
+                }
+              },
+              "top_bottom_spread": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+              },
+              "exclusions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "symbol",
+                    "reason_code"
+                  ],
+                  "properties": {
+                    "symbol": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "reason_code": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ic_series": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "sample_count",
+            "mean",
+            "sample_std_dev",
+            "positive_ratio",
+            "icir",
+            "first_decision_date",
+            "last_decision_date"
+          ],
+          "properties": {
+            "sample_count": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "mean": {
+              "type": "number",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "sample_std_dev": {
+              "type": "number",
+              "minimum": 0
+            },
+            "positive_ratio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "icir": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "first_decision_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "last_decision_date": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        },
+        "group_return_series": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "groups",
+            "top_bottom_spread_decision_count",
+            "mean_top_bottom_spread"
+          ],
+          "properties": {
+            "groups": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "group",
+                  "decision_count",
+                  "mean_return"
+                ],
+                "properties": {
+                  "group": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "decision_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "mean_return": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+                  }
+                }
+              }
+            },
+            "top_bottom_spread_decision_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "mean_top_bottom_spread": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -233,7 +233,10 @@ type StockSearchItem struct {
 // StockSearchSnapshot 是基于真实 Provider 证券目录进行的名称/代码查询结果。
 // FetchedAt 表示本服务获取目录的时间，不表示实时行情时间。
 type StockSearchSnapshot struct {
-	Query          string            `json:"query"`
+	Query string `json:"query"`
+	// TotalIsExact 表示 Total 是完整匹配数，而不是 Provider 返回条数或下界。
+	// false 时不得仅凭 Total 与 Items 数量相等确认唯一命中或无匹配。
+	TotalIsExact   bool              `json:"total_is_exact"`
 	Total          int               `json:"total"`
 	Items          []StockSearchItem `json:"items"`
 	Source         string            `json:"source"`

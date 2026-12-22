@@ -1,0 +1,193 @@
+package researchdata
+
+import (
+	"testing"
+	"time"
+)
+
+func validResearchSnapshotRequest() ResearchDataSnapshotRequest {
+	return ResearchDataSnapshotRequest{
+		Universe: ResearchUniverseSpec{
+			Kind:    ResearchUniverseExplicitSymbols,
+			Symbols: []string{"600000.SH"},
+		},
+		DecisionDate:             "2026-12-11",
+		DecisionAsOf:             time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC),
+		ResearchSystemAsOf:       time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC),
+		HistoryStartDate:         "2026-12-10",
+		ForwardReturnTradingDays: 5,
+		FeatureAdjustmentBasis:   "none",
+		OutcomeAdjustmentBasis:   "none",
+		RequiredFields:           []string{"close"},
+		AllowedProviderCodes:     []string{"baostock"},
+	}
+}
+
+func TestResearchDataSnapshotRequestValidate(t *testing.T) {
+	request := validResearchSnapshotRequest()
+	if err := request.Validate(); err != nil {
+		t.Fatalf("valid request rejected: %v", err)
+	}
+
+	tests := map[string]func(*ResearchDataSnapshotRequest){
+		"decision_as_of_next_shanghai_day": func(request *ResearchDataSnapshotRequest) {
+			request.DecisionAsOf = time.Date(2026, 12, 11, 16, 0, 1, 0, time.UTC)
+		},
+		"research_cutoff_before_decision": func(request *ResearchDataSnapshotRequest) {
+			request.ResearchSystemAsOf = request.DecisionAsOf.Add(-time.Second)
+		},
+		"unordered_symbols": func(request *ResearchDataSnapshotRequest) {
+			request.Universe.Symbols = []string{"600001.SH", "600000.SH"}
+		},
+		"missing_close": func(request *ResearchDataSnapshotRequest) {
+			request.RequiredFields = []string{"high"}
+		},
+		"unsupported_adjustment": func(request *ResearchDataSnapshotRequest) {
+			request.FeatureAdjustmentBasis = "mixed"
+		},
+		"empty_provider_allowlist": func(request *ResearchDataSnapshotRequest) {
+			request.AllowedProviderCodes = nil
+		},
+	}
+	for name, mutate := range tests {
+		t.Run(name, func(t *testing.T) {
+			candidate := validResearchSnapshotRequest()
+			mutate(&candidate)
+			if err := candidate.Validate(); err == nil {
+				t.Fatal("invalid request unexpectedly accepted")
+			}
+		})
+	}
+}
+
+func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testing.T) {
+	request := validResearchSnapshotRequest()
+	closeValue := "10.25"
+	outcomeBaseClose := "10.25"
+	evidence := &ResearchDecimalEvidence{
+		EvidenceKind: "source_token",
+		SourceToken:  "10.25",
+	}
+	snapshot := ResearchDataSnapshot{
+		SnapshotRef:                    "data_snapshot:research:test",
+		ManifestSchemaVersion:          ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion:           ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:                    ResearchDataSnapshotPayloadKind,
+		CallerRef:                      "service:quant",
+		PurposeCode:                    ResearchDataPurposeCode,
+		DecisionDate:                   request.DecisionDate,
+		DecisionAsOf:                   request.DecisionAsOf.Format(time.RFC3339Nano),
+		ResearchSystemAsOf:             request.ResearchSystemAsOf.Format(time.RFC3339Nano),
+		HistoryStartDate:               request.HistoryStartDate,
+		OutcomeEndDate:                 "2026-12-18",
+		FeatureAdjustmentBasis:         request.FeatureAdjustmentBasis,
+		FeatureAdjustmentReferenceDate: request.DecisionDate,
+		OutcomeAdjustmentBasis:         request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentReferenceDate: "2026-12-18",
+		TradingCalendarRef:             "calendar:cn-a-share:test",
+		FeatureTradingDates:            []string{"2026-12-10", "2026-12-11"},
+		OutcomeTradingDates:            []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
+		UniverseKind:                   request.Universe.Kind,
+		UniverseComplete:               true,
+		ExpectedMemberCount:            1,
+		QualityStatus:                  "valid",
+		Securities: []ResearchSecurityPanel{{
+			OutcomeBaseClose:               &outcomeBaseClose,
+			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
+			OutcomeBaseAdjustmentBasis:     "none",
+			OutcomeBaseSourceRef:           "source:daily-bar:outcome-base",
+			OutcomeBaseQualityStatus:       "valid",
+			OutcomeBaseEvidence:            evidence,
+			Membership: ResearchUniverseMembership{
+				SecurityID:          "CN-SH-600000",
+				Symbol:              "600000.SH",
+				Name:                "浦发银行",
+				ListedDate:          "1999-11-10",
+				StatusOnDecision:    "listed",
+				BusinessAvailableAt: "1999-11-10T00:00:00Z",
+				SourceRef:           "source:security-master:1",
+				QualityStatus:       "valid",
+			},
+			FeatureBars: []ResearchDailyBar{
+				{
+					TradeDate:           "2026-12-10",
+					Close:               &closeValue,
+					AdjustmentBasis:     "none",
+					BusinessAvailableAt: "2026-12-10T07:00:00Z",
+					SourceRef:           "source:daily-bar:feature-previous",
+					ProviderCode:        "baostock",
+					QualityStatus:       "valid",
+					TradingStatus:       "traded",
+					CloseEvidence:       evidence,
+				},
+				{
+					TradeDate:           "2026-12-11",
+					Close:               &closeValue,
+					AdjustmentBasis:     "none",
+					BusinessAvailableAt: "2026-12-11T07:00:00Z",
+					SourceRef:           "source:daily-bar:feature",
+					ProviderCode:        "baostock",
+					QualityStatus:       "valid",
+					TradingStatus:       "traded",
+					CloseEvidence:       evidence,
+				},
+			},
+			OutcomeBars: []ResearchDailyBar{{
+				TradeDate:           "2026-12-14",
+				Close:               &closeValue,
+				AdjustmentBasis:     "none",
+				BusinessAvailableAt: "2026-12-14T07:00:00Z",
+				SourceRef:           "source:daily-bar:outcome",
+				ProviderCode:        "baostock",
+				QualityStatus:       "valid",
+				TradingStatus:       "traded",
+				CloseEvidence:       evidence,
+			}},
+			QualityStatus:  "valid",
+			MissingReasons: []string{"outcome_window_not_yet_complete"},
+		}},
+	}
+	if err := snapshot.Validate(request); err != nil {
+		t.Fatalf("valid split-cutoff snapshot rejected: %v", err)
+	}
+
+	// 决策日基准收盘价属于收益计算的起点，不能在决策时点之后才业务可用。
+	snapshot.Securities[0].OutcomeBaseBusinessAvailableAt = request.DecisionAsOf.Add(time.Second).Format(time.RFC3339Nano)
+	if err := snapshot.Validate(request); err == nil {
+		t.Fatal("outcome base close published after DecisionAsOf was accepted")
+	}
+	snapshot.Securities[0].OutcomeBaseBusinessAvailableAt = "2026-12-11T07:00:00Z"
+
+	indexRequest := request
+	indexRequest.Universe = ResearchUniverseSpec{Kind: ResearchUniverseIndexConstituent, IndexCode: "000300.SH"}
+	indexSnapshot := snapshot
+	indexSnapshot.UniverseKind = ResearchUniverseIndexConstituent
+	indexSnapshot.UniverseIndexCode = "000905.SH"
+	if err := indexSnapshot.Validate(indexRequest); err == nil {
+		t.Fatal("snapshot for a different index was accepted")
+	}
+
+	snapshot.Securities[0].FeatureBars[0].BusinessAvailableAt = "2026-12-12T00:00:00Z"
+	if err := snapshot.Validate(request); err == nil {
+		t.Fatal("feature fact published after DecisionAsOf was accepted")
+	}
+}
+
+func TestResearchDataSnapshotReferencesAndReadRequestValidate(t *testing.T) {
+	references := ResearchDataSnapshotReferences{SnapshotRef: "data_snapshot:research:one", AuthorizationRef: "authorization:research:one"}
+	if err := references.Validate(); err != nil {
+		t.Fatalf("valid snapshot references rejected: %v", err)
+	}
+	references.AuthorizationRef = " "
+	if err := references.Validate(); err == nil {
+		t.Fatal("blank authorization reference accepted")
+	}
+	readRequest := ResearchDataSnapshotReadRequest{SnapshotRef: "data_snapshot:research:one", AuthorizationRef: "authorization:research:one", PurposeCode: ResearchDataPurposeCode}
+	if err := readRequest.Validate(); err != nil {
+		t.Fatalf("valid read request rejected: %v", err)
+	}
+	readRequest.PurposeCode = "risk_decision"
+	if err := readRequest.Validate(); err == nil {
+		t.Fatal("wrong read purpose accepted")
+	}
+}

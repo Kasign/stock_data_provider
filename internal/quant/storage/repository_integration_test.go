@@ -226,3 +226,89 @@ func TestMySQLSchemaValidatorAcceptsCompleteQuantBaseline(t *testing.T) {
 		t.Fatalf("ValidateSchema() error = %v", err)
 	}
 }
+
+func storageStringPointer(value string) *string { return &value }
+
+func factorResearchStorageRecord(t *testing.T) result.Record {
+	t.Helper()
+	rankIC := 0.625
+	payload, err := result.NewFactorResearchPayload(result.FactorResearchPayload{
+		FactorCode:               "momentum_20d",
+		SnapshotRef:              "data_snapshot:sha256:factor-research-storage",
+		ForwardReturnTradingDays: 5,
+		DecisionDate:             "2026-11-23",
+		DecisionAsOf:             "2026-11-23T07:59:59Z",
+		ResearchSystemAsOf:       "2026-11-30T16:00:00Z",
+		ForwardReturnStartDate:   "2026-11-24",
+		ForwardReturnEndDate:     "2026-11-30",
+		SampleCount:              20,
+		RankICStatus:             "completed",
+		RankIC:                   &rankIC,
+		GroupCount:               3,
+		GroupReturnStatus:        "completed",
+		Groups: []result.FactorResearchGroupReturn{
+			{Group: 1, SampleCount: 7, Return: storageStringPointer("0.010000000000")},
+			{Group: 2, SampleCount: 7, Return: storageStringPointer("0.020000000000")},
+			{Group: 3, SampleCount: 6, Return: storageStringPointer("0.030000000000")},
+		},
+		TopBottomSpread: storageStringPointer("0.020000000000"),
+		Exclusions:      []result.FactorResearchExclusion{},
+	})
+	if err != nil {
+		t.Fatalf("build factor research payload: %v", err)
+	}
+	systemAsOf, err := time.Parse(time.RFC3339Nano, payload.ResearchSystemAsOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := result.BuildRecord(manifest.Input{
+		ResultType:           "factor_research",
+		Scope:                "market",
+		Period:               "5d",
+		QualityStatus:        "valid",
+		ResultStatus:         "completed",
+		SchemaVersion:        "1.0.0",
+		PayloadSchemaVersion: "3.0.0",
+		AlgorithmVersion:     "factor-research.v2",
+		ParameterFingerprint: strings.Repeat("c", 64),
+		SystemAsOf:           systemAsOf,
+		InputSnapshotRefs:    []string{payload.SnapshotRef},
+	}, payload)
+	if err != nil {
+		t.Fatalf("build factor research result record: %v", err)
+	}
+	return record
+}
+
+func TestMySQLRepositoryPersistsAndReadsFactorResearchPayload(t *testing.T) {
+	db := openQuantIntegrationDB(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	repository, err := NewMySQLRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := factorResearchStorageRecord(t)
+	t.Cleanup(func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM quant_results WHERE result_id = ?", record.Manifest.ResultID)
+	})
+	if err := repository.Save(ctx, record); err != nil {
+		t.Fatalf("Save factor research result: %v", err)
+	}
+	stored, err := repository.GetRecord(ctx, record.Manifest.ResultID)
+	if err != nil {
+		t.Fatalf("GetRecord factor research result: %v", err)
+	}
+	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Manifest.PayloadSchemaVersion, stored.Payload)
+	if err != nil {
+		t.Fatalf("decode persisted factor research payload: %v", err)
+	}
+	payload, ok := decoded.(result.FactorResearchPayload)
+	if !ok {
+		t.Fatalf("persisted payload type = %T, want result.FactorResearchPayload", decoded)
+	}
+	if payload.FactorCode != "momentum_20d" || payload.SnapshotRef != "data_snapshot:sha256:factor-research-storage" ||
+		payload.SampleCount != 20 || payload.RankIC == nil || *payload.RankIC != 0.625 {
+		t.Fatalf("persisted factor research payload mismatch: %+v", payload)
+	}
+}

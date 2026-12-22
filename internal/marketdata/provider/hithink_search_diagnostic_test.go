@@ -37,8 +37,8 @@ func TestHithinkSearchStocksReportsInvalidDuplicateAndMismatchedIdentity(t *test
 	if err != nil {
 		t.Fatalf("SearchStocks() error = %v", err)
 	}
-	if snapshot.QualityStatus != model.QualityDegraded {
-		t.Fatalf("QualityStatus = %q, want degraded", snapshot.QualityStatus)
+	if snapshot.QualityStatus != model.QualityDegraded || snapshot.TotalIsExact {
+		t.Fatalf("QualityStatus = %q, TotalIsExact=%t; want degraded with inexact total", snapshot.QualityStatus, snapshot.TotalIsExact)
 	}
 	if snapshot.Total != 1 || len(snapshot.Items) != 1 || snapshot.Items[0].Symbol != "600519.SH" {
 		t.Fatalf("unexpected retained stock search items: %+v", snapshot.Items)

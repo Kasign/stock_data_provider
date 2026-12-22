@@ -20,6 +20,9 @@ type providerFilteredReaderBackend struct {
 func (backend *providerFilteredReaderBackend) Quote(context.Context, string) (*model.Quote, bool, error) {
 	return nil, false, errors.New("unexpected Quote call")
 }
+func (backend *providerFilteredReaderBackend) SearchStocks(context.Context, string, int) (*model.StockSearchSnapshot, error) {
+	return nil, errors.New("unexpected SearchStocks call")
+}
 func (backend *providerFilteredReaderBackend) DailyBars(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, bool, []string, error) {
 	return nil, false, nil, errors.New("unexpected DailyBars call")
 }
