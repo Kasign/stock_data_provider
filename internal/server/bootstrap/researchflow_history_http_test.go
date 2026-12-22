@@ -42,16 +42,18 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 	}}
 	owner := &ownerSessionComposition{
 		authenticator: fakeSessionRequestAuthenticator{cookie: cookie},
-		cookie: platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
+		cookie:        platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
 		researchflow: &researchflowOwnerComposition{
 			createRun: &researchflowHTTPCreateRunStub{},
-			getRun: &researchflowHTTPGetRunStub{},
+			getRun:    &researchflowHTTPGetRunStub{},
 			cancelRun: &researchflowHTTPCancelRunStub{},
-			listRuns: list,
+			listRuns:  list,
 		},
 	}
 	handler, err := newResearchflowHTTPHandler(owner)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs?limit=1", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -93,7 +95,9 @@ func TestResearchflowHistoryRouteRejectsInvalidLimitAndCursor(t *testing.T) {
 			if response.Code != http.StatusBadRequest {
 				t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 			}
-			if list.calls != 0 { t.Fatal("invalid pagination input reached Application") }
+			if list.calls != 0 {
+				t.Fatal("invalid pagination input reached Application")
+			}
 		})
 	}
 }

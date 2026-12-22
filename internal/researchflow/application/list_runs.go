@@ -17,17 +17,17 @@ type RunHistoryCursor struct {
 
 // RunHistoryItem 只包含历史列表需要的摘要，不包含参数快照或 Stage Output。
 type RunHistoryItem struct {
-	RunRef             string
-	Status             string
-	TemplateRef        string
-	TemplateVersion    string
-	SystemAsOf         time.Time
-	CreatedAt          time.Time
-	StartedAt          *time.Time
-	FinishedAt         *time.Time
+	RunRef            string
+	Status            string
+	TemplateRef       string
+	TemplateVersion   string
+	SystemAsOf        time.Time
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
 	// ResultAvailable 表示 Run 已持久化结果摘要或完整报告引用。
-	ResultAvailable    bool
-	TerminationReason  *string
+	ResultAvailable   bool
+	TerminationReason *string
 }
 
 // RunHistoryReader 是 Researchflow 自己的只读存储 Port。

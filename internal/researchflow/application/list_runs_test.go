@@ -12,9 +12,11 @@ type historyIdentityStub struct {
 	err    error
 }
 
-func (s historyIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) { return s.caller, s.err }
+func (s historyIdentityStub) AuthenticatedCallerRef(context.Context) (string, error) {
+	return s.caller, s.err
+}
 func (historyIdentityStub) OriginatingRequestID(context.Context) *string { return nil }
-func (historyIdentityStub) CorrelationID(context.Context) string { return "" }
+func (historyIdentityStub) CorrelationID(context.Context) string         { return "" }
 
 type historyReaderStub struct {
 	caller string
@@ -34,12 +36,16 @@ func TestListRunsUsesAuthenticatedCallerAndReturnsNextCursor(t *testing.T) {
 	reader := &historyReaderStub{items: []RunHistoryItem{
 		{RunRef: "run-3", Status: RunStatusFailed, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now},
 		{RunRef: "run-2", Status: RunStatusRunning, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now.Add(-time.Minute)},
-		{RunRef: "run-1", Status: RunStatusSucceeded, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now.Add(-2*time.Minute)},
+		{RunRef: "run-1", Status: RunStatusSucceeded, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now.Add(-2 * time.Minute)},
 	}}
 	service, err := NewListRunsService(historyIdentityStub{caller: "owner"}, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	page, err := service.ListRuns(context.Background(), 2, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if reader.caller != "owner" || reader.limit != 3 || len(page.Items) != 2 || page.NextCursor == nil {
 		t.Fatalf("unexpected history query: caller=%q limit=%d page=%#v", reader.caller, reader.limit, page)
 	}
@@ -54,17 +60,23 @@ func TestListRunsUsesAuthenticatedCallerAndReturnsNextCursor(t *testing.T) {
 func TestListRunsRejectsUnauthenticatedCallerBeforeStorage(t *testing.T) {
 	reader := &historyReaderStub{}
 	service, err := NewListRunsService(historyIdentityStub{err: errors.New("session unavailable")}, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := service.ListRuns(context.Background(), 20, nil); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("ListRuns error = %v, want ErrUnauthenticated", err)
 	}
-	if reader.caller != "" { t.Fatal("unauthenticated request reached history storage") }
+	if reader.caller != "" {
+		t.Fatal("unauthenticated request reached history storage")
+	}
 }
 
 func TestListRunsRejectsInvalidPageSizeAndCursor(t *testing.T) {
 	reader := &historyReaderStub{}
 	service, err := NewListRunsService(historyIdentityStub{caller: "owner"}, reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, limit := range []int{0, 51} {
 		if _, err := service.ListRuns(context.Background(), limit, nil); !errors.Is(err, ErrInvalidCommand) {
 			t.Fatalf("ListRuns limit %d error = %v", limit, err)
@@ -74,13 +86,17 @@ func TestListRunsRejectsInvalidPageSizeAndCursor(t *testing.T) {
 	if _, err := service.ListRuns(context.Background(), 20, cursor); !errors.Is(err, ErrInvalidCommand) {
 		t.Fatalf("ListRuns invalid cursor error = %v", err)
 	}
-	if reader.caller != "" { t.Fatal("invalid pagination input reached history storage") }
+	if reader.caller != "" {
+		t.Fatal("invalid pagination input reached history storage")
+	}
 }
 
 func TestListRunsPropagatesStorageFailure(t *testing.T) {
 	want := errors.New("database unavailable")
 	service, err := NewListRunsService(historyIdentityStub{caller: "owner"}, &historyReaderStub{err: want})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := service.ListRuns(context.Background(), 20, nil); !errors.Is(err, want) {
 		t.Fatalf("ListRuns error = %v, want wrapped storage error", err)
 	}

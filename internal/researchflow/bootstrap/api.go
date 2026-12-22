@@ -13,9 +13,9 @@ import (
 type (
 	CreateRunCommand      = application.CreateRunCommand
 	CreateRunResult       = application.CreateRunResult
-	RunHistoryCursor     = application.RunHistoryCursor
-	RunHistoryItem       = application.RunHistoryItem
-	RunHistoryPage       = application.RunHistoryPage
+	RunHistoryCursor      = application.RunHistoryCursor
+	RunHistoryItem        = application.RunHistoryItem
+	RunHistoryPage        = application.RunHistoryPage
 	CancelRunResult       = application.CancelRunResult
 	RunReadModel          = application.RunReadModel
 	RunSnapshot           = application.RunSnapshot

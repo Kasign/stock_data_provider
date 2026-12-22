@@ -149,21 +149,21 @@ func (h *researchflowHTTPHandler) authenticate(w http.ResponseWriter, r *http.Re
 
 type researchflowHistoryItemResponse struct {
 	RunRef            string     `json:"run_ref"`
-	Status             string     `json:"status"`
-	TemplateRef        string     `json:"template_ref"`
-	TemplateVersion    string     `json:"template_version"`
-	SystemAsOf         time.Time  `json:"system_as_of"`
-	CreatedAt          time.Time  `json:"created_at"`
-	StartedAt          *time.Time `json:"started_at"`
-	FinishedAt         *time.Time `json:"finished_at"`
-	ResultAvailable    bool       `json:"result_available"`
-	TerminationReason  *string    `json:"termination_reason"`
+	Status            string     `json:"status"`
+	TemplateRef       string     `json:"template_ref"`
+	TemplateVersion   string     `json:"template_version"`
+	SystemAsOf        time.Time  `json:"system_as_of"`
+	CreatedAt         time.Time  `json:"created_at"`
+	StartedAt         *time.Time `json:"started_at"`
+	FinishedAt        *time.Time `json:"finished_at"`
+	ResultAvailable   bool       `json:"result_available"`
+	TerminationReason *string    `json:"termination_reason"`
 }
 
 type researchflowHistoryResponse struct {
-	SchemaVersion string                           `json:"schema_version"`
+	SchemaVersion string                            `json:"schema_version"`
 	Items         []researchflowHistoryItemResponse `json:"items"`
-	NextCursor    *string                          `json:"next_cursor"`
+	NextCursor    *string                           `json:"next_cursor"`
 }
 
 // list 返回当前 Owner 创建的 Run 历史摘要。

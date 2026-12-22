@@ -24,11 +24,15 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		os.Getenv("PLATFORM_MARIADB_USER"), os.Getenv("PLATFORM_MARIADB_PASSWORD"),
 		os.Getenv("PLATFORM_MARIADB_ADDR"), os.Getenv("PLATFORM_MARIADB_DATABASE"))
 	config, err := mysql.ParseDSN(dsn)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	connector, err := mysql.NewConnector(config)
 	if err != nil { t.Fatal(err) }
 	db, err := platformstorage.OpenSQL(ctx, connector, platformstorage.DefaultSQLConfig())
-	if err != nil { t.Fatalf("open MariaDB: %v", err) }
+	if err != nil {
+		t.Fatalf("open MariaDB: %v", err)
+	}
 	defer db.Close()
 	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
 		t.Fatalf("apply Researchflow migrations: %v", err)
@@ -56,7 +60,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	for index, runRef := range runRefs {
 		status := []string{"running", "failed", "cancelled"}[index]
 		var resultRef, summaryRef any
-		if index == 1 { summaryRef = "summary-" + suffix }
+		if index == 1 {
+			summaryRef = "summary-" + suffix
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
 			run_ref, schema_version, status, version, system_as_of, deadline_at,
 			template_ref, template_version, template_fingerprint, input_snapshot_refs,
@@ -66,18 +72,26 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 			runRef, status, systemAsOf, formatResearchflowTimeValue(created.Add(time.Hour)),
 			"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			"history-correlation-"+suffix, summaryRef, resultRef, createdText)
-		if err != nil { t.Fatalf("insert test Run: %v", err) }
+		if err != nil {
+			t.Fatalf("insert test Run: %v", err)
+		}
 		caller := owner
-		if index == 2 { caller = other }
+		if index == 2 {
+			caller = other
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_run_idempotency (
 			caller_ref, operation, idempotency_key, request_fingerprint, run_ref, created_at
 		) VALUES (?, 'CreateRun', ?, ?, ?, ?)`,
 			caller, "history-key-"+fmt.Sprint(index)+"-"+suffix,
 			"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 			runRef, createdText)
-		if err != nil { t.Fatalf("insert test Run owner: %v", err) }
+		if err != nil {
+			t.Fatalf("insert test Run owner: %v", err)
+		}
 	}
-	if err := tx.Commit(); err != nil { t.Fatal(err) }
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
 
 	first, err := repository.ListRuns(ctx, owner, nil, 1)
 	if err != nil { t.Fatal(err) }
