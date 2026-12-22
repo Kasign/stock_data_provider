@@ -1984,7 +1984,10 @@ try {
           await page.waitForTimeout(100);
           const importedTaskListText = await page.locator("#recent-runs-list").textContent();
           const importedTaskStorage = await page.evaluate((key) => localStorage.getItem(key), keys.tasks);
-          assert.match(importedTaskListText || "", /task-2/, "recent task list did not refresh after import; rendered=" + importedTaskListText + "; storage=" + importedTaskStorage);
+          assert.doesNotMatch(importedTaskListText || "", /task-2/,
+            "导入的浏览器备份不能伪装成服务端 Researchflow Run 历史");
+          assert.match(importedTaskStorage || "", /task-2/,
+            "浏览器备份中的旧字段仍按备份格式保存，但不作为研究历史事实源");
           await clickNav(page, '.nav-link[data-view="settings"]');
           await page.locator("#settings-view").waitFor({ state: "visible" });
           const [workspaceDownload] = await Promise.all([
@@ -2281,38 +2284,26 @@ try {
   assert.equal(blockedWatchlistState.actions, 0, "unreadable storage must not render rename/remove controls");
   assert.equal(blockedWatchlistState.scope, "本地自选不可读取");
 
-  // Recent task history must show its own unavailable state and must not claim that a clear operation succeeded.
+  // 服务端历史与浏览器 localStorage 解耦：本地存储不可用时，历史列表仍只报告服务端登录状态。
   await clickWorkspace(blockedStoragePage, viewNavigation.find(entry => entry.name === "tasks"));
   await blockedStoragePage.locator("#tasks-view").waitFor({ state: "visible" });
   await blockedStoragePage.waitForFunction(
-    () => document.querySelector("#recent-runs-count")?.textContent.trim() === "不可用 / 10" &&
-      document.querySelector("#recent-runs-feedback")?.textContent.includes("无法读取浏览器最近任务存储"),
+    () => document.querySelector("#recent-runs-list")?.textContent.includes("登录 Owner Session"),
     null,
     { timeout: 5000 }
   );
   const blockedRecentState = await blockedStoragePage.evaluate(() => ({
     count: document.querySelector("#recent-runs-count")?.textContent.trim() || "",
-    feedback: document.querySelector("#recent-runs-feedback")?.textContent || "",
-    feedbackClass: document.querySelector("#recent-runs-feedback")?.className || "",
+    text: document.querySelector("#recent-runs-list")?.textContent || "",
     rows: document.querySelectorAll("#recent-runs-list .recent-runs-item").length,
-    removeActions: document.querySelectorAll("#recent-runs-list [data-remove-task-id]").length
+    removeActions: document.querySelectorAll("#recent-runs-list [data-remove-task-id]").length,
+    clearButton: document.querySelector("#clear-recent-runs")
   }));
-  assert.equal(blockedRecentState.count, "不可用 / 10");
-  assert.match(blockedRecentState.feedback, /无法读取浏览器最近任务存储/);
-  assert.match(blockedRecentState.feedbackClass, /is-error/);
+  assert.equal(blockedRecentState.count, "0 条");
+  assert.match(blockedRecentState.text, /登录 Owner Session/);
   assert.equal(blockedRecentState.rows, 0);
   assert.equal(blockedRecentState.removeActions, 0);
-
-  blockedStoragePage.once("dialog", (dialog) => dialog.accept());
-  await blockedStoragePage.locator("#clear-recent-runs").click();
-  await blockedStoragePage.waitForFunction(
-    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
-    null,
-    { timeout: 5000 }
-  );
-  const blockedClearFeedback = await blockedStoragePage.locator("#recent-runs-feedback").textContent();
-  assert.match(blockedClearFeedback, /未能确认最近任务历史已清空/);
-  assert.doesNotMatch(blockedClearFeedback, /本地最近任务列表已清空/);
+  assert.equal(blockedRecentState.clearButton, null, "服务端研究历史不提供本地清空入口");
   assert.deepEqual(blockedStorageErrors, [], "blocked localStorage must not create unhandled browser errors");
   await blockedStorageContext.close();
 
@@ -2404,35 +2395,14 @@ try {
     "a failed remove write must preserve the original stored watchlist bytes");
   assert.deepEqual(quotaErrors, [], "quota failures must be handled without unhandled browser errors");
 
-  // Recent-task removal and clearing must also verify the write, because the storage module returns a best-effort array.
+  // 旧浏览器备份键即使不可写，也不影响服务端历史查询；页面不再提供本地删除/清空动作。
   await clickWorkspace(quotaPage, viewNavigation.find(entry => entry.name === "tasks"));
   await quotaPage.locator("#tasks-view").waitFor({ state: "visible" });
-  await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').waitFor({ state: "visible" });
-  await quotaPage.locator('#recent-runs-list [data-remove-task-id="task-browser-storage-001"]').click();
-  await quotaPage.waitForFunction(
-    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("无法确认最近任务引用已移除"),
-    null,
-    { timeout: 5000 }
-  );
-  const failedRecentRemove = await quotaPage.locator("#recent-runs-feedback").textContent();
-  assert.match(failedRecentRemove, /无法确认最近任务引用已移除/);
-  assert.doesNotMatch(failedRecentRemove, /已从当前浏览器移除该任务引用/);
+  assert.equal(await quotaPage.locator("#recent-runs-list [data-remove-task-id]").count(), 0);
+  assert.equal(await quotaPage.locator("#clear-recent-runs").count(), 0);
   assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), recentTasksKey), originalRecentTasks,
-    "a failed recent-task removal must preserve the original stored history bytes");
-
-  quotaPage.once("dialog", (dialog) => dialog.accept());
-  await quotaPage.locator("#clear-recent-runs").click();
-  await quotaPage.waitForFunction(
-    () => document.querySelector("#recent-runs-feedback")?.textContent.includes("未能确认最近任务历史已清空"),
-    null,
-    { timeout: 5000 }
-  );
-  const failedRecentClear = await quotaPage.locator("#recent-runs-feedback").textContent();
-  assert.match(failedRecentClear, /未能确认最近任务历史已清空/);
-  assert.doesNotMatch(failedRecentClear, /本地最近任务列表已清空/);
-  assert.equal(await quotaPage.evaluate((key) => localStorage.getItem(key), recentTasksKey), originalRecentTasks,
-    "a failed recent-task clear must preserve the original stored history bytes");
-  assert.deepEqual(quotaErrors, [], "recent-task storage failures must not create unhandled browser errors");
+    "研究历史列表不得读取、覆盖或删除旧浏览器备份键");
+  assert.deepEqual(quotaErrors, [], "browser storage restrictions must not create unhandled browser errors");
   await quotaContext.close();
 
   console.log("PASS all " + viewports.length + " responsive browser viewports");
