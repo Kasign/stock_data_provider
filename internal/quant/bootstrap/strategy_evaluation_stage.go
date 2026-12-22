@@ -128,6 +128,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 		},
 	})
 	c.declaration.OutputRegistries = append(c.declaration.OutputRegistries, StrategyEvaluationOutputDescriptor())
+	c.strategyDefinitions = definitions
 	c.strategyEvaluationConfigured = true
 	return nil
 }
