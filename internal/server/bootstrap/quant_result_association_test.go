@@ -101,6 +101,20 @@ func quantFactorAssociationPayload(t *testing.T) json.RawMessage {
 	return payload
 }
 
+func TestQuantRunStageReaderAdapterPreservesRunStatus(t *testing.T) {
+	source := &quantAssociationRunReaderStub{result: researchflowbootstrap.RunStageSet{
+		RunRef: quantAssociationTestRunRef, RunStatus: researchflowapplication.RunStatusPartial,
+	}}
+	adapter := quantRunStageReaderAdapter{runs: source}
+	result, err := adapter.GetRunStages(context.Background(), quantAssociationTestRunRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RunRef != quantAssociationTestRunRef || result.RunStatus != researchflowapplication.RunStatusPartial {
+		t.Fatalf("Run identity/status was not preserved by Quant adapter: %+v", result)
+	}
+}
+
 func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T) {
 	for _, test := range []struct {
 		name             string
