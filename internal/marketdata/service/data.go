@@ -3752,9 +3752,14 @@ type DailyBarCoverageEvidence struct {
 	Warnings              []string
 }
 
+// dailyBarCoverageEvidenceAsOf 是 PIT 日线的正式覆盖率门禁，同时记录门禁使用的证据。
+//
+// 有明确起始日期时优先用 asOf 时点的交易所日历；没有起始日期或日历不可用时，
+// 使用估算规则并明确写入 warning，避免把估算结果伪装成真实交易日历证据。
 func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, end string, requested, returned int, asOf time.Time) (bool, []string, DailyBarCoverageEvidence) {
 	evidence := DailyBarCoverageEvidence{CoverageBasis: "not_evaluated", CalendarQualityStatus: model.QualityUnknown}
 	if strings.TrimSpace(start) == "" {
+		// 回看模式没有明确日历区间，coverageSufficient 使用请求根数的 80% 门槛（请求不足 20 根时另有处理）。
 		evidence.CoverageBasis = "lookback_estimate"
 		evidence.CoverageSufficient = coverageSufficient(start, end, requested, returned)
 		evidence.Warnings = []string{"daily_bar_coverage_historical_calendar_snapshot_unavailable"}
@@ -3762,6 +3767,7 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 	}
 	calendar, err := s.TradingCalendarAsOf(ctx, start, end, asOf)
 	if err != nil || calendar == nil {
+		// 历史日历查不到时不能假装有真实交易日数量，退回工作日估算并降级日历证据。
 		evidence.CoverageBasis = "weekday_estimate"
 		evidence.CalendarQualityStatus = model.QualityDegraded
 		evidence.CoverageSufficient = coverageSufficient(start, end, requested, returned)
@@ -3777,6 +3783,7 @@ func (s *DataService) dailyBarCoverageEvidenceAsOf(ctx context.Context, start, e
 		evidence.Warnings = []string{"daily_bar_coverage_calendar_has_no_trading_days"}
 		return false, append([]string(nil), evidence.Warnings...), evidence
 	}
+	// 有真实交易日历时，按交易日数量计算最低根数；这是本次请求正式使用的门槛。
 	evidence.MinimumRequiredBars = minimumDailyBarCoverage(calendar.TradingDays, requested)
 	evidence.CoverageSufficient = returned >= evidence.MinimumRequiredBars
 	if calendar.QualityStatus != model.QualityValid && !historicalCalendarTimestampOnlyDegradationIncludingToday(calendar) {
@@ -3895,6 +3902,10 @@ func coverageSufficientForTradingDays(expected, requested, returned int) bool {
 	return returned >= minimumDailyBarCoverage(expected, requested)
 }
 
+// coverageSufficient 是缺少可用交易所日历时的正式覆盖率估算规则。
+//
+// 回看请求（start 为空）要求至少 80% 的请求根数，且请求规模达到 20 根时最低不少于 20 根；
+// 有明确日期区间时，用工作日估算预期交易日，并按 65% 计算底线，以容纳交易所节假日。
 func coverageSufficient(start, end string, requested, returned int) bool {
 	if returned <= 0 {
 		return false
@@ -4003,6 +4014,10 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 
 // collapseDailyBarRevisions 按来源和交易日折叠相同业务内容；内容冲突且无独立版本证据时排除该日期。
 // 本地采集/入库/观察时间只作审计，不参与业务版本先后判断。
+// collapseDailyBarRevisions 按“证券 + 交易日 + 周期 + 复权口径 + 来源”处理同日重复版本。
+//
+// 内容完全相同的重复采集可以合并；业务字段冲突、又没有独立修订顺序证据时，
+// 整个来源该交易日都标记为歧义并排除，不能用抓取时间或入库时间猜哪个价格正确。
 func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[string]int) {
 	type revisionGroup struct {
 		fingerprint string
@@ -4057,6 +4072,11 @@ func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[str
 	return out, ambiguousBySource
 }
 
+// dailyBarBusinessFingerprint 只对比会影响行情业务含义的字段。
+//
+// 抓取、标准化、入库时间以及请求/回退标识属于采集或审计信息，不代表业务修订先后；
+// 质量状态和质量原因也不属于价格内容本身，因此从指纹中排除。ExactValues 单独序列化，
+// 是为了避免精确数值信息被普通展示字段覆盖或遗漏。
 func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 	exactValues := bar.ExactValues
 	bar.ExactValues = nil
@@ -4082,6 +4102,10 @@ func dailyBarBusinessFingerprint(bar model.DailyBar) string {
 	return string(payload) + "\x00" + string(exactPayload)
 }
 
+// dailyBarQualityRank 把质量状态转换成可比较的等级，供来源组质量排序使用。
+//
+// 等级只用于来源选择时的平局比较，不会把 degraded/unknown 数据提升为 valid，
+// 也不会替代后续的质量校验和覆盖率判断。
 func dailyBarQualityRank(status model.QualityStatus) int {
 	switch status {
 	case model.QualityValid:
@@ -4095,11 +4119,13 @@ func dailyBarQualityRank(status model.QualityStatus) int {
 	}
 }
 
-// minimumRequiredPITDailyBars 计算本次 PIT 日线请求至少需要多少根历史数据。
+// minimumRequiredPITDailyBars 计算本次 PIT 日线请求在来源选择阶段使用的最低历史根数。
 //
-// 有明确 start 日期时，优先使用 asOf 时点可见的交易所日历；日历不可用时，
-// 与覆盖率检查保持一致，退回工作日估算。没有 start 的回看请求把请求根数作为
-// 预期根数，沿用 PIT 覆盖率的 65% 门槛，避免短序列因自身日期范围很短而被误判达标。
+// 有明确 start 日期时，优先使用 asOf 时点可见的交易所日历；日历不可用时退回工作日估算。
+// 没有 start 的回看请求，来源选择阶段暂按请求根数的 65% 判断。
+// 注意：没有 start 时，后面的正式覆盖率门槛是 80%（requested >= 20 时），
+// 所以这里的 65% 只是初步挑选来源组的门槛，不能当作最终覆盖率结论。
+// 有 start 且日历不可用时，来源选择与正式覆盖率都使用工作日估算的 65% 门槛。
 //
 // 这个值只用于在多个来源组之间选择更合适的一组，不会放宽后续正式覆盖率检查。
 func (s *DataService) minimumRequiredPITDailyBars(
@@ -4136,10 +4162,10 @@ func (s *DataService) minimumRequiredPITDailyBars(
 
 // storedDailyBarSeriesGroup 表示一组来源和行情口径完全一致的历史日线。
 type storedDailyBarSeriesGroup struct {
-	key          string
-	bars         []model.DailyBar
-	newest       string
-	qualityScore int
+	key          string // 来源、版本、周期、复权口径和标准化版本拼成的稳定分组键。
+	bars         []model.DailyBar // 这个来源组内的日线；不同组的数据绝不拼接。
+	newest       string // 组内最新交易日，用于比较来源的新旧程度。
+	qualityScore int // 组内质量等级之和；比较时会除以根数，得到平均质量。
 }
 
 // coherentStoredSeries 保留普通行情缓存/增量读取的既有排序规则：最新交易日优先，
@@ -4161,6 +4187,7 @@ func coherentStoredSeriesWithPriority(
 ) ([]model.DailyBar, string) {
 	groups := map[string]*storedDailyBarSeriesGroup{}
 	for _, bar := range bars {
+		// 来源或来源版本不明确，就无法证明这些记录属于同一条历史序列，因此不参与分组。
 		source := strings.TrimSpace(bar.Source)
 		sourceVersion := strings.TrimSpace(bar.SourceVersion)
 		if source == "" || !hasIdentifiableSourceVersion(sourceVersion) {
@@ -4188,7 +4215,8 @@ func coherentStoredSeriesWithPriority(
 				}
 			}
 		}
-		// 周期属于序列身份的一部分，不能把日线与其他周期放进同一个来源组。
+		// 来源、来源版本、周期、复权方法/基准日和标准化版本全部一致，才属于同一条历史序列。
+		// 不同 Provider 的日线不能拼在一起补数量，否则可能形成不存在的连续价格历史。
 		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
 		group := groups[key]
 		if group == nil {
@@ -4202,10 +4230,12 @@ func coherentStoredSeriesWithPriority(
 		}
 	}
 
+	// 最低根数至少为 1，避免零值让空历史组也被视为达标。
 	if minimumRequiredBars < 1 {
 		minimumRequiredBars = 1
 	}
 	var best *storedDailyBarSeriesGroup
+	// map 遍历顺序不固定；每个候选组都通过明确规则比较，确保相同输入稳定选出同一组。
 	for _, candidate := range groups {
 		if best == nil {
 			best = candidate
@@ -4249,14 +4279,17 @@ func storedSeriesGroupPreferredByRecency(candidate, current *storedDailyBarSerie
 // 两个组都未达标时，历史根数优先。质量比较使用平均等级，避免因为组内根数不同
 // 而让“质量总分”天然偏向数据更多的来源。最后用稳定分组键打破完全相同的平局。
 func storedSeriesGroupPreferred(candidate, current *storedDailyBarSeriesGroup, minimumRequiredBars int) bool {
+	// 先比较是否达到本次请求的最低根数，避免“日期更新但历史太短”的来源胜出。
 	candidateMeets := len(candidate.bars) >= minimumRequiredBars
 	currentMeets := len(current.bars) >= minimumRequiredBars
 	if candidateMeets != currentMeets {
 		return candidateMeets
 	}
+	// 两组都未达标时，先选历史根数更多的一组，让正式覆盖率检查有更好的输入。
 	if !candidateMeets && len(candidate.bars) != len(current.bars) {
 		return len(candidate.bars) > len(current.bars)
 	}
+	// 两组都达标时，优先最新交易日，避免为了多几根陈旧数据牺牲时效性。
 	if candidate.newest != current.newest {
 		return candidate.newest > current.newest
 	}
@@ -5284,6 +5317,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if limit > s.maxBars {
 		limit = s.maxBars
 	}
+	// 先校验请求边界，确保后续 Repository 查询、交易日历和覆盖率计算使用同一日期范围。
 	if start != "" {
 		parsed, parseErr := time.Parse("2006-01-02", start)
 		if parseErr != nil || parsed.Format("2006-01-02") != start {
@@ -5316,11 +5350,15 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if err := ctx.Err(); err != nil {
 		return nil, nil, coverageEvidence, err
 	}
+	// 复权历史由不复权原始日线和 PIT 复权因子重建，因此 Repository 先读取不复权记录。
+	// 请求的复权口径仍保留在后续重建步骤中，不能把不同复权结果混成一条序列。
 	storageBasis := basis
 	if basis != model.AdjustmentNone {
 		storageBasis = model.AdjustmentNone
 	}
 	var revisions []model.DailyBar
+	// 如果调用方限定了 Provider，只读取白名单来源；否则读取当前可用的全部来源。
+	// asOf 交给 Repository 做 PIT 版本查询，start/end/basis/limit 则限定业务数据范围。
 	if len(allowedSources) > 0 {
 		revisions, err = s.store.ListBarsAsOfFromSources(ctx, symbol, start, end, storageBasis, asOf, limit, allowedSources)
 	} else {
@@ -5335,6 +5373,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
 	partialRevisionCount := 0
 	for _, bar := range revisions {
+		// 先剔除不属于本次证券、日线周期、复权口径或当前标准化版本的记录。
+		// SourceVersion 不可识别时也不能证明来源序列身份，不能拿来参与来源比较。
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		// 这里只重建日线；其他周期不能参与来源覆盖度比较，否则会干扰最终的 Provider 选择。
 		if symbolErr != nil || candidateSymbol != symbol || bar.Period != "1d" || bar.AdjustmentBasis != storageBasis ||
@@ -5351,6 +5391,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if partialRevisionCount > 0 {
 		warnings = append(warnings, "daily_bar_partial_revisions_excluded")
 	}
+	// 先处理同来源同交易日的重复记录，避免重复采集被当成多根历史日线。
 	revisions, ambiguousRevisionCounts := collapseDailyBarRevisions(eligibleRevisions)
 	// 先按本次请求计算最低历史覆盖根数，再选择来源组。
 	// 否则一个只有两根、但交易日期最新的来源，可能抢在完整历史来源前面。
@@ -5389,6 +5430,9 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		return nil, warnings, coverageEvidence, fmt.Errorf("%w: %s", ErrDailyBarsAsOfNotFound,
 			s.pitDailyBarsAbsenceDetail(ctx, symbol, start, end, asOf, storageBasis, storedRevisionCount, len(eligibleRevisions), coherenceErr))
 	}
+	// 来源选择后再执行统一标准化：检查并排序交易日期，同时应用请求区间和数量限制。
+	// 注意：当前来源比较使用去重后的原始组内根数；如果这里丢弃了无效记录，
+	// 最终根数可能低于选源时的计数，这是当前实现需要后续单独验证的边界。
 	bars, normalizationWarnings := normalize.ValidateAndSortBars(symbol, coherent, start, end, limit)
 	warnings = append(warnings, normalizationWarnings...)
 	if basis != model.AdjustmentNone {
@@ -5417,6 +5461,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if calendarStart == "" {
 		calendarStart = bars[0].TradeDate
 	}
+	// 最后才做正式覆盖率评估。来源选择阶段只是挑选较合适的候选，不代表覆盖率已经达标。
+	// 这里使用标准化/复权重建后的实际根数，并把日历依据和最低根数写入 evidence。
 	coverageOK, coverageWarnings, coverageEvidence := s.dailyBarCoverageEvidenceAsOf(ctx, calendarStart, end, limit, len(bars), asOf)
 	warnings = append(warnings, coverageWarnings...)
 	applyDailyBarCoverageWarnings(bars, coverageWarnings)
