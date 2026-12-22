@@ -39,7 +39,7 @@ func testStrategyVersion(combination strategy.RuleCombination) strategy.Version 
 			AlgorithmVersion:  StrategyEvaluatorAlgorithmVersion,
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
-			Rules: json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
+			Rules:             json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
 		},
 	}
 }
