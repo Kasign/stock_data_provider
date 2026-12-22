@@ -61,8 +61,8 @@ func TestSamePITSourceRevisionPriority(t *testing.T) {
 }
 
 
-// makeStoredBars 构造属于同一来源版本的完整日线组，供来源选择测试复用。
-func makeStoredBars(t *testing.T, source string, count int, newest string, quality model.QualityStatus) []model.DailyBar {
+// makePITSelectionTestBars 构造属于同一来源版本的完整日线组，供来源选择测试复用。
+func makePITSelectionTestBars(t *testing.T, source string, count int, newest string, quality model.QualityStatus) []model.DailyBar {
 	t.Helper()
 	latest, err := time.Parse("2006-01-02", newest)
 	if err != nil {
@@ -85,60 +85,60 @@ func makeStoredBars(t *testing.T, source string, count int, newest string, quali
 // TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest 验证来源选择先判断覆盖是否达标。
 // 最新但只有两根的来源不能挤掉满足历史窗口的来源。
 func TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest(t *testing.T) {
-	newerButShort := makeStoredBars(t, "provider-a", 2, "2026-12-21", model.QualityValid)
-	olderButComplete := makeStoredBars(t, "provider-b", 61, "2026-12-19", model.QualityValid)
+	newerButShort := makePITSelectionTestBars(t, "provider-a", 2, "2026-12-21", model.QualityValid)
+	olderButComplete := makePITSelectionTestBars(t, "provider-b", 61, "2026-12-19", model.QualityValid)
 	got, detail := coherentStoredSeriesWithMinimum(append(newerButShort, olderButComplete...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
 	if len(got) != 61 || got[0].Source != "provider-b" {
-		t.Fatalf("应选择达标的 provider-b 61 根历史序列，实际 source=%q bars=%d", sourceOf(got), len(got))
+		t.Fatalf("应选择达标的 provider-b 61 根历史序列，实际 source=%q bars=%d", pitSelectionTestSource(got), len(got))
 	}
 }
 
 // TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups 验证两个来源都满足最低根数时，
 // 应优先使用更新的完整序列，而不是机械选择数量最多但明显陈旧的来源。
 func TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups(t *testing.T) {
-	olderMoreBars := makeStoredBars(t, "provider-a", 61, "2026-12-19", model.QualityValid)
-	newerEnoughBars := makeStoredBars(t, "provider-b", 55, "2026-12-21", model.QualityValid)
+	olderMoreBars := makePITSelectionTestBars(t, "provider-a", 61, "2026-12-19", model.QualityValid)
+	newerEnoughBars := makePITSelectionTestBars(t, "provider-b", 55, "2026-12-21", model.QualityValid)
 	got, detail := coherentStoredSeriesWithMinimum(append(olderMoreBars, newerEnoughBars...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
-	if len(got) != 55 || sourceOf(got) != "provider-b" {
-		t.Fatalf("应选择更新且覆盖达标的 provider-b，实际 source=%q bars=%d", sourceOf(got), len(got))
+	if len(got) != 55 || pitSelectionTestSource(got) != "provider-b" {
+		t.Fatalf("应选择更新且覆盖达标的 provider-b，实际 source=%q bars=%d", pitSelectionTestSource(got), len(got))
 	}
 }
 
 // TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold 验证所有来源都不达标时，
 // 仍选择历史根数最多的一组，交由后续覆盖率门禁明确降级，而不是选一个更短的来源。
 func TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold(t *testing.T) {
-	moreHistory := makeStoredBars(t, "provider-a", 30, "2026-12-19", model.QualityValid)
-	newerButShorter := makeStoredBars(t, "provider-b", 20, "2026-12-21", model.QualityValid)
+	moreHistory := makePITSelectionTestBars(t, "provider-a", 30, "2026-12-19", model.QualityValid)
+	newerButShorter := makePITSelectionTestBars(t, "provider-b", 20, "2026-12-21", model.QualityValid)
 	got, detail := coherentStoredSeriesWithMinimum(append(moreHistory, newerButShorter...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
-	if len(got) != 30 || sourceOf(got) != "provider-a" {
-		t.Fatalf("应选择覆盖更好的 provider-a，实际 source=%q bars=%d", sourceOf(got), len(got))
+	if len(got) != 30 || pitSelectionTestSource(got) != "provider-a" {
+		t.Fatalf("应选择覆盖更好的 provider-a，实际 source=%q bars=%d", pitSelectionTestSource(got), len(got))
 	}
 }
 
 // TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker 验证最新交易日相同后比较平均质量，
 // 不让数据根数对质量总分造成偏置。
 func TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker(t *testing.T) {
-	valid := makeStoredBars(t, "provider-a", 10, "2026-12-21", model.QualityValid)
-	degraded := makeStoredBars(t, "provider-b", 10, "2026-12-21", model.QualityDegraded)
+	valid := makePITSelectionTestBars(t, "provider-a", 10, "2026-12-21", model.QualityValid)
+	degraded := makePITSelectionTestBars(t, "provider-b", 10, "2026-12-21", model.QualityDegraded)
 	got, detail := coherentStoredSeriesWithMinimum(append(valid, degraded...), model.AdjustmentNone, 5)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
-	if sourceOf(got) != "provider-a" {
-		t.Fatalf("应选择质量更好的 provider-a，实际 source=%q", sourceOf(got))
+	if pitSelectionTestSource(got) != "provider-a" {
+		t.Fatalf("应选择质量更好的 provider-a，实际 source=%q", pitSelectionTestSource(got))
 	}
 }
 
-func sourceOf(bars []model.DailyBar) string {
+func pitSelectionTestSource(bars []model.DailyBar) string {
 	if len(bars) == 0 {
 		return ""
 	}
