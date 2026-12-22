@@ -49,24 +49,22 @@ func NewEvaluateStrategyForRun(
 
 // Execute 按指定策略历史版本评估一个已完成的 Researchflow Run。
 // 证券、交易日和 PIT 时点从正式 Result 中读取，调用方不能自行拼造这些身份字段。
+// StrategyEvaluationStageCode 是 Quant 内部策略评估 Stage 的固定身份。
+// 它只用于 Worker 执行期间确认当前 Stage，不作为浏览器可直接调用的 API。
+const StrategyEvaluationStageCode = "quant.strategy.evaluate"
+
+// Execute 按指定策略历史版本评估一个已经结束的 Researchflow Run。
+// Owner 读取权限仍由 Server 的 GetRun 负责；本用例只处理 Quant 内部计算。
 func (usecase *EvaluateStrategyForRun) Execute(
 	ctx context.Context,
 	runRef, strategyRef string,
 	strategyVersion uint64,
 ) (StrategyEvaluationResult, error) {
-	if usecase == nil || usecase.strategies == nil || usecase.runs == nil || usecase.results == nil || usecase.evaluator == nil ||
-		ctx == nil || !validText(runRef) || strategyVersion == 0 {
-		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
-	}
-	if err := ctx.Err(); err != nil {
-		return StrategyEvaluationResult{}, err
-	}
-	if err := strategy.ValidateReference(strategyRef); err != nil {
+	if err := usecase.validateRequest(ctx, runRef, strategyRef, strategyVersion); err != nil {
 		return StrategyEvaluationResult{}, err
 	}
 
-	// 策略评估只能使用已经结束的 Run，不能把执行中的部分结果当成完整研究结论。
-	// succeeded 和 partial 都是终态；partial 允许进入求值，但缺失指标仍会由 Evaluator 标记 not_evaluable。
+	// Run 已结束后才允许通过普通入口重新评估，避免读取到尚未完成的 Stage 集合。
 	run, err := usecase.runs.GetRunStages(ctx, runRef)
 	if err != nil {
 		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state: %w", err)
@@ -77,8 +75,79 @@ func (usecase *EvaluateStrategyForRun) Execute(
 	if run.RunStatus != "succeeded" && run.RunStatus != "partial" {
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run status %q is not eligible for strategy evaluation", ErrStrategyEvaluationInput, run.RunStatus)
 	}
+	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion)
+}
 
-	// 先固定策略版本，再读取 Run 的结果。即使策略后来被编辑，本次评估也不会悄悄换用新规则。
+// ExecuteForStage 是 Quant Strategy Stage 专用入口。
+// Worker 调用时 Run 仍处于 running，因此不能复用要求终态的 Execute；
+// 这里必须确认当前 StageRef 确实属于该 Run，且当前正在执行策略评估 Stage。
+// Stage 前置依赖由冻结的 Researchflow Workflow Template 保证，ResultReader 仍负责
+// 校验此前已完成 Stage 的 Output 关联和 Worker 身份。
+func (usecase *EvaluateStrategyForRun) ExecuteForStage(
+	ctx context.Context,
+	runRef, stageRef, strategyRef string,
+	strategyVersion uint64,
+) (StrategyEvaluationResult, error) {
+	if err := usecase.validateRequest(ctx, runRef, strategyRef, strategyVersion); err != nil {
+		return StrategyEvaluationResult{}, err
+	}
+	if !validText(stageRef) {
+		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
+	}
+
+	run, err := usecase.runs.GetRunStages(ctx, runRef)
+	if err != nil {
+		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state for strategy Stage: %w", err)
+	}
+	if run.RunRef != runRef || run.RunStatus != "running" {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage requires its own running Run", ErrStrategyEvaluationInput)
+	}
+
+	// 不能只凭调用方传来的 StageRef 就信任执行上下文，必须回查数据库中的当前 Stage。
+	matchedStage := false
+	for _, stage := range run.Stages {
+		if stage.Ref != stageRef {
+			continue
+		}
+		if matchedStage || stage.RunRef != runRef ||
+			stage.Code != StrategyEvaluationStageCode || stage.Status != "running" {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: current Stage is not the running Quant strategy evaluation Stage", ErrStrategyEvaluationInput)
+		}
+		matchedStage = true
+	}
+	if !matchedStage {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage does not belong to Run", ErrStrategyEvaluationInput)
+	}
+
+	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion)
+}
+
+func (usecase *EvaluateStrategyForRun) validateRequest(
+	ctx context.Context,
+	runRef, strategyRef string,
+	strategyVersion uint64,
+) error {
+	if usecase == nil || usecase.strategies == nil || usecase.runs == nil || usecase.results == nil ||
+		usecase.evaluator == nil || ctx == nil || !validText(runRef) || strategyVersion == 0 {
+		return ErrStrategyEvaluationInput
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := strategy.ValidateReference(strategyRef); err != nil {
+		return err
+	}
+	return nil
+}
+
+// evaluate 只负责读取固定策略版本、可信 Run Results 并执行确定性规则比较。
+// Execute 与 ExecuteForStage 共用这一段，确保历史重评和 Stage 内评估使用相同算法。
+func (usecase *EvaluateStrategyForRun) evaluate(
+	ctx context.Context,
+	runRef, strategyRef string,
+	strategyVersion uint64,
+) (StrategyEvaluationResult, error) {
+	// 先固定策略版本，再读取 Run 的结果。策略后来追加新版本，不会改变本次评估规则。
 	version, err := usecase.strategies.GetVersion(ctx, strategyRef, strategyVersion)
 	if err != nil {
 		return StrategyEvaluationResult{}, fmt.Errorf("read Quant strategy version: %w", err)
