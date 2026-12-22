@@ -20,4 +20,3 @@ func MigrationDefinitions() []platformstorage.Migration {
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	return storage.ValidateSchema(ctx, db)
 }
-
