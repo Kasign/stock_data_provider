@@ -4142,12 +4142,23 @@ type storedDailyBarSeriesGroup struct {
 	qualityScore int
 }
 
-// coherentStoredSeries 保留普通行情缓存/增量读取的选择方式：优先历史根数最多的完整来源组。
-// 普通行情路径没有 PIT 请求的历史覆盖证据，因此不使用 PIT 专属的达标/不达标分组规则。
+// coherentStoredSeries 保留普通行情缓存/增量读取的既有排序规则：最新交易日优先，
+// 最新日期相同时再比较历史根数、质量和稳定分组键。普通行情没有 PIT 请求的最低覆盖证据，
+// 因此不能把 PIT 专属的“是否达到请求窗口”规则套用到普通行情。
 func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
-	return coherentStoredSeriesWithMinimum(bars, basis, len(bars)+1)
+	return coherentStoredSeriesWithPriority(bars, basis, 1, false)
 }
 
+// coherentStoredSeriesWithMinimum 使用 PIT 请求的最低历史根数选择一组来源一致的日线。
+func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int) ([]model.DailyBar, string) {
+	return coherentStoredSeriesWithPriority(bars, basis, minimumRequiredBars, true)
+}
+
+// coherentStoredSeriesWithPriority 负责分组和选择；coverageAware 决定使用哪套排序规则。
+// 这样 PIT 可以依据请求覆盖门槛选择来源，普通行情则继续遵守原有的最新日期优先规则。
+func coherentStoredSeriesWithPriority(
+	bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int, coverageAware bool,
+) ([]model.DailyBar, string) {
 // coherentStoredSeriesWithMinimum 只从同一来源、来源版本、周期、复权方式和归一化版本中选择一组日线。
 // 不同来源的数据不能拼接，否则会把不同 Provider 的价格口径混成一条历史序列。
 //
@@ -4207,7 +4218,15 @@ func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.Adjustme
 	}
 	var best *storedDailyBarSeriesGroup
 	for _, candidate := range groups {
-		if best == nil || storedSeriesGroupPreferred(candidate, best, minimumRequiredBars) {
+		if best == nil {
+			best = candidate
+			continue
+		}
+		preferred := storedSeriesGroupPreferredByRecency(candidate, best)
+		if coverageAware {
+			preferred = storedSeriesGroupPreferred(candidate, best, minimumRequiredBars)
+		}
+		if preferred {
 			best = candidate
 		}
 	}
@@ -4220,6 +4239,21 @@ func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.Adjustme
 	return best.bars, ""
 }
 
+
+// storedSeriesGroupPreferredByRecency 保留普通行情原有的来源选择顺序：最新交易日优先，
+// 其次比较历史根数、质量总分和稳定分组键。这里只用于非 PIT 的缓存/增量读取。
+func storedSeriesGroupPreferredByRecency(candidate, current *storedDailyBarSeriesGroup) bool {
+	if candidate.newest != current.newest {
+		return candidate.newest > current.newest
+	}
+	if len(candidate.bars) != len(current.bars) {
+		return len(candidate.bars) > len(current.bars)
+	}
+	if candidate.qualityScore != current.qualityScore {
+		return candidate.qualityScore > current.qualityScore
+	}
+	return candidate.key < current.key
+}
 
 // storedSeriesGroupPreferred 比较两个完整来源组，决定哪个更适合作为本次 PIT 结果。
 //
