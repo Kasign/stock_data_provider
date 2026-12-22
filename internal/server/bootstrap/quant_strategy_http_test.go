@@ -51,15 +51,21 @@ func (s *quantStrategyDefinitionsStub) AppendVersion(_ context.Context, ref stri
 func (s *quantStrategyDefinitionsStub) Get(_ context.Context, ref string) (quantcontract.StrategySummary, error) {
 	s.getCalls++
 	s.ref = ref
-	if s.getErr != nil { return quantcontract.StrategySummary{}, s.getErr }
-	if len(s.items) == 0 { return quantcontract.StrategySummary{}, quantcontract.ErrStrategyNotFound }
+	if s.getErr != nil {
+		return quantcontract.StrategySummary{}, s.getErr
+	}
+	if len(s.items) == 0 {
+		return quantcontract.StrategySummary{}, quantcontract.ErrStrategyNotFound
+	}
 	return s.items[0], nil
 }
 
 func (s *quantStrategyDefinitionsStub) GetVersion(_ context.Context, ref string, version uint64) (quantcontract.StrategyVersion, error) {
 	s.getCalls++
 	s.ref, s.versionNo = ref, version
-	if s.getErr != nil { return quantcontract.StrategyVersion{}, s.getErr }
+	if s.getErr != nil {
+		return quantcontract.StrategyVersion{}, s.getErr
+	}
 	return s.version, nil
 }
 
@@ -76,9 +82,13 @@ type quantStrategyTestAuthenticator struct {
 }
 
 func (a quantStrategyTestAuthenticator) Authenticate(r *http.Request) (*http.Request, *http.Cookie, error) {
-	if a.err != nil { return nil, nil, a.err }
+	if a.err != nil {
+		return nil, nil, a.err
+	}
 	ctx, err := platformsecurity.WithPrincipal(r.Context(), a.principal)
-	if err != nil { return nil, nil, err }
+	if err != nil {
+		return nil, nil, err
+	}
 	return r.WithContext(ctx), a.cookie, nil
 }
 
@@ -98,7 +108,9 @@ func newQuantStrategyHTTPTestHandler(t *testing.T, definitions quantcontract.Str
 		researchflow: &researchflowOwnerComposition{strategyDefinitions: definitions},
 	}
 	handler, err := newQuantStrategyHTTPHandler(owner)
-	if err != nil { t.Fatalf("newQuantStrategyHTTPHandler: %v", err) }
+	if err != nil {
+		t.Fatalf("newQuantStrategyHTTPHandler: %v", err)
+	}
 	return handler, cookie
 }
 
@@ -128,8 +140,12 @@ func TestQuantStrategyHTTPRequiresOwnerSession(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
-			if test.authorization != "" { request.Header.Set("Authorization", test.authorization) }
-			if test.withCookie { request.AddCookie(cookie) }
+			if test.authorization != "" {
+				request.Header.Set("Authorization", test.authorization)
+			}
+			if test.withCookie {
+				request.AddCookie(cookie)
+			}
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
@@ -161,7 +177,9 @@ func TestQuantStrategyHTTPCreateAndAppendImmutableVersions(t *testing.T) {
 		t.Fatalf("create status=%d calls=%d body=%s", response.Code, stub.createCalls, response.Body.String())
 	}
 	var created quantStrategyDefinitionResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
 	if created.StrategyRef != "strategy_test" || created.Version != 1 {
 		t.Fatalf("created response does not expose the generated immutable version: %+v", created)
 	}
@@ -196,7 +214,9 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 		t.Fatalf("list status=%d limit=%d body=%s", response.Code, stub.limit, response.Body.String())
 	}
 	var listed quantStrategyListResponse
-	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
 	if len(listed.Items) != 1 || listed.Items[0].CurrentVersion != 3 {
 		t.Fatalf("unexpected strategy list response: %+v", listed)
 	}
