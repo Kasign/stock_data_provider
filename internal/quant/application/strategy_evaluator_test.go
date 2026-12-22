@@ -238,9 +238,9 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 		CalculationVersion: "1.0.0",
 		SampleCount:        21,
 	}
-	input, err := NewStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
 	if err != nil {
-		t.Fatalf("NewStrategyMetricInputFromFactor() error = %v", err)
+		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
 	if string(input.Metric.Value) != `"0.050000000001"` {
 		t.Fatalf("factor decimal value changed during conversion: %s", input.Metric.Value)
@@ -265,9 +265,9 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 		CalculationVersion: "1.0.0",
 		SampleCount:        20,
 	}
-	input, err := NewStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
 	if err != nil {
-		t.Fatalf("NewStrategyMetricInputFromFactor() error = %v", err)
+		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
 	if string(input.Metric.Value) != "null" {
 		t.Fatalf("unavailable Factor value = %s, want null", input.Metric.Value)

@@ -116,11 +116,12 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	RuleID   string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
-	ResultID string             `json:"result_id,omitempty"` // 本条规则实际读取的 Quant Result；缺失指标时为空。
-	Status   StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
-	Reason   string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
-	Actual   string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
+	RuleID     string             `json:"rule_id"`          // 对应策略定义中的稳定规则 ID。
+	ResultID   string             `json:"result_id,omitempty"` // 本条规则实际读取的 Quant Result；缺失指标时为空。
+	ResultType string             `json:"result_type,omitempty"` // 来源结果类型，便于定位 Indicator/Factor 原始记录。
+	Status     StrategyRuleStatus `json:"status"`           // matched、not_matched 或 not_evaluable。
+	Reason     string             `json:"reason,omitempty"` // 不可评估原因；成功比较时为空。
+	Actual     string             `json:"actual,omitempty"` // Registry 校验通过的原始十进制值。
 }
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
@@ -241,6 +242,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	// 规则结果保留实际使用的 Result ID，后续诊断时可以回查原始证据。
 	// ResultID 本身不是授权凭证；授权仍由上游 Researchflow Run/Stage 读取链路保证。
 	result.ResultID = input.ResultID
+	result.ResultType = input.ResultType
 	if input.SchemaVersion != rule.SchemaVersion ||
 		input.Metric.CalculationVersion != rule.AlgorithmVersion {
 		result.Status = StrategyRuleNotEvaluable

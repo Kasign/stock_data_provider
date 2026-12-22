@@ -75,7 +75,8 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
-	if len(evaluation.RuleResults) != 1 || evaluation.RuleResults[0].ResultID != envelope.ResultID {
+	if len(evaluation.RuleResults) != 1 || evaluation.RuleResults[0].ResultID != envelope.ResultID ||
+		evaluation.RuleResults[0].ResultType != "factor" {
 		t.Fatalf("rule result lost source Result ID: %+v", evaluation.RuleResults)
 	}
 
