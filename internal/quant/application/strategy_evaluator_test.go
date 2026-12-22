@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/registry"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
@@ -220,5 +221,63 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 	}
 	if anyWithMissing.Status != StrategyEvaluationNotEvaluable {
 		t.Fatalf("any with missing input status = %s, want not_evaluable", anyWithMissing.Status)
+	}
+}
+
+func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConversion(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	value := "0.050000000001"
+	source := factor.DecimalQuantMetric{
+		MetricCode:         "momentum_20d",
+		Value:              &value,
+		Unit:               "ratio",
+		Period:             "20d",
+		SystemAsOf:         testStrategySystemAsOf,
+		QualityStatus:      factor.QualityValid,
+		MetricStatus:       factor.StatusAvailable,
+		CalculationVersion: "1.0.0",
+		SampleCount:        21,
+	}
+	input, err := NewStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	if err != nil {
+		t.Fatalf("NewStrategyMetricInputFromFactor() error = %v", err)
+	}
+	if string(input.Metric.Value) != `"0.050000000001"` {
+		t.Fatalf("factor decimal value changed during conversion: %s", input.Metric.Value)
+	}
+	result, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationMatched {
+		t.Fatalf("factor metric evaluation status = %s, want matched", result.Status)
+	}
+}
+
+func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
+	source := factor.DecimalQuantMetric{
+		MetricCode:         "momentum_20d",
+		Unit:               "ratio",
+		Period:             "20d",
+		SystemAsOf:         testStrategySystemAsOf,
+		QualityStatus:      factor.QualityValid,
+		MetricStatus:       factor.StatusInsufficientData,
+		CalculationVersion: "1.0.0",
+		SampleCount:        20,
+	}
+	input, err := NewStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	if err != nil {
+		t.Fatalf("NewStrategyMetricInputFromFactor() error = %v", err)
+	}
+	if string(input.Metric.Value) != "null" {
+		t.Fatalf("unavailable Factor value = %s, want null", input.Metric.Value)
+	}
+	result, err := newTestStrategyEvaluator(t).Evaluate(testStrategyVersion(strategy.CombineAll), testStrategyInput(input))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "metric_not_available" {
+		t.Fatalf("insufficient Factor data must remain not_evaluable: %+v", result)
 	}
 }
