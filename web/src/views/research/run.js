@@ -1190,6 +1190,8 @@ async function createTask(event) {
     state.taskStatus = responseStatus;
     state.taskStatusLoading = creationResponseWarnings.length > 0;
     persistTaskReference();
+    // 新 Run 已由服务端持久化；立即刷新服务端历史，不写浏览器本地历史副本。
+    persistRecentTaskHistory({ baseRef: requestRunBase });
     feedback.hidden = true;
     const normalizedTask = {
       ...task,

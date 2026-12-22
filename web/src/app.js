@@ -453,7 +453,9 @@ function safeReadRecentTasks() {
 }
 
 // Run 创建或切换后重新读取服务端历史；浏览器不再写入本地历史副本。
-function persistRecentTaskHistory() {
+function persistRecentTaskHistory(record) {
+  // 只有当前仍连接到创建 Run 的服务地址时，才刷新该服务的历史列表。
+  if (record?.baseRef && record.baseRef !== state.settings.analysisBase) return false;
   void refreshResearchflowHistory();
   return true;
 }
