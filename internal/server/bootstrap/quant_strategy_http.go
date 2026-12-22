@@ -40,19 +40,19 @@ type quantStrategyDefinitionResponse struct {
 }
 
 type quantStrategyListResponse struct {
-	SchemaVersion string                              `json:"schema_version"`
-	Items         []quantStrategyDefinitionResponse   `json:"items"`
-	NextCursor    *string                             `json:"next_cursor"`
+	SchemaVersion string                            `json:"schema_version"`
+	Items         []quantStrategyDefinitionResponse `json:"items"`
+	NextCursor    *string                           `json:"next_cursor"`
 }
 
 type quantStrategyCreateRequest struct {
-	SchemaVersion string                         `json:"schema_version"`
+	SchemaVersion string                           `json:"schema_version"`
 	Definition    quantcontract.StrategyDefinition `json:"definition"`
 }
 
 type quantStrategyAppendVersionRequest struct {
-	SchemaVersion   string                         `json:"schema_version"`
-	ExpectedVersion uint64                         `json:"expected_version"`
+	SchemaVersion   string                           `json:"schema_version"`
+	ExpectedVersion uint64                           `json:"expected_version"`
 	Definition      quantcontract.StrategyDefinition `json:"definition"`
 }
 
@@ -63,8 +63,8 @@ func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, 
 	}
 	handler := &quantStrategyHTTPHandler{
 		authenticator: owner.authenticator,
-		cookieName: owner.cookie.Name,
-		definitions: owner.researchflow.strategyDefinitions,
+		cookieName:    owner.cookie.Name,
+		definitions:   owner.researchflow.strategyDefinitions,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/owner/quant/strategies", handler.list)
@@ -271,8 +271,8 @@ func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyD
 		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
 		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
-		Rules: append(json.RawMessage(nil), value.Rules...),
-		ParameterSchema: append(json.RawMessage(nil), value.ParameterSchema...),
+		Rules:             append(json.RawMessage(nil), value.Rules...),
+		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
 		DefaultParameters: append(json.RawMessage(nil), value.DefaultParameters...),
 	}
 }
@@ -330,4 +330,3 @@ func writeQuantStrategyJSON(w http.ResponseWriter, status int, value any) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
-
