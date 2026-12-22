@@ -120,6 +120,24 @@ try {
       if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
       if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/v1/owner/quant/strategies" && method === "GET") {
+        return json(200, {
+          schema_version: "1.0.0",
+          items: [{
+            strategy_ref: "strategy_test", current_version: 2,
+            created_at: "2026-11-20T08:00:00Z", updated_at: "2026-11-22T08:00:00Z",
+            name: "20日动量策略", description: "",
+            rule_set_version: "rules.v1", algorithm_version: "strategy-evaluator.v1",
+            rules: { combination: "all", rules: [{
+              rule_id: "rule_1", metric_code: "momentum_20d",
+              schema_version: "1.0.0", algorithm_version: "1.0.0",
+              operator: "gt", threshold: "0.05"
+            }] },
+            parameter_schema: { type: "object" }, default_parameters: {}
+          }],
+          next_cursor: null
+        });
+      }
 
       if (pathname === "/api/v1/market/latest-trading-day" && method === "GET") {
         return json(200, { trading_day: "2026-11-27" });
@@ -182,6 +200,7 @@ try {
     await page.locator("#tasks-view").waitFor({ state: "visible" });
     await page.locator("#task-symbols").fill("600519");
     await page.locator("#idempotency-key").fill("browser-create-key");
+    await page.locator("#task-strategy").selectOption("strategy_test|2");
     await page.locator("#create-task-button").click();
 
     // 创建走新 API；终态后读取降级结果。
@@ -211,6 +230,12 @@ try {
     assert.deepEqual(lastCreateBody?.input_snapshot_refs, []);
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.risk"]?.symbol, "600519.SH", "六位代码须补交易所后缀");
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.sma20"]?.symbol, "600519.SH");
+    assert.deepEqual(lastCreateBody?.parameters?.stages?.["quant.strategy.evaluate"], {
+      strategy_ref: "strategy_test",
+      strategy_version: 2
+    }, "Run must pin the selected immutable strategy version");
+    assert.equal(lastCreateBody?.parameters?.stages?.["quant.factor"]?.factor_code, "momentum_20d",
+      "Factor Stage must calculate the metric required by the selected single-rule strategy");
 
     // 结果区明确非完整报告，四类结果卡，risk 无 payload。
     const note = await page.locator("#task-result-note").textContent();
