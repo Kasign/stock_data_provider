@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "QNT-CTR-007-factor-research-payload-2.0.0",
+  "title": "Quant Factor Research Payload 2.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["factor_code","snapshot_ref","forward_return_trading_days","decision_date","decision_as_of","research_system_as_of","forward_return_start_date","forward_return_end_date","sample_count","rank_ic","group_count","group_return_status","groups","top_bottom_spread","exclusions"],
+  "properties": {
+    "factor_code": {"enum":["ma20_distance","momentum_5d","momentum_20d"]},
+    "snapshot_ref": {"type":"string","minLength":1},
+    "forward_return_trading_days": {"type":"integer","minimum":1},
+    "decision_date": {"type":"string","format":"date"},
+    "decision_as_of": {"type":"string","format":"date-time"},
+    "research_system_as_of": {"type":"string","format":"date-time"},
+    "forward_return_start_date": {"type":"string","format":"date"},
+    "forward_return_end_date": {"type":"string","format":"date"},
+    "sample_count": {"type":"integer","minimum":0},
+    "rank_ic": {"type":["number","null"],"minimum":-1,"maximum":1},
+    "group_count": {"type":"integer","minimum":2,"maximum":20},
+    "group_return_status": {"enum":["completed","insufficient_sample"]},
+    "groups": {"type":"array","minItems":2,"maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["group","sample_count","return"],"properties":{"group":{"type":"integer","minimum":1},"sample_count":{"type":"integer","minimum":0},"return":{"type":["string","null"],"pattern":"^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"}}}},
+    "top_bottom_spread": {"type":["string","null"],"pattern":"^-?(0|[1-9][0-9]*)\\.[0-9]{12}$"},
+    "exclusions": {"type":"array","items":{"type":"object","additionalProperties":false,"required":["symbol","reason_code"],"properties":{"symbol":{"type":"string","minLength":1},"reason_code":{"type":"string","minLength":1}}}}
+  }
+}

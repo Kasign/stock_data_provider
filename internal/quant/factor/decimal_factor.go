@@ -84,6 +84,20 @@ func DecimalMomentum60(closes []string) (DecimalResult, error) {
 	return decimalMomentum(decimalFactorMomentum60Code, closes, 60)
 }
 
+// DecimalReturn 以精确有理数计算未来收盘价相对基准收盘价的收益率。
+// 输出复用 Decimal Factor 的 scale=12、half-even 精度策略，避免标签计算另有舍入规则。
+func DecimalReturn(endClose, baseClose string) (string, error) {
+	parsed, err := parseDecimalFactorCloses([]string{baseClose, endClose})
+	if err != nil {
+		return "", err
+	}
+	value := new(big.Rat).Sub(
+		new(big.Rat).Quo(parsed[1], parsed[0]),
+		big.NewRat(1, 1),
+	)
+	return roundRatHalfEvenToScale(value, DecimalFactorScale), nil
+}
+
 func decimalMomentum(code string, closes []string, window int) (DecimalResult, error) {
 	if window < 1 {
 		return DecimalResult{}, ErrInvalidWindow

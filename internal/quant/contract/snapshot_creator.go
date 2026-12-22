@@ -3,6 +3,8 @@ package contract
 import (
 	"context"
 	"time"
+
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
 )
 
 // Quant Data Snapshot 创建 Port：由 Root Server 的 Data Adapter 实现，
@@ -12,7 +14,7 @@ import (
 // 决定，经 ResourcePolicy 以全部代码下传；Quant 只要求请求携带非空 allowlist，
 // 并逐条校验快照来源落在其中。
 const (
-	QuantPurposeCode = "quant_analysis"
+	QuantPurposeCode = researchdata.ResearchDataPurposeCode
 	SMA20PurposeCode = QuantPurposeCode
 	RiskPurposeCode  = "risk_review"
 )

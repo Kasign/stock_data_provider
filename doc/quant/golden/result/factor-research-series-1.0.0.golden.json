@@ -1,0 +1,75 @@
+{
+  "factor_code": "momentum_20d",
+  "batch_snapshot_ref": "data_snapshot_batch:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "forward_return_trading_days": 5,
+  "research_system_as_of": "2026-12-10T16:00:00Z",
+  "group_count": 2,
+  "decision_count": 3,
+  "decisions": [
+    {
+      "decision_date": "2026-11-23",
+      "decision_as_of": "2026-11-23T07:59:59Z",
+      "forward_return_start_date": "2026-11-26",
+      "forward_return_end_date": "2026-12-02",
+      "sample_count": 4,
+      "rank_ic_status": "completed",
+      "rank_ic": 0.2,
+      "group_return_status": "completed",
+      "groups": [
+        {"group": 1, "sample_count": 2, "return": "0.010000000000"},
+        {"group": 2, "sample_count": 2, "return": "0.030000000000"}
+      ],
+      "top_bottom_spread": "0.020000000000",
+      "exclusions": []
+    },
+    {
+      "decision_date": "2026-11-24",
+      "decision_as_of": "2026-11-24T07:59:59Z",
+      "forward_return_start_date": "2026-11-27",
+      "forward_return_end_date": "2026-12-03",
+      "sample_count": 4,
+      "rank_ic_status": "completed",
+      "rank_ic": -0.1,
+      "group_return_status": "completed",
+      "groups": [
+        {"group": 1, "sample_count": 2, "return": "0.020000000000"},
+        {"group": 2, "sample_count": 2, "return": "0.040000000000"}
+      ],
+      "top_bottom_spread": "0.020000000000",
+      "exclusions": []
+    },
+    {
+      "decision_date": "2026-11-25",
+      "decision_as_of": "2026-11-25T07:59:59Z",
+      "forward_return_start_date": "2026-11-28",
+      "forward_return_end_date": "2026-12-04",
+      "sample_count": 4,
+      "rank_ic_status": "completed",
+      "rank_ic": 0.3,
+      "group_return_status": "completed",
+      "groups": [
+        {"group": 1, "sample_count": 2, "return": "0.030000000000"},
+        {"group": 2, "sample_count": 2, "return": "0.050000000000"}
+      ],
+      "top_bottom_spread": "0.020000000000",
+      "exclusions": []
+    }
+  ],
+  "ic_series": {
+    "sample_count": 3,
+    "mean": 0.13333333333333333,
+    "sample_std_dev": 0.20816659994661327,
+    "positive_ratio": 0.6666666666666666,
+    "icir": 0.6405126152203485,
+    "first_decision_date": "2026-11-23",
+    "last_decision_date": "2026-11-25"
+  },
+  "group_return_series": {
+    "groups": [
+      {"group": 1, "decision_count": 3, "mean_return": "0.020000000000"},
+      {"group": 2, "decision_count": 3, "mean_return": "0.040000000000"}
+    ],
+    "top_bottom_spread_decision_count": 3,
+    "mean_top_bottom_spread": "0.020000000000"
+  }
+}
