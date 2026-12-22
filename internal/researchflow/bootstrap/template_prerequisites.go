@@ -42,6 +42,8 @@ const (
 	quantRiskParameterSchemaVersion           = "1.0.0"
 	quantRiskApplicabilityRuleRef             = "quant.risk.always"
 	quantRiskApplicabilityVersion             = "1.0.0"
+	quantStrategyApplicabilityRuleRef         = "quant.strategy.selected"
+	quantStrategyApplicabilityVersion         = "1.0.0"
 	quantResearchParameterSchemaRef           = "doc/researchflow/schema/quant-research-parameters-1.0.0.schema.json"
 	quantResearchParameterSchemaVersion       = "1.0.0"
 	reportResearchParameterSchemaRef          = "doc/researchflow/schema/report-research-parameters-1.1.0.schema.json"
@@ -232,6 +234,38 @@ func (quantRiskApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
+// quantStrategyApplicabilityEvaluator 仅在用户明确选择策略版本时启用策略 Stage。
+type quantStrategyApplicabilityEvaluator struct{}
+
+func (quantStrategyApplicabilityEvaluator) Evaluate(
+	ctx context.Context, rule template.ApplicabilityRule, parameters json.RawMessage,
+) (bool, string, error) {
+	if ctx == nil {
+		return false, "", errors.New("Quant strategy applicability context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return false, "", err
+	}
+	if rule.RuleRef != quantStrategyApplicabilityRuleRef || rule.RuleVersion != quantStrategyApplicabilityVersion {
+		return false, "", errors.New("unsupported Quant strategy applicability rule")
+	}
+	var value struct {
+		StrategyRef     string `json:"strategy_ref"`
+		StrategyVersion uint64 `json:"strategy_version"`
+	}
+	trimmedParameters := strings.TrimSpace(string(parameters))
+	if trimmedParameters == "" || trimmedParameters == "{}" || trimmedParameters == "null" {
+		return false, "strategy_not_selected", nil
+	}
+	if err := json.Unmarshal(parameters, &value); err != nil {
+		return false, "", err
+	}
+	if value.StrategyRef == "" || value.StrategyVersion == 0 {
+		return false, "", errors.New("strategy_ref and strategy_version are required when strategy evaluation is selected")
+	}
+	return true, "", nil
+}
+
 type researchflowApplicabilityEvaluator struct{}
 
 func (researchflowApplicabilityEvaluator) Evaluate(
@@ -250,6 +284,8 @@ func (researchflowApplicabilityEvaluator) Evaluate(
 		return (quantTrendApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case quantRiskApplicabilityRuleRef:
 		return (quantRiskApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantStrategyApplicabilityRuleRef:
+		return (quantStrategyApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case newsFeedApplicabilityRuleRef:
 		return (newsFeedApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	default:

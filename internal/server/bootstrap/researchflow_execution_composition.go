@@ -171,11 +171,6 @@ func newResearchflowCompositionWithSearchProviderSet(
 	if err != nil {
 		return nil, fmt.Errorf("build Researchflow module ResourcePolicies: %w", err)
 	}
-	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies)
-	if err != nil {
-		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
-	}
-
 	// 创建 Researchflow 持久化能力。Run、Stage、Attempt 和 Stage Output 都要进入数据库，
 	// 不能只保存在浏览器状态里；用户换浏览器或设备后仍然需要读取同一次研究。
 	persistence, err := researchflowbootstrap.NewPersistence(shared.DB, researchflowbootstrap.PersistenceConfig{
@@ -220,6 +215,21 @@ func newResearchflowCompositionWithSearchProviderSet(
 			return nil, fmt.Errorf("create Quant GetResultsForRun Application Service: %w", err)
 		}
 	}
+	// 策略 Stage 需要先拿到 Researchflow 的持久化 Run/Stage Reader 和可信 Quant Result Reader。
+	// 因此先完成上面的持久化与结果读取装配，再把这两个现有端口交给 Quant。
+	if quantCapabilities != nil && quantResultsForRun != nil {
+		if err := quantCapabilities.ConfigureStrategyEvaluation(
+			quantRunStageReaderAdapter{runs: runRepository}, quantResultsForRun,
+		); err != nil {
+			return nil, fmt.Errorf("configure Quant strategy evaluation Stage: %w", err)
+		}
+		declarations[len(declarations)-1] = quantCapabilities.Declaration()
+	}
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet(declarations, modulePolicies)
+	if err != nil {
+		return nil, fmt.Errorf("build Researchflow module workflow set: %w", err)
+	}
+
 	if err := newsCapabilities.PublishPolicies(ctx, newsRepository); err != nil {
 		return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
 	}

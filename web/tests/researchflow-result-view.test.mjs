@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderResearchflowResultsView } from "../src/researchflow-result-view.js";
+import { renderResearchflowResultsView, renderStrategyEvaluationView } from "../src/researchflow-result-view.js";
 
 class FakeElement {
   constructor(tagName) {
@@ -146,4 +146,20 @@ test("降级结果仍展示 Run 状态和服务端质量摘要", () => {
   assert.match(content, /50.0%/);
   assert.match(content, /quant.factor/);
   assert.match(content, /quant.risk=unknown/);
+});
+
+
+test("策略评估结果显示固定策略版本、整体状态和逐条规则", () => {
+  const doc = render(sampleView());
+  renderStrategyEvaluationView({ document: doc, evaluation: {
+    strategyRef: "strategy_demo", strategyVersion: 2, securityId: "600519.SH",
+    tradeDate: "2026-11-27", systemAsOf: "2026-11-27T15:00:00Z",
+    status: "not_evaluable",
+    ruleResults: [{ rule_id: "r1", status: "not_evaluable", reason: "metric_missing" }]
+  }});
+  const text = allText(doc);
+  assert.match(text, /策略评估结果/);
+  assert.match(text, /strategy_demo v2/);
+  assert.match(text, /数据不足/);
+  assert.match(text, /metric_missing/);
 });

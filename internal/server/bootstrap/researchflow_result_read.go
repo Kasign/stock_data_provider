@@ -8,6 +8,7 @@ import (
 
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 var (
@@ -102,4 +103,102 @@ func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchf
 		item.Payload = json.RawMessage(payload)
 	}
 	return item, nil
+}
+
+// researchflowStageOutputReadPort 是 Owner Session 下读取单个 Stage 结果的窄端口。
+type researchflowStageOutputReadPort interface {
+	ReadStageOutput(context.Context, string, string) (researchflowStageOutputReadRecord, error)
+}
+
+type researchflowStageOutputReadRecord struct {
+	RunRef        string
+	StageCode     string
+	OutputType    string
+	SchemaVersion string
+	Payload       json.RawMessage
+}
+
+var (
+	errResearchflowStageOutputReadUnavailable = errors.New("Server Researchflow Stage Output read is unavailable")
+	errResearchflowStageOutputNotReady        = errors.New("Researchflow Stage Output is not ready")
+	errResearchflowStageOutputNotExposed      = errors.New("Researchflow Stage Output type is not exposed")
+)
+
+// researchflowRunStageOutputReadService 先通过 Owner GetRun 完成 Run 资源授权，
+// 再用 Researchflow 已有的 StageOutputAssociationReader 读取持久化结果。
+// 浏览器只传 RunRef/StageCode，不允许传 OutputRef，避免绕过 Run→Stage→Attempt 关联。
+type researchflowRunStageOutputReadService struct {
+	runs          researchflowGetRunUseCase
+	reader        researchflowbootstrap.StageOutputAssociationReader
+	expectation   researchflowbootstrap.StageOutputExpectation
+	outputType    string
+	schemaVersion string
+}
+
+func newResearchflowRunStageOutputReadService(
+	runs researchflowGetRunUseCase,
+	reader researchflowbootstrap.StageOutputAssociationReader,
+	descriptor stageport.OutputEntry,
+) (researchflowStageOutputReadPort, error) {
+	if runs == nil || reader == nil || descriptor.StageCode == "" ||
+		descriptor.OutputType == "" || descriptor.SchemaVersion == "" ||
+		descriptor.PayloadSchemaRef == "" || descriptor.QualitySummarySchemaRef == "" ||
+		descriptor.PayloadValidator == nil || descriptor.QualitySummaryValidator == nil {
+		return nil, errResearchflowStageOutputReadUnavailable
+	}
+	return &researchflowRunStageOutputReadService{
+		runs: runs, reader: reader,
+		expectation: researchflowbootstrap.StageOutputExpectation{
+			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
+			SchemaVersion: descriptor.SchemaVersion, SchemaRef: descriptor.PayloadSchemaRef,
+			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
+			PayloadValidator:        descriptor.PayloadValidator,
+			QualitySummaryValidator: descriptor.QualitySummaryValidator,
+		},
+		outputType: descriptor.OutputType, schemaVersion: descriptor.SchemaVersion,
+	}, nil
+}
+
+func (service *researchflowRunStageOutputReadService) ReadStageOutput(
+	ctx context.Context, runRef, stageCode string,
+) (researchflowStageOutputReadRecord, error) {
+	if service == nil || service.runs == nil || service.reader == nil || ctx == nil {
+		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputReadUnavailable
+	}
+	if stageCode != service.expectation.StageCode {
+		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotExposed
+	}
+	// GetRun 内部会检查 Owner Session 身份和 Run 归属；授权失败时不会触达 Stage Output Reader。
+	aggregate, err := service.runs.GetRun(ctx, runRef)
+	if err != nil {
+		return researchflowStageOutputReadRecord{}, err
+	}
+	if aggregate.Run.RunRef != runRef {
+		return researchflowStageOutputReadRecord{}, researchflowbootstrap.ErrStageOutputIntegrity
+	}
+	var selected *researchflowbootstrap.StageSnapshot
+	for index := range aggregate.Stages {
+		stage := &aggregate.Stages[index]
+		if stage.StageCode == stageCode {
+			selected = stage
+			break
+		}
+	}
+	if selected == nil || (selected.Status != researchflowbootstrap.StageStatusSucceeded &&
+		selected.Status != researchflowbootstrap.StageStatusDegraded) ||
+		selected.OutputRef == nil || selected.QualitySummaryRef == nil {
+		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotReady
+	}
+	expectation := service.expectation
+	expectation.ExpectedStageRef = selected.StageRef
+	expectation.ExpectedOutputRef = *selected.OutputRef
+	expectation.ExpectedQualitySummaryRef = *selected.QualitySummaryRef
+	resource, err := service.reader.Read(ctx, runRef, expectation)
+	if err != nil {
+		return researchflowStageOutputReadRecord{}, err
+	}
+	return researchflowStageOutputReadRecord{
+		RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,
+		SchemaVersion: service.schemaVersion, Payload: append(json.RawMessage(nil), resource.Content...),
+	}, nil
 }

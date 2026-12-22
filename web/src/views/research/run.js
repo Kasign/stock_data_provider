@@ -11,6 +11,7 @@ import {
   getResearchflowTemplates,
   getQuantResearchReportView,
   getQuantResearchResultsView,
+  getQuantResearchStrategyEvaluationView,
   getQuantResearchRunView,
   getResearchflowRunAttempts
 } from "../../api.js";
@@ -22,7 +23,7 @@ import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from ".
 import { renderRunStatusView, renderSelectedTaskEventView } from "../../task-event-view.js";
 import { renderTaskResultView } from "../../task-result-view.js";
 import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent, summarizeRunStages } from "../../researchflow-flow-adapters.js";
-import { renderResearchflowResultsView } from "../../researchflow-result-view.js";
+import { renderResearchflowResultsView, renderStrategyEvaluationView } from "../../researchflow-result-view.js";
 import { renderRunReportView } from "../../run-report-view.js";
 
 // 结果读取失败后的重试退避，只用于 Run 结果加载。
@@ -336,6 +337,9 @@ function renderTaskResult(result, report = null) {
   } else {
     renderTaskResultView({ document, result, runStatusLabel, fallbackRunId: state.runId });
   }
+  if (currentStrategyEvaluation?.runRef === state.runId) {
+    renderStrategyEvaluationView({ document, evaluation: currentStrategyEvaluation });
+  }
   // Run 结果可能在用户停留自选股页面时到达，刷新卡片中的结果摘要。
   if (state.view === "watchlist") refreshWatchlist();
 }
@@ -414,9 +418,10 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           state.settings.analysisBase !== runBase) return;
 
       try {
-        const [resultOutcome, reportOutcome] = await Promise.allSettled([
+        const [resultOutcome, reportOutcome, strategyOutcome] = await Promise.allSettled([
           getQuantResearchResultsView(requestSettings, runId, { signal: controller.signal }),
-          getQuantResearchReportView(requestSettings, runId, { signal: controller.signal })
+          getQuantResearchReportView(requestSettings, runId, { signal: controller.signal }),
+          getQuantResearchStrategyEvaluationView(requestSettings, runId, controller.signal)
         ]);
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
             endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||
@@ -436,6 +441,19 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           resultReadError = errorMessage(resultOutcome.reason);
         }
 
+        let strategyEvaluation = null;
+        let strategyReadError = "";
+        if (strategyOutcome.status === "fulfilled") {
+          if (strategyOutcome.value === null || strategyOutcome.value?.runRef === runId) {
+            strategyEvaluation = strategyOutcome.value;
+          } else {
+            strategyReadError = responseIdentityError("策略评估接口返回了其他 Run 的结果，已忽略。");
+          }
+        } else {
+          strategyReadError = errorMessage(strategyOutcome.reason);
+        }
+
+        currentStrategyEvaluation = strategyEvaluation;
         let report = null;
         let reportReadError = "";
         if (reportOutcome.status === "fulfilled") {
@@ -448,8 +466,8 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           reportReadError = errorMessage(reportOutcome.reason);
         }
 
-        // 两个读取入口互相独立：完整报告可用时不依赖授权领域结果接口；
-        // 完整报告缺失/异常时，仍展示已成功读取的授权领域结果。
+        // 三个读取入口互相独立：策略 Stage Output 不冒充 Quant Result 或完整报告；
+        // 任一结果可用时都先展示已读取内容。
         if (report) {
           state.runId = runId;
           persistTaskReference();
@@ -458,6 +476,11 @@ async function loadTaskRunResult(runId, expectedTaskId) {
             const note = $("#task-result-note");
             if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
               "授权领域结果接口暂不可用：" + resultReadError;
+          }
+          if (strategyReadError) {
+            const note = $("#task-result-note");
+            if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
+              "策略评估结果暂不可读：" + strategyReadError;
           }
           return;
         }
@@ -470,6 +493,17 @@ async function loadTaskRunResult(runId, expectedTaskId) {
             if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
               "完整报告暂时不可读：" + reportReadError;
           }
+          if (strategyReadError) {
+            const note = $("#task-result-note");
+            if (note) note.textContent = (note.textContent ? note.textContent + " " : "") +
+              "策略评估结果暂不可读：" + strategyReadError;
+          }
+          return;
+        }
+        if (strategyEvaluation) {
+          state.runId = runId;
+          persistTaskReference();
+          renderTaskResult(null, null);
           return;
         }
         let error;
@@ -477,6 +511,8 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           error = resultOutcome.reason;
         } else if (reportOutcome.status === "rejected" && isRetryableApiError(reportOutcome.reason)) {
           error = reportOutcome.reason;
+        } else if (strategyOutcome.status === "rejected" && isRetryableApiError(strategyOutcome.reason)) {
+          error = strategyOutcome.reason;
         } else if (resultOutcome.status === "rejected") {
           error = resultOutcome.reason;
         } else {
@@ -484,6 +520,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
         }
         if (resultReadError) error.message = resultReadError;
         if (reportReadError) error.message += "；完整报告：" + reportReadError;
+        if (strategyReadError) error.message += "；策略评估：" + strategyReadError;
         throw error;
       } catch (error) {
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||

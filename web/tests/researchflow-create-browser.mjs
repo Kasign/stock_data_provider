@@ -16,7 +16,8 @@ const stages = [
   { stage_code: "quant.sma20", status: "succeeded" },
   { stage_code: "quant.factor", status: "succeeded" },
   { stage_code: "quant.trend", status: "succeeded" },
-  { stage_code: "quant.risk", status: "degraded" }
+  { stage_code: "quant.risk", status: "degraded" },
+  { stage_code: "quant.strategy.evaluate", status: "skipped" }
 ].map((stage, index) => ({
   schema_version: "1.1.0",
   stage_ref: "stage-" + (index + 1),
@@ -24,11 +25,11 @@ const stages = [
   stage_code: stage.stage_code,
   status: stage.status,
   version: 1,
-  required: true,
+  required: stage.stage_code !== "quant.strategy.evaluate",
   dependency_stage_refs: [],
   retry_policy_ref: "",
   reason_codes: stage.status === "degraded" ? ["RISK_FACTS_STALE"] : [],
-  output_ref: "out-" + (index + 1),
+  output_ref: stage.status === "skipped" ? null : "out-" + (index + 1),
   created_at: "2026-11-28T02:00:00Z"
 }));
 
@@ -132,12 +133,15 @@ try {
           run: {
             run_ref: "run-created-1", status: "created", version: 1,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.0.0",
+            template_ref: "quant.research", template_version: "1.1.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z"
           },
           stages
         });
+      }
+      if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
+        return json(404, { error: { code: "researchflow.stage_output_not_ready", message: "no strategy output" } });
       }
       const runMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
       if (runMatch) {
@@ -151,7 +155,7 @@ try {
           run: {
             run_ref: "run-created-1", status: "succeeded", version: 3,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.0.0",
+            template_ref: "quant.research", template_version: "1.1.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z", finished_at: "2026-11-28T02:01:00Z"
           },
@@ -193,7 +197,7 @@ try {
     // 创建命令字段符合 create-run-request 1.1.0。
     assert.equal(lastCreateBody?.schema_version, "1.1.0");
     assert.equal(lastCreateBody?.template_ref, "quant.research");
-    assert.equal(lastCreateBody?.template_version, "1.0.0");
+    assert.equal(lastCreateBody?.template_version, "1.1.0");
     assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
     assert.deepEqual(lastCreateBody?.input_snapshot_refs, []);
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.risk"]?.symbol, "600519.SH", "六位代码须补交易所后缀");

@@ -51,13 +51,14 @@ type ResearchflowDependencies struct {
 
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
 type ResearchflowCapabilities struct {
-	declaration            stageport.ModuleCapabilities
-	db                     *sql.DB
-	repository             resultRepository
-	tradingFactsPreparer   quantcontract.TradingFactsPreparer
-	orderBookFactsPreparer quantcontract.OrderBookFactsPreparer
-	limitPoolFactsPreparer quantcontract.LimitPoolFactsPreparer
-	dailyBarsPreparer      marketdataapp.DailyBarsV2Reader
+	declaration                  stageport.ModuleCapabilities
+	db                           *sql.DB
+	repository                   resultRepository
+	tradingFactsPreparer         quantcontract.TradingFactsPreparer
+	orderBookFactsPreparer       quantcontract.OrderBookFactsPreparer
+	limitPoolFactsPreparer       quantcontract.LimitPoolFactsPreparer
+	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
+	strategyEvaluationConfigured bool // 防止同一 Quant 能力集合重复注册策略 Stage。
 }
 
 // NewResearchflowCapabilities assembles SMA20, Factor, Trend and Risk when Data

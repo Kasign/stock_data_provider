@@ -18,28 +18,30 @@ import (
 // 同一 Ref+Version 下 fingerprint 不同会返回 ErrWorkflowTemplateConflict，启动
 // 装配直接失败。因此任何执行语义变更都必须升版本，不能原地改同一版本。
 //
-// 当前正式基线已包含四个 Stage 独立传播与 Run 级 Deadline 规则。
+// 当前模板包含四个独立 Quant Stage 和一个可选策略 Stage；策略 Stage 等待 SMA20/Factor 输出。
 // 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
 	quantResearchWorkflowTemplateRef     = "quant.research"
-	quantResearchWorkflowTemplateVersion = "1.0.0"
+	quantResearchWorkflowTemplateVersion = "1.1.0"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
 // 冻结 Stage 身份与 output descriptor。字段值由 Server 组合根从 quantbootstrap
 // 的权威常量填充，本模块只消费、不复制定义。
 type quantResearchTemplateContract struct {
-	SMAOutputRegistryVersion    string
-	FactorOutputRegistryVersion string
-	TrendOutputRegistryVersion  string
-	RiskOutputRegistryVersion   string
-	CombinedRegistryVersion     string
-	SMAStageCode                string
-	FactorStageCode             string
-	TrendStageCode              string
-	RiskStageCode               string
-	StageDescriptors            []stageport.OutputRegistryDescriptor
-	StageDiscriminators         [][3]string
+	SMAOutputRegistryVersion      string
+	FactorOutputRegistryVersion   string
+	TrendOutputRegistryVersion    string
+	RiskOutputRegistryVersion     string
+	StrategyOutputRegistryVersion string
+	CombinedRegistryVersion       string
+	SMAStageCode                  string
+	FactorStageCode               string
+	TrendStageCode                string
+	RiskStageCode                 string
+	StrategyStageCode             string
+	StageDescriptors              []stageport.OutputRegistryDescriptor
+	StageDiscriminators           [][3]string
 }
 
 // buildQuantResearchOutputRegistry 构建 quant.research 模板的合并 Output Registry。
@@ -97,21 +99,22 @@ func quantResearchRetry(ref string) template.RetryPolicy {
 	}
 }
 
-// buildQuantResearchWorkflowTemplate 构建四 Stage 并行模板。
+// buildQuantResearchWorkflowTemplate 构建 Quant 研究模板；策略 Stage 等待 SMA20 和 Factor 完成。
 // preflight 的 stage 携带已构造好的单 Stage Registry；合并 Registry 在此构造，
-// 模板引用其版本。只有四个 Quant Stage 全部配置时才装配该模板。
+// 模板引用其版本。四个基础 Quant Stage 与策略 Stage 都已装配时才生成该模板。
 func buildQuantResearchWorkflowTemplate(
-	sma, factor, trend, risk *stageoutput.Registry,
+	sma, factor, trend, risk, strategy *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
 	contract quantResearchTemplateContract,
 ) (template.WorkflowTemplate, *stageoutput.Registry, error) {
-	if sma == nil || factor == nil || trend == nil || risk == nil || policies == nil {
+	if sma == nil || factor == nil || trend == nil || risk == nil || strategy == nil || policies == nil {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research template prerequisites are incomplete")
 	}
 	if sma.Version() != contract.SMAOutputRegistryVersion ||
 		factor.Version() != contract.FactorOutputRegistryVersion ||
 		trend.Version() != contract.TrendOutputRegistryVersion ||
-		risk.Version() != contract.RiskOutputRegistryVersion {
+		risk.Version() != contract.RiskOutputRegistryVersion ||
+		strategy.Version() != contract.StrategyOutputRegistryVersion {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registries do not match their frozen versions")
 	}
 	combined, err := buildQuantResearchOutputRegistry(
@@ -170,6 +173,20 @@ func buildQuantResearchWorkflowTemplate(
 				},
 				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
 				Propagation: propagation,
+			},
+			{
+				Code:         contract.StrategyStageCode,
+				Required:     false,
+				Dependencies: []string{contract.SMAStageCode, contract.FactorStageCode},
+				Applicability: template.ApplicabilityRule{
+					RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
+				},
+				Retry: quantResearchRetry("quant.strategy.evaluate.retry@1.0.0"),
+				Propagation: template.PropagationPolicy{
+					OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateNoImpact,
+					OnFailed: domain.PropagatePartial, OnTimedOut: domain.PropagatePartial,
+					OnBlocked: domain.PropagatePartial,
+				},
 			},
 		},
 	}

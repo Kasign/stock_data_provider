@@ -167,8 +167,8 @@ func BuildModuleWorkflowSet(
 		if !ok || len(providerCodes) == 0 {
 			return nil, errors.New("Quant Stages are declared without a configured DailyBars Provider inventory")
 		}
-		quantEntries := make(map[string]stageport.OutputEntry, 4)
-		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 4)
+		quantEntries := make(map[string]stageport.OutputEntry, 5)
+		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 5)
 		for _, descriptor := range quantDeclaration.OutputRegistries {
 			for _, entry := range descriptor.Entries {
 				quantEntries[entry.StageCode] = entry
@@ -224,6 +224,7 @@ func BuildModuleWorkflowSet(
 		requiredCodes := []string{
 			quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 			quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
+			quantstagecontract.StrategyEvaluationStageCode,
 		}
 		allPresent := true
 		for _, code := range requiredCodes {
@@ -232,7 +233,7 @@ func BuildModuleWorkflowSet(
 				break
 			}
 		}
-		// 只有四个必要 Quant Stage 都有真实输出契约时，才生成组合 Quant Research 模板。
+		// 五个 Stage 都有真实输出契约时，才生成组合 Quant Research 模板；策略结果本身仍是普通 Stage Output。
 		// 这不是要求四个 Stage 必须同时成功，而是要求部署确实具备这四种执行能力。
 		if allPresent {
 			orderedDescriptors := make([]stageport.OutputRegistryDescriptor, 0, len(requiredCodes))
@@ -250,17 +251,18 @@ func BuildModuleWorkflowSet(
 			}
 			contract := quantResearchTemplateContract{
 				SMAOutputRegistryVersion: versions[0], FactorOutputRegistryVersion: versions[1],
-				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3],
+				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3], StrategyOutputRegistryVersion: versions[4],
 				CombinedRegistryVersion: quantResearchCombinedOutputRegistryVersion,
 				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
-				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3],
+				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3], StrategyStageCode: requiredCodes[4],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
 			}
 			sma, _ := outputs.forStage(requiredCodes[0])
 			factor, _ := outputs.forStage(requiredCodes[1])
 			trend, _ := outputs.forStage(requiredCodes[2])
 			risk, _ := outputs.forStage(requiredCodes[3])
-			researchTemplate, combined, buildErr := buildQuantResearchWorkflowTemplate(sma, factor, trend, risk, policyRegistry, contract)
+			strategy, _ := outputs.forStage(requiredCodes[4])
+			researchTemplate, combined, buildErr := buildQuantResearchWorkflowTemplate(sma, factor, trend, risk, strategy, policyRegistry, contract)
 			if buildErr != nil {
 				return nil, fmt.Errorf("preflight Quant Research workflow template: %w", buildErr)
 			}
@@ -274,10 +276,14 @@ func BuildModuleWorkflowSet(
 				if !found {
 					return nil, errors.New("News Prepare Evidence capability has no Output Registry for report.research")
 				}
+				reportContract := contract
+				// 完整报告目前只消费四种正式 Quant Result；策略评估是 Researchflow Stage Output，不混入报告的 Quant Result Registry。
+				reportContract.StageDescriptors = append([]stageport.OutputRegistryDescriptor(nil), contract.StageDescriptors[:4]...)
+				reportContract.StageDiscriminators = append([][3]string(nil), contract.StageDiscriminators[:4]...)
 				reportTemplate, reportCombined, buildErr := buildReportResearchWorkflowTemplate(
 					prepareRegistry,
 					[4]*stageoutput.Registry{sma, factor, trend, risk},
-					policyRegistry, contract,
+					policyRegistry, reportContract,
 				)
 				if buildErr != nil {
 					return nil, fmt.Errorf("preflight report.research workflow template: %w", buildErr)
@@ -343,4 +349,4 @@ func resourceInventory(
 
 // quantResearchCombinedOutputRegistryVersion is the next immutable combined
 // Registry version. Existing frozen versions are never replaced in place.
-const quantResearchCombinedOutputRegistryVersion = "1.8.0"
+const quantResearchCombinedOutputRegistryVersion = "1.9.0"

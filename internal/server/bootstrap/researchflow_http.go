@@ -29,7 +29,8 @@ type researchflowHTTPHandler struct {
 	composition   *researchflowOwnerComposition
 	// resultRead 是阶段 2.3 的结果读取窄端口；由 Owner Session 认证后调用。
 	// 生产装配指向 researchflowRunResultReadService，测试可用 stub 验证边界。
-	resultRead researchflowResultReadPort
+	resultRead      researchflowResultReadPort
+	stageOutputRead researchflowStageOutputReadPort
 	// reportRead 是完整报告读取端口。它与 resultRead 有意分开：一个 Run 可能有
 	// 已授权的领域结果，但仍没有完整报告（摘要型模板或报告投影失败）。
 	reportRead researchflowGetRunResultUseCase
@@ -68,13 +69,38 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 			reader: owner.researchflow.execution,
 		}
 	}
+	var stageOutputRead researchflowStageOutputReadPort
+	if owner.researchflow.getRun != nil && owner.researchflow.execution != nil &&
+		owner.researchflow.execution.quantCapabilities != nil &&
+		owner.researchflow.execution.stageOutputReader != nil {
+		strategyStageConfigured := false
+		for _, stage := range owner.researchflow.execution.quantCapabilities.Declaration().Stages {
+			if stage.Registration.StageCode == quantbootstrap.QuantStrategyEvaluationStageCode {
+				strategyStageConfigured = true
+				break
+			}
+		}
+		if strategyStageConfigured {
+			descriptor := quantbootstrap.StrategyEvaluationOutputDescriptor()
+			if len(descriptor.Entries) == 1 {
+				readPort, readErr := newResearchflowRunStageOutputReadService(
+					owner.researchflow.getRun, owner.researchflow.execution.stageOutputReader, descriptor.Entries[0],
+				)
+				if readErr != nil {
+					return nil, fmt.Errorf("create Researchflow strategy Stage Output reader: %w", readErr)
+				}
+				stageOutputRead = readPort
+			}
+		}
+	}
 	handler := &researchflowHTTPHandler{
-		authenticator: owner.authenticator,
-		cookieName:    owner.cookie.Name,
-		composition:   owner.researchflow,
-		resultRead:    resultRead,
-		reportRead:    owner.researchflow.getRunResult,
-		listRuns:      owner.researchflow.listRuns,
+		authenticator:   owner.authenticator,
+		cookieName:      owner.cookie.Name,
+		composition:     owner.researchflow,
+		resultRead:      resultRead,
+		stageOutputRead: stageOutputRead,
+		reportRead:      owner.researchflow.getRunResult,
+		listRuns:        owner.researchflow.listRuns,
 	}
 	mux := http.NewServeMux()
 	if handler.listRuns != nil {
@@ -85,6 +111,9 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 	mux.HandleFunc("POST /api/v1/researchflow/runs/{run_ref}/cancel", handler.cancel)
 	if resultRead != nil {
 		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/results", handler.getResults)
+	}
+	if stageOutputRead != nil {
+		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output", handler.getStageOutput)
 	}
 	if owner.researchflow.getRunAttempts != nil {
 		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/attempts", handler.getAttempts)
@@ -375,6 +404,41 @@ func (h *researchflowHTTPHandler) getResults(w http.ResponseWriter, r *http.Requ
 	_ = json.NewEncoder(w).Encode(response)
 }
 
+type researchflowStageOutputResponse struct {
+	SchemaVersion       string          `json:"schema_version"`
+	RunRef              string          `json:"run_ref"`
+	StageCode           string          `json:"stage_code"`
+	OutputType          string          `json:"output_type"`
+	OutputSchemaVersion string          `json:"output_schema_version"`
+	Payload             json.RawMessage `json:"payload"`
+}
+
+// getStageOutput 返回已经持久化的策略评估 Stage Output。
+// Owner Session 认证在路由入口完成；服务内部先调用 GetRun 做 Run 归属授权，再读取绑定的 Stage Output。
+func (h *researchflowHTTPHandler) getStageOutput(w http.ResponseWriter, r *http.Request) {
+	if h.stageOutputRead == nil {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.stage_output_read_unavailable",
+			Message: "Researchflow Stage Output read is not configured",
+		})
+		return
+	}
+	record, err := h.stageOutputRead.ReadStageOutput(r.Context(), r.PathValue("run_ref"), r.PathValue("stage_code"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	response := researchflowStageOutputResponse{
+		SchemaVersion: "1.0.0", RunRef: record.RunRef, StageCode: record.StageCode,
+		OutputType: record.OutputType, OutputSchemaVersion: record.SchemaVersion, Payload: record.Payload,
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(w).Encode(response)
+}
+
 // researchflowReportResponse wraps the persisted RunResult verbatim. The report
 // body is never re-serialized from a Go struct: the frozen RunResult schema stays
 // the single authority for its content.
@@ -437,6 +501,26 @@ func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request)
 
 func (h *researchflowHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, errResearchflowStageOutputReadUnavailable):
+		writePublicError(w, r, http.StatusServiceUnavailable, publicError{
+			Class: "unavailable", Code: "server.researchflow_stage_output_read_unavailable",
+			Message: "Researchflow Stage Output read is temporarily unavailable",
+		})
+	case errors.Is(err, errResearchflowStageOutputNotReady):
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.stage_output_not_ready",
+			Message: "Researchflow Stage Output is not ready",
+		})
+	case errors.Is(err, errResearchflowStageOutputNotExposed):
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "researchflow.stage_output_not_found",
+			Message: "Researchflow Stage Output was not found",
+		})
+	case errors.Is(err, researchflowbootstrap.ErrStageOutputIntegrity):
+		writePublicError(w, r, http.StatusInternalServerError, publicError{
+			Class: "internal", Code: "server.researchflow_stage_output_integrity_failed",
+			Message: "Researchflow Stage Output integrity check failed",
+		})
 	case errors.Is(err, errResearchflowResultReadUnavailable):
 		writePublicError(w, r, http.StatusServiceUnavailable, publicError{
 			Class: "unavailable", Code: "server.researchflow_result_read_unavailable",

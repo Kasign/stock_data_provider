@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:strategy-evaluation-stage-output:1.0.0",
+  "title": "Quant Strategy Evaluation Stage Output",
+  "type": "object",
+  "properties": {
+    "run_ref": {
+      "type": "string"
+    },
+    "strategy_ref": {
+      "type": "string"
+    },
+    "strategy_version": {
+      "type": "integer"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "trade_date": {
+      "type": "string"
+    },
+    "system_as_of": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "rule_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": {
+            "type": "string"
+          },
+          "result_id": {
+            "type": "string"
+          },
+          "result_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "not_matched",
+              "not_evaluable"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "status"
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "required": [
+    "run_ref",
+    "strategy_ref",
+    "strategy_version",
+    "security_id",
+    "trade_date",
+    "system_as_of",
+    "status",
+    "rule_results"
+  ],
+  "additionalProperties": false
+}

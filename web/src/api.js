@@ -1,4 +1,4 @@
-import { buildQuantResearchCommand, buildReportResearchCommand, projectResultsView, projectRunView } from "./researchflow-flow.js";
+import { buildQuantResearchCommand, buildReportResearchCommand, projectResultsView, projectRunView, projectStrategyEvaluationView } from "./researchflow-flow.js";
 import { projectReportView } from "./run-report-view.js";
 import { mockResponse } from "./mock/index.js";
 
@@ -581,6 +581,32 @@ export function getResearchflowRunResults(settings, runRef, signalOrOptions, opt
     signal: requestOptions.signal,
     timeoutMs: requestOptions.timeoutMs ?? 20000
   });
+}
+
+// 读取策略评估 Stage Output。Stage Code 固定为 Quant 已公开的策略评估契约；
+// 404 表示该 Run 未选择策略或策略 Stage 尚无可读输出。
+export function getResearchflowRunStageOutput(settings, runRef, stageCode, signal) {
+  const value = String(runRef ?? "").trim();
+  if (!value || value !== String(runRef) || value.length > 255) {
+    return Promise.reject(new Error("Researchflow Run 引用无效。"));
+  }
+  if (stageCode !== "quant.strategy.evaluate") {
+    return Promise.reject(new Error("策略评估 Stage Code 无效。"));
+  }
+  return request(
+    "/api/v1/researchflow/runs/" + encodeURIComponent(value) +
+      "/stages/" + encodeURIComponent(stageCode) + "/output",
+    { signal, timeoutMs: 20000 }
+  );
+}
+
+export function getQuantResearchStrategyEvaluationView(settings, runRef, signal) {
+  return getResearchflowRunStageOutput(settings, runRef, "quant.strategy.evaluate", signal)
+    .then((response) => projectStrategyEvaluationView(response))
+    .catch((error) => {
+      if (error && error.status === 404) return null;
+      throw error;
+    });
 }
 
 // 读取完整报告：/result 返回持久化 RunResult 原样正文。无报告（404）视为

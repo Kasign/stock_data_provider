@@ -1,0 +1,161 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
+	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+)
+
+const (
+	QuantStrategyEvaluationStageCode        = quantapplication.StrategyEvaluationStageCode
+	quantStrategyEvaluationOutputType       = "quant.strategy_evaluation"
+	quantStrategyEvaluationSchemaVersion    = "1.0.0"
+	quantStrategyEvaluationRegistryVersion  = "1.0.0"
+	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json"
+	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json"
+)
+
+type strategyEvaluationUseCase interface {
+	ExecuteForStage(context.Context, string, string, string, uint64) (quantapplication.StrategyEvaluationResult, error)
+}
+
+type strategyEvaluationStageParameters struct {
+	StrategyRef     string `json:"strategy_ref"`
+	StrategyVersion uint64 `json:"strategy_version"`
+}
+
+type strategyEvaluationStageExecutor struct {
+	evaluator strategyEvaluationUseCase
+}
+
+// ExecuteStage 只接收策略引用和固定版本；实际指标由 Quant 从当前 Run 已保存的结果中读取。
+// 评估结果由 Researchflow 保存为 Stage Output，不会写入 quant_results。
+func (executor strategyEvaluationStageExecutor) ExecuteStage(
+	ctx context.Context, request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if executor.evaluator == nil || ctx == nil || request.StageCode != QuantStrategyEvaluationStageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant strategy evaluation Stage is unavailable")
+	}
+	var parameters strategyEvaluationStageParameters
+	if err := json.Unmarshal(request.Parameters, &parameters); err != nil ||
+		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
+		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref and strategy_version are required")), nil
+	}
+
+	// ExecuteForStage 会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
+	evaluation, err := executor.evaluator.ExecuteForStage(
+		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, parameters.StrategyVersion,
+	)
+	if err != nil {
+		return quantStageFailed(request, "quant_strategy_evaluation_failed", err), nil
+	}
+	payload, err := json.Marshal(evaluation)
+	if err != nil {
+		return quantStageFailed(request, "quant_strategy_output_encoding_failed", err), nil
+	}
+	quality, err := json.Marshal(struct {
+		Status string `json:"status"`
+		Rules  int    `json:"rules"`
+	}{Status: string(evaluation.Status), Rules: len(evaluation.RuleResults)})
+	if err != nil {
+		return quantStageFailed(request, "quant_strategy_quality_encoding_failed", err), nil
+	}
+	output := &stageport.ProviderResult{
+		OutputType: quantStrategyEvaluationOutputType, SchemaVersion: quantStrategyEvaluationSchemaVersion,
+		Payload: payload, QualitySummary: quality,
+	}
+	if evaluation.Status == quantapplication.StrategyEvaluationNotEvaluable {
+		return stageport.StageExecutionResult{
+			AttemptStatus: stageport.AttemptDegraded, StageStatus: stageport.StageDegraded,
+			ProviderResult: output, QualityStatus: "degraded",
+			ReasonCodes: []string{"quant_strategy_not_evaluable"},
+		}, nil
+	}
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded,
+		ProviderResult: output, QualityStatus: "valid",
+	}, nil
+}
+
+// ConfigureStrategyEvaluation 在 Run/Stage Reader 和可信 Quant Result Reader 就绪后调用。
+// 策略仓库、Evaluator 和 Stage Executor 都由 Quant 自己创建，Server 只提供现有读取端口。
+func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
+	runs quantcontract.RunStageReader,
+	results quantcontract.GetResultsForRun,
+) error {
+	if c == nil || c.db == nil || runs == nil || results == nil {
+		return errors.New("Quant strategy evaluation dependencies are incomplete")
+	}
+	if c.strategyEvaluationConfigured {
+		return errors.New("Quant strategy evaluation is already configured")
+	}
+	repository, err := quantstorage.NewMySQLStrategyRepository(c.db)
+	if err != nil {
+		return fmt.Errorf("create Quant strategy repository: %w", err)
+	}
+	definitions, err := quantapplication.NewStrategyDefinitionsService(repository, timeNowUTC)
+	if err != nil {
+		return fmt.Errorf("create Quant strategy definitions service: %w", err)
+	}
+	metricRegistry, err := quantregistry.NewProductionRegistry()
+	if err != nil {
+		return fmt.Errorf("create Quant strategy metric Registry: %w", err)
+	}
+	evaluator, err := quantapplication.NewStrategyEvaluator(metricRegistry)
+	if err != nil {
+		return fmt.Errorf("create Quant strategy Evaluator: %w", err)
+	}
+	useCase, err := quantapplication.NewEvaluateStrategyForRun(definitions, runs, results, evaluator)
+	if err != nil {
+		return fmt.Errorf("create Quant Run strategy evaluation use case: %w", err)
+	}
+
+	c.declaration.Stages = append(c.declaration.Stages, stageport.StageCapability{
+		Registration: stageport.Registration{
+			StageCode: QuantStrategyEvaluationStageCode,
+			Executor:  strategyEvaluationStageExecutor{evaluator: useCase},
+		},
+		ServiceIdentity: &stageport.ServiceIdentityRequirement{
+			PrincipalRef: QuantServicePrincipalRef, RequiredScopes: []string{QuantDataReadScope},
+		},
+	})
+	c.declaration.OutputRegistries = append(c.declaration.OutputRegistries, StrategyEvaluationOutputDescriptor())
+	c.strategyEvaluationConfigured = true
+	return nil
+}
+
+// StrategyEvaluationOutputDescriptor 返回策略评估 Stage 的公开输出契约，供 Server 授权读取时复用同一份 Schema/校验器定义。
+func StrategyEvaluationOutputDescriptor() stageport.OutputRegistryDescriptor {
+	return stageport.OutputRegistryDescriptor{
+		Version: quantStrategyEvaluationRegistryVersion,
+		Entries: []stageport.OutputEntry{{
+			StageCode:               QuantStrategyEvaluationStageCode,
+			OutputType:              quantStrategyEvaluationOutputType,
+			SchemaVersion:           quantStrategyEvaluationSchemaVersion,
+			PayloadSchemaRef:        quantStrategyEvaluationPayloadSchemaRef,
+			QualitySummarySchemaRef: quantStrategyEvaluationQualitySchemaRef,
+			PayloadValidator: func(raw json.RawMessage) error {
+				if !json.Valid(raw) {
+					return errors.New("invalid strategy evaluation JSON")
+				}
+				return nil
+			},
+			QualitySummaryValidator: func(raw json.RawMessage) error {
+				if !json.Valid(raw) {
+					return errors.New("invalid strategy quality JSON")
+				}
+				return nil
+			},
+		}},
+	}
+}
+
+func timeNowUTC() time.Time { return time.Now().UTC() }

@@ -11,7 +11,8 @@
         "quant.sma20": {"$ref": "#/$defs/quantSMA20"},
         "quant.factor": {"$ref": "#/$defs/quantFactor"},
         "quant.trend": {"$ref": "#/$defs/quantTrend"},
-        "quant.risk": {"$ref": "#/$defs/quantRisk"}
+        "quant.risk": {"$ref": "#/$defs/quantRisk"},
+        "quant.strategy.evaluate": {"type": "object", "properties": {"strategy_ref": {"type": "string", "minLength": 1}, "strategy_version": {"type": "integer", "minimum": 1}}, "required": ["strategy_ref", "strategy_version"], "additionalProperties": false}
       },
       "required": ["quant.sma20", "quant.factor", "quant.trend", "quant.risk"],
       "additionalProperties": false

@@ -15,7 +15,7 @@ import { shanghaiDate } from "./shanghai-date.js";
 
 export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.research",
-  version: "1.0.0",
+  version: "1.1.0",
   schemaVersion: "1.1.0"
 });
 
@@ -103,7 +103,7 @@ function validateWindow(window) {
  * 构造量化四阶段的参数子树。quant.research 与 report.research 共用同一份
  * 约束（report 模板直接 $ref 复用这些 $defs），因此只实现一次。
  */
-function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, asOfDate, window = {} }) {
+function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, asOfDate, window = {}, strategyRef, strategyVersion }) {
   if (typeof symbol !== "string" || !SYMBOL_PATTERN.test(symbol)) {
     throw fail("标的格式无效，需为六位代码加 .SH/.SZ/.BJ 后缀");
   }
@@ -120,7 +120,7 @@ function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, a
   const w = { ...defaultWindow(baseDate), ...window };
   validateWindow(w);
 
-  return {
+  const stages = {
     "quant.sma20": {
       symbol,
       start_date: w.smaStartDate,
@@ -145,6 +145,14 @@ function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, a
       trade_date: w.riskTradeDate
     }
   };
+  if (strategyRef !== undefined || strategyVersion !== undefined) {
+    const ref = typeof strategyRef === "string" ? strategyRef.trim() : "";
+    if (!ref || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
+      throw fail("策略引用和正整数版本必须同时提供");
+    }
+    stages["quant.strategy.evaluate"] = { strategy_ref: ref, strategy_version: strategyVersion };
+  }
+  return stages;
 }
 
 // 两个模板共享同一套 CreateRun 命令外壳，只有模板身份与额外 Stage 不同。
@@ -167,7 +175,7 @@ function buildResearchCommand(template, input = {}, extraStages = {}) {
 }
 
 /**
- * 构造 quant.research 单标的 CreateRun 命令（create-run-request 1.1.0）。
+ * 构造 quant.research 单标的 CreateRun 命令（create-run-request 1.1.0）；可选传入精确策略版本。
  * @param {object} input
  * @param {string} input.symbol 六位代码.交易所后缀，如 600519.SH
  * @param {string} input.idempotencyKey 幂等键（只进 body）
@@ -377,5 +385,36 @@ export function projectTemplateCatalog(response) {
     templates,
     completeReportAvailable: response.complete_report_available === true,
     blocker: typeof response.blocker === "string" ? response.blocker : ""
+  };
+}
+
+
+// 读取策略 Stage Output 后的最小页面投影。结果正文来自 Researchflow 持久化 Output，
+// 不把策略评估包装成 Quant Result，也不从浏览器重新计算规则。
+export function projectStrategyEvaluationView(response) {
+  if (!response || typeof response !== "object" || Array.isArray(response) ||
+      response.stage_code !== "quant.strategy.evaluate" ||
+      response.output_type !== "quant.strategy_evaluation" ||
+      typeof response.run_ref !== "string" || !response.run_ref.trim()) {
+    throw fail("策略评估 Stage Output 响应身份无效");
+  }
+  const payload = response.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      payload.run_ref !== response.run_ref ||
+      !["matched", "not_matched", "not_evaluable"].includes(payload.status) ||
+      typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
+      !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
+      !Array.isArray(payload.rule_results)) {
+    throw fail("策略评估结果结构无效");
+  }
+  return {
+    runRef: response.run_ref,
+    strategyRef: payload.strategy_ref,
+    strategyVersion: payload.strategy_version,
+    securityId: payload.security_id || "",
+    tradeDate: payload.trade_date || "",
+    systemAsOf: payload.system_as_of || "",
+    status: payload.status,
+    ruleResults: payload.rule_results
   };
 }

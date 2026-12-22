@@ -11,6 +11,7 @@ import {
   createQuantResearchRun,
   getQuantResearchRunView,
   getQuantResearchResultsView,
+  getQuantResearchStrategyEvaluationView,
   getOwnerSession,
   loginOwnerSession,
   logoutOwnerSession,
@@ -105,6 +106,31 @@ test("reads Data and Researchflow APIs through the same Root Server without clie
       "Data reads must not carry the Owner Bearer credential");
     assert.equal(Object.hasOwn(requests[1].headers, "Authorization"), false,
       "Researchflow reads must not carry the Owner Bearer credential");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({
+      schema_version: "1.0.0", run_ref: "run-1",
+      stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
+      output_schema_version: "1.0.0",
+      payload: {
+        run_ref: "run-1", strategy_ref: "strategy_demo", strategy_version: 1,
+        status: "matched", rule_results: []
+      }
+    });
+  };
+  try {
+    const result = await getQuantResearchStrategyEvaluationView({ analysisBase: "/" }, "run-1");
+    assert.equal(result.runRef, "run-1");
+    assert.equal(requests[0].url, "/api/v1/researchflow/runs/run-1/stages/quant.strategy.evaluate/output");
+    assert.equal(Object.hasOwn(requests[0].headers, "Authorization"), false);
   } finally {
     globalThis.fetch = originalFetch;
   }

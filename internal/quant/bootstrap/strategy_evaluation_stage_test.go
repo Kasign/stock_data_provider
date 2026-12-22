@@ -1,0 +1,66 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+)
+
+type strategyEvaluationUseCaseStub struct {
+	result      quantapplication.StrategyEvaluationResult
+	err         error
+	runRef      string
+	stageRef    string
+	strategyRef string
+	version     uint64
+}
+
+func (stub *strategyEvaluationUseCaseStub) ExecuteForStage(
+	_ context.Context, runRef, stageRef, strategyRef string, version uint64,
+) (quantapplication.StrategyEvaluationResult, error) {
+	stub.runRef, stub.stageRef, stub.strategyRef, stub.version = runRef, stageRef, strategyRef, version
+	return stub.result, stub.err
+}
+
+func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *testing.T) {
+	stub := &strategyEvaluationUseCaseStub{result: quantapplication.StrategyEvaluationResult{
+		RunRef: "run_test", StrategyRef: "strategy_test", StrategyVersion: 1,
+		SecurityID: "600036.SH", TradeDate: "2026-12-22", SystemAsOf: "2026-12-22T15:00:00Z",
+		Status:      quantapplication.StrategyEvaluationNotEvaluable,
+		RuleResults: []quantapplication.StrategyRuleResult{{RuleID: "r1", Status: quantapplication.StrategyRuleNotEvaluable}},
+	}}
+	executor := strategyEvaluationStageExecutor{evaluator: stub}
+	parameters, _ := json.Marshal(strategyEvaluationStageParameters{StrategyRef: "strategy_test", StrategyVersion: 1})
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantStrategyEvaluationStageCode,
+		Parameters: parameters,
+	})
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.AttemptStatus != stageport.AttemptDegraded || result.StageStatus != stageport.StageDegraded ||
+		result.ProviderResult == nil || result.ProviderResult.OutputType != quantStrategyEvaluationOutputType {
+		t.Fatalf("not_evaluable result was not retained as a degraded Stage Output: %+v", result)
+	}
+	if stub.runRef != "run_test" || stub.stageRef != "stage_test" ||
+		stub.strategyRef != "strategy_test" || stub.version != 1 {
+		t.Fatalf("Stage did not pass the selected Run and strategy version to Quant: %+v", stub)
+	}
+}
+
+func TestStrategyEvaluationStageExecutorRejectsMissingStrategySelection(t *testing.T) {
+	executor := strategyEvaluationStageExecutor{evaluator: &strategyEvaluationUseCaseStub{}}
+	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantStrategyEvaluationStageCode,
+		Parameters: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.StageStatus != stageport.StageFailed || result.ProviderResult != nil {
+		t.Fatalf("missing strategy selection should fail the executor input, got %+v", result)
+	}
+}

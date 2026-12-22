@@ -8,7 +8,8 @@ import {
   buildReportResearchCommand,
   projectTemplateCatalog,
   projectRunView,
-  projectResultsView
+  projectResultsView,
+  projectStrategyEvaluationView
 } from "../src/researchflow-flow.js";
 
 // ---- buildQuantResearchCommand ----
@@ -311,4 +312,35 @@ test("projectTemplateCatalog 不按 schema_version 拒绝有效清单，但继�
     schema_version: "1.0.0", templates: [{ template_ref: "", template_version: "1.0.0" }]
   }), /template_ref/);
   assert.throws(() => projectTemplateCatalog(null), /响应/);
+});
+
+
+test("策略评估参数可选；选择时固定提交 strategy_ref 和 strategy_version", () => {
+  const command = buildQuantResearchCommand({
+    symbol: "600519.SH", idempotencyKey: "strategy-run-1",
+    strategyRef: "strategy_demo", strategyVersion: 2
+  });
+  assert.deepEqual(command.parameters.stages["quant.strategy.evaluate"], {
+    strategy_ref: "strategy_demo", strategy_version: 2
+  });
+  assert.throws(() => buildQuantResearchCommand({
+    symbol: "600519.SH", idempotencyKey: "strategy-run-bad", strategyRef: "strategy_demo"
+  }), /策略引用和正整数版本/);
+});
+
+test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
+  const view = projectStrategyEvaluationView({
+    schema_version: "1.0.0", run_ref: "run-strategy-1",
+    stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
+    output_schema_version: "1.0.0",
+    payload: {
+      run_ref: "run-strategy-1", strategy_ref: "strategy_demo", strategy_version: 2,
+      security_id: "600519.SH", trade_date: "2026-12-22",
+      system_as_of: "2026-12-22T15:00:00Z", status: "not_evaluable",
+      rule_results: [{ rule_id: "r1", status: "not_evaluable", reason: "metric_missing" }]
+    }
+  });
+  assert.equal(view.runRef, "run-strategy-1");
+  assert.equal(view.status, "not_evaluable");
+  assert.equal(view.ruleResults.length, 1);
 });

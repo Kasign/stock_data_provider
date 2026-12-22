@@ -164,3 +164,42 @@ export function renderResearchflowResultsView({ document, view, runStatusLabel, 
     root.append(summary);
   }
 }
+
+
+// 策略评估是独立的 Researchflow Stage Output，不属于 authorized_domain_results。
+export function renderStrategyEvaluationView({ document, evaluation }) {
+  if (!evaluation) return;
+  const root = document.querySelector("#task-result-structured");
+  if (!root) return;
+  const section = document.createElement("section");
+  section.className = "analysis-result-block strategy-evaluation-block";
+  const heading = document.createElement("h3");
+  heading.textContent = "策略评估结果";
+  section.append(heading);
+  const statusLabels = {
+    matched: "全部规则匹配",
+    not_matched: "策略条件未满足",
+    not_evaluable: "数据不足，无法完整评估"
+  };
+  const meta = document.createElement("p");
+  meta.textContent = "策略 " + evaluation.strategyRef + " v" + evaluation.strategyVersion +
+    " · " + (evaluation.securityId || "标的未报告") +
+    " · " + (evaluation.tradeDate || "交易日未报告") +
+    " · " + (evaluation.systemAsOf || "信息时点未报告");
+  section.append(meta);
+  const status = document.createElement("p");
+  status.className = "strategy-evaluation-status";
+  status.textContent = statusLabels[evaluation.status] || evaluation.status;
+  section.append(status);
+  const list = document.createElement("ul");
+  for (const rule of evaluation.ruleResults) {
+    const item = document.createElement("li");
+    const ruleStatus = statusLabels[rule.status] || rule.status || "状态未报告";
+    const actual = rule.actual === undefined || rule.actual === null ? "" : " · 实际值 " + String(rule.actual);
+    const reason = typeof rule.reason === "string" && rule.reason ? " · " + rule.reason : "";
+    item.textContent = (rule.rule_id || "规则") + "：" + ruleStatus + actual + reason;
+    list.append(item);
+  }
+  section.append(list);
+  root.append(section);
+}

@@ -85,28 +85,33 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 	codes := []string{
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
+		quantstagecontract.StrategyEvaluationStageCode,
 	}
 	outputTypes := []string{
 		quantstagecontract.SMA20OutputType, quantstagecontract.FactorOutputType,
 		quantstagecontract.TrendOutputType, quantstagecontract.RiskOutputType,
+		"quant.strategy_evaluation",
 	}
 	schemaVersions := []string{
 		quantstagecontract.SMA20SchemaVersion, quantstagecontract.FactorSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
+		"1.0.0",
 	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json",
 	}
 	qualityRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json",
 	}
-	versions := []string{"1.1.0", "1.3.0", "1.4.0", "2.0.1"}
+	versions := []string{"1.1.0", "1.3.0", "1.4.0", "2.0.1", "1.0.0"}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
@@ -176,7 +181,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"4.1.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"4.1.0", "1.1.0", "1.3.0", "1.4.0", "2.0.1", "1.0.0", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
@@ -267,21 +272,30 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		combined.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		combined.ParameterScope != template.ParameterScopePerStage ||
 		combined.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
-		combined.RequiresHardRiskGate || len(combined.Stages) != 4 {
+		combined.RequiresHardRiskGate || len(combined.Stages) != 5 {
 		t.Fatalf("quant.research has unexpected frozen template contract: %+v", combined)
 	}
 	wantCombinedStages := []string{
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
+		quantstagecontract.StrategyEvaluationStageCode,
 	}
 	for index, stage := range combined.Stages {
 		if stage.Code != wantCombinedStages[index] || stage.Required ||
 			stage.Propagation.OnDegraded != domain.PropagateAccept ||
-			stage.Propagation.OnSkipped != domain.PropagatePartial ||
 			stage.Propagation.OnFailed != domain.PropagatePartial ||
 			stage.Propagation.OnTimedOut != domain.PropagatePartial ||
 			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Errorf("quant.research Stage %d violates frozen contract: %+v", index, stage)
+		}
+		if index < 4 && stage.Propagation.OnSkipped != domain.PropagatePartial {
+			t.Errorf("quant.research independent Stage %d must keep partial skip propagation: %+v", index, stage)
+		}
+		if index == 4 && (stage.Propagation.OnSkipped != domain.PropagateNoImpact ||
+			len(stage.Dependencies) != 2 ||
+			stage.Dependencies[0] != quantstagecontract.SMA20StageCode ||
+			stage.Dependencies[1] != quantstagecontract.FactorStageCode) {
+			t.Errorf("strategy Stage must be optional and wait for SMA20/Factor: %+v", stage)
 		}
 	}
 }
@@ -736,7 +750,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{"1.1.0", "1.3.0", "1.4.0", "2.0.1", quantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.1.0", "1.3.0", "1.4.0", "2.0.1", "1.0.0", quantResearchCombinedOutputRegistryVersion} {
 		registry, resolveErr := set.outputRegistries.Resolve(version)
 		if resolveErr != nil {
 			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
@@ -771,23 +785,31 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 		value.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		value.ParameterScope != template.ParameterScopePerStage ||
 		value.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
-		value.RequiresHardRiskGate || len(value.Stages) != 4 {
+		value.RequiresHardRiskGate || len(value.Stages) != 5 {
 		t.Fatalf("quant.research frozen template shape drifted: %+v", *value)
 	}
 	wantCodes := []string{
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
+		quantstagecontract.StrategyEvaluationStageCode,
 	}
 	propagation := quantResearchPartialPropagation()
 	for index, stage := range value.Stages {
-		if stage.Code != wantCodes[index] || stage.Required || len(stage.Dependencies) != 0 {
+		if stage.Code != wantCodes[index] || stage.Required {
 			t.Errorf("quant.research Stage %d shape drifted: %+v", index, stage)
 		}
-		if stage.Propagation != propagation {
-			t.Errorf("quant.research Stage %s propagation = %+v, want %+v", stage.Code, stage.Propagation, propagation)
+		if index < 4 {
+			if len(stage.Dependencies) != 0 || stage.Propagation != propagation {
+				t.Errorf("quant.research independent Stage %s shape/propagation drifted: %+v", stage.Code, stage)
+			}
+		} else if len(stage.Dependencies) != 2 ||
+			stage.Dependencies[0] != quantstagecontract.SMA20StageCode ||
+			stage.Dependencies[1] != quantstagecontract.FactorStageCode ||
+			stage.Propagation.OnSkipped != domain.PropagateNoImpact {
+			t.Errorf("quant.research strategy Stage dependencies/skip propagation drifted: %+v", stage)
 		}
 		if stage.Retry.MaxAttempts != 1 {
-			t.Errorf("quant.research Stage %s retry policy is not bounded: %+v", stage.Code, stage.Retry)
+			t.Errorf("quant.research Stage %s retry policy is not bounded: %+v", stage.Code, stage)
 		}
 	}
 	if propagation.OnDegraded != domain.PropagateAccept ||
