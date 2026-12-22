@@ -110,7 +110,8 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 			continue
 		}
 		if matchedStage || stage.RunRef != runRef ||
-			stage.Code != StrategyEvaluationStageCode || stage.Status != "running" {
+			stage.Code != StrategyEvaluationStageCode || stage.Status != "running" ||
+			stage.OutputRef != nil || stage.QualitySummaryRef != nil {
 			return StrategyEvaluationResult{}, fmt.Errorf("%w: current Stage is not the running Quant strategy evaluation Stage", ErrStrategyEvaluationInput)
 		}
 		matchedStage = true
