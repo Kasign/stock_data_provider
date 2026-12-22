@@ -4012,12 +4012,11 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 	return validated, dedupeStrings(warnings), "", false
 }
 
-// collapseDailyBarRevisions 按来源和交易日折叠相同业务内容；内容冲突且无独立版本证据时排除该日期。
-// 本地采集/入库/观察时间只作审计，不参与业务版本先后判断。
 // collapseDailyBarRevisions 按“证券 + 交易日 + 周期 + 复权口径 + 来源”处理同日重复版本。
 //
 // 内容完全相同的重复采集可以合并；业务字段冲突、又没有独立修订顺序证据时，
-// 整个来源该交易日都标记为歧义并排除，不能用抓取时间或入库时间猜哪个价格正确。
+// 整个来源该交易日都标记为歧义并排除。本地采集、入库和观察时间只作审计，
+// 不能用来猜测哪个价格版本在业务上更新。
 func collapseDailyBarRevisions(bars []model.DailyBar) ([]model.DailyBar, map[string]int) {
 	type revisionGroup struct {
 		fingerprint string
