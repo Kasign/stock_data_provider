@@ -41,8 +41,9 @@ type RunStageSnapshot struct {
 
 // RunStageSet is the Researchflow-owned read projection for Stage association.
 type RunStageSet struct {
-	RunRef string
-	Stages []RunStageSnapshot
+	RunRef    string
+	RunStatus string
+	Stages    []RunStageSnapshot
 }
 
 // RunStageReader exposes only the Run/Stage fields required by association consumers.
