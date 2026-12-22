@@ -207,8 +207,6 @@ const state = {
   stockSearchActiveIndex: -1,
   selectedStockSearchItem: null,
   sourceCount: 0,
-  suppressedHistoryTaskId: "",
-  suppressedHistoryRunBase: "",
   chatStockContext: null,
   // 用户主动清除后，禁止旧行情与页面切换重新注入股票上下文，直到开始新的行情查询。
   chatStockContextCleared: false,
@@ -289,8 +287,9 @@ function setMobileNavigationOpen(open, { restoreFocus = false } = {}) {
 }
 
 function persistTaskReference() {
+  // 这里只保存当前页面正在查看的 Run 引用，便于同一浏览器刷新后继续查看；完整历史始终以 Server 为准。
+  if (!state.taskId) return;
   const taskRunBase = state.runBase || state.settings.analysisBase;
-  if (!state.taskId || (state.suppressedHistoryTaskId === state.taskId && state.suppressedHistoryRunBase === taskRunBase)) return;
   const record = {
     task_id: state.taskId,
     run_id: state.runId || "",
@@ -300,67 +299,19 @@ function persistTaskReference() {
     status: state.taskStatus,
     failure_code: state.taskFailureCode,
     error_message: state.taskErrorMessage,
-    baseRef: taskRunBase
+    baseRef: taskRunBase,
+    updated_at: new Date().toISOString()
   };
-  const comparable = JSON.stringify(record);
   try {
-    const previous = JSON.parse(localStorage.getItem(RUN_REFERENCE_KEY) || "null");
-    const previousComparable = previous ? JSON.stringify({
-      task_id: previous.task_id,
-      run_id: previous.run_id || "",
-      created_at: previous.created_at || "",
-      symbols: Array.isArray(previous.symbols) ? previous.symbols : [],
-      task_type: previous.task_type || "post_market_scan",
-      status: previous.status || "",
-      failure_code: previous.failure_code || "",
-      error_message: previous.error_message || "",
-      baseRef: previous.baseRef || state.runBase || state.settings.analysisBase
-    }) : "";
-    if (previousComparable === comparable) {
-      // 当前活动引用与最近任务记录一致时不重复写入，避免刷新后反复重排历史。
-      const historyItem = safeReadRecentTasks().find((item) =>
-        item.task_id === record.task_id &&
-        String(item.baseRef || taskRunBase) === taskRunBase
-      );
-      const historyComparable = historyItem ? JSON.stringify({
-        task_id: historyItem.task_id,
-        run_id: historyItem.run_id || "",
-        created_at: historyItem.created_at || "",
-        symbols: Array.isArray(historyItem.symbols) ? historyItem.symbols : [],
-        task_type: historyItem.task_type || "post_market_scan",
-        status: historyItem.status || "",
-        failure_code: historyItem.failure_code || "",
-        error_message: historyItem.error_message || "",
-        baseRef: historyItem.baseRef || taskRunBase
-      }) : "";
-      if (historyComparable !== comparable) {
-        record.updated_at = previous?.updated_at || new Date().toISOString();
-        refreshHistoryAfterRunCreate(record);
-      }
-      return;
-    }
-    record.updated_at = new Date().toISOString();
-    let taskReferencePersisted = false;
-    try {
-      const serializedReference = JSON.stringify(record);
-      localStorage.setItem(RUN_REFERENCE_KEY, serializedReference);
-      taskReferencePersisted = localStorage.getItem(RUN_REFERENCE_KEY) === serializedReference;
-    } catch {
-      // 活动任务引用与最近任务历史分别确认；单个键写入失败不应阻止历史列表尝试保存。
-    }
-    const historyPersisted = refreshHistoryAfterRunCreate(record);
-    if (!taskReferencePersisted) {
-      setRecentTasksFeedback(
-        historyPersisted
-          ? "最近任务已保存，但活动任务引用未能确认持久化；刷新后可能无法自动恢复当前任务。"
-          : "任务已创建，但活动任务引用与最近任务历史均未能确认持久化；刷新后可能无法从本地找回。",
-        "warning"
-      );
+    const serializedReference = JSON.stringify(record);
+    localStorage.setItem(RUN_REFERENCE_KEY, serializedReference);
+    if (localStorage.getItem(RUN_REFERENCE_KEY) !== serializedReference) {
+      throw new Error("活动 Run 引用回读不一致");
     }
   } catch {
-    // 本地引用写入失败不阻断当前任务，但必须明确提示刷新后可能无法找回。
+    // 活动引用只是当前浏览器的便捷入口；失败不影响服务端历史和结果持久化。
     setRecentTasksFeedback(
-      "任务已创建，但浏览器存储不可用，任务引用未保存；刷新后可能无法从本地列表找回。",
+      "Run 已由服务端保存，但当前浏览器未能保存活动 Run 引用；更换浏览器后仍可从服务端研究历史找回。",
       "warning"
     );
   }
@@ -3173,8 +3124,6 @@ async function applyBrowserDataImport(imported, currentWatchlist, currentRecentT
     applySettings(nextSettings, { persistPreviousActiveTask: false });
     // 将导入视为历史替换：在途的创建请求不能接管当前任务，也不能把新记录写回导入的列表。
     state.taskContextGeneration += 1;
-    state.suppressedHistoryTaskId = importedActiveTaskId;
-    state.suppressedHistoryRunBase = importedActiveTaskId ? importedActiveTaskBase : "";
     applyTheme(imported.theme);
     syncThemeControl(imported.theme);
     syncSettingsThemeButtons(imported.theme);

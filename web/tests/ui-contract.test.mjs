@@ -479,7 +479,6 @@ test("创建任务的前置 UI 异常也会释放提交锁和按钮", () => {
   assert.match(creator.slice(outerFinally), /state\.isCreatingTask = false;[\s\S]*?try \{[\s\S]*?button\.disabled = false;[\s\S]*?catch \(unlockError\)/);
   assert.match(creator.slice(outerFinally), /finally 中的反馈或 DOM 异常不得形成未处理的 Promise rejection/);
   assert.match(creator, /creationContextGeneration = state\.taskContextGeneration/);
-  assert.match(creator, /creationHistoryGeneration = state\.taskHistoryGeneration/);
 });
 
 test("new task creation responses cannot poison requested symbols or run/status identity", () => {
@@ -509,7 +508,7 @@ test("late task creation responses cannot replace the task selected while submis
   const createEnd = app.indexOf("\nasync function startAnalysisForSymbol(", createStart);
   const creator = createStart >= 0 && createEnd > createStart ? app.slice(createStart, createEnd) : "";
   assert.match(creator, /state\.taskContextGeneration \+= 1;\s*creationContextGeneration = state\.taskContextGeneration;/);
-  assert.match(creator, /if \(creationContextGeneration !== state\.taskContextGeneration\) \{[\s\S]*?refreshHistoryAfterRunCreate\(endpointRecord\)[\s\S]*?当前选中的任务不会被覆盖/);
+  assert.match(creator, /if \(creationContextGeneration !== state\.taskContextGeneration\) \{[\s\S]*?refreshHistoryAfterRunCreate\(endpointRecord\)[\s\S]*?当前页面继续显示你刚才选择的任务/);
   assert.match(creator, /catch \(error\) \{\s*try \{\s*if \(creationContextGeneration !== state\.taskContextGeneration\)/, "late create errors must not hide the currently selected task");
   const activateStart = app.indexOf("function activateTaskReference(record) {");
   const activateEnd = app.indexOf("\nfunction restoreLastTask(", activateStart);
@@ -784,12 +783,13 @@ test("stock research clears stale snapshots on reload and request errors without
   assert.match(stockResearch, /if\(replacingInFlight&&append\)return false;[\s\S]*?if\(replacingInFlight\)\{abort\("announcements"\);state\.announcementLoading=false;\}\s*else abort\("announcements"\);\s*seq=state\.generation\.announcements/);
 });
 
-test("recent-task suppression and migration are scoped to the analysis API base", () => {
-  assert.match(app, /suppressedHistoryRunBase: ""/);
-  assert.match(app, /state\.suppressedHistoryTaskId === state\.taskId && state\.suppressedHistoryRunBase === taskRunBase/);
-  assert.match(app, /historyItem = safeReadRecentTasks\(\)\.find\(\(item\) =>\s*item\.task_id === record\.task_id &&\s*String\(item\.baseRef \|\| taskRunBase\) === taskRunBase/);
-  assert.match(app, /baseRef: historyItem\.baseRef \|\| taskRunBase/);
-  assert.match(app, /state\.suppressedHistoryRunBase = state\.runBase \|\| state\.settings\.analysisBase/);
+test("活动 Run 引用仅作为当前浏览器入口，不再参与服务端历史读写", () => {
+  const persist = app.match(/function persistTaskReference\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.ok(persist);
+  assert.match(persist, /localStorage\.setItem\(RUN_REFERENCE_KEY/);
+  assert.doesNotMatch(persist, /safeReadRecentTasks|refreshHistoryAfterRunCreate|upsertRecentTask/);
+  assert.match(app, /function refreshHistoryAfterRunCreate\(record\)[\s\S]*?refreshResearchflowHistory\(\)/);
+  assert.doesNotMatch(app, /suppressedHistoryTaskId|suppressedHistoryRunBase/);
 });
 
 test("task polling and saved task references are scoped to the analysis API base", () => {
@@ -1903,15 +1903,12 @@ test("Run 历史刷新复用服务端持久化，不再写浏览器最近任务�
 });
 
 
-test("活动任务引用静默写入失败时仍独立保存最近任务历史并明确提示", () => {
-  assert.match(
-    app,
-    /const serializedReference = JSON\.stringify\(record\);[\s\S]*?localStorage\.setItem\(RUN_REFERENCE_KEY, serializedReference\);[\s\S]*?taskReferencePersisted = localStorage\.getItem\(RUN_REFERENCE_KEY\) === serializedReference/
-  );
-  assert.match(
-    app,
-    /const historyPersisted = refreshHistoryAfterRunCreate\(record\);[\s\S]*?if \(!taskReferencePersisted\)[\s\S]*?最近任务已保存，但活动任务引用未能确认持久化/
-  );
+test("活动 Run 引用写入失败不影响服务端历史", () => {
+  const persist = app.match(/function persistTaskReference\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.match(persist, /localStorage\.setItem\(RUN_REFERENCE_KEY, serializedReference\)/);
+  assert.match(persist, /if \(localStorage\.getItem\(RUN_REFERENCE_KEY\) !== serializedReference\)/);
+  assert.match(persist, /更换浏览器后仍可从服务端研究历史找回/);
+  assert.doesNotMatch(persist, /refreshHistoryAfterRunCreate|safeReadRecentTasks/);
 });
 
 test("估值请求补齐交易所后缀，并只展示与当前标的匹配的记录", () => {
