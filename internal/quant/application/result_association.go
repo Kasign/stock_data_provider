@@ -173,7 +173,7 @@ func (verifier *resultAssociationVerifier) VerifyResultAssociation(ctx context.C
 }
 
 // GetResultsForRun discovers only Quant Results explicitly referenced by the
-// already-authorized Researchflow Stage set, then delegates each read to Quant GetResult.
+// persisted Researchflow Stage set, then delegates each read to Quant GetResult.
 type GetResultsForRun struct {
 	catalog *resultOutputCatalog
 	runs    RunStageReader
