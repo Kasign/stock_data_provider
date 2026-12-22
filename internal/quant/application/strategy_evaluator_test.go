@@ -160,3 +160,24 @@ func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) 
 		t.Fatalf("threshold beyond Registry precision must not be rounded: %+v", result)
 	}
 }
+
+func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+	input := testStrategyMetric("0.08")
+	input.Metric.MetricCode = "momentum_60d"
+	input.Metric.SampleCount = intPointer(61)
+	result, err := evaluator.Evaluate(version, testStrategyInput(input))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotEvaluable ||
+		result.RuleResults[0].Reason != "metric_not_strategy_supported" {
+		t.Fatalf("Trend internal metric must not be exposed as a strategy input: %+v", result)
+	}
+}
+
+func intPointer(value int) *int {
+	return &value
+}
