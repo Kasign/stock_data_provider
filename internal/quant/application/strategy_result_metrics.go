@@ -3,7 +3,6 @@ package application
 import (
 	"fmt"
 
-	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
@@ -23,8 +22,8 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 		return nil, fmt.Errorf("%w: strategy evaluation requires a stock result with trade date", ErrStrategyEvaluationInput)
 	}
 
-	// Indicator Payload 已经携带统一 Metric DTO。逐项复制后附加 Envelope 的证券和交易日身份，
-	// 不重新计算、不更改数值类型，也不把缺失值 null 转成零。
+	// IndicatorPayload.Metrics() 自身会返回深拷贝，因此这里可直接把副本放入求值输入。
+	// 只附加 Envelope 的证券和交易日身份，不重新计算、不更改数值类型，也不把 null 转成零。
 	switch payload := envelope.Payload.(type) {
 	case result.IndicatorPayload:
 		sourceMetrics := payload.Metrics()
@@ -42,7 +41,7 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 				SecurityID:    envelope.SecurityID,
 				TradeDate:     envelope.TradeDate,
 				SchemaVersion: envelope.PayloadSchemaVersion,
-				Metric:        cloneStrategyMetric(source),
+				Metric:        source,
 			})
 		}
 		return inputs, nil
@@ -71,16 +70,3 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 	}
 }
 
-// cloneStrategyMetric 复制 RawMessage 和 SampleCount 指针，避免策略输入与 Result Payload
-// 共享可变内存；调用方修改输入对象时，不会反向改变已经读取的结果。
-func cloneStrategyMetric(source metric.Metric) metric.Metric {
-	cloned := source
-	cloned.Value = append([]byte(nil), source.Value...)
-	cloned.LowerBound = append([]byte(nil), source.LowerBound...)
-	cloned.UpperBound = append([]byte(nil), source.UpperBound...)
-	if source.SampleCount != nil {
-		count := *source.SampleCount
-		cloned.SampleCount = &count
-	}
-	return cloned
-}

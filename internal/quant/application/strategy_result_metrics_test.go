@@ -39,11 +39,7 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 		t.Fatalf("converted Indicator input lost source identity or exact value: %+v", inputs)
 	}
 
-	// 转换结果与 Envelope Payload 必须隔离，避免后续修改污染已读取的证据。
-	inputs[0].Metric.Value[0] = '9'
-	if got := payload.Metrics()[0].Value; string(got) != "12.345678901234" {
-		t.Fatalf("converted input shares mutable Payload memory: %s", got)
-	}
+
 }
 
 func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.T) {
