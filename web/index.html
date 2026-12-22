@@ -482,6 +482,7 @@
                 </div>
                 <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
                 <label class="field"><span>输出类型</span><select id="task-output-kind"><option value="summary_only">量化摘要（quant.research）</option><option value="complete_report" disabled>完整报告（report.research，含 AI 解释）</option></select><small id="task-output-kind-hint">正在读取服务端模板清单…</small></label>
+                <label class="field"><span>策略（可选）</span><select id="task-strategy"><option value="">不使用策略评估</option></select><small>选择后会将固定策略版本作为可选 Stage 输入；未选择时不执行策略评估。</small></label><button class="button button-secondary" id="refresh-task-strategies" type="button">刷新策略列表</button>
                 <label class="field"><span>分析时点（asOfDate）</span><input type="date" id="task-asof-date" /><small id="task-asof-date-hint">默认取最近一个已收盘交易日；只能选择交易日。</small><small id="task-system-asof-hint">信息截止时间：选择交易日后固定为该日 23:59:59（北京时间）。</small></label>
                 <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
                 <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
@@ -833,8 +834,18 @@
 
           <section class="subview-panel" id="quant-panel-strategy" role="tabpanel" data-subview-panel="strategy" aria-labelledby="quant-tab-strategy" hidden>
             <section class="panel" aria-labelledby="quant-strategy-list-title">
-              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>策略定义、规则、因子引用与版本记录需要策略持久化接口；当前只能查看结构，不能保存。</p></div><div class="panel-actions"><span class="availability-pill is-unavailable">待接入</span><button class="button button-secondary" type="button" disabled aria-disabled="true" title="策略保存接口尚未提供">新建策略</button></div></div>
-              <div class="table-scroll"><table><thead><tr><th>策略</th><th>版本</th><th>因子引用</th><th>更新时间</th><th>变更记录</th><th>操作</th></tr></thead><tbody><tr><td colspan="6" class="table-empty">策略接口尚未提供，不展示示例策略。</td></tr></tbody></table></div>
+              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>策略定义由 Quant 持久化；每次修改都会追加不可变版本。首版编辑器支持一条 Decimal 指标阈值规则，不生成买卖方向或回测结果。</p></div><div class="panel-actions"><span class="availability-pill is-readonly">服务端持久化</span><button class="button button-secondary" id="quant-strategy-refresh" type="button">刷新列表</button></div></div>
+              <form id="quant-strategy-form" class="feature-form-grid quant-config-grid">
+                <label class="field"><span>策略名称</span><input id="quant-strategy-name" maxlength="120" required placeholder="例如：20日动量观察" /></label>
+                <label class="field"><span>规则组合</span><select id="quant-strategy-combination"><option value="all">全部规则满足（all）</option><option value="any">任一规则满足（any）</option></select></label>
+                <label class="field"><span>指标</span><select id="quant-strategy-metric"><option value="sma">20 日均线（sma）</option><option value="ma20_distance">收盘价偏离 20 日均线（ma20_distance）</option><option value="momentum_5d">5 日动量（momentum_5d）</option><option value="momentum_20d">20 日动量（momentum_20d）</option></select></label>
+                <label class="field"><span>比较方式</span><select id="quant-strategy-operator"><option value="gt">大于（gt）</option><option value="gte">大于等于（gte）</option><option value="lt">小于（lt）</option><option value="lte">小于等于（lte）</option><option value="eq">等于（eq）</option><option value="neq">不等于（neq）</option></select></label>
+                <label class="field"><span>阈值（普通十进制）</span><input id="quant-strategy-threshold" required inputmode="decimal" placeholder="例如 0.05" /></label>
+                <label class="field"><span>说明</span><input id="quant-strategy-description" maxlength="2000" placeholder="可选，说明策略用途" /></label>
+                <div class="feature-action-row"><span class="field-hint" id="quant-strategy-edit-state">新建策略将创建第 1 个不可变版本。</span><button class="button button-primary" id="quant-strategy-save" type="submit">创建策略</button><button class="button button-secondary" id="quant-strategy-cancel-edit" type="button" hidden>取消编辑</button></div>
+                <p id="quant-strategy-feedback" class="task-error" hidden role="status" aria-live="polite"></p>
+              </form>
+              <div class="table-scroll"><table><thead><tr><th>策略</th><th>当前版本</th><th>规则</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="quant-strategy-list-body"><tr><td colspan="5" class="table-empty">正在读取服务端策略列表。</td></tr></tbody></table></div>
             </section>
           </section>
 
