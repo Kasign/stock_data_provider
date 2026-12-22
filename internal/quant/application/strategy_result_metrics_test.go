@@ -133,7 +133,7 @@ func buildStrategyTestEnvelope(
 		ResultStatus: resultStatus, SchemaVersion: result.EnvelopeSchemaVersion,
 		PayloadSchemaVersion: payloadSchema, AlgorithmVersion: algorithmVersion,
 		ParameterFingerprint: "sha256:strategy-result-fixture",
-		SystemAsOf: asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
+		SystemAsOf:           asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
