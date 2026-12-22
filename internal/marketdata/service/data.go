@@ -4161,10 +4161,10 @@ func (s *DataService) minimumRequiredPITDailyBars(
 
 // storedDailyBarSeriesGroup 表示一组来源和行情口径完全一致的历史日线。
 type storedDailyBarSeriesGroup struct {
-	key          string // 来源、版本、周期、复权口径和标准化版本拼成的稳定分组键。
+	key          string           // 来源、版本、周期、复权口径和标准化版本拼成的稳定分组键。
 	bars         []model.DailyBar // 这个来源组内的日线；不同组的数据绝不拼接。
-	newest       string // 组内最新交易日，用于比较来源的新旧程度。
-	qualityScore int // 组内质量等级之和；比较时会除以根数，得到平均质量。
+	newest       string           // 组内最新交易日，用于比较来源的新旧程度。
+	qualityScore int              // 组内质量等级之和；比较时会除以根数，得到平均质量。
 }
 
 // coherentStoredSeries 保留普通行情缓存/增量读取的既有排序规则：最新交易日优先，
