@@ -28,7 +28,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	connector, err := mysql.NewConnector(config)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	db, err := platformstorage.OpenSQL(ctx, connector, platformstorage.DefaultSQLConfig())
 	if err != nil {
 		t.Fatalf("open MariaDB: %v", err)
@@ -38,7 +40,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		t.Fatalf("apply Researchflow migrations: %v", err)
 	}
 	repository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	created := time.Now().UTC().Truncate(time.Second)
@@ -55,7 +59,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		}
 	}()
 	tx, err := db.BeginTx(ctx, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer tx.Rollback()
 	for index, runRef := range runRefs {
 		status := []string{"running", "failed", "cancelled"}[index]
@@ -94,12 +100,16 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 
 	first, err := repository.ListRuns(ctx, owner, nil, 1)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(first) != 1 || first[0].RunRef != runRefs[1] || first[0].Status != "failed" || !first[0].ResultAvailable {
 		t.Fatalf("first page = %#v; want newest owner Run with result", first)
 	}
 	second, err := repository.ListRuns(ctx, owner, &application.RunHistoryCursor{CreatedAt: created, RunRef: runRefs[1]}, 10)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(second) != 1 || second[0].RunRef != runRefs[0] || second[0].Status != "running" {
 		t.Fatalf("second page = %#v; want remaining owner Run only", second)
 	}
