@@ -272,30 +272,16 @@ func (q runBoundEvidenceQuery) GetEvidence(ctx context.Context, request newscont
 // existing authorized discovery path; it never queries a Quant repository with
 // caller-supplied identity.
 type runQuantResultSource struct {
-	runs    researchflowbootstrap.RunStageReader
 	results quantcontract.GetResultsForRun
 }
 
 func (s *runQuantResultSource) ReadQuantResults(ctx context.Context, runRef string) ([]researchflowbootstrap.ReportQuantResult, error) {
-	if s == nil || s.runs == nil || s.results == nil || ctx == nil {
+	if s == nil || s.results == nil || ctx == nil {
 		return nil, errors.New("report Quant result source is not configured")
 	}
-	aggregate, err := s.runs.GetRunStages(ctx, runRef)
-	if err != nil {
-		return nil, fmt.Errorf("read Researchflow Run stages for report: %w", err)
-	}
-	if aggregate.RunRef != runRef {
-		return nil, researchflowbootstrap.ErrStageOutputIntegrity
-	}
-	stages := make([]quantcontract.RunStageSnapshot, 0, len(aggregate.Stages))
-	for _, stage := range aggregate.Stages {
-		stages = append(stages, quantcontract.RunStageSnapshot{
-			RunRef: stage.RunRef, Ref: stage.StageRef, Code: stage.StageCode, Status: stage.Status,
-			OutputRef:         cloneQuantReadRef(stage.OutputRef),
-			QualitySummaryRef: cloneQuantReadRef(stage.QualitySummaryRef),
-		})
-	}
-	envelopes, err := s.results.Execute(ctx, runRef, stages)
+	// Stage 列表由 Quant GetResultsForRun 自己从 Researchflow 持久化读取。
+	// Server 不再把 Stage 快照传入结果发现用例，避免未来调用方误传伪造或不完整的 Stage 集合。
+	envelopes, err := s.results.Execute(ctx, runRef)
 	if err != nil {
 		return nil, fmt.Errorf("read Run Quant results for report: %w", err)
 	}
