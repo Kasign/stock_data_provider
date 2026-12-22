@@ -20,6 +20,7 @@ export function bindQuantStrategies({ getSettings }) {
   let strategies = [];
   let editing = null;
   let loading = false;
+  let hasLoaded = false;
 
   function showFeedback(message, isError = false) {
     if (!feedback) return;
@@ -159,6 +160,7 @@ export function bindQuantStrategies({ getSettings }) {
       if (response?.schema_version !== "1.0.0" || !Array.isArray(response.items)) {
         throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
       }
+      hasLoaded = true;
       strategies = response.items.filter(item =>
         item && typeof item.strategy_ref === "string" &&
         Number.isSafeInteger(item.current_version) && item.current_version > 0 &&
@@ -225,7 +227,7 @@ export function bindQuantStrategies({ getSettings }) {
     }
   });
 
-  taskSelect?.addEventListener("focus", () => { void refresh(); });
+  taskSelect?.addEventListener("focus", () => { if (!hasLoaded) void refresh(); });
   $("#quant-strategy-refresh")?.addEventListener("click", () => { void refresh(); });
   $("#refresh-task-strategies")?.addEventListener("click", () => { void refresh(); });
   $("#quant-strategy-cancel-edit")?.addEventListener("click", resetForm);
