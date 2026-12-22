@@ -21,6 +21,7 @@ type researchflowCreateRunUseCase interface {
 	CreateRun(context.Context, researchflowbootstrap.CreateRunCommand) (researchflowbootstrap.CreateRunResult, error)
 }
 
+// researchflowListRunsUseCase 是 Server 对 Researchflow 历史查询的最窄调用边界。
 type researchflowListRunsUseCase interface {
 	ListRuns(context.Context, int, *researchflowbootstrap.RunHistoryCursor) (researchflowbootstrap.RunHistoryPage, error)
 }

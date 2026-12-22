@@ -37,6 +37,7 @@ type GetRunUseCase interface {
 	GetRun(context.Context, string) (CreateRunResult, error)
 }
 
+// ListRunsUseCase 只返回当前 Owner 的 Run 历史摘要，不加载单条 Run 的 Stage 详情。
 type ListRunsUseCase interface {
 	ListRuns(context.Context, int, *RunHistoryCursor) (RunHistoryPage, error)
 }

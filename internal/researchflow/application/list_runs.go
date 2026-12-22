@@ -25,6 +25,7 @@ type RunHistoryItem struct {
 	CreatedAt          time.Time
 	StartedAt          *time.Time
 	FinishedAt         *time.Time
+	// ResultAvailable 表示 Run 已持久化结果摘要或完整报告引用。
 	ResultAvailable    bool
 	TerminationReason  *string
 }
@@ -114,7 +115,6 @@ func cloneRunHistoryItems(items []RunHistoryItem) []RunHistoryItem {
 	}
 	return out
 }
-
 
 // validateRunHistoryItems 防止 Storage Adapter 的错误数据被当成正常历史记录返回。
 func validateRunHistoryItems(items []RunHistoryItem) error {

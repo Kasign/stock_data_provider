@@ -150,7 +150,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ## 9. 版本与变更规则
 
-- 契约版本：1.0.0；请求/响应 DTO Schema Version：1.0.0。
+- 契约版本：1.2.0（1.0.0 基础 Run API、1.1.0 授权领域结果读取、1.2.0 Owner 历史列表）；各路由 DTO Schema 独立版本管理。
 - OpenAPI 权威文件：`doc/server/openapi/researchflow.openapi.yaml`。
 - JSON Schema 权威文件：`doc/server/schema/SRV-CTR-001/`。
 - Golden：`doc/server/golden/SRV-CTR-001/`。
