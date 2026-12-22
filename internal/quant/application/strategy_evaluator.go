@@ -126,6 +126,7 @@ type StrategyRuleResult struct {
 
 // StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
 type StrategyEvaluationResult struct {
+	RunRef          string                   `json:"run_ref,omitempty"` // 来源 Researchflow Run；纯 Evaluator 单独调用时为空。
 	StrategyRef     string                   `json:"strategy_ref"`     // 本次使用的策略身份。
 	StrategyVersion uint64                   `json:"strategy_version"` // 精确策略版本，避免编辑后覆盖历史解释。
 	SecurityID      string                   `json:"security_id"`      // 本次评估的证券。
