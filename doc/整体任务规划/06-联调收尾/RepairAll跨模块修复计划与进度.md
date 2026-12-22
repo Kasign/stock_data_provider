@@ -1,13 +1,14 @@
-## 2026-12-21 News 发布时间规则与当前收尾基线
+## 2026-12-22 Researchflow Run 历史跨浏览器恢复
 
-- 当前分支：`repair_all`；当前 HEAD：`4e7df52bcc13a399b0e7ec1df65d83a5867eb254`。
-- News 唯一业务时间是 `PublishedAt`；按本项目规则，发布时间 = 有效时间 = 可获取时间。News `FetchedAt`、`ObservedAt`、`StoredAt` 只用于系统诊断，不参与历史 PIT。
-- Feed/Search 统一按 `PublishedAt` 过滤，Search 成功入库的 NewsID 与 Feed NewsID 合并去重并冻结到 Run 参数。发布时间缺失不以采集时间补值。
-- 历史段落中提到 News `AvailableAt`、Availability Evidence/Decision、首次公开时间证明或 News 来源资格门禁的内容，均为旧规则记录，已被本节取代。Data/Quant 的同名来源业务时间字段属于其他模块规则，继续独立执行。
-- 当前 HEAD 的 Go Test Suite 和 Required checks 为 success；Integration CI 为 failure。失败来自 Integration CI 工作流仍使用旧的 News 子测试名称，并且关键 continue-on-error 步骤没有纳入最终汇总。修复后必须重跑整组 CI。
-- Search NewsID 已并入 Run Prepare Evidence 参数；仍需完成精确 Observation/Version 与 Run 关联的专项核验，不能只以 ID 合并作为最终验收。
-- 真实部署、真实 Provider 历史 Run、真实报告持久化回读仍未验收。
-
+- **代码基线**：分支 `repair_all`，本轮业务代码提交 `8ebbe902e2ba284a188beceac04d05e37592bc87`。本轮只修改 WebUI 与对应验收测试，没有切换分支，也没有修改其他分支。
+- **服务端能力复用**：复用现有 Owner Session 保护的 `GET /api/v1/researchflow/runs` 游标分页接口；不新增历史表、不新增第二套 Run Repository，也不改变 Run/Stage 持久化协议。
+- **WebUI 改动**：新增 Run 历史 API 封装、响应契约校验、模板/状态/日期/文本筛选和游标分页；最近研究列表从服务端读取，点击 RunRef 后继续复用现有 Run 聚合、Stage、Attempt 和结果读取链。
+- **浏览器状态边界**：研究历史列表不再从 localStorage 读取或写入；localStorage 只保留当前活动 Run 引用作为同一浏览器的便捷入口。切换浏览器后，使用同一 Owner 身份登录即可重新查询服务端历史。工作区导入后不会把旧活动 Run 引用重新写回本地入口。
+- **真实性约束**：历史列表不自行推断证券代码、Run 级失败代码或错误消息。服务端历史摘要没有提供的字段不在 WebUI 伪造；具体 Stage 失败原因继续从对应 Stage 详情读取。
+- **新增验收**：API 分页请求测试、历史响应校验/筛选测试、RunRef 恢复测试；浏览器验收使用全新 Browser Context，不预置本地历史，验证重新登录后仍能看到服务端 Run。Run Flow 的部分完成、失败、聚合恢复和迟到响应隔离继续由现有浏览器验收覆盖。
+- **自动化状态（代码 HEAD 8ebbe90）**：WebUI checks success；WebUI browser smoke success；Required checks success（包含 Go Vet、Go Test 和模块依赖边界检查）。Integration CI 的 root Go tests/compile 步骤仍在运行，不能提前标记为通过。
+- **未完成边界**：本轮只完成 Researchflow Run 历史恢复，不代表 StockQA 问股 Conversation/Message 已持久化。StockQA 当前规划中的 SQA-003 Research 新闻关联、SQA-005 既有 Run/Quant 读取、SQA-006 模型回答、SQA-007 会话消息持久化、SQA-008 Server API 和 SQA-009 WebUI 仍需按依赖顺序完成。
+- **真实验收**：本轮浏览器验收使用 API Fixture；尚未在 NAS/真实 Owner Session 下执行双浏览器登录、真实 Run 历史读取和真实策略结果回读。自动化通过不等于真实部署验收。
 ---
 
 ## 2026-12-19 Data PIT Service 边界 Review
