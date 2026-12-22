@@ -888,7 +888,7 @@ test("Researchflow 历史由服务端分页读取，并通过 RunRef 恢复详�
   assert.match(app, /data-open-run-ref/);
   assert.match(app, /function renderRecentTasks\(\)/);
   assert.match(app, /renderResearchflowHistoryList\(/);
-  assert.match(html, /从服务端读取当前 Owner 的全部研究 Run/);
+  assert.match(html, /从服务端读取当前 Owner 的研究 Run/);
   assert.match(historyModule, /export function normalizeResearchflowHistoryResponse\(/);
   assert.match(historyModule, /export function filterResearchflowHistory\(/);
   assert.match(historyModule, /export function researchflowHistoryToTaskReference\(/);
