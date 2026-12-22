@@ -111,12 +111,12 @@ try {
     await page.locator("#task-events .run-flow-node").nth(2).waitFor();
     await page.waitForFunction(() => !document.querySelector("#task-result-section")?.hidden, null, { timeout: 10000 });
     await page.waitForFunction(() => document.querySelector("#task-result-structured")?.children.length > 0, null, { timeout: 5000 });
-    // 聚合状态轮询收敛；四个 quant Stage 各渲染一个节点，没有旧事件分页游标。
+    // 聚合状态轮询收敛；四个基础 Quant Stage 和一个可选策略 Stage 都来自服务端聚合。
     assert.ok((runPollCounts.get("run-flow-a") || 0) >= 2, "Run aggregate must be polled until terminal status");
     assert.equal(resultReadCounts.get("run-flow-a"), 1, "results are read once after terminal Run status");
-    assert.equal(await page.locator("#task-events .run-flow-node").count(), 4, "four quant stages are projected as flow nodes");
+    assert.equal(await page.locator("#task-events .run-flow-node").count(), 5, "four base quant stages and the optional strategy stage are projected as flow nodes");
     assert.equal(await page.locator('#task-events .run-flow-node[data-event-sequence="1"]').count(), 1, "first stage keeps a stable sequence");
-    assert.deepEqual(await page.locator("#task-events .event-state-label").allTextContents(), ["已完成", "已完成", "已完成", "已完成"], "terminal stages expose succeeded status labels");
+    assert.deepEqual(await page.locator("#task-events .event-state-label").allTextContents(), ["已完成", "已完成", "已完成", "已完成", "已跳过"], "optional strategy stage remains skipped when no strategy is selected");
     // 降级结果视图：明确非完整研究报告，四类结果卡且 risk 无 payload。
     assert.match(await page.locator("#task-result-note").textContent(), /非完整研究报告/, "result area states it is not a full report");
     assert.deepEqual(await page.locator(".analysis-result-card-heading strong").allTextContents(), ["指标结果", "因子结果", "趋势结果", "风险结果"], "authorized domain results render four result cards");
@@ -161,9 +161,9 @@ try {
     assert.equal(await page.locator("#task-result-section").isVisible(), false, "old result cleared");
     assert.equal(await page.locator("#run-flow-result-empty").isVisible(), true, "placeholder restored");
     await page.locator("#task-events .run-flow-node").nth(3).waitFor();
-    assert.equal(await page.locator("#task-events .run-flow-node").count(), 4, "queued Run still projects its four stages");
+    assert.equal(await page.locator("#task-events .run-flow-node").count(), 5, "queued Run also projects the optional strategy stage");
     assert.match(await page.locator("#task-status-pill").textContent(), /排队中/, "queued Run status is mapped to the page task status");
-    assert.deepEqual(await page.locator("#task-events .event-state-label").allTextContents(), ["等待中", "等待中", "等待中", "等待中"], "stale succeeded stages are replaced by fresh pending stages");
+    assert.deepEqual(await page.locator("#task-events .event-state-label").allTextContents(), ["等待中", "等待中", "等待中", "等待中", "等待中"], "stale succeeded stages are replaced by fresh pending stages");
     // 切换任务后详情必须来自新 Run，不能残留上一个 Run 的 Stage 数据。
     await page.locator('#task-events [data-task-event-sequence="4"]').click();
     const switchedDetail = await page.locator("#task-event-json").textContent();
