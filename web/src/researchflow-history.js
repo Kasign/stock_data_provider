@@ -45,7 +45,9 @@ export function normalizeResearchflowHistoryResponse(payload) {
 
 function dateOnly(value) {
   const timestamp = Date.parse(value || "");
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString().slice(0, 10) : "";
+  if (!Number.isFinite(timestamp)) return "";
+  const date = new Date(timestamp);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
 export function filterResearchflowHistory(items = [], filters = {}) {

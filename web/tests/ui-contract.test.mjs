@@ -862,30 +862,32 @@ test("watchlist bulk selection keeps select-all checked and indeterminate state 
   assert.match(watchlistRenderModule, /renderWatchlist\(records, storageReadable, storageValid\)[\s\S]*?onRendered\(\)/);
 });
 
-test("recent analysis history exposes historical-only task types", () => {
-  assert.match(html, /<option value="position_review">持仓复核（历史记录）<\/option>/);
-  assert.ok(recentTaskView.includes("recentTaskTypeLabel(record.task_type)"));
-  assert.match(recentTaskModule, /export function recentTaskTypeLabel\(/);
+test("Researchflow 历史筛选使用服务端模板，不再显示旧任务类型", () => {
+  assert.match(html, /<option value="quant\.research">量化\/策略研究<\/option>/);
+  assert.match(html, /<option value="report\.research">综合研究<\/option>/);
+  assert.doesNotMatch(html, /position_review|post_market_scan|watchlist_scan/);
+  assert.match(app, /listResearchflowRuns\(state\.settings, \{ limit: 20, cursor \}\)/);
+  assert.match(app, /normalizeResearchflowHistoryResponse\(response\)/);
+  assert.match(researchRunModule, /persistRecentTaskHistory\(\{ baseRef: requestRunBase \}\)/);
 });
 
-test("recent analysis history supports search, single removal and local-only clearing", () => {
-  for (const id of ["recent-runs-search", "clear-recent-runs", "recent-runs-feedback", "recent-runs-list"]) {
-    assert.match(html, new RegExp('id="' + id + '"'), "recent-history control must exist: " + id);
+test("Researchflow 历史由服务端分页读取，并通过 RunRef 恢复详情", async () => {
+  for (const id of ["recent-runs-search", "recent-runs-status", "recent-runs-type", "recent-runs-from", "recent-runs-to", "refresh-researchflow-runs", "load-more-researchflow-runs", "recent-runs-feedback", "recent-runs-list"]) {
+    assert.match(html, new RegExp('id="' + id + '"'), "research history control must exist: " + id);
   }
-  assert.ok(app.includes("function renderRecentTasks(records)"));
-  assert.ok(app.includes("renderRecentTaskList({"));
-  assert.ok(recentTaskView.includes("export function renderRecentTaskList("));
-  assert.ok(recentTaskView.includes("record.task_id"));
-  assert.ok(recentTaskView.includes("taskStatusLabel(record.status)"));
-  assert.match(app, /function removeRecentTaskReference\(taskId, baseRef = ""\)[\s\S]*?removeRecentTask\(taskId, localStorage, undefined, baseRef\)[\s\S]*?const persistedState = safeReadRecentTasksState\(\)[\s\S]*?targetStillExists[\s\S]*?服务端任务和报告不会被删除/);
-  assert.match(app, /function removeRecentTaskReference[\s\S]*?无法确认最近任务引用已移除/);
-  assert.match(app, /function clearRecentTaskHistory\(\)[\s\S]*?clearRecentTasks\(localStorage\)[\s\S]*?const clearedState = safeReadRecentTasksState\(\)[\s\S]*?未能确认最近任务历史已清空[\s\S]*?服务端记录未删除/);
-  assert.match(app, /state\.suppressedHistoryTaskId === state\.taskId/);
-  assert.match(app, /if \(state\.taskId === taskId && \(!baseRef \|\| state\.runBase === baseRef\)\) \{[\s\S]*?state\.suppressedHistoryTaskId = taskId/);
-  assert.match(recentTaskModule, /export function removeRecentTask\(/);
-  assert.match(recentTaskModule, /export function clearRecentTasks\(/);
-  assert.match(stylesheet, /\.recent-runs-search input:focus/);
-  assert.match(stylesheet, /\.recent-runs-remove:hover/);
+  assert.ok(app.includes("async function refreshResearchflowHistory({ append = false } = {})"));
+  assert.match(app, /connectionGeneration !== state\.analysisConnectionGeneration/);
+  assert.match(app, /state\.runHistoryNextCursor = page\.next_cursor/);
+  assert.match(app, /researchflowHistoryToTaskReference\(item, state\.settings\.analysisBase\)/);
+  assert.match(app, /data-open-run-ref/);
+  assert.match(app, /function renderRecentTasks\(\)/);
+  assert.match(app, /renderResearchflowHistoryList\(/);
+  assert.match(html, /从服务端读取当前 Owner 的全部研究 Run/);
+  assert.match(historyModule, /export function normalizeResearchflowHistoryResponse\(/);
+  assert.match(historyModule, /export function filterResearchflowHistory\(/);
+  assert.match(historyModule, /export function researchflowHistoryToTaskReference\(/);
+  assert.match(historyView, /data\.openRunRef = record\.run_ref/);
+  assert.doesNotMatch(html, /clear-recent-runs|清空本地列表/);
 });
 
 
@@ -1888,11 +1890,11 @@ test("最近任务本地存储不可读或损坏时不覆盖原始历史，导�
 });
 
 
-test("最近任务新增与删除必须确认完整记录已持久化，失败时保留原列表", () => {
-  assert.match(recentTaskModule, /storage\.setItem\(RECENT_TASKS_KEY, JSON\.stringify\(records\)\)[\s\S]*?const persistedState = readRecentTasksState\(storage, limit\)[\s\S]*?return persisted \? persistedState\.items : currentState\.items/);
-  assert.match(recentTaskModule, /if \(JSON\.stringify\(persistedState\.items\) !== JSON\.stringify\(records\)\) return currentState\.items/);
-  assert.match(recentTaskModule, /删除未成功持久化时保留原列表/);
-  assert.match(app, /function persistRecentTaskHistory\(record\)[\s\S]*?const expected = \{[\s\S]*?JSON\.stringify\(item\.symbols\) === JSON\.stringify\(expected\.symbols\)[\s\S]*?最近任务引用未能确认持久化/);
+test("Run 历史刷新复用服务端持久化，不再写浏览器最近任务副本", () => {
+  assert.match(apiClient, /export function listResearchflowRuns\(settings, \{ limit = 20, cursor = null, signal \} = \{\}\)/);
+  assert.match(app, /function persistRecentTaskHistory\(record\)[\s\S]*?record\?\.baseRef && record\.baseRef !== state\.settings\.analysisBase[\s\S]*?refreshResearchflowHistory\(\)/);
+  assert.match(researchRunModule, /新 Run 已由服务端持久化；立即刷新服务端历史/);
+  assert.doesNotMatch(app, /function persistRecentTaskHistory\(record\)[\s\S]*?upsertRecentTask\(record, localStorage\)/);
 });
 
 

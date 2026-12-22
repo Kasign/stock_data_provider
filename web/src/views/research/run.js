@@ -1120,8 +1120,8 @@ async function createTask(event) {
           const historyPersisted = persistRecentTaskHistory(endpointRecord);
           setRecentTasksFeedback(
             historyPersisted
-              ? "任务已在其他研究服务地址 " + requestRunBase + " 创建，并已保存到最近研究 Run 列表。当前地址已改变；切回原地址后才能继续读取。"
-              : "任务已在其他研究服务地址创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；请切回原地址核实。",
+              ? "任务已在其他研究服务地址 " + requestRunBase + " 创建，；当前地址已改变，切回原地址后可从服务端历史读取。"
+              : "任务已在其他研究服务地址创建，但当前地址未能刷新该服务的历史列表。任务 ID：" + task.task_id + "；请切回原地址核实。",
             "warning"
           );
           feedback.hidden = false;
@@ -1159,14 +1159,14 @@ async function createTask(event) {
           const historyPersisted = persistRecentTaskHistory(endpointRecord);
           setRecentTasksFeedback(
             historyPersisted
-              ? "新建任务已创建并保存到最近研究 Run 列表；当前选中的任务不会被覆盖。"
-              : "新建任务已创建，但最近任务引用未能确认持久化。任务 ID：" + task.task_id + "；当前选中的任务不会被覆盖。",
+              ? "新建 Run 已由服务端保存；当前选中的任务不会被覆盖。"
+              : "新建任务已创建，但当前地址未能刷新该服务的历史列表。任务 ID：" + task.task_id + "；当前选中的任务不会被覆盖。",
             "warning"
           );
           feedback.hidden = false;
           feedback.textContent = historyPersisted
-            ? "新建任务 " + task.task_id + " 已记录到本地历史；页面继续跟踪当前选中的任务。"
-            : "新建任务 " + task.task_id + " 已创建，但本地历史未能确认保存。页面继续跟踪当前选中的任务。";
+            ? "新建 Run " + task.task_id + " 已写入服务端历史；页面继续跟踪当前选中的任务。"
+            : "新建 Run " + task.task_id + " 已创建，但本地历史未能确认保存。页面继续跟踪当前选中的任务。";
         }
       } else {
         feedback.hidden = false;
