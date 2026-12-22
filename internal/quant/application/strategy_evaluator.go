@@ -16,6 +16,8 @@ var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation i
 
 const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
 
+// StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
+// Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
 type StrategyMetricInput struct {
 	SecurityID    string
 	TradeDate     string
@@ -175,6 +177,11 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		return result, nil
 	}
 
+	if !isPublishedStrategyMetric(rule.MetricCode) {
+		result.Status = StrategyRuleNotEvaluable
+		result.Reason = "metric_not_strategy_supported"
+		return result, nil
+	}
 	entry, err := evaluator.registry.LookupVersion(rule.MetricCode, rule.SchemaVersion, rule.AlgorithmVersion)
 	if err != nil || entry.ValueType != registry.ValueTypeDecimalString {
 		result.Status = StrategyRuleNotEvaluable
@@ -250,4 +257,19 @@ func thresholdFitsPrecision(value string, maxIntegerDigits, maxFractionDigits in
 		return false
 	}
 	return len(parts) == 1 || len(parts[1]) <= maxFractionDigits
+}
+
+
+// isPublishedStrategyMetric 只允许策略读取已有正式结果 Payload 的指标。
+// momentum_60d 虽然存在内部 Registry Entry，但目前只供 Trend 内部计算，尚无独立发布的 Factor Result。
+func isPublishedStrategyMetric(code string) bool {
+	switch code {
+	case registry.ProductionSMA20Code,
+		registry.ProductionMADistanceCode,
+		registry.ProductionMomentum5Code,
+		registry.ProductionMomentum20Code:
+		return true
+	default:
+		return false
+	}
 }
