@@ -9,6 +9,9 @@ import {
   cancelResearchflowRun,
   createResearchflowRun,
   createQuantResearchRun,
+  getQuantStrategies,
+  createQuantStrategy,
+  appendQuantStrategyVersion,
   getQuantResearchRunView,
   getQuantResearchResultsView,
   getQuantResearchStrategyEvaluationView,
@@ -1339,3 +1342,71 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Quant 策略列表走 Owner Session GET，不携带 Bearer 或 CSRF", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    requests.push({ url: String(url), ...init });
+    return jsonResponse({ schema_version: "1.0.0", items: [], next_cursor: null });
+  };
+  try {
+    const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30 });
+    assert.equal(result.items.length, 0);
+    assert.equal(requests[0].url, "/api/v1/owner/quant/strategies?limit=30");
+    assert.equal(requests[0].method, "GET");
+    assert.equal(requests[0].credentials, "same-origin");
+    assert.equal(requests[0].headers["X-CSRF-Token"], undefined);
+    assert.equal(requests[0].headers.Authorization, undefined);
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求契约", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  clearOwnerSessionMemory();
+  globalThis.fetch = async (url, init) => {
+    const request = { url: String(url), ...init };
+    requests.push(request);
+    if (request.url === "/api/v1/owner/session" && request.method === "POST") {
+      return jsonResponse({ csrf_token: "quant-strategy-csrf" });
+    }
+    return jsonResponse({ strategy_ref: "strategy_test", version: request.url.endsWith("/versions") ? 2 : 1 });
+  };
+  try {
+    const settings = { analysisBase: "/" };
+    await loginOwnerSession(settings, "test-password");
+    const definition = {
+      name: "均线策略",
+      description: "",
+      rule_set_version: "rules.v1",
+      algorithm_version: "strategy-evaluator.v1",
+      rules: { combination: "all", rules: [] },
+      parameter_schema: { type: "object" },
+      default_parameters: {}
+    };
+    await createQuantStrategy(settings, definition);
+    await appendQuantStrategyVersion(settings, "strategy_test", 1, definition);
+
+    assert.equal(requests[1].url, "/api/v1/owner/quant/strategies");
+    assert.equal(requests[1].method, "POST");
+    assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
+    assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "1.0.0", definition });
+    assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test/versions");
+    assert.equal(requests[2].method, "POST");
+    assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
+    assert.deepEqual(JSON.parse(requests[2].body), {
+      schema_version: "1.0.0", expected_version: 1, definition
+    });
+    assert.ok(requests.every(request => request.headers.Authorization === undefined));
+  } finally {
+    clearOwnerSessionMemory();
+    globalThis.fetch = originalFetch;
+  }
+});
+
