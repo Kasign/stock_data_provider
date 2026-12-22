@@ -47,6 +47,8 @@ const TASK_STATUSES = new Set(["queued", "running", "succeeded", "partial", "fai
  */
 export function createResearchRunView(ctx) {
   const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, persistRecentTaskHistory, setRecentTasksFeedback } = ctx;
+  // 当前 Run 的策略 Stage Output 仅在相同 RunRef 下展示，切换 Run 时不会串用旧结果。
+  let currentStrategyEvaluation = null;
 
 // 完整报告是否可创建由服务端模板清单决定，不在前端猜测模板是否注册。
 const TEMPLATE_BLOCKER_TEXT = Object.freeze({
