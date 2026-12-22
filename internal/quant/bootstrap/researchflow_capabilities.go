@@ -58,7 +58,7 @@ type ResearchflowCapabilities struct {
 	orderBookFactsPreparer       quantcontract.OrderBookFactsPreparer
 	limitPoolFactsPreparer       quantcontract.LimitPoolFactsPreparer
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
-	strategyEvaluationConfigured bool // 防止同一 Quant 能力集合重复注册策略 Stage。
+	strategyEvaluationConfigured bool                              // 防止同一 Quant 能力集合重复注册策略 Stage。
 	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
 
