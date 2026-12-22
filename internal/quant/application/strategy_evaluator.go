@@ -13,8 +13,10 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
+// ErrStrategyEvaluationInput 表示策略求值上下文或传入的指标结构不可信。
 var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation input")
 
+// StrategyEvaluatorAlgorithmVersion 固定当前规则解释器语义；升级时必须显式提升版本。
 const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
 
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
@@ -92,20 +94,22 @@ type StrategyEvaluationInput struct {
 	Metrics    []StrategyMetricInput // 本次明确提供的指标集合；缺少规则所需指标会返回 not_evaluable。
 }
 
+// StrategyRuleStatus 表示单条比较规则的执行结果。
 type StrategyRuleStatus string
 
 const (
-	StrategyRuleMatched      StrategyRuleStatus = "matched"
-	StrategyRuleNotMatched   StrategyRuleStatus = "not_matched"
-	StrategyRuleNotEvaluable StrategyRuleStatus = "not_evaluable"
+	StrategyRuleMatched      StrategyRuleStatus = "matched"       // 当前指标满足比较条件。
+	StrategyRuleNotMatched   StrategyRuleStatus = "not_matched"   // 指标有效，但比较条件不成立。
+	StrategyRuleNotEvaluable StrategyRuleStatus = "not_evaluable" // 缺少有效输入，不能判断条件是否成立。
 )
 
+// StrategyEvaluationStatus 表示多条规则汇总后的整体结果。
 type StrategyEvaluationStatus string
 
 const (
-	StrategyEvaluationMatched      StrategyEvaluationStatus = "matched"
-	StrategyEvaluationNotMatched   StrategyEvaluationStatus = "not_matched"
-	StrategyEvaluationNotEvaluable StrategyEvaluationStatus = "not_evaluable"
+	StrategyEvaluationMatched      StrategyEvaluationStatus = "matched"       // 按 all/any 组合规则，整体条件成立。
+	StrategyEvaluationNotMatched   StrategyEvaluationStatus = "not_matched"   // 输入完整，但整体条件不成立。
+	StrategyEvaluationNotEvaluable StrategyEvaluationStatus = "not_evaluable" // 至少一条规则缺少可用证据。
 )
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
