@@ -198,6 +198,26 @@ func TestGetResultsForRunFailsClosedOnCrossRunOrMissingOutputRefs(t *testing.T) 
 	}
 }
 
+func TestGetResultsForRunRejectsMismatchedPersistedRunIdentity(t *testing.T) {
+	stage := associationStage()
+	outputs := &associationStageOutputReader{}
+	results := &associationResultReader{}
+	reader, err := NewGetResultsForRun(
+		[]ResultOutputContract{associationContract()},
+		associationRunStageReader{set: RunStageSet{RunRef: "another_run", Stages: []RunStageSnapshot{stage}}},
+		outputs, results,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Execute(context.Background(), "run_1"); !errors.Is(err, ErrInvalidStoredRecord) {
+		t.Fatalf("mismatched persisted Run identity error = %v, want ErrInvalidStoredRecord", err)
+	}
+	if len(outputs.expectations) != 0 || len(results.reads) != 0 {
+		t.Fatalf("mismatched Run identity must stop before Output/Result reads: outputs=%d results=%v", len(outputs.expectations), results.reads)
+	}
+}
+
 func TestResultAssociationConstructorsRejectInvalidCatalog(t *testing.T) {
 	if _, err := NewResultAssociationVerifier(nil, associationRunStageReader{}, &associationStageOutputReader{}); err == nil {
 		t.Fatal("verifier accepted empty result output catalog")
