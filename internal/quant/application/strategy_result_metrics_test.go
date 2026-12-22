@@ -17,17 +17,17 @@ import (
 func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity(t *testing.T) {
 	sampleCount := 20
 	sourceMetric := metric.Metric{
-		MetricCode: "sma", Value: json.RawMessage("12.345678901234"),
+		MetricCode: "sma", Value: json.RawMessage(`"12.345678901234"`),
 		Unit: "CNY/share", Period: "20d", SystemAsOf: testStrategySystemAsOf,
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
-		CalculationVersion: "1.0.0", SampleCount: &sampleCount,
+		CalculationVersion: "sma20-decimal-exact-v1", SampleCount: &sampleCount,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}
 	payload, err := result.NewIndicatorPayload("sma", []metric.Metric{sourceMetric})
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := buildStrategyTestEnvelope(t, "indicator", "1.0.0", "1.0.0", "20d", "completed", payload)
+	envelope := buildStrategyTestEnvelope(t, "indicator", "1.0.0", "sma20-decimal-exact-v1", "20d", "completed", payload)
 	inputs, err := NewStrategyMetricInputsFromResult(envelope)
 	if err != nil {
 		t.Fatalf("NewStrategyMetricInputsFromResult() error = %v", err)
