@@ -4152,7 +4152,14 @@ type storedDailyBarSeriesGroup struct {
 //    尽可能返回最有希望满足覆盖率的单一来源；最终是否达标仍由后续覆盖率检查决定。
 //
 // FetchedAt、RecordedAt 等本地处理时间只用于审计，不能用于推断业务版本先后。
-func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int) ([]model.DailyBar, string) {
+// coherentStoredSeries 保留普通行情缓存/增量读取的选择方式：优先历史根数最多的完整来源组。
+// 普通行情路径没有 PIT 请求的历史覆盖证据，因此不使用 PIT 专属的达标/不达标分组规则。
+func coherentStoredSeries(bars []model.DailyBar, basis model.AdjustmentBasis) ([]model.DailyBar, string) {
+	return coherentStoredSeriesWithMinimum(bars, basis, len(bars)+1)
+}
+
+// coherentStoredSeriesWithMinimum 根据本次 PIT 请求的最低历史根数选择一组来源一致的日线。
+func coherentStoredSeriesWithMinimum(bars []model.DailyBar, basis model.AdjustmentBasis, minimumRequiredBars int) ([]model.DailyBar, string) {
 	groups := map[string]*storedDailyBarSeriesGroup{}
 	for _, bar := range bars {
 		source := strings.TrimSpace(bar.Source)
@@ -5327,7 +5334,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	// 先按本次请求计算最低历史覆盖根数，再选择来源组。
 	// 否则一个只有两根、但交易日期最新的来源，可能抢在完整历史来源前面。
 	minimumRequiredBars := s.minimumRequiredPITDailyBars(ctx, start, end, limit, asOf)
-	coherent, coherenceErr := coherentStoredSeries(revisions, storageBasis, minimumRequiredBars)
+	coherent, coherenceErr := coherentStoredSeriesWithMinimum(revisions, storageBasis, minimumRequiredBars)
 	if partialRevisionCount > 0 {
 		detail := fmt.Sprintf("partial daily-bar revisions excluded=%d", partialRevisionCount)
 		if coherenceErr == "" {

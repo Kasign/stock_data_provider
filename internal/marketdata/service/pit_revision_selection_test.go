@@ -87,7 +87,7 @@ func makeStoredBars(t *testing.T, source string, count int, newest string, quali
 func TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest(t *testing.T) {
 	newerButShort := makeStoredBars(t, "provider-a", 2, "2026-12-21", model.QualityValid)
 	olderButComplete := makeStoredBars(t, "provider-b", 61, "2026-12-19", model.QualityValid)
-	got, detail := coherentStoredSeries(append(newerButShort, olderButComplete...), model.AdjustmentNone, 40)
+	got, detail := coherentStoredSeriesWithMinimum(append(newerButShort, olderButComplete...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
@@ -101,7 +101,7 @@ func TestCoherentStoredSeriesPrefersCompleteCoverageThenNewest(t *testing.T) {
 func TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups(t *testing.T) {
 	olderMoreBars := makeStoredBars(t, "provider-a", 61, "2026-12-19", model.QualityValid)
 	newerEnoughBars := makeStoredBars(t, "provider-b", 55, "2026-12-21", model.QualityValid)
-	got, detail := coherentStoredSeries(append(olderMoreBars, newerEnoughBars...), model.AdjustmentNone, 40)
+	got, detail := coherentStoredSeriesWithMinimum(append(olderMoreBars, newerEnoughBars...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
@@ -115,7 +115,7 @@ func TestCoherentStoredSeriesUsesRecencyAmongCompleteGroups(t *testing.T) {
 func TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold(t *testing.T) {
 	moreHistory := makeStoredBars(t, "provider-a", 30, "2026-12-19", model.QualityValid)
 	newerButShorter := makeStoredBars(t, "provider-b", 20, "2026-12-21", model.QualityValid)
-	got, detail := coherentStoredSeries(append(moreHistory, newerButShorter...), model.AdjustmentNone, 40)
+	got, detail := coherentStoredSeriesWithMinimum(append(moreHistory, newerButShorter...), model.AdjustmentNone, 40)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
@@ -129,7 +129,7 @@ func TestCoherentStoredSeriesUsesBestCoverageWhenNoGroupMeetsThreshold(t *testin
 func TestCoherentStoredSeriesUsesAverageQualityAsTieBreaker(t *testing.T) {
 	valid := makeStoredBars(t, "provider-a", 10, "2026-12-21", model.QualityValid)
 	degraded := makeStoredBars(t, "provider-b", 10, "2026-12-21", model.QualityDegraded)
-	got, detail := coherentStoredSeries(append(valid, degraded...), model.AdjustmentNone, 5)
+	got, detail := coherentStoredSeriesWithMinimum(append(valid, degraded...), model.AdjustmentNone, 5)
 	if detail != "" {
 		t.Fatalf("coherentStoredSeries() 返回错误: %s", detail)
 	}
