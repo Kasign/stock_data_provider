@@ -198,6 +198,26 @@ func TestGetResultsForRunFailsClosedOnCrossRunOrMissingOutputRefs(t *testing.T) 
 	}
 }
 
+func TestGetResultsForRunPropagatesPersistedStageReadFailure(t *testing.T) {
+	readErr := errors.New("Researchflow Run/Stage storage unavailable")
+	outputs := &associationStageOutputReader{}
+	results := &associationResultReader{}
+	reader, err := NewGetResultsForRun(
+		[]ResultOutputContract{associationContract()},
+		associationRunStageReader{err: readErr},
+		outputs, results,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Execute(context.Background(), "run_1"); !errors.Is(err, readErr) {
+		t.Fatalf("Run/Stage read error = %v, want original storage error", err)
+	}
+	if len(outputs.expectations) != 0 || len(results.reads) != 0 {
+		t.Fatalf("failed Run/Stage read must stop before Output/Result reads: outputs=%d results=%v", len(outputs.expectations), results.reads)
+	}
+}
+
 func TestGetResultsForRunRejectsMismatchedPersistedRunIdentity(t *testing.T) {
 	stage := associationStage()
 	outputs := &associationStageOutputReader{}
