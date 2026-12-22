@@ -13,10 +13,10 @@ const repoRoot = path.resolve(webRoot, "..");
 const screenshotDir = path.resolve(process.env.BROWSER_SCREENSHOT_DIR || path.join(repoRoot, "browser-screenshots", "run-flow-interaction"));
 const viewports = [{ width: 320, height: 800 }, { width: 768, height: 1024 }, { width: 900, height: 900 }, { width: 1280, height: 900 }, { width: 1600, height: 1000 }];
 
-// 历史记录中的 task_id 就是 Researchflow run_ref；标的按契约要求带交易所后缀。
-const tasks = [
-  { task_id: "run-flow-b", run_id: "run-flow-b", created_at: "2026-10-30T06:30:00Z", symbols: ["000001.SZ"], task_type: "post_market_scan", status: "queued", baseRef: "/", updated_at: "2026-10-30T06:30:00Z" },
-  { task_id: "run-flow-a", run_id: "run-flow-a", created_at: "2026-10-30T06:20:00Z", symbols: ["600519.SH"], task_type: "post_market_scan", status: "running", baseRef: "/", updated_at: "2026-10-30T06:20:00Z" }
+// 服务端历史只返回 Run 摘要，不虚构证券列表；详情和 Stage 仍通过 RunRef 重新读取。
+const historyItems = [
+  { run_ref: "run-flow-b", status: "queued", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:30:00Z", created_at: "2026-10-30T06:30:00Z", started_at: null, finished_at: null, result_available: false, termination_reason: null },
+  { run_ref: "run-flow-a", status: "running", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: null, result_available: false, termination_reason: null }
 ];
 
 const server = createServer(async (req, res) => {
@@ -51,8 +51,7 @@ try {
     await context.addInitScript(seed => {
       // Root Server 单入口：连接配置由生产默认值决定，历史记录以 run_ref 保存。
       localStorage.setItem("stock-provider-webui.settings.v1", JSON.stringify({ marketBase: "/", analysisBase: "/" }));
-      localStorage.setItem("stock-provider-webui.recent-runs.v1", JSON.stringify(seed));
-    }, tasks);
+    });
     const page = await context.newPage();
     const pageErrors = [];
     page.on("pageerror", e => pageErrors.push(e.message));
@@ -63,6 +62,12 @@ try {
       const url = new URL(route.request().url());
       const pathname = url.pathname;
       const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+      if (pathname === "/api/v1/owner/setup" && route.request().method() === "GET") return json(200, { mode: "login" });
+      if (pathname === "/api/v1/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
+      if (pathname === "/api/v1/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-browser-csrf" });
+      if (pathname === "/api/v1/researchflow/runs" && route.request().method() === "GET") {
+        return json(200, { schema_version: "1.0.0", items: historyItems, next_cursor: null });
+      }
       // Run/Stage 聚合：无事件分页、无 next_after_sequence。
       const aggregateMatch = pathname.match(/^\/api\/v1\/researchflow\/runs\/(run-flow-[ab])$/);
       if (aggregateMatch) {
@@ -98,8 +103,9 @@ try {
     await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
     await page.locator("#research-panel-run").waitFor({ state: "visible" });
     await page.locator("#tasks-view").waitFor({ state: "visible" });
-    await page.locator('[data-open-task-id="run-flow-a"]').waitFor({ state: "visible" });
-    await page.locator('[data-open-task-id="run-flow-a"]').click();
+    await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+    await page.locator('[data-open-run-ref="run-flow-a"]').waitFor({ state: "visible" });
+    await page.locator('[data-open-run-ref="run-flow-a"]').click();
     await page.locator("#run-flow-dialog[open]").waitFor();
     const meta = page.locator(".run-flow-meta");
     assert.equal(await meta.evaluate(n => n.open), false, "task facts stay collapsed by default");
@@ -155,7 +161,7 @@ try {
     assert.match(await page.locator("#task-event-json").textContent(), /"status": "succeeded"/, "inspector exposes the projected stage status");
     await page.locator("#close-run-flow-dialog").click();
     await page.locator("#run-flow-dialog:not([open])").waitFor({ state: "hidden" });
-    await page.locator('[data-open-task-id="run-flow-b"]').click();
+    await page.locator('[data-open-run-ref="run-flow-b"]').click();
     await page.locator("#run-flow-dialog[open]").waitFor();
     await page.waitForFunction(() => document.querySelector("#task-id-value")?.textContent === "run-flow-b");
     assert.equal(await page.locator("#task-result-section").isVisible(), false, "old result cleared");
