@@ -3,10 +3,10 @@ import { $ } from "./lib/dom.js";
 import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion } from "./api.js";
 
 const METRICS = Object.freeze({
-  sma: { label: "20 日均线", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1" },
-  ma20_distance: { label: "均线偏离", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
-  momentum_5d: { label: "5 日动量", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
-  momentum_20d: { label: "20 日动量", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" }
+  sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1" },
+  ma20_distance: { label: "均线偏离（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
+  momentum_5d: { label: "5 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" },
+  momentum_20d: { label: "20 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0" }
 });
 const DECIMAL_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 
@@ -83,6 +83,8 @@ export function bindQuantStrategies({ getSettings }) {
     for (const item of strategies) {
       const option = document.createElement("option");
       option.value = item.strategy_ref + "|" + item.current_version;
+      option.dataset.metricCode = Array.isArray(item.rules?.rules) && item.rules.rules.length === 1
+        ? String(item.rules.rules[0]?.metric_code || "") : "";
       option.textContent = item.name + "（v" + item.current_version + "）";
       taskSelect.append(option);
     }
