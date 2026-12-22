@@ -123,6 +123,34 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	}
 }
 
+func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	cases := []struct {
+		name       string
+		tradeDate  string
+		systemAsOf string
+	}{
+		{name: "trade date", tradeDate: "2026-12-20", systemAsOf: testStrategySystemAsOf},
+		{name: "system as of", tradeDate: testStrategyTradeDate, systemAsOf: "2026-12-21T14:59:59Z"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			versionReader := &strategyRunVersionReader{version: version}
+			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
+				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testCase.tradeDate, testCase.systemAsOf, "0.09"),
+			}}
+			usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+				t.Fatalf("mixed context error = %v, want ErrStrategyEvaluationInput", err)
+			}
+		})
+	}
+}
+
 func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
