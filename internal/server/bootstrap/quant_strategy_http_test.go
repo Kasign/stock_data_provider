@@ -17,23 +17,23 @@ import (
 )
 
 type quantStrategyDefinitionsStub struct {
-	items      []quantcontract.StrategySummary
-	created    quantcontract.StrategyVersion
-	version    quantcontract.StrategyVersion
-	getErr     error
-	listErr    error
-	createErr  error
-	appendErr  error
-	getCalls   int
-	listCalls  int
+	items       []quantcontract.StrategySummary
+	created     quantcontract.StrategyVersion
+	version     quantcontract.StrategyVersion
+	getErr      error
+	listErr     error
+	createErr   error
+	appendErr   error
+	getCalls    int
+	listCalls   int
 	createCalls int
 	appendCalls int
-	cursor     *quantcontract.StrategyCursor
-	limit      int
-	ref        string
-	versionNo  uint64
-	expected   uint64
-	definition quantcontract.StrategyDefinition
+	cursor      *quantcontract.StrategyCursor
+	limit       int
+	ref         string
+	versionNo   uint64
+	expected    uint64
+	definition  quantcontract.StrategyDefinition
 }
 
 func (s *quantStrategyDefinitionsStub) Create(_ context.Context, definition quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
@@ -98,13 +98,13 @@ func newQuantStrategyHTTPTestHandler(t *testing.T, definitions quantcontract.Str
 	owner := &ownerSessionComposition{
 		authenticator: quantStrategyTestAuthenticator{
 			principal: platformsecurity.Principal{
-				Kind: platformsecurity.IdentityOwner,
+				Kind:       platformsecurity.IdentityOwner,
 				AuthMethod: platformsecurity.AuthMethodOwnerSession,
-				Subject: "owner",
+				Subject:    "owner",
 			},
 			cookie: cookie,
 		},
-		cookie: platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
+		cookie:       platformsecurity.SessionCookieConfig{Name: cookie.Name, Path: "/api", SameSite: http.SameSiteLaxMode},
 		researchflow: &researchflowOwnerComposition{strategyDefinitions: definitions},
 	}
 	handler, err := newQuantStrategyHTTPHandler(owner)
@@ -118,8 +118,8 @@ func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
 	return quantcontract.StrategyDefinition{
 		Name: "均线策略", Description: "测试策略",
 		RuleSetVersion: "rules.v1", AlgorithmVersion: "strategy-evaluator.v1",
-		Rules: json.RawMessage(`{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]}`),
-		ParameterSchema: json.RawMessage(`{"type":"object"}`),
+		Rules:             json.RawMessage(`{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]}`),
+		ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
 }
@@ -128,10 +128,10 @@ func TestQuantStrategyHTTPRequiresOwnerSession(t *testing.T) {
 	definitions := &quantStrategyDefinitionsStub{}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, definitions)
 	tests := []struct {
-		name string
+		name          string
 		authorization string
-		withCookie bool
-		wantStatus int
+		withCookie    bool
+		wantStatus    int
 	}{
 		{name: "Owner Bearer is rejected", authorization: "Bearer " + strings.Repeat("a", 43), wantStatus: http.StatusUnauthorized},
 		{name: "ambiguous credentials are rejected", authorization: "Bearer " + strings.Repeat("a", 43), withCookie: true, wantStatus: http.StatusBadRequest},
