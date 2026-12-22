@@ -157,7 +157,10 @@ try {
   assert.equal(await page.locator("#task-error").getAttribute("role"), "alert");
   assert.equal(await page.locator("#task-error-title").textContent(), "任务执行失败");
   assert.equal(await page.locator("#task-error-message").isVisible(), false, "failure detail is not fabricated from Stage reason codes");
-  assert.match(await page.locator("#task-error-code").textContent(), /market_snapshot_failed/);
+  assert.equal(await page.locator("#task-error-code").textContent(), "—", "Run history summary does not invent a Run-level failure code from a Stage reason");
+  await page.locator('#task-events [data-task-event-sequence="1"]').click();
+  assert.match(await page.locator("#task-event-json").textContent(), /market_snapshot_failed/,
+    "the actual failure reason remains available on its Stage detail");
   assert.match(await page.locator("#task-run-status-pill").textContent(), /分析失败/);
   assert.ok(resultReads.includes("run-failed"));
   await page.locator("#close-run-flow-dialog").click();
