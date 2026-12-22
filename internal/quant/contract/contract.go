@@ -80,7 +80,7 @@ type GetResult interface {
 var _ GetResult = (*quantapplication.GetResult)(nil)
 
 type GetResultsForRun interface {
-	Execute(context.Context, string, []RunStageSnapshot) ([]ResultEnvelope, error)
+	Execute(context.Context, string) ([]ResultEnvelope, error)
 }
 
 var _ GetResultsForRun = (*quantapplication.GetResultsForRun)(nil)
