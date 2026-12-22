@@ -1,7 +1,7 @@
 # SRV-CTR-001 Researchflow HTTP API 契约
 
 - 契约编号：SRV-CTR-001
-- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：授权领域结果读取）；1.2.0（additive：Owner Run 历史列表）
+- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：授权领域结果读取）；1.2.0（additive：Owner Run 历史列表）；1.3.0（additive：策略 Stage Output 读取）
 - 状态：FROZEN
 - 冻结日期：2026-11-23
 - 适用分支：repair_all
@@ -14,16 +14,17 @@
 
 ## 1. 范围与接口
 
-基础契约冻结创建、单条读取和取消接口；Owner 历史列表为第 9.4 节定义的 additive 路由，完整报告与领域结果读取分别遵循第 9.2、9.3 节：
+基础契约冻结创建、单条读取和取消接口；Owner 历史列表与策略 Stage Output 读取分别为第 9.4、9.5 节定义的 additive 路由，完整报告与领域结果读取分别遵循第 9.2、9.3 节：
 
 | 方法 | 路径 | Application | 用途 |
 |---|---|---|---|
 | POST | `/api/v1/researchflow/runs` | `CreateRunService.CreateRun` | 创建 Run 或按幂等键重放 |
 | GET | `/api/v1/researchflow/runs` | `ListRunsService.ListRuns` | 查询当前 Owner 的 Run 历史摘要 |
 | GET | `/api/v1/researchflow/runs/{run_ref}` | `GetRunService.GetRun` | 查询 Run 与 Stage 聚合状态 |
+| GET | `/api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output` | Owner GetRun + Strategy Stage Output Reader | 读取指定 Run 的策略评估结果（仅允许 `quant.strategy.evaluate`） |
 | POST | `/api/v1/researchflow/runs/{run_ref}/cancel` | `CancelRunService.CancelRun` | 持久化取消意图并返回最新聚合状态 |
 
-不开放 Run 搜索、模板 CRUD、事件流、Stage Output 内容读取、通知管理或独立 Quant/Research API。历史列表只返回分页摘要，不替代单条 Run、结果或报告授权读取。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
+不开放通用 Stage Output 内容读取、Run 搜索、模板 CRUD、事件流、通知管理或独立 Quant/Research API。唯一例外是第 9.5 节定义的策略评估 Stage Output 专用读取路由；它不接受任意 StageCode 或 OutputRef。历史列表只返回分页摘要，不替代单条 Run、结果或报告授权读取。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
 
 ## 2. 认证与请求安全
 
@@ -142,7 +143,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
   - `news.search_candidates@1.0.0`；当 News Search 与 Feed 共用组合 Output Registry 时使用 `news.search_candidates@1.2.0`。
   - `news.feed_collection@1.0.0`：仅在 Feed 来源配置有效时装配。
   - `quant.sma20@2.0.0`、`quant.factor@2.0.0`、`quant.trend@2.0.0`、`quant.risk@2.0.1`：分别按对应 Quant Stage 的 Data 前置条件装配；Risk 模板版本随其绑定的 Output Registry 版本变化，当前绑定 `2.0.1`。
-  - `quant.research@1.0.0`：仅在四个 Quant Stage 均已装配时，额外注册四 Stage 组合模板。四个 Stage 独立执行；单项输入不可用只阻断该 Stage，Run 可终态 `partial`。当前 1.0.0 是四 Stage 独立传播规则的正式模板版本；Risk 单 Stage Registry 版本由 Risk 模板单独绑定。
+  - `quant.research@1.1.0`：仅在四个基础 Quant Stage 与策略 Stage 均已装配时注册五 Stage 组合模板，绑定合并 Output Registry `1.9.0`；策略 Stage 为可选项，未选择策略时跳过，选择后等待 SMA20/Factor 完成再评估。四个基础 Stage 独立执行；单项输入不可用只阻断该 Stage，Run 可终态 `partial`。Risk 单 Stage Registry 版本由 Risk 模板单独绑定。
 - 模板发布由 Server Composition 在启动装配阶段完成；部署环境不能假设上述模板全部可用。缺少前置条件时不注册相应模板，不伪造空 Stage 或默认 Provider。
 - Run API 负责 Run 创建、查询、取消及条件注册的受限结果读取；模板可用不代表完整 A 股研究分析、Research Context/Evidence、LLM 生成、Run 级硬风险门禁或完整研究报告已经完成。
 - Provider 数据质量、算法正确性、证据 PIT 和领域规则仍归各自模块；不改变本 HTTP 契约。
@@ -150,7 +151,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ## 9. 版本与变更规则
 
-- 契约版本：1.2.0（1.0.0 基础 Run API、1.1.0 授权领域结果读取、1.2.0 Owner 历史列表）；各路由 DTO Schema 独立版本管理。
+- 契约版本：1.3.0（1.0.0 基础 Run API、1.1.0 授权领域结果读取、1.2.0 Owner 历史列表、1.3.0 策略 Stage Output 读取）；各路由 DTO Schema 独立版本管理。
 - OpenAPI 权威文件：`doc/server/openapi/researchflow.openapi.yaml`。
 - JSON Schema 权威文件：`doc/server/schema/SRV-CTR-001/`。
 - Golden：`doc/server/golden/SRV-CTR-001/`。
@@ -208,3 +209,14 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 - **数据边界**：列表不返回参数快照、Resolved Template、Stage、Attempt、Stage Output 或完整报告正文。用户点击记录后，仍通过既有单条 Run、`/results` 或 `/result` 接口执行资源级授权读取。
 - **错误语义**：无记录返回空 `items` 和 `next_cursor=null`；无效分页参数返回 400；未认证返回 401；Storage 故障返回 5xx。不能把查询失败伪装为空列表。
 - **Schema**：`doc/server/schema/SRV-CTR-001/run-history-response-1.0.0.schema.json`；OpenAPI 权威文件同步增加列表路由。响应设置 `Cache-Control: no-store`。
+
+
+### 9.5 策略评估 Stage Output 读取：strategy-stage-output-read-response-1.0.0（additive 路由）
+
+- **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output`，SRV-CTR-001 additive 版本为 1.3.0。路径中的 `stage_code` 只允许 `quant.strategy.evaluate`；不提供任意 Stage Output 查询能力。
+- **认证与授权**：仅 Root Owner Session，沿用第 2 节 GET 认证规则。读取服务先调用 Owner `GetRun` 完成 Run 资源级授权，再从该 Run 的持久化 Stage 集合取得 StageRef、OutputRef 和 QualitySummaryRef；浏览器不能提交或指定任何底层资源引用。
+- **关联校验**：Researchflow Stage Output Reader 继续校验 Run、Stage、Attempt、Payload、Quality Summary 的关联及各自 Schema/Registry 身份。Server 只返回 Quant 注册的策略评估 Payload，不返回 Quality Summary、Attempt 明细或其他 Stage Output。
+- **响应**：Envelope Schema 为 `doc/server/schema/SRV-CTR-001/strategy-stage-output-read-response-1.0.0.schema.json`，Golden 为 `doc/server/golden/SRV-CTR-001/strategy-stage-output-read-1.0.0.golden.json`；`stage_code` 固定 `quant.strategy.evaluate`，`output_type` 固定 `quant.strategy_evaluation`，`output_schema_version` 固定 `1.0.0`。Payload 直接引用 Quant Owner 的 `QNT-QSR-005-strategy-evaluation-stage-output-1.0.0` Schema，Server 不复制策略领域字段定义。
+- **可用性与缓存**：仅当 Quant 策略 Stage 已装配时注册路由；Stage 未创建、被跳过、未完成或输出不可用时返回 404，不返回空对象。成功响应设置 `Cache-Control: no-store`。
+- **错误语义**：`401` 未认证、`403` Run 资源级授权拒绝、`404` Run/Stage/Output 不存在或该能力未装配、`5xx` 存储及关联完整性故障。
+- **兼容性**：该路由只补充策略历史读取，不改变基础 Run、`/results`、`/result` 或 Owner 历史列表语义；不开放通用 Stage Output，也不新增策略结果表或第二套 Run 历史。

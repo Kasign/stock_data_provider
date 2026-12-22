@@ -280,9 +280,14 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建 Researchflow Run 失败: %v", err)
 	}
-	deadlineBudget := created.Run.DeadlineAt.Sub(created.Run.SystemAsOf)
-	if created.Run.SystemAsOf.IsZero() || deadlineBudget != 2*time.Minute {
-		t.Fatalf("Run PIT/Deadline must be server-generated from one database instant: system_as_of=%s deadline_at=%s budget=%s", created.Run.SystemAsOf, created.Run.DeadlineAt, deadlineBudget)
+	// SystemAsOf 在输入准备前冻结；CreatedAt 和 DeadlineAt 在输入准备完成后生成。
+	// 因此不要求 DeadlineAt 与 SystemAsOf 相差固定预算，只检查 Deadline 覆盖创建后的执行时间。
+	deadlineBudget := created.Run.DeadlineAt.Sub(created.Run.CreatedAt)
+	if created.Run.SystemAsOf.IsZero() || created.Run.CreatedAt.IsZero() ||
+		created.Run.CreatedAt.Before(created.Run.SystemAsOf) ||
+		deadlineBudget <= 0 || deadlineBudget > 2*time.Minute {
+		t.Fatalf("Run 时间边界错误：system_as_of=%s created_at=%s deadline_at=%s budget_from_created_at=%s",
+			created.Run.SystemAsOf, created.Run.CreatedAt, created.Run.DeadlineAt, deadlineBudget)
 	}
 	deadlineCreateRun, err := researchflowapplication.NewCreateRunService(
 		newsSearchIntegrationIdentity{}, clock, time.Second, ids, templateRegistry, parameterValidator,

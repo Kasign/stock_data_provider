@@ -92,10 +92,16 @@ func TestListFeedCandidatesUsesNewsAuthorizedEvidenceReader(t *testing.T) {
 		len(candidates[0].SubjectRefs) != 1 || candidates[0].SubjectRefs[0] != relationRefs[0] {
 		t.Fatalf("Feed candidates must contain only authorized metadata: %+v", candidates)
 	}
-	if len(reader.requests) != 3 ||
+	// 两条候选都先申请摘要；第二条在摘要和元数据两级均被拒绝，因此共四次读取。
+	if len(reader.requests) != 4 ||
+		reader.requests[0].NewsID != "news-1" ||
+		reader.requests[1].NewsID != "news-1" ||
+		reader.requests[2].NewsID != "news-2" ||
+		reader.requests[3].NewsID != "news-2" ||
 		reader.requests[0].RequestedContentLevel != newscontract.EvidenceContentSummary ||
 		reader.requests[1].RequestedContentLevel != newscontract.EvidenceContentMetadata ||
-		reader.requests[2].RequestedContentLevel != newscontract.EvidenceContentSummary {
+		reader.requests[2].RequestedContentLevel != newscontract.EvidenceContentSummary ||
+		reader.requests[3].RequestedContentLevel != newscontract.EvidenceContentMetadata {
 		t.Fatalf("unexpected authorized read sequence: %+v", reader.requests)
 	}
 	if len(diagnostics) != 1 || diagnostics[0] != "news_feed_candidate_not_authorized" {

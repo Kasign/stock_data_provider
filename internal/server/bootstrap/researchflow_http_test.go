@@ -517,3 +517,57 @@ func TestResearchflowCreateStopsWhenRunContextIsCancelled(t *testing.T) {
 		t.Fatalf("preparer/create calls = %d/%d, want 1/0", preparer.calls, create.calls)
 	}
 }
+
+type researchflowHTTPStageOutputReadStub struct {
+	record    researchflowStageOutputReadRecord
+	err       error
+	calls     int
+	runRef    string
+	stageCode string
+}
+
+func (stub *researchflowHTTPStageOutputReadStub) ReadStageOutput(
+	_ context.Context, runRef, stageCode string,
+) (researchflowStageOutputReadRecord, error) {
+	stub.calls++
+	stub.runRef = runRef
+	stub.stageCode = stageCode
+	return stub.record, stub.err
+}
+
+// 验证 HTTP 只投影策略 Stage 的已持久化 Payload，并禁止浏览器缓存历史结果。
+func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T) {
+	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_1","strategy_version":2,"security_id":"600000.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T08:00:00Z","status":"matched","rule_results":[]}`)
+	reader := &researchflowHTTPStageOutputReadStub{record: researchflowStageOutputReadRecord{
+		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
+		OutputType: "quant.strategy_evaluation", SchemaVersion: "1.0.0", Payload: payload,
+	}}
+	handler := &researchflowHTTPHandler{stageOutputRead: reader}
+	request := httptest.NewRequest(http.MethodGet,
+		"/api/v1/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
+	request.SetPathValue("run_ref", "run_strategy")
+	request.SetPathValue("stage_code", "quant.strategy.evaluate")
+	response := httptest.NewRecorder()
+
+	handler.getStageOutput(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("Stage Output read status = %d, want %d; body=%s", response.Code, http.StatusOK, response.Body.String())
+	}
+	if response.Header().Get("Cache-Control") != "no-store" ||
+		response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("Stage Output response security headers = %v", response.Header())
+	}
+	var result researchflowStageOutputResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode Stage Output response: %v", err)
+	}
+	if reader.calls != 1 || reader.runRef != "run_strategy" || reader.stageCode != "quant.strategy.evaluate" {
+		t.Fatalf("Stage Output reader request = %+v", reader)
+	}
+	if result.SchemaVersion != "1.0.0" || result.RunRef != "run_strategy" ||
+		result.StageCode != "quant.strategy.evaluate" || result.OutputType != "quant.strategy_evaluation" ||
+		result.OutputSchemaVersion != "1.0.0" || string(result.Payload) != string(payload) {
+		t.Fatalf("Stage Output HTTP projection = %+v", result)
+	}
+}

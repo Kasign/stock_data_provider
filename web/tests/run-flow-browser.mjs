@@ -165,7 +165,11 @@ try {
     assert.match(await page.locator("#task-status-pill").textContent(), /排队中/, "queued Run status is mapped to the page task status");
     assert.deepEqual(await page.locator("#task-events .event-state-label").allTextContents(), ["等待中", "等待中", "等待中", "等待中", "等待中"], "stale succeeded stages are replaced by fresh pending stages");
     // 切换任务后详情必须来自新 Run，不能残留上一个 Run 的 Stage 数据。
-    await page.locator('#task-events [data-task-event-sequence="4"]').click();
+    const riskNode = page.locator('#task-events .run-flow-node[data-event-sequence="4"]');
+    if (!(await riskNode.evaluate(node => node.open))) {
+      await riskNode.locator("summary").click();
+    }
+    await riskNode.locator('[data-task-event-sequence="4"]').click();
     const switchedDetail = await page.locator("#task-event-json").textContent();
     assert.match(switchedDetail, /"stage_ref": "stage-run-flow-b-quant.risk"/, "stage detail belongs to the newly opened Run");
     assert.doesNotMatch(switchedDetail, /run-flow-a/, "no stale stage detail from the previous Run");

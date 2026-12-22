@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "run_ref": "run_strategy",
+  "stage_code": "quant.strategy.evaluate",
+  "output_type": "quant.strategy_evaluation",
+  "output_schema_version": "1.0.0",
+  "payload": {
+    "run_ref": "run_strategy",
+    "strategy_ref": "strategy_1",
+    "strategy_version": 2,
+    "security_id": "600000.SH",
+    "trade_date": "2026-12-22",
+    "system_as_of": "2026-12-22T08:00:00Z",
+    "status": "matched",
+    "rule_results": []
+  }
+}

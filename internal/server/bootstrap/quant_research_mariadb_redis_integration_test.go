@@ -183,13 +183,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	templateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
 		if summary.Ref == "quant.research" &&
-			summary.Version == "1.0.0" {
+			summary.Version == "1.1.0" {
 			templateFound = true
 			break
 		}
 	}
 	if !templateFound {
-		t.Fatal("production WorkflowSet does not contain current quant.research@1.0.0")
+		t.Fatal("production WorkflowSet does not contain current quant.research@1.1.0")
 	}
 
 	expectedSystemAsOf, err := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
@@ -224,16 +224,16 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.research", TemplateVersion: "1.0.0",
+		TemplateRef:    "quant.research", TemplateVersion: "1.1.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
 		t.Fatalf("create quant.research Run: %v", err)
 	}
-	if len(created.Stages) != 4 {
-		t.Fatalf("created quant.research Stage count = %d, want 4", len(created.Stages))
+	if len(created.Stages) != 5 {
+		t.Fatalf("created quant.research Stage count = %d, want 5", len(created.Stages))
 	}
-	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk"} {
+	for _, code := range []string{"quant.sma20", "quant.factor", "quant.trend", "quant.risk", "quant.strategy.evaluate"} {
 		found := false
 		for _, stage := range created.Stages {
 			if stage.StageCode == code {
@@ -258,10 +258,17 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("read persisted quant.research Run: %v", err)
 	}
 
-	if loaded.Run.Status != string(researchflowdomain.RunCreated) || len(loaded.Stages) != 4 {
+	if loaded.Run.Status != string(researchflowdomain.RunCreated) || len(loaded.Stages) != 5 {
 		t.Fatalf("persisted Run shape: status=%s stages=%d", loaded.Run.Status, len(loaded.Stages))
 	}
 	for _, stage := range loaded.Stages {
+		// 未选择策略时，可选策略 Stage 应在创建阶段跳过，不进入 Worker。
+		if stage.StageCode == "quant.strategy.evaluate" {
+			if stage.Status != string(researchflowdomain.StageSkipped) {
+				t.Fatalf("optional strategy Stage status = %s, want skipped", stage.Status)
+			}
+			continue
+		}
 		if stage.Status != string(researchflowdomain.StagePending) {
 			t.Fatalf("Stage %s status = %s, want pending", stage.StageCode, stage.Status)
 		}
@@ -319,12 +326,19 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	if len(loaded.Stages) != 4 {
-		t.Fatalf("terminal Run has %d Stages, want 4", len(loaded.Stages))
+	if len(loaded.Stages) != 5 {
+		t.Fatalf("terminal Run has %d Stages, want 5", len(loaded.Stages))
 	}
 	for _, stage := range loaded.Stages {
 		if !researchflowdomain.StageStatus(stage.Status).Terminal() {
 			t.Fatalf("Stage %s did not reach a terminal state: %s", stage.StageCode, stage.Status)
+		}
+		// 被 Applicability 跳过的策略 Stage 不会创建 Attempt；其余四个 Stage 必须真实执行。
+		if stage.StageCode == "quant.strategy.evaluate" {
+			if stage.Status != string(researchflowdomain.StageSkipped) || stage.AttemptNo != 0 {
+				t.Fatalf("unselected strategy Stage should stay skipped without Attempt: status=%s attempt=%d", stage.Status, stage.AttemptNo)
+			}
+			continue
 		}
 		if stage.AttemptNo < 1 {
 			t.Fatalf("Stage %s was never dispatched by the real Worker", stage.StageCode)

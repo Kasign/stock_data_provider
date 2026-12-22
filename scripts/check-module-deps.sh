@@ -8,6 +8,7 @@
 #   - <module>/app、<module>/publicdto、<module>/stageport、<module>/stagecontract、<module>/contract：允许（公开 Port / DTO / 协议 / 身份契约 / 聚合契约）
 #   - research/application、quant/result：允许（这两个包是项目既有公开 Application Port / 冻结契约 DTO，
 #     包注释与跨模块消费者为证；不是内部实现包，禁止另建平行 DTO 造成第二权威）
+#   - server -> stockqa 根包：允许（该根包是当前 StockQA 唯一公开 Application API；不允许其他模块依赖）
 #   - notification/errors、quant/apperrors：允许（公开错误分类，避免消费者 import 内部实现包哨兵）
 #   - <module>/bootstrap：仅 Server 允许（组合根构造入口）
 #   - 其余跨模块 import：违规
@@ -53,6 +54,7 @@ is_allowed() {
   [[ "$dst" == "adapters" && "$sub" == storage/* ]] && return 0
   [[ "$dst" == "research" && "$sub" == "application" ]] && return 0
   [[ "$dst" == "quant" && "$sub" == "result" ]] && return 0
+  [[ "$dst" == "stockqa" && -z "$sub" && "$src" == "server" ]] && return 0
   [[ "$dst" == "notification" && "$sub" == "errors" ]] && return 0
   [[ "$dst" == "quant" && "$sub" == "apperrors" ]] && return 0
   if [[ -n "$sub" ]]; then

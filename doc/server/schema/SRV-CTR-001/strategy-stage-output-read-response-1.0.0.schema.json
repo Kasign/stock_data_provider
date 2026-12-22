@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:researchflow-strategy-stage-output-read-response:1.0.0",
+  "title": "Researchflow Strategy Stage Output Read Response",
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "run_ref": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "stage_code": { "const": "quant.strategy.evaluate" },
+    "output_type": { "const": "quant.strategy_evaluation" },
+    "output_schema_version": { "const": "1.0.0" },
+    "payload": {
+      "$ref": "../../../quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_ref",
+    "stage_code",
+    "output_type",
+    "output_schema_version",
+    "payload"
+  ],
+  "additionalProperties": false
+}

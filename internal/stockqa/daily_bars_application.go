@@ -1,3 +1,6 @@
+// Package stockqa 提供问股模块当前对 Server 开放的应用入口和请求/响应类型。
+//
+// Server 通过本包的导出 API 组合 Data 只读能力；问股模块内部实现不跨模块暴露。
 package stockqa
 
 import (
