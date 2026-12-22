@@ -133,7 +133,7 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 		newStrategyRunFactorEnvelope(t, "000001.SZ", testStrategyTradeDate, testStrategySystemAsOf, "0.09"),
 	}}
-	usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
+	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testCase.tradeDate, testCase.systemAsOf, "0.09"),
 			}}
-			usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
+			usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -229,7 +229,7 @@ func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *test
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
 	resultReader := &strategyRunResultReader{}
-	usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
+	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestEvaluateStrategyForRunPropagatesResultReadFailure(t *testing.T) {
 	readErr := errors.New("Run result read failed")
 	versionReader := &strategyRunVersionReader{version: version}
 	resultReader := &strategyRunResultReader{err: readErr}
-	usecase, err := NewEvaluateStrategyForRun(versionReader, resultReader, newTestStrategyEvaluator(t))
+	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
