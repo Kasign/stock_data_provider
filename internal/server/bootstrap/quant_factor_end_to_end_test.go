@@ -175,7 +175,7 @@ func quantFactorEndToEndDates(count int) []string {
 	return append([]string(nil), dates[:count]...)
 }
 
-// quantFactorEndToEndCloses 是 20 根连续交易日的真实量级收盘价。
+// quantFactorEndToEndCloses 提供 21 根连续交易日的真实量级收盘价。
 // 期望因子值由独立十进制计算得出，不在测试里复用被测算法。
 var quantFactorEndToEndCloses = []string{
 	"37.90", "38.10", "38.42", "38.05", "37.88", "38.30",
