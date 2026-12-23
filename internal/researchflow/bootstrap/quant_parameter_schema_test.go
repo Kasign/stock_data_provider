@@ -139,3 +139,15 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		t.Fatal("unknown Quant Risk applicability version accepted")
 	}
 }
+
+func TestQuantFactorApplicabilitySkipsWhenNoFactorMetricsAreRequired(t *testing.T) {
+	evaluator := quantFactorApplicabilityEvaluator{}
+	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion}
+	applicable, reason, err := evaluator.Evaluate(
+		context.Background(), rule,
+		json.RawMessage(`{"factor_codes":[],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
+	)
+	if err != nil || applicable || reason != "quant_factor_not_required" {
+		t.Fatalf("Factor Stage should be excluded when the strategy requires no Factor metrics: applicable=%v reason=%q err=%v", applicable, reason, err)
+	}
+}

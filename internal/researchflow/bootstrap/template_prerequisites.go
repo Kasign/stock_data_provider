@@ -182,9 +182,15 @@ func (quantFactorApplicabilityEvaluator) Evaluate(
 	if rule.RuleRef != quantFactorApplicabilityRuleRef || rule.RuleVersion != quantFactorApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant Factor applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
+	var object struct {
+		FactorCodes []string `json:"factor_codes"`
+	}
+	if err := json.Unmarshal(parameters, &object); err != nil {
 		return false, "", errors.New("Quant Factor applicability requires validated object parameters")
+	}
+	// 策略只引用 SMA 时，Factor Stage 没有需要生产的指标，应在调度前排除。
+	if len(object.FactorCodes) == 0 {
+		return false, "quant_factor_not_required", nil
 	}
 	return true, "", nil
 }
