@@ -8,6 +8,7 @@ import (
 	"io"
 	"math/big"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -105,6 +106,22 @@ func (set RuleSet) Validate() error {
 		}
 	}
 	return nil
+}
+
+// MetricCodes 返回策略实际引用的指标编码集合，去重并排序。
+// Run 准备阶段可直接使用该集合安排指标生产，避免 WebUI 自行猜测策略需要哪些因子。
+func (set RuleSet) MetricCodes() []string {
+	seen := make(map[string]struct{}, len(set.Rules))
+	codes := make([]string, 0, len(set.Rules))
+	for _, rule := range set.Rules {
+		if _, exists := seen[rule.MetricCode]; exists {
+			continue
+		}
+		seen[rule.MetricCode] = struct{}{}
+		codes = append(codes, rule.MetricCode)
+	}
+	sort.Strings(codes)
+	return codes
 }
 
 func validRuleText(value string, max int) bool {

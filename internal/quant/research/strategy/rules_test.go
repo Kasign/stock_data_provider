@@ -37,6 +37,25 @@ func TestParseRuleSetRejectsUnknownOrAmbiguousRules(t *testing.T) {
 	}
 }
 
+func TestRuleSetMetricCodesReturnsSortedUniqueCodes(t *testing.T) {
+	set := RuleSet{Rules: []Rule{
+		{MetricCode: "momentum_20d"},
+		{MetricCode: "ma20_distance"},
+		{MetricCode: "momentum_20d"},
+		{MetricCode: "momentum_5d"},
+	}}
+	got := set.MetricCodes()
+	want := []string{"ma20_distance", "momentum_20d", "momentum_5d"}
+	if len(got) != len(want) {
+		t.Fatalf("MetricCodes() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("MetricCodes() = %v, want %v", got, want)
+		}
+	}
+}
+
 func TestCompareDecimalUsesExactComparison(t *testing.T) {
 	matched, err := CompareDecimal("0.1000000000000000001", "0.1", OperatorGT)
 	if err != nil || !matched {
