@@ -216,16 +216,26 @@ func (evaluator *StrategyEvaluator) Evaluate(
 		}
 	}
 
-	// 任意一条规则不可评估时，整体也不可评估；不能让 all/any 把缺失证据隐藏掉。
-	if unavailableCount > 0 {
-		result.Status = StrategyEvaluationNotEvaluable
-		return result, nil
-	}
-	if ruleSet.Combination == strategy.CombineAll && matchedCount == len(ruleSet.Rules) ||
-		ruleSet.Combination == strategy.CombineAny && matchedCount > 0 {
-		result.Status = StrategyEvaluationMatched
-	} else {
-		result.Status = StrategyEvaluationNotMatched
+	// all 必须确认每条规则都满足，因此任何缺失都会让整体不可评估。
+	// any 只需要一条规则满足；即使其他规则缺失，已命中的规则也足以确定整体结果。
+	// 如果 any 没有命中且仍有缺失，才无法判断整体是否满足。
+	switch ruleSet.Combination {
+	case strategy.CombineAll:
+		if unavailableCount > 0 {
+			result.Status = StrategyEvaluationNotEvaluable
+		} else if matchedCount == len(ruleSet.Rules) {
+			result.Status = StrategyEvaluationMatched
+		} else {
+			result.Status = StrategyEvaluationNotMatched
+		}
+	case strategy.CombineAny:
+		if matchedCount > 0 {
+			result.Status = StrategyEvaluationMatched
+		} else if unavailableCount > 0 {
+			result.Status = StrategyEvaluationNotEvaluable
+		} else {
+			result.Status = StrategyEvaluationNotMatched
+		}
 	}
 	return result, nil
 }
