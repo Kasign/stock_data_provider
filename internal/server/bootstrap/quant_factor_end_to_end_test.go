@@ -188,8 +188,15 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	t.Helper()
 	cutoff := mustQuantFactorEndToEndTime(t, quantFactorEndToEndCutoff)
 	now := mustQuantFactorEndToEndTime(t, quantFactorEndToEndNow)
-	dates := quantFactorEndToEndDates(bars)
-	closes := append([]string(nil), quantFactorEndToEndCloses[:bars]...)
+	allDates := quantFactorEndToEndDates(len(quantFactorEndToEndCloses))
+	// 按请求根数取最近的样本，确保 20 根单指标测试仍使用原来的 20 根行情；
+	// 21 根批量测试则额外包含新增的最早交易日，不改变原有期望因子值。
+	start := len(allDates) - bars
+	if start < 0 {
+		t.Fatalf("测试行情样本不足：需要 %d 根，实际只有 %d 根", bars, len(allDates))
+	}
+	dates := append([]string(nil), allDates[start:]...)
+	closes := append([]string(nil), quantFactorEndToEndCloses[start:]...)
 
 	barsRead := make([]app.DailyBar, bars)
 	for index := range barsRead {
