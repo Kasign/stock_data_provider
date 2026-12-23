@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:stage:factor-quality-summary:2.0.0",
+  "title": "Quant Factor Batch Quality Summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "results"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.0.0"
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "schema_version",
+          "metric_code",
+          "quality_status",
+          "calendar_quality_status",
+          "expected_trading_days",
+          "observed_bars",
+          "minimum_required_bars",
+          "coverage_sufficient"
+        ],
+        "properties": {
+          "schema_version": {
+            "const": "1.0.0"
+          },
+          "metric_code": {
+            "type": "string",
+            "enum": [
+              "ma20_distance",
+              "momentum_5d",
+              "momentum_20d"
+            ]
+          },
+          "quality_status": {
+            "const": "valid"
+          },
+          "calendar_quality_status": {
+            "const": "valid"
+          },
+          "expected_trading_days": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "observed_bars": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minimum_required_bars": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "coverage_sufficient": {
+            "const": true
+          }
+        }
+      }
+    }
+  }
+}

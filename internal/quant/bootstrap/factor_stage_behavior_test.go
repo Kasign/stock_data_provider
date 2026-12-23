@@ -20,25 +20,24 @@ var (
 )
 
 type quantFactorStageAdapterStub struct {
-	request quantstage.FactorRequest
-	output  quantstage.FactorOutput
-	quality quantstage.FactorQualitySummary
+	request quantstage.FactorBatchRequest
+	outputs []quantstage.FactorOutput
+	qualities []quantstage.FactorQualitySummary
 	err     error
 	calls   int
 }
 
-func (stub *quantFactorStageAdapterStub) Execute(
-	_ context.Context,
-	request quantstage.FactorRequest,
-) (quantstage.FactorOutput, quantstage.FactorQualitySummary, error) {
+func (stub *quantFactorStageAdapterStub) ExecuteBatch(
+	_ context.Context, request quantstage.FactorBatchRequest,
+) ([]quantstage.FactorOutput, []quantstage.FactorQualitySummary, error) {
 	stub.calls++
 	stub.request = request
-	return stub.output, stub.quality, stub.err
+	return stub.outputs, stub.qualities, stub.err
 }
 
 func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	return &quantFactorStageAdapterStub{
-		output: quantstage.FactorOutput{
+		outputs: []quantstage.FactorOutput{{
 			SchemaVersion:      quantstage.FactorSchemaVersion,
 			ResultID:           quantFactorTestResultID,
 			SnapshotRef:        quantFactorTestSnapshotRef,
@@ -53,8 +52,8 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 			QualityStatus:      "valid",
 			ResultStatus:       "completed",
 			CalculationVersion: "1.0.0",
-		},
-		quality: quantstage.FactorQualitySummary{
+		}},
+		qualities: []quantstage.FactorQualitySummary{{
 			SchemaVersion:         quantstage.FactorQualitySchemaVersion,
 			MetricCode:            "ma20_distance",
 			QualityStatus:         "valid",
@@ -63,7 +62,7 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 			ObservedBars:          20,
 			MinimumRequiredBars:   20,
 			CoverageSufficient:    true,
-		},
+		}},
 	}
 }
 
@@ -84,7 +83,7 @@ func validQuantFactorResearchflowPolicy() resourcepolicy.Snapshot {
 }
 
 func validQuantFactorStageParameters() json.RawMessage {
-	return json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
+	return json.RawMessage(`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
 }
 
 func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *testing.T) {
@@ -100,7 +99,7 @@ func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if adapter.calls != 1 || adapter.request.FactorCode != "ma20_distance" ||
+	if adapter.calls != 1 || !reflect.DeepEqual(adapter.request.FactorCodes, []string{"ma20_distance"}) ||
 		adapter.request.Symbol != "600036.SH" || adapter.request.Limit != 20 ||
 		!reflect.DeepEqual(adapter.request.AllowedProviderCodes, []string{"eastmoney", "pytdx"}) {
 		t.Fatalf("Factor adapter did not receive the frozen Stage inputs: %+v", adapter)
@@ -111,34 +110,34 @@ func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *te
 		t.Fatalf("unexpected successful Factor Stage result: %+v", result)
 	}
 	if result.ProviderResult.OutputType != quantstage.FactorOutputType ||
-		result.ProviderResult.SchemaVersion != quantstage.FactorSchemaVersion {
+		result.ProviderResult.SchemaVersion != quantstage.FactorBatchSchemaVersion {
 		t.Fatalf("Factor Stage Output type/version drifted: %+v", result.ProviderResult)
 	}
-	if err := quantstage.ValidateFactorStageOutputJSON(result.ProviderResult.Payload); err != nil {
+	if err := quantstage.ValidateFactorBatchOutputJSON(result.ProviderResult.Payload); err != nil {
 		t.Fatalf("Factor Stage payload failed its validator: %v", err)
 	}
-	if err := quantstage.ValidateFactorQualitySummaryJSON(result.ProviderResult.QualitySummary); err != nil {
+	if err := quantstage.ValidateFactorBatchQualitySummaryJSON(result.ProviderResult.QualitySummary); err != nil {
 		t.Fatalf("Factor Stage quality summary failed its validator: %v", err)
 	}
 }
 
 func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 	adapter := validQuantFactorStageAdapterStub()
-	adapter.output.MetricStatus = "insufficient_data"
-	adapter.output.ResultStatus = "insufficient_data"
-	adapter.output.Value = json.RawMessage("null")
-	adapter.output.SampleCount = 5
-	adapter.output.MetricCode = "momentum_5d"
-	adapter.output.Period = "5d"
-	adapter.quality.MetricCode = "momentum_5d"
-	adapter.quality.ObservedBars = 5
-	adapter.quality.ExpectedTradingDays = 5
-	adapter.quality.MinimumRequiredBars = 1
+	adapter.outputs[0].MetricStatus = "insufficient_data"
+	adapter.outputs[0].ResultStatus = "insufficient_data"
+	adapter.outputs[0].Value = json.RawMessage("null")
+	adapter.outputs[0].SampleCount = 5
+	adapter.outputs[0].MetricCode = "momentum_5d"
+	adapter.outputs[0].Period = "5d"
+	adapter.qualities[0].MetricCode = "momentum_5d"
+	adapter.qualities[0].ObservedBars = 5
+	adapter.qualities[0].ExpectedTradingDays = 5
+	adapter.qualities[0].MinimumRequiredBars = 1
 
 	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
 		context.Background(), stageport.StageExecutionRequest{
 			StageCode:      quantstage.FactorStageCode,
-			Parameters:     json.RawMessage(`{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6}`),
+			Parameters:     json.RawMessage(`{"factor_codes":["momentum_5d"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6}`),
 			SystemAsOf:     time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC),
 			ResourcePolicy: validQuantFactorStagePolicy(),
 		},
