@@ -13,7 +13,7 @@ func TestLLMQuestionAnswerGeneratorUsesNoToolsAndRecordsActualModel(t *testing.T
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		ProviderID: "test-provider", RequestID: "response-request",
 		ResponseID: "response-1", Status: llm.ResponseCompleted,
-		OutputText: "市盈率是股价与每股收益的比值。",
+		OutputText:     "市盈率是股价与每股收益的比值。",
 		ModelRequested: "configured-model", ModelActual: "runtime-model",
 		ModelVersion: "runtime-version",
 	}}
@@ -54,24 +54,24 @@ func TestLLMQuestionAnswerGeneratorRejectsIncompleteOrEmptyResponse(t *testing.T
 		err      error
 	}{
 		{
-			name: "incomplete",
+			name:     "incomplete",
 			response: llm.ModelResponse{Status: llm.ResponseIncomplete, OutputText: "部分回答"},
 		},
 		{
 			name: "tool call",
 			response: llm.ModelResponse{
-				Status: llm.ResponseCompleted,
-				ToolCalls: []llm.ModelToolCall{{Name: "unexpected"}},
+				Status:     llm.ResponseCompleted,
+				ToolCalls:  []llm.ModelToolCall{{Name: "unexpected"}},
 				OutputText: "回答",
 			},
 		},
 		{
-			name: "empty",
+			name:     "empty",
 			response: llm.ModelResponse{Status: llm.ResponseCompleted},
 		},
 		{
 			name: "provider error",
-			err: errors.New("gateway unavailable"),
+			err:  errors.New("gateway unavailable"),
 		},
 	}
 	for _, test := range tests {
@@ -115,7 +115,7 @@ func TestLLMQuestionAnswerGeneratorRejectsProjectEvidenceForGeneralQuestion(t *t
 	quote := &QuoteReadResult{Symbol: "sh600000"}
 	if _, err := generator.Generate(context.Background(), "解释概念", QuestionDataResult{
 		Prepared: PreparedQuestion{Status: PreparationReady, Plan: &plan},
-		Quote: quote,
+		Quote:    quote,
 	}); err == nil {
 		t.Fatal("一般知识问题不能混入项目行情证据")
 	}
