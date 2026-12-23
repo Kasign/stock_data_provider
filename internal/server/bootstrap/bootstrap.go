@@ -154,6 +154,14 @@ func Run(ctx context.Context) (runErr error) {
 			if err != nil {
 				return fmt.Errorf("装配 StockQA 问题解释器失败: %w", err)
 			}
+			// 最终回答与问题解释共用同一个 Provider，但用途和提示词相互独立。
+			ownerSession.answerGenerator, err = stockqaapp.NewLLMQuestionAnswerGenerator(
+				llmRuntime.provider, llmRuntime.providerID, llmRuntime.modelID,
+				llmRuntime.requestTimeout, llmRuntime.capabilities,
+			)
+			if err != nil {
+				return fmt.Errorf("装配 StockQA 回答生成器失败: %w", err)
+			}
 		}
 		// 问股证券解析复用 Data 的证券目录，时间锚定复用 Platform 可信时钟。
 		// 这样模型只提供名称/代码线索，不能自行决定证券身份或分析时点。
