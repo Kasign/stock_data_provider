@@ -289,7 +289,17 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
 	if err = decoder.Decode(&parameters); err == nil { err = ensureQuantJSONEOF(decoder) }
-	if err != nil { return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil }
+	if err != nil {
+		return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
+	}
+	// 策略只引用 SMA 指标时，不需要生产 Factor 结果；将该 Stage 标记为跳过即可。
+	if len(parameters.FactorCodes) == 0 {
+		return stageport.StageExecutionResult{
+			AttemptStatus: stageport.AttemptSkipped,
+			StageStatus:   stageport.StageSkipped,
+			ReasonCodes:   []string{"quant_factor_not_required"},
+		}, nil
+	}
 	ctx = withQuantRunRef(ctx, request.RunRef)
 	outputs, qualities, err := executor.adapter.ExecuteBatch(ctx, quantstage.FactorBatchRequest{
 		FactorCodes: parameters.FactorCodes, Symbol: parameters.Symbol, StartDate: parameters.StartDate,

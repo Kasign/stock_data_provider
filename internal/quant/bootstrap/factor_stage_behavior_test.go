@@ -156,6 +156,25 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 	}
 }
 
+func TestQuantFactorStageExecutorSkipsWhenStrategyNeedsNoFactorMetrics(t *testing.T) {
+	adapter := &quantFactorStageAdapterStub{}
+	result, err := (quantFactorStageExecutor{adapter: adapter}).ExecuteStage(
+		context.Background(), stageport.StageExecutionRequest{
+			StageCode: quantstage.FactorStageCode,
+			Parameters: json.RawMessage(`{"factor_codes":[],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),
+			ResourcePolicy: validQuantFactorStagePolicy(),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if adapter.calls != 0 || result.AttemptStatus != stageport.AttemptSkipped ||
+		result.StageStatus != stageport.StageSkipped ||
+		!reflect.DeepEqual(result.ReasonCodes, []string{"quant_factor_not_required"}) {
+		t.Fatalf("empty Factor requirement should skip without calling the adapter: adapter=%+v result=%+v", adapter, result)
+	}
+}
+
 func TestQuantFactorStageExecutorRejectsWrongProviderPolicyBeforeCallingAdapter(t *testing.T) {
 	policy := stageport.ResourcePolicySnapshot{
 		PolicyRef:         stageport.QuantDailyBarsProvidersRef,

@@ -1,0 +1,149 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+)
+
+type strategyVersionReaderFake struct {
+	version quantstrategy.Version
+	err error
+	gotRef string
+	gotVersion uint64
+}
+
+func (fake *strategyVersionReaderFake) GetVersion(_ context.Context, ref string, version uint64) (quantstrategy.Version, error) {
+	fake.gotRef, fake.gotVersion = ref, version
+	return fake.version, fake.err
+}
+
+func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *testing.T) {
+	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
+		StrategyRef: "strategy-1",
+		Number: 7,
+		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
+			"combination":"all",
+			"rules":[
+				{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
+				{"rule_id":"r2","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
+				{"rule_id":"r3","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"10"}
+			]
+		}`)},
+	}}
+	preparer, err := NewStrategyRunInputPreparer(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := json.RawMessage(`{"stages":{
+		"quant.factor":{"factor_codes":["momentum_20d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-1","strategy_version":7}
+	}}`)
+	prepared, err := preparer.PrepareCreateRunParameters(
+		context.Background(), time.Time{}, "idem-1", "quant.research", "1.3.0", input,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	var factor struct {
+		FactorCodes []string `json:"factor_codes"`
+		Symbol string `json:"symbol"`
+	}
+	if err := json.Unmarshal(envelope.Stages["quant.factor"], &factor); err != nil {
+		t.Fatal(err)
+	}
+	if reader.gotRef != "strategy-1" || reader.gotVersion != 7 {
+		t.Fatalf("preparer did not load the pinned strategy version: %+v", reader)
+	}
+	if len(factor.FactorCodes) != 2 || factor.FactorCodes[0] != "ma20_distance" || factor.FactorCodes[1] != "momentum_5d" {
+		t.Fatalf("Factor codes were not derived from immutable rules: %v", factor.FactorCodes)
+	}
+	if factor.Symbol != "600000.SH" {
+		t.Fatalf("non-factor parameters were not preserved: %+v", factor)
+	}
+}
+
+func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
+	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
+		StrategyRef: "strategy-2",
+		Number: 1,
+		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
+			"combination":"all",
+			"rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]
+		}`)},
+	}}
+	preparer, err := NewStrategyRunInputPreparer(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := json.RawMessage(`{"stages":{
+		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-2","strategy_version":1}
+	}}`)
+	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var envelope struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if err := json.Unmarshal(prepared, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	var factor struct {
+		FactorCodes []string `json:"factor_codes"`
+	}
+	if err := json.Unmarshal(envelope.Stages["quant.factor"], &factor); err != nil {
+		t.Fatal(err)
+	}
+	if factor.FactorCodes == nil || len(factor.FactorCodes) != 0 {
+		t.Fatalf("SMA-only strategy should not request Factor production: %v", factor.FactorCodes)
+	}
+}
+
+func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
+	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
+		StrategyRef: "strategy-3",
+		Number: 1,
+		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
+			"combination":"all",
+			"rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]
+		}`)},
+	}}
+	preparer, err := NewStrategyRunInputPreparer(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := json.RawMessage(`{"stages":{
+		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-3","strategy_version":1}
+	}}`)
+	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
+		t.Fatal("metric without a published producer must not be silently omitted")
+	}
+}
+
+func TestStrategyRunInputPreparerPropagatesVersionReadError(t *testing.T) {
+	reader := &strategyVersionReaderFake{err: errors.New("repository unavailable")}
+	preparer, err := NewStrategyRunInputPreparer(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := json.RawMessage(`{"stages":{
+		"quant.factor":{"factor_codes":[],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-4","strategy_version":2}
+	}}`)
+	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
+		t.Fatal("strategy version lookup error was ignored")
+	}
+}

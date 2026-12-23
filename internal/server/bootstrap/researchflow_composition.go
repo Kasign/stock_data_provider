@@ -10,6 +10,7 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
@@ -88,29 +89,44 @@ func newResearchflowOwnerCompositionFromExecution(
 		return nil, errors.New("Researchflow Owner composition requires execution dependencies and a positive Run Deadline")
 	}
 	identity := ownerSessionResearchflowIdentity{}
-	var err error
-	var inputPreparer researchflowbootstrap.CreateRunInputPreparer
+	var strategyDefinitions quantcontract.StrategyDefinitions
+	var inputPreparers []researchflowbootstrap.CreateRunInputPreparer
+
+	// News 和 Quant 分别准备自己负责的输入，组合后交给 CreateRun，避免互相覆盖。
 	if execution.researchService != nil {
-		inputPreparer, err = researchflowbootstrap.NewNewsRunInputPreparer(execution.newsCapabilities, execution.researchService)
+		newsPreparer, err := researchflowbootstrap.NewNewsRunInputPreparer(
+			execution.newsCapabilities, execution.researchService,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("create Researchflow News Run input preparer: %w", err)
 		}
+		inputPreparers = append(inputPreparers, newsPreparer)
 	}
+	if execution.quantCapabilities != nil {
+		strategyDefinitions = execution.quantCapabilities.StrategyDefinitions()
+		if strategyDefinitions != nil {
+			strategyPreparer, err := quantbootstrap.NewStrategyRunInputPreparer(strategyDefinitions)
+			if err != nil {
+				return nil, fmt.Errorf("create Quant strategy Run input preparer: %w", err)
+			}
+			inputPreparers = append(inputPreparers, strategyPreparer)
+		}
+	}
+	inputPreparer := researchflowbootstrap.NewCompositeCreateRunInputPreparer(inputPreparers...)
+
 	services, err := researchflowbootstrap.NewOwnerServices(researchflowbootstrap.OwnerServicesDependencies{
 		Identity: identity, Clock: execution.clock, RunDeadline: runDeadline,
 		IDs: execution.ids, WorkflowSet: execution.workflowSet,
 		Persistence:              execution.persistence,
 		CompleteReportsAvailable: execution.projector != nil,
-		CreateRunInputPreparer:   inputPreparer,
+		CreateRunInputPreparer:    inputPreparer,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Owner Application services: %w", err)
 	}
 	var prepareRunInputs researchflowRunInputPreparer
-	var strategyDefinitions quantcontract.StrategyDefinitions
 	if execution.quantCapabilities != nil {
 		prepareRunInputs = execution.quantCapabilities
-		strategyDefinitions = execution.quantCapabilities.StrategyDefinitions()
 	}
 	return &researchflowOwnerComposition{
 		execution: execution, runDeadline: runDeadline, newsStage: execution.newsCapabilities,

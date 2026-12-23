@@ -1,0 +1,122 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+)
+
+// strategyVersionReader 只读取 Run 指定的不可变策略版本，不读取“当前最新版本”。
+type strategyVersionReader interface {
+	GetVersion(context.Context, string, uint64) (quantstrategy.Version, error)
+}
+
+// StrategyRunInputPreparer 根据 Run 固定的策略版本，自动派生本次需要生产的指标。
+type StrategyRunInputPreparer struct {
+	versions strategyVersionReader
+}
+
+const quantResearchTemplateRefForStrategyInputs = "quant.research"
+
+// NewStrategyRunInputPreparer 创建策略输入准备器。
+func NewStrategyRunInputPreparer(versions strategyVersionReader) (*StrategyRunInputPreparer, error) {
+	if versions == nil {
+		return nil, errors.New("Quant strategy version reader is required")
+	}
+	return &StrategyRunInputPreparer{versions: versions}, nil
+}
+
+type strategyRunInputEnvelope struct {
+	Stages map[string]json.RawMessage `json:"stages"`
+}
+
+type strategyRunStageParameters struct {
+	StrategyRef     string `json:"strategy_ref"`
+	StrategyVersion uint64 `json:"strategy_version"`
+}
+
+// PrepareCreateRunParameters 用策略固定版本的规则覆盖前端传入的 factor_codes。
+// 指标集合只由服务端读取的策略版本决定，前端提交的列表不作为生产依据。
+func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
+	ctx context.Context, _ time.Time, _ string, templateRef, _ string, parameters json.RawMessage,
+) (json.RawMessage, error) {
+	if p == nil || ctx == nil || templateRef != quantResearchTemplateRefForStrategyInputs {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	var envelope strategyRunInputEnvelope
+	if err := json.Unmarshal(parameters, &envelope); err != nil || envelope.Stages == nil {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	rawStrategy := envelope.Stages["quant.strategy.evaluate"]
+	if len(rawStrategy) == 0 {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	var stage strategyRunStageParameters
+	if err := json.Unmarshal(rawStrategy, &stage); err != nil ||
+		stage.StrategyRef == "" || stage.StrategyVersion == 0 {
+		return nil, errors.New("quant.research strategy_ref and strategy_version are required")
+	}
+
+	// 必须读取 Run 指定的历史版本，避免策略后来编辑改变本次 Run 的输入。
+	version, err := p.versions.GetVersion(ctx, stage.StrategyRef, stage.StrategyVersion)
+	if err != nil {
+		return nil, fmt.Errorf("load Quant strategy version %s/%d: %w", stage.StrategyRef, stage.StrategyVersion, err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rules, err := quantstrategy.ParseRuleSet(version.Rules)
+	if err != nil {
+		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
+	}
+
+	factorCodes := make([]string, 0, len(rules.Rules))
+	for _, metricCode := range rules.MetricCodes() {
+		switch metricCode {
+		case quantregistry.ProductionSMA20Code:
+			// SMA20 由独立的 quant.sma20 Stage 生产，不放进 Factor Stage。
+		case quantregistry.ProductionMADistanceCode,
+			quantregistry.ProductionMomentum5Code,
+			quantregistry.ProductionMomentum20Code:
+			factorCodes = append(factorCodes, metricCode)
+		default:
+			return nil, fmt.Errorf("Quant strategy metric %q has no Researchflow producer", metricCode)
+		}
+	}
+
+	rawFactor := envelope.Stages["quant.factor"]
+	if len(rawFactor) == 0 {
+		return nil, errors.New("quant.research quant.factor parameters are required")
+	}
+	var factorParameters map[string]json.RawMessage
+	if err := json.Unmarshal(rawFactor, &factorParameters); err != nil || factorParameters == nil {
+		return nil, errors.New("quant.research quant.factor parameters must be an object")
+	}
+	encodedCodes, err := json.Marshal(factorCodes)
+	if err != nil {
+		return nil, fmt.Errorf("encode derived Factor codes: %w", err)
+	}
+	factorParameters["factor_codes"] = encodedCodes
+	envelope.Stages["quant.factor"], err = json.Marshal(factorParameters)
+	if err != nil {
+		return nil, fmt.Errorf("encode prepared Factor parameters: %w", err)
+	}
+	prepared, err := json.Marshal(envelope)
+	if err != nil {
+		return nil, fmt.Errorf("encode prepared Quant Run parameters: %w", err)
+	}
+	return prepared, nil
+}
+
+var _ interface {
+	PrepareCreateRunParameters(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
+} = (*StrategyRunInputPreparer)(nil)
