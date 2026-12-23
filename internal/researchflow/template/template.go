@@ -216,6 +216,10 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 			}
 		}
 		if stage.GateType == "hard_risk" {
+			// 硬风险门槛不能使用 wait-only 依赖，否则上游风险事实失败时可能继续执行。
+			if stage.DependencyFailurePolicy == domain.DependencyFailureContinue {
+				return fmt.Errorf("%w: hard risk stage %s cannot ignore dependency failures", ErrInvalidTemplate, stage.Code)
+			}
 			if gates == nil || !gates.Contains(stage.Code) {
 				return fmt.Errorf("%w: hard risk stage %s is not registered", ErrInvalidTemplate, stage.Code)
 			}

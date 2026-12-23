@@ -117,6 +117,16 @@ func TestHardRiskGateMustBeRegisteredAndFailClosed(t *testing.T) {
 	if err := Validate(tmpl, testGates{"market": true}); err != nil {
 		t.Fatal(err)
 	}
+
+	// wait-only 只适用于可选输入，不能让硬风险门槛忽略上游风险事实失败。
+	tmpl = testTemplate()
+	tmpl.RequiresHardRiskGate = true
+	tmpl.Stages[1].GateType = "hard_risk"
+	tmpl.Stages[1].DependencyFailurePolicy = domain.DependencyFailureContinue
+	tmpl.Stages[1].Propagation = p
+	if err := Validate(tmpl, testGates{"summary": true}); err == nil {
+		t.Fatal("hard risk gate accepted wait-only dependency policy")
+	}
 }
 
 func TestFingerprintCanonicalizesJSONAndSetLikeCollections(t *testing.T) {
