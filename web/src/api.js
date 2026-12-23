@@ -910,3 +910,47 @@ export function listNewsEvidence(settings, body, signal) {
 export function getServerDiagnostics(settings, signal) {
   return ownerRequest(settings, "/api/diagnostics", { signal });
 }
+
+
+// StockQA 会话与问答 API。所有请求复用 Owner Session Cookie，写操作使用内存中的 CSRF Token。
+function stockQAConversationID(value) {
+  const id = String(value ?? "").trim();
+  if (!id || id !== String(value) || id.length > 64) throw new Error("问股会话 ID 无效。");
+  return id;
+}
+export function listStockQAConversations(settings, { limit = 100, signal } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) return Promise.reject(new Error("问股会话列表数量必须在 1 到 100 之间。"));
+  const query = new URLSearchParams({ limit: String(limit) });
+  return ownerRequest(settings, "/api/v1/stockqa/conversations?" + query.toString(), { signal });
+}
+export function createStockQAConversation(settings, title = "新建问股", signal) {
+  const value = String(title ?? "").trim() || "新建问股";
+  if (Array.from(value).length > 255) return Promise.reject(new Error("问股会话标题不能超过 255 个字符。"));
+  return ownerRequest(settings, "/api/v1/stockqa/conversations", {
+    method: "POST", body: { schema_version: "1.0.0", title: value }, signal, csrf: true
+  });
+}
+export function getStockQAConversation(settings, conversationID, signal) {
+  const id = stockQAConversationID(conversationID);
+  return ownerRequest(settings, "/api/v1/stockqa/conversations/" + encodeURIComponent(id), { signal });
+}
+export function listStockQAMessages(settings, conversationID, { afterSequence = 0, limit = 500, signal } = {}) {
+  const id = stockQAConversationID(conversationID);
+  if (!Number.isSafeInteger(afterSequence) || afterSequence < 0) return Promise.reject(new Error("问股消息游标无效。"));
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) return Promise.reject(new Error("问股消息读取数量必须在 1 到 500 之间。"));
+  const query = new URLSearchParams({ after_sequence: String(afterSequence), limit: String(limit) });
+  return ownerRequest(settings, "/api/v1/stockqa/conversations/" + encodeURIComponent(id) + "/messages?" + query.toString(), { signal });
+}
+export function askStockQAQuestion(settings, conversationID, question, signal) {
+  const id = stockQAConversationID(conversationID), value = String(question ?? "");
+  if (!value.trim() || Array.from(value).length > 4000) return Promise.reject(new Error("问题不能为空，且不能超过 4000 个字符。"));
+  return ownerRequest(settings, "/api/v1/stockqa/conversations/" + encodeURIComponent(id) + "/messages", {
+    method: "POST", body: { schema_version: "1.0.0", question: value }, signal, csrf: true
+  });
+}
+export function deleteStockQAConversation(settings, conversationID, signal) {
+  const id = stockQAConversationID(conversationID);
+  return ownerRequest(settings, "/api/v1/stockqa/conversations/" + encodeURIComponent(id), {
+    method: "DELETE", signal, csrf: true
+  });
+}

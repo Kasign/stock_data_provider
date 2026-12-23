@@ -456,3 +456,26 @@
   .event-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .event-detail-header { flex-direction: column; }
 }
+
+
+/* StockQA 服务端会话列表与消息气泡；模型输出只按纯文本展示。 */
+.chat-session-list { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+.chat-session-item {
+  display: flex; flex-direction: column; gap: 5px; width: 100%; min-width: 0;
+  padding: 11px 12px; border: 1px solid var(--border-soft); border-radius: 9px;
+  color: var(--text); background: var(--surface-soft); text-align: left; font: inherit;
+}
+.chat-session-item:hover { border-color: var(--accent); }
+.chat-session-item.is-active { border-color: var(--accent); background: var(--accent-soft); }
+.chat-session-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.chat-session-item small { color: var(--text-dim); font-size: 11px; }
+.chat-message { max-width: 94%; margin: 0 0 15px; padding: 12px 14px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--panel); }
+.chat-message.is-user { margin-left: auto; border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); background: var(--accent-soft); }
+.chat-message.is-assistant { margin-right: auto; }
+.chat-message-header { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 12px; }
+.chat-message-header strong { color: var(--text); }
+.chat-message-failed { color: var(--danger); font-size: 11px; }
+.chat-message-content { margin: 0; color: var(--text); font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-message-time { display: block; margin-top: 8px; color: var(--text-dim); font-size: 10px; }
+.chat-session-list-state[hidden] { display: none; }
+@media (max-width: 700px) { .chat-message { max-width: 100%; } }

@@ -20,11 +20,18 @@ import { normalizeStockSearchItems, renderStockSearchResultsView, updateStockSea
 import { syncPreferencesControls } from "./settings-preferences-view.js";
 import { resolveNotificationViewState } from "./notification-state.js";
 import { resolveChatViewState } from "./chat-state.js";
+import { bindStockQAChat } from "./stockqa-chat.js";
 import { resolveScreeningCapability, resolveScreeningTaskState, resolveScreeningCollectionState } from "./screening-state.js";
 import { buildScreeningDraftSummary, createScreeningCondition, deleteScreeningPlan, evaluateScreeningConditions, formatScreeningCondition, readScreeningPlans, saveScreeningPlan, screeningPlanSnapshot, selectScreeningResultRows } from "./screening-draft.js";
 import { buildScreeningCSV } from "./screening-export.js";
 import { resolveAlertCapability, resolveAlertEvaluationState, resolveAlertCollectionState } from "./alert-state.js";
 import {
+  listStockQAConversations,
+  createStockQAConversation,
+  getStockQAConversation,
+  listStockQAMessages,
+  askStockQAQuestion,
+  deleteStockQAConversation,
   analysisHealth,
   clearSettings,
   clearOwnerSessionMemory,
@@ -222,6 +229,18 @@ const state = {
   watchlistImportPreview: null
 };
 
+const stockQAChat = bindStockQAChat({
+  root: document.querySelector("#chat-view"),
+  getSettings: () => state.settings,
+  api: {
+    listConversations: listStockQAConversations,
+    createConversation: createStockQAConversation,
+    getConversation: getStockQAConversation,
+    listMessages: listStockQAMessages,
+    askQuestion: askStockQAQuestion,
+    deleteConversation: deleteStockQAConversation
+  }
+});
 const marketOverview = bindMarketOverview(() => state.settings, (item, source, targetView) => selectStockFromMarket(item, source, targetView));
 const stockResearch = bindStockResearch(() => state.settings, () => getQuerySymbol());
 const dataCenter = bindDataCenter(() => state.settings);
@@ -976,7 +995,7 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
       (previousView !== nextView || previousSub !== state.sub)) {
     void refreshServices();
   }
-  if (nextView === "chat" && previousView !== "chat") syncChatStockContextFromMarket();
+  if (nextView === "chat" && previousView !== "chat" && state.ownerSessionAuthenticated) void stockQAChat.refresh();
   const runFlowDialog = $("#run-flow-dialog");
   const onRunTab = nextView === "research" && state.sub === "run";
   if (!onRunTab && runFlowDialog?.open) runFlowDialog.close();
@@ -3936,6 +3955,7 @@ async function initializeOwnerSessionControls() {
     const setup = await getOwnerSetupStatus(state.settings);
     if (setup?.mode === "setup_required" || setup?.mode === "reset_required") {
       state.ownerSessionAuthenticated = false;
+      stockQAChat.setAuthenticated(false);
       ownerSessionSetupMode = setup.mode;
       clearOwnerSessionMemory();
       renderOwnerSessionControls(setup.mode);
@@ -3944,10 +3964,12 @@ async function initializeOwnerSessionControls() {
     ownerSessionSetupMode = "login";
     const session = await restoreOwnerSession(state.settings);
     state.ownerSessionAuthenticated = true;
+    stockQAChat.setAuthenticated(true);
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at });
     return true;
   } catch (error) {
     state.ownerSessionAuthenticated = false;
+    stockQAChat.setAuthenticated(false);
     clearOwnerSessionMemory();
     if (error?.status === 401) {
       renderOwnerSessionControls("logged_out", { message: "当前浏览器没有有效的 Owner Session，请登录。" });
@@ -3979,6 +4001,7 @@ $("#owner-login-form")?.addEventListener("submit", async (event) => {
     }
     form.reset();
     state.ownerSessionAuthenticated = true;
+    stockQAChat.setAuthenticated(true);
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at, message: setupMode ? "密码设置成功，已自动登录。" : "登录成功。" });
     refreshAuthenticatedWorkspace();
   } catch (error) {
@@ -3995,6 +4018,7 @@ $("#owner-session-logout")?.addEventListener("click", async () => {
   try {
     await logoutOwnerSession(state.settings);
     state.ownerSessionAuthenticated = false;
+    stockQAChat.setAuthenticated(false);
     state.runHistoryGeneration += 1;
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
@@ -4023,6 +4047,7 @@ $("#owner-password-change-form")?.addEventListener("submit", async (event) => {
   try {
     await changeOwnerPassword(state.settings, currentPassword, newPassword);
     state.ownerSessionAuthenticated = false;
+    stockQAChat.setAuthenticated(false);
     form.reset();
     renderOwnerSessionControls("logged_out", { message: "密码已修改，当前会话已失效，请使用新密码重新登录。" });
   } catch (error) {

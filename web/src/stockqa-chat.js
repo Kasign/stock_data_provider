@@ -1,0 +1,204 @@
+// StockQA 浏览器界面只管理交互状态；会话和消息的唯一权威数据来自服务端。
+import { resolveChatViewState } from "./chat-state.js";
+export function normalizeStockQAConversationPage(response) {
+  if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
+  return response.items.filter((item) => item && typeof item.conversation_id === "string" && typeof item.title === "string");
+}
+export function normalizeStockQAMessagePage(response, conversationID) {
+  if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID || !Array.isArray(response.items)) throw new Error("问股消息历史响应格式不正确。");
+  return response.items.filter((item) => item && typeof item.message_id === "string" &&
+    Number.isSafeInteger(item.sequence) && item.sequence > 0 &&
+    (item.role === "user" || item.role === "assistant") &&
+    (item.status === "complete" || item.status === "failed") && typeof item.content === "string"
+  ).sort((a, b) => a.sequence - b.sequence);
+}
+function find(root, selector) { return root?.querySelector(selector) || null; }
+function disable(node, value) {
+  if (!node) return;
+  node.disabled = Boolean(value);
+  node.setAttribute?.("aria-disabled", String(Boolean(value)));
+}
+export function bindStockQAChat({ root, getSettings, api }) {
+  const ui = {
+    capability: find(root, "#chat-capability-status"), sessionStatus: find(root, "#chat-session-status"),
+    sessionState: find(root, "#chat-session-list-state"), sessionList: find(root, "#chat-session-list"),
+    newSession: find(root, "#chat-new-session"), transcript: find(root, "#chat-message-list"),
+    error: find(root, "#chat-error-message"), retry: find(root, "#chat-retry"),
+    form: find(root, "#chat-composer-form"), input: find(root, "#chat-composer-input"),
+    send: find(root, "#chat-send"), copy: find(root, "#chat-copy-message"), export: find(root, "#chat-export-session")
+  };
+  const state = { authenticated: false, conversations: [], selected: null, messages: [], loading: false, sending: false, error: "", generation: 0 };
+  const settings = () => typeof getSettings === "function" ? getSettings() : {};
+  function status(node, label, tone) {
+    if (!node) return;
+    node.textContent = label;
+    node.className = "availability-pill " + tone;
+  }
+  function renderSessions() {
+    if (!ui.sessionList || !ui.sessionState) return;
+    ui.sessionList.replaceChildren();
+    const hasSessions = state.conversations.length > 0;
+    ui.sessionList.hidden = !hasSessions;
+    ui.sessionState.hidden = hasSessions;
+    if (!hasSessions) {
+      const heading = ui.sessionState.querySelector("strong");
+      if (heading) heading.textContent = state.authenticated ? "还没有问股会话" : "请先登录 Owner Session";
+      const description = ui.sessionState.querySelector("p");
+      if (description) description.textContent = state.authenticated ? "新建会话后即可开始提问；历史会话会保存在服务端。" : "登录后会自动读取服务端保存的会话，换浏览器登录也能恢复。";
+      return;
+    }
+    for (const conversation of state.conversations) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "chat-session-item";
+      const active = conversation.conversation_id === state.selected?.conversation_id;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+      button.disabled = state.sending;
+      const title = document.createElement("strong");
+      title.textContent = conversation.title || "新建问股";
+      const updated = document.createElement("small");
+      updated.textContent = conversation.last_message_at ? new Date(conversation.last_message_at).toLocaleString() :
+        new Date(conversation.updated_at || conversation.created_at).toLocaleString();
+      button.append(title, updated);
+      button.addEventListener("click", () => { void selectConversation(conversation.conversation_id); });
+      ui.sessionList.append(button);
+    }
+  }
+  function renderMessages() {
+    if (!ui.transcript) return;
+    ui.transcript.replaceChildren();
+    for (const message of state.messages) {
+      const article = document.createElement("article");
+      article.className = "chat-message " + (message.role === "user" ? "is-user" : "is-assistant");
+      const header = document.createElement("div"); header.className = "chat-message-header";
+      const author = document.createElement("strong"); author.textContent = message.role === "user" ? "我" : "问股助手";
+      header.append(author);
+      if (message.status === "failed") {
+        const failed = document.createElement("span"); failed.className = "chat-message-failed";
+        failed.textContent = "回答失败"; header.append(failed);
+      }
+      const content = document.createElement("p"); content.className = "chat-message-content";
+      // 模型输出按纯文本展示，不能把模型返回内容当成 HTML 执行。
+      content.textContent = message.content;
+      const time = document.createElement("small"); time.className = "chat-message-time";
+      time.textContent = message.created_at ? new Date(message.created_at).toLocaleString() : "";
+      article.append(header, content, time); ui.transcript.append(article);
+    }
+  }
+  function render() {
+    const viewState = resolveChatViewState({ supported: state.authenticated, loading: state.loading, error: state.error, session: state.selected, messages: state.messages });
+    root?.querySelectorAll("[data-chat-state]").forEach((node) => { node.hidden = node.dataset.chatState !== viewState; });
+    if (ui.transcript) ui.transcript.hidden = viewState !== "loaded";
+    if (ui.error && state.error) ui.error.textContent = state.error;
+    const hasSession = Boolean(state.selected);
+    disable(ui.newSession, !state.authenticated || state.loading || state.sending);
+    disable(ui.input, !state.authenticated || !hasSession || state.loading || state.sending || Boolean(state.error));
+    disable(ui.send, !state.authenticated || !hasSession || state.loading || state.sending || Boolean(state.error));
+    disable(ui.retry, !state.authenticated || state.loading || state.sending);
+    disable(ui.copy, true); disable(ui.export, true);
+    if (ui.form) ui.form.setAttribute("aria-label", state.authenticated ? "问股输入" : "请先登录后使用问股");
+    if (ui.input) ui.input.placeholder = hasSession ? "例如：分析一下贵州茅台最近的日线走势" : "请先新建或选择一个会话";
+    status(ui.capability, state.authenticated ? "问股服务已连接" : "请先登录", state.authenticated ? "is-local" : "is-warning");
+    status(ui.sessionStatus, state.loading ? "正在读取" : state.error ? "读取异常" : state.conversations.length ? (state.conversations.length + " 个会话") : state.authenticated ? "暂无会话" : "未登录",
+      state.error ? "is-warning" : state.authenticated ? "is-readonly" : "is-unavailable");
+    renderSessions();
+  }
+  async function loadMessages(conversation) {
+    const generation = ++state.generation;
+    state.loading = true; state.error = ""; state.selected = conversation; render();
+    try {
+      const response = await api.listMessages(settings(), conversation.conversation_id, { afterSequence: 0, limit: 500 });
+      if (generation !== state.generation) return false;
+      state.messages = normalizeStockQAMessagePage(response, conversation.conversation_id);
+      state.loading = false; renderMessages(); render(); return true;
+    } catch (error) {
+      if (generation !== state.generation) return false;
+      state.loading = false; state.error = error?.message || "读取问股历史失败。";
+      state.messages = []; renderMessages(); render(); return false;
+    }
+  }
+  async function selectConversation(id) {
+    const conversation = state.conversations.find((item) => item.conversation_id === id);
+    if (!conversation || state.sending) return false;
+    return loadMessages(conversation);
+  }
+  async function refresh() {
+    if (!state.authenticated) return false;
+    const generation = ++state.generation;
+    state.loading = true; state.error = ""; render();
+    try {
+      const response = await api.listConversations(settings(), { limit: 100 });
+      if (generation !== state.generation) return false;
+      state.conversations = normalizeStockQAConversationPage(response);
+      const selectedID = state.selected?.conversation_id;
+      state.selected = state.conversations.find((item) => item.conversation_id === selectedID) || state.conversations[0] || null;
+      state.messages = []; state.loading = false; render();
+      if (state.selected) return loadMessages(state.selected);
+      renderMessages(); render(); return true;
+    } catch (error) {
+      if (generation !== state.generation) return false;
+      state.loading = false; state.error = error?.message || "读取问股会话失败。";
+      state.conversations = []; state.selected = null; state.messages = [];
+      renderMessages(); render(); return false;
+    }
+  }
+  async function createConversation() {
+    if (!state.authenticated || state.loading || state.sending) return false;
+    const generation = ++state.generation;
+    state.loading = true; render();
+    try {
+      const response = await api.createConversation(settings(), "新建问股");
+      if (generation !== state.generation) return false;
+      if (!response?.conversation?.conversation_id) throw new Error("创建会话响应缺少会话 ID。");
+      const conversation = response.conversation;
+      state.conversations = [conversation, ...state.conversations.filter((item) => item.conversation_id !== conversation.conversation_id)];
+      state.selected = conversation; state.messages = []; state.loading = false;
+      renderMessages(); render(); ui.input?.focus(); return true;
+    } catch (error) {
+      if (generation !== state.generation) return false;
+      state.loading = false; state.error = error?.message || "创建问股会话失败。"; render(); return false;
+    }
+  }
+  async function sendQuestion() {
+    const question = String(ui.input?.value || "");
+    if (!state.authenticated || !state.selected || state.sending || !question.trim()) return false;
+    if (Array.from(question).length > 4000) { state.error = "问题不能超过 4000 个字符。"; render(); return false; }
+    const generation = state.generation, conversationID = state.selected.conversation_id;
+    state.sending = true; state.error = ""; render();
+    try {
+      const response = await api.askQuestion(settings(), conversationID, question);
+      if (generation !== state.generation) return false;
+      if (!response?.user_message || !response?.assistant_message) throw new Error("问股提交响应缺少用户消息或助手消息。");
+      state.messages = [...state.messages, response.user_message, response.assistant_message].sort((a, b) => a.sequence - b.sequence);
+      if (ui.input) ui.input.value = "";
+      const updated = { ...state.selected, updated_at: response.assistant_message.created_at || new Date().toISOString(),
+        last_message_at: response.assistant_message.created_at || new Date().toISOString() };
+      state.selected = updated;
+      state.conversations = [updated, ...state.conversations.filter((item) => item.conversation_id !== updated.conversation_id)];
+      state.sending = false; renderMessages(); render(); ui.input?.focus(); return true;
+    } catch (error) {
+      if (generation !== state.generation) return false;
+      // 超时不代表服务端没有处理；重新读取历史对账，绝不自动重复发送。
+      try {
+        const page = await api.listMessages(settings(), conversationID, { afterSequence: 0, limit: 500 });
+        if (generation === state.generation) { state.messages = normalizeStockQAMessagePage(page, conversationID); renderMessages(); }
+      } catch { /* 保留原始提交错误，等待用户决定是否重试。 */ }
+      if (generation !== state.generation) return false;
+      state.sending = false;
+      state.error = (error?.message || "问股提交失败。") + " 已尝试重新读取服务端历史；如未出现本次问题，请确认后再手动发送。";
+      render(); return false;
+    }
+  }
+  function setAuthenticated(authenticated) {
+    state.generation += 1; state.authenticated = Boolean(authenticated);
+    state.loading = false; state.sending = false; state.error = "";
+    state.conversations = []; state.selected = null; state.messages = [];
+    renderMessages(); render();
+    if (state.authenticated) void refresh();
+  }
+  ui.newSession?.addEventListener("click", () => { void createConversation(); });
+  ui.retry?.addEventListener("click", () => { void refresh(); });
+  ui.form?.addEventListener("submit", (event) => { event.preventDefault(); void sendQuestion(); });
+  render();
+  return { refresh, setAuthenticated, getState: () => ({ ...state, conversations: [...state.conversations], messages: [...state.messages] }) };
+}
