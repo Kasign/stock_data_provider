@@ -20,13 +20,13 @@ type QuestionTurn struct {
 // QuestionApplication 将问股准备、受控读取、回答生成和消息持久化串成一个服务端用例。
 // 浏览器只能提交问题文本，不能分别伪造 user/assistant 消息。
 type QuestionApplication struct {
-	repository       ConversationRepository
-	interpreter      QuestionInterpreter
-	securitySearch   SecuritySearchReader
-	timeSource       TimeSource
-	quote            *QuoteApplication
-	dailyBars        *DailyBarsApplication
-	answerGenerator  QuestionAnswerGenerator
+	repository      ConversationRepository
+	interpreter     QuestionInterpreter
+	securitySearch  SecuritySearchReader
+	timeSource      TimeSource
+	quote           *QuoteApplication
+	dailyBars       *DailyBarsApplication
+	answerGenerator QuestionAnswerGenerator
 }
 
 // NewQuestionApplication 创建完整问股用例；各项能力均由 Server 组合根注入。
@@ -104,8 +104,8 @@ func (a *QuestionApplication) Ask(
 	}
 	if prepared.Status != PreparationReady {
 		metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
-			PreparationStatus: prepared.Status,
-			Plan: prepared.Plan,
+			PreparationStatus:  prepared.Status,
+			Plan:               prepared.Plan,
 			SecurityResolution: prepared.SecurityResolution,
 		})
 		if metadataErr != nil {
@@ -143,19 +143,19 @@ func (a *QuestionApplication) Ask(
 			"保存问股证据摘要失败，请稍后重试。", "metadata", prepared)
 	}
 	metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
-		PreparationStatus: prepared.Status,
-		Plan: prepared.Plan,
+		PreparationStatus:  prepared.Status,
+		Plan:               prepared.Plan,
 		SecurityResolution: prepared.SecurityResolution,
-		EvidenceSummary: evidenceSummary,
-		ProviderID: answer.ProviderID,
-		ModelRequested: answer.ModelRequested,
-		ModelActual: answer.ModelActual,
-		ModelVersion: answer.ModelVersion,
-		RequestID: answer.RequestID,
-		ResponseID: answer.ResponseID,
-		ModelStartedAt: answer.StartedAt,
-		ModelFinishedAt: answer.FinishedAt,
-		ModelDurationMS: answer.DurationMS,
+		EvidenceSummary:    evidenceSummary,
+		ProviderID:         answer.ProviderID,
+		ModelRequested:     answer.ModelRequested,
+		ModelActual:        answer.ModelActual,
+		ModelVersion:       answer.ModelVersion,
+		RequestID:          answer.RequestID,
+		ResponseID:         answer.ResponseID,
+		ModelStartedAt:     answer.StartedAt,
+		ModelFinishedAt:    answer.FinishedAt,
+		ModelDurationMS:    answer.DurationMS,
 	})
 	if metadataErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
@@ -173,20 +173,20 @@ func (a *QuestionApplication) Ask(
 }
 
 type questionTurnMetadata struct {
-	PreparationStatus  PreparationStatus  `json:"preparation_status"`
-	Plan               *QuestionPlan      `json:"plan,omitempty"`
+	PreparationStatus  PreparationStatus   `json:"preparation_status"`
+	Plan               *QuestionPlan       `json:"plan,omitempty"`
 	SecurityResolution *SecurityResolution `json:"security_resolution,omitempty"`
-	EvidenceSummary    json.RawMessage    `json:"evidence_summary,omitempty"`
-	FailurePhase       string             `json:"failure_phase,omitempty"`
-	ProviderID         string             `json:"provider_id,omitempty"`
-	ModelRequested     string             `json:"model_requested,omitempty"`
-	ModelActual        string             `json:"model_actual,omitempty"`
-	ModelVersion       string             `json:"model_version,omitempty"`
-	RequestID          string             `json:"request_id,omitempty"`
-	ResponseID         string             `json:"response_id,omitempty"`
-	ModelStartedAt     time.Time          `json:"model_started_at,omitempty"`
-	ModelFinishedAt    time.Time          `json:"model_finished_at,omitempty"`
-	ModelDurationMS    int64              `json:"model_duration_ms,omitempty"`
+	EvidenceSummary    json.RawMessage     `json:"evidence_summary,omitempty"`
+	FailurePhase       string              `json:"failure_phase,omitempty"`
+	ProviderID         string              `json:"provider_id,omitempty"`
+	ModelRequested     string              `json:"model_requested,omitempty"`
+	ModelActual        string              `json:"model_actual,omitempty"`
+	ModelVersion       string              `json:"model_version,omitempty"`
+	RequestID          string              `json:"request_id,omitempty"`
+	ResponseID         string              `json:"response_id,omitempty"`
+	ModelStartedAt     time.Time           `json:"model_started_at,omitempty"`
+	ModelFinishedAt    time.Time           `json:"model_finished_at,omitempty"`
+	ModelDurationMS    int64               `json:"model_duration_ms,omitempty"`
 }
 
 // persistFailedTurn 记录失败阶段和安全提示，不把 Provider 内部错误或完整 Prompt 写入历史。
@@ -201,10 +201,10 @@ func (a *QuestionApplication) persistFailedTurn(
 	prepared PreparedQuestion,
 ) (QuestionTurn, error) {
 	metadata, err := marshalQuestionTurnMetadata(questionTurnMetadata{
-		PreparationStatus: prepared.Status,
-		Plan: prepared.Plan,
+		PreparationStatus:  prepared.Status,
+		Plan:               prepared.Plan,
 		SecurityResolution: prepared.SecurityResolution,
-		FailurePhase: phase,
+		FailurePhase:       phase,
 	})
 	if err != nil {
 		return QuestionTurn{}, fmt.Errorf("生成问股失败消息元数据失败: %w", err)
@@ -247,7 +247,7 @@ func marshalQuestionEvidenceSummary(data QuestionDataResult) (json.RawMessage, e
 			"domain": DomainDailyBars, "query": data.DailyBars.Query,
 			"symbol": snapshot.Symbol, "interval": snapshot.Interval,
 			"adjustment_basis": snapshot.AdjustmentBasis,
-			"quality_status": snapshot.QualityStatus, "warnings": snapshot.Warnings,
+			"quality_status":   snapshot.QualityStatus, "warnings": snapshot.Warnings,
 			"bar_count": len(snapshot.Bars),
 		})
 	default:
