@@ -97,15 +97,31 @@ func TestStockQARepositoryPersistsConversationAndMessagesByOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("追加助手消息失败: %v", err)
 	}
-	if first.Sequence != 1 || second.Sequence != 2 {
-		t.Fatalf("消息序号 = %d、%d，期望 1、2", first.Sequence, second.Sequence)
+	failed, err := repo.AppendMessage(ctx, stockqa.Message{
+		ID: "message-failed-" + suffix, ConversationID: conversationID, OwnerSubject: "owner",
+		Role: "assistant", Status: "failed", Content: "本轮模型调用失败，请稍后重试。",
+		Metadata: json.RawMessage(`{"failure_code":"llm_unavailable"}`),
+	})
+	if err != nil {
+		t.Fatalf("追加失败回答记录失败: %v", err)
 	}
-	messages, err := repo.ListMessages(ctx, "owner", conversationID, 0, 20)
-	if err != nil || len(messages) != 2 || messages[0].ID != first.ID || messages[1].ID != second.ID {
+	if first.Sequence != 1 || second.Sequence != 2 || failed.Sequence != 3 || failed.Status != "failed" {
+		t.Fatalf("消息序号/状态 = %d/%d/%d %s，期望 1/2/3 failed", first.Sequence, second.Sequence, failed.Sequence, failed.Status)
+	}
+	// 重新创建 Repository 后仍能读取同一批消息，验证历史不依赖原进程内存。
+	restartedRepo, err := NewRepository(db, nil)
+	if err != nil {
+		t.Fatalf("重新创建 Repository 失败: %v", err)
+	}
+	messages, err := restartedRepo.ListMessages(ctx, "owner", conversationID, 0, 20)
+	if err != nil || len(messages) != 3 || messages[0].ID != first.ID || messages[1].ID != second.ID || messages[2].ID != failed.ID {
 		t.Fatalf("消息回读 = %+v，错误 = %v", messages, err)
 	}
 	if string(messages[1].Metadata) != string(second.Metadata) {
 		t.Fatalf("消息元数据 = %s，期望 %s", messages[1].Metadata, second.Metadata)
+	}
+	if messages[2].Status != "failed" {
+		t.Fatalf("失败回答状态 = %q，期望 failed", messages[2].Status)
 	}
 	incremental, err := repo.ListMessages(ctx, "owner", conversationID, 1, 20)
 	if err != nil || len(incremental) != 1 || incremental[0].ID != second.ID {

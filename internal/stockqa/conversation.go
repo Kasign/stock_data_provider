@@ -24,7 +24,8 @@ type Conversation struct {
 	LastMessageAt *time.Time
 }
 
-// Message 保存会话中的一条用户或助手消息。
+// Message 保存一条用户或助手消息。
+// Status 区分正常回答与失败回答，确保模型失败也能作为历史记录恢复。
 // Metadata 只保存结构化的分析时点、证据引用和模型结果摘要，不保存完整 Prompt。
 type Message struct {
 	ID             string
@@ -32,6 +33,7 @@ type Message struct {
 	OwnerSubject   string
 	Sequence       uint64
 	Role           string
+	Status         string
 	Content        string
 	Metadata       json.RawMessage
 	CreatedAt      time.Time
@@ -68,6 +70,8 @@ func ValidateMessage(value Message) error {
 		strings.TrimSpace(value.ConversationID) == "" || len(value.ConversationID) > 64 ||
 		strings.TrimSpace(value.OwnerSubject) == "" || len(value.OwnerSubject) > 128 ||
 		(value.Role != "user" && value.Role != "assistant") ||
+		(value.Status != "" && value.Status != "complete" && value.Status != "failed") ||
+		(value.Role == "user" && value.Status == "failed") ||
 		strings.TrimSpace(value.Content) == "" || value.Sequence != 0 {
 		return ErrInvalidConversation
 	}

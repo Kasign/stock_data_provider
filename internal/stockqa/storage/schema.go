@@ -14,7 +14,7 @@ func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	}
 	required := map[string][]string{
 		"stockqa_conversations": {"conversation_id", "owner_subject", "title", "created_at", "updated_at", "last_message_at"},
-		"stockqa_messages":      {"message_id", "conversation_id", "owner_subject", "sequence_no", "role", "content", "metadata", "created_at"},
+		"stockqa_messages":      {"message_id", "conversation_id", "owner_subject", "sequence_no", "role", "status", "content", "metadata", "created_at"},
 	}
 	for table, columns := range required {
 		for _, column := range columns {

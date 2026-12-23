@@ -133,6 +133,9 @@ func (r *Repository) AppendMessage(ctx context.Context, value stockqa.Message) (
 	if ctx == nil {
 		return stockqa.Message{}, errors.New("context 不能为空")
 	}
+	if value.Status == "" {
+		value.Status = "complete"
+	}
 	if err := stockqa.ValidateMessage(value); err != nil {
 		return stockqa.Message{}, err
 	}
@@ -172,8 +175,8 @@ func (r *Repository) AppendMessage(ctx context.Context, value stockqa.Message) (
 	}
 	value.Sequence = lastSequence + 1
 	_, err = tx.ExecContext(ctx,
-		"INSERT INTO stockqa_messages (message_id, conversation_id, owner_subject, sequence_no, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		value.ID, value.ConversationID, value.OwnerSubject, value.Sequence, value.Role, value.Content, string(value.Metadata), createdAt)
+		"INSERT INTO stockqa_messages (message_id, conversation_id, owner_subject, sequence_no, role, status, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		value.ID, value.ConversationID, value.OwnerSubject, value.Sequence, value.Role, value.Status, value.Content, string(value.Metadata), createdAt)
 	if err != nil {
 		return stockqa.Message{}, fmt.Errorf("保存问股消息失败: %w", err)
 	}
@@ -208,7 +211,7 @@ func (r *Repository) ListMessages(ctx context.Context, ownerSubject, conversatio
 		return nil, fmt.Errorf("确认问股会话归属失败: %w", err)
 	}
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT message_id, conversation_id, owner_subject, sequence_no, role, content, metadata, created_at FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? AND sequence_no>? ORDER BY sequence_no ASC LIMIT ?",
+		"SELECT message_id, conversation_id, owner_subject, sequence_no, role, status, content, metadata, created_at FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? AND sequence_no>? ORDER BY sequence_no ASC LIMIT ?",
 		ownerSubject, conversationID, afterSequence, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询问股消息失败: %w", err)
@@ -219,7 +222,7 @@ func (r *Repository) ListMessages(ctx context.Context, ownerSubject, conversatio
 		var value stockqa.Message
 		var metadata string
 		if err := rows.Scan(&value.ID, &value.ConversationID, &value.OwnerSubject, &value.Sequence,
-			&value.Role, &value.Content, &metadata, &value.CreatedAt); err != nil {
+			&value.Role, &value.Status, &value.Content, &metadata, &value.CreatedAt); err != nil {
 			return nil, fmt.Errorf("读取问股消息失败: %w", err)
 		}
 		value.Metadata = json.RawMessage(metadata)

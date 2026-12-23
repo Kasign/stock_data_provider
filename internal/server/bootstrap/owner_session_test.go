@@ -86,6 +86,9 @@ func TestNewOwnerSessionCompositionBuildsProductionDependencies(t *testing.T) {
 	if composition == nil || composition.lifecycle == nil || composition.authenticator == nil {
 		t.Fatal("Owner Session lifecycle/authenticator 未完整构造")
 	}
+	if composition.stockqaRepositories == nil || composition.stockqaRepositories.Conversations == nil {
+		t.Fatal("StockQA 会话 Repository 未注入 Owner Session 组合")
+	}
 }
 
 func ownerSessionTestConfig() serverconfig.OwnerSession {
