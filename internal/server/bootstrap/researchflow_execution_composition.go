@@ -59,6 +59,19 @@ func newResearchflowComposition(
 	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmConfigs...)
 }
 
+// newResearchflowCompositionWithLLM 接收 Root Server 已创建的 Provider，避免在 Researchflow 内重复创建。
+func newResearchflowCompositionWithLLM(
+	ctx context.Context,
+	shared *serverresources.Resources,
+	newsRepository *newsmodulebootstrap.Repository,
+	newsConfig newscontract.Config,
+	capacity serverconfig.ResearchflowCapacity,
+	dataModule *marketdatabootstrap.Module,
+	llmRuntime *serverLLMComposition,
+) (*researchflowComposition, error) {
+	return newResearchflowCompositionWithDependencies(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmRuntime)
+}
+
 // newResearchflowCompositionWithSearchProviderSet 是 Server 的“总接线处”。
 // 它不负责执行新闻搜索或计算指标，而是把 Data、News、Quant、Researchflow 和 LLM 的现有能力连接起来。
 // 可以把各模块想成独立工具箱：这里负责把正确的工具交给正确的流程，不复制工具箱内部的业务代码。
@@ -70,6 +83,20 @@ func newResearchflowCompositionWithSearchProviderSet(
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,
 	searchProviders newsapp.ProviderSet,
+	llmConfigs ...serverconfig.LLM,
+) (*researchflowComposition, error) {
+	return newResearchflowCompositionWithDependencies(ctx, shared, newsRepository, newsConfig, capacity, dataModule, searchProviders, nil, llmConfigs...)
+}
+
+func newResearchflowCompositionWithDependencies(
+	ctx context.Context,
+	shared *serverresources.Resources,
+	newsRepository *newsmodulebootstrap.Repository,
+	newsConfig newscontract.Config,
+	capacity serverconfig.ResearchflowCapacity,
+	dataModule *marketdatabootstrap.Module,
+	searchProviders newsapp.ProviderSet,
+	llmRuntime *serverLLMComposition,
 	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
 	if ctx == nil || shared == nil || shared.DB == nil || shared.HTTPClient == nil || newsRepository == nil {
@@ -88,7 +115,15 @@ func newResearchflowCompositionWithSearchProviderSet(
 		llmRequestTimeout time.Duration
 		llmCapabilities   llm.CapabilityState
 	)
-	if len(llmConfigs) == 1 && llmConfigs[0].Configured {
+	if llmRuntime != nil {
+		// Root Server 已创建 Provider；报告生成直接复用，不再创建第二个 Adapter。
+		llmProvider = llmRuntime.provider
+		llmProviderID = llmRuntime.providerID
+		llmModel = llmRuntime.modelID
+		llmRequestTimeout = llmRuntime.requestTimeout
+		llmCapabilities = llmRuntime.capabilities
+	} else if len(llmConfigs) == 1 && llmConfigs[0].Configured {
+		// 保留内部构造入口供旧的组合单元测试使用；Root Server 生产路径必须走共享 Provider。
 		provider, err := llmtransport.NewResponsesAdapter(
 			shared, llmConfigs[0].Provider, llmConfigs[0].APIKey,
 			llmConfigs[0].Capabilities, llm.SystemClock{}, llmConfigs[0].Policy,
