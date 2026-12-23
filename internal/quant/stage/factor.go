@@ -144,3 +144,52 @@ func (adapter *FactorAdapter) Execute(
 	}
 	return output, quality, nil
 }
+
+
+// FactorBatchRequest 描述一次 Stage 需要计算的多个指标；公共行情输入只维护一份。
+type FactorBatchRequest struct {
+	FactorCodes []string
+	Symbol string
+	StartDate string
+	EndDate string
+	Limit int
+	SystemAsOf time.Time
+	AllowedProviderCodes []string
+}
+
+// ExecuteBatch 按策略引用的指标集合逐个生产 Quant Result。
+// 每个指标仍走现有 Execute 和 CreateFactorService，避免复制计算、授权及 PIT 逻辑。
+// 任一指标失败时返回错误，调用方不会拿到不完整且容易被误认为完整的结果集合。
+func (adapter *FactorAdapter) ExecuteBatch(
+	ctx context.Context,
+	request FactorBatchRequest,
+) ([]FactorOutput, []FactorQualitySummary, error) {
+	if len(request.FactorCodes) == 0 {
+		return nil, nil, ErrInvalidFactorStageRequest
+	}
+	seen := make(map[string]struct{}, len(request.FactorCodes))
+	outputs := make([]FactorOutput, 0, len(request.FactorCodes))
+	qualities := make([]FactorQualitySummary, 0, len(request.FactorCodes))
+	for _, code := range request.FactorCodes {
+		// 重复指标没有业务意义，也会造成同一 Run 重复关联相同指标结果。
+		if _, exists := seen[code]; exists {
+			return nil, nil, ErrInvalidFactorStageRequest
+		}
+		seen[code] = struct{}{}
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		output, quality, err := adapter.Execute(ctx, FactorRequest{
+			FactorCode: code, Symbol: request.Symbol,
+			StartDate: request.StartDate, EndDate: request.EndDate,
+			Limit: request.Limit, SystemAsOf: request.SystemAsOf,
+			AllowedProviderCodes: request.AllowedProviderCodes,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("produce Factor %s: %w", code, err)
+		}
+		outputs = append(outputs, output)
+		qualities = append(qualities, quality)
+	}
+	return outputs, qualities, nil
+}
