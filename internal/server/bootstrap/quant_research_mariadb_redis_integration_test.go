@@ -528,6 +528,107 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("2.3 不存在的 Run 不得读取其他 Run 的结果")
 	}
 
+	// 再创建一个真正选择策略的 Run，验证策略 Stage 在 MariaDB/Redis Worker 中执行并持久化 Output。
+	// 规则只引用 momentum_5d，输入准备器应从固定策略版本派生 factor_codes。
+	if owner.strategyDefinitions == nil {
+		t.Fatal("生产组合根未装配策略定义服务")
+	}
+	strategyDefinition := testQuantStrategyDefinition()
+	strategyDefinition.Name = "L3 动量策略"
+	strategyDefinition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]}`)
+	strategyVersion, err := owner.strategyDefinitions.Create(principalCtx, strategyDefinition)
+	if err != nil {
+		t.Fatalf("在 MariaDB 创建策略定义: %v", err)
+	}
+	var strategyParameters struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if err := json.Unmarshal(parameters, &strategyParameters); err != nil {
+		t.Fatalf("decode strategy Run parameters: %v", err)
+	}
+	strategyStageParameters, err := json.Marshal(struct {
+		StrategyRef     string `json:"strategy_ref"`
+		StrategyVersion uint64 `json:"strategy_version"`
+	}{StrategyRef: strategyVersion.StrategyRef, StrategyVersion: strategyVersion.Number})
+	if err != nil {
+		t.Fatalf("encode strategy Stage parameters: %v", err)
+	}
+	strategyParameters.Stages["quant.strategy.evaluate"] = strategyStageParameters
+	selectedStrategyParameters, err := json.Marshal(strategyParameters)
+	if err != nil {
+		t.Fatalf("encode selected strategy Run parameters: %v", err)
+	}
+	strategyRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("quant-research-l3-strategy-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "quant.research", TemplateVersion: "1.4.0",
+		InputSnapshotRefs: []string{}, Parameters: selectedStrategyParameters,
+	})
+	if err != nil {
+		t.Fatalf("create selected strategy Run: %v", err)
+	}
+	strategyRunDeadline := time.Now().Add(45 * time.Second)
+	var completedStrategyRun researchflowbootstrap.CreateRunResult
+	for {
+		select {
+		case workerErr := <-child.waitDone:
+			child.finished = true
+			t.Fatalf("Worker OS process exited during selected strategy L3 acceptance: %v\\n%s", workerErr, child.output.String())
+		default:
+		}
+		completedStrategyRun, err = owner.getRun.GetRun(principalCtx, strategyRun.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll selected strategy Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(completedStrategyRun.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(strategyRunDeadline) {
+			t.Fatalf("selected strategy Run %s did not finish; status=%s\\n%s",
+				strategyRun.Run.RunRef, completedStrategyRun.Run.Status, child.output.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	var strategyStage *researchflowapplication.StageSnapshot
+	for index := range completedStrategyRun.Stages {
+		stage := &completedStrategyRun.Stages[index]
+		if stage.StageCode == "quant.strategy.evaluate" {
+			strategyStage = stage
+			break
+		}
+	}
+	if strategyStage == nil || strategyStage.Status != string(researchflowdomain.StageSucceeded) || strategyStage.OutputRef == nil {
+		t.Fatalf("selected strategy Stage was not executed and persisted: stage=%+v run_status=%s\\n%s",
+			strategyStage, completedStrategyRun.Run.Status, child.output.String())
+	}
+	strategyOutputResource, err := stageOutputResources.GetStageOutputResource(ctx, *strategyStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read persisted strategy Stage Output: %v", err)
+	}
+	var strategyEvaluation struct {
+		RunRef          string `json:"run_ref"`
+		StrategyRef     string `json:"strategy_ref"`
+		StrategyVersion uint64 `json:"strategy_version"`
+		Status          string `json:"status"`
+		RuleResults     []struct {
+			RuleID   string `json:"rule_id"`
+			ResultID string `json:"result_id"`
+			Status   string `json:"status"`
+		} `json:"rule_results"`
+	}
+	if err := json.Unmarshal(strategyOutputResource.Content, &strategyEvaluation); err != nil {
+		t.Fatalf("decode persisted strategy evaluation: %v", err)
+	}
+	if strategyEvaluation.RunRef != strategyRun.Run.RunRef ||
+		strategyEvaluation.StrategyRef != strategyVersion.StrategyRef ||
+		strategyEvaluation.StrategyVersion != strategyVersion.Number ||
+		strategyEvaluation.Status != "matched" ||
+		len(strategyEvaluation.RuleResults) != 1 ||
+		strategyEvaluation.RuleResults[0].Status != "matched" ||
+		strategyEvaluation.RuleResults[0].ResultID == "" {
+		t.Fatalf("persisted strategy evaluation does not reference the selected version and real Factor Result: %+v",
+			strategyEvaluation)
+	}
+
 	// 停掉 Worker，避免它认领下面创建的第二个 Run 并引入非确定性输出。
 	child.stop(t)
 
