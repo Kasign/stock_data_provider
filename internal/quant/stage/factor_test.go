@@ -344,7 +344,7 @@ func TestFactorAdapterExecuteBatchRejectsDuplicateMetricCodes(t *testing.T) {
 	adapter := newTestFactorAdapter(t, creator, reader)
 	_, _, err := adapter.ExecuteBatch(context.Background(), FactorBatchRequest{
 		FactorCodes: []string{registry.ProductionMomentum5Code, registry.ProductionMomentum5Code},
-		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
+		Symbol:      "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
 		Limit: 1000, SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
 		AllowedProviderCodes: []string{"eastmoney"},
 	})

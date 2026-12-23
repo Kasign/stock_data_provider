@@ -140,6 +140,17 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	}
 }
 
+func TestQuantFactorParameterSchemaAcceptsEmptyDerivedFactorList(t *testing.T) {
+	validator, err := newParameterSchemaValidator()
+	if err != nil {
+		t.Fatal(err)
+	}
+	parameters := json.RawMessage(`{"factor_codes":[],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
+	if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, parameters); err != nil {
+		t.Fatalf("SMA-only strategy must allow an empty Factor list: %v", err)
+	}
+}
+
 func TestQuantFactorApplicabilitySkipsWhenNoFactorMetricsAreRequired(t *testing.T) {
 	evaluator := quantFactorApplicabilityEvaluator{}
 	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion}
