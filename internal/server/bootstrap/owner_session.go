@@ -96,6 +96,8 @@ type ownerSessionComposition struct {
 	answerGenerator stockqaapp.QuestionAnswerGenerator
 	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
 	stockqaRepositories *stockqabootstrap.Repositories
+	// questionApplication 将用户提问、受控读取、模型回答和两条消息持久化为一次服务端用例。
+	questionApplication *stockqaapp.QuestionApplication
 	cookie              platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
