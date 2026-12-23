@@ -21,12 +21,19 @@ type stockQAConversationHTTPHandler struct {
 	authenticator ownerSessionRequestAuthenticator
 	cookieName    string
 	repository    stockqa.ConversationRepository
+	application   *stockqa.QuestionApplication
 }
 
 // stockQACreateConversationRequest 是浏览器创建空会话时允许提交的字段；Owner 身份由服务端注入。
 type stockQACreateConversationRequest struct {
 	SchemaVersion string `json:"schema_version"`
 	Title         string `json:"title"`
+}
+
+// stockQAAskQuestionRequest 是问股提交接口唯一接受的输入；不接受角色、状态、Owner 或模型字段。
+type stockQAAskQuestionRequest struct {
+	SchemaVersion string `json:"schema_version"`
+	Question      string `json:"question"`
 }
 
 // stockQAConversationItem 是会话列表和详情使用的稳定 HTTP 投影，不暴露 OwnerSubject。
@@ -51,7 +58,7 @@ type stockQAMessageItem struct {
 
 func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
 	if owner == nil || owner.authenticator == nil || owner.stockqaRepositories == nil ||
-		owner.stockqaRepositories.Conversations == nil || owner.cookie.Name == "" {
+		owner.stockqaRepositories.Conversations == nil || owner.questionApplication == nil || owner.cookie.Name == "" {
 		return nil, errors.New("Owner Session and StockQA conversation repository are required")
 	}
 
@@ -59,6 +66,7 @@ func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Han
 		authenticator: owner.authenticator,
 		cookieName:    owner.cookie.Name,
 		repository:    owner.stockqaRepositories.Conversations,
+		application:   owner.questionApplication,
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/stockqa/conversations", handler.list)
@@ -66,6 +74,7 @@ func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Han
 	mux.HandleFunc("GET /api/v1/stockqa/conversations/{conversation_id}", handler.get)
 	mux.HandleFunc("DELETE /api/v1/stockqa/conversations/{conversation_id}", handler.delete)
 	mux.HandleFunc("GET /api/v1/stockqa/conversations/{conversation_id}/messages", handler.listMessages)
+	mux.HandleFunc("POST /api/v1/stockqa/conversations/{conversation_id}/messages", handler.ask)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Owner Session 认证同时执行 Host/Origin 与 CSRF 检查；不接受 Bearer 代替浏览器会话。
@@ -264,6 +273,74 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		response.NextAfterSequence = &next
 	}
 	h.writeJSON(w, http.StatusOK, response)
+}
+
+// ask 接收用户问题并执行完整问股用例；浏览器不能直接写入 assistant 消息。
+func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	conversationID := r.PathValue("conversation_id")
+	if conversationID == "" || len(conversationID) > 64 {
+		h.writeInvalidConversationID(w, r)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	var input stockQAAskQuestionRequest
+	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_question_request",
+			Message: "question request is invalid",
+		})
+		return
+	}
+	if err := stockqa.ValidateQuestion(stockqa.Question{Text: input.Question}); err != nil {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_question",
+			Message: "question must not be empty or exceed 4000 characters",
+		})
+		return
+	}
+	turn, err := h.application.Ask(r.Context(), ownerSubject, conversationID, input.Question)
+	if err != nil {
+		if errors.Is(err, stockqa.ErrConversationNotFound) {
+			writePublicError(w, r, http.StatusNotFound, publicError{
+				Class: "not_found", Code: "stockqa.conversation_not_found",
+				Message: "StockQA conversation was not found",
+			})
+			return
+		}
+		if errors.Is(err, stockqa.ErrInvalidConversation) {
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "stockqa.invalid_conversation",
+				Message: "StockQA conversation data is invalid",
+			})
+			return
+		}
+		h.writeInternalError(w, r)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, struct {
+		SchemaVersion string               `json:"schema_version"`
+		ConversationID string              `json:"conversation_id"`
+		UserMessage   stockQAMessageItem   `json:"user_message"`
+		AssistantMessage stockQAMessageItem `json:"assistant_message"`
+	}{
+		SchemaVersion: "1.0.0", ConversationID: conversationID,
+		UserMessage: projectStockQAMessage(turn.UserMessage),
+		AssistantMessage: projectStockQAMessage(turn.AssistantMessage),
+	})
+}
+
+func projectStockQAMessage(message stockqa.Message) stockQAMessageItem {
+	return stockQAMessageItem{
+		ID: message.ID, Sequence: message.Sequence, Role: message.Role,
+		Status: message.Status, Content: message.Content,
+		Metadata: append(json.RawMessage(nil), message.Metadata...),
+		CreatedAt: message.CreatedAt.UTC(),
+	}
 }
 
 // delete 删除当前 Owner 的会话；消息由数据库外键级联删除。
