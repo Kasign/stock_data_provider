@@ -146,8 +146,8 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			if stockQAErr != nil {
 				return nil, stockQAErr
 			}
-			mux.Handle("/api/v1/owner/stockqa/conversations", stockQAHandler)
-			mux.Handle("/api/v1/owner/stockqa/conversations/", stockQAHandler)
+			mux.Handle("/api/v1/stockqa/conversations", stockQAHandler)
+			mux.Handle("/api/v1/stockqa/conversations/", stockQAHandler)
 		}
 		mux.Handle("/api/v1/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {
