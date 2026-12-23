@@ -69,8 +69,8 @@ func TestOwnerSessionPrepareQuestionBuildsProductionBoundedPlan(t *testing.T) {
 	clock := &stockQATimeSourceStub{now: time.Date(2026, 12, 23, 2, 0, 0, 0, time.UTC)}
 	composition := newStockQAQuestionPreparationComposition(
 		stockqaapp.QuestionInterpretation{
-			Status: stockqaapp.InterpretationReady,
-			Intent: stockqaapp.IntentQuote,
+			Status:        stockqaapp.InterpretationReady,
+			Intent:        stockqaapp.IntentQuote,
 			SecurityQuery: "贵州茅台",
 		},
 		search,
@@ -172,7 +172,6 @@ func TestOwnerSessionPrepareQuestionReportsMissingInterpreter(t *testing.T) {
 		t.Fatalf("prepareQuestion() = %+v, %v; want explicit failed state", got, err)
 	}
 }
-
 
 // 输入不合法时返回明确失败状态，且不得调用解释器、证券目录或时间服务。
 func TestOwnerSessionPrepareQuestionRejectsInvalidInputWithoutCallingDependencies(t *testing.T) {
