@@ -1,0 +1,245 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/platform/security"
+	"example.com/stock-analysis-flow/internal/stockqa"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
+)
+
+type stockQAHTTPTestAuthenticator struct {
+	principal security.Principal
+}
+
+func (auth stockQAHTTPTestAuthenticator) Authenticate(request *http.Request) (*http.Request, *http.Cookie, error) {
+	ctx, err := security.WithPrincipal(request.Context(), auth.principal)
+	if err != nil {
+		return nil, nil, err
+	}
+	return request.WithContext(ctx), nil, nil
+}
+
+type stockQAHTTPTestRepository struct {
+	conversations map[string]stockqa.Conversation
+	messages      map[string][]stockqa.Message
+}
+
+func newStockQAHTTPTestRepository() *stockQAHTTPTestRepository {
+	return &stockQAHTTPTestRepository{
+		conversations: make(map[string]stockqa.Conversation),
+		messages:      make(map[string][]stockqa.Message),
+	}
+}
+
+func (repository *stockQAHTTPTestRepository) CreateConversation(_ context.Context, value stockqa.Conversation) error {
+	if _, exists := repository.conversations[value.ID]; exists {
+		return errors.New("duplicate conversation")
+	}
+	repository.conversations[value.ID] = value
+	return nil
+}
+
+func (repository *stockQAHTTPTestRepository) ListConversations(_ context.Context, owner string, limit int) ([]stockqa.Conversation, error) {
+	values := make([]stockqa.Conversation, 0)
+	for _, value := range repository.conversations {
+		if value.OwnerSubject == owner && len(values) < limit {
+			values = append(values, value)
+		}
+	}
+	return values, nil
+}
+
+func (repository *stockQAHTTPTestRepository) GetConversation(_ context.Context, owner, id string) (stockqa.Conversation, error) {
+	value, exists := repository.conversations[id]
+	if !exists || value.OwnerSubject != owner {
+		return stockqa.Conversation{}, stockqa.ErrConversationNotFound
+	}
+	return value, nil
+}
+
+func (repository *stockQAHTTPTestRepository) DeleteConversation(_ context.Context, owner, id string) error {
+	value, exists := repository.conversations[id]
+	if !exists || value.OwnerSubject != owner {
+		return stockqa.ErrConversationNotFound
+	}
+	delete(repository.conversations, id)
+	delete(repository.messages, id)
+	return nil
+}
+
+func (repository *stockQAHTTPTestRepository) AppendMessage(_ context.Context, value stockqa.Message) (stockqa.Message, error) {
+	conversation, exists := repository.conversations[value.ConversationID]
+	if !exists || conversation.OwnerSubject != value.OwnerSubject {
+		return stockqa.Message{}, stockqa.ErrConversationNotFound
+	}
+	value.Sequence = uint64(len(repository.messages[value.ConversationID]) + 1)
+	if value.Status == "" {
+		value.Status = "complete"
+	}
+	if value.CreatedAt.IsZero() {
+		value.CreatedAt = time.Now().UTC()
+	}
+	repository.messages[value.ConversationID] = append(repository.messages[value.ConversationID], value)
+	return value, nil
+}
+
+func (repository *stockQAHTTPTestRepository) ListMessages(_ context.Context, owner, id string, after uint64, limit int) ([]stockqa.Message, error) {
+	conversation, exists := repository.conversations[id]
+	if !exists || conversation.OwnerSubject != owner {
+		return nil, stockqa.ErrConversationNotFound
+	}
+	values := make([]stockqa.Message, 0)
+	for _, message := range repository.messages[id] {
+		if message.Sequence > after && len(values) < limit {
+			values = append(values, message)
+		}
+	}
+	return values, nil
+}
+
+func newStockQAConversationTestHandler(t *testing.T, repository stockqa.ConversationRepository) http.Handler {
+	t.Helper()
+	owner := &ownerSessionComposition{
+		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
+			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
+		}},
+		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+	}
+	handler, err := newStockQAConversationHTTPHandler(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
+}
+
+func TestStockQAConversationHTTPCreateListAndReadMessages(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	handler := newStockQAConversationTestHandler(t, repository)
+
+	createRequest := httptest.NewRequest(http.MethodPost, "/api/v1/owner/stockqa/conversations",
+		strings.NewReader(`{"schema_version":"1.0.0","title":"问股测试"}`))
+	createRequest.Header.Set("Content-Type", "application/json")
+	createResponse := httptest.NewRecorder()
+	handler.ServeHTTP(createResponse, createRequest)
+	if createResponse.Code != http.StatusCreated {
+		t.Fatalf("create status = %d, body = %s", createResponse.Code, createResponse.Body.String())
+	}
+	var created struct {
+		Conversation stockQAConversationItem `json:"conversation"`
+	}
+	if err := json.Unmarshal(createResponse.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(created.Conversation.ID, "conv_") || created.Conversation.Title != "问股测试" {
+		t.Fatalf("unexpected created conversation: %+v", created.Conversation)
+	}
+	stored := repository.conversations[created.Conversation.ID]
+	if stored.OwnerSubject != "owner" {
+		t.Fatalf("conversation owner = %q, want authenticated owner", stored.OwnerSubject)
+	}
+
+	message, err := repository.AppendMessage(context.Background(), stockqa.Message{
+		ID: "message_1", ConversationID: created.Conversation.ID, OwnerSubject: "owner",
+		Role: "user", Content: "查询贵州茅台最近的日线",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message.Sequence != 1 {
+		t.Fatalf("message sequence = %d, want 1", message.Sequence)
+	}
+
+	listResponse := httptest.NewRecorder()
+	handler.ServeHTTP(listResponse, httptest.NewRequest(http.MethodGet, "/api/v1/owner/stockqa/conversations", nil))
+	if listResponse.Code != http.StatusOK || !strings.Contains(listResponse.Body.String(), created.Conversation.ID) {
+		t.Fatalf("list status = %d, body = %s", listResponse.Code, listResponse.Body.String())
+	}
+
+	messagesResponse := httptest.NewRecorder()
+	handler.ServeHTTP(messagesResponse, httptest.NewRequest(http.MethodGet,
+		"/api/v1/owner/stockqa/conversations/"+created.Conversation.ID+"/messages", nil))
+	if messagesResponse.Code != http.StatusOK || !strings.Contains(messagesResponse.Body.String(), "查询贵州茅台最近的日线") {
+		t.Fatalf("messages status = %d, body = %s", messagesResponse.Code, messagesResponse.Body.String())
+	}
+}
+
+func TestStockQAConversationHTTPRejectsBearerAndHidesMissingOwnerConversation(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	handler := newStockQAConversationTestHandler(t, repository)
+
+	bearerRequest := httptest.NewRequest(http.MethodGet, "/api/v1/owner/stockqa/conversations", nil)
+	bearerRequest.Header.Set("Authorization", "Bearer some-token")
+	bearerResponse := httptest.NewRecorder()
+	handler.ServeHTTP(bearerResponse, bearerRequest)
+	if bearerResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("Bearer status = %d, want unauthorized", bearerResponse.Code)
+	}
+
+	missingResponse := httptest.NewRecorder()
+	handler.ServeHTTP(missingResponse, httptest.NewRequest(http.MethodGet,
+		"/api/v1/owner/stockqa/conversations/conv_missing", nil))
+	if missingResponse.Code != http.StatusNotFound {
+		t.Fatalf("missing conversation status = %d, want not found", missingResponse.Code)
+	}
+}
+
+func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	handler := newStockQAConversationTestHandler(t, repository)
+
+	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/v1/owner/stockqa/conversations",
+		strings.NewReader(`{"schema_version":"1.0.0","title":"`+strings.Repeat("中", 256)+`"}`))
+	invalidRequest.Header.Set("Content-Type", "application/json")
+	invalidResponse := httptest.NewRecorder()
+	handler.ServeHTTP(invalidResponse, invalidRequest)
+	if invalidResponse.Code != http.StatusBadRequest {
+		t.Fatalf("invalid title status = %d, want bad request", invalidResponse.Code)
+	}
+
+	conversation := stockqa.Conversation{
+		ID: "conv_delete", OwnerSubject: "owner", Title: "待删除",
+		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+	if err := repository.CreateConversation(context.Background(), conversation); err != nil {
+		t.Fatal(err)
+	}
+	deleteResponse := httptest.NewRecorder()
+	handler.ServeHTTP(deleteResponse, httptest.NewRequest(http.MethodDelete,
+		"/api/v1/owner/stockqa/conversations/conv_delete", nil))
+	if deleteResponse.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, body = %s", deleteResponse.Code, deleteResponse.Body.String())
+	}
+	if _, exists := repository.conversations["conv_delete"]; exists {
+		t.Fatal("conversation still exists after delete")
+	}
+}
+
+func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	owner := &ownerSessionComposition{
+		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
+			Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
+			Subject: "worker", Scopes: []string{security.ScopeResearchRead},
+		}},
+		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+	}
+	handler, err := newStockQAConversationHTTPHandler(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/stockqa/conversations", nil))
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("service principal status = %d, want forbidden", response.Code)
+	}
+}
