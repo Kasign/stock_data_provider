@@ -303,3 +303,56 @@ func TestNewFactorAdapterRejectsMissingDependencies(t *testing.T) {
 		t.Fatalf("nil Factor service error = %v", err)
 	}
 }
+
+
+func TestFactorAdapterExecuteBatchProducesEveryRequestedMetric(t *testing.T) {
+	// 同一份收盘价快照可供多个指标复用；每个指标仍分别生成自己的 Quant Result。
+	reader := &factorSnapshotReaderStub{snapshot: factorStageSnapshot(factorStageCloses(95, 21))}
+	creator := &factorSnapshotCreatorStub{refs: SnapshotReferences{
+		SnapshotRef: factorStageSnapshotRef,
+		AuthorizationRef: "data_authorization:sha256:" + strings.Repeat("c", 64),
+	}}
+	adapter := newTestFactorAdapter(t, creator, reader)
+	outputs, qualities, err := adapter.ExecuteBatch(context.Background(), FactorBatchRequest{
+		FactorCodes: []string{
+			registry.ProductionMomentum5Code,
+			registry.ProductionMomentum20Code,
+		},
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
+		Limit: 1000, SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	})
+	if err != nil {
+		t.Fatalf("ExecuteBatch() error = %v", err)
+	}
+	if len(outputs) != 2 || len(qualities) != 2 {
+		t.Fatalf("batch returned outputs=%d qualities=%d, want 2 each", len(outputs), len(qualities))
+	}
+	if outputs[0].MetricCode != registry.ProductionMomentum5Code ||
+		outputs[1].MetricCode != registry.ProductionMomentum20Code {
+		t.Fatalf("batch did not preserve requested metric order: %+v", outputs)
+	}
+	for index := range outputs {
+		if outputs[index].ResultID == "" || qualities[index].MetricCode != outputs[index].MetricCode {
+			t.Fatalf("metric result and quality summary are not associated: output=%+v quality=%+v", outputs[index], qualities[index])
+		}
+	}
+}
+
+func TestFactorAdapterExecuteBatchRejectsDuplicateMetricCodes(t *testing.T) {
+	reader := &factorSnapshotReaderStub{snapshot: factorStageSnapshot(factorStageCloses(1, 21))}
+	creator := &factorSnapshotCreatorStub{}
+	adapter := newTestFactorAdapter(t, creator, reader)
+	_, _, err := adapter.ExecuteBatch(context.Background(), FactorBatchRequest{
+		FactorCodes: []string{registry.ProductionMomentum5Code, registry.ProductionMomentum5Code},
+		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
+		Limit: 1000, SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	})
+	if !errors.Is(err, ErrInvalidFactorStageRequest) {
+		t.Fatalf("ExecuteBatch() error = %v, want ErrInvalidFactorStageRequest", err)
+	}
+	if creator.calls != 0 {
+		t.Fatalf("duplicate metric request reached Data: calls=%d", creator.calls)
+	}
+}
