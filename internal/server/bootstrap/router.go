@@ -140,6 +140,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			mux.Handle("/api/v1/owner/news/evidence", newsEvidenceHandler)
 			mux.Handle("/api/v1/owner/news/evidence/", newsEvidenceHandler)
 		}
+		// StockQA 历史接口由 Server 暴露；业务数据仍只经 StockQA Repository 读写。
 		if ownerSession.stockqaRepositories != nil {
 			stockQAHandler, stockQAErr := newStockQAConversationHTTPHandler(ownerSession)
 			if stockQAErr != nil {
