@@ -103,8 +103,8 @@ func TestOwnerSessionPrepareQuestionStopsOnAmbiguousSecurity(t *testing.T) {
 	clock := &stockQATimeSourceStub{now: time.Now().UTC()}
 	composition := newStockQAQuestionPreparationComposition(
 		stockqaapp.QuestionInterpretation{
-			Status: stockqaapp.InterpretationReady,
-			Intent: stockqaapp.IntentQuote,
+			Status:        stockqaapp.InterpretationReady,
+			Intent:        stockqaapp.IntentQuote,
 			SecurityQuery: "银行",
 		},
 		search,
@@ -148,8 +148,8 @@ func TestOwnerSessionPrepareQuestionReportsTimeSourceFailure(t *testing.T) {
 	clock := &stockQATimeSourceStub{err: clockErr}
 	composition := newStockQAQuestionPreparationComposition(
 		stockqaapp.QuestionInterpretation{
-			Status: stockqaapp.InterpretationReady,
-			Intent: stockqaapp.IntentQuote,
+			Status:        stockqaapp.InterpretationReady,
+			Intent:        stockqaapp.IntentQuote,
 			SecurityQuery: "贵州茅台",
 		},
 		search,
