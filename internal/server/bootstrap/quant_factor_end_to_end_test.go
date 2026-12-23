@@ -442,3 +442,84 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 		t.Fatalf("association verifier accepted an unrelated result_id: %v", err)
 	}
 }
+
+
+// TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage
+// 验证多规则策略实际使用的批量入口：多个指标各自落库，但统一关联到同一个 Run/Stage Output。
+func TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage(t *testing.T) {
+	chain := newQuantFactorEndToEndChain(t, 20)
+	outputs, qualities, err := chain.adapter.ExecuteBatch(chain.context, quantstage.FactorBatchRequest{
+		FactorCodes: []string{
+			quantregistry.ProductionMADistanceCode,
+			quantregistry.ProductionMomentum5Code,
+			quantregistry.ProductionMomentum20Code,
+		},
+		Symbol: chain.request.Symbol, StartDate: chain.request.StartDate,
+		EndDate: chain.request.EndDate, Limit: chain.request.Limit,
+		SystemAsOf: chain.request.SystemAsOf,
+		AllowedProviderCodes: chain.request.AllowedProviderCodes,
+	})
+	if err != nil {
+		t.Fatalf("Factor batch execution over the real Data Snapshot failed: %v", err)
+	}
+	if len(outputs) != 3 || len(qualities) != 3 || len(chain.repository.records) != 3 {
+		t.Fatalf("batch outputs=%d qualities=%d persisted records=%d, want 3 each",
+			len(outputs), len(qualities), len(chain.repository.records))
+	}
+
+	// 同一批指标共用本次 Run 的行情快照，但每个指标必须有独立的 Quant Result。
+	seenMetrics := make(map[string]struct{}, len(outputs))
+	seenResultIDs := make(map[string]struct{}, len(outputs))
+	snapshotRef := outputs[0].SnapshotRef
+	for index, output := range outputs {
+		if output.SnapshotRef != snapshotRef {
+			t.Fatalf("batch item %d used snapshot %q, want shared snapshot %q", index, output.SnapshotRef, snapshotRef)
+		}
+		if _, exists := seenMetrics[output.MetricCode]; exists {
+			t.Fatalf("batch contains duplicate metric %q", output.MetricCode)
+		}
+		if _, exists := seenResultIDs[output.ResultID]; exists {
+			t.Fatalf("batch contains duplicate ResultID %q", output.ResultID)
+		}
+		seenMetrics[output.MetricCode] = struct{}{}
+		seenResultIDs[output.ResultID] = struct{}{}
+		if chain.repository.records[index].Manifest.ResultID != output.ResultID {
+			t.Fatalf("batch output %s ResultID does not match persisted Manifest", output.MetricCode)
+		}
+	}
+
+	payload, err := json.Marshal(quantstage.FactorBatchOutput{
+		SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: outputs,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	qualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
+		SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: qualities,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := quantstage.ValidateFactorBatchOutputJSON(payload); err != nil {
+		t.Fatalf("batch Output contract rejected production results: %v", err)
+	}
+	if err := quantstage.ValidateFactorBatchQualitySummaryJSON(qualityPayload); err != nil {
+		t.Fatalf("batch Quality Summary contract rejected production results: %v", err)
+	}
+
+	// 一个 Factor Stage Output 应能关联并授权读取其中全部 ResultID，而不是只读取第一条。
+	runs := &quantAssociationRunReaderStub{result: quantAssociationRun(
+		quantAssociationTestRunRef,
+		quantAssociationStageStage(quantAssociationTestRunRef, quantstage.FactorStageCode, string(researchflowdomain.StageSucceeded)),
+	)}
+	stageOutputs := &quantAssociationOutputReaderStub{resources: map[string]researchflowbootstrap.StageOutputResource{
+		quantstage.FactorStageCode: {Content: payload},
+	}}
+	verifier := quantResultAssociationVerifier{runs: runs, outputs: stageOutputs}
+	for _, output := range outputs {
+		if err := verifier.VerifyResultAssociation(chain.context, quantAssociationTestRunRef, output.ResultID); err != nil {
+			t.Errorf("batch ResultID %s (%s) is not readable through the same Run/Stage: %v",
+				output.ResultID, output.MetricCode, err)
+		}
+	}
+}
