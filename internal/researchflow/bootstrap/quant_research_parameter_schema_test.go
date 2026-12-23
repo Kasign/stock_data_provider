@@ -32,7 +32,7 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-2.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,9 +52,9 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 		{"missing stages", `{}`},
 		{"extra root key", `{"stages":{},"symbol":"600036.SH"}`},
 		{"missing a stage", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}}}`},
-		{"unknown stage", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},"quant.factor":{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25"},"ghost":{}}}`},
-		{"sma20 limit below floor", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":19},"quant.factor":{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25"}}}`},
-		{"risk unknown field", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},"quant.factor":{"factor_code":"momentum_5d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25","start_date":"2026-11-25"}}}`},
+		{"unknown stage", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25"},"ghost":{}}}`},
+		{"sma20 limit below floor", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":19},"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25"}}}`},
+		{"risk unknown field", `{"stages":{"quant.sma20":{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},"quant.trend":{"symbol":"600036.SH","start_date":"2026-09-01","end_date":"2026-10-30","limit":61},"quant.risk":{"symbol":"600036.SH","trade_date":"2026-11-25","start_date":"2026-11-25"}}}`},
 	}
 	for _, tc := range invalid {
 		if _, err := validator.Validate(context.Background(), quantResearchParameterSchemaRef, json.RawMessage(tc.body)); err == nil {

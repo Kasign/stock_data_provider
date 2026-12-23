@@ -88,7 +88,7 @@ func TestQuantRiskTemplateVersionTracksItsOutputRegistryOnly(t *testing.T) {
 	if len(risk.Stages) != 1 || risk.Stages[0].Retry.Ref != "quant.risk.retry@2.0.0" {
 		t.Fatalf("Risk RetryPolicy identity changed without a policy behavior change: %+v", risk.Stages)
 	}
-	if combined.Version != "1.2.0" || combined.OutputRegistryVersion != "1.9.0" {
+	if combined.Version != "1.3.0" || combined.OutputRegistryVersion != "1.9.0" {
 		t.Fatalf("combined Quant template was unnecessarily versioned with the single-Stage Registry: %s/%s",
 			combined.Version, combined.OutputRegistryVersion)
 	}
