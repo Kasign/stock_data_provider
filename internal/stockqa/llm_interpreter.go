@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -77,6 +78,9 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 	}
 	now := time.Now().UTC()
 	deadline := now.Add(i.requestTimeout)
+	if parentDeadline, ok := ctx.Deadline(); ok && parentDeadline.Before(deadline) {
+		deadline = parentDeadline.UTC()
+	}
 	modelCtx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 
@@ -114,8 +118,8 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 		return QuestionInterpretation{}, fmt.Errorf("解析问股解释 JSON 失败: %w", err)
 	}
 	var trailing any
-	if err := decoder.Decode(&trailing); err == nil {
-		return QuestionInterpretation{}, errors.New("问股解释结果包含多余 JSON 内容")
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return QuestionInterpretation{}, errors.New("问股解释结果包含多余内容")
 	}
 
 	result := QuestionInterpretation{
