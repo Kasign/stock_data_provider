@@ -216,9 +216,6 @@ const state = {
   stockSearchActiveIndex: -1,
   selectedStockSearchItem: null,
   sourceCount: 0,
-  chatStockContext: null,
-  // 用户主动清除后，禁止旧行情与页面切换重新注入股票上下文，直到开始新的行情查询。
-  chatStockContextCleared: false,
   watchlistQuotes: new Map(),
   watchlistQuoteSymbols: new Set(),
   watchlistQuoteRequestSymbols: new Set(),
@@ -772,28 +769,6 @@ function renderChatState(snapshot) {
   return current;
 }
 
-function renderChatStockContext() {
-  const context = state.chatStockContext;
-  setText("#chat-stock-context", context ? (context.name ? context.name + " · " : "") + context.symbol : "未选择股票上下文");
-  setText("#chat-stock-context-status", context
-    ? "来自当前页面最近一次成功的真实行情查询。此上下文仅用于本页临时 UI 状态，尚未发送到任何模型。"
-    : "没有股票上下文；为避免串用旧会话，不会自动复用历史上下文。");
-  $("#chat-clear-context").disabled = !context;
-  $("#chat-clear-context").setAttribute("aria-disabled", String(!context));
-}
-
-function syncChatStockContextFromMarket() {
-  if (state.chatStockContextCleared) {
-    state.chatStockContext = null;
-    renderChatStockContext();
-    return;
-  }
-  state.chatStockContext = state.quote && typeof state.quote.symbol === "string" && state.quote.symbol.trim()
-    ? { symbol: state.quote.symbol.trim(), name: String(state.quote.name || state.quote.symbol).trim() }
-    : null;
-  renderChatStockContext();
-}
-
 const screeningView = createScreeningView({
   state,
   openStock: (item, source) => selectStockFromMarket(item, source, "stocks"),
@@ -1184,7 +1159,7 @@ function renderBundleSnapshotMetadata(snapshot) {
 
 function renderQuote(quote) {
   state.quote = quote;
-  if (state.view === "chat") syncChatStockContextFromMarket();
+
   const symbol = quote.symbol || getQuerySymbol();
   setText("#quote-title", `${quote.name || symbol}  ${symbol}`);
   setText("#quote-subtitle", `来源：${quote.source || "未知"} · 标准化版本：${quote.normalization_version || "—"}`);
@@ -1214,7 +1189,6 @@ function renderQuote(quote) {
 
 function clearQuoteDisplay(symbol, phase = "failed") {
   state.quote = null;
-  if (state.view === "chat") syncChatStockContextFromMarket();
 
   const isLoading = phase === "loading";
   setText("#quote-title", `${symbol} · ${isLoading ? "正在查询行情" : "实时行情不可用"}`);
@@ -2035,7 +2009,7 @@ async function runQuoteQuery(event) {
   let usedLegacyBundleFallback = false;
 
   try {
-    state.chatStockContextCleared = false;
+
     state.quoteQueryController = controller;
     state.quoteQueryKey = requestKey;
     state.quoteQueryInput = $("#symbol-input").value.trim();
@@ -3259,11 +3233,7 @@ $("#research-stock-list-body").addEventListener("click", (event) => {
   if (!button) return;
   openResearchStock(button.dataset.researchOpenSymbol || "", button.dataset.researchOpenName || "");
 });
-$("#chat-clear-context").addEventListener("click", () => {
-  state.chatStockContextCleared = true;
-  state.chatStockContext = null;
-  renderChatStockContext();
-});
+
 $("#close-run-flow-dialog").addEventListener("click", () => $("#run-flow-dialog").close());
 $("#run-flow-dialog").addEventListener("click", (event) => {
   if (event.target === event.currentTarget) event.currentTarget.close();
@@ -3832,7 +3802,7 @@ bindTaskPollingLifecycle({
 
 renderNotificationState({ supported: false });
 renderChatState({ supported: false });
-renderChatStockContext();
+
 screeningView.renderScreeningCapability({ supported: false });
 screeningView.renderScreeningTask({ supported: false });
 screeningView.renderScreeningCandidates({ supported: false });
