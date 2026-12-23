@@ -254,3 +254,57 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 		t.Fatalf("service principal status = %d, want forbidden", response.Code)
 	}
 }
+
+
+type stockQAHTTPAnswerGeneratorStub struct{}
+
+func (stockQAHTTPAnswerGeneratorStub) Generate(context.Context, string, stockqa.QuestionDataResult) (stockqa.QuestionAnswer, error) {
+	return stockqa.QuestionAnswer{Content: "这是一般知识解释。", ModelActual: "test-model"}, nil
+}
+
+func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	conversation := stockqa.Conversation{
+		ID: "conv_ask", OwnerSubject: "owner", Title: "问股",
+		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}
+	if err := repository.CreateConversation(context.Background(), conversation); err != nil {
+		t.Fatal(err)
+	}
+	application, err := stockqa.NewQuestionApplication(
+		repository,
+		stockQAQuestionInterpreterStub{result: stockqa.QuestionInterpretation{
+			Status: stockqa.InterpretationReady, Intent: stockqa.IntentGeneral,
+		}},
+		nil, nil, nil, nil, stockQAHTTPAnswerGeneratorStub{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := &ownerSessionComposition{
+		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
+			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
+		}},
+		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+		questionApplication: application,
+	}
+	handler, err := newStockQAConversationHTTPHandler(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/v1/stockqa/conversations/conv_ask/messages",
+		strings.NewReader(`{"schema_version":"1.0.0","question":"解释市盈率"}`))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("ask status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if len(repository.messages["conv_ask"]) != 2 ||
+		repository.messages["conv_ask"][0].Role != "user" ||
+		repository.messages["conv_ask"][1].Role != "assistant" ||
+		repository.messages["conv_ask"][1].Status != "complete" {
+		t.Fatalf("问股提交没有持久化完整轮次: %+v", repository.messages["conv_ask"])
+	}
+}
