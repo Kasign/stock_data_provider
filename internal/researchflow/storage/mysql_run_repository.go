@@ -690,6 +690,12 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 		return application.DomainRunAggregate{}, fmt.Errorf("decode Researchflow resolved template snapshot: %w", err)
 	}
 	run.ExcludedStages = append([]domain.ExcludedStage{}, resolved.Excluded...)
+	// 依赖失败策略属于 Run 创建时冻结的模板定义，不重复存入 Stage 表。
+	// 这里从同一份不可变模板快照恢复，确保调度器重启后仍按创建时语义执行。
+	dependencyPolicies := make(map[string]domain.DependencyFailurePolicy, len(resolved.Stages))
+	for _, resolvedStage := range resolved.Stages {
+		dependencyPolicies[resolvedStage.Definition.Code] = resolvedStage.Definition.DependencyFailurePolicy
+	}
 
 	run.ResultSummary, err = r.loadResultSummary(ctx, run.Ref, run.ResultSummaryRef, run.Status)
 	if err != nil {
@@ -722,6 +728,7 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 		}
 		stage.Status = domain.StageStatus(stageStatus)
 		stage.Required = required
+		stage.DependencyFailurePolicy = dependencyPolicies[stage.Code]
 		if err := json.Unmarshal([]byte(dependencies), &stage.Dependencies); err != nil {
 			return application.DomainRunAggregate{}, fmt.Errorf("decode stage dependencies: %w", err)
 		}

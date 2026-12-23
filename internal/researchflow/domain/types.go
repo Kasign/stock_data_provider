@@ -10,6 +10,9 @@ type StageStatus string
 type AttemptStatus string
 type Propagation string
 
+// DependencyFailurePolicy 决定依赖 Stage 失败后，下游是否仍可继续执行。
+type DependencyFailurePolicy string
+
 const (
 	RunCreated    RunStatus = "created"
 	RunQueued     RunStatus = "queued"
@@ -43,6 +46,11 @@ const (
 	PropagatePartial  Propagation = "partial"
 	PropagateFail     Propagation = "fail"
 	PropagateNoImpact Propagation = "no_impact"
+
+	// DependencyFailureBlock 保持默认行为：依赖失败或输出不可用时阻断下游。
+	DependencyFailureBlock DependencyFailurePolicy = "block"
+	// DependencyFailureContinue 只等待依赖结束，不要求依赖成功或产出可用 Output。
+	DependencyFailureContinue DependencyFailurePolicy = "continue"
 )
 
 type CreateRunCommand struct {
@@ -85,6 +93,8 @@ type Stage struct {
 	Version           uint64      `json:"version"`
 	Required          bool        `json:"required"`
 	Dependencies      []string    `json:"dependency_stage_refs"`
+	// DependencyFailurePolicy 来自 Run 创建时冻结的模板快照，由调度器加载时恢复。
+	DependencyFailurePolicy DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
 	RetryPolicyRef    string      `json:"retry_policy_ref"`
 	AttemptNo         int         `json:"attempt_no"`
 	RetryAt           *time.Time  `json:"retry_at,omitempty"`

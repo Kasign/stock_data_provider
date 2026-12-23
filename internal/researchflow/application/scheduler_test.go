@@ -71,6 +71,48 @@ func TestBuildSchedulePlanBlocksDependencyWithoutUsableOutput(t *testing.T) {
 	}
 }
 
+// wait-only 依赖必须等到所有上游 Stage 结束，但不能因可选上游失败而阻断策略评估。
+func TestBuildSchedulePlanContinuesAfterWaitOnlyDependencyFailure(t *testing.T) {
+	run, now := schedulerFixture()
+	stages := []domain.Stage{
+		{Ref: "stage-failed", RunRef: run.Ref, Code: "factor", Status: domain.StageFailed},
+		{Ref: "stage-running", RunRef: run.Ref, Code: "sma", Status: domain.StageRunning},
+		{Ref: "stage-strategy", RunRef: run.Ref, Code: "strategy", Status: domain.StagePending,
+			Dependencies: []string{"stage-failed", "stage-running"},
+			DependencyFailurePolicy: domain.DependencyFailureContinue},
+	}
+	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 2, now, nil)
+	if err != nil { t.Fatal(err) }
+	if len(plan.WaitingRefs) != 1 || plan.WaitingRefs[0] != "stage-strategy" ||
+		len(plan.MarkBlocked) != 0 || len(plan.PromoteToReady) != 0 {
+		t.Fatalf("strategy must wait for every optional input Stage to finish: %#v", plan)
+	}
+	stages[1].Status = domain.StageSkipped
+	plan, err = BuildSchedulePlan(context.Background(), run, stages, nil, 2, now, nil)
+	if err != nil { t.Fatal(err) }
+	if len(plan.PromoteToReady) != 1 || plan.PromoteToReady[0].Ref != "stage-strategy" ||
+		len(plan.MarkBlocked) != 0 || len(plan.Dispatch) != 1 {
+		t.Fatalf("failed/skipped optional inputs must not block strategy evaluation: %#v", plan)
+	}
+}
+
+// wait-only 依赖不消费上游 Output，因此上游成功但没有 Output 时也不能被依赖校验器阻断。
+func TestBuildSchedulePlanSkipsOutputValidationForWaitOnlyDependencies(t *testing.T) {
+	run, now := schedulerFixture()
+	output := ""
+	stages := []domain.Stage{
+		{Ref: "stage-factor", RunRef: run.Ref, Code: "factor", Status: domain.StageSucceeded, OutputRef: &output},
+		{Ref: "stage-strategy", RunRef: run.Ref, Code: "strategy", Status: domain.StagePending,
+			Dependencies: []string{"stage-factor"},
+			DependencyFailurePolicy: domain.DependencyFailureContinue},
+	}
+	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 1, now, nil)
+	if err != nil { t.Fatal(err) }
+	if len(plan.PromoteToReady) != 1 || len(plan.MarkBlocked) != 0 || len(plan.Dispatch) != 1 {
+		t.Fatalf("wait-only dependency should not require an upstream Output: %#v", plan)
+	}
+}
+
 func TestBuildSchedulePlanWaitsForNonTerminalDependency(t *testing.T) {
 	run, now := schedulerFixture()
 	stages := []domain.Stage{

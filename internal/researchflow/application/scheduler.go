@@ -102,6 +102,11 @@ func BuildSchedulePlan(
 					allDependenciesTerminal = false
 					continue
 				}
+				// wait-only 依赖只负责保证上游已结束；上游失败或没有输出时，
+				// 下游仍可运行，并自行根据当前 Run 中实际存在的结果决定是否可评估。
+				if stage.DependencyFailurePolicy == domain.DependencyFailureContinue {
+					continue
+				}
 				if dependency.Status != domain.StageSucceeded && dependency.Status != domain.StageDegraded {
 					dependencyBlocked = true
 					continue

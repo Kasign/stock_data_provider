@@ -44,6 +44,8 @@ type StageDefinition struct {
 	Code          string            `json:"stage_code"`
 	Required      bool              `json:"required"`
 	Dependencies  []string          `json:"dependencies"`
+	// DependencyFailurePolicy=continue 表示只等待依赖结束，不把可选输入失败当成阻断条件。
+	DependencyFailurePolicy domain.DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
 	Priority      int               `json:"priority"`
 	Applicability ApplicabilityRule `json:"applicability"`
 	Retry         RetryPolicy       `json:"retry_policy"`
@@ -173,6 +175,14 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 		}
 		if _, exists := byCode[stage.Code]; exists {
 			return fmt.Errorf("%w: duplicate stage code %q", ErrInvalidTemplate, stage.Code)
+		}
+		switch stage.DependencyFailurePolicy {
+		case "", domain.DependencyFailureBlock, domain.DependencyFailureContinue:
+		default:
+			return fmt.Errorf("%w: stage %s has unsupported dependency failure policy %q", ErrInvalidTemplate, stage.Code, stage.DependencyFailurePolicy)
+		}
+		if stage.DependencyFailurePolicy == domain.DependencyFailureContinue && len(stage.Dependencies) == 0 {
+			return fmt.Errorf("%w: stage %s uses continue dependency policy without dependencies", ErrInvalidTemplate, stage.Code)
 		}
 		depSeen := map[string]struct{}{}
 		for _, dep := range stage.Dependencies {

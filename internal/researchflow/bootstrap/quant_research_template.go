@@ -18,11 +18,12 @@ import (
 // 同一 Ref+Version 下 fingerprint 不同会返回 ErrWorkflowTemplateConflict，启动
 // 装配直接失败。因此任何执行语义变更都必须升版本，不能原地改同一版本。
 //
-// 当前模板包含四个独立 Quant Stage 和一个可选策略 Stage；策略 Stage 等待 SMA20/Factor 输出。
+// 当前模板包含四个独立 Quant Stage 和一个可选策略 Stage；策略 Stage 等待 SMA20/Factor 结束，
+// 但这两个输入是可选的，失败时仍允许策略读取 Run 中已经成功发布的其他指标。
 // 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
 	quantResearchWorkflowTemplateRef     = "quant.research"
-	quantResearchWorkflowTemplateVersion = "1.1.0"
+	quantResearchWorkflowTemplateVersion = "1.2.0"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
@@ -99,7 +100,8 @@ func quantResearchRetry(ref string) template.RetryPolicy {
 	}
 }
 
-// buildQuantResearchWorkflowTemplate 构建 Quant 研究模板；策略 Stage 等待 SMA20 和 Factor 完成。
+// buildQuantResearchWorkflowTemplate 构建 Quant 研究模板；策略 Stage 等待 SMA20 和 Factor 结束，
+// 但它们是可选指标来源，不要求两个 Stage 都成功。
 // preflight 的 stage 携带已构造好的单 Stage Registry；合并 Registry 在此构造，
 // 模板引用其版本。四个基础 Quant Stage 与策略 Stage 都已装配时才生成该模板。
 func buildQuantResearchWorkflowTemplate(
@@ -175,9 +177,10 @@ func buildQuantResearchWorkflowTemplate(
 				Propagation: propagation,
 			},
 			{
-				Code:         contract.StrategyStageCode,
-				Required:     false,
-				Dependencies: []string{contract.SMAStageCode, contract.FactorStageCode},
+				Code:                    contract.StrategyStageCode,
+				Required:                false,
+				Dependencies:             []string{contract.SMAStageCode, contract.FactorStageCode},
+				DependencyFailurePolicy: domain.DependencyFailureContinue,
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
 				},
