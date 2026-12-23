@@ -64,7 +64,6 @@ func TestReadPreparedQuestionReadsQuoteAndPreservesDataSnapshot(t *testing.T) {
 
 func TestReadPreparedQuestionReadsDailyBars(t *testing.T) {
 	now := time.Date(2026, 12, 23, 2, 0, 0, 0, time.UTC)
-	cutoff := now
 	reader := &questionDailyBarsReaderStub{snapshot: marketdataapp.DailyBarsV2Snapshot{
 		QualityStatus: marketdataapp.QualityDegraded,
 		Warnings: []string{"source_warning"},
