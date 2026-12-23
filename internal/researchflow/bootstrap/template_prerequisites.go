@@ -33,7 +33,7 @@ const (
 	quantSMA20ApplicabilityVersion            = "1.0.0"
 	quantFactorParameterSchemaRef             = "doc/researchflow/schema/quant-factor-parameters-2.0.0.schema.json"
 	quantFactorParameterSchemaVersion         = "2.0.0"
-	quantFactorApplicabilityRuleRef           = "quant.factor.always"
+	quantFactorApplicabilityRuleRef           = "quant.factor.when_requested"
 	quantFactorApplicabilityVersion           = "1.0.0"
 	quantTrendParameterSchemaRef              = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
 	quantTrendParameterSchemaVersion          = "1.0.0"
