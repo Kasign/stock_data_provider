@@ -168,10 +168,11 @@ func (r *Repository) AppendMessage(ctx context.Context, value stockqa.Message) (
 	}
 
 	var lastSequence uint64
-	if err := tx.QueryRowContext(ctx,
-		"SELECT COALESCE(MAX(sequence_no), 0) FROM stockqa_messages WHERE owner_subject=? AND conversation_id=?",
-		value.OwnerSubject, value.ConversationID).Scan(&lastSequence); err != nil {
-		return stockqa.Message{}, fmt.Errorf("读取问股消息顺序失败: %w", err)
+	sequenceErr := tx.QueryRowContext(ctx,
+		"SELECT sequence_no FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? ORDER BY sequence_no DESC LIMIT 1 FOR UPDATE",
+		value.OwnerSubject, value.ConversationID).Scan(&lastSequence)
+	if sequenceErr != nil && !errors.Is(sequenceErr, sql.ErrNoRows) {
+		return stockqa.Message{}, fmt.Errorf("读取问股消息顺序失败: %w", sequenceErr)
 	}
 	value.Sequence = lastSequence + 1
 	_, err = tx.ExecContext(ctx,

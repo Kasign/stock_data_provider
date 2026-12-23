@@ -14,8 +14,8 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
