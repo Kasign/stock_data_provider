@@ -11,7 +11,7 @@ import (
 )
 
 func TestQuantResearchGoldenSplitsIntoFourValidLeafParameters(t *testing.T) {
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-2.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
