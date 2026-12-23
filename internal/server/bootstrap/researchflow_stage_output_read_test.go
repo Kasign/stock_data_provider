@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -152,5 +155,76 @@ func TestResearchflowStageOutputReadRejectsUnknownStageAndMissingOutput(t *testi
 			_ = outputRef
 			_ = qualityRef
 		})
+	}
+}
+
+
+// stageOutputHTTPReadStub 模拟 Owner HTTP Handler 调用的持久化结果读取服务。
+type stageOutputHTTPReadStub struct {
+	record   researchflowStageOutputReadRecord
+	err      error
+	calls    int
+	runRef   string
+	stageCode string
+}
+
+func (stub *stageOutputHTTPReadStub) ReadStageOutput(_ context.Context, runRef, stageCode string) (researchflowStageOutputReadRecord, error) {
+	stub.calls++
+	stub.runRef = runRef
+	stub.stageCode = stageCode
+	return stub.record, stub.err
+}
+
+// TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload 验证策略 Stage Output 的 HTTP 响应契约。
+// Owner Session 的认证由 Researchflow HTTP 总入口负责；这里聚焦 Handler 对已授权读取结果的投影。
+func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *testing.T) {
+	cookie := &http.Cookie{Name: "__Secure-owner_session", Value: strings.Repeat("s", 43), Path: "/api", HttpOnly: true}
+	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","strategy_version":2,"status":"matched","rule_results":[]}`)
+	reader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
+		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
+		OutputType: "quant.strategy_evaluation", SchemaVersion: "1.0.0", Payload: payload,
+	}}
+	handler := &researchflowHTTPHandler{
+		authenticator:   fakeSessionRequestAuthenticator{cookie: cookie},
+		cookieName:      cookie.Name,
+		stageOutputRead: reader,
+	}
+
+	request := httptest.NewRequest(http.MethodGet,
+		"/api/v1/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
+	request.AddCookie(cookie)
+	request.SetPathValue("run_ref", "run_strategy")
+	request.SetPathValue("stage_code", "quant.strategy.evaluate")
+	response := httptest.NewRecorder()
+	handler.getStageOutput(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("状态码 = %d，响应 = %s", response.Code, response.Body.String())
+	}
+	if response.Header().Get("Cache-Control") != "no-store" ||
+		response.Header().Get("Content-Type") != "application/json; charset=utf-8" ||
+		response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("策略结果响应头不符合约定: %#v", response.Header())
+	}
+	if reader.calls != 1 || reader.runRef != "run_strategy" || reader.stageCode != "quant.strategy.evaluate" {
+		t.Fatalf("读取服务调用参数错误: %+v", reader)
+	}
+	var responseBody struct {
+		SchemaVersion       string          `json:"schema_version"`
+		RunRef              string          `json:"run_ref"`
+		StageCode           string          `json:"stage_code"`
+		OutputType          string          `json:"output_type"`
+		OutputSchemaVersion string          `json:"output_schema_version"`
+		Payload             json.RawMessage `json:"payload"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &responseBody); err != nil {
+		t.Fatalf("解析策略 Stage Output 响应失败: %v", err)
+	}
+	if responseBody.SchemaVersion != "1.0.0" || responseBody.RunRef != "run_strategy" ||
+		responseBody.StageCode != "quant.strategy.evaluate" ||
+		responseBody.OutputType != "quant.strategy_evaluation" ||
+		responseBody.OutputSchemaVersion != "1.0.0" ||
+		string(responseBody.Payload) != string(payload) {
+		t.Fatalf("策略 Stage Output HTTP 响应丢失持久化结果: %+v", responseBody)
 	}
 }
