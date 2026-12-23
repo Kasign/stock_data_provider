@@ -181,7 +181,7 @@ func TestStockQARepositorySerializesConcurrentMessageSequence(t *testing.T) {
 			defer workers.Done()
 			<-start
 			value, err := repo.AppendMessage(ctx, stockqa.Message{
-				ID: fmt.Sprintf("message-concurrent-%s-%d", suffix, i),
+				ID:             fmt.Sprintf("message-concurrent-%s-%d", suffix, i),
 				ConversationID: conversationID, OwnerSubject: "owner",
 				Role: "user", Content: fmt.Sprintf("并发消息 %d", i),
 			})

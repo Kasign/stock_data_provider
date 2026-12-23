@@ -29,7 +29,6 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverdiagnostics "example.com/stock-analysis-flow/internal/server/diagnostics"
 	serverhealth "example.com/stock-analysis-flow/internal/server/health"
@@ -39,6 +38,7 @@ import (
 	runtime "example.com/stock-analysis-flow/internal/server/runtime"
 	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 )
 
 // Run loads process configuration, assembles the currently supported runtime,

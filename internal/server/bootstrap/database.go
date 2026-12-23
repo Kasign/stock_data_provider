@@ -15,8 +15,8 @@ import (
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
-	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 )
 
 // bootstrapDatabase is the single database initialization path shared by the

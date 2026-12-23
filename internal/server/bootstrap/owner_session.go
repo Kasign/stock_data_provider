@@ -87,7 +87,7 @@ type ownerSessionComposition struct {
 	dailyBars *stockqaapp.DailyBarsApplication
 	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
 	stockqaRepositories *stockqabootstrap.Repositories
-	cookie    platformsecurity.SessionCookieConfig
+	cookie              platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
 	// llmProbe 执行一次受控的网关真实调用，用于区分「已装配」与「已连通」。
