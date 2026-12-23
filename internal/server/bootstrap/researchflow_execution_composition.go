@@ -17,7 +17,6 @@ import (
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	stageport "example.com/stock-analysis-flow/internal/researchflow/stageport"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
-	"example.com/stock-analysis-flow/internal/server/llmtransport"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
@@ -54,9 +53,8 @@ func newResearchflowComposition(
 	newsConfig newscontract.Config,
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,
-	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
-	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil, llmConfigs...)
+	return newResearchflowCompositionWithSearchProviderSet(ctx, shared, newsRepository, newsConfig, capacity, dataModule, nil)
 }
 
 // newResearchflowCompositionWithLLM 接收 Root Server 已创建的 Provider，避免在 Researchflow 内重复创建。
@@ -83,9 +81,8 @@ func newResearchflowCompositionWithSearchProviderSet(
 	capacity serverconfig.ResearchflowCapacity,
 	dataModule *marketdatabootstrap.Module,
 	searchProviders newsapp.ProviderSet,
-	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
-	return newResearchflowCompositionWithDependencies(ctx, shared, newsRepository, newsConfig, capacity, dataModule, searchProviders, nil, llmConfigs...)
+	return newResearchflowCompositionWithDependencies(ctx, shared, newsRepository, newsConfig, capacity, dataModule, searchProviders, nil)
 }
 
 func newResearchflowCompositionWithDependencies(
@@ -97,16 +94,12 @@ func newResearchflowCompositionWithDependencies(
 	dataModule *marketdatabootstrap.Module,
 	searchProviders newsapp.ProviderSet,
 	llmRuntime *serverLLMComposition,
-	llmConfigs ...serverconfig.LLM,
 ) (*researchflowComposition, error) {
 	if ctx == nil || shared == nil || shared.DB == nil || shared.HTTPClient == nil || newsRepository == nil {
 		return nil, errors.New("Researchflow composition requires shared MariaDB and Platform HTTP Client resources")
 	}
 	if !capacity.Configured {
 		return nil, errors.New("Researchflow composition requires explicit database-wide capacity configuration")
-	}
-	if len(llmConfigs) > 1 {
-		return nil, errors.New("Researchflow composition accepts at most one LLM configuration")
 	}
 	var (
 		llmProvider       llm.Provider
@@ -122,20 +115,6 @@ func newResearchflowCompositionWithDependencies(
 		llmModel = llmRuntime.modelID
 		llmRequestTimeout = llmRuntime.requestTimeout
 		llmCapabilities = llmRuntime.capabilities
-	} else if len(llmConfigs) == 1 && llmConfigs[0].Configured {
-		// 保留内部构造入口供旧的组合单元测试使用；Root Server 生产路径必须走共享 Provider。
-		provider, err := llmtransport.NewResponsesAdapter(
-			shared, llmConfigs[0].Provider, llmConfigs[0].APIKey,
-			llmConfigs[0].Capabilities, llm.SystemClock{}, llmConfigs[0].Policy,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("compose LLM Provider: %w", err)
-		}
-		llmProvider = provider
-		llmProviderID = llmConfigs[0].Provider.ProviderID
-		llmModel = llmConfigs[0].Provider.DefaultModel
-		llmRequestTimeout = llmConfigs[0].RequestTimeout
-		llmCapabilities = llmConfigs[0].Capabilities
 	}
 
 	var (
