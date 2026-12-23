@@ -147,7 +147,6 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Owner Session 依赖失败: %w", err)
 		}
-		ownerSession.llmRuntime = llmRuntime
 		if llmRuntime != nil {
 			ownerSession.questionInterpreter, err = stockqaapp.NewLLMQuestionInterpreter(
 				llmRuntime.provider, llmRuntime.providerID, llmRuntime.modelID, llmRuntime.requestTimeout,
