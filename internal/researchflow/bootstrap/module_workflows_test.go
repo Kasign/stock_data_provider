@@ -465,7 +465,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	case quantstagecontract.FactorStageCode:
 		identity.StageCode = quantbootstrap.QuantFactorStageCode
 		identity.OutputType = quantbootstrap.FactorOutputType
-		identity.SchemaVersion = quantbootstrap.FactorBatchSchemaVersion
+		identity.SchemaVersion = quantstage.FactorBatchSchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.FactorPayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.FactorQualitySchemaRef
 	case quantstagecontract.TrendStageCode:
