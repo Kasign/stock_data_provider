@@ -947,13 +947,15 @@ test("global navigation exposes all planned pages with hash routing and accessib
   assert.doesNotMatch(html, /id="notification-count"/, "no unread badge without a real notification API");
 });
 
-test("new feature pages display unavailable states rather than production mock records", () => {
+test("new feature pages expose login-gated StockQA instead of fake conversations", () => {
   assert.match(html, /通知 API 尚未接入/);
-  assert.match(html, /Agent API 待接入/);
+  assert.match(html, /请先登录/);
+  assert.match(html, /会话和消息保存在服务端/);
+  assert.match(html, /服务端保存，登录后自动恢复/);
   assert.match(html, /选股 API 尚未接入/);
-  assert.match(html, /后端待接入/);
   assert.match(html, /disabled aria-disabled="true"/);
-  assert.match(html, /不会在浏览器里假建、删除或保存会话/);
+  assert.doesNotMatch(html, /Agent API 待接入/);
+  assert.doesNotMatch(html, /不会在浏览器里假建、删除或保存会话/);
 });
 test("new page layouts have responsive grids and disabled-state affordances", () => {
   assert.match(stylesheet, /\.feature-card-grid\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
@@ -1044,7 +1046,8 @@ test("run-flow events expose only server-provided durations and diagnostics", ()
   assert.match(taskEventFormat, /reason_codes/);
   assert.match(taskEventNode, /metaParts\.join\(" · "\)/);
   assert.match(researchflowAdapter, /export function runStageToTaskEvent\(/);
-  assert.doesNotMatch(apiClient, /after_sequence|next_after_sequence/);
+  assert.match(apiClient, /export function listResearchflowRuns/);
+  assert.match(apiClient, /export function listStockQAMessages[\\s\\S]*?after_sequence/);
   assert.match(taskEventListViewModel, /\.sort\(\(a, b\) => Number\(a\.sequence\) - Number\(b\.sequence\)\)/);
   assert.doesNotMatch(app, /completed_stages\s*\/\s*total_stages|progressPercent|fakeDAG/i);
 });
@@ -1158,34 +1161,23 @@ test("notification center exposes explicit five-state UI without fake unread cou
 });
 
 
-test("chat workbench has context isolation and no production mock replies", () => {
+test("chat workbench restores server sessions and submits questions through Owner Session", () => {
   for (const id of [
-    "chat-session-list-state", "chat-new-session", "chat-stock-context", "chat-clear-context",
-    "chat-mode-select", "chat-message-list", "chat-composer-input", "chat-send", "chat-stop",
-    "chat-copy-message", "chat-export-session", "chat-retry-message"
+    "chat-session-list-state", "chat-new-session", "chat-session-list",
+    "chat-message-list", "chat-composer-input", "chat-send",
+    "chat-copy-message", "chat-export-session", "chat-retry"
   ]) assert.match(html, new RegExp('id="' + id + '"'), "missing chat control: " + id);
   for (const state of ["loading", "empty", "unavailable", "error", "loaded"]) {
     assert.match(html, new RegExp('data-chat-state="' + state + '"'));
   }
-  assert.match(html, /不会用单次分析报告冒充多轮 AI 对话/);
-  assert.match(html, /不会自动复用历史上下文/);
-  assert.match(app, /function renderChatState\(snapshot\)[\s\S]*?resolveChatViewState\(snapshot\)/);
-  assert.match(app, /chatStockContextCleared: false/);
-  const syncStart = app.indexOf("function syncChatStockContextFromMarket() {");
-  const syncEnd = app.indexOf(String.fromCharCode(10) + "function ", syncStart);
-  const contextSync = app.slice(syncStart, syncEnd);
-  assert.match(contextSync, /if \(state\.chatStockContextCleared\) \{[\s\S]*?state\.chatStockContext = null;[\s\S]*?return;/);
-  assert.match(contextSync, /state\.quote && typeof state\.quote\.symbol/);
-  assert.match(app, /if \(nextView === "chat" && previousView !== "chat"\) syncChatStockContextFromMarket\(\)/);
-  assert.match(app, /state\.chatStockContextCleared = true;\s*state\.chatStockContext = null;[\s\S]*?renderChatStockContext\(\)/);
-  const quoteStart = app.indexOf("async function runQuoteQuery(event) {");
-  const quoteEnd = app.indexOf(String.fromCharCode(10) + "function ", quoteStart);
-  const quoteQuery = app.slice(quoteStart, quoteEnd);
-  assert.match(quoteQuery, /const generation = \+\+state\.quoteQueryGeneration;[\s\S]*?try \{\s*state\.chatStockContextCleared = false;/);
-  assert.match(app, /renderChatState\(\{ supported: false \}\)/);
-  assert.match(html, /id="chat-send" type="button" disabled/);
-  assert.match(html, /id="chat-stop" type="button" disabled/);
-  assert.match(html, /id="chat-mode-select" disabled/);
+  assert.match(html, /会话和消息保存在服务端/);
+  assert.match(html, /换浏览器登录也能恢复/);
+  assert.match(app, /bindStockQAChat\(/);
+  assert.match(app, /stockQAChat\.setAuthenticated\(true\)/);
+  assert.match(app, /stockQAChat\.setAuthenticated\(false\)/);
+  assert.match(app, /stockQAChat\.refresh\(\)/);
+  assert.match(html, /id="chat-send" type="submit" disabled/);
+  assert.doesNotMatch(html, /id="chat-stop"|id="chat-mode-select"|chat-stock-context/);
   assert.doesNotMatch(app, /CHAT_SESSION_KEY|localStorage.*chat/i);
 });
 

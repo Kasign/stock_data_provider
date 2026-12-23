@@ -9,17 +9,17 @@ test("StockQA API uses Owner Session and the fixed server contracts", async () =
       ? { csrf_token: "test-csrf", expires_at: "2026-12-23T10:00:00Z" }
       : String(path).includes("/messages") && options.method === "POST"
         ? { schema_version: "1.0.0", user_message: { sequence: 1 }, assistant_message: { sequence: 2 } }
-        : { schema_version: "1.0.0", items: [], conversation: { conversation_id: "conv-1" } };
+        : { schema_version: "1.0.0", items: [], conversation: { conversation_id: "conv_0123456789abcdef0123456789abcdef" } };
     return new Response(JSON.stringify(responseBody), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   try {
     await loginOwnerSession({}, "test-password");
     await listStockQAConversations({}, { limit: 50 });
     await createStockQAConversation({}, "测试会话");
-    await getStockQAConversation({}, "conv-1");
-    await listStockQAMessages({}, "conv-1", { afterSequence: 4, limit: 200 });
-    await askStockQAQuestion({}, "conv-1", "分析一下 600519 最近走势");
-    await deleteStockQAConversation({}, "conv-1");
+    await getStockQAConversation({}, "conv_0123456789abcdef0123456789abcdef");
+    await listStockQAMessages({}, "conv_0123456789abcdef0123456789abcdef", { afterSequence: 4, limit: 200 });
+    await askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "分析一下 600519 最近走势");
+    await deleteStockQAConversation({}, "conv_0123456789abcdef0123456789abcdef");
     assert.equal(calls[1].path, "/api/v1/stockqa/conversations?limit=50");
     assert.deepEqual(JSON.parse(calls[2].body), { schema_version: "1.0.0", title: "测试会话" });
     assert.equal(calls[2].headers["X-CSRF-Token"], "test-csrf");
@@ -33,7 +33,7 @@ test("StockQA API uses Owner Session and the fixed server contracts", async () =
 });
 test("StockQA API rejects invalid IDs, cursors and questions before sending", async () => {
   await assert.rejects(() => getStockQAConversation({}, "../bad"), /会话 ID/);
-  await assert.rejects(() => listStockQAMessages({}, "conv-1", { afterSequence: -1 }), /游标/);
-  await assert.rejects(() => askStockQAQuestion({}, "conv-1", "   "), /问题不能为空/);
-  await assert.rejects(() => askStockQAQuestion({}, "conv-1", "问".repeat(4001)), /4000/);
+  await assert.rejects(() => listStockQAMessages({}, "conv_0123456789abcdef0123456789abcdef", { afterSequence: -1 }), /游标/);
+  await assert.rejects(() => askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "   "), /问题不能为空/);
+  await assert.rejects(() => askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "问".repeat(4001)), /4000/);
 });

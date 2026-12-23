@@ -915,7 +915,7 @@ export function getServerDiagnostics(settings, signal) {
 // StockQA 会话与问答 API。所有请求复用 Owner Session Cookie，写操作使用内存中的 CSRF Token。
 function stockQAConversationID(value) {
   const id = String(value ?? "").trim();
-  if (!id || id !== String(value) || id.length > 64) throw new Error("问股会话 ID 无效。");
+  if (!/^conv_[0-9a-f]{32}$/.test(id)) throw new Error("问股会话 ID 无效。");
   return id;
 }
 export function listStockQAConversations(settings, { limit = 100, signal } = {}) {
