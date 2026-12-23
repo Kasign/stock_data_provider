@@ -334,13 +334,13 @@ func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
-		SchemaVersion string               `json:"schema_version"`
-		ConversationID string              `json:"conversation_id"`
-		UserMessage   stockQAMessageItem   `json:"user_message"`
+		SchemaVersion    string             `json:"schema_version"`
+		ConversationID   string             `json:"conversation_id"`
+		UserMessage      stockQAMessageItem `json:"user_message"`
 		AssistantMessage stockQAMessageItem `json:"assistant_message"`
 	}{
 		SchemaVersion: "1.0.0", ConversationID: conversationID,
-		UserMessage: projectStockQAMessage(turn.UserMessage),
+		UserMessage:      projectStockQAMessage(turn.UserMessage),
 		AssistantMessage: projectStockQAMessage(turn.AssistantMessage),
 	})
 }
@@ -349,7 +349,7 @@ func projectStockQAMessage(message stockqa.Message) stockQAMessageItem {
 	return stockQAMessageItem{
 		ID: message.ID, Sequence: message.Sequence, Role: message.Role,
 		Status: message.Status, Content: message.Content,
-		Metadata: append(json.RawMessage(nil), message.Metadata...),
+		Metadata:  append(json.RawMessage(nil), message.Metadata...),
 		CreatedAt: message.CreatedAt.UTC(),
 	}
 }
