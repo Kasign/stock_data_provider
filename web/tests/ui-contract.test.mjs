@@ -1166,7 +1166,7 @@ test("chat workbench restores server sessions and submits questions through Owne
   for (const id of [
     "chat-session-list-state", "chat-new-session", "chat-session-list",
     "chat-message-list", "chat-composer-input", "chat-send",
-    "chat-copy-message", "chat-export-session", "chat-retry"
+    "chat-delete-session", "chat-retry"
   ]) assert.match(html, new RegExp('id="' + id + '"'), "missing chat control: " + id);
   for (const state of ["loading", "empty", "unavailable", "error", "loaded"]) {
     assert.match(html, new RegExp('data-chat-state="' + state + '"'));

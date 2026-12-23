@@ -9,7 +9,7 @@
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/styles-01-tokens-shell.css?v=3d5955d55c" />
     <link rel="stylesheet" href="/styles-02-analysis-components.css?v=f686b27c16" />
-    <link rel="stylesheet" href="/styles-03-workspace-pages.css?v=f96fc27e16" />
+    <link rel="stylesheet" href="/styles-03-workspace-pages.css?v=758a140d1d" />
     <link rel="stylesheet" href="/styles-04-market-overview.css?v=5f76639753" />
     <link rel="stylesheet" href="/styles-05-stock-research.css?v=119a882ef5" />
     <link rel="stylesheet" href="/styles-06-market-activity.css?v=cd46f2c6d6" />
@@ -665,7 +665,7 @@
           </div>
           <div class="chat-layout">
             <aside class="panel chat-sessions-panel" aria-labelledby="chat-sessions-title">
-              <div class="panel-heading"><div><h2 id="chat-sessions-title">会话</h2><p>服务端保存，登录后自动恢复</p></div><span class="availability-pill is-unavailable" id="chat-session-status">未登录</span></div>
+              <div class="panel-heading"><div><h2 id="chat-sessions-title">会话</h2><p>服务端保存，登录后自动恢复</p><button class="text-button" id="chat-delete-session" type="button" disabled aria-disabled="true">删除当前会话</button></div><span class="availability-pill is-unavailable" id="chat-session-status">未登录</span></div>
               <button class="button button-primary" id="chat-new-session" type="button" disabled aria-disabled="true">＋ 新建会话</button>
               <div class="chat-session-list-state" id="chat-session-list-state" role="status" aria-live="polite">
                 <span class="feature-empty-icon" aria-hidden="true">▤</span><strong>请先登录 Owner Session</strong><p>登录后会自动读取服务端保存的会话，换浏览器登录也能恢复。</p>
@@ -683,10 +683,6 @@
                 <div class="chat-state" data-chat-state="unavailable" role="status" aria-live="polite"><span class="chat-state-icon" aria-hidden="true">⊘</span><strong>请先登录</strong><p>问股会话受 Owner Session 保护；登录后可读取历史记录。</p></div>
                 <div class="chat-state" data-chat-state="error" hidden role="alert"><span class="chat-state-icon" aria-hidden="true">!</span><strong>问股请求失败</strong><p id="chat-error-message">读取服务端会话失败。</p><button class="button button-secondary" id="chat-retry" type="button" disabled aria-disabled="true">重新读取</button></div>
                 <div id="chat-message-list" class="chat-message-list" data-chat-state="loaded" hidden aria-live="polite"></div>
-              </div>
-              <div class="chat-message-actions" aria-label="消息操作">
-                <button class="text-button" id="chat-copy-message" type="button" disabled aria-disabled="true">复制回复</button>
-                <button class="text-button" id="chat-export-session" type="button" disabled aria-disabled="true">导出会话</button>
               </div>
               <form class="chat-composer" id="chat-composer-form" aria-label="问股输入">
                 <label class="field"><span>问题</span><textarea id="chat-composer-input" rows="3" maxlength="4000" placeholder="请先新建或选择一个会话" disabled aria-describedby="chat-composer-help"></textarea></label>

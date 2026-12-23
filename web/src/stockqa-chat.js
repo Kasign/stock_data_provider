@@ -4,6 +4,30 @@ export function normalizeStockQAConversationPage(response) {
   if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
   return response.items.filter((item) => item && typeof item.conversation_id === "string" && typeof item.title === "string");
 }
+export function formatStockQAEvidenceSummary(metadata) {
+  const summary = metadata?.evidence_summary;
+  if (!summary || typeof summary !== "object") return "";
+  if (summary.domain === "general") return "一般知识解释：未使用项目行情证据。";
+  const quality = summary.quality_status ? "数据质量：" + summary.quality_status : "数据质量：未提供";
+  if (summary.domain === "quote") {
+    const source = summary.source ? "；来源：" + summary.source : "";
+    const symbol = summary.symbol ? "；证券：" + summary.symbol : "";
+    const reasons = Array.isArray(summary.quality_reasons) && summary.quality_reasons.length
+      ? "；说明：" + summary.quality_reasons.filter((item) => typeof item === "string").join("、") : "";
+    return "行情证据" + symbol + source + "；" + quality + reasons;
+  }
+  if (summary.domain === "daily_bars") {
+    const parts = ["日线证据"];
+    if (summary.symbol) parts.push("证券：" + summary.symbol);
+    if (summary.interval) parts.push("周期：" + summary.interval);
+    if (summary.adjustment_basis) parts.push("复权：" + summary.adjustment_basis);
+    if (Number.isSafeInteger(summary.bar_count)) parts.push("K线：" + summary.bar_count + " 根");
+    parts.push(quality);
+    if (Array.isArray(summary.warnings) && summary.warnings.length) parts.push("说明：" + summary.warnings.filter((item) => typeof item === "string").join("、"));
+    return parts.join("；");
+  }
+  return "";
+}
 export function normalizeStockQAMessagePage(response, conversationID) {
   if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID || !Array.isArray(response.items)) throw new Error("问股消息历史响应格式不正确。");
   return response.items.filter((item) => item && typeof item.message_id === "string" &&
@@ -25,7 +49,7 @@ export function bindStockQAChat({ root, getSettings, api }) {
     newSession: find(root, "#chat-new-session"), transcript: find(root, "#chat-message-list"),
     error: find(root, "#chat-error-message"), retry: find(root, "#chat-retry"),
     form: find(root, "#chat-composer-form"), input: find(root, "#chat-composer-input"),
-    send: find(root, "#chat-send"), copy: find(root, "#chat-copy-message"), export: find(root, "#chat-export-session")
+    send: find(root, "#chat-send"), deleteSession: find(root, "#chat-delete-session")
   };
   const state = { authenticated: false, conversations: [], selected: null, messages: [], loading: false, sending: false, error: "", generation: 0 };
   const settings = () => typeof getSettings === "function" ? getSettings() : {};
@@ -82,7 +106,18 @@ export function bindStockQAChat({ root, getSettings, api }) {
       content.textContent = message.content;
       const time = document.createElement("small"); time.className = "chat-message-time";
       time.textContent = message.created_at ? new Date(message.created_at).toLocaleString() : "";
-      article.append(header, content, time); ui.transcript.append(article);
+      article.append(header, content);
+      // 证据摘要来自服务端元数据；这里只展示来源和质量，不复制原始行情载荷。
+      if (message.role === "assistant") {
+        const evidenceText = formatStockQAEvidenceSummary(message.metadata);
+        if (evidenceText) {
+          const evidence = document.createElement("small");
+          evidence.className = "chat-message-evidence";
+          evidence.textContent = evidenceText;
+          article.append(evidence);
+        }
+      }
+      article.append(time); ui.transcript.append(article);
     }
   }
   function render() {
@@ -95,7 +130,7 @@ export function bindStockQAChat({ root, getSettings, api }) {
     disable(ui.input, !state.authenticated || !hasSession || state.loading || state.sending || Boolean(state.error));
     disable(ui.send, !state.authenticated || !hasSession || state.loading || state.sending || Boolean(state.error));
     disable(ui.retry, !state.authenticated || state.loading || state.sending);
-    disable(ui.copy, true); disable(ui.export, true);
+    disable(ui.deleteSession, !state.authenticated || !hasSession || state.loading || state.sending);
     if (ui.form) ui.form.setAttribute("aria-label", state.authenticated ? "问股输入" : "请先登录后使用问股");
     if (ui.input) ui.input.placeholder = hasSession ? "例如：分析一下贵州茅台最近的日线走势" : "请先新建或选择一个会话";
     status(ui.capability, state.authenticated ? "问股服务已连接" : "请先登录", state.authenticated ? "is-local" : "is-warning");
@@ -189,6 +224,27 @@ export function bindStockQAChat({ root, getSettings, api }) {
       render(); return false;
     }
   }
+  async function deleteConversation() {
+    if (!state.authenticated || !state.selected || state.loading || state.sending) return false;
+    if (typeof globalThis.confirm === "function" &&
+        !globalThis.confirm("确定删除当前问股会话及其全部消息？此操作不可撤销。")) return false;
+    const conversationID = state.selected.conversation_id;
+    const generation = ++state.generation;
+    state.loading = true; state.error = ""; render();
+    try {
+      await api.deleteConversation(settings(), conversationID);
+      if (generation !== state.generation) return false;
+      state.conversations = state.conversations.filter((item) => item.conversation_id !== conversationID);
+      state.selected = null; state.messages = []; state.loading = false;
+      renderMessages(); render();
+      if (state.conversations.length) return loadMessages(state.conversations[0]);
+      return true;
+    } catch (error) {
+      if (generation !== state.generation) return false;
+      state.loading = false; state.error = error?.message || "删除问股会话失败。";
+      render(); return false;
+    }
+  }
   function setAuthenticated(authenticated) {
     state.generation += 1; state.authenticated = Boolean(authenticated);
     state.loading = false; state.sending = false; state.error = "";
@@ -198,6 +254,7 @@ export function bindStockQAChat({ root, getSettings, api }) {
   }
   ui.newSession?.addEventListener("click", () => { void createConversation(); });
   ui.retry?.addEventListener("click", () => { void refresh(); });
+  ui.deleteSession?.addEventListener("click", () => { void deleteConversation(); });
   ui.form?.addEventListener("submit", (event) => { event.preventDefault(); void sendQuestion(); });
   render();
   return { refresh, setAuthenticated, getState: () => ({ ...state, conversations: [...state.conversations], messages: [...state.messages] }) };

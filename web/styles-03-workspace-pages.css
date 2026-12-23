@@ -479,3 +479,6 @@
 .chat-message-time { display: block; margin-top: 8px; color: var(--text-dim); font-size: 10px; }
 .chat-session-list-state[hidden] { display: none; }
 @media (max-width: 700px) { .chat-message { max-width: 100%; } }
+
+/* 证据摘要与回答正文分开显示，便于识别回答使用的数据范围和质量。 */
+.chat-message-evidence { display: block; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-soft); color: var(--text-dim); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
