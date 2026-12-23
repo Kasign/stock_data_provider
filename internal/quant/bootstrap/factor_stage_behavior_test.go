@@ -20,11 +20,11 @@ var (
 )
 
 type quantFactorStageAdapterStub struct {
-	request quantstage.FactorBatchRequest
-	outputs []quantstage.FactorOutput
+	request   quantstage.FactorBatchRequest
+	outputs   []quantstage.FactorOutput
 	qualities []quantstage.FactorQualitySummary
-	err     error
-	calls   int
+	err       error
+	calls     int
 }
 
 func (stub *quantFactorStageAdapterStub) ExecuteBatch(
