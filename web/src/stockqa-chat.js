@@ -97,7 +97,8 @@ export function bindStockQAChat({ root, getSettings, api }) {
       const active = conversation.conversation_id === state.selected?.conversation_id;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", String(active));
-      button.disabled = state.sending;
+      // 正在加载、创建或删除会话时禁止切换，避免新操作让当前请求结果失效。
+      button.disabled = state.sending || state.loading;
       const title = document.createElement("strong");
       title.textContent = conversation.title || "新建问股";
       const updated = document.createElement("small");
