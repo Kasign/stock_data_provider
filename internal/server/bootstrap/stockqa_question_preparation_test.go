@@ -172,3 +172,23 @@ func TestOwnerSessionPrepareQuestionReportsMissingInterpreter(t *testing.T) {
 		t.Fatalf("prepareQuestion() = %+v, %v; want explicit failed state", got, err)
 	}
 }
+
+
+// 输入不合法时返回明确失败状态，且不得调用解释器、证券目录或时间服务。
+func TestOwnerSessionPrepareQuestionRejectsInvalidInputWithoutCallingDependencies(t *testing.T) {
+	search := &stockQASecuritySearchStub{snapshot: stockQAQuestionTestSecuritySnapshot()}
+	clock := &stockQATimeSourceStub{now: time.Now().UTC()}
+	composition := newStockQAQuestionPreparationComposition(
+		stockqaapp.QuestionInterpretation{Status: stockqaapp.InterpretationReady, Intent: stockqaapp.IntentQuote, SecurityQuery: "贵州茅台"},
+		search,
+		clock,
+	)
+
+	got, err := composition.prepareQuestion(context.Background(), "   ")
+	if err == nil || got.Status != stockqaapp.PreparationFailed || got.Plan != nil {
+		t.Fatalf("prepareQuestion() = %+v, %v; want failed without plan", got, err)
+	}
+	if search.calls != 0 || clock.calls != 0 {
+		t.Fatalf("invalid input called dependencies: search=%d clock=%d", search.calls, clock.calls)
+	}
+}

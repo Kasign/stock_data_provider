@@ -84,10 +84,17 @@ func PrepareQuestion(
 	timeSource TimeSource,
 ) (PreparedQuestion, error) {
 	if ctx == nil {
-		return PreparedQuestion{}, errors.New("问股准备 context 不能为空")
+		return PreparedQuestion{
+			Status: PreparationFailed,
+			Message: "问股请求无效",
+		}, errors.New("问股准备 context 不能为空")
 	}
 	if err := ValidateQuestion(question); err != nil {
-		return PreparedQuestion{}, err
+		// 输入校验失败也返回明确状态，调用方不能把零值结构误当作尚未处理的成功结果。
+		return PreparedQuestion{
+			Status: PreparationFailed,
+			Message: "问股问题为空或超出长度限制",
+		}, err
 	}
 	if interpreter == nil {
 		// 未装配解释器属于服务端能力缺失，必须返回 failed，不能让调用方误认为准备流程尚未开始。
