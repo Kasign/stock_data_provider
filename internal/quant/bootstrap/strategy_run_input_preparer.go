@@ -145,7 +145,6 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	return prepared, nil
 }
 
-
 // minimumFactorBarsForMetric 返回计算一个 Factor 指标所需的最少日线根数。
 // 这些数量与生产 Registry 中的 CountingRule 一致：MA20 距离使用 20 根，
 // 5 日动量需要基准加最近 5 根共 6 根，20 日动量需要 21 根。
