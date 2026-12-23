@@ -96,17 +96,17 @@ type Stage struct {
 	// DependencyFailurePolicy 来自 Run 创建时冻结的模板快照，由调度器加载时恢复。
 	DependencyFailurePolicy DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
 	RetryPolicyRef          string                  `json:"retry_policy_ref"`
-	AttemptNo         int         `json:"attempt_no"`
-	RetryAt           *time.Time  `json:"retry_at,omitempty"`
-	OutputRef         *string     `json:"output_ref"`
-	QualitySummaryRef *string     `json:"quality_summary_ref"`
-	DiagnosticRefs    []string    `json:"diagnostic_refs"`
-	QualityStatus     string      `json:"quality_status,omitempty"`
-	ReasonCodes       []string    `json:"reason_codes"`
-	RiskDecision      string      `json:"risk_decision,omitempty"`
-	CreatedAt         time.Time   `json:"created_at"`
-	StartedAt         *time.Time  `json:"started_at,omitempty"`
-	FinishedAt        *time.Time  `json:"finished_at,omitempty"`
+	AttemptNo               int                     `json:"attempt_no"`
+	RetryAt                 *time.Time              `json:"retry_at,omitempty"`
+	OutputRef               *string                 `json:"output_ref"`
+	QualitySummaryRef       *string                 `json:"quality_summary_ref"`
+	DiagnosticRefs          []string                `json:"diagnostic_refs"`
+	QualityStatus           string                  `json:"quality_status,omitempty"`
+	ReasonCodes             []string                `json:"reason_codes"`
+	RiskDecision            string                  `json:"risk_decision,omitempty"`
+	CreatedAt               time.Time               `json:"created_at"`
+	StartedAt               *time.Time              `json:"started_at,omitempty"`
+	FinishedAt              *time.Time              `json:"finished_at,omitempty"`
 }
 
 type Attempt struct {

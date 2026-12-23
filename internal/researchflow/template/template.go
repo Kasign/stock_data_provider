@@ -46,11 +46,11 @@ type StageDefinition struct {
 	Dependencies []string `json:"dependencies"`
 	// DependencyFailurePolicy=continue 表示只等待依赖结束，不把可选输入失败当成阻断条件。
 	DependencyFailurePolicy domain.DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
-	Priority                int                           `json:"priority"`
+	Priority                int                            `json:"priority"`
 	Applicability           ApplicabilityRule              `json:"applicability"`
 	Retry                   RetryPolicy                    `json:"retry_policy"`
 	Propagation             PropagationPolicy              `json:"propagation"`
-	GateType                string                        `json:"gate_type,omitempty"`
+	GateType                string                         `json:"gate_type,omitempty"`
 }
 
 // Parameter scope values. The zero value means ParameterScopeTemplate so that
