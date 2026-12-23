@@ -141,9 +141,13 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Owner Session 依赖失败: %w", err)
 		}
-		// 当前只装配问股后续会使用的日线 Application Port，不代表问股 HTTP 路由已经开放。
-		// Reader 直接来自已装配的 Data Module，复权口径使用同一份 Data 配置，避免重复数据访问链。
-		ownerSession.dailyBars, err = stockqaapp.NewDailyBarsApplication(
+		// 问股直接复用 Data 已装配的只读 Application Port，不另建行情 Provider 或数据访问链。
+		// Quote 用于当前行情，DailyBarsV2 用于带 PIT 截止时点的历史日线。
+		ownerSession.quote, err = newStockQAQuoteApplication(marketDataModule.Application())
+		if err != nil {
+			return fmt.Errorf("装配 StockQA 当前行情读取应用失败: %w", err)
+		}
+		ownerSession.dailyBars, err = newStockQADailyBarsApplication(
 			marketDataModule, marketdataapp.AdjustmentBasis(marketDataCfg.Adjustment),
 		)
 		if err != nil {
