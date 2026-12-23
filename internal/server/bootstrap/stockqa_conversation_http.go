@@ -126,6 +126,13 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		h.writeInternalError(w, r)
 		return
 	}
+	if r.Body == nil {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation_request",
+			Message: "conversation request is invalid",
+		})
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	var input stockQACreateConversationRequest
 	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
