@@ -529,13 +529,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 
 	// 再创建一个真正选择策略的 Run，验证策略 Stage 在 MariaDB/Redis Worker 中执行并持久化 Output。
-	// 规则只引用 momentum_5d，输入准备器应从固定策略版本派生 factor_codes。
+	// 三条规则分别需要 6、20、21 根收盘价，验证策略输入准备器会从固定版本派生多个 Factor。
 	if owner.strategyDefinitions == nil {
 		t.Fatal("生产组合根未装配策略定义服务")
 	}
 	strategyDefinition := testQuantStrategyDefinition()
-	strategyDefinition.Name = "L3 动量策略"
-	strategyDefinition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]}`)
+	strategyDefinition.Name = "L3 多因子动量策略"
+	strategyDefinition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"ma-distance-valid","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"momentum-20-positive","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]}`)
 	strategyVersion, err := owner.strategyDefinitions.Create(principalCtx, strategyDefinition)
 	if err != nil {
 		t.Fatalf("在 MariaDB 创建策略定义: %v", err)
@@ -545,6 +545,23 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	if err := json.Unmarshal(parameters, &strategyParameters); err != nil {
 		t.Fatalf("decode strategy Run parameters: %v", err)
+	}
+	// 策略 Run 单独扩大 Factor 输入窗口，给 20 日与 5 日指标提供足够的真实历史样本。
+	var factorParameters struct {
+		FactorCodes []string `json:"factor_codes"`
+		Symbol      string   `json:"symbol"`
+		StartDate   string   `json:"start_date"`
+		EndDate     string   `json:"end_date"`
+		Limit       int      `json:"limit"`
+	}
+	if err := json.Unmarshal(strategyParameters.Stages["quant.factor"], &factorParameters); err != nil {
+		t.Fatalf("decode strategy Factor parameters: %v", err)
+	}
+	factorParameters.StartDate = l3SeedStart
+	factorParameters.Limit = l3SeedBarsCount
+	strategyParameters.Stages["quant.factor"], err = json.Marshal(factorParameters)
+	if err != nil {
+		t.Fatalf("encode expanded strategy Factor parameters: %v", err)
 	}
 	strategyStageParameters, err := json.Marshal(struct {
 		StrategyRef     string `json:"strategy_ref"`
@@ -622,11 +639,25 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		strategyEvaluation.StrategyRef != strategyVersion.StrategyRef ||
 		strategyEvaluation.StrategyVersion != strategyVersion.Number ||
 		strategyEvaluation.Status != "matched" ||
-		len(strategyEvaluation.RuleResults) != 1 ||
-		strategyEvaluation.RuleResults[0].Status != "matched" ||
-		strategyEvaluation.RuleResults[0].ResultID == "" {
-		t.Fatalf("persisted strategy evaluation does not reference the selected version and real Factor Result: %+v",
+		len(strategyEvaluation.RuleResults) != 3 {
+		t.Fatalf("persisted strategy evaluation does not reference the selected version and all three rules: %+v",
 			strategyEvaluation)
+	}
+	seenFactorResultIDs := make(map[string]bool, len(strategyEvaluation.RuleResults))
+	seenRuleIDs := make(map[string]bool, len(strategyEvaluation.RuleResults))
+	for _, rule := range strategyEvaluation.RuleResults {
+		if rule.Status != "matched" || rule.ResultID == "" {
+			t.Fatalf("strategy rule did not consume a real matching Factor Result: %+v", rule)
+		}
+		seenFactorResultIDs[rule.ResultID] = true
+		seenRuleIDs[rule.RuleID] = true
+	}
+	if len(seenFactorResultIDs) != 3 ||
+		!seenRuleIDs["momentum-positive"] ||
+		!seenRuleIDs["ma-distance-valid"] ||
+		!seenRuleIDs["momentum-20-positive"] {
+		t.Fatalf("multi-factor strategy did not use three distinct persisted Factor Results: result_ids=%v rule_ids=%v",
+			seenFactorResultIDs, seenRuleIDs)
 	}
 
 	// 停掉 Worker，避免它认领后续创建的探测 Run 并引入非确定性输出。
