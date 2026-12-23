@@ -443,7 +443,6 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 	}
 }
 
-
 // TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage
 // 验证多规则策略实际使用的批量入口：多个指标各自落库，但统一关联到同一个 Run/Stage Output。
 func TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage(t *testing.T) {
@@ -456,7 +455,7 @@ func TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage(
 		},
 		Symbol: chain.request.Symbol, StartDate: chain.request.StartDate,
 		EndDate: chain.request.EndDate, Limit: chain.request.Limit,
-		SystemAsOf: chain.request.SystemAsOf,
+		SystemAsOf:           chain.request.SystemAsOf,
 		AllowedProviderCodes: chain.request.AllowedProviderCodes,
 	})
 	if err != nil {
