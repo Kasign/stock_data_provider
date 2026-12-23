@@ -1,0 +1,331 @@
+package bootstrap
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"example.com/stock-analysis-flow/internal/platform/security"
+	"example.com/stock-analysis-flow/internal/stockqa"
+)
+
+// stockQAConversationHTTPHandler 只负责问股历史记录的 HTTP 映射。
+// 会话和消息仍由 StockQA Repository 持久化，Owner 身份只从认证上下文读取。
+type stockQAConversationHTTPHandler struct {
+	authenticator ownerSessionRequestAuthenticator
+	cookieName    string
+	repository    stockqa.ConversationRepository
+}
+
+type stockQACreateConversationRequest struct {
+	SchemaVersion string `json:"schema_version"`
+	Title         string `json:"title"`
+}
+
+type stockQAConversationItem struct {
+	ID            string     `json:"conversation_id"`
+	Title         string     `json:"title"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	LastMessageAt *time.Time `json:"last_message_at,omitempty"`
+}
+
+type stockQAMessageItem struct {
+	ID        string          `json:"message_id"`
+	Sequence  uint64          `json:"sequence"`
+	Role      string          `json:"role"`
+	Status    string          `json:"status"`
+	Content   string          `json:"content"`
+	Metadata  json.RawMessage `json:"metadata"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
+	if owner == nil || owner.authenticator == nil || owner.stockqaRepositories == nil ||
+		owner.stockqaRepositories.Conversations == nil || owner.cookie.Name == "" {
+		return nil, errors.New("Owner Session and StockQA conversation repository are required")
+	}
+
+	handler := &stockQAConversationHTTPHandler{
+		authenticator: owner.authenticator,
+		cookieName:    owner.cookie.Name,
+		repository:    owner.stockqaRepositories.Conversations,
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/owner/stockqa/conversations", handler.list)
+	mux.HandleFunc("POST /api/v1/owner/stockqa/conversations", handler.create)
+	mux.HandleFunc("GET /api/v1/owner/stockqa/conversations/{conversation_id}", handler.get)
+	mux.HandleFunc("DELETE /api/v1/owner/stockqa/conversations/{conversation_id}", handler.delete)
+	mux.HandleFunc("GET /api/v1/owner/stockqa/conversations/{conversation_id}/messages", handler.listMessages)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Owner Session 认证同时执行 Host/Origin 与 CSRF 检查；不接受 Bearer 代替浏览器会话。
+		authenticated, ok := authenticateOwnerSessionRequest(
+			w, r, handler.authenticator, handler.cookieName,
+			"StockQA conversation", "server.stockqa_owner_session_required",
+		)
+		if !ok {
+			return
+		}
+		mux.ServeHTTP(w, authenticated)
+	}), nil
+}
+
+// ownerSubject 从已经认证的请求上下文读取主体，绝不接受浏览器提交的 OwnerSubject。
+func (h *stockQAConversationHTTPHandler) ownerSubject(r *http.Request) (string, bool) {
+	principal, ok := security.PrincipalFromContextValue(r.Context())
+	if !ok || principal.Kind != security.IdentityOwner ||
+		principal.AuthMethod != security.AuthMethodOwnerSession || principal.Subject != "owner" {
+		return "", false
+	}
+	return principal.Subject, true
+}
+
+func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 100 {
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "stockqa.invalid_conversation_limit",
+				Message: "conversation limit must be between 1 and 100",
+			})
+			return
+		}
+		limit = value
+	}
+	items, err := h.repository.ListConversations(r.Context(), ownerSubject, limit)
+	if err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	response := struct {
+		SchemaVersion string                    `json:"schema_version"`
+		Items         []stockQAConversationItem `json:"items"`
+	}{SchemaVersion: "1.0.0", Items: make([]stockQAConversationItem, 0, len(items))}
+	for _, item := range items {
+		response.Items = append(response.Items, projectStockQAConversation(item))
+	}
+	h.writeJSON(w, http.StatusOK, response)
+}
+
+func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
+	var input stockQACreateConversationRequest
+	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation_request",
+			Message: "conversation request is invalid",
+		})
+		return
+	}
+	title := strings.TrimSpace(input.Title)
+	if title == "" {
+		title = "新建问股"
+	}
+	if utf8.RuneCountInString(title) > 255 {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation_title",
+			Message: "conversation title must not exceed 255 characters",
+		})
+		return
+	}
+	id, err := newStockQAConversationID()
+	if err != nil {
+		h.writeInternalError(w, r)
+		return
+	}
+	now := time.Now().UTC()
+	conversation := stockqa.Conversation{
+		ID: id, OwnerSubject: ownerSubject, Title: title,
+		CreatedAt: now, UpdatedAt: now,
+	}
+	if err := h.repository.CreateConversation(r.Context(), conversation); err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	h.writeJSON(w, http.StatusCreated, struct {
+		SchemaVersion string                    `json:"schema_version"`
+		Conversation  stockQAConversationItem `json:"conversation"`
+	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
+}
+
+func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	conversationID := r.PathValue("conversation_id")
+	if conversationID == "" || len(conversationID) > 64 {
+		h.writeInvalidConversationID(w, r)
+		return
+	}
+	conversation, err := h.repository.GetConversation(r.Context(), ownerSubject, conversationID)
+	if err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	h.writeJSON(w, http.StatusOK, struct {
+		SchemaVersion string                    `json:"schema_version"`
+		Conversation  stockQAConversationItem `json:"conversation"`
+	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
+}
+
+func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	conversationID := r.PathValue("conversation_id")
+	if conversationID == "" || len(conversationID) > 64 {
+		h.writeInvalidConversationID(w, r)
+		return
+	}
+	afterSequence := uint64(0)
+	if raw := r.URL.Query().Get("after_sequence"); raw != "" {
+		value, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "stockqa.invalid_message_cursor",
+				Message: "after_sequence must be a non-negative integer",
+			})
+			return
+		}
+		afterSequence = value
+	}
+	limit := 100
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 500 {
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "stockqa.invalid_message_limit",
+				Message: "message limit must be between 1 and 500",
+			})
+			return
+		}
+		limit = value
+	}
+	messages, err := h.repository.ListMessages(r.Context(), ownerSubject, conversationID, afterSequence, limit)
+	if err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	response := struct {
+		SchemaVersion     string              `json:"schema_version"`
+		ConversationID    string              `json:"conversation_id"`
+		Items             []stockQAMessageItem `json:"items"`
+		NextAfterSequence *uint64             `json:"next_after_sequence,omitempty"`
+	}{
+		SchemaVersion: "1.0.0", ConversationID: conversationID,
+		Items: make([]stockQAMessageItem, 0, len(messages)),
+	}
+	for _, message := range messages {
+		response.Items = append(response.Items, stockQAMessageItem{
+			ID: message.ID, Sequence: message.Sequence, Role: message.Role,
+			Status: message.Status, Content: message.Content,
+			Metadata: append(json.RawMessage(nil), message.Metadata...),
+			CreatedAt: message.CreatedAt.UTC(),
+		})
+	}
+	if len(messages) == limit {
+		next := messages[len(messages)-1].Sequence
+		response.NextAfterSequence = &next
+	}
+	h.writeJSON(w, http.StatusOK, response)
+}
+
+func (h *stockQAConversationHTTPHandler) delete(w http.ResponseWriter, r *http.Request) {
+	ownerSubject, ok := h.ownerSubject(r)
+	if !ok {
+		h.writeInternalError(w, r)
+		return
+	}
+	conversationID := r.PathValue("conversation_id")
+	if conversationID == "" || len(conversationID) > 64 {
+		h.writeInvalidConversationID(w, r)
+		return
+	}
+	if err := h.repository.DeleteConversation(r.Context(), ownerSubject, conversationID); err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *stockQAConversationHTTPHandler) writeRepositoryError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, stockqa.ErrConversationNotFound) {
+		writePublicError(w, r, http.StatusNotFound, publicError{
+			Class: "not_found", Code: "stockqa.conversation_not_found",
+			Message: "StockQA conversation was not found",
+		})
+		return
+	}
+	if errors.Is(err, stockqa.ErrInvalidConversation) {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation",
+			Message: "StockQA conversation data is invalid",
+		})
+		return
+	}
+	h.writeInternalError(w, r)
+}
+
+func (h *stockQAConversationHTTPHandler) writeInvalidConversationID(w http.ResponseWriter, r *http.Request) {
+	writePublicError(w, r, http.StatusBadRequest, publicError{
+		Class: "validation", Code: "stockqa.invalid_conversation_id",
+		Message: "conversation_id is invalid",
+	})
+}
+
+func (h *stockQAConversationHTTPHandler) writeInternalError(w http.ResponseWriter, r *http.Request) {
+	writePublicError(w, r, http.StatusInternalServerError, publicError{
+		Class: "internal", Code: "server.stockqa_conversation_request_failed",
+		Message: "StockQA conversation request failed",
+	})
+}
+
+func (h *stockQAConversationHTTPHandler) writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func projectStockQAConversation(value stockqa.Conversation) stockQAConversationItem {
+	item := stockQAConversationItem{
+		ID: value.ID, Title: value.Title,
+		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: value.UpdatedAt.UTC(),
+	}
+	if value.LastMessageAt != nil {
+		last := value.LastMessageAt.UTC()
+		item.LastMessageAt = &last
+	}
+	return item
+}
+
+func newStockQAConversationID() (string, error) {
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return "", err
+	}
+	return "conv_" + hex.EncodeToString(random[:]), nil
+}
