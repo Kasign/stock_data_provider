@@ -174,8 +174,8 @@ func (g *LLMQuestionAnswerGenerator) Generate(
 		return QuestionAnswer{}, errors.New("问股回答为空或超过允许长度")
 	}
 	return QuestionAnswer{
-		Content: content, ProviderID: response.ProviderID,
-		ModelRequested: response.ModelRequested, ModelActual: response.ModelActual,
+		Content: content, ProviderID: g.providerID,
+		ModelRequested: g.modelID, ModelActual: response.ModelActual,
 		ModelVersion: response.ModelVersion, RequestID: requestID,
 		ResponseID: response.ResponseID, StartedAt: response.StartedAt.UTC(),
 		FinishedAt: response.FinishedAt.UTC(), DurationMS: response.DurationMS,
