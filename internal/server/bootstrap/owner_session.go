@@ -82,8 +82,6 @@ type ownerSessionComposition struct {
 	// independently so the single-item route remains available.
 	newsEvidence    newscontract.ResearchEvidenceQuery
 	newsGetEvidence newscontract.EvidenceReader
-	// llmRuntime 与 Researchflow 共用 Root Server 创建的 Provider，不重复创建模型连接适配器。
-	llmRuntime *serverLLMComposition
 	// questionInterpreter 只负责提取受限意图；证券身份与时间由 PrepareQuestion 再次确认。
 	questionInterpreter stockqaapp.QuestionInterpreter
 	// quote 和 dailyBars 复用 Data 的只读 Application Port，供问股回答流程读取真实行情。
