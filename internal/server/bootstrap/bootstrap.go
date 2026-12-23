@@ -129,6 +129,12 @@ func Run(ctx context.Context) (runErr error) {
 		}
 	}()
 
+	// LLM Provider 由 Root Server 创建一次，问股和 Researchflow 共用同一个适配器实例。
+	llmRuntime, err := newServerLLMComposition(storageResources, processConfig.LLM)
+	if err != nil {
+		return fmt.Errorf("装配共享 LLM Provider 失败: %w", err)
+	}
+
 	newsRepository, err := newsmodulebootstrap.NewRepository(storageResources.DB)
 	if err != nil {
 		return fmt.Errorf("创建 News Repository 失败: %w", err)
@@ -141,6 +147,7 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 Owner Session 依赖失败: %w", err)
 		}
+		ownerSession.llmRuntime = llmRuntime
 		// 问股直接复用 Data 已装配的只读 Application Port，不另建行情 Provider 或数据访问链。
 		// Quote 用于当前行情，DailyBarsV2 用于带 PIT 截止时点的历史日线。
 		ownerSession.quote, err = newStockQAQuoteApplication(marketDataModule.Application())
@@ -203,9 +210,9 @@ func Run(ctx context.Context) (runErr error) {
 	}
 	if processConfig.ResearchflowCapacity.Configured &&
 		requiresResearchflowComposition(serverRole, ownerSession != nil, feedConfigured) {
-		researchflowExecution, err = newResearchflowComposition(
+		researchflowExecution, err = newResearchflowCompositionWithLLM(
 			ctx, storageResources, newsRepository, newsConfig, processConfig.ResearchflowCapacity, marketDataModule,
-			processConfig.LLM,
+			llmRuntime,
 		)
 		if err != nil {
 			return fmt.Errorf("装配 Researchflow 执行依赖失败: %w", err)
