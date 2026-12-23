@@ -75,8 +75,8 @@ func buildQuantResearchOutputRegistry(
 	return registry, nil
 }
 
-// quantResearchPartialPropagation 用于四个互相独立的 Quant Stage：任一 Stage
-// 失败、跳过、超时或阻塞只影响自身，Run 记为 partial，其余 Stage 继续产出结果。
+// quantResearchPartialPropagation 用于 SMA20、Trend 和 Risk 等可选分析 Stage：
+// 这些分析缺失时 Run 记为 partial，其余 Stage 继续产出结果。
 // degraded 结果仍是可用输出，按现有规则接受；全部 Stage 都没有可用输出时 Run failed。
 // risk 的 reject 是携带 decision_status=reject 的成功 Stage，不会改变执行传播状态。
 func quantResearchPartialPropagation() template.PropagationPolicy {
@@ -126,6 +126,9 @@ func buildQuantResearchWorkflowTemplate(
 		return template.WorkflowTemplate{}, nil, err
 	}
 	propagation := quantResearchPartialPropagation()
+	// Factor 指标集合由策略规则决定；空集合表示本次 Run 不需要 Factor，不应降低 Run 状态。
+	factorPropagation := propagation
+	factorPropagation.OnSkipped = domain.PropagateNoImpact
 	value := template.WorkflowTemplate{
 		Ref:                   quantResearchWorkflowTemplateRef,
 		Version:               quantResearchWorkflowTemplateVersion,
@@ -154,7 +157,7 @@ func buildQuantResearchWorkflowTemplate(
 					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
 				},
 				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
-				Propagation: propagation,
+				Propagation: factorPropagation,
 			},
 			{
 				Code:         contract.TrendStageCode,

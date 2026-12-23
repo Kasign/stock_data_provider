@@ -800,7 +800,11 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 			t.Errorf("quant.research Stage %d shape drifted: %+v", index, stage)
 		}
 		if index < 4 {
-			if len(stage.Dependencies) != 0 || stage.Propagation != propagation {
+			wantPropagation := propagation
+			if index == 1 {
+				wantPropagation.OnSkipped = domain.PropagateNoImpact
+			}
+			if len(stage.Dependencies) != 0 || stage.Propagation != wantPropagation {
 				t.Errorf("quant.research independent Stage %s shape/propagation drifted: %+v", stage.Code, stage)
 			}
 		} else if len(stage.Dependencies) != 2 ||
