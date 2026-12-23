@@ -396,11 +396,17 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 	if err != nil {
 		t.Fatalf("Factor Stage execution over a real Data Snapshot failed: %v", err)
 	}
-	payload, err := json.Marshal(output)
+	payload, err := json.Marshal(quantstage.FactorBatchOutput{
+		SchemaVersion: quantstage.FactorBatchSchemaVersion,
+		Results:       []quantstage.FactorOutput{output},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	qualityPayload, err := json.Marshal(quality)
+	qualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
+		SchemaVersion: quantstage.FactorBatchQualitySchemaVersion,
+		Results:       []quantstage.FactorQualitySummary{quality},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,14 +425,12 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 	if !supported {
 		t.Fatal("quant.factor is missing from the Quant result association spec table")
 	}
-	var observedPayload struct {
-		ResultID string `json:"result_id"`
-	}
+	var observedPayload quantstage.FactorBatchOutput
 	if err := json.Unmarshal(payload, &observedPayload); err != nil {
-		t.Fatalf("decode end-to-end Factor result_id: %v", err)
+		t.Fatalf("decode end-to-end Factor batch: %v", err)
 	}
-	if observedPayload.ResultID != output.ResultID {
-		t.Fatalf("end-to-end Factor payload result_id = %q, want %q", observedPayload.ResultID, output.ResultID)
+	if len(observedPayload.Results) != 1 || observedPayload.Results[0].ResultID != output.ResultID {
+		t.Fatalf("end-to-end Factor batch result_ids = %+v, want %q", observedPayload.Results, output.ResultID)
 	}
 	if err := spec.PayloadValidator(payload); err != nil {
 		t.Fatalf("association spec rejected the end-to-end payload: %v", err)

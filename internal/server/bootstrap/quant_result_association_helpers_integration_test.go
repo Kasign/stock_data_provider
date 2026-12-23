@@ -73,11 +73,20 @@ func quantStageAssociationSpecs() []quantStageAssociationSpec {
 func quantResultIDFromPayload(raw json.RawMessage) (string, error) {
 	var payload struct {
 		ResultID string `json:"result_id"`
+		Results  []struct {
+			ResultID string `json:"result_id"`
+		} `json:"results"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return "", err
 	}
-	return payload.ResultID, nil
+	if payload.ResultID != "" {
+		return payload.ResultID, nil
+	}
+	if len(payload.Results) == 0 {
+		return "", errors.New("Quant Stage payload has no result_id")
+	}
+	return payload.Results[0].ResultID, nil
 }
 
 func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, bool) {
