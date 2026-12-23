@@ -53,7 +53,7 @@ func factorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 		Version: FactorStageOutputRegistryVersion,
 		Entries: []stageport.OutputEntry{{
 			StageCode: quantstage.FactorStageCode, OutputType: quantstage.FactorOutputType,
-			SchemaVersion:    quantstage.FactorSchemaVersion,
+			SchemaVersion:    quantstage.FactorBatchSchemaVersion,
 			PayloadSchemaRef: FactorPayloadSchemaRef, QualitySummarySchemaRef: FactorQualitySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorStageOutputJSON(value) }),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorQualitySummaryJSON(value) }),
