@@ -886,9 +886,9 @@ func runReportResearchMariaDBRedisL3(
 
 	// CreateRun 参数预处理在 Run 创建前冻结 News 输入；无 Provider 时为空，
 	// 正向夹具则执行一次确定性在线检索并持久化候选。报告 Stage 只消费冻结的 NewsIDs，不临时补搜。
-	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-1.0.0.golden.json")
+	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-2.0.0.golden.json")
 	if err != nil {
-		t.Fatalf("read report L3 Quant parameters: %v", err)
+		t.Fatalf("read report L3 Quant 2.0.0 parameters: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
