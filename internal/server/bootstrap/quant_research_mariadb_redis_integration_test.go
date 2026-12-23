@@ -572,7 +572,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		select {
 		case workerErr := <-child.waitDone:
 			child.finished = true
-			t.Fatalf("Worker OS process exited during selected strategy L3 acceptance: %v\\n%s", workerErr, child.output.String())
+			t.Fatalf("Worker OS process exited during selected strategy L3 acceptance: %v\n%s", workerErr, child.output.String())
 		default:
 		}
 		completedStrategyRun, err = owner.getRun.GetRun(principalCtx, strategyRun.Run.RunRef)
@@ -583,7 +583,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			break
 		}
 		if time.Now().After(strategyRunDeadline) {
-			t.Fatalf("selected strategy Run %s did not finish; status=%s\\n%s",
+			t.Fatalf("selected strategy Run %s did not finish; status=%s\n%s",
 				strategyRun.Run.RunRef, completedStrategyRun.Run.Status, child.output.String())
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -597,7 +597,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		}
 	}
 	if strategyStage == nil || strategyStage.Status != string(researchflowdomain.StageSucceeded) || strategyStage.OutputRef == nil {
-		t.Fatalf("selected strategy Stage was not executed and persisted: stage=%+v run_status=%s\\n%s",
+		t.Fatalf("selected strategy Stage was not executed and persisted: stage=%+v run_status=%s\n%s",
 			strategyStage, completedStrategyRun.Run.Status, child.output.String())
 	}
 	strategyOutputResource, err := stageOutputResources.GetStageOutputResource(ctx, *strategyStage.OutputRef)
@@ -629,7 +629,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			strategyEvaluation)
 	}
 
-	// 停掉 Worker，避免它认领下面创建的第二个 Run 并引入非确定性输出。
+	// 停掉 Worker，避免它认领后续创建的探测 Run 并引入非确定性输出。
 	child.stop(t)
 
 	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
@@ -658,7 +658,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:       "quant.research",
-		TemplateVersion:   "1.1.0",
+		TemplateVersion:   "1.4.0",
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
