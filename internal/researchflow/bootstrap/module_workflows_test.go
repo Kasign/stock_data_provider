@@ -8,6 +8,7 @@ import (
 
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
@@ -93,20 +94,20 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"quant.strategy_evaluation",
 	}
 	schemaVersions := []string{
-		quantstagecontract.SMA20SchemaVersion, quantstagecontract.FactorBatchSchemaVersion,
+		quantstagecontract.SMA20SchemaVersion, quantstage.FactorBatchSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
 		"1.0.0",
 	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json",
+		"doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
 		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json",
 	}
 	qualityRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-1.0.0.schema.json",
+		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
 		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json",

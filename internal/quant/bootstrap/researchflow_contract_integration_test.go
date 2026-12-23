@@ -182,7 +182,7 @@ func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testin
 func quantFactorAssociationPayload(t *testing.T) []byte {
 	t.Helper()
 	fixture := validQuantFactorStageAdapterStub()
-	payload, err := json.Marshal(fixture.output)
+	payload, err := json.Marshal(quantstage.FactorBatchOutput{SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: fixture.outputs})
 	if err != nil {
 		t.Fatalf("marshal Factor contract fixture: %v", err)
 	}
@@ -191,7 +191,8 @@ func quantFactorAssociationPayload(t *testing.T) []byte {
 
 func mustQuantFactorAssociationQuality(t *testing.T) []byte {
 	t.Helper()
-	quality, err := json.Marshal(validQuantFactorStageAdapterStub().quality)
+	stub := validQuantFactorStageAdapterStub()
+	quality, err := json.Marshal(quantstage.FactorBatchQualitySummary{SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: stub.qualities})
 	if err != nil {
 		t.Fatalf("marshal Factor quality fixture: %v", err)
 	}
