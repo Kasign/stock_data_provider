@@ -27,7 +27,7 @@ func (*questionInterpreterTestProvider) Stream(context.Context, llm.ModelRequest
 
 func TestLLMQuestionInterpreterReturnsOnlySupportedIntent(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
-		Status: llm.ResponseCompleted,
+		Status:     llm.ResponseCompleted,
 		OutputText: `{"status":"ready","intent":"daily_bars","security_query":"贵州茅台","time_expression":"近20天","daily_bars_limit":120}`,
 	}}
 	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
@@ -51,9 +51,9 @@ func TestLLMQuestionInterpreterReturnsOnlySupportedIntent(t *testing.T) {
 
 func TestLLMQuestionInterpreterRejectsUnsupportedAndInvalidOutput(t *testing.T) {
 	tests := []struct {
-		name   string
-		output string
-		want   InterpretationStatus
+		name    string
+		output  string
+		want    InterpretationStatus
 		wantErr bool
 	}{
 		{name: "unsupported intent", output: `{"status":"ready","intent":"news","security_query":"贵州茅台","time_expression":"","daily_bars_limit":0}`, want: InterpretationUnsupported},
