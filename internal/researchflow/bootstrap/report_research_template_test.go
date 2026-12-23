@@ -100,7 +100,7 @@ func TestReportResearchParameterSchemaEnforcesBothDomains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden, err := os.ReadFile(filepath.Join("../../../doc/researchflow/golden", "quant-research-parameters-1.0.0.golden.json"))
+	golden, err := os.ReadFile(filepath.Join("../../../doc/researchflow/golden", "quant-research-parameters-2.0.0.golden.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

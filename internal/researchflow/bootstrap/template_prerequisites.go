@@ -47,8 +47,8 @@ const (
 	quantStrategyApplicabilityVersion         = "1.0.0"
 	quantResearchParameterSchemaRef           = "doc/researchflow/schema/quant-research-parameters-2.0.0.schema.json"
 	quantResearchParameterSchemaVersion       = "2.0.0"
-	reportResearchParameterSchemaRef          = "doc/researchflow/schema/report-research-parameters-1.1.0.schema.json"
-	reportResearchParameterSchemaVersion      = "1.1.0"
+	reportResearchParameterSchemaRef          = "doc/researchflow/schema/report-research-parameters-1.2.0.schema.json"
+	reportResearchParameterSchemaVersion      = "1.2.0"
 	newsPrepareEvidenceParameterSchemaRef     = "doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json"
 	newsPrepareEvidenceParameterSchemaVersion = "1.0.0"
 )
