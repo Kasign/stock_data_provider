@@ -12,17 +12,14 @@ import (
 )
 
 // Factor Stage Adapter：把已授权 Data Close Series Snapshot 交给 Factor 生产 Facade，
-// 再把已持久化的 Decimal Metric 投影为 QNT-CTR-003 Stage Output/Quality。
+// 再把已持久化的 Decimal Metric 投影为 Researchflow Stage Output/Quality。
+// 同一批指标共用 Data Snapshot；每个指标仍独立生成 Quant Result 和 Manifest。
 //
-// 与 SMA20 的分工保持一致：Authorization 只由 Data 签发，result_id 只来自已落库
-// Manifest；Adapter 不推导、不伪造二者，也不重复实现 Facade 的门禁。
+// Authorization 只由 Data 签发，result_id 只来自已落库 Manifest；Adapter 不推导、不伪造二者。
 var ErrInvalidFactorStageRequest = errors.New("invalid Quant Factor stage request")
 
 // FactorRequest 是 Factor Stage Adapter 的输入。
-//
-// FactorCode 是 Stage 层参数，只用于封闭分派；它不会透传给 Application 的
-// parameters —— CreateFactorService 要求 parameters 为严格空对象 {}，因为
-// 因子参数本身由活动 Registry Entry 固定，允许外部传参等于允许绕过契约。
+// FactorCode 只用于封闭分派，不透传给 Application；因子参数由活动 Registry Entry 固定。
 type FactorRequest struct {
 	FactorCode           string
 	Symbol               string
@@ -48,13 +45,8 @@ func NewFactorAdapter(
 	return &FactorAdapter{snapshots: snapshots, service: service}, nil
 }
 
-// Execute 在同一可信 Run SystemAsOf 下创建 Data Snapshot，再调用 Factor 生产 Facade。
-// 每个因子的最小样本数按封闭分派表校验，避免向 Data 发起必然不足样本的请求；
-// 实际样本充分性仍由 Facade 依据 Registry Entry 判定并可能降级为 insufficient_data。
-func (adapter *FactorAdapter) Execute(
-	ctx context.Context,
-	request FactorRequest,
-) (FactorOutput, FactorQualitySummary, error) {
+// validateRequest 校验单个指标和公共行情输入，避免无效请求触达 Data。
+func (adapter *FactorAdapter) validateRequest(ctx context.Context, request FactorRequest) error {
 	minimumBars, knownCode := factorStageMinimumBarsByCode[request.FactorCode]
 	if adapter == nil || adapter.snapshots == nil || adapter.service == nil || ctx == nil ||
 		!knownCode ||
@@ -64,23 +56,52 @@ func (adapter *FactorAdapter) Execute(
 		request.Limit < minimumBars || request.Limit > 1000 ||
 		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
 		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
-		return FactorOutput{}, FactorQualitySummary{}, ErrInvalidFactorStageRequest
+		return ErrInvalidFactorStageRequest
 	}
-	if err := ctx.Err(); err != nil {
-		return FactorOutput{}, FactorQualitySummary{}, err
-	}
+	return ctx.Err()
+}
+
+// createSnapshot 为本次执行创建唯一的、经过 Data 授权的行情快照。
+func (adapter *FactorAdapter) createSnapshot(ctx context.Context, request FactorRequest) (SnapshotReferences, error) {
 	refs, err := adapter.snapshots.CreateDailyBarsCloseSeriesSnapshot(ctx, SnapshotCreateRequest{
 		Symbol: request.Symbol, StartDate: request.StartDate, EndDate: request.EndDate,
 		Limit: request.Limit, SystemAsOf: request.SystemAsOf,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if err != nil {
-		return FactorOutput{}, FactorQualitySummary{}, closeSeriesInputNotApplicable(
+		return SnapshotReferences{}, closeSeriesInputNotApplicable(
 			fmt.Errorf("create authorized Data Snapshot for Factor: %w", err),
 		)
 	}
 	if strings.TrimSpace(refs.SnapshotRef) == "" || strings.TrimSpace(refs.AuthorizationRef) == "" {
-		return FactorOutput{}, FactorQualitySummary{}, ErrInvalidFactorStageRequest
+		return SnapshotReferences{}, ErrInvalidFactorStageRequest
+	}
+	return refs, nil
+}
+
+// Execute 计算单个指标；单指标调用也走统一的快照创建和结果映射逻辑。
+func (adapter *FactorAdapter) Execute(
+	ctx context.Context,
+	request FactorRequest,
+) (FactorOutput, FactorQualitySummary, error) {
+	if err := adapter.validateRequest(ctx, request); err != nil {
+		return FactorOutput{}, FactorQualitySummary{}, err
+	}
+	refs, err := adapter.createSnapshot(ctx, request)
+	if err != nil {
+		return FactorOutput{}, FactorQualitySummary{}, err
+	}
+	return adapter.executeWithSnapshot(ctx, request, refs)
+}
+
+// executeWithSnapshot 在已有授权快照上计算一个指标，不重复创建行情快照。
+func (adapter *FactorAdapter) executeWithSnapshot(
+	ctx context.Context,
+	request FactorRequest,
+	refs SnapshotReferences,
+) (FactorOutput, FactorQualitySummary, error) {
+	if err := ctx.Err(); err != nil {
+		return FactorOutput{}, FactorQualitySummary{}, err
 	}
 	execution, err := adapter.service.Execute(ctx, application.CreateFactorRequest{
 		FactorCode:       request.FactorCode,
@@ -156,39 +177,57 @@ type FactorBatchRequest struct {
 	AllowedProviderCodes []string
 }
 
-// ExecuteBatch 按策略引用的指标集合逐个生产 Quant Result。
-// 每个指标仍走现有 Execute 和 CreateFactorService，避免复制计算、授权及 PIT 逻辑。
-// 任一指标失败时返回错误，调用方不会拿到不完整且容易被误认为完整的结果集合。
+// ExecuteBatch 先校验完整指标集合，再创建一次 Data Snapshot，供所有指标共用。
+// 每个指标仍调用现有 CreateFactorService，分别生成独立 Quant Result；任一失败整批失败。
 func (adapter *FactorAdapter) ExecuteBatch(
 	ctx context.Context,
 	request FactorBatchRequest,
 ) ([]FactorOutput, []FactorQualitySummary, error) {
-	if len(request.FactorCodes) == 0 {
+	if len(request.FactorCodes) == 0 || adapter == nil || adapter.snapshots == nil || adapter.service == nil || ctx == nil {
 		return nil, nil, ErrInvalidFactorStageRequest
 	}
 	seen := make(map[string]struct{}, len(request.FactorCodes))
+	minimumBars := 0
 	for _, code := range request.FactorCodes {
 		// 先检查完整指标集合，确保重复或不支持的指标不会在调用 Data 后才被发现。
-		if _, exists := seen[code]; exists {
-			return nil, nil, ErrInvalidFactorStageRequest
-		}
-		if _, supported := factorStageMinimumBarsByCode[code]; !supported {
+		requiredBars, supported := factorStageMinimumBarsByCode[code]
+		if _, exists := seen[code]; exists || !supported {
 			return nil, nil, ErrInvalidFactorStageRequest
 		}
 		seen[code] = struct{}{}
+		if requiredBars > minimumBars {
+			minimumBars = requiredBars
+		}
+	}
+	if !quantSymbolPattern.MatchString(request.Symbol) ||
+		!validISODate(request.StartDate) || !validISODate(request.EndDate) ||
+		request.StartDate > request.EndDate ||
+		request.Limit < minimumBars || request.Limit > 1000 ||
+		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
+		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
+		return nil, nil, ErrInvalidFactorStageRequest
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, err
+	}
+	// 同一批指标使用同一份 PIT 快照，避免重复读取行情和重复签发授权引用。
+	refs, err := adapter.createSnapshot(ctx, FactorRequest{
+		Symbol: request.Symbol, StartDate: request.StartDate, EndDate: request.EndDate,
+		Limit: request.Limit, SystemAsOf: request.SystemAsOf,
+		AllowedProviderCodes: request.AllowedProviderCodes,
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	outputs := make([]FactorOutput, 0, len(request.FactorCodes))
 	qualities := make([]FactorQualitySummary, 0, len(request.FactorCodes))
 	for _, code := range request.FactorCodes {
-		if err := ctx.Err(); err != nil {
-			return nil, nil, err
-		}
-		output, quality, err := adapter.Execute(ctx, FactorRequest{
+		output, quality, err := adapter.executeWithSnapshot(ctx, FactorRequest{
 			FactorCode: code, Symbol: request.Symbol,
 			StartDate: request.StartDate, EndDate: request.EndDate,
 			Limit: request.Limit, SystemAsOf: request.SystemAsOf,
 			AllowedProviderCodes: request.AllowedProviderCodes,
-		})
+		}, refs)
 		if err != nil {
 			return nil, nil, fmt.Errorf("produce Factor %s: %w", code, err)
 		}
