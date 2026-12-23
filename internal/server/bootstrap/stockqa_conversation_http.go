@@ -58,7 +58,7 @@ type stockQAMessageItem struct {
 
 func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
 	if owner == nil || owner.authenticator == nil || owner.stockqaRepositories == nil ||
-		owner.stockqaRepositories.Conversations == nil || owner.questionApplication == nil || owner.cookie.Name == "" {
+		owner.stockqaRepositories.Conversations == nil || owner.cookie.Name == "" {
 		return nil, errors.New("Owner Session and StockQA conversation repository are required")
 	}
 
@@ -277,6 +277,10 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 
 // ask 接收用户问题并执行完整问股用例；浏览器不能直接写入 assistant 消息。
 func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Request) {
+	if h.application == nil {
+		h.writeInternalError(w, r)
+		return
+	}
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
 		h.writeInternalError(w, r)
