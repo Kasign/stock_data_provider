@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
@@ -158,13 +157,12 @@ func TestResearchflowStageOutputReadRejectsUnknownStageAndMissingOutput(t *testi
 	}
 }
 
-
 // stageOutputHTTPReadStub 模拟 Owner HTTP Handler 调用的持久化结果读取服务。
 type stageOutputHTTPReadStub struct {
-	record   researchflowStageOutputReadRecord
-	err      error
-	calls    int
-	runRef   string
+	record    researchflowStageOutputReadRecord
+	err       error
+	calls     int
+	runRef    string
 	stageCode string
 }
 
@@ -178,21 +176,15 @@ func (stub *stageOutputHTTPReadStub) ReadStageOutput(_ context.Context, runRef, 
 // TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload 验证策略 Stage Output 的 HTTP 响应契约。
 // Owner Session 的认证由 Researchflow HTTP 总入口负责；这里聚焦 Handler 对已授权读取结果的投影。
 func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *testing.T) {
-	cookie := &http.Cookie{Name: "__Secure-owner_session", Value: strings.Repeat("s", 43), Path: "/api", HttpOnly: true}
 	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","strategy_version":2,"status":"matched","rule_results":[]}`)
 	reader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
 		OutputType: "quant.strategy_evaluation", SchemaVersion: "1.0.0", Payload: payload,
 	}}
-	handler := &researchflowHTTPHandler{
-		authenticator:   fakeSessionRequestAuthenticator{cookie: cookie},
-		cookieName:      cookie.Name,
-		stageOutputRead: reader,
-	}
+	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 
 	request := httptest.NewRequest(http.MethodGet,
 		"/api/v1/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
-	request.AddCookie(cookie)
 	request.SetPathValue("run_ref", "run_strategy")
 	request.SetPathValue("stage_code", "quant.strategy.evaluate")
 	response := httptest.NewRecorder()
