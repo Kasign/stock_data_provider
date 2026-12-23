@@ -380,24 +380,28 @@ func reportProjectionCallerRef(declarations []stageport.ModuleCapabilities) stri
 }
 
 func reportNewsPublishedAtCutoff(results []researchflowbootstrap.ReportQuantResult) (time.Time, error) {
-	tradeDate := ""
+	// 报告研究日期以 Risk Stage 的 trade_date 为准。
+	// SMA、Factor、Trend 的 trade_date 是各自行情窗口的最后交易日，可能早于 Risk 评估日；
+	// 把所有 Quant 结果的日期强行要求一致，会错误地阻止正常的历史报告导入新闻证据。
+	riskTradeDate := ""
+	riskCount := 0
 	for _, result := range results {
-		value := strings.TrimSpace(result.TradeDate)
-		if value == "" {
+		if result.ResultType != "risk" {
 			continue
 		}
-		if tradeDate == "" {
-			tradeDate = value
-			continue
+		riskCount++
+		if riskCount > 1 {
+			return time.Time{}, errors.New("Run Quant results contain multiple Risk results")
 		}
-		if tradeDate != value {
-			return time.Time{}, errors.New("Run Quant results contain inconsistent TradeDate values")
-		}
+		riskTradeDate = strings.TrimSpace(result.TradeDate)
 	}
-	if tradeDate == "" {
-		return time.Time{}, errors.New("Run Quant results do not contain TradeDate")
+	if riskCount != 1 {
+		return time.Time{}, errors.New("Run Quant results do not contain exactly one Risk result")
 	}
-	return platformtime.EndOfDayUTC(tradeDate, "Asia/Shanghai")
+	if riskTradeDate == "" {
+		return time.Time{}, errors.New("Run Risk result does not contain TradeDate")
+	}
+	return platformtime.EndOfDayUTC(riskTradeDate, "Asia/Shanghai")
 }
 
 func pointerReportText(value *string) string {

@@ -430,3 +430,62 @@ func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
 		t.Fatal("missing input_snapshot_refs must remain nil")
 	}
 }
+
+// TestReportNewsPublishedAtCutoffUsesRiskTradeDate 验证新闻截止日来自本次研究的 Risk 评估日。
+// 其他 Quant Stage 的 trade_date 代表各自行情窗口末日，不能覆盖报告的研究日期。
+func TestReportNewsPublishedAtCutoffUsesRiskTradeDate(t *testing.T) {
+	results := []researchflowbootstrap.ReportQuantResult{
+		{ResultType: "indicator", TradeDate: "2026-10-30"},
+		{ResultType: "factor", TradeDate: "2026-10-30"},
+		{ResultType: "trend", TradeDate: "2026-10-30"},
+		{ResultType: "risk", TradeDate: "2026-12-15"},
+	}
+	got, err := reportNewsPublishedAtCutoff(results)
+	if err != nil {
+		t.Fatalf("resolve report News cutoff: %v", err)
+	}
+	want := time.Date(2026, 12, 15, 15, 59, 59, 0, time.UTC)
+	if !got.Equal(want) || got.Location() != time.UTC {
+		t.Fatalf("News cutoff = %s, want %s", got, want)
+	}
+}
+
+func TestReportNewsPublishedAtCutoffRequiresOneRiskTradeDate(t *testing.T) {
+	tests := []struct {
+		name    string
+		results []researchflowbootstrap.ReportQuantResult
+	}{
+		{
+			name: "missing Risk result",
+			results: []researchflowbootstrap.ReportQuantResult{
+				{ResultType: "indicator", TradeDate: "2026-10-30"},
+			},
+		},
+		{
+			name: "missing Risk trade date",
+			results: []researchflowbootstrap.ReportQuantResult{
+				{ResultType: "risk"},
+			},
+		},
+		{
+			name: "duplicate Risk results",
+			results: []researchflowbootstrap.ReportQuantResult{
+				{ResultType: "risk", TradeDate: "2026-12-15"},
+				{ResultType: "risk", TradeDate: "2026-12-15"},
+			},
+		},
+		{
+			name: "invalid Risk trade date",
+			results: []researchflowbootstrap.ReportQuantResult{
+				{ResultType: "risk", TradeDate: "2026-02-30"},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := reportNewsPublishedAtCutoff(test.results); err == nil {
+				t.Fatal("invalid Risk date context must not produce a News cutoff")
+			}
+		})
+	}
+}
