@@ -18,8 +18,8 @@ import (
 
 const (
 	questionInterpretationPurpose = "stockqa_question_interpretation"
-	questionInterpretationTokens = 512
-	maxInterpretationOutputBytes = 8 << 10
+	questionInterpretationTokens  = 512
+	maxInterpretationOutputBytes  = 8 << 10
 )
 
 // LLMQuestionInterpreter 使用现有 LLM Provider 提取固定结构，不执行任何数据查询。
@@ -50,11 +50,11 @@ func NewLLMQuestionInterpreter(
 }
 
 type questionInterpretationJSON struct {
-	Status          InterpretationStatus `json:"status"`
-	Intent          QuestionIntent        `json:"intent"`
-	SecurityQuery   string                `json:"security_query"`
-	TimeExpression  string                `json:"time_expression"`
-	DailyBarsLimit  int                   `json:"daily_bars_limit"`
+	Status         InterpretationStatus `json:"status"`
+	Intent         QuestionIntent       `json:"intent"`
+	SecurityQuery  string               `json:"security_query"`
+	TimeExpression string               `json:"time_expression"`
+	DailyBarsLimit int                  `json:"daily_bars_limit"`
 }
 
 func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (QuestionInterpretation, error) {
@@ -85,16 +85,16 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 	defer cancel()
 
 	request := llm.ModelRequest{
-		ProviderID: i.providerID,
-		RequestID: requestID,
-		PurposeCode: questionInterpretationPurpose,
-		Model: i.modelID,
-		Instructions: questionInterpreterInstructions,
-		InputText: text,
+		ProviderID:      i.providerID,
+		RequestID:       requestID,
+		PurposeCode:     questionInterpretationPurpose,
+		Model:           i.modelID,
+		Instructions:    questionInterpreterInstructions,
+		InputText:       text,
 		MaxOutputTokens: questionInterpretationTokens,
-		DeadlineAt: deadline,
-		CorrelationID: requestID,
-		SystemAsOf: now,
+		DeadlineAt:      deadline,
+		CorrelationID:   requestID,
+		SystemAsOf:      now,
 	}
 	response, err := i.provider.Generate(modelCtx, request)
 	if ctxErr := modelCtx.Err(); ctxErr != nil {
@@ -127,7 +127,7 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 
 	result := QuestionInterpretation{
 		Status: parsed.Status, Intent: parsed.Intent,
-		SecurityQuery: strings.TrimSpace(parsed.SecurityQuery),
+		SecurityQuery:  strings.TrimSpace(parsed.SecurityQuery),
 		TimeExpression: strings.TrimSpace(parsed.TimeExpression),
 		DailyBarsLimit: parsed.DailyBarsLimit,
 	}
