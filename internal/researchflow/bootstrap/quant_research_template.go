@@ -179,7 +179,7 @@ func buildQuantResearchWorkflowTemplate(
 			{
 				Code:                    contract.StrategyStageCode,
 				Required:                false,
-				Dependencies:             []string{contract.SMAStageCode, contract.FactorStageCode},
+				Dependencies:            []string{contract.SMAStageCode, contract.FactorStageCode},
 				DependencyFailurePolicy: domain.DependencyFailureContinue,
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,

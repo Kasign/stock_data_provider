@@ -88,8 +88,7 @@ func BuildSchedulePlan(
 			plan.ActiveCount++
 		case domain.StageReady:
 			ready = append(ready, stage)
-			// pending 表示还没开始。只有依赖都结束且输出满足当前 Stage 的输入契约，才能进入 ready。
-			// 上游失败、被阻断或没有输出时，下游不能假装有输入继续运行。
+			// pending 表示还没开始。严格依赖需要结束且输出满足下游输入契约；wait-only 依赖只要求结束。
 		case domain.StagePending:
 			allDependenciesTerminal := true
 			dependencyBlocked := false

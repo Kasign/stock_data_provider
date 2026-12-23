@@ -82,14 +82,18 @@ func TestBuildSchedulePlanContinuesAfterWaitOnlyDependencyFailure(t *testing.T) 
 			DependencyFailurePolicy: domain.DependencyFailureContinue},
 	}
 	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 2, now, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(plan.WaitingRefs) != 1 || plan.WaitingRefs[0] != "stage-strategy" ||
 		len(plan.MarkBlocked) != 0 || len(plan.PromoteToReady) != 0 {
 		t.Fatalf("strategy must wait for every optional input Stage to finish: %#v", plan)
 	}
 	stages[1].Status = domain.StageSkipped
 	plan, err = BuildSchedulePlan(context.Background(), run, stages, nil, 2, now, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(plan.PromoteToReady) != 1 || plan.PromoteToReady[0].Ref != "stage-strategy" ||
 		len(plan.MarkBlocked) != 0 || len(plan.Dispatch) != 1 {
 		t.Fatalf("failed/skipped optional inputs must not block strategy evaluation: %#v", plan)
@@ -107,7 +111,9 @@ func TestBuildSchedulePlanSkipsOutputValidationForWaitOnlyDependencies(t *testin
 			DependencyFailurePolicy: domain.DependencyFailureContinue},
 	}
 	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 1, now, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(plan.PromoteToReady) != 1 || len(plan.MarkBlocked) != 0 || len(plan.Dispatch) != 1 {
 		t.Fatalf("wait-only dependency should not require an upstream Output: %#v", plan)
 	}
