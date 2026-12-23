@@ -820,13 +820,15 @@
 
           <section class="subview-panel" id="quant-panel-strategy" role="tabpanel" data-subview-panel="strategy" aria-labelledby="quant-tab-strategy" hidden>
             <section class="panel" aria-labelledby="quant-strategy-list-title">
-              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>策略定义由 Quant 持久化；每次修改都会追加不可变版本。首版编辑器支持一条 Decimal 指标阈值规则，不生成买卖方向或回测结果。</p></div><div class="panel-actions"><span class="availability-pill is-readonly">服务端持久化</span><button class="button button-secondary" id="quant-strategy-refresh" type="button">刷新列表</button></div></div>
+              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>策略定义由 Quant 持久化；每次修改都会追加不可变版本。编辑器支持多条 Decimal 指标阈值规则，不生成买卖方向或回测结果。</p></div><div class="panel-actions"><span class="availability-pill is-readonly">服务端持久化</span><button class="button button-secondary" id="quant-strategy-refresh" type="button">刷新列表</button></div></div>
               <form id="quant-strategy-form" class="feature-form-grid quant-config-grid">
                 <label class="field"><span>策略名称</span><input id="quant-strategy-name" maxlength="120" required placeholder="例如：20日动量观察" /></label>
                 <label class="field"><span>规则组合</span><select id="quant-strategy-combination"><option value="all">全部规则满足（all）</option><option value="any">任一规则满足（any）</option></select></label>
-                <label class="field"><span>指标</span><select id="quant-strategy-metric"><option value="sma">20 日均线（sma）</option><option value="ma20_distance">收盘价偏离 20 日均线（ma20_distance）</option><option value="momentum_5d">5 日动量（momentum_5d）</option><option value="momentum_20d">20 日动量（momentum_20d）</option></select></label>
-                <label class="field"><span>比较方式</span><select id="quant-strategy-operator"><option value="gt">大于（gt）</option><option value="gte">大于等于（gte）</option><option value="lt">小于（lt）</option><option value="lte">小于等于（lte）</option><option value="eq">等于（eq）</option><option value="neq">不等于（neq）</option></select></label>
-                <label class="field"><span>阈值（普通十进制）</span><input id="quant-strategy-threshold" required inputmode="decimal" placeholder="例如 0.05" /></label>
+                <div class="quant-strategy-rule-editor">
+                  <div class="panel-subheading"><h3>策略规则</h3><p>每条规则独立设置指标、比较方式和阈值，由 all / any 决定组合关系。</p></div>
+                  <div id="quant-strategy-rules" class="quant-strategy-rules"></div>
+                  <button class="button button-secondary" id="quant-strategy-add-rule" type="button">添加规则</button>
+                </div>
                 <label class="field"><span>说明</span><input id="quant-strategy-description" maxlength="2000" placeholder="可选，说明策略用途" /></label>
                 <div class="feature-action-row"><span class="field-hint" id="quant-strategy-edit-state">新建策略将创建第 1 个不可变版本。</span><button class="button button-primary" id="quant-strategy-save" type="submit">创建策略</button><button class="button button-secondary" id="quant-strategy-cancel-edit" type="button" hidden>取消编辑</button></div>
                 <p id="quant-strategy-feedback" class="task-error" hidden role="status" aria-live="polite"></p>

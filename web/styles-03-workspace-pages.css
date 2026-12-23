@@ -482,3 +482,32 @@
 
 /* 证据摘要与回答正文分开显示，便于识别回答使用的数据范围和质量。 */
 .chat-message-evidence { display: block; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-soft); color: var(--text-dim); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+
+
+/* Quant 策略多规则编辑器：规则行在窄屏下自动堆叠。 */
+.quant-strategy-rule-editor {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 12px;
+}
+.quant-strategy-rules {
+  display: grid;
+  gap: 12px;
+}
+.quant-strategy-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle, #d7dce2);
+  border-radius: 10px;
+}
+.quant-strategy-rule-remove {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .quant-strategy-rule-row {
+    grid-template-columns: 1fr;
+  }
+}

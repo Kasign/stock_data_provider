@@ -10,6 +10,53 @@ const METRICS = Object.freeze({
 });
 const DECIMAL_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 
+const OPERATORS = new Set(["gt", "gte", "lt", "lte", "eq", "neq"]);
+
+// 纯函数：把编辑器中的多条规则转换成 Quant 固定的策略定义 DTO。
+export function buildQuantStrategyDefinition({ name, description = "", combination = "all", rules = [] }) {
+  const normalizedName = typeof name === "string" ? name.trim() : "";
+  if (!normalizedName) throw new Error("请填写策略名称。");
+  if (!["all", "any"].includes(combination)) throw new Error("规则组合方式不受支持。");
+  if (!Array.isArray(rules) || rules.length === 0) throw new Error("策略至少需要一条规则。");
+
+  const usedRuleIds = new Set();
+  const normalizedRules = rules.map((rule, index) => {
+    const metricCode = String(rule?.metricCode || "");
+    const metric = METRICS[metricCode];
+    const operator = String(rule?.operator || "");
+    const threshold = String(rule?.threshold ?? "").trim();
+    const ruleId = typeof rule?.ruleId === "string" && rule.ruleId.trim()
+      ? rule.ruleId.trim() : "rule_" + (index + 1);
+    if (!metric) throw new Error("第 " + (index + 1) + " 条规则的指标不受支持。");
+    if (!OPERATORS.has(operator)) throw new Error("第 " + (index + 1) + " 条规则的比较方式不受支持。");
+    if (!DECIMAL_PATTERN.test(threshold)) throw new Error("第 " + (index + 1) + " 条规则的阈值必须使用普通十进制写法。");
+    const [integerPart, fractionPart = ""] = threshold.replace(/^-/, "").split(".");
+    if (integerPart.length > 128 || fractionPart.length > metric.maxFractionDigits) {
+      throw new Error("第 " + (index + 1) + " 条规则的阈值精度超过 Registry 限制，不能自动舍入。");
+    }
+    if (usedRuleIds.has(ruleId)) throw new Error("规则编号重复：" + ruleId);
+    usedRuleIds.add(ruleId);
+    return {
+      rule_id: ruleId,
+      metric_code: metricCode,
+      schema_version: metric.schemaVersion,
+      algorithm_version: metric.algorithmVersion,
+      operator,
+      threshold
+    };
+  });
+
+  return {
+    name: normalizedName,
+    description: typeof description === "string" ? description.trim() : "",
+    rule_set_version: "rules.v1",
+    algorithm_version: "strategy-evaluator.v1",
+    rules: { combination, rules: normalizedRules },
+    parameter_schema: { type: "object" },
+    default_parameters: {}
+  };
+}
+
 export function bindQuantStrategies({ getSettings }) {
   const listBody = $("#quant-strategy-list-body");
   const feedback = $("#quant-strategy-feedback");
@@ -17,6 +64,8 @@ export function bindQuantStrategies({ getSettings }) {
   const saveButton = $("#quant-strategy-save");
   const editState = $("#quant-strategy-edit-state");
   const taskSelect = $("#task-strategy");
+  const rulesContainer = $("#quant-strategy-rules");
+  const addRuleButton = $("#quant-strategy-add-rule");
   let strategies = [];
   let editing = null;
   let loading = false;
@@ -29,48 +78,99 @@ export function bindQuantStrategies({ getSettings }) {
     feedback.dataset.tone = isError ? "error" : "success";
   }
 
-  function definitionFromForm() {
-    const name = $("#quant-strategy-name").value.trim();
-    const description = $("#quant-strategy-description").value.trim();
-    const metricCode = $("#quant-strategy-metric").value;
-    const metric = METRICS[metricCode];
-    const operator = $("#quant-strategy-operator").value;
-    const threshold = $("#quant-strategy-threshold").value.trim();
-    const combination = $("#quant-strategy-combination").value;
-    if (!name) throw new Error("请填写策略名称。");
-    if (!metric) throw new Error("策略指标不受支持。");
-    if (!DECIMAL_PATTERN.test(threshold)) throw new Error("阈值必须使用普通十进制写法，不能使用科学计数法。");
-    const [integerPart, fractionPart = ""] = threshold.replace(/^-/, "").split(".");
-    if (integerPart.length > 128 || fractionPart.length > metric.maxFractionDigits) {
-      throw new Error("阈值精度超过该指标的 Registry 限制，不能自动舍入。");
-    }
-    return {
-      name,
-      description,
-      rule_set_version: "rules.v1",
-      algorithm_version: "strategy-evaluator.v1",
-      rules: {
-        combination,
-        rules: [{
-          rule_id: "rule_1",
-          metric_code: metricCode,
-          schema_version: metric.schemaVersion,
-          algorithm_version: metric.algorithmVersion,
-          operator,
-          threshold
-        }]
-      },
-      parameter_schema: { type: "object" },
-      default_parameters: {}
+  function createRuleRow(rule = {}) {
+    const row = document.createElement("div");
+    row.className = "quant-strategy-rule-row";
+    row.dataset.ruleId = rule.ruleId || "";
+
+    const makeField = (labelText, control) => {
+      const field = document.createElement("label");
+      field.className = "field";
+      const label = document.createElement("span");
+      label.textContent = labelText;
+      field.append(label, control);
+      return field;
     };
+
+    const metricSelect = document.createElement("select");
+    metricSelect.dataset.ruleMetric = "true";
+    for (const [code, metric] of Object.entries(METRICS)) {
+      const option = document.createElement("option");
+      option.value = code;
+      option.textContent = metric.label + "（" + code + "）";
+      metricSelect.append(option);
+    }
+    metricSelect.value = rule.metricCode || "sma";
+
+    const operatorSelect = document.createElement("select");
+    operatorSelect.dataset.ruleOperator = "true";
+    for (const [value, label] of [
+      ["gt", "大于（gt）"], ["gte", "大于等于（gte）"], ["lt", "小于（lt）"],
+      ["lte", "小于等于（lte）"], ["eq", "等于（eq）"], ["neq", "不等于（neq）"]
+    ]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      operatorSelect.append(option);
+    }
+    operatorSelect.value = rule.operator || "gt";
+
+    const thresholdInput = document.createElement("input");
+    thresholdInput.required = true;
+    thresholdInput.inputMode = "decimal";
+    thresholdInput.placeholder = "例如 0.05";
+    thresholdInput.value = rule.threshold || "";
+    thresholdInput.dataset.ruleThreshold = "true";
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "button button-secondary quant-strategy-rule-remove";
+    removeButton.dataset.removeRule = "true";
+    removeButton.textContent = "移除规则";
+    row.append(
+      makeField("指标", metricSelect),
+      makeField("比较方式", operatorSelect),
+      makeField("阈值（普通十进制）", thresholdInput),
+      removeButton
+    );
+    return row;
+  }
+
+  function updateRuleRemoveButtons() {
+    const rows = [...(rulesContainer?.querySelectorAll(".quant-strategy-rule-row") || [])];
+    for (const row of rows) {
+      const button = row.querySelector("[data-remove-rule]");
+      if (button) button.disabled = rows.length <= 1;
+    }
+  }
+
+  function renderRuleRows(rules) {
+    if (!rulesContainer) return;
+    rulesContainer.replaceChildren();
+    for (const rule of rules) rulesContainer.append(createRuleRow(rule));
+    updateRuleRemoveButtons();
+  }
+
+  function definitionFromForm() {
+    const rules = [...(rulesContainer?.querySelectorAll(".quant-strategy-rule-row") || [])].map(row => ({
+      ruleId: row.dataset.ruleId,
+      metricCode: row.querySelector("[data-rule-metric]")?.value,
+      operator: row.querySelector("[data-rule-operator]")?.value,
+      threshold: row.querySelector("[data-rule-threshold]")?.value
+    }));
+    return buildQuantStrategyDefinition({
+      name: $("#quant-strategy-name").value,
+      description: $("#quant-strategy-description").value,
+      combination: $("#quant-strategy-combination").value,
+      rules
+    });
   }
 
   function resetForm() {
     editing = null;
     form?.reset();
     $("#quant-strategy-combination").value = "all";
-    $("#quant-strategy-metric").value = "sma";
-    $("#quant-strategy-operator").value = "gt";
+    renderRuleRows([{ metricCode: "sma", operator: "gt", threshold: "" }]);
     saveButton.textContent = "创建策略";
     $("#quant-strategy-cancel-edit").hidden = true;
     editState.textContent = "新建策略将创建第 1 个不可变版本。";
@@ -87,8 +187,6 @@ export function bindQuantStrategies({ getSettings }) {
     for (const item of strategies) {
       const option = document.createElement("option");
       option.value = item.strategy_ref + "|" + item.current_version;
-      option.dataset.metricCode = Array.isArray(item.rules?.rules) && item.rules.rules.length === 1
-        ? String(item.rules.rules[0]?.metric_code || "") : "";
       option.textContent = item.name + "（v" + item.current_version + "）";
       taskSelect.append(option);
     }
@@ -193,19 +291,24 @@ export function bindQuantStrategies({ getSettings }) {
     const item = strategies.find(value => value.strategy_ref === strategyRef);
     if (!item) return;
     const rules = item.rules?.rules;
-    // 简单编辑器只支持单条规则；多规则策略仍可查看和用于 Run，但不允许误删其它规则后覆盖版本。
-    if (!Array.isArray(rules) || rules.length !== 1 || !METRICS[rules[0]?.metric_code]) {
+    // 只有每条规则都能被当前编辑器完整表达时才允许追加版本，避免丢失未知规则。
+    if (!Array.isArray(rules) || rules.length === 0 || rules.some(rule =>
+      !METRICS[rule?.metric_code] || !OPERATORS.has(rule?.operator) ||
+      typeof rule?.threshold !== "string" || !rule.rule_id
+    )) {
       showFeedback("该策略包含当前编辑器无法完整表达的规则结构。为避免追加版本时丢失规则，暂不允许在此编辑。", true);
       return;
     }
-    const rule = rules[0];
     editing = { strategyRef: item.strategy_ref, expectedVersion: item.current_version };
     $("#quant-strategy-name").value = item.name;
     $("#quant-strategy-description").value = item.description || "";
     $("#quant-strategy-combination").value = item.rules.combination;
-    $("#quant-strategy-metric").value = rule.metric_code;
-    $("#quant-strategy-operator").value = rule.operator;
-    $("#quant-strategy-threshold").value = rule.threshold;
+    renderRuleRows(rules.map(rule => ({
+      ruleId: rule.rule_id,
+      metricCode: rule.metric_code,
+      operator: rule.operator,
+      threshold: rule.threshold
+    })));
     saveButton.textContent = "追加策略新版本";
     $("#quant-strategy-cancel-edit").hidden = false;
     editState.textContent = "正在编辑 " + item.strategy_ref + " 的 v" + item.current_version + "；保存后生成 v" + (item.current_version + 1) + "，旧版本保持不变。";
@@ -236,6 +339,18 @@ export function bindQuantStrategies({ getSettings }) {
   });
 
   taskSelect?.addEventListener("focus", () => { if (!hasLoaded) void refresh(); });
+  addRuleButton?.addEventListener("click", () => {
+    if (!rulesContainer) return;
+    rulesContainer.append(createRuleRow());
+    updateRuleRemoveButtons();
+  });
+  rulesContainer?.addEventListener("click", event => {
+    const button = event.target.closest("button[data-remove-rule]");
+    if (!button || rulesContainer.querySelectorAll(".quant-strategy-rule-row").length <= 1) return;
+    button.closest(".quant-strategy-rule-row")?.remove();
+    updateRuleRemoveButtons();
+  });
+  renderRuleRows([{ metricCode: "sma", operator: "gt", threshold: "" }]);
   $("#quant-strategy-refresh")?.addEventListener("click", () => { void refresh(); });
   $("#refresh-task-strategies")?.addEventListener("click", () => { void refresh(); });
   $("#quant-strategy-cancel-edit")?.addEventListener("click", resetForm);
