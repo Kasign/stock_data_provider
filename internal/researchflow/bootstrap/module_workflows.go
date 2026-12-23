@@ -349,4 +349,4 @@ func resourceInventory(
 
 // quantResearchCombinedOutputRegistryVersion is the next immutable combined
 // Registry version. Existing frozen versions are never replaced in place.
-const quantResearchCombinedOutputRegistryVersion = "1.9.0"
+const quantResearchCombinedOutputRegistryVersion = "1.10.0"
