@@ -185,8 +185,12 @@ func TestGetResultsForRunReadsMultipleResultsFromOneStage(t *testing.T) {
 	}}
 	contract := associationContractFor("quant.factor")
 	contract.ExtractResultIDs = func(raw json.RawMessage) ([]string, error) {
-		var payload struct { ResultIDs []string `json:"result_ids"` }
-		if err := json.Unmarshal(raw, &payload); err != nil { return nil, err }
+		var payload struct {
+			ResultIDs []string `json:"result_ids"`
+		}
+		if err := json.Unmarshal(raw, &payload); err != nil {
+			return nil, err
+		}
 		return payload.ResultIDs, nil
 	}
 	results := &associationResultReader{envelopes: map[string]result.Envelope{
