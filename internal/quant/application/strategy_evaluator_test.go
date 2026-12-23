@@ -214,13 +214,42 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 		t.Fatalf("any combination status = %s, want matched", anyResult.Status)
 	}
 
-	// 任一规则缺少输入时，即使 any 已有一条命中，也不能掩盖证据缺口。
+	// any 已有一条规则命中时，其他规则缺失不应推翻已确定的匹配结果。
+	// 缺失仍保留在单条规则结果中，方便用户知道哪些条件没有证据。
 	anyWithMissing, err := evaluator.Evaluate(makeVersion(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate(any with missing input) error = %v", err)
 	}
-	if anyWithMissing.Status != StrategyEvaluationNotEvaluable {
-		t.Fatalf("any with missing input status = %s, want not_evaluable", anyWithMissing.Status)
+	if anyWithMissing.Status != StrategyEvaluationMatched ||
+		anyWithMissing.RuleResults[0].Status != StrategyRuleMatched ||
+		anyWithMissing.RuleResults[1].Status != StrategyRuleNotEvaluable {
+		t.Fatalf("any with one matched and one missing rule = %+v, want matched with per-rule missing status", anyWithMissing)
+	}
+
+	// any 没有命中且另有规则缺失时，不能把未知条件当成不匹配。
+	anyUnknown, err := evaluator.Evaluate(
+		makeVersion(strategy.CombineAny),
+		testStrategyInput(testStrategyMetric("0.01")),
+	)
+	if err != nil {
+		t.Fatalf("Evaluate(any with non-match and missing input) error = %v", err)
+	}
+	if anyUnknown.Status != StrategyEvaluationNotEvaluable ||
+		anyUnknown.RuleResults[0].Status != StrategyRuleNotMatched ||
+		anyUnknown.RuleResults[1].Status != StrategyRuleNotEvaluable {
+		t.Fatalf("any with non-match and missing rule = %+v, want not_evaluable", anyUnknown)
+	}
+
+	// all 必须每条规则都满足；有一条缺失时，即使另一条命中也不能判定整体匹配。
+	allWithMissing, err := evaluator.Evaluate(
+		makeVersion(strategy.CombineAll),
+		testStrategyInput(testStrategyMetric("0.08")),
+	)
+	if err != nil {
+		t.Fatalf("Evaluate(all with missing input) error = %v", err)
+	}
+	if allWithMissing.Status != StrategyEvaluationNotEvaluable {
+		t.Fatalf("all with missing input status = %s, want not_evaluable", allWithMissing.Status)
 	}
 }
 
