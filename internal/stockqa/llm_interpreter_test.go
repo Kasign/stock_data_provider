@@ -1,0 +1,115 @@
+package stockqa
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/llm"
+)
+
+type questionInterpreterTestProvider struct {
+	response llm.ModelResponse
+	err      error
+	request  llm.ModelRequest
+}
+
+func (p *questionInterpreterTestProvider) Generate(_ context.Context, request llm.ModelRequest) (llm.ModelResponse, error) {
+	p.request = request
+	return p.response, p.err
+}
+
+func (*questionInterpreterTestProvider) Stream(context.Context, llm.ModelRequest, func(llm.ModelEvent) error) (llm.ModelResponse, error) {
+	return llm.ModelResponse{}, errors.New("问股解释器不应调用 Stream")
+}
+
+func TestLLMQuestionInterpreterReturnsOnlySupportedIntent(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted,
+		OutputText: `{"status":"ready","intent":"daily_bars","security_query":"贵州茅台","time_expression":"近20天","daily_bars_limit":120}`,
+	}}
+	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := interpreter.Interpret(context.Background(), "查看贵州茅台近20天日线")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != InterpretationReady || got.Intent != IntentDailyBars ||
+		got.SecurityQuery != "贵州茅台" || got.TimeExpression != "近20天" || got.DailyBarsLimit != 120 {
+		t.Fatalf("解释结果不正确: %+v", got)
+	}
+	if provider.request.ProviderID != "test-provider" || provider.request.Model != "test-model" ||
+		provider.request.PurposeCode != questionInterpretationPurpose ||
+		len(provider.request.Tools) != 0 || provider.request.ToolChoice != "" {
+		t.Fatalf("模型请求超出受限解释范围: %+v", provider.request)
+	}
+}
+
+func TestLLMQuestionInterpreterRejectsUnsupportedAndInvalidOutput(t *testing.T) {
+	tests := []struct {
+		name   string
+		output string
+		want   InterpretationStatus
+		wantErr bool
+	}{
+		{name: "unsupported intent", output: `{"status":"ready","intent":"news","security_query":"贵州茅台","time_expression":"","daily_bars_limit":0}`, want: InterpretationUnsupported},
+		{name: "clarification", output: `{"status":"needs_clarification","intent":"","security_query":"","time_expression":"","daily_bars_limit":0}`, want: InterpretationNeedsClarification},
+		{name: "unknown field", output: `{"status":"ready","intent":"quote","security_query":"贵州茅台","time_expression":"","daily_bars_limit":0,"url":"https://example.com"}`, wantErr: true},
+		{name: "trailing content", output: `{"status":"ready","intent":"quote","security_query":"贵州茅台","time_expression":"","daily_bars_limit":0} trailing`, wantErr: true},
+		{name: "too many bars", output: `{"status":"ready","intent":"daily_bars","security_query":"贵州茅台","time_expression":"","daily_bars_limit":2001}`, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+				Status: llm.ResponseCompleted, OutputText: test.output,
+			}}
+			interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := interpreter.Interpret(context.Background(), "贵州茅台")
+			if test.wantErr {
+				if err == nil {
+					t.Fatalf("预期解释失败，实际结果: %+v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Status != test.want {
+				t.Fatalf("状态错误: got=%q want=%q", got.Status, test.want)
+			}
+		})
+	}
+}
+
+func TestLLMQuestionInterpreterRejectsIncompleteModelResponse(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseIncomplete, OutputText: `{"status":"ready","intent":"quote"}`,
+	}}
+	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := interpreter.Interpret(context.Background(), "贵州茅台现在多少钱"); err == nil {
+		t.Fatal("不完整的模型响应不能进入问股准备流程")
+	}
+}
+
+func TestLLMQuestionInterpreterRejectsCancelledContext(t *testing.T) {
+	provider := &questionInterpreterTestProvider{}
+	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := interpreter.Interpret(ctx, strings.Repeat("问题", 2)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("取消状态未传递: %v", err)
+	}
+}
