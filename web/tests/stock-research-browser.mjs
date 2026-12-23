@@ -226,7 +226,7 @@ try {
         const payload = route.request().postDataJSON();
         assert.equal(payload.schema_version, "1.1.0");
         assert.equal(payload.template_ref, "quant.research");
-        assert.equal(payload.template_version, "1.1.0");
+        assert.equal(payload.template_version, "1.3.0");
         assert.deepEqual(payload.input_snapshot_refs, []);
         assert.ok(typeof payload.idempotency_key === "string" && payload.idempotency_key.length > 0, "创建命令必须包含幂等键");
         assert.equal(payload.parameters.stages["quant.sma20"].symbol, "000001.SZ", "研究页创建 Run 必须补交易所后缀");
