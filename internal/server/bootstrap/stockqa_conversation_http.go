@@ -115,7 +115,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		return
 	}
 	response := struct {
-		SchemaVersion string                    `json:"schema_version"`
+		SchemaVersion string                  `json:"schema_version"`
 		Items         []stockQAConversationItem `json:"items"`
 	}{SchemaVersion: "1.0.0", Items: make([]stockQAConversationItem, 0, len(items))}
 	for _, item := range items {
@@ -243,10 +243,10 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		return
 	}
 	response := struct {
-		SchemaVersion     string              `json:"schema_version"`
-		ConversationID    string              `json:"conversation_id"`
+		SchemaVersion     string               `json:"schema_version"`
+		ConversationID    string               `json:"conversation_id"`
 		Items             []stockQAMessageItem `json:"items"`
-		NextAfterSequence *uint64             `json:"next_after_sequence,omitempty"`
+		NextAfterSequence *uint64              `json:"next_after_sequence,omitempty"`
 	}{
 		SchemaVersion: "1.0.0", ConversationID: conversationID,
 		Items: make([]stockQAMessageItem, 0, len(messages)),
@@ -255,7 +255,7 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		response.Items = append(response.Items, stockQAMessageItem{
 			ID: message.ID, Sequence: message.Sequence, Role: message.Role,
 			Status: message.Status, Content: message.Content,
-			Metadata: append(json.RawMessage(nil), message.Metadata...),
+			Metadata:  append(json.RawMessage(nil), message.Metadata...),
 			CreatedAt: message.CreatedAt.UTC(),
 		})
 	}
