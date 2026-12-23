@@ -1,3 +1,14 @@
+## 2026-12-23 历史 Feed 新闻完整报告验收与 StockQA 持久化启动
+
+- **代码基线**：`repair_all`，当前核验 HEAD `17753fb328f5adc834e43456822dc122381e6c9f`。
+- **历史 Feed 新闻截止时间修复**：提交 `01eb410` 将报告新闻截止时间改为读取唯一 Risk Result 的 `trade_date`，不再要求 SMA/Factor/Trend 的行情窗口日期与 Risk 日期一致；缺失、重复或非法 Risk 日期均返回错误，不推测截止时间。提交 `2d6a90e` 补齐测试编译依赖。
+- **正向完整报告验收**：`quant_research_mariadb_redis_integration_test.go` 中的“正向历史 Feed News Evidence 完整报告生成与授权读回”使用真实 MariaDB/Redis、Worker、Quant Stage、Finalizer 和 Report Projector；检查 Feed 新闻进入 PrepareEvidence，News Evidence 被写入持久化完整报告。无新闻场景另有独立降级报告测试，不会把无关 RSS 新闻冒充目标标的证据。
+- **自动化结果**：HEAD `17753fb` 的 Required checks run `51220434402`、Integration CI run `51220434323`、Go test suite run `51220434479` 均 completed/success。该结论仅覆盖自动化，不代表 NAS 部署或真实外部 Feed Provider 验收。
+- **当前结论**：历史 Feed 新闻完整报告代码链路及当前 HEAD 自动化验收通过，关闭此前“正向 Feed 完整报告测试待确认”事项。
+- **下一步**：启动 StockQA SQA-007 的持久化基础工作。先实现 Conversation/Message 的最小领域契约、Repository 和 StockQA 自有 Migration，复用 Root Server 共享 MariaDB；Owner 身份使用稳定主体标识，不绑定浏览器 Cookie/设备。SQA-006 的回答生成尚未完成，因此本阶段先完成可独立验证的持久化层，不提前开放问答 API 或 WebUI；生成中/失败状态和完整 AnswerTurn 回写在 SQA-006 接入时串联。
+
+---
+
 ## 2026-12-22 Researchflow Run 历史跨浏览器恢复
 
 - **代码基线**：分支 `repair_all`，本轮业务代码提交 `8ebbe902e2ba284a188beceac04d05e37592bc87`。本轮只修改 WebUI 与对应验收测试，没有切换分支，也没有修改其他分支。
