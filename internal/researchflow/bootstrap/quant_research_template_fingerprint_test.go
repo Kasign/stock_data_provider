@@ -20,7 +20,7 @@ import (
 //  2. 把这里冻结的指纹更新为新值。
 //
 // 只改定义不改版本、或只改版本不更新指纹，都会让本测试失败。
-const quantResearchWorkflowTemplateFingerprint = "9329cfb05b055cf132f94a4c7495ee57b6e91257e9f6d5025b4feba044f9c675"
+const quantResearchWorkflowTemplateFingerprint = "cd242f581d9041fa9d18d33724817196a41ec2eef24afa899a1529b95d8dafad"
 
 func TestQuantResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
