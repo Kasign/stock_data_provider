@@ -41,11 +41,13 @@ func extractResultIDs(stageCode string, payload json.RawMessage) ([]string, erro
 		}
 		return []string{output.ResultID}, nil
 	case quantstage.FactorStageCode:
-		var output quantstage.FactorOutput
+		var output quantstage.FactorBatchOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
-			return nil, fmt.Errorf("decode Quant Factor output: %w", err)
+			return nil, fmt.Errorf("decode Quant Factor batch output: %w", err)
 		}
-		return []string{output.ResultID}, nil
+		ids := make([]string, 0, len(output.Results))
+		for _, item := range output.Results { ids = append(ids, item.ResultID) }
+		return ids, nil
 	case quantstage.TrendStageCode:
 		var output quantstage.TrendOutput
 		if err := json.Unmarshal(payload, &output); err != nil {

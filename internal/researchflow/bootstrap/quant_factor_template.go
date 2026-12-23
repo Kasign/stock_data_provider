@@ -16,7 +16,7 @@ import (
 // Quant Factor 模板的冻结身份常量由本模块拥有。
 const (
 	quantFactorWorkflowTemplateRef     = "quant.factor"
-	quantFactorWorkflowTemplateVersion = "2.0.0"
+	quantFactorWorkflowTemplateVersion = "3.0.0"
 	quantFactorRetryPolicyRef          = "quant.factor.retry@2.0.0"
 )
 
@@ -38,7 +38,7 @@ func buildQuantFactorWorkflowTemplate(
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
 	}
-	parameters := json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
+	parameters := json.RawMessage(`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
 	schemaSnapshot, err := schemas.Validate(context.Background(), quantFactorParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Factor parameter Schema: %w", err)

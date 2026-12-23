@@ -4,15 +4,43 @@
   "title": "Quant Factor Parameters",
   "type": "object",
   "properties": {
-    "factor_code": {
+    "symbol": {
       "type": "string",
-      "enum": ["ma20_distance", "momentum_5d", "momentum_20d"]
+      "pattern": "^[0-9]{6}\\.(SH|SZ|BJ)$"
     },
-    "symbol": {"type": "string", "pattern": "^[0-9]{6}\\.(SH|SZ|BJ)$"},
-    "start_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
-    "end_date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
-    "limit": {"type": "integer", "minimum": 6, "maximum": 1000}
+    "start_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "end_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 6,
+      "maximum": 1000
+    },
+    "factor_codes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "ma20_distance",
+          "momentum_5d",
+          "momentum_20d"
+        ]
+      }
+    }
   },
-  "required": ["factor_code", "symbol", "start_date", "end_date", "limit"],
+  "required": [
+    "factor_codes",
+    "symbol",
+    "start_date",
+    "end_date",
+    "limit"
+  ],
   "additionalProperties": false
 }

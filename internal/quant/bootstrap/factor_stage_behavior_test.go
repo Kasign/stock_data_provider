@@ -151,7 +151,7 @@ func TestQuantFactorStageExecutorMapsInsufficientDataToDegraded(t *testing.T) {
 		result.ProviderResult == nil {
 		t.Fatalf("insufficient Factor sample was not degraded with its evidence: %+v", result)
 	}
-	if err := quantstage.ValidateFactorStageOutputJSON(result.ProviderResult.Payload); err != nil {
+	if err := quantstage.ValidateFactorBatchOutputJSON(result.ProviderResult.Payload); err != nil {
 		t.Fatalf("degraded Factor payload failed its validator: %v", err)
 	}
 }
