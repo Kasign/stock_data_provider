@@ -14,11 +14,11 @@ import (
 // serverLLMComposition 保存 Root Server 唯一创建的模型调用依赖。
 // Researchflow 和 StockQA 共享 Provider 连接适配器，但各自使用独立的用途、提示词和请求参数。
 type serverLLMComposition struct {
-	provider        llm.Provider
-	providerID      string
-	modelID         string
-	capabilities    llm.CapabilityState
-	requestTimeout  time.Duration
+	provider       llm.Provider
+	providerID     string
+	modelID        string
+	capabilities   llm.CapabilityState
+	requestTimeout time.Duration
 }
 
 // newServerLLMComposition 在 Server 组合根创建唯一的 LLM Provider。
