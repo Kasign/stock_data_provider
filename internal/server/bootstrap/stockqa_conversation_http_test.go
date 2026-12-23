@@ -195,6 +195,9 @@ func TestStockQAConversationHTTPRejectsBearerAndHidesMissingOwnerConversation(t 
 }
 
 func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	handler := newStockQAConversationTestHandler(t, repository)
+
 	// 空请求体必须返回参数错误，不能因 MaxBytesReader 包装 nil Body 而触发 panic。
 	emptyRequest := httptest.NewRequest(http.MethodPost, "/api/v1/owner/stockqa/conversations", nil)
 	emptyRequest.Header.Set("Content-Type", "application/json")
@@ -203,9 +206,6 @@ func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.
 	if emptyResponse.Code != http.StatusBadRequest {
 		t.Fatalf("empty body status = %d, want bad request", emptyResponse.Code)
 	}
-
-	repository := newStockQAHTTPTestRepository()
-	handler := newStockQAConversationTestHandler(t, repository)
 
 	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/v1/owner/stockqa/conversations",
 		strings.NewReader(`{"schema_version":"1.0.0","title":"`+strings.Repeat("中", 256)+`"}`))
