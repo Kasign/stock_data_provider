@@ -155,6 +155,11 @@ func Run(ctx context.Context) (runErr error) {
 				return fmt.Errorf("装配 StockQA 问题解释器失败: %w", err)
 			}
 		}
+		// 问股证券解析复用 Data 的证券目录，时间锚定复用 Platform 可信时钟。
+		// 这样模型只提供名称/代码线索，不能自行决定证券身份或分析时点。
+		ownerSession.securitySearch = marketDataModule
+		ownerSession.timeSource = platformtime.SystemSource{}
+
 		// 问股直接复用 Data 已装配的只读 Application Port，不另建行情 Provider 或数据访问链。
 		// Quote 用于当前行情，DailyBarsV2 用于带 PIT 截止时点的历史日线。
 		ownerSession.quote, err = newStockQAQuoteApplication(marketDataModule.Application())

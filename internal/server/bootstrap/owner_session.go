@@ -84,6 +84,10 @@ type ownerSessionComposition struct {
 	newsGetEvidence newscontract.EvidenceReader
 	// questionInterpreter 只负责提取受限意图；证券身份与时间由 PrepareQuestion 再次确认。
 	questionInterpreter stockqaapp.QuestionInterpreter
+	// securitySearch 复用 Data 的证券目录；不在 StockQA 内维护第二份证券主数据。
+	securitySearch stockqaapp.SecuritySearchReader
+	// timeSource 使用 Platform 可信时钟，避免浏览器时间影响问股分析时点。
+	timeSource stockqaapp.TimeSource
 	// quote 和 dailyBars 复用 Data 的只读 Application Port，供问股回答流程读取真实行情。
 	// 这里只保存模块应用入口，不复制 Provider、Repository 或缓存逻辑。
 	quote     *stockqaapp.QuoteApplication
@@ -97,6 +101,26 @@ type ownerSessionComposition struct {
 	llmProbe http.Handler
 	// researchflowTemplates 只读回显已注册 Workflow Template 与完整报告可用性。
 	researchflowTemplates http.Handler
+}
+
+// prepareQuestion 将 Owner Session 收到的原始问题交给 StockQA 现有准备用例。
+//
+// 这里不自行解析证券或时间：解释器只提取线索，最终证券身份由 Data 目录确认，
+// 分析时点由 Platform 时钟固定，完整规则仍集中在 stockqa.PrepareQuestion。
+func (c *ownerSessionComposition) prepareQuestion(ctx context.Context, rawQuestion string) (stockqaapp.PreparedQuestion, error) {
+	if c == nil {
+		return stockqaapp.PreparedQuestion{
+			Status: stockqaapp.PreparationFailed,
+			Message: "问股服务暂不可用",
+		}, errors.New("Owner Session 问股组合未装配")
+	}
+	return stockqaapp.PrepareQuestion(
+		ctx,
+		stockqaapp.Question{Text: rawQuestion},
+		c.questionInterpreter,
+		c.securitySearch,
+		c.timeSource,
+	)
 }
 
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。

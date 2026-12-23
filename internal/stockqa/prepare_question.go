@@ -90,7 +90,11 @@ func PrepareQuestion(
 		return PreparedQuestion{}, err
 	}
 	if interpreter == nil {
-		return PreparedQuestion{}, errors.New("问股问题解释器未装配")
+		// 未装配解释器属于服务端能力缺失，必须返回 failed，不能让调用方误认为准备流程尚未开始。
+		return PreparedQuestion{
+			Status: PreparationFailed,
+			Message: "问股问题理解服务暂不可用",
+		}, errors.New("问股问题解释器未装配")
 	}
 	if err := ctx.Err(); err != nil {
 		return PreparedQuestion{}, fmt.Errorf("问股准备已取消: %w", err)
