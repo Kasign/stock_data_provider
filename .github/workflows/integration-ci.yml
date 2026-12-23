@@ -127,8 +127,16 @@ jobs:
 
       - name: Run StockQA MariaDB persistence integration tests
         id: test-stockqa-storage
-        # 单独输出 StockQA 集成用例执行结果，方便确认是否连接 MariaDB 或被跳过。
-        run: go test ./internal/stockqa/storage -run '^TestStockQA' -count=1 -v
+        # 单独输出每个用例的 PASS，确认 MariaDB 集成测试真实执行而不是因 DSN 缺失被跳过。
+        run: |
+          set -o pipefail
+          go test ./internal/stockqa/storage -run "^(TestStockQARepositoryPersistsConversationAndMessagesByOwner|TestStockQARepositorySerializesConcurrentMessageSequence|TestStockQAMariaDBPhysicalSchemaMatchesMigrationBaseline)$" -count=1 -v 2>&1 | tee /tmp/stockqa_mariadb.log
+          for test_name in TestStockQARepositoryPersistsConversationAndMessagesByOwner TestStockQARepositorySerializesConcurrentMessageSequence TestStockQAMariaDBPhysicalSchemaMatchesMigrationBaseline; do
+            if ! grep -Fq -- "--- PASS: ${test_name} (" /tmp/stockqa_mariadb.log; then
+              echo "::error::StockQA MariaDB 用例 ${test_name} 没有明确 PASS 记录（可能被跳过）"
+              exit 1
+            fi
+          done
 
       - name: Run Data unadjusted PIT failure fallback MariaDB integration
         env:
