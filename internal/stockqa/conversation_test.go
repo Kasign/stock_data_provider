@@ -2,6 +2,7 @@ package stockqa
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,5 +34,20 @@ func TestValidateMessageRequiresValidRoleAndJSONMetadata(t *testing.T) {
 	value.Metadata = json.RawMessage("{")
 	if err := ValidateMessage(value); err == nil {
 		t.Fatal("invalid message metadata was accepted")
+	}
+}
+
+func TestValidateConversationCountsChineseTitleByCharacters(t *testing.T) {
+	now := time.Date(2026, 12, 23, 1, 0, 0, 0, time.UTC)
+	value := Conversation{
+		ID: "conversation-1", OwnerSubject: "owner",
+		Title: strings.Repeat("股", 255), CreatedAt: now, UpdatedAt: now,
+	}
+	if err := ValidateConversation(value); err != nil {
+		t.Fatalf("255-character Chinese title was rejected: %v", err)
+	}
+	value.Title = strings.Repeat("股", 256)
+	if err := ValidateConversation(value); err == nil {
+		t.Fatal("256-character title exceeded the database column limit but was accepted")
 	}
 }

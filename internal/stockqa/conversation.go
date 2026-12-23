@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -53,8 +54,8 @@ type ConversationRepository interface {
 // ValidateConversation 校验会话的必要身份和时间字段。
 func ValidateConversation(value Conversation) error {
 	if strings.TrimSpace(value.ID) == "" || len(value.ID) > 64 ||
-		strings.TrimSpace(value.OwnerSubject) == "" || len(value.OwnerSubject) > 128 ||
-		len(value.Title) > 255 || value.CreatedAt.IsZero() || value.UpdatedAt.IsZero() ||
+		strings.TrimSpace(value.OwnerSubject) == "" || utf8.RuneCountInString(value.OwnerSubject) > 128 ||
+		utf8.RuneCountInString(value.Title) > 255 || value.CreatedAt.IsZero() || value.UpdatedAt.IsZero() ||
 		value.UpdatedAt.Before(value.CreatedAt) {
 		return ErrInvalidConversation
 	}
@@ -68,7 +69,7 @@ func ValidateConversation(value Conversation) error {
 func ValidateMessage(value Message) error {
 	if strings.TrimSpace(value.ID) == "" || len(value.ID) > 64 ||
 		strings.TrimSpace(value.ConversationID) == "" || len(value.ConversationID) > 64 ||
-		strings.TrimSpace(value.OwnerSubject) == "" || len(value.OwnerSubject) > 128 ||
+		strings.TrimSpace(value.OwnerSubject) == "" || utf8.RuneCountInString(value.OwnerSubject) > 128 ||
 		(value.Role != "user" && value.Role != "assistant") ||
 		(value.Status != "" && value.Status != "complete" && value.Status != "failed") ||
 		(value.Role == "user" && value.Status == "failed") ||
