@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstagecontract "example.com/stock-analysis-flow/internal/quant/stagecontract"
 )
 
@@ -38,13 +39,24 @@ func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
+	factorPayload, err := json.Marshal(quantstage.FactorBatchOutput{
+		SchemaVersion: quantstage.FactorBatchSchemaVersion,
+		Results:       []quantstage.FactorOutput{{ResultID: resultID}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, stageCode := range []string{
 		quantstagecontract.SMA20StageCode,
 		quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode,
 		quantstagecontract.RiskStageCode,
 	} {
-		got, err := extractResultIDs(stageCode, payload)
+		stagePayload := payload
+		if stageCode == quantstagecontract.FactorStageCode {
+			stagePayload = factorPayload
+		}
+		got, err := extractResultIDs(stageCode, stagePayload)
 		if err != nil {
 			t.Fatalf("extractResultIDs(%q): %v", stageCode, err)
 		}
