@@ -148,6 +148,14 @@ func Run(ctx context.Context) (runErr error) {
 			return fmt.Errorf("装配 Owner Session 依赖失败: %w", err)
 		}
 		ownerSession.llmRuntime = llmRuntime
+		if llmRuntime != nil {
+			ownerSession.questionInterpreter, err = stockqaapp.NewLLMQuestionInterpreter(
+				llmRuntime.provider, llmRuntime.providerID, llmRuntime.modelID, llmRuntime.requestTimeout,
+			)
+			if err != nil {
+				return fmt.Errorf("装配 StockQA 问题解释器失败: %w", err)
+			}
+		}
 		// 问股直接复用 Data 已装配的只读 Application Port，不另建行情 Provider 或数据访问链。
 		// Quote 用于当前行情，DailyBarsV2 用于带 PIT 截止时点的历史日线。
 		ownerSession.quote, err = newStockQAQuoteApplication(marketDataModule.Application())
