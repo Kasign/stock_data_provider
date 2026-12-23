@@ -85,7 +85,7 @@ func PrepareQuestion(
 ) (PreparedQuestion, error) {
 	if ctx == nil {
 		return PreparedQuestion{
-			Status: PreparationFailed,
+			Status:  PreparationFailed,
 			Message: "问股请求无效",
 		}, errors.New("问股准备 context 不能为空")
 	}
