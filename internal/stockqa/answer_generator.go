@@ -176,7 +176,7 @@ func (g *LLMQuestionAnswerGenerator) Generate(
 	return QuestionAnswer{
 		Content: content, ProviderID: response.ProviderID,
 		ModelRequested: response.ModelRequested, ModelActual: response.ModelActual,
-		ModelVersion: response.ModelVersion, RequestID: response.RequestID,
+		ModelVersion: response.ModelVersion, RequestID: requestID,
 		ResponseID: response.ResponseID, StartedAt: response.StartedAt.UTC(),
 		FinishedAt: response.FinishedAt.UTC(), DurationMS: response.DurationMS,
 	}, nil
