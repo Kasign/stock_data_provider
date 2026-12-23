@@ -90,8 +90,8 @@ type ownerSessionComposition struct {
 	timeSource stockqaapp.TimeSource
 	// quote 和 dailyBars 复用 Data 的只读 Application Port，供问股回答流程读取真实行情。
 	// 这里只保存模块应用入口，不复制 Provider、Repository 或缓存逻辑。
-	quote           *stockqaapp.QuoteApplication
-	dailyBars       *stockqaapp.DailyBarsApplication
+	quote     *stockqaapp.QuoteApplication
+	dailyBars *stockqaapp.DailyBarsApplication
 	// answerGenerator 使用 Root Server 共享 Provider 生成最终回答，不开放工具调用。
 	answerGenerator stockqaapp.QuestionAnswerGenerator
 	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
@@ -114,7 +114,7 @@ type ownerSessionComposition struct {
 func (c *ownerSessionComposition) prepareQuestion(ctx context.Context, rawQuestion string) (stockqaapp.PreparedQuestion, error) {
 	if c == nil {
 		return stockqaapp.PreparedQuestion{
-			Status: stockqaapp.PreparationFailed,
+			Status:  stockqaapp.PreparationFailed,
 			Message: "问股服务暂不可用",
 		}, errors.New("Owner Session 问股组合未装配")
 	}
