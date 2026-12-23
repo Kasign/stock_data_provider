@@ -115,7 +115,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		return
 	}
 	response := struct {
-		SchemaVersion string                  `json:"schema_version"`
+		SchemaVersion string                    `json:"schema_version"`
 		Items         []stockQAConversationItem `json:"items"`
 	}{SchemaVersion: "1.0.0", Items: make([]stockQAConversationItem, 0, len(items))}
 	for _, item := range items {
@@ -173,7 +173,7 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		return
 	}
 	h.writeJSON(w, http.StatusCreated, struct {
-		SchemaVersion string                    `json:"schema_version"`
+		SchemaVersion string                  `json:"schema_version"`
 		Conversation  stockQAConversationItem `json:"conversation"`
 	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
 }
@@ -196,7 +196,7 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
-		SchemaVersion string                    `json:"schema_version"`
+		SchemaVersion string                  `json:"schema_version"`
 		Conversation  stockQAConversationItem `json:"conversation"`
 	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
 }
