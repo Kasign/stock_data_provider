@@ -36,7 +36,7 @@ test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一
   assert.deepEqual(Object.keys(stages).sort(),
     ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
   const factor = stages["quant.factor"];
-  assert.equal(factor.factor_code, DEFAULT_FACTOR_CODE);
+  assert.equal(factor.factor_codes, [DEFAULT_FACTOR_CODE]);
   assert.equal(factor.symbol, "600519.SH");
   assert.equal(factor.limit, 6);
   assert.equal(stages["quant.sma20"].symbol, "600519.SH");
@@ -87,10 +87,10 @@ test("buildQuantResearchCommand 拒绝空幂等键与超长键（body 幂等键�
   assert.throws(() => buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "x".repeat(129) }), /幂等键/);
 });
 
-test("buildQuantResearchCommand 拒绝非法 factor_code（封闭分派，三值 enum）", () => {
-  assert.throws(() => buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCode: "bogus" }), /factor/);
-  const ok = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCode: "ma20_distance" });
-  assert.equal(JSON.parse(JSON.stringify(ok.parameters)).stages["quant.factor"].factor_code, "ma20_distance");
+test("buildQuantResearchCommand 拒绝非法 factor_codes（封闭分派）", () => {
+  assert.throws(() => buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCodes: ["bogus"] }), /factor/);
+  const ok = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCodes: ["ma20_distance"] });
+  assert.equal(JSON.parse(JSON.stringify(ok.parameters)).stages["quant.factor"].factor_codes, ["ma20_distance"]);
 });
 
 test("buildQuantResearchCommand 日期窗口缺省时提供保守默认，且不早于起始约束", () => {
@@ -288,8 +288,8 @@ test("buildReportResearchCommand 与量化命令共用校验：非法标的/幂�
   assert.throws(() => buildReportResearchCommand({ symbol: "600519", idempotencyKey: "k1" }), /标的格式/);
   assert.throws(() => buildReportResearchCommand({ symbol: "600519.SH", idempotencyKey: "" }), /幂等键/);
   assert.throws(() => buildReportResearchCommand({
-    symbol: "600519.SH", idempotencyKey: "k1", factorCode: "unsupported"
-  }), /factor_code/);
+    symbol: "600519.SH", idempotencyKey: "k1", factorCodes: ["unsupported"]
+  }), /factor_codes/);
 });
 
 test("报告模板身份与量化模板身份互不影响", () => {
@@ -306,7 +306,7 @@ test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () 
     schema_version: "1.0.0",
     templates: [
       { template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" },
-      { template_ref: "report.research", template_version: "1.2.0", output_kind: "complete_report" }
+      { template_ref: "report.research", template_version: "1.3.0", output_kind: "complete_report" }
     ],
     complete_report_available: true
   });

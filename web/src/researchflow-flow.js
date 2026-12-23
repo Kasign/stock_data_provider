@@ -4,7 +4,7 @@
 // - 创建命令严格为 create-run-request 1.1.0：schema_version / idempotency_key /
 //   template_ref / template_version / input_snapshot_refs / parameters。幂等键只在 body，
 //   浏览器不持有也不发送 Idempotency-Key header。
-// - 首个业务链固定为 quant.research@1.1.0 单标的四基础 Stage，策略评估为可选 Stage；日期/窗口与 factor code
+// - 首个业务链固定为 quant.research@1.3.0 单标的四基础 Stage，策略评估为可选 Stage；日期/窗口与 factor code
 //   以保守默认填充，调用方可显式覆盖，但必须经过本层的范围校验。
 // - GetRun 聚合只投影 Run/Stage 状态；SRV-CTR-001 首期没有事件/Attempt 接口，
 //   本层绝不伪造事件或 Attempt 明细。
@@ -15,14 +15,14 @@ import { shanghaiDate } from "./shanghai-date.js";
 
 export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.research",
-  version: "1.1.0",
+  version: "1.3.0",
   schemaVersion: "1.1.0"
 });
 
 export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "report.research",
-  version: "1.2.0",
-  schemaVersion: "1.1.0"
+  version: "1.3.0",
+  schemaVersion: "1.2.0"
 });
 
 export const DEFAULT_FACTOR_CODE = "momentum_5d";
@@ -103,11 +103,15 @@ function validateWindow(window) {
  * 构造量化四阶段的参数子树。quant.research 与 report.research 共用同一份
  * 约束（report 模板直接 $ref 复用这些 $defs），因此只实现一次。
  */
-function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, asOfDate, window = {}, strategyRef, strategyVersion }) {
+function buildQuantStageParameters({ symbol, factorCodes = [DEFAULT_FACTOR_CODE], asOfDate, window = {}, strategyRef, strategyVersion }) {
   if (typeof symbol !== "string" || !SYMBOL_PATTERN.test(symbol)) {
     throw fail("标的格式无效，需为六位代码加 .SH/.SZ/.BJ 后缀");
   }
-  if (!FACTOR_CODES.has(factorCode)) throw fail("factor_code 不受支持");
+  if (!Array.isArray(factorCodes) || factorCodes.some(code => !FACTOR_CODES.has(code)) ||
+      new Set(factorCodes).size !== factorCodes.length) {
+    throw fail("factor_codes 不受支持或包含重复指标");
+  }
+  const normalizedFactorCodes = [...factorCodes].sort();
 
   let baseDate = asOfDate;
   if (baseDate === undefined) {
@@ -128,7 +132,7 @@ function buildQuantStageParameters({ symbol, factorCode = DEFAULT_FACTOR_CODE, a
       limit: w.smaLimit
     },
     "quant.factor": {
-      factor_code: factorCode,
+      factor_codes: normalizedFactorCodes,
       symbol,
       start_date: w.factorStartDate,
       end_date: w.factorEndDate,
@@ -179,7 +183,7 @@ function buildResearchCommand(template, input = {}, extraStages = {}) {
  * @param {object} input
  * @param {string} input.symbol 六位代码.交易所后缀，如 600519.SH
  * @param {string} input.idempotencyKey 幂等键（只进 body）
- * @param {string} [input.factorCode] 三值 enum，默认 momentum_5d
+ * @param {string[]} [input.factorCodes] 因子指标集合，默认 [momentum_5d]
  * @param {string} [input.asOfDate] 推导默认窗口的基准交易日 YYYY-MM-DD
  * @param {object} [input.window] 显式窗口（各字段经过范围校验）
  * @returns {object} CreateRun 命令对象
