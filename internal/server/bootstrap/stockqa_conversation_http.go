@@ -23,11 +23,13 @@ type stockQAConversationHTTPHandler struct {
 	repository    stockqa.ConversationRepository
 }
 
+// stockQACreateConversationRequest 是浏览器创建空会话时允许提交的字段；Owner 身份由服务端注入。
 type stockQACreateConversationRequest struct {
 	SchemaVersion string `json:"schema_version"`
 	Title         string `json:"title"`
 }
 
+// stockQAConversationItem 是会话列表和详情使用的稳定 HTTP 投影，不暴露 OwnerSubject。
 type stockQAConversationItem struct {
 	ID            string     `json:"conversation_id"`
 	Title         string     `json:"title"`
@@ -36,6 +38,7 @@ type stockQAConversationItem struct {
 	LastMessageAt *time.Time `json:"last_message_at,omitempty"`
 }
 
+// stockQAMessageItem 只返回恢复对话所需的消息字段和结构化轮次元数据。
 type stockQAMessageItem struct {
 	ID        string          `json:"message_id"`
 	Sequence  uint64          `json:"sequence"`
@@ -87,6 +90,7 @@ func (h *stockQAConversationHTTPHandler) ownerSubject(r *http.Request) (string, 
 	return principal.Subject, true
 }
 
+// list 返回当前登录 Owner 的会话摘要，浏览器不参与拼接归属条件或 SQL。
 func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -120,6 +124,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 	h.writeJSON(w, http.StatusOK, response)
 }
 
+// create 使用服务端生成的会话 ID 和可信服务端时间创建空会话。
 func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -173,6 +178,7 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
 }
 
+// get 读取单个会话；Repository 会再次按 OwnerSubject 过滤，避免 ID 猜测越权。
 func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -195,6 +201,7 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
 }
 
+// listMessages 按消息序号增量读取，便于浏览器恢复历史或继续加载较早消息。
 func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -259,6 +266,7 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 	h.writeJSON(w, http.StatusOK, response)
 }
 
+// delete 删除当前 Owner 的会话；消息由数据库外键级联删除。
 func (h *stockQAConversationHTTPHandler) delete(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -277,6 +285,7 @@ func (h *stockQAConversationHTTPHandler) delete(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// writeRepositoryError 将领域不存在/校验错误映射为公开 HTTP 错误，不泄露数据库细节。
 func (h *stockQAConversationHTTPHandler) writeRepositoryError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, stockqa.ErrConversationNotFound) {
 		writePublicError(w, r, http.StatusNotFound, publicError{
@@ -309,6 +318,7 @@ func (h *stockQAConversationHTTPHandler) writeInternalError(w http.ResponseWrite
 	})
 }
 
+// writeJSON 统一关闭浏览器缓存，避免问股历史在共享设备缓存中残留。
 func (h *stockQAConversationHTTPHandler) writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -317,6 +327,7 @@ func (h *stockQAConversationHTTPHandler) writeJSON(w http.ResponseWriter, status
 	_ = json.NewEncoder(w).Encode(value)
 }
 
+// projectStockQAConversation 只投影浏览器需要的字段，隐藏内部 OwnerSubject。
 func projectStockQAConversation(value stockqa.Conversation) stockQAConversationItem {
 	item := stockQAConversationItem{
 		ID: value.ID, Title: value.Title,
@@ -329,6 +340,7 @@ func projectStockQAConversation(value stockqa.Conversation) stockQAConversationI
 	return item
 }
 
+// newStockQAConversationID 使用密码学随机数生成不依赖浏览器的会话标识。
 func newStockQAConversationID() (string, error) {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
