@@ -14,11 +14,11 @@ import (
 // Close-only Decimal 因子；不升级契约状态，也不代表 Factor 已接入生产 Stage。
 // result_id 必须由 QNT-CTR-005 Quant Result Manifest 提供，Stage 侧不得推导。
 const (
-	FactorStageCode            = "quant.factor"
-	FactorOutputType           = "quant.factor_result"
-	FactorSchemaVersion        = "1.0.0"
-	FactorQualitySchemaVersion = "1.0.0"
-	FactorBatchSchemaVersion = "2.0.0"
+	FactorStageCode                 = "quant.factor"
+	FactorOutputType                = "quant.factor_result"
+	FactorSchemaVersion             = "1.0.0"
+	FactorQualitySchemaVersion      = "1.0.0"
+	FactorBatchSchemaVersion        = "2.0.0"
 	FactorBatchQualitySchemaVersion = "2.0.0"
 )
 
@@ -134,7 +134,6 @@ func factorStageOpaqueRef(value string) bool {
 	return trimmed != "" && trimmed == value
 }
 
-
 // FactorBatchOutput 保存一次 Factor Stage 计算的全部指标结果。
 // 每个指标仍保留独立的 Manifest ResultID，便于按 Run 读取真实 Quant Result。
 type FactorBatchOutput struct {
@@ -164,8 +163,12 @@ func ValidateFactorBatchOutputJSON(payload []byte) error {
 		if err != nil || ValidateFactorStageOutputJSON(encoded) != nil {
 			return ErrInvalidFactorStageOutput
 		}
-		if _, exists := codes[item.MetricCode]; exists { return ErrInvalidFactorStageOutput }
-		if _, exists := ids[item.ResultID]; exists { return ErrInvalidFactorStageOutput }
+		if _, exists := codes[item.MetricCode]; exists {
+			return ErrInvalidFactorStageOutput
+		}
+		if _, exists := ids[item.ResultID]; exists {
+			return ErrInvalidFactorStageOutput
+		}
 		codes[item.MetricCode] = struct{}{}
 		ids[item.ResultID] = struct{}{}
 	}
@@ -184,8 +187,12 @@ func ValidateFactorBatchQualitySummaryJSON(payload []byte) error {
 	codes := make(map[string]struct{}, len(batch.Results))
 	for _, item := range batch.Results {
 		encoded, err := json.Marshal(item)
-		if err != nil || ValidateFactorQualitySummaryJSON(encoded) != nil { return ErrInvalidFactorStageOutput }
-		if _, exists := codes[item.MetricCode]; exists { return ErrInvalidFactorStageOutput }
+		if err != nil || ValidateFactorQualitySummaryJSON(encoded) != nil {
+			return ErrInvalidFactorStageOutput
+		}
+		if _, exists := codes[item.MetricCode]; exists {
+			return ErrInvalidFactorStageOutput
+		}
 		codes[item.MetricCode] = struct{}{}
 	}
 	return nil

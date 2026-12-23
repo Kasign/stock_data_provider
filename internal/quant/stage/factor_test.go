@@ -304,12 +304,11 @@ func TestNewFactorAdapterRejectsMissingDependencies(t *testing.T) {
 	}
 }
 
-
 func TestFactorAdapterExecuteBatchProducesEveryRequestedMetric(t *testing.T) {
 	// 同一份收盘价快照可供多个指标复用；每个指标仍分别生成自己的 Quant Result。
 	reader := &factorSnapshotReaderStub{snapshot: factorStageSnapshot(factorStageCloses(95, 21))}
 	creator := &factorSnapshotCreatorStub{refs: SnapshotReferences{
-		SnapshotRef: factorStageSnapshotRef,
+		SnapshotRef:      factorStageSnapshotRef,
 		AuthorizationRef: "data_authorization:sha256:" + strings.Repeat("c", 64),
 	}}
 	adapter := newTestFactorAdapter(t, creator, reader)
@@ -318,7 +317,7 @@ func TestFactorAdapterExecuteBatchProducesEveryRequestedMetric(t *testing.T) {
 			registry.ProductionMomentum5Code,
 			registry.ProductionMomentum20Code,
 		},
-		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
+		Symbol:      "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
 		Limit: 1000, SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
 		AllowedProviderCodes: []string{"eastmoney"},
 	})

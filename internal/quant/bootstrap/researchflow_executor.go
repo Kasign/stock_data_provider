@@ -267,28 +267,32 @@ var _ stageport.Executor = quantSMA20StageExecutor{}
 
 type quantFactorStageParameters struct {
 	FactorCodes []string `json:"factor_codes"`
-	Symbol string `json:"symbol"`
-	StartDate string `json:"start_date"`
-	EndDate string `json:"end_date"`
-	Limit int `json:"limit"`
+	Symbol      string   `json:"symbol"`
+	StartDate   string   `json:"start_date"`
+	EndDate     string   `json:"end_date"`
+	Limit       int      `json:"limit"`
 }
 
 type factorStageAdapter interface {
 	ExecuteBatch(context.Context, quantstage.FactorBatchRequest) ([]quantstage.FactorOutput, []quantstage.FactorQualitySummary, error)
 }
 
-type quantFactorStageExecutor struct { adapter factorStageAdapter }
+type quantFactorStageExecutor struct{ adapter factorStageAdapter }
 
 func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, request stageport.StageExecutionRequest) (stageport.StageExecutionResult, error) {
 	if executor.adapter == nil || ctx == nil || request.StageCode != quantstage.FactorStageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant Factor Stage Executor is unavailable")
 	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
-	if err != nil { return quantStageFailed(request, "quant_resource_policy_invalid", err), nil }
+	if err != nil {
+		return quantStageFailed(request, "quant_resource_policy_invalid", err), nil
+	}
 	var parameters quantFactorStageParameters
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&parameters); err == nil { err = ensureQuantJSONEOF(decoder) }
+	if err = decoder.Decode(&parameters); err == nil {
+		err = ensureQuantJSONEOF(decoder)
+	}
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 	}
@@ -309,7 +313,9 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 		case errors.Is(err, quantstage.ErrInvalidFactorStageRequest):
 			return quantStageFailed(request, "quant_factor_invalid_parameters", err), nil
 		default:
-			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_factor_", err); ok { return quantStageBlocked(request, reasonCode, err), nil }
+			if reasonCode, ok := quantcontract.InputInapplicableReasonCode("quant_factor_", err); ok {
+				return quantStageBlocked(request, reasonCode, err), nil
+			}
 			return quantStageFailed(request, "quant_factor_execution_failed", err), nil
 		}
 	}
@@ -317,11 +323,19 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 		return quantStageFailed(request, "quant_factor_result_status_invalid", errors.New("Factor outputs and quality summaries do not match")), nil
 	}
 	payload, err := json.Marshal(quantstage.FactorBatchOutput{SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: outputs})
-	if err != nil { return quantStageFailed(request, "quant_factor_output_encoding_failed", err), nil }
+	if err != nil {
+		return quantStageFailed(request, "quant_factor_output_encoding_failed", err), nil
+	}
 	qualityJSON, err := json.Marshal(quantstage.FactorBatchQualitySummary{SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: qualities})
-	if err != nil { return quantStageFailed(request, "quant_factor_quality_encoding_failed", err), nil }
-	if err := quantstage.ValidateFactorBatchOutputJSON(payload); err != nil { return quantStageFailed(request, "quant_factor_output_invalid", err), nil }
-	if err := quantstage.ValidateFactorBatchQualitySummaryJSON(qualityJSON); err != nil { return quantStageFailed(request, "quant_factor_quality_invalid", err), nil }
+	if err != nil {
+		return quantStageFailed(request, "quant_factor_quality_encoding_failed", err), nil
+	}
+	if err := quantstage.ValidateFactorBatchOutputJSON(payload); err != nil {
+		return quantStageFailed(request, "quant_factor_output_invalid", err), nil
+	}
+	if err := quantstage.ValidateFactorBatchQualitySummaryJSON(qualityJSON); err != nil {
+		return quantStageFailed(request, "quant_factor_quality_invalid", err), nil
+	}
 	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorOutputType, SchemaVersion: quantstage.FactorBatchSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
 	for _, output := range outputs {
 		if output.MetricStatus == "insufficient_data" {

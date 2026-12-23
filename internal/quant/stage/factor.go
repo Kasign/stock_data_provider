@@ -145,15 +145,14 @@ func (adapter *FactorAdapter) Execute(
 	return output, quality, nil
 }
 
-
 // FactorBatchRequest 描述一次 Stage 需要计算的多个指标；公共行情输入只维护一份。
 type FactorBatchRequest struct {
-	FactorCodes []string
-	Symbol string
-	StartDate string
-	EndDate string
-	Limit int
-	SystemAsOf time.Time
+	FactorCodes          []string
+	Symbol               string
+	StartDate            string
+	EndDate              string
+	Limit                int
+	SystemAsOf           time.Time
 	AllowedProviderCodes []string
 }
 

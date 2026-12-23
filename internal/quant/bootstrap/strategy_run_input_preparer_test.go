@@ -11,9 +11,9 @@ import (
 )
 
 type strategyVersionReaderFake struct {
-	version quantstrategy.Version
-	err error
-	gotRef string
+	version    quantstrategy.Version
+	err        error
+	gotRef     string
 	gotVersion uint64
 }
 
@@ -25,7 +25,7 @@ func (fake *strategyVersionReaderFake) GetVersion(_ context.Context, ref string,
 func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *testing.T) {
 	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
 		StrategyRef: "strategy-1",
-		Number: 7,
+		Number:      7,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
 			"combination":"all",
 			"rules":[
@@ -57,7 +57,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	}
 	var factor struct {
 		FactorCodes []string `json:"factor_codes"`
-		Symbol string `json:"symbol"`
+		Symbol      string   `json:"symbol"`
 	}
 	if err := json.Unmarshal(envelope.Stages["quant.factor"], &factor); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
 		StrategyRef: "strategy-2",
-		Number: 1,
+		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
 			"combination":"all",
 			"rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]

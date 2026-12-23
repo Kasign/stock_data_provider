@@ -199,9 +199,13 @@ func TestGetResultsForRunReadsMultipleResultsFromOneStage(t *testing.T) {
 	}}
 	reader, err := NewGetResultsForRun([]ResultOutputContract{contract},
 		associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage}}}, outputs, results)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	envelopes, err := reader.Execute(context.Background(), "run_1")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(envelopes) != 2 || len(results.reads) != 2 || results.reads[0] != "factor_result_1" || results.reads[1] != "factor_result_2" {
 		t.Fatalf("one Stage did not yield both persisted Results: envelopes=%+v reads=%v", envelopes, results.reads)
 	}
