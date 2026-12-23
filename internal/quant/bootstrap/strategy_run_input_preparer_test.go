@@ -114,7 +114,7 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
 		StrategyRef: "strategy-3",
-		Number: 1,
+		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
 			"combination":"all",
 			"rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]
