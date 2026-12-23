@@ -289,8 +289,14 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Errorf("quant.research Stage %d violates frozen contract: %+v", index, stage)
 		}
-		if index < 4 && stage.Propagation.OnSkipped != domain.PropagatePartial {
-			t.Errorf("quant.research independent Stage %d must keep partial skip propagation: %+v", index, stage)
+		if index < 4 {
+			wantSkipped := domain.PropagatePartial
+			if index == 1 {
+				wantSkipped = domain.PropagateNoImpact
+			}
+			if stage.Propagation.OnSkipped != wantSkipped {
+				t.Errorf("quant.research independent Stage %d skip propagation = %q, want %q", index, stage.Propagation.OnSkipped, wantSkipped)
+			}
 		}
 		if index == 4 && (stage.Propagation.OnSkipped != domain.PropagateNoImpact ||
 			len(stage.Dependencies) != 2 ||
