@@ -87,6 +87,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	}
 
 	factorCodes := make([]string, 0, len(rules.Rules))
+	minimumFactorBars := 0
 	for _, metricCode := range rules.MetricCodes() {
 		switch metricCode {
 		case quantregistry.ProductionSMA20Code:
@@ -95,6 +96,9 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 			quantregistry.ProductionMomentum5Code,
 			quantregistry.ProductionMomentum20Code:
 			factorCodes = append(factorCodes, metricCode)
+			if requiredBars := minimumFactorBarsForMetric(metricCode); requiredBars > minimumFactorBars {
+				minimumFactorBars = requiredBars
+			}
 		default:
 			return nil, fmt.Errorf("Quant strategy metric %q has no Researchflow producer", metricCode)
 		}
@@ -113,6 +117,23 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, fmt.Errorf("encode derived Factor codes: %w", err)
 	}
 	factorParameters["factor_codes"] = encodedCodes
+
+	// 不同因子需要的历史根数不同。用户窗口太短时至少把 limit 提升到指标要求，
+	// 但不缩小用户已经指定的更大值；日期窗口仍由用户输入，窗口本身不足时结果会如实降级。
+	if minimumFactorBars > 0 {
+		rawLimit, exists := factorParameters["limit"]
+		var currentLimit int
+		if !exists || json.Unmarshal(rawLimit, &currentLimit) != nil || currentLimit < 1 {
+			return nil, errors.New("quant.research quant.factor limit must be a positive integer")
+		}
+		if currentLimit < minimumFactorBars {
+			encodedLimit, encodeErr := json.Marshal(minimumFactorBars)
+			if encodeErr != nil {
+				return nil, fmt.Errorf("encode minimum Factor limit: %w", encodeErr)
+			}
+			factorParameters["limit"] = encodedLimit
+		}
+	}
 	envelope.Stages["quant.factor"], err = json.Marshal(factorParameters)
 	if err != nil {
 		return nil, fmt.Errorf("encode prepared Factor parameters: %w", err)
@@ -122,6 +143,23 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, fmt.Errorf("encode prepared Quant Run parameters: %w", err)
 	}
 	return prepared, nil
+}
+
+
+// minimumFactorBarsForMetric 返回计算一个 Factor 指标所需的最少日线根数。
+// 这些数量与生产 Registry 中的 CountingRule 一致：MA20 距离使用 20 根，
+// 5 日动量需要基准加最近 5 根共 6 根，20 日动量需要 21 根。
+func minimumFactorBarsForMetric(metricCode string) int {
+	switch metricCode {
+	case quantregistry.ProductionMADistanceCode:
+		return 20
+	case quantregistry.ProductionMomentum5Code:
+		return 6
+	case quantregistry.ProductionMomentum20Code:
+		return 21
+	default:
+		return 0
+	}
 }
 
 var _ interface {

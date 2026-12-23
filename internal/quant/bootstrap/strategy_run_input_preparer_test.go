@@ -31,7 +31,8 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 			"rules":[
 				{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
 				{"rule_id":"r2","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
-				{"rule_id":"r3","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"10"}
+				{"rule_id":"r3","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
+				{"rule_id":"r4","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"10"}
 			]
 		}`)},
 	}}
@@ -40,7 +41,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 		t.Fatal(err)
 	}
 	input := json.RawMessage(`{"stages":{
-		"quant.factor":{"factor_codes":["momentum_20d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},
 		"quant.strategy.evaluate":{"strategy_ref":"strategy-1","strategy_version":7}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
@@ -58,6 +59,9 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	var factor struct {
 		FactorCodes []string `json:"factor_codes"`
 		Symbol      string   `json:"symbol"`
+		StartDate   string   `json:"start_date"`
+		EndDate     string   `json:"end_date"`
+		Limit       int      `json:"limit"`
 	}
 	if err := json.Unmarshal(envelope.Stages["quant.factor"], &factor); err != nil {
 		t.Fatal(err)
@@ -65,11 +69,15 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	if reader.gotRef != "strategy-1" || reader.gotVersion != 7 {
 		t.Fatalf("preparer did not load the pinned strategy version: %+v", reader)
 	}
-	if len(factor.FactorCodes) != 2 || factor.FactorCodes[0] != "ma20_distance" || factor.FactorCodes[1] != "momentum_5d" {
+	if len(factor.FactorCodes) != 3 ||
+		factor.FactorCodes[0] != "ma20_distance" ||
+		factor.FactorCodes[1] != "momentum_20d" ||
+		factor.FactorCodes[2] != "momentum_5d" {
 		t.Fatalf("Factor codes were not derived from immutable rules: %v", factor.FactorCodes)
 	}
-	if factor.Symbol != "600000.SH" {
-		t.Fatalf("non-factor parameters were not preserved: %+v", factor)
+	if factor.Symbol != "600000.SH" || factor.StartDate != "2026-10-01" ||
+		factor.EndDate != "2026-10-30" || factor.Limit != 21 {
+		t.Fatalf("minimum Factor sample count or user window was not preserved: %+v", factor)
 	}
 }
 

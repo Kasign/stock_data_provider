@@ -558,7 +558,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("decode strategy Factor parameters: %v", err)
 	}
 	factorParameters.StartDate = l3SeedStart
-	factorParameters.Limit = l3SeedBarsCount
+	// 保留 Golden 默认 limit=6，由策略输入准备器按 momentum_20d 自动提升到 21。
 	strategyParameters.Stages["quant.factor"], err = json.Marshal(factorParameters)
 	if err != nil {
 		t.Fatalf("encode expanded strategy Factor parameters: %v", err)
