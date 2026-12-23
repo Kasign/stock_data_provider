@@ -180,6 +180,15 @@ func Run(ctx context.Context) (runErr error) {
 		if err != nil {
 			return fmt.Errorf("装配 StockQA 日线读取应用失败: %w", err)
 		}
+		// 问股完整用例复用 Owner Session Repository、Data 读取应用和共享 LLM 能力。
+		ownerSession.questionApplication, err = stockqaapp.NewQuestionApplication(
+			ownerSession.stockqaRepositories.Conversations,
+			ownerSession.questionInterpreter, ownerSession.securitySearch, ownerSession.timeSource,
+			ownerSession.quote, ownerSession.dailyBars, ownerSession.answerGenerator,
+		)
+		if err != nil {
+			return fmt.Errorf("装配 StockQA 问股应用失败: %w", err)
+		}
 		ownerSession.dataPolicyManager, err = marketDataModule.DataAuthorizationPolicyOwner()
 		if err != nil {
 			return fmt.Errorf("装配 Data Owner Policy Application 失败: %w", err)
