@@ -140,6 +140,14 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			mux.Handle("/api/v1/owner/news/evidence", newsEvidenceHandler)
 			mux.Handle("/api/v1/owner/news/evidence/", newsEvidenceHandler)
 		}
+		if ownerSession.stockqaRepositories != nil {
+			stockQAHandler, stockQAErr := newStockQAConversationHTTPHandler(ownerSession)
+			if stockQAErr != nil {
+				return nil, stockQAErr
+			}
+			mux.Handle("/api/v1/owner/stockqa/conversations", stockQAHandler)
+			mux.Handle("/api/v1/owner/stockqa/conversations/", stockQAHandler)
+		}
 		mux.Handle("/api/v1/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {
 			researchflowHandler, handlerErr := newResearchflowHTTPHandler(ownerSession)
