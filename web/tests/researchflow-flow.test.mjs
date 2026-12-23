@@ -36,7 +36,7 @@ test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一
   assert.deepEqual(Object.keys(stages).sort(),
     ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
   const factor = stages["quant.factor"];
-  assert.equal(factor.factor_codes, [DEFAULT_FACTOR_CODE]);
+  assert.deepEqual(factor.factor_codes, [DEFAULT_FACTOR_CODE]);
   assert.equal(factor.symbol, "600519.SH");
   assert.equal(factor.limit, 6);
   assert.equal(stages["quant.sma20"].symbol, "600519.SH");
@@ -90,7 +90,7 @@ test("buildQuantResearchCommand 拒绝空幂等键与超长键（body 幂等键�
 test("buildQuantResearchCommand 拒绝非法 factor_codes（封闭分派）", () => {
   assert.throws(() => buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCodes: ["bogus"] }), /factor/);
   const ok = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k", factorCodes: ["ma20_distance"] });
-  assert.equal(JSON.parse(JSON.stringify(ok.parameters)).stages["quant.factor"].factor_codes, ["ma20_distance"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ok.parameters)).stages["quant.factor"].factor_codes, ["ma20_distance"]);
 });
 
 test("buildQuantResearchCommand 日期窗口缺省时提供保守默认，且不早于起始约束", () => {
@@ -275,7 +275,7 @@ test("buildReportResearchCommand 只提交量化参数，News 由服务端在 Ru
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.2.0");
+  assert.equal(command.template_version, "1.3.0");
   assert.equal(command.schema_version, "1.1.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
