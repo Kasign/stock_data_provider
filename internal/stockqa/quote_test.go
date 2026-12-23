@@ -39,7 +39,7 @@ func TestReadQuotePreservesDataSnapshot(t *testing.T) {
 		Symbol: "sh600000", Name: "浦发银行", CurrentPrice: &price,
 		QuoteTime: &quoteTime, QuoteTimeSemantics: "provider_quote_time",
 		Source: "eastmoney", SourceVersion: "v1",
-		QualityStatus: marketdataapp.QualityDegraded,
+		QualityStatus:  marketdataapp.QualityDegraded,
 		QualityReasons: []string{"fallback_used"},
 	}
 	got, err := ReadQuote(context.Background(), quoteReaderStub{snapshot: want}, validQuotePlan())
