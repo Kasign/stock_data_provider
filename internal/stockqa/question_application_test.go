@@ -3,6 +3,7 @@ package stockqa
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -88,6 +89,10 @@ func TestQuestionApplicationPersistsUserAndAssistantMessages(t *testing.T) {
 		turn.UserMessage.Sequence != 1 || turn.AssistantMessage.Sequence != 2 ||
 		turn.AssistantMessage.Status != "complete" {
 		t.Fatalf("问股消息没有按顺序持久化: %+v", repository.messages)
+	}
+	if !strings.Contains(string(turn.AssistantMessage.Metadata), "evidence_summary") ||
+		!strings.Contains(string(turn.AssistantMessage.Metadata), "general") {
+		t.Fatalf("助手消息没有保存一般知识证据摘要: %s", turn.AssistantMessage.Metadata)
 	}
 }
 
