@@ -92,14 +92,14 @@ func PrepareQuestion(
 	if err := ValidateQuestion(question); err != nil {
 		// 输入校验失败也返回明确状态，调用方不能把零值结构误当作尚未处理的成功结果。
 		return PreparedQuestion{
-			Status: PreparationFailed,
+			Status:  PreparationFailed,
 			Message: "问股问题为空或超出长度限制",
 		}, err
 	}
 	if interpreter == nil {
 		// 未装配解释器属于服务端能力缺失，必须返回 failed，不能让调用方误认为准备流程尚未开始。
 		return PreparedQuestion{
-			Status: PreparationFailed,
+			Status:  PreparationFailed,
 			Message: "问股问题理解服务暂不可用",
 		}, errors.New("问股问题解释器未装配")
 	}
@@ -164,7 +164,7 @@ func PrepareQuestion(
 				default:
 					// 解析原因保留在 SecurityResolution 供诊断使用，不把 Provider 内部错误透传给用户。
 					return PreparedQuestion{
-						Status: PreparationFailed, SecurityResolution: securityResolution,
+						Status:  PreparationFailed, SecurityResolution: securityResolution,
 						Message: "证券解析失败，请稍后重试",
 					}, nil
 				}
@@ -176,7 +176,7 @@ func PrepareQuestion(
 
 		if timeSource == nil {
 			return PreparedQuestion{
-				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Status:  PreparationFailed, SecurityResolution: securityResolution,
 				Message: "服务端时间服务未装配",
 			}, errors.New("Platform 时间服务未装配")
 		}
@@ -195,7 +195,7 @@ func PrepareQuestion(
 				}, nil
 			}
 			return PreparedQuestion{
-				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Status:  PreparationFailed, SecurityResolution: securityResolution,
 				Message: "服务端时间解析失败",
 			}, fmt.Errorf("解析问股时间失败: %w", timeErr)
 		}
@@ -214,7 +214,7 @@ func PrepareQuestion(
 			}
 		} else if interpreted.DailyBarsLimit != 0 {
 			return PreparedQuestion{
-				Status: PreparationFailed, SecurityResolution: securityResolution,
+				Status:  PreparationFailed, SecurityResolution: securityResolution,
 				Message: "非日线问题不能设置日线条数",
 			}, errors.New("解释器为非日线问题返回了日线条数")
 		}
