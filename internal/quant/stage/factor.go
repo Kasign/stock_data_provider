@@ -167,14 +167,16 @@ func (adapter *FactorAdapter) ExecuteBatch(
 		return nil, nil, ErrInvalidFactorStageRequest
 	}
 	seen := make(map[string]struct{}, len(request.FactorCodes))
-	outputs := make([]FactorOutput, 0, len(request.FactorCodes))
-	qualities := make([]FactorQualitySummary, 0, len(request.FactorCodes))
 	for _, code := range request.FactorCodes {
-		// 重复指标没有业务意义，也会造成同一 Run 重复关联相同指标结果。
+		// 先检查完整指标集合，确保重复指标不会在已经调用 Data 后才被发现。
 		if _, exists := seen[code]; exists {
 			return nil, nil, ErrInvalidFactorStageRequest
 		}
 		seen[code] = struct{}{}
+	}
+	outputs := make([]FactorOutput, 0, len(request.FactorCodes))
+	qualities := make([]FactorQualitySummary, 0, len(request.FactorCodes))
+	for _, code := range request.FactorCodes {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}

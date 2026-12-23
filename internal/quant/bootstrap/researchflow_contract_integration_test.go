@@ -477,13 +477,13 @@ func TestQuantResearchflowContractDegradedFactorStaysAcceptedAndPropagates(t *te
 	registry := quantContractFactorRegistry(t)
 
 	adapter := validQuantFactorStageAdapterStub()
-	adapter.output.MetricStatus = "insufficient_data"
-	adapter.output.ResultStatus = "insufficient_data"
-	adapter.output.Value = json.RawMessage("null")
-	adapter.output.SampleCount = 6
-	adapter.quality.ObservedBars = 6
-	adapter.quality.ExpectedTradingDays = 6
-	adapter.quality.MinimumRequiredBars = 4
+	adapter.outputs[0].MetricStatus = "insufficient_data"
+	adapter.outputs[0].ResultStatus = "insufficient_data"
+	adapter.outputs[0].Value = json.RawMessage("null")
+	adapter.outputs[0].SampleCount = 6
+	adapter.qualities[0].ObservedBars = 6
+	adapter.qualities[0].ExpectedTradingDays = 6
+	adapter.qualities[0].MinimumRequiredBars = 4
 	result, err := quantContractFactorExecutor(t, adapter).ExecuteStage(
 		context.Background(), researchflowapplication.StageExecutionRequest{
 			Stage:          researchflowdomain.Stage{Code: quantstage.FactorStageCode},
