@@ -255,7 +255,6 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 	}
 }
 
-
 type stockQAHTTPAnswerGeneratorStub struct{}
 
 func (stockQAHTTPAnswerGeneratorStub) Generate(context.Context, string, stockqa.QuestionDataResult) (stockqa.QuestionAnswer, error) {
@@ -285,7 +284,7 @@ func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testin
 		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
 			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
 		}},
-		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		cookie:              security.SessionCookieConfig{Name: "owner_session"},
 		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
 		questionApplication: application,
 	}
