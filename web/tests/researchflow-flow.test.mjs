@@ -275,7 +275,7 @@ test("buildReportResearchCommand 只提交量化参数，News 由服务端在 Ru
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.3.0");
+  assert.equal(command.template_version, "1.4.0");
   assert.equal(command.schema_version, "1.2.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);

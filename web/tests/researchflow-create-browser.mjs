@@ -125,7 +125,7 @@ try {
           schema_version: "1.0.0",
           items: [{
             run_ref: "run-created-1", status: "succeeded",
-            template_ref: "quant.research", template_version: "1.3.0",
+            template_ref: "quant.research", template_version: "1.4.0",
             system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
             started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
             result_available: true, termination_reason: null
@@ -164,7 +164,7 @@ try {
           run: {
             run_ref: "run-created-1", status: "created", version: 1,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.3.0",
+            template_ref: "quant.research", template_version: "1.4.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z"
           },
@@ -204,7 +204,7 @@ try {
           run: {
             run_ref: "run-created-1", status: "succeeded", version: 3,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.3.0",
+            template_ref: "quant.research", template_version: "1.4.0",
             template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z", finished_at: "2026-11-28T02:01:00Z"
           },
@@ -260,7 +260,7 @@ try {
     // 创建命令字段符合 create-run-request 1.1.0。
     assert.equal(lastCreateBody?.schema_version, "1.1.0");
     assert.equal(lastCreateBody?.template_ref, "quant.research");
-    assert.equal(lastCreateBody?.template_version, "1.3.0");
+    assert.equal(lastCreateBody?.template_version, "1.4.0");
     assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
     assert.deepEqual(lastCreateBody?.input_snapshot_refs, []);
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.risk"]?.symbol, "600519.SH", "六位代码须补交易所后缀");
@@ -312,7 +312,7 @@ try {
           schema_version: "1.0.0",
           items: [{
             run_ref: "run-created-1", status: "succeeded",
-            template_ref: "quant.research", template_version: "1.3.0",
+            template_ref: "quant.research", template_version: "1.4.0",
             system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
             started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
             result_available: true, termination_reason: null
