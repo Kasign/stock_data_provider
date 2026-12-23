@@ -123,6 +123,19 @@ func (c *ownerSessionComposition) prepareQuestion(ctx context.Context, rawQuesti
 	)
 }
 
+// readPreparedQuestion 只按 PrepareQuestion 生成的计划读取已接通的 Data 数据域。
+//
+// 澄清、暂不支持和失败状态会直接返回，不会触发行情 Provider；General 也不会读取项目数据。
+func (c *ownerSessionComposition) readPreparedQuestion(
+	ctx context.Context,
+	prepared stockqaapp.PreparedQuestion,
+) (stockqaapp.QuestionDataResult, error) {
+	if c == nil {
+		return stockqaapp.QuestionDataResult{}, errors.New("Owner Session 问股组合未装配")
+	}
+	return stockqaapp.ReadPreparedQuestion(ctx, prepared, c.quote, c.dailyBars)
+}
+
 // newOwnerSessionComposition 将 Platform 安全存储和 Server 审计适配器组合为 Owner Session 用例。
 func newOwnerSessionComposition(
 	shared *serverresources.Resources,
