@@ -1,0 +1,227 @@
+package stockqa
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// QuestionTurn 是一次问股提交后持久化的用户消息和助手消息。
+type QuestionTurn struct {
+	UserMessage      Message
+	AssistantMessage Message
+}
+
+// QuestionApplication 将问股准备、受控读取、回答生成和消息持久化串成一个服务端用例。
+// 浏览器只能提交问题文本，不能分别伪造 user/assistant 消息。
+type QuestionApplication struct {
+	repository       ConversationRepository
+	interpreter      QuestionInterpreter
+	securitySearch   SecuritySearchReader
+	timeSource       TimeSource
+	quote            *QuoteApplication
+	dailyBars        *DailyBarsApplication
+	answerGenerator  QuestionAnswerGenerator
+}
+
+// NewQuestionApplication 创建完整问股用例；各项能力均由 Server 组合根注入。
+func NewQuestionApplication(
+	repository ConversationRepository,
+	interpreter QuestionInterpreter,
+	securitySearch SecuritySearchReader,
+	timeSource TimeSource,
+	quote *QuoteApplication,
+	dailyBars *DailyBarsApplication,
+	answerGenerator QuestionAnswerGenerator,
+) (*QuestionApplication, error) {
+	if repository == nil {
+		return nil, errors.New("问股应用缺少会话 Repository")
+	}
+	return &QuestionApplication{
+		repository: repository, interpreter: interpreter, securitySearch: securitySearch,
+		timeSource: timeSource, quote: quote, dailyBars: dailyBars,
+		answerGenerator: answerGenerator,
+	}, nil
+}
+
+// Ask 先持久化用户消息，再执行问股流程；任何业务失败都会尽量保存一条 failed 助手消息。
+func (a *QuestionApplication) Ask(
+	ctx context.Context,
+	ownerSubject string,
+	conversationID string,
+	question string,
+) (QuestionTurn, error) {
+	if a == nil || a.repository == nil {
+		return QuestionTurn{}, errors.New("问股应用未装配")
+	}
+	if ctx == nil {
+		return QuestionTurn{}, errors.New("问股请求 context 不能为空")
+	}
+	if err := ctx.Err(); err != nil {
+		return QuestionTurn{}, err
+	}
+	ownerSubject = strings.TrimSpace(ownerSubject)
+	conversationID = strings.TrimSpace(conversationID)
+	if ownerSubject == "" || conversationID == "" {
+		return QuestionTurn{}, errors.New("问股会话身份不能为空")
+	}
+	if err := ValidateQuestion(Question{Text: question}); err != nil {
+		return QuestionTurn{}, err
+	}
+	if _, err := a.repository.GetConversation(ctx, ownerSubject, conversationID); err != nil {
+		return QuestionTurn{}, err
+	}
+
+	userID, err := newQuestionMessageID()
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("生成问股用户消息 ID 失败: %w", err)
+	}
+	assistantID, err := newQuestionMessageID()
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("生成问股助手消息 ID 失败: %w", err)
+	}
+	now := time.Now().UTC()
+	userMessage, err := a.repository.AppendMessage(ctx, Message{
+		ID: userID, ConversationID: conversationID, OwnerSubject: ownerSubject,
+		Role: "user", Status: "complete", Content: strings.TrimSpace(question),
+		Metadata: json.RawMessage(`{"kind":"question"}`), CreatedAt: now,
+	})
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("保存问股用户消息失败: %w", err)
+	}
+
+	prepared, prepareErr := PrepareQuestion(
+		ctx, Question{Text: question}, a.interpreter, a.securitySearch, a.timeSource,
+	)
+	if prepareErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"问题准备失败，请稍后重试。", "preparation", prepared)
+	}
+	if prepared.Status != PreparationReady {
+		metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
+			PreparationStatus: prepared.Status,
+			Plan: prepared.Plan,
+			SecurityResolution: prepared.SecurityResolution,
+		})
+		if metadataErr != nil {
+			return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+				"问题处理失败，请稍后重试。", "metadata", prepared)
+		}
+		assistant, appendErr := a.repository.AppendMessage(ctx, Message{
+			ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
+			Role: "assistant", Status: "complete", Content: prepared.Message,
+			Metadata: metadata, CreatedAt: time.Now().UTC(),
+		})
+		if appendErr != nil {
+			return QuestionTurn{}, fmt.Errorf("保存问股澄清消息失败: %w", appendErr)
+		}
+		return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
+	}
+
+	data, readErr := ReadPreparedQuestion(ctx, prepared, a.quote, a.dailyBars)
+	if readErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"读取问股所需数据失败，请稍后重试。", "data_read", prepared)
+	}
+	answer, answerErr := a.answerGenerator.Generate(ctx, question, data)
+	if answerErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"本轮回答生成失败，请稍后重试。", "answer_generation", prepared)
+	}
+	metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
+		PreparationStatus: prepared.Status,
+		Plan: prepared.Plan,
+		SecurityResolution: prepared.SecurityResolution,
+		ProviderID: answer.ProviderID,
+		ModelRequested: answer.ModelRequested,
+		ModelActual: answer.ModelActual,
+		ModelVersion: answer.ModelVersion,
+		RequestID: answer.RequestID,
+		ResponseID: answer.ResponseID,
+		ModelStartedAt: answer.StartedAt,
+		ModelFinishedAt: answer.FinishedAt,
+		ModelDurationMS: answer.DurationMS,
+	})
+	if metadataErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"保存问股回答信息失败，请稍后重试。", "metadata", prepared)
+	}
+	assistant, err := a.repository.AppendMessage(ctx, Message{
+		ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
+		Role: "assistant", Status: "complete", Content: answer.Content,
+		Metadata: metadata, CreatedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("保存问股助手回答失败: %w", err)
+	}
+	return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
+}
+
+type questionTurnMetadata struct {
+	PreparationStatus  PreparationStatus  `json:"preparation_status"`
+	Plan               *QuestionPlan      `json:"plan,omitempty"`
+	SecurityResolution *SecurityResolution `json:"security_resolution,omitempty"`
+	FailurePhase       string             `json:"failure_phase,omitempty"`
+	ProviderID         string             `json:"provider_id,omitempty"`
+	ModelRequested     string             `json:"model_requested,omitempty"`
+	ModelActual        string             `json:"model_actual,omitempty"`
+	ModelVersion       string             `json:"model_version,omitempty"`
+	RequestID          string             `json:"request_id,omitempty"`
+	ResponseID         string             `json:"response_id,omitempty"`
+	ModelStartedAt     time.Time          `json:"model_started_at,omitempty"`
+	ModelFinishedAt    time.Time          `json:"model_finished_at,omitempty"`
+	ModelDurationMS    int64              `json:"model_duration_ms,omitempty"`
+}
+
+// persistFailedTurn 记录失败阶段和安全提示，不把 Provider 内部错误或完整 Prompt 写入历史。
+func (a *QuestionApplication) persistFailedTurn(
+	ctx context.Context,
+	ownerSubject string,
+	conversationID string,
+	userMessage Message,
+	assistantID string,
+	content string,
+	phase string,
+	prepared PreparedQuestion,
+) (QuestionTurn, error) {
+	metadata, err := marshalQuestionTurnMetadata(questionTurnMetadata{
+		PreparationStatus: prepared.Status,
+		Plan: prepared.Plan,
+		SecurityResolution: prepared.SecurityResolution,
+		FailurePhase: phase,
+	})
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("生成问股失败消息元数据失败: %w", err)
+	}
+	assistant, err := a.repository.AppendMessage(ctx, Message{
+		ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
+		Role: "assistant", Status: "failed", Content: content,
+		Metadata: metadata, CreatedAt: time.Now().UTC(),
+	})
+	if err != nil {
+		return QuestionTurn{}, fmt.Errorf("保存问股失败消息失败: %w", err)
+	}
+	return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
+}
+
+func marshalQuestionTurnMetadata(value questionTurnMetadata) (json.RawMessage, error) {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("序列化问股轮次元数据失败: %w", err)
+	}
+	return raw, nil
+}
+
+// newQuestionMessageID 使用随机 ID 区分同一会话中的并发问答轮次。
+func newQuestionMessageID() (string, error) {
+	var entropy [16]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		return "", err
+	}
+	return "msg_" + hex.EncodeToString(entropy[:]), nil
+}
