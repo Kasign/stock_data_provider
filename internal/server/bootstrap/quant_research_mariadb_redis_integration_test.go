@@ -183,13 +183,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	templateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
 		if summary.Ref == "quant.research" &&
-			summary.Version == "1.1.0" {
+			summary.Version == "1.2.0" {
 			templateFound = true
 			break
 		}
 	}
 	if !templateFound {
-		t.Fatal("production WorkflowSet does not contain current quant.research@1.1.0")
+		t.Fatal("production WorkflowSet does not contain current quant.research@1.2.0")
 	}
 
 	expectedSystemAsOf, err := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
@@ -224,7 +224,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.research", TemplateVersion: "1.1.0",
+		TemplateRef:    "quant.research", TemplateVersion: "1.2.0",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
