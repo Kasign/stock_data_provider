@@ -1,4 +1,4 @@
-// Package bootstrap exposes StockQA-owned schema and repository assembly to the Root Server.
+// Package bootstrap 负责向 Root Server 暴露 StockQA 自有 Migration 和 Repository 装配入口。
 package bootstrap
 
 import (
@@ -13,22 +13,22 @@ import (
 
 const MigrationNamespace = storage.MigrationNamespace
 
-// MigrationDefinitions returns the complete StockQA schema changes.
+// MigrationDefinitions 返回 StockQA 的完整表结构变更。
 func MigrationDefinitions() []platformstorage.Migration {
 	return storage.Migrations()
 }
 
-// ValidateSchema checks the physical StockQA schema using StockQA-owned rules.
+// ValidateSchema 使用 StockQA 自己的规则检查实际表结构。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	return storage.ValidateSchema(ctx, db)
 }
 
-// Repositories exposes StockQA persistence through its domain port.
+// Repositories 通过 StockQA 领域 Port 暴露持久化能力。
 type Repositories struct {
 	Conversations stockqa.ConversationRepository
 }
 
-// NewRepositories creates StockQA persistence on the Root Server's shared MariaDB.
+// NewRepositories 使用 Root Server 共享的 MariaDB 创建 StockQA Repository。
 func NewRepositories(db *sql.DB) (*Repositories, error) {
 	if db == nil {
 		return nil, errors.New("StockQA repositories require the shared SQL database")

@@ -124,7 +124,7 @@ func TestStockQARepositoryPersistsConversationAndMessagesByOwner(t *testing.T) {
 		t.Fatalf("失败回答状态 = %q，期望 failed", messages[2].Status)
 	}
 	incremental, err := repo.ListMessages(ctx, "owner", conversationID, 1, 20)
-	if err != nil || len(incremental) != 1 || incremental[0].ID != second.ID {
+	if err != nil || len(incremental) != 2 || incremental[0].ID != second.ID || incremental[1].ID != failed.ID {
 		t.Fatalf("增量消息回读 = %+v，错误 = %v", incremental, err)
 	}
 	if _, err := repo.ListMessages(ctx, "another-owner", conversationID, 0, 20); !errors.Is(err, stockqa.ErrConversationNotFound) {
