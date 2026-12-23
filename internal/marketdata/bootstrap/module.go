@@ -184,6 +184,17 @@ func (m *Module) InProcessHandler() http.Handler {
 	return m.inProcessHandler
 }
 
+// Application 返回 Data 对外公开的只读 Application Port。
+//
+// Server 通过这个窄接口装配问股等消费者，不需要访问 Data 的私有字段，
+// 也不会因此暴露 Provider、Repository 或缓存实现。
+func (m *Module) Application() marketdataapp.MarketDataReader {
+	if m == nil {
+		return nil
+	}
+	return m.application
+}
+
 // GetDailyBarsV2 通过 Data 自有 Application Port 读取当前视图或 PIT 日线。
 // SystemObservedAtCutoff=nil 时复用 Data 的缓存、数据库和 Provider 缺口补齐流程。
 func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {

@@ -42,6 +42,12 @@ func TestNewBuildsHTTPAndDiagnostics(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new() error = %v", err)
 	}
+	if module.Application() == nil {
+		t.Fatal("Application() returned nil")
+	}
+	if (*Module)(nil).Application() != nil {
+		t.Fatal("nil Module Application() must return nil")
+	}
 	if module.InProcessHandler() == nil {
 		t.Fatal("InProcessHandler() returned nil")
 	}
