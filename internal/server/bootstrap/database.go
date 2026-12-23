@@ -14,6 +14,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -61,6 +62,9 @@ func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config, timeout time.
 	}
 	if err := researchflowbootstrap.ValidateSchema(migrationCtx, db); err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("validate final Researchflow schema: %w", err), db.Close())
+	}
+	if err := stockqabootstrap.ValidateSchema(migrationCtx, db); err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("validate final StockQA schema: %w", err), db.Close())
 	}
 	return db, registry, nil
 }

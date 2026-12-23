@@ -29,6 +29,7 @@ import (
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverdiagnostics "example.com/stock-analysis-flow/internal/server/diagnostics"
 	serverhealth "example.com/stock-analysis-flow/internal/server/health"
@@ -631,6 +632,7 @@ func newMigrationRegistry() (*servermigration.Registry, error) {
 		{namespace: researchbootstrap.MigrationNamespace, migrations: researchbootstrap.MigrationDefinitions()},
 		{namespace: researchflowbootstrap.MigrationNamespace, migrations: researchflowbootstrap.MigrationDefinitions()},
 		{namespace: quantbootstrap.MigrationNamespace, migrations: quantbootstrap.MigrationDefinitions()},
+		{namespace: stockqabootstrap.MigrationNamespace, migrations: stockqabootstrap.MigrationDefinitions()},
 		{namespace: notificationbootstrap.MigrationNamespace, migrations: notificationbootstrap.MigrationDefinitions()},
 		{namespace: serversecurity.SecurityAuditMigrationNamespace, migrations: serversecurity.SecurityAuditMigrations()},
 	}

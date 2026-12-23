@@ -10,6 +10,7 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	stockqaapp "example.com/stock-analysis-flow/internal/stockqa"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
@@ -84,6 +85,8 @@ type ownerSessionComposition struct {
 	// dailyBars 复用 Data Module 的 PIT 日线读取能力，供后续问股 Handler 调用。
 	// 当前仅完成依赖装配，尚未注册问股 HTTP Handler；不能将此字段视为 API 已可用。
 	dailyBars *stockqaapp.DailyBarsApplication
+	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
+	stockqaRepositories *stockqabootstrap.Repositories
 	cookie    platformsecurity.SessionCookieConfig
 	// runtimeConfig 只读回显本进程真实装配的 LLM 与通知渠道事实。
 	runtimeConfig http.Handler
@@ -157,8 +160,14 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Authenticator 失败: %w", err)
 	}
+	// 会话历史必须写入服务端 MariaDB，不能依赖浏览器本地存储。
+	stockqaRepositories, err := stockqabootstrap.NewRepositories(shared.DB)
+	if err != nil {
+		return nil, fmt.Errorf("创建 StockQA 会话 Repository 失败: %w", err)
+	}
 	return &ownerSessionComposition{
 		lifecycle: lifecycle, credentials: credentials, resetState: resetState,
 		authenticator: authenticator, cookie: cfg.Cookie,
+		stockqaRepositories: stockqaRepositories,
 	}, nil
 }
