@@ -11,6 +11,7 @@ import (
 	quantrisk "example.com/stock-analysis-flow/internal/quant/risk"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
