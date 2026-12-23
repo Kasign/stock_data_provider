@@ -113,7 +113,7 @@ func newStockQAConversationTestHandler(t *testing.T, repository stockqa.Conversa
 		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
 			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
 		}},
-		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		cookie:              security.SessionCookieConfig{Name: "owner_session"},
 		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
@@ -241,7 +241,7 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 			Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
 			Subject: "worker", Scopes: []string{security.ScopeResearchRead},
 		}},
-		cookie: security.SessionCookieConfig{Name: "owner_session"},
+		cookie:              security.SessionCookieConfig{Name: "owner_session"},
 		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
