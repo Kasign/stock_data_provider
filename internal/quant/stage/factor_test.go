@@ -338,6 +338,24 @@ func TestFactorAdapterExecuteBatchProducesEveryRequestedMetric(t *testing.T) {
 	}
 }
 
+func TestFactorAdapterExecuteBatchRejectsUnsupportedMetricBeforeDataCall(t *testing.T) {
+	reader := &factorSnapshotReaderStub{snapshot: factorStageSnapshot(factorStageCloses(1, 21))}
+	creator := &factorSnapshotCreatorStub{}
+	adapter := newTestFactorAdapter(t, creator, reader)
+	_, _, err := adapter.ExecuteBatch(context.Background(), FactorBatchRequest{
+		FactorCodes: []string{registry.ProductionMomentum5Code, "unknown_metric"},
+		Symbol:      "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-23",
+		Limit: 1000, SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		AllowedProviderCodes: []string{"eastmoney"},
+	})
+	if !errors.Is(err, ErrInvalidFactorStageRequest) {
+		t.Fatalf("ExecuteBatch() error = %v, want ErrInvalidFactorStageRequest", err)
+	}
+	if creator.calls != 0 {
+		t.Fatalf("unsupported metric request reached Data: calls=%d", creator.calls)
+	}
+}
+
 func TestFactorAdapterExecuteBatchRejectsDuplicateMetricCodes(t *testing.T) {
 	reader := &factorSnapshotReaderStub{snapshot: factorStageSnapshot(factorStageCloses(1, 21))}
 	creator := &factorSnapshotCreatorStub{}

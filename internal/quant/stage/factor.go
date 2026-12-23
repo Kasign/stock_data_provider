@@ -168,8 +168,11 @@ func (adapter *FactorAdapter) ExecuteBatch(
 	}
 	seen := make(map[string]struct{}, len(request.FactorCodes))
 	for _, code := range request.FactorCodes {
-		// 先检查完整指标集合，确保重复指标不会在已经调用 Data 后才被发现。
+		// 先检查完整指标集合，确保重复或不支持的指标不会在调用 Data 后才被发现。
 		if _, exists := seen[code]; exists {
+			return nil, nil, ErrInvalidFactorStageRequest
+		}
+		if _, supported := factorStageMinimumBarsByCode[code]; !supported {
 			return nil, nil, ErrInvalidFactorStageRequest
 		}
 		seen[code] = struct{}{}
