@@ -20,7 +20,10 @@ import (
 
 func openStockQAIntegrationDB(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("STOCKQA_TEST_MYSQL_DSN")
+	dsn := strings.TrimSpace(os.Getenv("STOCKQA_TEST_MYSQL_DSN"))
+	if dsn == "" {
+		dsn = strings.TrimSpace(os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN"))
+	}
 	if dsn == "" {
 		t.Skip("STOCKQA_TEST_MYSQL_DSN 未设置，跳过 MariaDB 集成测试")
 	}
