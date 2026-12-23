@@ -56,14 +56,14 @@ func associationContractFor(stageCode string) ResultOutputContract {
 		PayloadSchemaRef: stageCode + ".payload", QualitySummarySchemaRef: stageCode + ".quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
-		ExtractResultID: func(raw json.RawMessage) (string, error) {
+		ExtractResultIDs: func(raw json.RawMessage) ([]string, error) {
 			var value struct {
 				ResultID string `json:"result_id"`
 			}
 			if err := json.Unmarshal(raw, &value); err != nil {
-				return "", err
+				return nil, err
 			}
-			return value.ResultID, nil
+			return []string{value.ResultID}, nil
 		},
 	}
 }
@@ -173,6 +173,35 @@ func TestGetResultsForRunDiscoversOnlySuccessfulAssociatedQuantStages(t *testing
 	}
 }
 
+func TestGetResultsForRunReadsMultipleResultsFromOneStage(t *testing.T) {
+	stage := associationStage()
+	stage.Code = "quant.factor"
+	outputs := &associationStageOutputReader{resources: map[string]StageOutputResource{
+		"output_1": {
+			Ref: "output_1", RunRef: "run_1", StageRef: "stage_1",
+			AttemptRef: "attempt_1", Kind: "payload",
+			Content: []byte(`{"result_ids":["factor_result_1","factor_result_2"]}`),
+		},
+	}}
+	contract := associationContractFor("quant.factor")
+	contract.ExtractResultIDs = func(raw json.RawMessage) ([]string, error) {
+		var payload struct { ResultIDs []string `json:"result_ids"` }
+		if err := json.Unmarshal(raw, &payload); err != nil { return nil, err }
+		return payload.ResultIDs, nil
+	}
+	results := &associationResultReader{envelopes: map[string]result.Envelope{
+		"factor_result_1": {ResultID: "factor_result_1"},
+		"factor_result_2": {ResultID: "factor_result_2"},
+	}}
+	reader, err := NewGetResultsForRun([]ResultOutputContract{contract},
+		associationRunStageReader{set: RunStageSet{RunRef: "run_1", Stages: []RunStageSnapshot{stage}}}, outputs, results)
+	if err != nil { t.Fatal(err) }
+	envelopes, err := reader.Execute(context.Background(), "run_1")
+	if err != nil { t.Fatal(err) }
+	if len(envelopes) != 2 || len(results.reads) != 2 || results.reads[0] != "factor_result_1" || results.reads[1] != "factor_result_2" {
+		t.Fatalf("one Stage did not yield both persisted Results: envelopes=%+v reads=%v", envelopes, results.reads)
+	}
+}
 func TestGetResultsForRunFailsClosedOnCrossRunOrMissingOutputRefs(t *testing.T) {
 	stage := associationStage()
 	outputs := &associationStageOutputReader{}

@@ -75,7 +75,7 @@ type ResultOutputContract struct {
 	QualitySummarySchemaRef string
 	PayloadValidator        func(json.RawMessage) error
 	QualitySummaryValidator func(json.RawMessage) error
-	ExtractResultID         func(json.RawMessage) (string, error)
+	ExtractResultIDs        func(json.RawMessage) ([]string, error)
 }
 
 // ResultReader is the trusted in-process Quant result read port.
@@ -100,7 +100,7 @@ func newResultOutputCatalog(contracts []ResultOutputContract) (*resultOutputCata
 		if !validText(contract.StageCode) || !validText(contract.OutputType) ||
 			!validText(contract.SchemaVersion) || !validText(contract.PayloadSchemaRef) ||
 			!validText(contract.QualitySummarySchemaRef) || contract.PayloadValidator == nil ||
-			contract.QualitySummaryValidator == nil || contract.ExtractResultID == nil {
+			contract.QualitySummaryValidator == nil || contract.ExtractResultIDs == nil {
 			return nil, ErrInvalidResultAssociationRead
 		}
 		if _, exists := catalog.byStage[contract.StageCode]; exists {
@@ -278,6 +278,7 @@ func discoverAssociatedResultIDs(
 	}
 
 	resultIDs := make([]string, 0, len(eligible))
+	seenResultIDs := make(map[string]struct{})
 	for _, item := range eligible {
 		resource, err := outputs.Read(ctx, runRef, item.contract.expectation(item.stage))
 		if err != nil {
@@ -288,14 +289,25 @@ func discoverAssociatedResultIDs(
 			!validText(resource.AttemptRef) || len(resource.Content) == 0 {
 			return nil, ErrInvalidStoredRecord
 		}
-		resultID, err := item.contract.ExtractResultID(json.RawMessage(resource.Content))
+		// 一个 Stage 可以在同一份正式 Output 中关联多个 Quant Result。
+		// 例如批量 Factor Stage 会一次发布多个指标，但每个 Result 仍有独立 ResultID。
+		stageResultIDs, err := item.contract.ExtractResultIDs(json.RawMessage(resource.Content))
 		if err != nil {
-			return nil, fmt.Errorf("extract %s Stage Output ResultID: %w", item.stage.Code, err)
+			return nil, fmt.Errorf("extract %s Stage Output ResultIDs: %w", item.stage.Code, err)
 		}
-		if !validText(resultID) {
+		if len(stageResultIDs) == 0 {
 			return nil, ErrInvalidStoredRecord
 		}
-		resultIDs = append(resultIDs, resultID)
+		for _, resultID := range stageResultIDs {
+			if !validText(resultID) {
+				return nil, ErrInvalidStoredRecord
+			}
+			if _, duplicate := seenResultIDs[resultID]; duplicate {
+				return nil, ErrInvalidStoredRecord
+			}
+			seenResultIDs[resultID] = struct{}{}
+			resultIDs = append(resultIDs, resultID)
+		}
 	}
 	return resultIDs, nil
 }

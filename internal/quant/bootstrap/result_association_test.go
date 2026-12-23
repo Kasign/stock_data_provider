@@ -35,7 +35,7 @@ func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 	}
 }
 
-func TestExtractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
+func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
 	for _, stageCode := range []string{
@@ -44,24 +44,24 @@ func TestExtractResultIDUsesStageOwnedOutputDTO(t *testing.T) {
 		quantstagecontract.TrendStageCode,
 		quantstagecontract.RiskStageCode,
 	} {
-		got, err := extractResultID(stageCode, payload)
+		got, err := extractResultIDs(stageCode, payload)
 		if err != nil {
-			t.Fatalf("extractResultID(%q): %v", stageCode, err)
+			t.Fatalf("extractResultIDs(%q): %v", stageCode, err)
 		}
-		if got != resultID {
-			t.Fatalf("extractResultID(%q) = %q, want %q", stageCode, got, resultID)
+		if len(got) != 1 || got[0] != resultID {
+			t.Fatalf("extractResultIDs(%q) = %v, want [%q]", stageCode, got, resultID)
 		}
 	}
 }
 
-func TestExtractResultIDRejectsUnknownStageAndMalformedPayload(t *testing.T) {
-	if _, err := extractResultID("news.search", json.RawMessage(`{"result_id":"x"}`)); err == nil {
+func TestExtractResultIDsRejectsUnknownStageAndMalformedPayload(t *testing.T) {
+	if _, err := extractResultIDs("news.search", json.RawMessage(`{"result_id":"x"}`)); err == nil {
 		t.Fatal("unknown Stage code was accepted")
 	}
-	if _, err := extractResultID(quantstagecontract.SMA20StageCode, json.RawMessage(`{`)); err == nil {
+	if _, err := extractResultIDs(quantstagecontract.SMA20StageCode, json.RawMessage(`{`)); err == nil {
 		t.Fatal("malformed Quant payload was accepted")
 	}
-	if _, err := extractResultID(quantstagecontract.SMA20StageCode, nil); err == nil {
+	if _, err := extractResultIDs(quantstagecontract.SMA20StageCode, nil); err == nil {
 		t.Fatal("empty Quant payload was accepted")
 	}
 }

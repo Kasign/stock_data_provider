@@ -29,37 +29,37 @@ func resultAssociationOutputEntries() []stageport.OutputEntry {
 
 // extractResultID parses the domain ResultID from a validated Quant Stage payload.
 // Unknown Stage codes are rejected; no generic JSON field probing or fallback exists.
-func extractResultID(stageCode string, payload json.RawMessage) (string, error) {
+func extractResultIDs(stageCode string, payload json.RawMessage) ([]string, error) {
 	if len(payload) == 0 {
-		return "", errors.New("Quant Stage output payload is empty")
+		return nil, errors.New("Quant Stage output payload is empty")
 	}
 	switch stageCode {
 	case quantstage.SMA20StageCode:
 		var output quantstage.SMA20Output
 		if err := json.Unmarshal(payload, &output); err != nil {
-			return "", fmt.Errorf("decode Quant SMA20 output: %w", err)
+			return nil, fmt.Errorf("decode Quant SMA20 output: %w", err)
 		}
-		return output.ResultID, nil
+		return []string{output.ResultID}, nil
 	case quantstage.FactorStageCode:
 		var output quantstage.FactorOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
-			return "", fmt.Errorf("decode Quant Factor output: %w", err)
+			return nil, fmt.Errorf("decode Quant Factor output: %w", err)
 		}
-		return output.ResultID, nil
+		return []string{output.ResultID}, nil
 	case quantstage.TrendStageCode:
 		var output quantstage.TrendOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
-			return "", fmt.Errorf("decode Quant Trend output: %w", err)
+			return nil, fmt.Errorf("decode Quant Trend output: %w", err)
 		}
-		return output.ResultID, nil
+		return []string{output.ResultID}, nil
 	case quantstage.RiskStageCode:
 		var output quantstage.RiskOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
-			return "", fmt.Errorf("decode Quant Risk output: %w", err)
+			return nil, fmt.Errorf("decode Quant Risk output: %w", err)
 		}
-		return output.ResultID, nil
+		return []string{output.ResultID}, nil
 	default:
-		return "", fmt.Errorf("unsupported Quant result-bearing Stage %q", stageCode)
+		return nil, fmt.Errorf("unsupported Quant result-bearing Stage %q", stageCode)
 	}
 }
 
@@ -91,8 +91,8 @@ func resultAssociationContracts() []quantapplication.ResultOutputContract {
 			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-			ExtractResultID: func(payload json.RawMessage) (string, error) {
-				return extractResultID(entry.StageCode, payload)
+			ExtractResultIDs: func(payload json.RawMessage) ([]string, error) {
+				return extractResultIDs(entry.StageCode, payload)
 			},
 		})
 	}
