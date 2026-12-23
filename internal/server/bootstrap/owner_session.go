@@ -82,8 +82,9 @@ type ownerSessionComposition struct {
 	// independently so the single-item route remains available.
 	newsEvidence    newscontract.ResearchEvidenceQuery
 	newsGetEvidence newscontract.EvidenceReader
-	// dailyBars 复用 Data Module 的 PIT 日线读取能力，供后续问股 Handler 调用。
-	// 当前仅完成依赖装配，尚未注册问股 HTTP Handler；不能将此字段视为 API 已可用。
+	// quote 和 dailyBars 复用 Data 的只读 Application Port，供问股回答流程读取真实行情。
+	// 这里只保存模块应用入口，不复制 Provider、Repository 或缓存逻辑。
+	quote     *stockqaapp.QuoteApplication
 	dailyBars *stockqaapp.DailyBarsApplication
 	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
 	stockqaRepositories *stockqabootstrap.Repositories
