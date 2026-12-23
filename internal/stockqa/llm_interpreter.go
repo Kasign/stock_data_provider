@@ -97,6 +97,9 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 		SystemAsOf: now,
 	}
 	response, err := i.provider.Generate(modelCtx, request)
+	if ctxErr := modelCtx.Err(); ctxErr != nil {
+		return QuestionInterpretation{}, fmt.Errorf("问股问题解释模型请求已取消或超时: %w", ctxErr)
+	}
 	if err != nil {
 		return QuestionInterpretation{}, fmt.Errorf("调用问股问题解释模型失败: %w", err)
 	}
