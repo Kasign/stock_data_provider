@@ -18,6 +18,8 @@ const (
 	FactorOutputType           = "quant.factor_result"
 	FactorSchemaVersion        = "1.0.0"
 	FactorQualitySchemaVersion = "1.0.0"
+	FactorBatchSchemaVersion = "2.0.0"
+	FactorBatchQualitySchemaVersion = "2.0.0"
 )
 
 var ErrInvalidFactorStageOutput = errors.New("invalid Quant Factor stage output")
@@ -130,4 +132,61 @@ func ValidateFactorQualitySummaryJSON(payload []byte) error {
 func factorStageOpaqueRef(value string) bool {
 	trimmed := strings.TrimSpace(value)
 	return trimmed != "" && trimmed == value
+}
+
+
+// FactorBatchOutput 保存一次 Factor Stage 计算的全部指标结果。
+// 每个指标仍保留独立的 Manifest ResultID，便于按 Run 读取真实 Quant Result。
+type FactorBatchOutput struct {
+	SchemaVersion string         `json:"schema_version"`
+	Results       []FactorOutput `json:"results"`
+}
+
+// FactorBatchQualitySummary 与批量输出中的指标结果一一对应。
+type FactorBatchQualitySummary struct {
+	SchemaVersion string                 `json:"schema_version"`
+	Results       []FactorQualitySummary `json:"results"`
+}
+
+// ValidateFactorBatchOutputJSON 校验批量结果，拒绝重复指标和重复 ResultID。
+func ValidateFactorBatchOutputJSON(payload []byte) error {
+	var batch FactorBatchOutput
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&batch); err != nil || ensureJSONEOF(decoder) != nil ||
+		batch.SchemaVersion != FactorBatchSchemaVersion || len(batch.Results) == 0 {
+		return ErrInvalidFactorStageOutput
+	}
+	codes := make(map[string]struct{}, len(batch.Results))
+	ids := make(map[string]struct{}, len(batch.Results))
+	for _, item := range batch.Results {
+		encoded, err := json.Marshal(item)
+		if err != nil || ValidateFactorStageOutputJSON(encoded) != nil {
+			return ErrInvalidFactorStageOutput
+		}
+		if _, exists := codes[item.MetricCode]; exists { return ErrInvalidFactorStageOutput }
+		if _, exists := ids[item.ResultID]; exists { return ErrInvalidFactorStageOutput }
+		codes[item.MetricCode] = struct{}{}
+		ids[item.ResultID] = struct{}{}
+	}
+	return nil
+}
+
+// ValidateFactorBatchQualitySummaryJSON 校验批量质量摘要和指标唯一性。
+func ValidateFactorBatchQualitySummaryJSON(payload []byte) error {
+	var batch FactorBatchQualitySummary
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&batch); err != nil || ensureJSONEOF(decoder) != nil ||
+		batch.SchemaVersion != FactorBatchQualitySchemaVersion || len(batch.Results) == 0 {
+		return ErrInvalidFactorStageOutput
+	}
+	codes := make(map[string]struct{}, len(batch.Results))
+	for _, item := range batch.Results {
+		encoded, err := json.Marshal(item)
+		if err != nil || ValidateFactorQualitySummaryJSON(encoded) != nil { return ErrInvalidFactorStageOutput }
+		if _, exists := codes[item.MetricCode]; exists { return ErrInvalidFactorStageOutput }
+		codes[item.MetricCode] = struct{}{}
+	}
+	return nil
 }
