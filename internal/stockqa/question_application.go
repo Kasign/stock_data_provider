@@ -137,10 +137,16 @@ func (a *QuestionApplication) Ask(
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"本轮回答生成失败，请稍后重试。", "answer_generation", prepared)
 	}
+	evidenceSummary, evidenceErr := marshalQuestionEvidenceSummary(data)
+	if evidenceErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"保存问股证据摘要失败，请稍后重试。", "metadata", prepared)
+	}
 	metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
 		PreparationStatus: prepared.Status,
 		Plan: prepared.Plan,
 		SecurityResolution: prepared.SecurityResolution,
+		EvidenceSummary: evidenceSummary,
 		ProviderID: answer.ProviderID,
 		ModelRequested: answer.ModelRequested,
 		ModelActual: answer.ModelActual,
@@ -170,6 +176,7 @@ type questionTurnMetadata struct {
 	PreparationStatus  PreparationStatus  `json:"preparation_status"`
 	Plan               *QuestionPlan      `json:"plan,omitempty"`
 	SecurityResolution *SecurityResolution `json:"security_resolution,omitempty"`
+	EvidenceSummary    json.RawMessage    `json:"evidence_summary,omitempty"`
 	FailurePhase       string             `json:"failure_phase,omitempty"`
 	ProviderID         string             `json:"provider_id,omitempty"`
 	ModelRequested     string             `json:"model_requested,omitempty"`
@@ -211,6 +218,41 @@ func (a *QuestionApplication) persistFailedTurn(
 		return QuestionTurn{}, fmt.Errorf("保存问股失败消息失败: %w", err)
 	}
 	return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
+}
+
+// marshalQuestionEvidenceSummary 只保存证据来源和质量摘要，不把整份日线载荷复制进消息元数据。
+func marshalQuestionEvidenceSummary(data QuestionDataResult) (json.RawMessage, error) {
+	if data.Prepared.Plan == nil || len(data.Prepared.Plan.Domains) != 1 {
+		return nil, errors.New("问股证据摘要缺少唯一数据域")
+	}
+	switch data.Prepared.Plan.Domains[0] {
+	case DomainGeneral:
+		return json.Marshal(map[string]any{"domain": DomainGeneral, "project_evidence": false})
+	case DomainQuote:
+		if data.Quote == nil {
+			return nil, errors.New("问股证据摘要缺少 Quote")
+		}
+		snapshot := data.Quote.Snapshot
+		return json.Marshal(map[string]any{
+			"domain": DomainQuote, "symbol": snapshot.Symbol,
+			"source": snapshot.Source, "source_version": snapshot.SourceVersion,
+			"quality_status": snapshot.QualityStatus, "quality_reasons": snapshot.QualityReasons,
+		})
+	case DomainDailyBars:
+		if data.DailyBars == nil {
+			return nil, errors.New("问股证据摘要缺少 DailyBars")
+		}
+		snapshot := data.DailyBars.Snapshot
+		return json.Marshal(map[string]any{
+			"domain": DomainDailyBars, "query": data.DailyBars.Query,
+			"symbol": snapshot.Symbol, "interval": snapshot.Interval,
+			"adjustment_basis": snapshot.AdjustmentBasis,
+			"quality_status": snapshot.QualityStatus, "warnings": snapshot.Warnings,
+			"bar_count": len(snapshot.Bars),
+		})
+	default:
+		return nil, errors.New("问股证据摘要包含不支持的数据域")
+	}
 }
 
 func marshalQuestionTurnMetadata(value questionTurnMetadata) (json.RawMessage, error) {
