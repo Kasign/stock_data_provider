@@ -1,5 +1,7 @@
 package bootstrap
 
+// 本组测试验证问股历史 HTTP 接口只使用认证后的 Owner 身份，并能恢复服务端保存的会话与消息。
+
 import (
 	"context"
 	"encoding/json"
@@ -193,6 +195,15 @@ func TestStockQAConversationHTTPRejectsBearerAndHidesMissingOwnerConversation(t 
 }
 
 func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.T) {
+	// 空请求体必须返回参数错误，不能因 MaxBytesReader 包装 nil Body 而触发 panic。
+	emptyRequest := httptest.NewRequest(http.MethodPost, "/api/v1/owner/stockqa/conversations", nil)
+	emptyRequest.Header.Set("Content-Type", "application/json")
+	emptyResponse := httptest.NewRecorder()
+	handler.ServeHTTP(emptyResponse, emptyRequest)
+	if emptyResponse.Code != http.StatusBadRequest {
+		t.Fatalf("empty body status = %d, want bad request", emptyResponse.Code)
+	}
+
 	repository := newStockQAHTTPTestRepository()
 	handler := newStockQAConversationTestHandler(t, repository)
 
