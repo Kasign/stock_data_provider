@@ -93,7 +93,7 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"quant.strategy_evaluation",
 	}
 	schemaVersions := []string{
-		quantstagecontract.SMA20SchemaVersion, quantstagecontract.FactorSchemaVersion,
+		quantstagecontract.SMA20SchemaVersion, quantstagecontract.FactorBatchSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
 		"1.0.0",
 	}
@@ -233,7 +233,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		applicabilityVersion string
 	}{
 		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion},
 		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion},
 		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion},
 	}
@@ -380,7 +380,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		ref, version, schemaRef, stageCode, registryVersion, retryRef string
 	}{
 		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "1.3.0", quantFactorRetryPolicyRef},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorRetryPolicyRef},
 		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef},
 		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskRetryPolicyRef},
 	}
@@ -464,7 +464,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	case quantstagecontract.FactorStageCode:
 		identity.StageCode = quantbootstrap.QuantFactorStageCode
 		identity.OutputType = quantbootstrap.FactorOutputType
-		identity.SchemaVersion = quantbootstrap.FactorSchemaVersion
+		identity.SchemaVersion = quantbootstrap.FactorBatchSchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.FactorPayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.FactorQualitySchemaRef
 	case quantstagecontract.TrendStageCode:

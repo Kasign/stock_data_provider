@@ -14,7 +14,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid := json.RawMessage(`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
+	valid := json.RawMessage(`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`)
 	snapshot, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, valid)
 	if err != nil {
 		t.Fatalf("valid Quant Factor parameters rejected: %v", err)
@@ -23,19 +23,19 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 		t.Fatalf("unexpected Quant Factor parameter Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
-		`{"factor_code":"volatility_20d","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
+		`{"factor_codes":["volatility_20d"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
 		`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
-		`{"factor_code":"ma20_distance","symbol":"600036","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":5}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":1001}`,
-		`{"factor_code":"ma20_distance","symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20,"extra":true}`,
+		`{"factor_codes":["ma20_distance"],"symbol":"600036","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`,
+		`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":5}`,
+		`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":1001}`,
+		`{"factor_codes":["ma20_distance"],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20,"extra":true}`,
 	} {
 		if _, err := validator.Validate(context.Background(), quantFactorParameterSchemaRef, json.RawMessage(raw)); err == nil {
 			t.Errorf("invalid Quant Factor parameters accepted: %s", raw)
 		}
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantFactorParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-2.0.0.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}

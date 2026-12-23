@@ -14,9 +14,9 @@ const (
 	SMA20OutputType                 = quantstage.SMA20OutputType
 	SMA20SchemaVersion              = quantstage.SMA20SchemaVersion
 
-	FactorStageOutputRegistryVersion = "1.3.0"
-	FactorPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-stage-output-1.0.0.schema.json"
-	FactorQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-quality-summary-1.0.0.schema.json"
+	FactorStageOutputRegistryVersion = "2.0.0"
+	FactorPayloadSchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json"
+	FactorQualitySchemaRef           = "doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json"
 	FactorOutputType                 = quantstage.FactorOutputType
 	FactorSchemaVersion              = quantstage.FactorSchemaVersion
 
@@ -55,8 +55,8 @@ func factorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 			StageCode: quantstage.FactorStageCode, OutputType: quantstage.FactorOutputType,
 			SchemaVersion:    quantstage.FactorBatchSchemaVersion,
 			PayloadSchemaRef: FactorPayloadSchemaRef, QualitySummarySchemaRef: FactorQualitySchemaRef,
-			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorStageOutputJSON(value) }),
-			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorQualitySummaryJSON(value) }),
+			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorBatchOutputJSON(value) }),
+			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorBatchQualitySummaryJSON(value) }),
 		}},
 	}
 }
