@@ -22,7 +22,7 @@ export function buildQuantStrategyDefinition({ name, description = "", combinati
   const usedRuleIds = new Set();
   const normalizedRules = rules.map((rule, index) => {
     const metricCode = String(rule?.metricCode || "");
-    const metric = METRICS[metricCode];
+    const metric = Object.hasOwn(METRICS, metricCode) ? METRICS[metricCode] : null;
     const operator = String(rule?.operator || "");
     const threshold = String(rule?.threshold ?? "").trim();
     const ruleId = typeof rule?.ruleId === "string" && rule.ruleId.trim()
@@ -301,7 +301,7 @@ export function bindQuantStrategies({ getSettings }) {
     const rules = item.rules?.rules;
     // 只有每条规则都能被当前编辑器完整表达时才允许追加版本，避免丢失未知规则。
     if (!Array.isArray(rules) || rules.length === 0 || rules.some(rule =>
-      !METRICS[rule?.metric_code] || !OPERATORS.has(rule?.operator) ||
+      !Object.hasOwn(METRICS, rule?.metric_code) || !OPERATORS.has(rule?.operator) ||
       typeof rule?.threshold !== "string" || !rule.rule_id
     )) {
       showFeedback("该策略包含当前编辑器无法完整表达的规则结构。为避免追加版本时丢失规则，暂不允许在此编辑。", true);

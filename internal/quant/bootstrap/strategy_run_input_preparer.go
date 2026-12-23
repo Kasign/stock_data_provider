@@ -12,19 +12,20 @@ import (
 )
 
 // strategyVersionReader 只读取 Run 指定的不可变策略版本，不读取“当前最新版本”。
-type strategyVersionReader interface {
+// StrategyVersionReader 是策略 Run 输入准备所需的最小版本读取接口。
+type StrategyVersionReader interface {
 	GetVersion(context.Context, string, uint64) (quantstrategy.Version, error)
 }
 
 // StrategyRunInputPreparer 根据 Run 固定的策略版本，自动派生本次需要生产的指标。
 type StrategyRunInputPreparer struct {
-	versions strategyVersionReader
+	versions StrategyVersionReader
 }
 
 const quantResearchTemplateRefForStrategyInputs = "quant.research"
 
 // NewStrategyRunInputPreparer 创建策略输入准备器。
-func NewStrategyRunInputPreparer(versions strategyVersionReader) (*StrategyRunInputPreparer, error) {
+func NewStrategyRunInputPreparer(versions StrategyVersionReader) (*StrategyRunInputPreparer, error) {
 	if versions == nil {
 		return nil, errors.New("Quant strategy version reader is required")
 	}
@@ -45,7 +46,13 @@ type strategyRunStageParameters struct {
 func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	ctx context.Context, _ time.Time, _ string, templateRef, _ string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
-	if p == nil || ctx == nil || templateRef != quantResearchTemplateRefForStrategyInputs {
+	if p == nil {
+		return append(json.RawMessage(nil), parameters...), nil
+	}
+	if ctx == nil {
+		return nil, errors.New("Quant strategy Run input preparation context is required")
+	}
+	if templateRef != quantResearchTemplateRefForStrategyInputs {
 		return append(json.RawMessage(nil), parameters...), nil
 	}
 	if err := ctx.Err(); err != nil {

@@ -147,3 +147,13 @@ func TestStrategyRunInputPreparerPropagatesVersionReadError(t *testing.T) {
 		t.Fatal("strategy version lookup error was ignored")
 	}
 }
+
+func TestStrategyRunInputPreparerRejectsNilContext(t *testing.T) {
+	preparer, err := NewStrategyRunInputPreparer(&strategyVersionReaderFake{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := preparer.PrepareCreateRunParameters(nil, time.Time{}, "", "quant.research", "1.3.0", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("nil context must not silently bypass strategy input preparation")
+	}
+}
