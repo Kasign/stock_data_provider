@@ -500,7 +500,7 @@
   align-items: end;
   gap: 12px;
   padding: 12px;
-  border: 1px solid var(--border-subtle, #d7dce2);
+  border: 1px solid rgba(128, 128, 128, 0.28);
   border-radius: 10px;
 }
 .quant-strategy-rule-remove {

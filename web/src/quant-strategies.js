@@ -78,10 +78,18 @@ export function bindQuantStrategies({ getSettings }) {
     feedback.dataset.tone = isError ? "error" : "success";
   }
 
+  function nextRuleId() {
+    const used = new Set([...(rulesContainer?.querySelectorAll(".quant-strategy-rule-row") || [])]
+      .map(row => row.dataset.ruleId).filter(Boolean));
+    let index = 1;
+    while (used.has("rule_" + index)) index += 1;
+    return "rule_" + index;
+  }
+
   function createRuleRow(rule = {}) {
     const row = document.createElement("div");
     row.className = "quant-strategy-rule-row";
-    row.dataset.ruleId = rule.ruleId || "";
+    row.dataset.ruleId = rule.ruleId || nextRuleId();
 
     const makeField = (labelText, control) => {
       const field = document.createElement("label");
