@@ -22,16 +22,16 @@ const (
 // QuestionAnswer 保存模型回答和真实模型调用元数据。
 // ModelActual、ModelVersion 只记录 Provider 返回值，不用请求模型名称伪造实际运行信息。
 type QuestionAnswer struct {
-	Content       string
-	ProviderID    string
+	Content        string
+	ProviderID     string
 	ModelRequested string
-	ModelActual   string
-	ModelVersion  string
-	RequestID     string
-	ResponseID    string
-	StartedAt     time.Time
-	FinishedAt    time.Time
-	DurationMS    int64
+	ModelActual    string
+	ModelVersion   string
+	RequestID      string
+	ResponseID     string
+	StartedAt      time.Time
+	FinishedAt     time.Time
+	DurationMS     int64
 }
 
 // QuestionAnswerGenerator 是 StockQA 回答生成边界；它只接收已经准备并读取完成的本轮数据。
@@ -42,10 +42,10 @@ type QuestionAnswerGenerator interface {
 // LLMQuestionAnswerGenerator 使用 Root Server 注入的共享 Provider 生成最终回答。
 // 它不提供工具调用，模型只能解释用户问题和服务端传入的真实证据。
 type LLMQuestionAnswerGenerator struct {
-	provider       llm.Provider
-	providerID     string
-	modelID        string
-	requestTimeout time.Duration
+	provider        llm.Provider
+	providerID      string
+	modelID         string
+	requestTimeout  time.Duration
 	maxOutputTokens int
 }
 
@@ -78,9 +78,9 @@ func NewLLMQuestionAnswerGenerator(
 }
 
 type questionAnswerInput struct {
-	Question string            `json:"question"`
-	Mode     string            `json:"mode"`
-	Plan     *QuestionPlan     `json:"plan,omitempty"`
+	Question string             `json:"question"`
+	Mode     string             `json:"mode"`
+	Plan     *QuestionPlan      `json:"plan,omitempty"`
 	Evidence QuestionDataResult `json:"evidence"`
 }
 
@@ -146,18 +146,18 @@ func (g *LLMQuestionAnswerGenerator) Generate(
 	defer cancel()
 
 	request := llm.ModelRequest{
-		ProviderID: g.providerID,
-		RequestID: requestID,
-		PurposeCode: questionAnswerPurpose,
-		Model: g.modelID,
-		Instructions: questionAnswerInstructions,
-		InputText: string(input),
+		ProviderID:      g.providerID,
+		RequestID:       requestID,
+		PurposeCode:     questionAnswerPurpose,
+		Model:           g.modelID,
+		Instructions:    questionAnswerInstructions,
+		InputText:       string(input),
 		MaxOutputTokens: g.maxOutputTokens,
-		Tools: nil,
-		ToolChoice: "none",
-		DeadlineAt: deadline,
-		CorrelationID: requestID,
-		SystemAsOf: systemAsOf,
+		Tools:           nil,
+		ToolChoice:      "none",
+		DeadlineAt:      deadline,
+		CorrelationID:   requestID,
+		SystemAsOf:      systemAsOf,
 	}
 	response, err := g.provider.Generate(modelCtx, request)
 	if ctxErr := modelCtx.Err(); ctxErr != nil {
