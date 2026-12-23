@@ -128,6 +128,10 @@ func (a *QuestionApplication) Ask(
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"读取问股所需数据失败，请稍后重试。", "data_read", prepared)
 	}
+	if a.answerGenerator == nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"问股回答服务未配置，请检查模型配置。", "answer_generation", prepared)
+	}
 	answer, answerErr := a.answerGenerator.Generate(ctx, question, data)
 	if answerErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
