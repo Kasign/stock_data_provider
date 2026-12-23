@@ -1540,6 +1540,9 @@ test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   ]) {
     assert.match(html, new RegExp('data-view="' + view + '"[^>]*aria-label="' + label + '"'));
   }
+  const chatNav = html.match(/<button class="nav-link"[^>]*data-view="chat"[\\s\\S]*?<\\/button>/)?.[0] || "";
+  assert.match(chatNav, /title="问股 API 已接入，登录 Owner Session 后使用">API已接入/);
+  assert.doesNotMatch(chatNav, /待接入/);
   assert.match(html, /class="nav-link-state" title="[^"]*待接入[^"]*">待接入/);
   assert.match(html, /nav-link-state/);
   assert.match(stylesheet, /nav-link-state/);

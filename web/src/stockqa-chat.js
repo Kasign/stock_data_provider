@@ -36,6 +36,26 @@ export function normalizeStockQAMessagePage(response, conversationID) {
     (item.status === "complete" || item.status === "failed") && typeof item.content === "string"
   ).sort((a, b) => a.sequence - b.sequence);
 }
+
+// 按服务端游标逐页读取完整历史，避免超过单页上限后旧消息或新消息被静默截断。
+export async function readAllStockQAMessages(api, settings, conversationID) {
+  if (!api || typeof api.listMessages !== "function") throw new Error("问股消息读取接口不可用。");
+  let afterSequence = 0;
+  const messages = [];
+  for (;;) {
+    const response = await api.listMessages(settings, conversationID, { afterSequence, limit: 500 });
+    const page = normalizeStockQAMessagePage(response, conversationID);
+    messages.push(...page);
+    const next = response.next_after_sequence;
+    if (next === undefined || next === null) return messages;
+    // 服务端游标必须指向本页最后一条消息，并且持续向前推进，防止漏读或无限循环。
+    if (!Number.isSafeInteger(next) || next <= afterSequence || page.length === 0 ||
+        next !== page[page.length - 1].sequence) {
+      throw new Error("问股历史分页游标无效，未能读取完整消息记录。");
+    }
+    afterSequence = next;
+  }
+}
 function find(root, selector) { return root?.querySelector(selector) || null; }
 function disable(node, value) {
   if (!node) return;
@@ -142,9 +162,9 @@ export function bindStockQAChat({ root, getSettings, api }) {
     const generation = ++state.generation;
     state.loading = true; state.error = ""; state.selected = conversation; render();
     try {
-      const response = await api.listMessages(settings(), conversation.conversation_id, { afterSequence: 0, limit: 500 });
+      const messages = await readAllStockQAMessages(api, settings(), conversation.conversation_id);
       if (generation !== state.generation) return false;
-      state.messages = normalizeStockQAMessagePage(response, conversation.conversation_id);
+      state.messages = messages;
       state.loading = false; renderMessages(); render(); return true;
     } catch (error) {
       if (generation !== state.generation) return false;
@@ -215,8 +235,8 @@ export function bindStockQAChat({ root, getSettings, api }) {
       if (generation !== state.generation) return false;
       // 超时不代表服务端没有处理；重新读取历史对账，绝不自动重复发送。
       try {
-        const page = await api.listMessages(settings(), conversationID, { afterSequence: 0, limit: 500 });
-        if (generation === state.generation) { state.messages = normalizeStockQAMessagePage(page, conversationID); renderMessages(); }
+        const messages = await readAllStockQAMessages(api, settings(), conversationID);
+        if (generation === state.generation) { state.messages = messages; renderMessages(); }
       } catch { /* 保留原始提交错误，等待用户决定是否重试。 */ }
       if (generation !== state.generation) return false;
       state.sending = false;

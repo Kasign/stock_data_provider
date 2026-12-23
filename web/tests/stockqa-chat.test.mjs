@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages } from "../src/stockqa-chat.js";
 test("StockQA conversation page validates schema and filters malformed rows", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段" }, { conversation_id: 1, title: "无效" }, null
@@ -29,4 +29,41 @@ test("StockQA assistant messages expose only persisted evidence summaries", () =
     adjustment_basis: "qfq", quality_status: "degraded", bar_count: 2, warnings: ["部分数据缺失"]
   } }), /1d.*qfq.*2 根.*degraded.*部分数据缺失/);
   assert.equal(formatStockQAEvidenceSummary({ evidence_summary: { domain: "unsupported" } }), "");
+});
+
+test("StockQA history follows the server cursor until all message pages are read", async () => {
+  const cursors = [];
+  const api = {
+    async listMessages(_settings, conversationID, options) {
+      assert.equal(conversationID, "c1");
+      cursors.push(options.afterSequence);
+      if (options.afterSequence === 0) return {
+        schema_version: "1.0.0", conversation_id: "c1",
+        items: Array.from({ length: 500 }, (_, index) => ({
+          message_id: "m" + (index + 1), sequence: index + 1,
+          role: index % 2 ? "assistant" : "user", status: "complete", content: "消息"
+        })),
+        next_after_sequence: 500
+      };
+      return {
+        schema_version: "1.0.0", conversation_id: "c1",
+        items: [{ message_id: "m501", sequence: 501, role: "assistant", status: "complete", content: "最后一条" }]
+      };
+    }
+  };
+  const messages = await readAllStockQAMessages(api, {}, "c1");
+  assert.deepEqual(cursors, [0, 500]);
+  assert.equal(messages.length, 501);
+  assert.equal(messages.at(-1).sequence, 501);
+});
+
+test("StockQA history rejects a cursor that does not advance to the last message", async () => {
+  const api = { async listMessages() {
+    return {
+      schema_version: "1.0.0", conversation_id: "c1",
+      items: [{ message_id: "m1", sequence: 1, role: "user", status: "complete", content: "问题" }],
+      next_after_sequence: 0
+    };
+  } };
+  await assert.rejects(readAllStockQAMessages(api, {}, "c1"), /分页游标无效/);
 });
