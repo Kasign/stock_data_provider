@@ -41,9 +41,9 @@ type ApplicabilityRule struct {
 	RuleRef     string `json:"rule_ref"`
 }
 type StageDefinition struct {
-	Code                    string                        `json:"stage_code"`
-	Required                bool                          `json:"required"`
-	Dependencies            []string                      `json:"dependencies"`
+	Code         string   `json:"stage_code"`
+	Required     bool     `json:"required"`
+	Dependencies []string `json:"dependencies"`
 	// DependencyFailurePolicy=continue 表示只等待依赖结束，不把可选输入失败当成阻断条件。
 	DependencyFailurePolicy domain.DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
 	Priority                int                           `json:"priority"`

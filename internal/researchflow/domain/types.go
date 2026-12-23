@@ -86,13 +86,13 @@ type Run struct {
 }
 
 type Stage struct {
-	Ref                    string                  `json:"stage_ref"`
-	RunRef                 string                  `json:"run_ref"`
-	Code                   string                  `json:"stage_code"`
-	Status                 StageStatus             `json:"status"`
-	Version                uint64                  `json:"version"`
-	Required               bool                    `json:"required"`
-	Dependencies           []string                `json:"dependency_stage_refs"`
+	Ref          string      `json:"stage_ref"`
+	RunRef       string      `json:"run_ref"`
+	Code         string      `json:"stage_code"`
+	Status       StageStatus `json:"status"`
+	Version      uint64      `json:"version"`
+	Required     bool        `json:"required"`
+	Dependencies []string    `json:"dependency_stage_refs"`
 	// DependencyFailurePolicy 来自 Run 创建时冻结的模板快照，由调度器加载时恢复。
 	DependencyFailurePolicy DependencyFailurePolicy `json:"dependency_failure_policy,omitempty"`
 	RetryPolicyRef          string                  `json:"retry_policy_ref"`

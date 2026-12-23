@@ -78,7 +78,7 @@ func TestBuildSchedulePlanContinuesAfterWaitOnlyDependencyFailure(t *testing.T) 
 		{Ref: "stage-failed", RunRef: run.Ref, Code: "factor", Status: domain.StageFailed},
 		{Ref: "stage-running", RunRef: run.Ref, Code: "sma", Status: domain.StageRunning},
 		{Ref: "stage-strategy", RunRef: run.Ref, Code: "strategy", Status: domain.StagePending,
-			Dependencies: []string{"stage-failed", "stage-running"},
+			Dependencies:            []string{"stage-failed", "stage-running"},
 			DependencyFailurePolicy: domain.DependencyFailureContinue},
 	}
 	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 2, now, nil)
@@ -107,7 +107,7 @@ func TestBuildSchedulePlanSkipsOutputValidationForWaitOnlyDependencies(t *testin
 	stages := []domain.Stage{
 		{Ref: "stage-factor", RunRef: run.Ref, Code: "factor", Status: domain.StageSucceeded, OutputRef: &output},
 		{Ref: "stage-strategy", RunRef: run.Ref, Code: "strategy", Status: domain.StagePending,
-			Dependencies: []string{"stage-factor"},
+			Dependencies:            []string{"stage-factor"},
 			DependencyFailurePolicy: domain.DependencyFailureContinue},
 	}
 	plan, err := BuildSchedulePlan(context.Background(), run, stages, nil, 1, now, nil)
