@@ -32,7 +32,7 @@ test("StockQA API uses Owner Session and the fixed server contracts", async () =
   } finally { globalThis.fetch = originalFetch; }
 });
 test("StockQA API rejects invalid IDs, cursors and questions before sending", async () => {
-  await assert.rejects(() => getStockQAConversation({}, "../bad"), /会话 ID/);
+  assert.throws(() => getStockQAConversation({}, "../bad"), /会话 ID/);
   await assert.rejects(() => listStockQAMessages({}, "conv_0123456789abcdef0123456789abcdef", { afterSequence: -1 }), /游标/);
   await assert.rejects(() => askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "   "), /问题不能为空/);
   await assert.rejects(() => askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "问".repeat(4001)), /4000/);

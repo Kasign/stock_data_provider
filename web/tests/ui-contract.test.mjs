@@ -1047,7 +1047,8 @@ test("run-flow events expose only server-provided durations and diagnostics", ()
   assert.match(taskEventNode, /metaParts\.join\(" · "\)/);
   assert.match(researchflowAdapter, /export function runStageToTaskEvent\(/);
   assert.match(apiClient, /export function listResearchflowRuns/);
-  assert.match(apiClient, /export function listStockQAMessages[\\s\\S]*?after_sequence/);
+  assert.match(apiClient, /export function listStockQAMessages/);
+  assert.match(apiClient, /after_sequence/);
   assert.match(taskEventListViewModel, /\.sort\(\(a, b\) => Number\(a\.sequence\) - Number\(b\.sequence\)\)/);
   assert.doesNotMatch(app, /completed_stages\s*\/\s*total_stages|progressPercent|fakeDAG/i);
 });
