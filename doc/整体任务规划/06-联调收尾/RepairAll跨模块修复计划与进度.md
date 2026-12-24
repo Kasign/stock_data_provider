@@ -1,6 +1,6 @@
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **当前分支与 HEAD**：`repair_all`；当前 HEAD `696e6630b33a80132f87232b70c6c15a5fb0a0b4`。最近一次整仓自动化通过基线仍为 `75e580d9021fad5e487baf4653df8e531c03101a`；之后新增问股历史校验、首版数据域准入、HTTP 413 处理、Owner Session Cookie 配置和策略列表分页等代码，尚未执行新 CI。本轮只在该分支核查和提交，不切换分支。
+- **当前分支与 HEAD**：`repair_all`；当前 HEAD `c21333e38e80798a96d9f654ee17a5821126bf8d`。最近一次整仓自动化通过基线仍为 `75e580d9021fad5e487baf4653df8e531c03101a`；之后新增问股历史校验、首版数据域准入、HTTP 413 处理、Owner Session Cookie 配置和策略列表分页等代码，尚未执行新 CI。本轮只在该分支核查和提交，不切换分支。
 - **QSR-005 策略主线**：策略定义/不可变版本、精确规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。真实 MariaDB/Redis Worker L3 已覆盖同一 Run 的三个 Factor 指标及独立 ResultID。当前仍待目标 NAS 的 Owner Session 历史读取和跨浏览器策略结果回读；完成前不启动 QSR-006 回测。
 - **当前模板身份**：`quant.research@1.4.0` / 合并 Output Registry `1.10.0`；`report.research@1.4.0` / 合并 Output Registry `3.2.0`。
 - **HTTP 契约补齐**：新增 Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）的 OpenAPI 与中文接口说明；Review 清理重复响应码、校正 `updated_at`/错误码/请求体上限，并补充 413。代码侧现已统一把 chunked Body 超限映射为 413。Owner Session 默认 Cookie 名统一为 `owner_session`，与 Docker Compose 和 `.env.example` 一致。
