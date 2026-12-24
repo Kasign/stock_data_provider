@@ -2,7 +2,6 @@
 package factor
 
 import (
-
 	"example.com/stock-analysis-flow/internal/quant/domain"
 )
 

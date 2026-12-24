@@ -254,7 +254,7 @@ func TestListEvidenceAcceptsRunCutoffAheadOfApplicationClock(t *testing.T) {
 	request.SystemAsOf = applicationNow.Add(time.Second)
 	observedAt := applicationNow.Add(-time.Minute)
 	pageReader := evidenceSnapshotPageReaderStub{page: EvidenceSnapshotPage{
-		Items: []EvidenceSnapshotItem{{NewsID: "news-1", VersionID: "version-1", ObservationID: "observation-1", SystemObservedAt: observedAt}},
+		Items:       []EvidenceSnapshotItem{{NewsID: "news-1", VersionID: "version-1", ObservationID: "observation-1", SystemObservedAt: observedAt}},
 		SnapshotRef: "snapshot-clock-skew", SystemAsOf: request.SystemAsOf,
 	}}
 	recordReader := &evidenceRecordReaderStub{records: map[string]ResearchEvidenceRecord{

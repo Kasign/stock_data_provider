@@ -88,14 +88,14 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 		for barIndex, date := range featureDates {
 			value := closes[barIndex]
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
-				TradeDate:           date,
-				Close:               &value,
-				AdjustmentBasis:     "none",
-				SourceRef:           fmt.Sprintf("source:daily:%s:%s", item.symbol, date),
-				ProviderCode:        "baostock",
-				QualityStatus:       "valid",
-				TradingStatus:       "traded",
-				CloseEvidence: &researchdata.ResearchDecimalEvidence{
+				TradeDate:       date,
+				Close:           &value,
+				AdjustmentBasis: "none",
+				SourceRef:       fmt.Sprintf("source:daily:%s:%s", item.symbol, date),
+				ProviderCode:    "baostock",
+				QualityStatus:   "valid",
+				TradingStatus:   "traded",
+				CloseEvidence:   &researchdata.ResearchDecimalEvidence{
 					EvidenceKind: "source_token",
 					SourceToken:  value,
 				},
@@ -103,14 +103,14 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 		}
 		outcome := item.outcomeClose
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
-			TradeDate:           "2026-12-14",
-			Close:               &outcome,
-			AdjustmentBasis:     "none",
-			SourceRef:           "source:daily:" + item.symbol + ":2026-12-14",
-			ProviderCode:        "baostock",
-			QualityStatus:       "valid",
-			TradingStatus:       "traded",
-			CloseEvidence: &researchdata.ResearchDecimalEvidence{
+			TradeDate:       "2026-12-14",
+			Close:           &outcome,
+			AdjustmentBasis: "none",
+			SourceRef:       "source:daily:" + item.symbol + ":2026-12-14",
+			ProviderCode:    "baostock",
+			QualityStatus:   "valid",
+			TradingStatus:   "traded",
+			CloseEvidence:   &researchdata.ResearchDecimalEvidence{
 				EvidenceKind: "source_token",
 				SourceToken:  outcome,
 			},

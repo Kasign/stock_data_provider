@@ -1,7 +1,6 @@
 package indicator
 
 import (
-
 	"example.com/stock-analysis-flow/internal/quant/domain"
 )
 
