@@ -374,3 +374,21 @@ func TestPrepareQuestionPropagatesInterpreterAndDependencyFailures(t *testing.T)
 		t.Fatal("oversized question unexpectedly accepted")
 	}
 }
+
+func TestPrepareQuestionRejectsDomainsWithoutAReadImplementation(t *testing.T) {
+	for _, intent := range []QuestionIntent{"fundamentals", "valuations"} {
+		got, err := PrepareQuestion(
+			context.Background(), Question{Text: "分析这家公司的财务情况"},
+			fixedQuestionInterpreter{result: QuestionInterpretation{
+				Status: InterpretationReady, Intent: intent, SecurityQuery: "贵州茅台",
+			}},
+			nil, nil,
+		)
+		if err != nil {
+			t.Fatalf("intent %q returned error: %v", intent, err)
+		}
+		if got.Status != PreparationUnsupported || got.Plan != nil {
+			t.Fatalf("intent %q produced an unsupported ready plan: %+v", intent, got)
+		}
+	}
+}

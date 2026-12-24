@@ -88,3 +88,12 @@ func TestValidateQuestionPlanRejectsMultipleDomainsAndGeneralContext(t *testing.
 		t.Fatal("general plan with market time unexpectedly accepted")
 	}
 }
+
+func TestValidateQuestionPlanRejectsDomainsWithoutAReadImplementation(t *testing.T) {
+	for _, domain := range []DataDomain{"fundamentals", "valuations"} {
+		err := ValidateQuestionPlan(QuestionPlan{Domains: []DataDomain{domain}})
+		if err == nil {
+			t.Fatalf("domain %q was accepted without a read implementation", domain)
+		}
+	}
+}

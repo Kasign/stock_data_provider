@@ -12,8 +12,6 @@ type DataDomain string
 const (
 	DomainQuote        DataDomain = "quote"
 	DomainDailyBars    DataDomain = "daily_bars"
-	DomainFundamentals DataDomain = "fundamentals"
-	DomainValuations   DataDomain = "valuations"
 	DomainGeneral      DataDomain = "general"
 	DomainNews         DataDomain = "news"
 	DomainResearch     DataDomain = "research"
@@ -51,7 +49,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 		}
 		seen[domain] = struct{}{}
 		switch domain {
-		case DomainQuote, DomainDailyBars, DomainFundamentals, DomainValuations:
+		case DomainQuote, DomainDailyBars:
 			needsSecurity = true
 		case DomainGeneral:
 			hasGeneral = true
@@ -75,7 +73,7 @@ func ValidateQuestionPlan(plan QuestionPlan) error {
 	}
 	// 所有证券数据域都必须绑定完整身份，不能把模型提取的名称/代码直接当作 SecurityRef。
 	if needsSecurity && !validSecurityRef(plan.Security) {
-		return errors.New("行情、财务和证券信息检索必须先解析出唯一且字段完整的证券")
+		return errors.New("行情和日线检索必须先解析出唯一且字段完整的证券")
 	}
 	if _, requested := seen[DomainQuote]; requested {
 		if plan.AnalysisTime.Mode != AnalysisTimeCurrent && plan.AnalysisTime.AsOf.Before(plan.AnalysisTime.SystemAsOf) {

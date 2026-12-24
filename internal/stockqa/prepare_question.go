@@ -14,8 +14,6 @@ type QuestionIntent string
 const (
 	IntentQuote        QuestionIntent = "quote"
 	IntentDailyBars    QuestionIntent = "daily_bars"
-	IntentFundamentals QuestionIntent = "fundamentals"
-	IntentValuations   QuestionIntent = "valuations"
 	IntentGeneral      QuestionIntent = "general"
 )
 
@@ -234,10 +232,6 @@ func domainForIntent(intent QuestionIntent) (DataDomain, bool, error) {
 		return DomainQuote, true, nil
 	case IntentDailyBars:
 		return DomainDailyBars, true, nil
-	case IntentFundamentals:
-		return DomainFundamentals, true, nil
-	case IntentValuations:
-		return DomainValuations, true, nil
 	case IntentGeneral:
 		return DomainGeneral, false, nil
 	default:
