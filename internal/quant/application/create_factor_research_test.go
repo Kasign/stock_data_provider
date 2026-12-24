@@ -115,7 +115,6 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 		baseClose := member.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:               &baseClose,
-			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
 			OutcomeBaseAdjustmentBasis:     "none",
 			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + member.symbol,
 			OutcomeBaseQualityStatus:       "valid",
@@ -139,7 +138,6 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 				TradeDate:           date,
 				Close:               &value,
 				AdjustmentBasis:     "none",
-				BusinessAvailableAt: date + "T07:00:00Z",
 				SourceRef:           fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
 				ProviderCode:        "baostock",
 				QualityStatus:       "valid",
@@ -152,7 +150,6 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 			TradeDate:           "2026-12-14",
 			Close:               &outcome,
 			AdjustmentBasis:     "none",
-			BusinessAvailableAt: "2026-12-14T07:00:00Z",
 			SourceRef:           "source:daily:" + member.symbol + ":2026-12-14",
 			ProviderCode:        "baostock",
 			QualityStatus:       "valid",
