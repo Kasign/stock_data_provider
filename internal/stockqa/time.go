@@ -30,7 +30,7 @@ var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,3})天
 type AnalysisTime struct {
 	// SystemAsOf 是本轮准备问题时读取的服务端当前时点，用于拒绝未来分析时点。
 	SystemAsOf time.Time
-	// AsOf 是用户要求的业务研究截止时点；历史自然日统一截止北京时间 23:59:59。
+	// AsOf 是用户要求的业务研究截止时点；历史自然日统一截止北京时间当天最后一个纳秒。
 	AsOf time.Time
 	// WindowFrom 仅用于“近 N 天”等明确范围，表示北京时间自然日零点对应的 UTC 时刻。
 	WindowFrom *time.Time
