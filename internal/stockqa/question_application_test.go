@@ -2,6 +2,7 @@ package stockqa
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -161,5 +162,53 @@ func TestQuestionApplicationPersistsFailedAssistantMessage(t *testing.T) {
 	}
 	if string(turn.AssistantMessage.Metadata) == "" {
 		t.Fatal("失败助手消息缺少结构化阶段元数据")
+	}
+}
+
+
+func TestQuestionApplicationPersistsSanitizedFailureDetail(t *testing.T) {
+	repository := &questionApplicationRepositoryStub{conversation: Conversation{
+		ID: "conv_test", OwnerSubject: "owner", Title: "问股",
+		CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	}}
+	application, err := NewQuestionApplication(
+		repository,
+		questionApplicationInterpreterStub{result: QuestionInterpretation{
+			Status: InterpretationReady, Intent: IntentGeneral,
+		}},
+		nil, nil, nil, nil,
+		questionApplicationGeneratorStub{
+			repository: repository,
+			err: errors.New("Authorization: Bearer top-secret api_key=super-secret gateway timeout"),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turn, err := application.Ask(context.Background(), "owner", "conv_test", "解释市盈率")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var metadata map[string]any
+	if err := json.Unmarshal(turn.AssistantMessage.Metadata, &metadata); err != nil {
+		t.Fatal(err)
+	}
+	detail, ok := metadata["failure_detail"].(string)
+	if !ok || !strings.Contains(detail, "gateway timeout") {
+		t.Fatalf("失败消息没有保存可诊断原因: %s", turn.AssistantMessage.Metadata)
+	}
+	if strings.Contains(detail, "top-secret") || strings.Contains(detail, "super-secret") ||
+		!strings.Contains(detail, "[REDACTED]") {
+		t.Fatalf("失败诊断信息没有正确脱敏: %q", detail)
+	}
+	if metadata["failure_phase"] != "answer_generation" {
+		t.Fatalf("失败阶段不正确: %v", metadata["failure_phase"])
+	}
+}
+
+func TestSanitizeQuestionFailureDetailLimitsLength(t *testing.T) {
+	detail := sanitizeQuestionFailureDetail(errors.New(strings.Repeat("诊断", 300)))
+	if len([]rune(detail)) > 257 {
+		t.Fatalf("失败诊断信息超过长度限制: %d", len([]rune(detail)))
 	}
 }
