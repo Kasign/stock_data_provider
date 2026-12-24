@@ -8,6 +8,7 @@ import (
 	"time"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
@@ -16,8 +17,8 @@ import (
 
 const (
 	QuantStrategyEvaluationStageCode        = quantapplication.StrategyEvaluationStageCode
-	quantStrategyEvaluationOutputType       = "quant.strategy_evaluation"
-	quantStrategyEvaluationSchemaVersion    = "1.0.0"
+	quantStrategyEvaluationOutputType       = quantstage.StrategyEvaluationOutputType
+	quantStrategyEvaluationSchemaVersion    = quantstage.StrategyEvaluationSchemaVersion
 	quantStrategyEvaluationRegistryVersion  = "1.0.0"
 	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json"
 	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json"
@@ -143,18 +144,12 @@ func StrategyEvaluationOutputDescriptor() stageport.OutputRegistryDescriptor {
 			SchemaVersion:           quantStrategyEvaluationSchemaVersion,
 			PayloadSchemaRef:        quantStrategyEvaluationPayloadSchemaRef,
 			QualitySummarySchemaRef: quantStrategyEvaluationQualitySchemaRef,
-			PayloadValidator: func(raw json.RawMessage) error {
-				if !json.Valid(raw) {
-					return errors.New("invalid strategy evaluation JSON")
-				}
-				return nil
-			},
-			QualitySummaryValidator: func(raw json.RawMessage) error {
-				if !json.Valid(raw) {
-					return errors.New("invalid strategy quality JSON")
-				}
-				return nil
-			},
+			PayloadValidator: stageport.PayloadValidator(func(raw json.RawMessage) error {
+				return quantstage.ValidateStrategyEvaluationOutputJSON(raw)
+			}),
+			QualitySummaryValidator: stageport.PayloadValidator(func(raw json.RawMessage) error {
+				return quantstage.ValidateStrategyEvaluationQualitySummaryJSON(raw)
+			}),
 		}},
 	}
 }
