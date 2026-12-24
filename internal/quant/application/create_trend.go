@@ -67,23 +67,21 @@ type CreateTrendService struct {
 	snapshots CloseSeriesSnapshotReader
 	registry  *registry.Registry
 	persister *resultPersister
-	now       func() time.Time
 }
 
 func NewCreateTrendService(
 	snapshots CloseSeriesSnapshotReader,
 	quantRegistry *registry.Registry,
 	repository result.Repository,
-	now func() time.Time,
 ) (*CreateTrendService, error) {
-	if snapshots == nil || quantRegistry == nil || repository == nil || now == nil {
+	if snapshots == nil || quantRegistry == nil || repository == nil {
 		return nil, ErrInvalidCreateTrendRequest
 	}
 	persister, err := newResultPersister(repository)
 	if err != nil {
 		return nil, err
 	}
-	return &CreateTrendService{snapshots: snapshots, registry: quantRegistry, persister: persister, now: now}, nil
+	return &CreateTrendService{snapshots: snapshots, registry: quantRegistry, persister: persister}, nil
 }
 
 // Execute 读取已授权 Snapshot，按 D1 的 5/20/60 周期集合精确计算四个证据 Metric，
@@ -93,7 +91,7 @@ func NewCreateTrendService(
 //
 // 两种情形都必须落库，否则 Stage Output 与授权读取拿不到可信 result_id。
 func (service *CreateTrendService) Execute(ctx context.Context, request CreateTrendRequest) (TrendExecutionResult, error) {
-	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil || service.now == nil ||
+	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil ||
 		ctx == nil ||
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
 		request.SystemAsOf.IsZero() || !hasZeroUTCOffset(request.SystemAsOf) ||
@@ -130,13 +128,12 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	if err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("read authorized Data Snapshot: %w", err)
 	}
-	trustedNow := service.now()
 	policy, err := closeSeriesValidationPolicyFromEntry(longEntry, trendPurposeCode)
 	if err != nil {
 		return TrendExecutionResult{}, ErrInvalidTrendSnapshot
 	}
 	systemAsOf, err := validateAuthorizedCloseSeriesSnapshot(
-		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy, trustedNow,
+		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy,
 	)
 	if err != nil {
 		return TrendExecutionResult{}, classifyCloseSeriesValidationError(err, ErrTrendSnapshotQuality, ErrInvalidTrendSnapshot)
@@ -153,7 +150,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		AdjustmentBasis:   domain.AdjustmentBasisNone,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	if err := calculationContext.Validate(trustedNow, true); err != nil {
+	if err := calculationContext.Validate(time.Time{}, true); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("%w: calculation context: %v", ErrInvalidTrendSnapshot, err)
 	}
 

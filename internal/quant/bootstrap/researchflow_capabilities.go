@@ -105,21 +105,21 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	dailyBarsSnapshotCreator := newRunScopedDailyBarsSnapshotCreator(dependencies.DailyBarsSnapshotCreator, time.Now)
 	smaAdapter, err := newSMA20StageAdapter(
 		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		repository, dependencies.Now,
+		repository,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant SMA20 Stage adapter: %w", err)
 	}
 	factorAdapter, err := newFactorStageAdapter(
 		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		repository, dependencies.Now,
+		repository,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Factor Stage adapter: %w", err)
 	}
 	trendAdapter, err := newTrendStageAdapter(
 		dailyBarsSnapshotCreator, dependencies.CloseSeriesSnapshotReader,
-		repository, dependencies.Now,
+		repository,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Trend Stage adapter: %w", err)
@@ -128,7 +128,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		dependencies.TradingFactsSnapshotCreator, dependencies.TradingFactsReader,
 		dependencies.OrderBookSnapshotCreator, dependencies.OrderBookFactsReader,
 		dependencies.LimitPoolSnapshotCreator, dependencies.LimitPoolFactsReader,
-		dependencies.RiskDecisionIDs, repository, dependencies.Now,
+		dependencies.RiskDecisionIDs, repository,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Risk Stage adapter: %w", err)

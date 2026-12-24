@@ -110,7 +110,6 @@ type CreateSMAService struct {
 	snapshots CloseSeriesSnapshotReader
 	registry  *registry.Registry
 	persister *resultPersister
-	now       func() time.Time
 }
 
 // NewCreateSMAService 创建精确 SMA Facade；不注入默认 Registry Entry 或默认数据授权。
@@ -118,16 +117,15 @@ func NewCreateSMAService(
 	snapshots CloseSeriesSnapshotReader,
 	quantRegistry *registry.Registry,
 	repository result.Repository,
-	now func() time.Time,
 ) (*CreateSMAService, error) {
-	if snapshots == nil || quantRegistry == nil || repository == nil || now == nil {
+	if snapshots == nil || quantRegistry == nil || repository == nil {
 		return nil, ErrInvalidCreateSMARequest
 	}
 	persister, err := newResultPersister(repository)
 	if err != nil {
 		return nil, err
 	}
-	return &CreateSMAService{snapshots: snapshots, registry: quantRegistry, persister: persister, now: now}, nil
+	return &CreateSMAService{snapshots: snapshots, registry: quantRegistry, persister: persister}, nil
 }
 
 // Execute 读取已授权 Snapshot，按活动 Registry Entry 校验参数与精度，精确计算并持久化结果。
@@ -170,8 +168,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("read authorized Data Snapshot: %w", err)
 	}
-	trustedNow := service.now()
-	systemAsOf, err := validateExactSMASnapshot(snapshot, request, entry, trustedNow)
+	systemAsOf, err := validateExactSMASnapshot(snapshot, request, entry)
 	if err != nil {
 		return SMAExecutionResult{}, err
 	}
@@ -187,7 +184,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		AdjustmentBasis:   domain.AdjustmentBasisNone,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	calculated, err := indicator.DecimalSMAWithContext(calculationContext, trustedNow, closes, indicator.SMAParams{Window: parameters.Window})
+	calculated, err := indicator.DecimalSMAWithContext(calculationContext, time.Time{}, closes, indicator.SMAParams{Window: parameters.Window})
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("calculate exact SMA: %w", err)
 	}
@@ -267,13 +264,13 @@ func validateExactSMRegistryEntry(entry registry.Entry) error {
 
 // validateExactSMASnapshot 复用 Close Series 通用门禁，并保留 SMA 用例的错误类型语义。
 // Snapshot 身份、PIT/质量/覆盖率证据与 SMA/Factor 共用同一实现，避免两处漂移。
-func validateExactSMASnapshot(snapshot CloseSeriesSnapshot, request CreateSMARequest, entry registry.Entry, trustedNow time.Time) (time.Time, error) {
+func validateExactSMASnapshot(snapshot CloseSeriesSnapshot, request CreateSMARequest, entry registry.Entry) (time.Time, error) {
 	policy, err := closeSeriesValidationPolicyFromEntry(entry, smaPurposeCode)
 	if err != nil {
 		return time.Time{}, ErrInvalidSMASnapshot
 	}
 	systemAsOf, err := validateAuthorizedCloseSeriesSnapshot(
-		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy, trustedNow,
+		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy,
 	)
 	if err != nil {
 		return time.Time{}, classifyCloseSeriesValidationError(err, ErrSMASnapshotQuality, ErrInvalidSMASnapshot)

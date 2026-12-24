@@ -17,16 +17,15 @@ func newSMA20StageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository result.Repository,
-	now func() time.Time,
 ) (*stage.SMA20Adapter, error) {
-	if snapshots == nil || reader == nil || repository == nil || now == nil {
+	if snapshots == nil || reader == nil || repository == nil {
 		return nil, errors.New("Quant SMA20 Stage dependencies are incomplete")
 	}
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		return nil, err
 	}
-	service, err := application.NewCreateSMAService(reader, quantRegistry, repository, now)
+	service, err := application.NewCreateSMAService(reader, quantRegistry, repository)
 	if err != nil {
 		return nil, err
 	}
@@ -38,16 +37,15 @@ func newFactorStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository result.Repository,
-	now func() time.Time,
 ) (*stage.FactorAdapter, error) {
-	if snapshots == nil || reader == nil || repository == nil || now == nil {
+	if snapshots == nil || reader == nil || repository == nil {
 		return nil, errors.New("Quant Factor Stage dependencies are incomplete")
 	}
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		return nil, err
 	}
-	service, err := application.NewCreateFactorService(reader, quantRegistry, repository, now)
+	service, err := application.NewCreateFactorService(reader, quantRegistry, repository)
 	if err != nil {
 		return nil, err
 	}
@@ -59,16 +57,15 @@ func newTrendStageAdapter(
 	snapshots stage.DailyBarsCloseSeriesSnapshotCreator,
 	reader application.CloseSeriesSnapshotReader,
 	repository result.Repository,
-	now func() time.Time,
 ) (*stage.TrendAdapter, error) {
-	if snapshots == nil || reader == nil || repository == nil || now == nil {
+	if snapshots == nil || reader == nil || repository == nil {
 		return nil, errors.New("Quant Trend Stage dependencies are incomplete")
 	}
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		return nil, err
 	}
-	service, err := application.NewCreateTrendService(reader, quantRegistry, repository, now)
+	service, err := application.NewCreateTrendService(reader, quantRegistry, repository)
 	if err != nil {
 		return nil, err
 	}

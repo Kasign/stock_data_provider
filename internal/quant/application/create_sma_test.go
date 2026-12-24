@@ -209,13 +209,13 @@ func TestCreateSMAServiceRejectsNonSMA20Parameters(t *testing.T) {
 	}
 }
 
-func newTestCreateSMAService(t *testing.T, reader CloseSeriesSnapshotReader, repository result.Repository, now time.Time) *CreateSMAService {
+func newTestCreateSMAService(t *testing.T, reader CloseSeriesSnapshotReader, repository result.Repository, _ time.Time) *CreateSMAService {
 	t.Helper()
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err := NewCreateSMAService(reader, quantRegistry, repository, func() time.Time { return now })
+	service, err := NewCreateSMAService(reader, quantRegistry, repository)
 	if err != nil {
 		t.Fatalf("NewCreateSMAService() error = %v", err)
 	}

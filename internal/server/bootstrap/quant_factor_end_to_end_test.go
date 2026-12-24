@@ -285,7 +285,7 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	}
 	repository := &quantFactorEndToEndRecordingRepository{inner: quantresult.NewMemoryRepository()}
 	service, err := quantapplication.NewCreateFactorService(
-		dataAdapter, quantRegistry, repository, func() time.Time { return now },
+		dataAdapter, quantRegistry, repository,
 	)
 	if err != nil {
 		t.Fatal(err)

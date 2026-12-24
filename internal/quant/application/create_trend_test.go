@@ -13,13 +13,13 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/trend"
 )
 
-func newTestCreateTrendService(t *testing.T, reader CloseSeriesSnapshotReader, now time.Time) *CreateTrendService {
+func newTestCreateTrendService(t *testing.T, reader CloseSeriesSnapshotReader, _ time.Time) *CreateTrendService {
 	t.Helper()
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err := NewCreateTrendService(reader, quantRegistry, result.NewMemoryRepository(), func() time.Time { return now })
+	service, err := NewCreateTrendService(reader, quantRegistry, result.NewMemoryRepository())
 	if err != nil {
 		t.Fatalf("NewCreateTrendService() error = %v", err)
 	}

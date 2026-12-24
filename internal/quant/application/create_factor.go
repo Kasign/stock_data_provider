@@ -90,30 +90,28 @@ type CreateFactorService struct {
 	snapshots CloseSeriesSnapshotReader
 	registry  *registry.Registry
 	persister *resultPersister
-	now       func() time.Time
 }
 
 func NewCreateFactorService(
 	snapshots CloseSeriesSnapshotReader,
 	quantRegistry *registry.Registry,
 	repository result.Repository,
-	now func() time.Time,
 ) (*CreateFactorService, error) {
-	if snapshots == nil || quantRegistry == nil || repository == nil || now == nil {
+	if snapshots == nil || quantRegistry == nil || repository == nil {
 		return nil, ErrInvalidCreateFactorRequest
 	}
 	persister, err := newResultPersister(repository)
 	if err != nil {
 		return nil, err
 	}
-	return &CreateFactorService{snapshots: snapshots, registry: quantRegistry, persister: persister, now: now}, nil
+	return &CreateFactorService{snapshots: snapshots, registry: quantRegistry, persister: persister}, nil
 }
 
 // Execute 读取已授权 Snapshot，按活动 Registry Entry 校验参数与精度，精确计算并返回强类型 Metric。
 // 不足样本返回 metric_status=insufficient_data、value=null，不视为错误；该结果仍按
 // result_status=insufficient_data 落库，以便 Stage Output 与授权读取持有可信 result_id。
 func (service *CreateFactorService) Execute(ctx context.Context, request CreateFactorRequest) (FactorExecutionResult, error) {
-	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil || service.now == nil ||
+	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil ||
 		ctx == nil || strings.TrimSpace(request.FactorCode) == "" ||
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
 		request.SystemAsOf.IsZero() || !hasZeroUTCOffset(request.SystemAsOf) ||
@@ -153,13 +151,12 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("read authorized Data Snapshot: %w", err)
 	}
-	trustedNow := service.now()
 	policy, err := closeSeriesValidationPolicyFromEntry(entry, factorPurposeCode)
 	if err != nil {
 		return FactorExecutionResult{}, ErrInvalidFactorSnapshot
 	}
 	systemAsOf, err := validateAuthorizedCloseSeriesSnapshot(
-		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy, trustedNow,
+		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes, policy,
 	)
 	if err != nil {
 		return FactorExecutionResult{}, classifyCloseSeriesValidationError(err, ErrFactorSnapshotQuality, ErrInvalidFactorSnapshot)
@@ -177,7 +174,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
 	// Decimal 因子当前没有 *WithContext 包装，必须在 Facade 显式校验 PIT/复权/质量边界。
-	if err := calculationContext.Validate(trustedNow, true); err != nil {
+	if err := calculationContext.Validate(time.Time{}, true); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("%w: calculation context: %v", ErrInvalidFactorSnapshot, err)
 	}
 

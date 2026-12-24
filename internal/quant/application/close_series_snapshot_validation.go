@@ -35,7 +35,6 @@ func validateAuthorizedCloseSeriesSnapshot(
 	requestSystemAsOf time.Time,
 	allowedProviderCodes []string,
 	policy closeSeriesValidationPolicy,
-	_ time.Time,
 ) (time.Time, error) {
 	// 第一段只做身份/结构完整性：任何一项不成立说明 Snapshot 本身不自洽，
 	// 与"输入质量不达标"是两类问题，不能合并成同一个错误。

@@ -37,13 +37,13 @@ func (reader *createFactorSnapshotReader) ReadAuthorizedCloseSeriesSnapshot(ctx 
 	return reader.snapshot, nil
 }
 
-func newTestCreateFactorService(t *testing.T, reader CloseSeriesSnapshotReader, now time.Time) *CreateFactorService {
+func newTestCreateFactorService(t *testing.T, reader CloseSeriesSnapshotReader, _ time.Time) *CreateFactorService {
 	t.Helper()
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err := NewCreateFactorService(reader, quantRegistry, result.NewMemoryRepository(), func() time.Time { return now })
+	service, err := NewCreateFactorService(reader, quantRegistry, result.NewMemoryRepository())
 	if err != nil {
 		t.Fatalf("NewCreateFactorService() error = %v", err)
 	}
@@ -373,19 +373,15 @@ func TestCreateFactorServiceRejectsNilDependencies(t *testing.T) {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
 	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
-	now := func() time.Time { return factorExecutionNow() }
 	repository := result.NewMemoryRepository()
-	if _, err := NewCreateFactorService(nil, quantRegistry, repository, now); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(nil, quantRegistry, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil reader error = %v", err)
 	}
-	if _, err := NewCreateFactorService(reader, nil, repository, now); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(reader, nil, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil registry error = %v", err)
 	}
-	if _, err := NewCreateFactorService(reader, quantRegistry, nil, now); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(reader, quantRegistry, nil); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil repository error = %v", err)
-	}
-	if _, err := NewCreateFactorService(reader, quantRegistry, repository, nil); !errors.Is(err, ErrInvalidCreateFactorRequest) {
-		t.Fatalf("nil clock error = %v", err)
 	}
 }
 
@@ -459,13 +455,13 @@ func (repository *createFactorRecordingRepository) Save(ctx context.Context, rec
 	return nil
 }
 
-func newTestCreateFactorServiceWithRepository(t *testing.T, reader CloseSeriesSnapshotReader, repository result.Repository, now time.Time) *CreateFactorService {
+func newTestCreateFactorServiceWithRepository(t *testing.T, reader CloseSeriesSnapshotReader, repository result.Repository, _ time.Time) *CreateFactorService {
 	t.Helper()
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err := NewCreateFactorService(reader, quantRegistry, repository, func() time.Time { return now })
+	service, err := NewCreateFactorService(reader, quantRegistry, repository)
 	if err != nil {
 		t.Fatalf("NewCreateFactorService() error = %v", err)
 	}
