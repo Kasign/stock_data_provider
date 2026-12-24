@@ -1,6 +1,6 @@
 ## 2026-12-24 时间约束整体 Review 与修复
 
-- **最新代码基线**：`repair_all` 分支最近代码提交 `6e95e578207dfcfbb15ca185a17f7200ccabc3b3`。仅修改 `repair_all`，未切换分支。
+- **最新代码基线**：`repair_all` 分支最近代码提交 `fa0f21f3f5508046b2330dae7db5438c9cceca5e`。仅修改 `repair_all`，未切换分支。
 - **Researchflow**：Run 研究截止时间在输入准备前由数据库时钟冻结；Risk `trade_date` 不再覆盖 Run cutoff，也不再决定 News 窗口。
 - **MarketData / Quant**：日线 PIT 按实际 `trade_date` 判断，不再用请求 `EndDate` 代替实际行情日期；删除 Data 历史读取与应用当前时钟的重复比较；Quant Close Series 不再用 `trustedNow` 做第二次时钟校验；Risk 交易日期按上海日期判断。
 - **横截面研究日线**：Feature/Outcome 日线不再要求 Provider 提供 `BusinessAvailableAt`，只按 `TradeDate` 和交易日历窗口判断；决策日基准收盘价也不再要求秒级可用时间。历史证券池成员资格仍保留 `BusinessAvailableAt` PIT，避免未来成分股信息泄漏。
