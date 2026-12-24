@@ -96,8 +96,17 @@ func (a *QuestionApplication) Ask(
 		return QuestionTurn{}, fmt.Errorf("保存问股用户消息失败: %w", err)
 	}
 
+	// 每轮只取最近几条历史消息用于理解“那家公司呢”“继续分析”等追问。
+	// 历史回答仅帮助理解上下文，本轮行情和日线证据仍必须重新读取。
+	recentMessages, historyErr := a.repository.ListRecentMessages(ctx, ownerSubject, conversationID, 8)
+	if historyErr != nil {
+		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
+			"读取问股历史上下文失败，请稍后重试。", "context_read", PreparedQuestion{}, historyErr)
+	}
+	contextualQuestion := buildQuestionWithRecentContext(question, recentMessages, userMessage.ID)
+
 	prepared, prepareErr := PrepareQuestion(
-		ctx, Question{Text: question}, a.interpreter, a.securitySearch, a.timeSource,
+		ctx, Question{Text: contextualQuestion}, a.interpreter, a.securitySearch, a.timeSource,
 	)
 	if prepareErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
@@ -133,7 +142,7 @@ func (a *QuestionApplication) Ask(
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"问股回答服务未配置，请检查模型配置。", "answer_generation", prepared, errors.New("问股回答生成器未装配"))
 	}
-	answer, answerErr := a.answerGenerator.Generate(ctx, question, data)
+	answer, answerErr := a.answerGenerator.Generate(ctx, contextualQuestion, data)
 	if answerErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"本轮回答生成失败，请稍后重试。", "answer_generation", prepared, answerErr)
@@ -253,6 +262,53 @@ func (a *QuestionApplication) persistFailedTurn(
 		return QuestionTurn{}, fmt.Errorf("保存问股失败消息失败: %w", err)
 	}
 	return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
+}
+
+
+// buildQuestionWithRecentContext 将最近对话作为轻量上下文附在当前问题前面。
+// 只取消息正文，不读取旧轮次的 Metadata 或 EvidenceSummary，避免把旧行情证据冒充本轮证据。
+func buildQuestionWithRecentContext(question string, messages []Message, currentMessageID string) string {
+	question = strings.TrimSpace(question)
+	available := maxQuestionLength - len([]rune(question)) - 80
+	if available <= 0 {
+		return question
+	}
+	if available > 1200 {
+		available = 1200
+	}
+	lines := make([]string, 0, len(messages))
+	for _, message := range messages {
+		if message.ID == currentMessageID || (message.Role != "user" && message.Role != "assistant") {
+			continue
+		}
+		content := strings.TrimSpace(message.Content)
+		if content == "" {
+			continue
+		}
+		runes := []rune(content)
+		if len(runes) > 240 {
+			content = string(runes[:240]) + "…"
+		}
+		role := "助手"
+		if message.Role == "user" {
+			role = "用户"
+		}
+		lines = append(lines, role+"："+content)
+	}
+	if len(lines) == 0 {
+		return question
+	}
+	// 从最新消息向前保留，历史太长时优先丢弃最早的内容。
+	for len(lines) > 0 {
+		history := strings.Join(lines, "\n")
+		contextText := "此前对话（仅用于理解当前问题的指代，不代表本轮数据证据）：\n" + history +
+			"\n当前问题："+question
+		if len([]rune(contextText)) <= maxQuestionLength {
+			return contextText
+		}
+		lines = lines[1:]
+	}
+	return question
 }
 
 // marshalQuestionEvidenceSummary 只保存证据来源和质量摘要，不把整份日线载荷复制进消息元数据。
