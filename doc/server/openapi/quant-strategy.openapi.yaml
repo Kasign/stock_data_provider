@@ -334,12 +334,15 @@ components:
           x-maxBytes: 128
         rules:
           $ref: '#/components/schemas/RuleSet'
+          x-maxBytes: 65536
         parameter_schema:
           type: object
           additionalProperties: true
+          x-maxBytes: 32768
         default_parameters:
           type: object
           additionalProperties: true
+          x-maxBytes: 16384
     CreateStrategyRequest:
       type: object
       additionalProperties: false

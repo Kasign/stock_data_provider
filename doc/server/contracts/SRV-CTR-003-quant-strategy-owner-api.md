@@ -68,7 +68,7 @@
 - `rule_set_version` 必填，最多 64 字节；`algorithm_version` 必填，最多 128 字节。
 - `rules` 必须是严格 RuleSet 对象：`combination` 为 `all` 或 `any`，`rules` 至少一条；每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
-- `parameter_schema` 和 `default_parameters` 必须是 JSON 对象。未知的 RuleSet/Rule 字段拒绝接收。
+- `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
 - 追加版本请求还必须包含正整数 `expected_version`，表示客户端读取到的当前版本。所有写请求使用 `Content-Type: application/json`；请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
 
 ## 5. 查询与响应
