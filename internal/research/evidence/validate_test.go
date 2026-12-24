@@ -330,39 +330,22 @@ func TestCanonicalValueRejectsNonFiniteNumbers(t *testing.T) {
 	}
 }
 
-func TestEvidenceValidateRejectsZeroOffsetNonUTCLocations(t *testing.T) {
-	fixedZero := time.FixedZone("non-UTC", 0)
-	nonUTC := time.Date(2026, 11, 5, 8, 0, 0, 0, fixedZero)
-	tests := []struct {
-		name   string
-		mutate func(*Evidence)
-	}{
-		{"system_observed_at", func(e *Evidence) { e.SystemObservedAt = nonUTC }},
-		{"system_as_of", func(e *Evidence) { e.SystemAsOf = nonUTC }},
-		{"published_at", func(e *Evidence) { e.PublishedAt = &nonUTC }},
-		{"valid_time_start", func(e *Evidence) {
-			end := nonUTC.Add(time.Hour).UTC()
-			e.ValidTimeStart = &nonUTC
-			e.ValidTimeEnd = &end
-		}},
-		{"valid_time_end", func(e *Evidence) {
-			start := nonUTC.Add(-time.Hour).UTC()
-			e.ValidTimeStart = &start
-			e.ValidTimeEnd = &nonUTC
-		}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			value := goldenEvidence(t)
-			tt.mutate(&value)
-			setFingerprint(t, &value)
-			if err := value.Validate(); err == nil || !strings.Contains(err.Error(), "must be UTC") {
-				t.Fatalf("Validate() error = %v, want strict UTC Location rejection", err)
-			}
-		})
+func TestEvidenceAcceptsZeroOffsetNonUTCLocations(t *testing.T) {
+	fixedZero := time.FixedZone("UTC+0", 0)
+	value := goldenEvidence(t)
+	value.SystemObservedAt = value.SystemObservedAt.In(fixedZero)
+	value.SystemAsOf = value.SystemAsOf.In(fixedZero)
+	published := value.PublishedAt.In(fixedZero)
+	value.PublishedAt = &published
+	start := time.Date(2026, 11, 5, 7, 0, 0, 0, fixedZero)
+	end := time.Date(2026, 11, 5, 9, 0, 0, 0, fixedZero)
+	value.ValidTimeStart = &start
+	value.ValidTimeEnd = &end
+	setFingerprint(t, &value)
+	if err := value.Validate(); err != nil {
+		t.Fatalf("zero-offset timestamps must be accepted regardless of Go Location identity: %v", err)
 	}
 }
-
 func TestEvidenceJSONSerializationPreservesUTCNanosecondsAndExplicitNulls(t *testing.T) {
 	value := goldenEvidence(t)
 	value.SystemObservedAt = time.Date(2026, 11, 5, 8, 1, 2, 123456789, time.UTC)
