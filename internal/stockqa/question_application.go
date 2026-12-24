@@ -192,17 +192,22 @@ type questionTurnMetadata struct {
 }
 
 
-var questionFailureSecretPattern = regexp.MustCompile(`(?i)(authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\\s*[:=]\\s*["']?)[^&\\s,"'}]+`)
+var (
+	questionFailureBearerPattern = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*bearer\s+)[^\s,;]+`)
+	questionFailureSecretPattern = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)[^&\s,"'}]+`)
+	questionFailureQueryPattern  = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\s]+`)
+)
 
 // sanitizeQuestionFailureDetail 仅保存用于排查的简短错误原因，并遮盖常见凭据字段。
-// 完整错误不会返回给浏览器；诊断文本也限制长度，避免把上游响应正文整段写入消息。
+// 完整 Provider 响应和 Prompt 不会写入历史；诊断文本限制长度后才持久化。
 func sanitizeQuestionFailureDetail(cause error) string {
 	if cause == nil {
 		return ""
 	}
 	detail := strings.TrimSpace(cause.Error())
+	detail = questionFailureBearerPattern.ReplaceAllString(detail, "$1[REDACTED]")
 	detail = questionFailureSecretPattern.ReplaceAllString(detail, "$1$2[REDACTED]")
-	detail = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\\s]+`).ReplaceAllString(detail, "$1[REDACTED]")
+	detail = questionFailureQueryPattern.ReplaceAllString(detail, "$1[REDACTED]")
 	runes := []rune(detail)
 	if len(runes) > 256 {
 		detail = string(runes[:256]) + "…"
@@ -218,7 +223,7 @@ func (a *QuestionApplication) appendAssistantMessage(ctx context.Context, messag
 	return a.repository.AppendMessage(persistCtx, message)
 }
 
-// persistFailedTurn 记录失败阶段和安全提示，不把 Provider 内部错误或完整 Prompt 写入历史。
+// persistFailedTurn 记录失败阶段和脱敏后的短错误原因，不把完整 Provider 响应或 Prompt 写入历史。
 func (a *QuestionApplication) persistFailedTurn(
 	ctx context.Context,
 	ownerSubject string,
