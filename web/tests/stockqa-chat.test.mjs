@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, normalizeStockQAQuestionTurnResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations, bindStockQAChat } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, normalizeStockQAQuestionTurnResponse, formatStockQAEvidenceSummary, formatStockQAFailureSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations, bindStockQAChat } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -38,6 +38,16 @@ test("StockQA assistant messages expose only persisted evidence summaries", () =
     adjustment_basis: "qfq", quality_status: "degraded", bar_count: 2, warnings: ["部分数据缺失"]
   } }), /1d.*qfq.*2 根.*degraded.*部分数据缺失/);
   assert.equal(formatStockQAEvidenceSummary({ evidence_summary: { domain: "unsupported" } }), "");
+});
+
+
+test("StockQA failed answers display the persisted failure phase and diagnostic detail", () => {
+  assert.equal(formatStockQAFailureSummary({
+    failure_phase: "answer_generation",
+    failure_detail: "调用问股回答模型失败: gateway timeout"
+  }), "失败阶段：回答生成；诊断原因：调用问股回答模型失败: gateway timeout");
+  assert.equal(formatStockQAFailureSummary({ failure_phase: "data_read" }), "失败阶段：项目数据读取");
+  assert.equal(formatStockQAFailureSummary(null), "");
 });
 
 test("StockQA history follows the server cursor until all message pages are read", async () => {
