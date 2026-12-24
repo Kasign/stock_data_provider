@@ -3,6 +3,7 @@ package stockqa
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,9 +14,9 @@ func TestLLMQuestionAnswerGeneratorUsesNoToolsAndRecordsActualModel(t *testing.T
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		ProviderID: "test-provider", RequestID: "response-request",
 		ResponseID: "response-1", Status: llm.ResponseCompleted,
-		OutputText:     "市盈率是股价与每股收益的比值。",
-		ModelRequested: "configured-model", ModelActual: "runtime-model",
-		ModelVersion: "runtime-version",
+		OutputText:      "市盈率是股价与每股收益的比值。",
+		ModelRequested:  "configured-model", ModelActual: "runtime-model",
+		ModelVersion:    "runtime-version",
 	}}
 	generator, err := NewLLMQuestionAnswerGenerator(
 		provider, "test-provider", "configured-model", time.Second,
@@ -44,6 +45,45 @@ func TestLLMQuestionAnswerGeneratorUsesNoToolsAndRecordsActualModel(t *testing.T
 	}
 	if provider.request.MaxOutputTokens != 1024 {
 		t.Fatalf("输出 token 上限未遵循模型能力证据: %d", provider.request.MaxOutputTokens)
+	}
+}
+
+func TestLLMQuestionAnswerGeneratorGeneralModeSupportsResearchTopics(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, OutputText: "可以从商业模式、盈利质量和估值假设进行比较。",
+	}}
+	generator, err := NewLLMQuestionAnswerGenerator(
+		provider, "test-provider", "test-model", time.Second,
+		llm.CapabilityState{
+			ProviderID: "test-provider", ModelID: "test-model",
+			MaxOutputTokensLimit: 2048,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := QuestionPlan{Domains: []DataDomain{DomainGeneral}}
+	_, err = generator.Generate(context.Background(), "比较两家公司的商业模式和估值逻辑", QuestionDataResult{
+		Prepared: PreparedQuestion{Status: PreparationReady, Plan: &plan},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(provider.request.InputText, "general_knowledge") {
+		t.Fatal("一般研究问题没有进入 general_knowledge 模式")
+	}
+	for _, phrase := range []string{
+		"基本面分析框架",
+		"估值逻辑",
+		"新闻与公告背景",
+		"多证券比较",
+		"不要把回答范围限制为术语解释",
+		"不要仅因问题包含多个方面就要求用户拆分",
+		"不能把记忆或推测包装成最新事实",
+	} {
+		if !strings.Contains(provider.request.Instructions, phrase) {
+			t.Fatalf("回答提示词缺少研究问题支持规则 %q", phrase)
+		}
 	}
 }
 
