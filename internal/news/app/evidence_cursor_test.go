@@ -121,8 +121,8 @@ func TestEvidenceCursorCodecEnforcesExpiryAndIssueTime(t *testing.T) {
 	if _, err := codec.DecodeCursor(token, request, now.Add(evidenceCursorTTL)); !errors.Is(err, ErrEvidenceCursorExpired) {
 		t.Fatalf("expired cursor error = %v", err)
 	}
-	if _, err := codec.DecodeCursor(token, request, now.Add(-time.Second)); !errors.Is(err, ErrEvidenceCursorInvalid) {
-		t.Fatalf("future-issued cursor error = %v", err)
+	if _, err := codec.DecodeCursor(token, request, now.Add(-time.Second)); err != nil {
+		t.Fatalf("small clock skew must not invalidate a signed, unexpired cursor: %v", err)
 	}
 }
 

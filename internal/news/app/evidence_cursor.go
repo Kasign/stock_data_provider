@@ -199,9 +199,8 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 		!claims.ExpiresAt.Equal(claims.IssuedAt.Add(evidenceCursorTTL)) {
 		return EvidenceCursorPosition{}, ErrEvidenceCursorInvalid
 	}
-	if now.Before(claims.IssuedAt) {
-		return EvidenceCursorPosition{}, ErrEvidenceCursorInvalid
-	}
+	// Cursor 可能由另一实例签发；小幅时钟偏差不应让尚未过期的签名 Cursor 失效。
+	// IssuedAt 用于计算固定 TTL，是否仍可使用只由 ExpiresAt 判断。
 	if !now.Before(claims.ExpiresAt) {
 		return EvidenceCursorPosition{}, ErrEvidenceCursorExpired
 	}
