@@ -36,6 +36,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
     post:
       operationId: createStockQAConversation
       summary: 创建问股会话
@@ -233,6 +235,12 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     InternalError:
       description: 服务端处理失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unavailable:
+      description: 服务端请求并发达到上限或必要依赖暂时不可用
       content:
         application/json:
           schema:

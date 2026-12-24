@@ -13,7 +13,10 @@
 | 当前有效的项目级语义决策 | [项目级契约决策记录](./decisions/项目级契约决策记录.md) |
 | GOV-CTR-001～004 公共规则 | [rules/](./rules/) |
 | PLAT-CTR-001～007 Platform 公共技术契约 | [rules/](./rules/) |
+| Root Server Researchflow Run API | [SRV-CTR-001](../server/contracts/SRV-CTR-001-researchflow-http-api.md) |
 | Root Server Owner Session、CSRF、Origin/Host 与 Data 路由认证 | [SRV-CTR-002](../server/contracts/SRV-CTR-002-owner-session-http-api.md) |
+| Server 模块内 Quant 策略管理 HTTP API | [SRV-CTR-003](../server/contracts/SRV-CTR-003-quant-strategy-owner-api.md) |
+| Server 模块内 StockQA 会话/问股 HTTP API | [SRV-CTR-004](../server/contracts/SRV-CTR-004-stockqa-conversation-owner-api.md) |
 | Data 资源级授权 | Data 专项授权契约及 PLAT-002 中对应 CTR |
 | GOV-CTR-006 AuthorizationRef/PolicySnapshot | [GOV-CTR-006 权威说明](../整体任务规划/02-契约治理/GOV-CTR-006-AuthorizationRef机器契约与Golden.md) |
 | 领域 DTO、Application Port、状态机、Schema、Golden | 对应生产模块专项文档和机器契约文件 |

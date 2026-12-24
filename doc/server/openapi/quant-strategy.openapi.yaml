@@ -42,6 +42,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
     post:
       operationId: createQuantStrategy
       summary: 创建策略及首个不可变版本
@@ -221,6 +225,18 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     InternalError:
       description: 服务端处理失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unavailable:
+      description: 策略存储或其他必要依赖暂时不可用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Timeout:
+      description: 依赖调用超时
       content:
         application/json:
           schema:
