@@ -6,7 +6,7 @@ test("StockQA conversation page rejects malformed rows instead of hiding session
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
   ] }), [{ conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }]);
   assert.throws(() => normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
-    { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }, { conversation_id: 1, title: "无效" }
+    { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }, { conversation_id: 1, title: "无效", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
   ] }), /无效记录/);
   assert.throws(() => normalizeStockQAConversationPage({ schema_version: "2.0.0", items: [] }));
 });
@@ -50,13 +50,13 @@ test("StockQA history follows the server cursor until all message pages are read
         schema_version: "1.0.0", conversation_id: "c1",
         items: Array.from({ length: 500 }, (_, index) => ({
           message_id: "m" + (index + 1), sequence: index + 1,
-          role: index % 2 ? "assistant" : "user", status: "complete", content: "消息"
+          role: index % 2 ? "assistant" : "user", status: "complete", content: "消息", created_at: "2026-12-24T00:00:00Z"
         })),
         next_after_sequence: 500
       };
       return {
         schema_version: "1.0.0", conversation_id: "c1",
-        items: [{ message_id: "m501", sequence: 501, role: "assistant", status: "complete", content: "最后一条" }]
+        items: [{ message_id: "m501", sequence: 501, role: "assistant", status: "complete", content: "最后一条", created_at: "2026-12-24T00:00:01Z" }]
       };
     }
   };
