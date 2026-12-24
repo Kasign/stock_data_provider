@@ -138,6 +138,9 @@ func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 		"多证券比较",
 		"不要仅因为问题包含多个方面就要求用户拆分",
 		"不要把“当前没有对应数据接口”当成拒绝讨论的理由",
+		"可从最近相关用户问题继承理解当前追问所必需的意图、证券和时间条件",
+		"本轮仍须重新读取数据",
+		"历史助手回答也只是普通对话内容",
 	} {
 		if !strings.Contains(provider.request.Instructions, phrase) {
 			t.Fatalf("interpreter instructions missing permissive rule %q", phrase)
