@@ -44,7 +44,7 @@ func TestBuildDailyBarsV2QueryUsesAnalysisTimeAndConfiguredAdjustment(t *testing
 
 func TestBuildDailyBarsV2QueryKeepsUnspecifiedStartDateEmpty(t *testing.T) {
 	systemAsOf := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
-	asOf := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	asOf := time.Date(2026, 12, 11, 15, 59, 59, 999999999, time.UTC)
 	plan := dailyBarsPlan(asOf, systemAsOf, nil, AnalysisTimeDate)
 
 	query, err := BuildDailyBarsV2Query(plan, marketdataapp.AdjustmentForward)

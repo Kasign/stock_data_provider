@@ -445,7 +445,7 @@ func TestReportNewsPublishedAtCutoffUsesRiskTradeDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve report News cutoff: %v", err)
 	}
-	want := time.Date(2026, 12, 15, 15, 59, 59, 0, time.UTC)
+	want := time.Date(2026, 12, 15, 15, 59, 59, 999999999, time.UTC)
 	if !got.Equal(want) || got.Location() != time.UTC {
 		t.Fatalf("News cutoff = %s, want %s", got, want)
 	}
