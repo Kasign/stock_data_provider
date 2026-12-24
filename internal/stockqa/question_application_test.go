@@ -16,7 +16,7 @@ type questionApplicationRepositoryStub struct {
 func (r *questionApplicationRepositoryStub) CreateConversation(context.Context, Conversation) error {
 	return nil
 }
-func (r *questionApplicationRepositoryStub) ListConversations(context.Context, string, int) ([]Conversation, error) {
+func (r *questionApplicationRepositoryStub) ListConversations(context.Context, string, *ConversationCursor, int) ([]Conversation, error) {
 	return nil, nil
 }
 func (r *questionApplicationRepositoryStub) GetConversation(_ context.Context, owner, id string) (Conversation, error) {

@@ -5,6 +5,8 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"sort"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -49,14 +51,15 @@ func (repository *stockQAHTTPTestRepository) CreateConversation(_ context.Contex
 	return nil
 }
 
-func (repository *stockQAHTTPTestRepository) ListConversations(_ context.Context, owner string, limit int) ([]stockqa.Conversation, error) {
+func (repository *stockQAHTTPTestRepository) ListConversations(_ context.Context, owner string, cursor *stockqa.ConversationCursor, limit int) ([]stockqa.Conversation, error) {
 	values := make([]stockqa.Conversation, 0)
 	for _, value := range repository.conversations {
-		if value.OwnerSubject == owner && len(values) < limit {
-			values = append(values, value)
-		}
+		if value.OwnerSubject != owner { continue }
+		if cursor != nil && !(value.CreatedAt.Before(cursor.CreatedAt) || (value.CreatedAt.Equal(cursor.CreatedAt) && value.ID < cursor.ID)) { continue }
+		values = append(values, value)
 	}
-	return values, nil
+	sort.Slice(values, func(i, j int) bool { if values[i].CreatedAt.Equal(values[j].CreatedAt) { return values[i].ID > values[j].ID }; return values[i].CreatedAt.After(values[j].CreatedAt) })
+	if len(values) > limit { values = values[:limit] }; return values, nil
 }
 
 func (repository *stockQAHTTPTestRepository) GetConversation(_ context.Context, owner, id string) (stockqa.Conversation, error) {

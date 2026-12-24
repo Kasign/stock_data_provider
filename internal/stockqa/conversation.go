@@ -40,11 +40,17 @@ type Message struct {
 	CreatedAt      time.Time
 }
 
+// ConversationCursor 使用不可变创建时间和会话 ID 定位下一页，避免消息更新时会话跨页移动。
+type ConversationCursor struct {
+	CreatedAt time.Time
+	ID        string
+}
+
 // ConversationRepository 是 StockQA 会话和消息的持久化边界。
 // 每个方法都要求 OwnerSubject，避免只凭会话 ID 读取或修改其他主体的数据。
 type ConversationRepository interface {
 	CreateConversation(ctx context.Context, value Conversation) error
-	ListConversations(ctx context.Context, ownerSubject string, limit int) ([]Conversation, error)
+	ListConversations(ctx context.Context, ownerSubject string, cursor *ConversationCursor, limit int) ([]Conversation, error)
 	GetConversation(ctx context.Context, ownerSubject, conversationID string) (Conversation, error)
 	DeleteConversation(ctx context.Context, ownerSubject, conversationID string) error
 	AppendMessage(ctx context.Context, value Message) (Message, error)
