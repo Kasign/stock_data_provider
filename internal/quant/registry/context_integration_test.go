@@ -26,7 +26,7 @@ func TestCalculationContextAndRegistryGate(t *testing.T) {
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
 	resolve := func(ctx domain.CalculationContext, code, schemaVersion string) (Entry, error) {
-		if err := ctx.Validate(now, true); err != nil {
+		if err := ctx.Validate(true); err != nil {
 			return Entry{}, err
 		}
 		return r.LookupActive(code, schemaVersion)
@@ -67,7 +67,7 @@ func TestCalculationContextAndRegistryGateRequiresExplicitActiveVersion(t *testi
 		AdjustmentBasis:   domain.AdjustmentBasisForward,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	if err := ctx.Validate(now, true); err != nil {
+	if err := ctx.Validate(true); err != nil {
 		t.Fatalf("valid context rejected: %v", err)
 	}
 	if _, err := r.LookupActive("momentum_20d", "1.0.0"); !errors.Is(err, ErrNoActiveVersion) {
