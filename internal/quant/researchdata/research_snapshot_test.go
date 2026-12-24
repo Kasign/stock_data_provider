@@ -191,3 +191,13 @@ func TestResearchDataSnapshotReferencesAndReadRequestValidate(t *testing.T) {
 		t.Fatal("wrong read purpose accepted")
 	}
 }
+
+func TestResearchDataSnapshotRequestAcceptsZeroOffsetLocation(t *testing.T) {
+	request := validResearchSnapshotRequest()
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
+	request.ResearchSystemAsOf = request.ResearchSystemAsOf.In(zeroOffset)
+	if err := request.Validate(); err != nil {
+		t.Fatalf("equal UTC instants must not depend on Go Location identity: %v", err)
+	}
+}

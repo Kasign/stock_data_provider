@@ -54,8 +54,8 @@ func (request ResearchDataSnapshotRequest) Validate() error {
 	if !validResearchDate(request.DecisionDate) ||
 		!validResearchDate(request.HistoryStartDate) ||
 		request.HistoryStartDate > request.DecisionDate ||
-		request.DecisionAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
-		request.ResearchSystemAsOf.IsZero() || request.ResearchSystemAsOf.Location() != time.UTC ||
+		request.DecisionAsOf.IsZero() || !hasZeroUTCOffset(request.DecisionAsOf) ||
+		request.ResearchSystemAsOf.IsZero() || !hasZeroUTCOffset(request.ResearchSystemAsOf) ||
 		request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
 		request.ForwardReturnTradingDays <= 0 ||
 		!validResearchAdjustmentBasis(request.FeatureAdjustmentBasis) ||
@@ -480,4 +480,10 @@ func researchBarValueAndEvidence(bar ResearchDailyBar, field string) (*string, *
 func validCanonicalResearchUTC(value string) bool {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	return err == nil && parsed.UTC().Format(time.RFC3339Nano) == value && strings.HasSuffix(value, "Z")
+}
+
+// hasZeroUTCOffset 判断时间是否表示 UTC 时刻，不依赖 Go Location 对象身份。
+func hasZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }
