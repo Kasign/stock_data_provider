@@ -122,6 +122,20 @@ func (repository *stockQAHTTPTestRepository) ListMessages(_ context.Context, own
 	return values, nil
 }
 
+// ListRecentMessages 模拟数据库按最新序号读取，并按对话顺序返回最近消息。
+func (repository *stockQAHTTPTestRepository) ListRecentMessages(_ context.Context, owner, id string, limit int) ([]stockqa.Message, error) {
+	conversation, exists := repository.conversations[id]
+	if !exists || conversation.OwnerSubject != owner {
+		return nil, stockqa.ErrConversationNotFound
+	}
+	messages := repository.messages[id]
+	start := len(messages) - limit
+	if start < 0 {
+		start = 0
+	}
+	return append([]stockqa.Message(nil), messages[start:]...), nil
+}
+
 func newStockQAConversationTestHandler(t *testing.T, repository stockqa.ConversationRepository) http.Handler {
 	t.Helper()
 	owner := &ownerSessionComposition{
