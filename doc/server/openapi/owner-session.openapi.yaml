@@ -160,8 +160,8 @@ components:
     OwnerSessionCookie:
       type: apiKey
       in: cookie
-      name: __Secure-owner_session
-      description: 默认 HTTPS Cookie 名称；由 OWNER_SESSION_COOKIE_NAME 覆盖。关闭 OWNER_SESSION_COOKIE_SECURE 且未设置名称时，默认名称为 owner_session。
+      name: owner_session
+      description: 默认 Cookie 名称为 owner_session；由 OWNER_SESSION_COOKIE_NAME 覆盖。Secure 属性单独配置；显式使用 __Secure- 前缀时必须启用 Secure。
     OwnerSessionCSRF:
       type: apiKey
       in: header

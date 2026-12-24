@@ -64,7 +64,7 @@ Root Server 同源 API 前缀固定为 `/api/v1/owner`：
 - 设置成功后，当前进程不再要求重设；若环境变量仍为 true，下一次 Server 启动仍会再次要求重设。部署者可在成功后将环境变量改回 false，避免下次重启再次进入重设流程。
 - 此首次设置/重设路由不要求旧 CSRF Token，因为该流程本身用于尚未登录或旧 Session 已失效的状态；必须执行精确 Origin/Host 校验。
 
-- 认证 Cookie 名称由 `OWNER_SESSION_COOKIE_NAME` 配置；默认 Secure Cookie 名称为 `__Secure-owner_session`。若关闭 `OWNER_SESSION_COOKIE_SECURE` 且未显式配置名称，默认改为 `owner_session`，避免浏览器拒收带 `__Secure-` 前缀但未设置 Secure 的 Cookie。
+- 认证 Cookie 名称由 `OWNER_SESSION_COOKIE_NAME` 配置；默认 Cookie 名称为 `owner_session`，Secure 属性由 `OWNER_SESSION_COOKIE_SECURE` 控制；可由 `OWNER_SESSION_COOKIE_NAME` 覆盖。若显式使用 `__Secure-` 前缀，必须同时启用 Secure。
 - CSRF 请求头由 `OWNER_SESSION_CSRF_HEADER` 配置，默认 `X-CSRF-Token`。OpenAPI 展示的是默认 HTTPS 配置；部署覆盖配置时以 Server 实际设置为准。
 
 CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HEADER` 覆盖，但仓库自带 WebUI 固定发送 `X-CSRF-Token`；使用默认 WebUI 时不要修改该配置，只有自定义客户端同步调整请求头时才覆盖。

@@ -13,9 +13,9 @@
 
 ## 2. 认证与响应约束
 
-- 所有路由必须携带 Owner Session Cookie；默认 HTTPS 名称为 `__Secure-owner_session`，可由 `OWNER_SESSION_COOKIE_NAME` 覆盖。不接受 Bearer Token 代替 Owner Session。
+- 所有路由必须携带 Owner Session Cookie；默认名称为 `owner_session`，可由 `OWNER_SESSION_COOKIE_NAME` 覆盖。Secure 属性由 `OWNER_SESSION_COOKIE_SECURE` 控制；显式使用 `__Secure-` 前缀时必须启用 Secure。不接受 Bearer Token 代替 Owner Session。
 - GET 请求要求有效 Owner Session。
-- 若 `OWNER_SESSION_COOKIE_SECURE=false` 且未配置 Cookie 名称，Server 默认使用 `owner_session`，不使用浏览器要求 Secure 属性的 `__Secure-` 前缀。
+- 默认 Cookie 名称为 `owner_session`，不依赖 Secure 开关；若显式使用浏览器要求 Secure 属性的 `__Secure-` 前缀，则必须启用 `OWNER_SESSION_COOKIE_SECURE`。
 - POST 和 DELETE 请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖；仓库自带 WebUI 固定使用默认 `X-CSRF-Token`，使用默认 WebUI 时不要修改该配置。`Origin` 必须与配置的 Owner Session 公共来源一致。
 - Owner 身份从 Session Principal 注入；Repository 按该主体查询、创建和删除会话。
 - 响应使用 `Cache-Control: no-store` 和 `X-Content-Type-Options: nosniff`。
