@@ -5,6 +5,7 @@
 .analysis-result-block { min-width: 0; padding: 16px; border: 1px solid #253541; border-radius: 10px; background: rgba(10, 18, 26, .45); }
 .analysis-result-block > h3 { margin: 0 0 12px; color: var(--text); font-size: 14px; font-weight: 650; line-height: 1.45; }
 .analysis-result-block > p { margin: -3px 0 12px; color: var(--text-dim); font-size: 13px; line-height: 1.7; }
+.strategy-evaluation-block li { min-width: 0; overflow-wrap: anywhere; }
 .analysis-result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .analysis-result-card { min-width: 0; padding: 13px; border: 1px solid #263845; border-radius: 8px; background: #111b25; }
 .analysis-result-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
