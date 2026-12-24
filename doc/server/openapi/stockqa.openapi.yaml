@@ -47,7 +47,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WriteOrigin'
       requestBody:
-        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
+        description: 创建会话请求体上限为 8 KiB，并同时受 Root Server HTTP_MAX_REQUEST_BYTES 全局限制（默认 4 MiB，可配置为 1 KiB–64 MiB）；实际生效上限取较小值。
         required: true
         content:
           application/json:
@@ -171,7 +171,7 @@ paths:
         - $ref: '#/components/parameters/ConversationID'
         - $ref: '#/components/parameters/WriteOrigin'
       requestBody:
-        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
+        description: 问股提交请求体上限为 16 KiB，并同时受 Root Server HTTP_MAX_REQUEST_BYTES 全局限制（默认 4 MiB，可配置为 1 KiB–64 MiB）；实际生效上限取较小值。
         required: true
         content:
           application/json:

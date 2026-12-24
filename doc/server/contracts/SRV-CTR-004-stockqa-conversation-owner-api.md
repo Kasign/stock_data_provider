@@ -47,8 +47,8 @@
 { "schema_version": "1.0.0", "question": "分析这只股票近期走势和主要风险" }
 ```
 
-- `title` 最多 255 个字符；空标题使用默认值。
-- `question` 必填，最多 4000 个字符；请求必须使用 `Content-Type: application/json`。请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
+- `title` 最多 255 个字符；空标题使用默认值。创建会话请求体另有 8 KiB 上限。
+- `question` 必填，最多 4000 个字符；请求必须使用 `Content-Type: application/json`。问股提交请求体另有 16 KiB 上限；所有请求同时受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制（默认 4 MiB，可配置范围为 1 KiB–64 MiB），实际生效上限取两者较小值。超限返回 413 `server.request_too_large`。
 - 会话列表 `limit` 默认 50，范围 1–100；该接口当前不提供游标分页。
 - 消息列表 `after_sequence` 默认 0，读取序号大于该值的消息；`limit` 默认 100，范围 1–500。
 - 消息按 `sequence` 递增；返回 `next_after_sequence` 时，客户端用该值作为下一页的 `after_sequence`。
