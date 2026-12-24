@@ -12,9 +12,9 @@ import (
 type QuestionIntent string
 
 const (
-	IntentQuote        QuestionIntent = "quote"
-	IntentDailyBars    QuestionIntent = "daily_bars"
-	IntentGeneral      QuestionIntent = "general"
+	IntentQuote     QuestionIntent = "quote"
+	IntentDailyBars QuestionIntent = "daily_bars"
+	IntentGeneral   QuestionIntent = "general"
 )
 
 // InterpretationStatus 表示自然语言解释是否足以进入受控检索。
