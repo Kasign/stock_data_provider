@@ -16,7 +16,7 @@ const (
 	questionAnswerPurpose       = "stockqa_answer"
 	questionAnswerOutputTokens  = 2048
 	maxQuestionAnswerInputBytes = 4 << 20
-	maxQuestionAnswerOutputSize  = 64 << 10
+	maxQuestionAnswerOutputSize = 64 << 10
 )
 
 // QuestionAnswer 保存模型回答和真实模型调用元数据。
