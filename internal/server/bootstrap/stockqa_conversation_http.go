@@ -149,7 +149,17 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8<<10)
 	var input stockQACreateConversationRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation_request",
+			Message: "conversation request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "stockqa.invalid_conversation_request",
 			Message: "conversation request is invalid",
@@ -300,7 +310,17 @@ func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Requ
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
 	var input stockQAAskQuestionRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_question_request",
+			Message: "question request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "stockqa.invalid_question_request",
 			Message: "question request is invalid",

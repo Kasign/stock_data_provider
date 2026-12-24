@@ -106,6 +106,7 @@ func (h *ownerSessionHTTPHandler) setupPassword(w http.ResponseWriter, r *http.R
 	}
 	var input ownerPasswordSetupRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) { return }
 		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_password_setup", "Owner password setup request is invalid", err))
 		return
 	}
@@ -160,6 +161,7 @@ func (h *ownerSessionHTTPHandler) login(w http.ResponseWriter, r *http.Request) 
 	}
 	var input ownerLoginRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) { return }
 		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_login_request", "login request is invalid", err))
 		return
 	}
@@ -266,6 +268,7 @@ func (h *ownerSessionHTTPHandler) changePassword(w http.ResponseWriter, r *http.
 	}
 	var input ownerPasswordChangeRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) { return }
 		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_password_change", "password change request is invalid", err))
 		return
 	}

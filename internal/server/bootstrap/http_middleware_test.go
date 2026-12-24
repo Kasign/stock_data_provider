@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,24 +62,31 @@ func TestHTTPMiddlewareRejectsDeclaredOversizedBody(t *testing.T) {
 	}
 }
 
-func TestHTTPMiddlewareWrapsChunkedBodyWithMaxBytesReader(t *testing.T) {
+func TestHTTPMiddlewareReturns413ForChunkedOversizedJSON(t *testing.T) {
 	handler, err := newHTTPMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, readErr := io.ReadAll(r.Body)
-		var maxBytesErr *http.MaxBytesError
-		if !errors.As(readErr, &maxBytesErr) {
-			t.Errorf("ReadAll error = %v, want MaxBytesError", readErr)
+		var input struct {
+			Value string `json:"value"`
+		}
+		if err := decodeOwnerJSON(r, &input); err != nil {
+			if writeRequestBodyTooLarge(w, r, err) {
+				return
+			}
+			writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "invalid_request"})
+			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}), httpMiddlewareConfig{maxRequestBodyBytes: 1024, maxConcurrentRequests: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api", strings.NewReader(strings.Repeat("x", 2048)))
+	body := `{"value":"` + strings.Repeat("x", 2048) + `"}`
+	request := httptest.NewRequest(http.MethodPost, "/api", strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
 	request.ContentLength = -1
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusNoContent {
-		t.Fatalf("status = %d", response.Code)
+	if response.Code != http.StatusRequestEntityTooLarge || !strings.Contains(response.Body.String(), "server.request_too_large") {
+		t.Fatalf("status/body = %d %s, want 413 server.request_too_large", response.Code, response.Body.String())
 	}
 }
 

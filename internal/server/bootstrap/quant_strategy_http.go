@@ -131,7 +131,17 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 // create 创建策略的第一个不可变版本；策略引用由 Quant 服务端生成。
 func (h *quantStrategyHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 	var input quantStrategyCreateRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "quant.strategy_invalid_request",
+			Message: "strategy definition request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_request",
 			Message: "strategy definition request is invalid",
@@ -175,7 +185,17 @@ func (h *quantStrategyHTTPHandler) getVersion(w http.ResponseWriter, r *http.Req
 // appendVersion 通过 expected_version 防止旧页面覆盖新版本；历史版本始终保留。
 func (h *quantStrategyHTTPHandler) appendVersion(w http.ResponseWriter, r *http.Request) {
 	var input quantStrategyAppendVersionRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion == 0 {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "quant.strategy_invalid_version_request",
+			Message: "expected_version and definition are required",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_version_request",
 			Message: "expected_version and definition are required",

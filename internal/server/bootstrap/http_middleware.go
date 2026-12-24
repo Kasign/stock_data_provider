@@ -134,3 +134,17 @@ func writePublicError(w http.ResponseWriter, r *http.Request, status int, value 
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(publicErrorEnvelope{SchemaVersion: "1.0.0", Error: value})
 }
+
+// writeRequestBodyTooLarge 将 MaxBytesReader 的读取错误统一映射为 413。
+// Content-Length 不可用或分块传输时，超限只能在 JSON 解码阶段发现。
+func writeRequestBodyTooLarge(w http.ResponseWriter, r *http.Request, err error) bool {
+	var maxBytesErr *http.MaxBytesError
+	if !errors.As(err, &maxBytesErr) {
+		return false
+	}
+	writePublicError(w, r, http.StatusRequestEntityTooLarge, publicError{
+		Class: "validation", Code: "server.request_too_large",
+		Message: "request body exceeds the configured limit",
+	})
+	return true
+}
