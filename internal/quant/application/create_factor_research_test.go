@@ -114,11 +114,11 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 	for _, member := range members {
 		baseClose := member.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
-			OutcomeBaseClose:               &baseClose,
-			OutcomeBaseAdjustmentBasis:     "none",
-			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + member.symbol,
-			OutcomeBaseQualityStatus:       "valid",
-			OutcomeBaseEvidence:            &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			OutcomeBaseClose:           &baseClose,
+			OutcomeBaseAdjustmentBasis: "none",
+			OutcomeBaseSourceRef:       "source:daily:outcome-base:" + member.symbol,
+			OutcomeBaseQualityStatus:   "valid",
+			OutcomeBaseEvidence:        &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: researchdata.ResearchUniverseMembership{
 				SecurityID:          member.securityID,
 				Symbol:              member.symbol,
@@ -135,26 +135,26 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 		for index, date := range featureDates {
 			value := closes[index]
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
-				TradeDate:           date,
-				Close:               &value,
-				AdjustmentBasis:     "none",
-				SourceRef:           fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
-				ProviderCode:        "baostock",
-				QualityStatus:       "valid",
-				TradingStatus:       "traded",
-				CloseEvidence:       &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
+				TradeDate:       date,
+				Close:           &value,
+				AdjustmentBasis: "none",
+				SourceRef:       fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
+				ProviderCode:    "baostock",
+				QualityStatus:   "valid",
+				TradingStatus:   "traded",
+				CloseEvidence:   &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
 		}
 		outcome := member.outcomeClose
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
-			TradeDate:           "2026-12-14",
-			Close:               &outcome,
-			AdjustmentBasis:     "none",
-			SourceRef:           "source:daily:" + member.symbol + ":2026-12-14",
-			ProviderCode:        "baostock",
-			QualityStatus:       "valid",
-			TradingStatus:       "traded",
-			CloseEvidence:       &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
+			TradeDate:       "2026-12-14",
+			Close:           &outcome,
+			AdjustmentBasis: "none",
+			SourceRef:       "source:daily:" + member.symbol + ":2026-12-14",
+			ProviderCode:    "baostock",
+			QualityStatus:   "valid",
+			TradingStatus:   "traded",
+			CloseEvidence:   &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
 		snapshot.Securities = append(snapshot.Securities, panel)
 	}
