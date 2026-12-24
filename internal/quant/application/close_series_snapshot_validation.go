@@ -67,7 +67,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 
 	// 第二段把 Data 记录的质量事实交给封闭映射表；普通日线 PIT 由 Run cutoff 与
 	// 行情所属交易日期决定。系统采集/归一化/入库/观察时间不参与此判断。
-	systemAsOf, systemAsOfErr := parseCanonicalCloseSeriesUTC(snapshot.SystemAsOf)
+	systemAsOf, systemAsOfErr := parseCloseSeriesUTC(snapshot.SystemAsOf)
 	// Run 的研究截止时间已由创建时的数据库时钟冻结；这里不再拿应用进程时钟二次比较。
 	// 多台机器的时钟可能有轻微偏差，重复比较会误伤本来有效的快照。
 	pitAvailable := systemAsOfErr == nil && systemAsOf.Equal(requestSystemAsOf)
@@ -146,7 +146,7 @@ func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode stri
 	}, nil
 }
 
-func parseCanonicalCloseSeriesUTC(value string) (time.Time, error) {
+func parseCloseSeriesUTC(value string) (time.Time, error) {
 	if !strings.HasSuffix(value, "Z") {
 		return time.Time{}, ErrInvalidCloseSeriesSnapshot
 	}
