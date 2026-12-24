@@ -665,7 +665,7 @@ func TestCreateRunUsesDatabaseClockAsResearchCutoffAndKeepsCreationClockSeparate
 	}
 	wantAsOf := createdAt
 	if !got.Run.SystemAsOf.Equal(wantAsOf) {
-		t.Fatalf("system_as_of = %s, want historical cutoff %s", got.Run.SystemAsOf, wantAsOf)
+		t.Fatalf("system_as_of = %s, want database cutoff %s", got.Run.SystemAsOf, wantAsOf)
 	}
 	if !got.Run.CreatedAt.Equal(createdAt) {
 		t.Fatalf("created_at = %s, want actual creation time %s", got.Run.CreatedAt, createdAt)
@@ -699,7 +699,7 @@ func TestCreateRunDoesNotAdvanceResearchCutoffToRiskTradeDate(t *testing.T) {
 	}
 }
 
-func TestCreateRunUsesHistoricalCutoffForQuantResearchTemplate(t *testing.T) {
+func TestCreateRunUsesDatabaseClockForQuantResearchTemplate(t *testing.T) {
 	createdAt := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
 	tmpl.Ref = "quant.research"
