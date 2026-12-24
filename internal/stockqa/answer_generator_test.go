@@ -14,9 +14,9 @@ func TestLLMQuestionAnswerGeneratorUsesNoToolsAndRecordsActualModel(t *testing.T
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		ProviderID: "test-provider", RequestID: "response-request",
 		ResponseID: "response-1", Status: llm.ResponseCompleted,
-		OutputText:      "市盈率是股价与每股收益的比值。",
-		ModelRequested:  "configured-model", ModelActual: "runtime-model",
-		ModelVersion:    "runtime-version",
+		OutputText:     "市盈率是股价与每股收益的比值。",
+		ModelRequested: "configured-model", ModelActual: "runtime-model",
+		ModelVersion: "runtime-version",
 	}}
 	generator, err := NewLLMQuestionAnswerGenerator(
 		provider, "test-provider", "configured-model", time.Second,
