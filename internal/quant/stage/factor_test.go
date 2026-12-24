@@ -117,7 +117,6 @@ func newTestFactorAdapter(
 	}
 	service, err := application.NewCreateFactorService(
 		reader, quantRegistry, result.NewMemoryRepository(),
-		func() time.Time { return time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC) },
 	)
 	if err != nil {
 		t.Fatalf("NewCreateFactorService() error = %v", err)
