@@ -52,7 +52,7 @@ type ResearchflowDependencies struct {
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
 type ResearchflowCapabilities struct {
 	declaration                  stageport.ModuleCapabilities
-	now                          func() time.Time
+	now                          func() time.Time // 用于判断目标交易日是否为当前上海日期。
 	db                           *sql.DB
 	repository                   resultRepository
 	tradingFactsPreparer         quantcontract.TradingFactsPreparer
