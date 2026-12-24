@@ -980,7 +980,7 @@ test("task detail opens an accessible run-flow drawer with separate Task and Run
   assert.match(app, /function renderTask\(task\)[\s\S]*?task\.started_at[\s\S]*?task\.finished_at/);
   assert.match(app, /function renderRunStatus\(status = ""\)[\s\S]*?renderRunStatusView\(/);
   assert.match(taskEventView, /export function renderRunStatusView\([\s\S]*?runStatusLabel\(normalized\)/);
-  assert.match(app, /function renderTaskResult\(result, report = null\)[\s\S]*?renderRunStatus\(\(isReport \|\| isDowngraded\) \? state\.taskStatus : \(result\?\.status \|\| ""\)\)/);
+  assert.match(app, /function renderTaskResult\(result, report = null\)[\s\S]*?renderRunStatus\(\(isReport \|\| isDowngraded \|\| !result\) \? state\.taskStatus : \(result\?\.status \|\| ""\)\)/);
   assert.match(app, /close-run-flow-dialog/);
 });
 
