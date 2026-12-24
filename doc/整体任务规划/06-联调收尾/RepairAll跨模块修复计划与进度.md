@@ -1,12 +1,14 @@
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **当前分支与 HEAD**：`repair_all`；当前功能代码验证基线 `75e580d9021fad5e487baf4653df8e531c03101a`，问股历史完整性修复代码提交 `bbcda2290c6e3f877c5f58918e6015ae7212606f`；接口契约文档最新整理以当前 HEAD 为准。本轮只在该分支核查和提交，不切换分支。
+- **当前分支与 HEAD**：`repair_all`；当前 HEAD `696e6630b33a80132f87232b70c6c15a5fb0a0b4`。最近一次整仓自动化通过基线仍为 `75e580d9021fad5e487baf4653df8e531c03101a`；之后新增问股历史校验、首版数据域准入、HTTP 413 处理、Owner Session Cookie 配置和策略列表分页等代码，尚未执行新 CI。本轮只在该分支核查和提交，不切换分支。
 - **QSR-005 策略主线**：策略定义/不可变版本、精确规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。真实 MariaDB/Redis Worker L3 已覆盖同一 Run 的三个 Factor 指标及独立 ResultID。当前仍待目标 NAS 的 Owner Session 历史读取和跨浏览器策略结果回读；完成前不启动 QSR-006 回测。
 - **当前模板身份**：`quant.research@1.4.0` / 合并 Output Registry `1.10.0`；`report.research@1.4.0` / 合并 Output Registry `3.2.0`。
-- **HTTP 契约补齐**：新增 Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）的 OpenAPI 与中文接口说明；后续 Review 清理了重复 HTTP 响应码、修正策略摘要 `updated_at` 必填约束、对齐真实错误码，并补充 Root HTTP 全局请求体限制与 413 响应。
+- **HTTP 契约补齐**：新增 Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）的 OpenAPI 与中文接口说明；Review 清理重复响应码、校正 `updated_at`/错误码/请求体上限，并补充 413。代码侧现已统一把 chunked Body 超限映射为 413。Owner Session 默认 Cookie 名统一为 `owner_session`，与 Docker Compose 和 `.env.example` 一致。
 - **功能代码基线自动化验收**：Required Checks run `51490878847`、Integration CI run `51490878834`、Go Test Suite run `51490878884` 均 completed/success；WebUI Checks run `51489972783`、Browser Smoke run `51489972753`、Quant Module Validation run `51489972759` 也 completed/success。Integration CI 覆盖根模块 Test/Vet、StockQA/Data/Quant MariaDB、News/Research/Researchflow 跨模块测试、Worker MariaDB/Redis、Quant 策略 L3、Compose、WebUI 测试和镜像构建。
 - **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API 已有实现；请求取消后助手消息仍有 5 秒持久化窗口，避免问股历史只留下用户消息；当前执行 SQA-009 真实部署跨浏览器恢复验收。旧的“启动 SQA-007 持久化”计划已过期。
 - **其他真实环境边界**：NAS 部署、真实 Owner Session 跨浏览器验证、真实外部 Provider 和真实 LLM Gateway 调用不能由 CI 代替。
+- **旧 Analysis 链核验**：当前树中已无 `internal/analysis` 业务包，也没有旧 `/api/v1/analysis` HTTP 路由；唯一保留的 `cmd/analysis-api/main.go` 只是历史命名的启动入口，实际调用 `internal/server/bootstrap.Run`，不再承载旧 Analysis 业务逻辑。
+- **当前已知边界**：StockQA 会话列表接口仍最多返回最近 100 个会话且无游标分页；消息历史可完整逐页读取。策略列表已支持全部游标页。
 - **后续顺序**：先完成 QSR-005 的 NAS 跨浏览器验收；并行收尾 StockQA SQA-009 的真实部署验收；QSR-005 关闭后再启动 QSR-006/回测输入事实闭环。
 
 
