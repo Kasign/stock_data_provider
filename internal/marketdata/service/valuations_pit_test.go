@@ -37,6 +37,14 @@ func TestValuationsAsOfRejectsInvalidCutoffBeforeStorageAccess(t *testing.T) {
 	}
 }
 
+func TestValuationsAsOfDoesNotCompareDatabaseCutoffWithApplicationClock(t *testing.T) {
+	svc := &DataService{}
+	_, err := svc.ValuationsAsOf(context.Background(), []string{"600519.SH"}, time.Now().UTC().Add(time.Hour))
+	if !errors.Is(err, ErrValuationsAsOfUnavailable) {
+		t.Fatalf("non-zero research cutoff must proceed to PIT storage lookup without application-clock comparison, got %v", err)
+	}
+}
+
 func TestValuationSnapshotEligibleAsOfUsesSourceBusinessTimeNotCollectionTime(t *testing.T) {
 	asOf := time.Date(2026, 11, 6, 10, 0, 0, 0, marketLocation())
 	providerTime := asOf.Add(-time.Minute)

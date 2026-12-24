@@ -20,6 +20,15 @@ func TestFundamentalsAsOfRequiresRevisionStorage(t *testing.T) {
 	}
 }
 
+func TestFundamentalsAsOfDoesNotCompareDatabaseCutoffWithApplicationClock(t *testing.T) {
+	svc := &DataService{}
+	asOf := time.Now().UTC().Add(time.Hour)
+	_, err := svc.FundamentalsAsOf(context.Background(), "600519.SH", 2025, 4, asOf)
+	if !errors.Is(err, ErrFundamentalsAsOfUnavailable) {
+		t.Fatalf("non-zero research cutoff must proceed to PIT storage lookup without application-clock comparison, got %v", err)
+	}
+}
+
 func TestFundamentalsSectionRevisionTimeUnknownOverridesPublicationDate(t *testing.T) {
 	section := model.FundamentalSection{
 		PublicationDate: "2026-12-11", HasData: true,
