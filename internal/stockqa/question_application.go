@@ -193,8 +193,8 @@ type questionTurnMetadata struct {
 
 var (
 	questionFailureAuthorizationPattern = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*)(?:[a-z]+\s+)?[^\s,;]+`)
-	questionFailureSecretPattern = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)[^&\s,"'}]+`)
-	questionFailureQueryPattern  = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\s]+`)
+	questionFailureSecretPattern        = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)[^&\s,"'}]+`)
+	questionFailureQueryPattern         = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\s]+`)
 )
 
 // sanitizeQuestionFailureDetail 仅保存用于排查的简短错误原因，并遮盖常见凭据字段。
