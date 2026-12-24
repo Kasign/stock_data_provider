@@ -1,6 +1,15 @@
+## 2026-12-24 Research Context 质量映射修复
+
+- **代码基线**：`repair_all` 分支，提交 `2708e232dab69e2a66bb58910aa6332dd6e26506`。
+- **发现的问题**：Report Projector 在有新闻 Evidence 时，无论 Evidence 的实际质量如何，都将 Context Section 和 QualitySummary 固定标为 `degraded`；全部有效的新闻 Evidence 因此被错误降级。
+- **修复内容**：全部 Evidence 的 `QualityStatus` 均为 `valid` 时，Context Section 与 QualitySummary 标为 `valid`；存在任一非 `valid` Evidence 时保守标为 `degraded` 并记录 `news_evidence_quality_not_valid`；无新闻 Evidence 仍按可选缺失标为 degraded。
+- **回归覆盖**：有效 Evidence 不再被错误降级；非 valid Evidence 仍会降级。测试已补充，但本轮按用户要求未运行 Go Test、Race、Vet 或 CI。
+- **未改变**：News 授权、PublishedAt/PIT 检查、Run 关联、Risk 必要输入和 LLM 非权威边界。
+
+---
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **代码核验基线**：`repair_all` 分支业务代码 HEAD `48a0f6a94fb9cd3573dbda06cdd7d7a53067517b`；随后只提交了本主控文档和 StockQA 进度文档，没有改变业务代码。本轮只在 `repair_all` 工作。该业务代码 HEAD 的 CI 尚未核实完成；最近一次整组自动化通过基线仍是历史 SHA，不能把旧结果套用到当前代码。
+- **代码核验基线**：`repair_all` 分支当前 HEAD `2708e232dab69e2a66bb58910aa6332dd6e26506`；本轮已修改 Researchflow 报告上下文质量映射。本轮只在 `repair_all` 工作。该业务代码 HEAD 的 CI 尚未核实完成；最近一次整组自动化通过基线仍是历史 SHA，不能把旧结果套用到当前代码。
 - **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API、SQA-009 WebUI 接入和服务端历史恢复代码均已具备。最近 8 条历史消息在提交开始时读取；只把完整成功的 user/assistant 轮次加入上下文，失败轮次、未完成轮次和并发交错后无法确认归属的消息不进入上下文。当前仍待真实 LLM Gateway 追问和 NAS 跨浏览器恢复验收。
 - **StockQA 历史读取**：会话列表已使用服务端复合游标分页，WebUI 逐页读取；消息历史按序号游标逐页读取并校验连续性。此前“最多 100 个会话且无游标分页”的记录已过期。
 - **QSR-005 策略主线**：策略定义/不可变版本、精确 Decimal 规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。MariaDB/Redis Worker L3 已覆盖同一 Run 的多指标 Factor 结果及独立 ResultID；真实 NAS Owner Session 历史读取和跨浏览器策略结果回读仍待完成。完成前不启动 QSR-006 回测。
