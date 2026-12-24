@@ -477,6 +477,7 @@ func (p *Projector) produceResearchContext(
 	}
 	if len(evidence) == 0 {
 		// 新闻源本次没有产出可用证据，不应阻断已有 Quant + Risk 的研究报告。
+		section.QualityStatus = "degraded"
 		// 用 Research 自身拥有的可选缺失 section 表达数据缺口，不创建空 Evidence/Claim。
 		section.SourceOwner = "research"
 		section.SourceRefs = []string{}
