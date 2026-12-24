@@ -46,10 +46,6 @@ paths:
           $ref: '#/components/responses/Unavailable'
         '504':
           $ref: '#/components/responses/Timeout'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-        '504':
-          $ref: '#/components/responses/Timeout'
     post:
       operationId: createQuantStrategy
       summary: 创建策略及首个不可变版本
@@ -353,7 +349,7 @@ components:
           $ref: '#/components/schemas/StrategyDefinition'
     StrategySummary:
       type: object
-      required: [schema_version, strategy_ref, current_version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at]
+      required: [schema_version, strategy_ref, current_version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at, updated_at]
       properties:
         schema_version:
           const: '1.0.0'

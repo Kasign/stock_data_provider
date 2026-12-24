@@ -38,8 +38,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
-        '503':
-          $ref: '#/components/responses/Unavailable'
     post:
       operationId: createStockQAConversation
       summary: 创建问股会话
@@ -310,7 +308,7 @@ components:
           enum: [user, assistant]
         status:
           type: string
-          enum: ['', complete, failed]
+          enum: [complete, failed]
         content:
           type: string
         metadata: {}

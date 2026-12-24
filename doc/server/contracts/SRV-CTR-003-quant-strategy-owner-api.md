@@ -82,7 +82,7 @@
 
 | HTTP | 典型错误码 | 含义 |
 |---:|---|---|
-| 400 | `quant.strategy_invalid_request`、`quant.strategy_invalid_definition`、`quant.strategy_invalid_limit`、`quant.strategy_invalid_cursor` | 请求、定义、分页参数或游标无效 |
+| 400 | `quant.strategy_invalid_request`、`quant.strategy_invalid_definition`、`quant.strategy_invalid_reference`、`quant.strategy_invalid_limit`、`quant.strategy_invalid_cursor`、`quant.strategy_invalid_version`、`quant.strategy_invalid_version_request` | 请求、定义、分页参数或游标无效 |
 | 401 | Owner Session 未认证 | 缺失、过期或无效的 Session |
 | 403 | `server.quant_strategy_owner_session_required` 或 CSRF/Origin 校验失败 | 当前请求不满足 Owner 写入条件 |
 | 404 | `quant.strategy_not_found` | 策略或指定版本不存在 |

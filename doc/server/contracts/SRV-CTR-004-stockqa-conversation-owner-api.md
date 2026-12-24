@@ -52,14 +52,14 @@
 - 会话列表 `limit` 默认 50，范围 1–100；该接口当前不提供游标分页。
 - 消息列表 `after_sequence` 默认 0，读取序号大于该值的消息；`limit` 默认 100，范围 1–500。
 - 消息按 `sequence` 递增；返回 `next_after_sequence` 时，客户端用该值作为下一页的 `after_sequence`。
-- 消息 `role` 为 `user` 或 `assistant`；`status` 描述消息生成状态，可能为空、`complete` 或 `failed`。Assistant 失败消息也作为历史记录保留。
+- 消息 `role` 为 `user` 或 `assistant`；已持久化消息的 `status` 为 `complete` 或 `failed`。Assistant 失败消息也作为历史记录保留。空状态只在 Repository 写入前被归一化为 `complete`，不会作为 API 响应返回。
 - `metadata` 是 JSON 元数据，不应由 WebUI 当作可执行指令或权威身份信息。
 
 ## 5. 错误语义
 
 | HTTP | 典型错误码 | 含义 |
 |---:|---|---|
-| 400 | `stockqa.invalid_conversation_request`、`stockqa.invalid_conversation_id`、`stockqa.invalid_question`、`stockqa.invalid_message_cursor`、`stockqa.invalid_message_limit` | 请求、会话标识、问题或分页参数无效 |
+| 400 | `stockqa.invalid_conversation_request`、`stockqa.invalid_conversation_limit`、`stockqa.invalid_conversation_title`、`stockqa.invalid_conversation_id`、`stockqa.invalid_question_request`、`stockqa.invalid_question`、`stockqa.invalid_message_cursor`、`stockqa.invalid_message_limit`、`stockqa.invalid_conversation` | 请求、会话标识、问题或分页参数无效 |
 | 401 | Owner Session 未认证 | 缺失、过期或无效的 Session |
 | 403 | `server.stockqa_owner_session_required` 或 CSRF/Origin 校验失败 | 当前请求不满足 Owner 写入条件 |
 | 404 | `stockqa.conversation_not_found` | 当前 Owner 下不存在该会话 |
