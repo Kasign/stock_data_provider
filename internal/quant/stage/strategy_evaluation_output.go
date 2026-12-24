@@ -75,6 +75,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		return ErrInvalidStrategyEvaluationOutput
 	}
 	seen := make(map[string]struct{}, len(output.RuleResults))
+	matchedCount, notMatchedCount, notEvaluableCount := 0, 0, 0
 	for _, rule := range output.RuleResults {
 		if !validStrategyEvaluationRuleID(rule.RuleID) {
 			return ErrInvalidStrategyEvaluationOutput
@@ -85,6 +86,11 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		seen[rule.RuleID] = struct{}{}
 		switch rule.Status {
 		case "matched", "not_matched":
+			if rule.Status == "matched" {
+				matchedCount++
+			} else {
+				notMatchedCount++
+			}
 			if !strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
 				!validStrategyEvaluationResultType(rule.ResultType) ||
 				!strategyEvaluationDecimalPattern.MatchString(rule.Actual) ||
@@ -92,6 +98,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		case "not_evaluable":
+			notEvaluableCount++
 			if rule.Reason == "" || rule.Actual != "" {
 				return ErrInvalidStrategyEvaluationOutput
 			}
@@ -104,6 +111,21 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		default:
+			return ErrInvalidStrategyEvaluationOutput
+		}
+	}
+	// 整体状态必须能由逐条规则支持，避免互相矛盾的结果被保存成历史结论。
+	switch output.Status {
+	case "matched":
+		if matchedCount == 0 {
+			return ErrInvalidStrategyEvaluationOutput
+		}
+	case "not_matched":
+		if notMatchedCount == 0 || notEvaluableCount > 0 {
+			return ErrInvalidStrategyEvaluationOutput
+		}
+	case "not_evaluable":
+		if notEvaluableCount == 0 {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 	}

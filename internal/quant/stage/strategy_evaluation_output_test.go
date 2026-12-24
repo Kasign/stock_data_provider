@@ -71,6 +71,63 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 	}
 }
 
+func TestStrategyEvaluationOutputRejectsInconsistentOverallStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(*StrategyEvaluationOutput)
+	}{
+		{
+			name: "matched without matched rule",
+			change: func(v *StrategyEvaluationOutput) {
+				v.RuleResults[0] = StrategyEvaluationRuleOutput{
+					RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
+				}
+			},
+		},
+		{
+			name: "not_matched with unevaluable rule",
+			change: func(v *StrategyEvaluationOutput) {
+				v.Status = "not_matched"
+				v.RuleResults[0] = StrategyEvaluationRuleOutput{
+					RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
+				}
+			},
+		},
+		{
+			name: "not_evaluable without unevaluable rule",
+			change: func(v *StrategyEvaluationOutput) {
+				v.Status = "not_evaluable"
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			candidate := strategyEvaluationOutputFixture()
+			tc.change(&candidate)
+			payload := mustMarshalStageJSON(t, candidate)
+			if err := ValidateStrategyEvaluationOutputJSON(payload); err == nil {
+				t.Fatalf("inconsistent overall/rule status unexpectedly passed: %s", payload)
+			}
+		})
+	}
+}
+
+func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *testing.T) {
+	output := strategyEvaluationOutputFixture()
+	output.Status = "not_matched"
+	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
+		RuleID: "momentum_5d_up",
+		ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		ResultType: "factor",
+		Status: "not_matched",
+		Actual: "0.01",
+	})
+	payload := mustMarshalStageJSON(t, output)
+	if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+		t.Fatalf("valid all-combination output with matched and not_matched rules rejected: %v", err)
+	}
+}
+
 func TestStrategyEvaluationOutputRejectsUnknownRuleResultFields(t *testing.T) {
 	payload := `{"run_ref":"run_strategy_123","strategy_ref":"strategy_0123456789abcdef","strategy_version":2,"security_id":"600036.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T15:00:00Z","status":"matched","rule_results":[{"rule_id":"r1","result_id":"quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","result_type":"factor","status":"matched","actual":"0.08","unexpected":true}]}`
 	if err := ValidateStrategyEvaluationOutputJSON([]byte(payload)); err == nil {
