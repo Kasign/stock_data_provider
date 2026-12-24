@@ -2,7 +2,14 @@
 import { resolveChatViewState } from "./chat-state.js";
 export function normalizeStockQAConversationPage(response) {
   if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
-  return response.items.filter((item) => item && typeof item.conversation_id === "string" && typeof item.title === "string");
+  // 会话列表属于服务端历史入口；遇到异常记录时整体报错，不能静默隐藏一部分会话。
+  for (const item of response.items) {
+    if (!item || typeof item.conversation_id !== "string" || !item.conversation_id.trim() ||
+        typeof item.title !== "string") {
+      throw new Error("问股会话列表包含无效记录，未能读取完整会话列表。");
+    }
+  }
+  return response.items;
 }
 export function formatStockQAEvidenceSummary(metadata) {
   const summary = metadata?.evidence_summary;
@@ -30,11 +37,19 @@ export function formatStockQAEvidenceSummary(metadata) {
 }
 export function normalizeStockQAMessagePage(response, conversationID) {
   if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID || !Array.isArray(response.items)) throw new Error("问股消息历史响应格式不正确。");
-  return response.items.filter((item) => item && typeof item.message_id === "string" &&
-    Number.isSafeInteger(item.sequence) && item.sequence > 0 &&
-    (item.role === "user" || item.role === "assistant") &&
-    (item.status === "complete" || item.status === "failed") && typeof item.content === "string"
-  ).sort((a, b) => a.sequence - b.sequence);
+  let previousSequence = 0;
+  for (const item of response.items) {
+    if (!item || typeof item.message_id !== "string" || !item.message_id.trim() ||
+        !Number.isSafeInteger(item.sequence) || item.sequence <= previousSequence ||
+        (item.role !== "user" && item.role !== "assistant") ||
+        (item.status !== "complete" && item.status !== "failed") ||
+        typeof item.content !== "string" || !item.content.trim()) {
+      throw new Error("问股消息历史包含无效记录或顺序异常，未能读取完整历史。");
+    }
+    // 服务端按数据库消息序号返回；只验证顺序，不替服务端重新排序掩盖异常。
+    previousSequence = item.sequence;
+  }
+  return response.items;
 }
 
 // 按服务端游标逐页读取完整历史，避免超过单页上限后旧消息或新消息被静默截断。
@@ -45,6 +60,14 @@ export async function readAllStockQAMessages(api, settings, conversationID) {
   for (;;) {
     const response = await api.listMessages(settings, conversationID, { afterSequence, limit: 500 });
     const page = normalizeStockQAMessagePage(response, conversationID);
+    // 消息只能追加、不能单条删除，因此持久化序号应从上一页末尾连续递增。
+    let expectedSequence = afterSequence + 1;
+    for (const message of page) {
+      if (message.sequence !== expectedSequence) {
+        throw new Error("问股历史消息序号不连续，未能读取完整消息记录。");
+      }
+      expectedSequence += 1;
+    }
     messages.push(...page);
     const next = response.next_after_sequence;
     if (next === undefined || next === null) return messages;
