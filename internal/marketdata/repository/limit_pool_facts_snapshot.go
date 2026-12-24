@@ -132,8 +132,12 @@ func (s *Store) GetReusableLimitPoolFactsSnapshotAtOrBefore(
 	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" {
 		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires canonical symbol, trade_date and purpose")
 	}
-	if !asOf.IsZero() && asOf.Location() != time.UTC {
-		return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires a UTC research cutoff")
+	if !asOf.IsZero() {
+		_, offset := asOf.Zone()
+		if offset != 0 {
+			return app.LimitPoolFactsSnapshot{}, errors.New("limit-pool facts reuse requires a UTC research cutoff")
+		}
+		asOf = asOf.UTC()
 	}
 
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref

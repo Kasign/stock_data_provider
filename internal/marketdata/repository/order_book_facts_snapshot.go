@@ -133,10 +133,13 @@ func (s *Store) GetOrderBookFactsSnapshotForSystemAsOf(
 	if ctx == nil {
 		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts snapshot context is required")
 	}
-	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(purpose) == "" ||
-		systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(purpose) == "" || systemAsOf.IsZero() {
 		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts reuse requires canonical symbol, purpose and UTC system_as_of")
 	}
+	if _, offset := systemAsOf.Zone(); offset != 0 {
+		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts reuse requires a zero-offset system_as_of")
+	}
+	systemAsOf = systemAsOf.UTC()
 	var snapshotRef string
 	err := s.db.QueryRowContext(ctx, `SELECT snapshot_ref
 FROM market_data_daily_bars_close_series_snapshots
@@ -171,10 +174,13 @@ func (s *Store) GetLatestOrderBookFactsSnapshotAtOrBefore(
 	if ctx == nil {
 		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts snapshot context is required")
 	}
-	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(purpose) == "" ||
-		asOf.IsZero() || asOf.Location() != time.UTC {
+	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(purpose) == "" || asOf.IsZero() {
 		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts reuse requires canonical symbol, purpose and UTC as-of instant")
 	}
+	if _, offset := asOf.Zone(); offset != 0 {
+		return app.OrderBookFactsSnapshot{}, errors.New("order-book facts reuse requires a zero-offset as-of instant")
+	}
+	asOf = asOf.UTC()
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.observed_at'))
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=?

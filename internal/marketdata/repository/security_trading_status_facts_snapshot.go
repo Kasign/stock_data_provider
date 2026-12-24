@@ -137,10 +137,13 @@ func (s *Store) GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 	if ctx == nil {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts snapshot context is required")
 	}
-	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" ||
-		asOf.IsZero() || asOf.Location() != time.UTC {
+	if strings.TrimSpace(symbol) == "" || strings.TrimSpace(tradeDate) == "" || strings.TrimSpace(purpose) == "" || asOf.IsZero() {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts reuse requires canonical symbol, trade_date, purpose and UTC as-of instant")
 	}
+	if _, offset := asOf.Zone(); offset != 0 {
+		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts reuse requires a zero-offset as-of instant")
+	}
+	asOf = asOf.UTC()
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.available_at'))
 FROM market_data_daily_bars_close_series_snapshots
 WHERE payload_kind=? AND manifest_schema_version=?

@@ -35,9 +35,13 @@ func (s *Store) PublishDataAuthorizationPolicyVersion(
 		return err
 	}
 	if audit.ActorRef != "principal:owner" || !observability.ValidRequestID(audit.RequestID) ||
-		audit.OccurredAt.IsZero() || audit.OccurredAt.Location() != time.UTC {
+		audit.OccurredAt.IsZero() {
 		return authorization.ErrPolicyInvalid
 	}
+	if _, offset := audit.OccurredAt.Zone(); offset != 0 {
+		return authorization.ErrPolicyInvalid
+	}
+	audit.OccurredAt = audit.OccurredAt.UTC()
 	if expectedCurrentVersion == value.PolicyVersion {
 		return ErrDataAuthorizationPolicyConflict
 	}
