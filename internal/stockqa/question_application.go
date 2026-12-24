@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -100,7 +101,7 @@ func (a *QuestionApplication) Ask(
 	)
 	if prepareErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"问题准备失败，请稍后重试。", "preparation", prepared)
+			"问题准备失败，请稍后重试。", "preparation", prepared, prepareErr)
 	}
 	if prepared.Status != PreparationReady {
 		metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
@@ -110,7 +111,7 @@ func (a *QuestionApplication) Ask(
 		})
 		if metadataErr != nil {
 			return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-				"问题处理失败，请稍后重试。", "metadata", prepared)
+				"问题处理失败，请稍后重试。", "metadata", prepared, metadataErr)
 		}
 		assistant, appendErr := a.appendAssistantMessage(ctx, Message{
 			ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
@@ -126,21 +127,21 @@ func (a *QuestionApplication) Ask(
 	data, readErr := ReadPreparedQuestion(ctx, prepared, a.quote, a.dailyBars)
 	if readErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"读取问股所需数据失败，请稍后重试。", "data_read", prepared)
+			"读取问股所需数据失败，请稍后重试。", "data_read", prepared, readErr)
 	}
 	if a.answerGenerator == nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"问股回答服务未配置，请检查模型配置。", "answer_generation", prepared)
+			"问股回答服务未配置，请检查模型配置。", "answer_generation", prepared, errors.New("问股回答生成器未装配"))
 	}
 	answer, answerErr := a.answerGenerator.Generate(ctx, question, data)
 	if answerErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"本轮回答生成失败，请稍后重试。", "answer_generation", prepared)
+			"本轮回答生成失败，请稍后重试。", "answer_generation", prepared, answerErr)
 	}
 	evidenceSummary, evidenceErr := marshalQuestionEvidenceSummary(data)
 	if evidenceErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"保存问股证据摘要失败，请稍后重试。", "metadata", prepared)
+			"保存问股证据摘要失败，请稍后重试。", "metadata", prepared, evidenceErr)
 	}
 	metadata, metadataErr := marshalQuestionTurnMetadata(questionTurnMetadata{
 		PreparationStatus:  prepared.Status,
@@ -159,7 +160,7 @@ func (a *QuestionApplication) Ask(
 	})
 	if metadataErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
-			"保存问股回答信息失败，请稍后重试。", "metadata", prepared)
+			"保存问股回答信息失败，请稍后重试。", "metadata", prepared, metadataErr)
 	}
 	assistant, err := a.appendAssistantMessage(ctx, Message{
 		ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
@@ -178,6 +179,7 @@ type questionTurnMetadata struct {
 	SecurityResolution *SecurityResolution `json:"security_resolution,omitempty"`
 	EvidenceSummary    json.RawMessage     `json:"evidence_summary,omitempty"`
 	FailurePhase       string              `json:"failure_phase,omitempty"`
+	FailureDetail      string              `json:"failure_detail,omitempty"`
 	ProviderID         string              `json:"provider_id,omitempty"`
 	ModelRequested     string              `json:"model_requested,omitempty"`
 	ModelActual        string              `json:"model_actual,omitempty"`
@@ -187,6 +189,25 @@ type questionTurnMetadata struct {
 	ModelStartedAt     time.Time           `json:"model_started_at,omitempty"`
 	ModelFinishedAt    time.Time           `json:"model_finished_at,omitempty"`
 	ModelDurationMS    int64               `json:"model_duration_ms,omitempty"`
+}
+
+
+var questionFailureSecretPattern = regexp.MustCompile(`(?i)(authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\\s*[:=]\\s*["']?)[^&\\s,"'}]+`)
+
+// sanitizeQuestionFailureDetail 仅保存用于排查的简短错误原因，并遮盖常见凭据字段。
+// 完整错误不会返回给浏览器；诊断文本也限制长度，避免把上游响应正文整段写入消息。
+func sanitizeQuestionFailureDetail(cause error) string {
+	if cause == nil {
+		return ""
+	}
+	detail := strings.TrimSpace(cause.Error())
+	detail = questionFailureSecretPattern.ReplaceAllString(detail, "$1$2[REDACTED]")
+	detail = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\\s]+`).ReplaceAllString(detail, "$1[REDACTED]")
+	runes := []rune(detail)
+	if len(runes) > 256 {
+		detail = string(runes[:256]) + "…"
+	}
+	return detail
 }
 
 // appendAssistantMessage 在请求取消后仍给助手消息留出短暂的持久化时间。
@@ -207,12 +228,14 @@ func (a *QuestionApplication) persistFailedTurn(
 	content string,
 	phase string,
 	prepared PreparedQuestion,
+	cause error,
 ) (QuestionTurn, error) {
 	metadata, err := marshalQuestionTurnMetadata(questionTurnMetadata{
 		PreparationStatus:  prepared.Status,
 		Plan:               prepared.Plan,
 		SecurityResolution: prepared.SecurityResolution,
 		FailurePhase:       phase,
+		FailureDetail:      sanitizeQuestionFailureDetail(cause),
 	})
 	if err != nil {
 		return QuestionTurn{}, fmt.Errorf("生成问股失败消息元数据失败: %w", err)
