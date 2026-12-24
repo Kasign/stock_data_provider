@@ -179,11 +179,12 @@ func TestSecurityTradingStatusAsOfRequiresLocalRevisionStorage(t *testing.T) {
 	}
 }
 
-func TestSecurityTradingStatusAsOfValidatesFutureObservationTimeBeforeStorageLookup(t *testing.T) {
+func TestSecurityTradingStatusAsOfDoesNotCompareDatabaseCutoffWithApplicationClock(t *testing.T) {
 	svc := &DataService{}
+	// 截止时间来自 Run 创建时的数据库时钟，不再与 Data 进程时钟重复比较。
 	_, err := svc.SecurityTradingStatusAsOf(context.Background(), "600519.SH", "2026-10-27", time.Now().UTC().Add(time.Hour))
-	if err == nil || errors.Is(err, ErrSecurityTradingStatusAsOfUnavailable) {
-		t.Fatalf("future system as_of must be rejected first, got %v", err)
+	if !errors.Is(err, ErrSecurityTradingStatusAsOfUnavailable) {
+		t.Fatalf("non-zero research cutoff must proceed to PIT storage lookup, got %v", err)
 	}
 }
 

@@ -727,14 +727,14 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	if err != nil {
 		return nil, err
 	}
-	if year < 2007 || year > s.nowUTC().Year() || quarter < 1 || quarter > 4 {
+	if year < 2007 || year > asOf.In(marketLocation()).Year() || quarter < 1 || quarter > 4 {
 		return nil, errors.New("fundamental report year/quarter is invalid")
 	}
-	if asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, errors.New("fundamentals as_of must be a valid non-future timestamp")
+	if asOf.IsZero() {
+		return nil, errors.New("fundamentals as_of timestamp is required")
 	}
 	asOf = asOf.UTC()
-	if fundamentalPeriodEnd(year, quarter) > s.nowUTC().In(marketLocation()).Format("2006-01-02") {
+	if fundamentalPeriodEnd(year, quarter) > asOf.In(marketLocation()).Format("2006-01-02") {
 		return nil, errors.New("fundamental report period must not be in the future")
 	}
 	if s.store == nil {
@@ -748,7 +748,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		return nil, wrapPITStorageFailure(err)
 	}
 	// 同一来源后续采集可能不再返回早期公告行；把 append-only 快照中曾保存的报表版本合并后再按 cutoff 过滤。
-	statementVersionConflicts := mergeFundamentalStatementVersions(snapshots, symbol, year, quarter, s.nowUTC())
+	statementVersionConflicts := mergeFundamentalStatementVersions(snapshots, symbol, year, quarter, asOf)
 	var best *model.FundamentalsSnapshot
 	bestScore := -1
 	var bestAvailableAt time.Time
@@ -760,7 +760,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	for index := range snapshots {
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
-		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, s.nowUTC()) != nil || !candidate.HasData {
+		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, asOf) != nil || !candidate.HasData {
 			continue
 		}
 		for _, section := range candidate.Sections {
@@ -817,7 +817,7 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 		candidate := &snapshots[index]
 		candidate.NormalizeInstantsUTC()
 		// SystemObservedAt/RecordedAt 是本地审计信息；缺失或晚于 cutoff 都不能改变来源业务时间准入。
-		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, s.nowUTC()) != nil ||
+		if validateFundamentalsSnapshotForPITAt(symbol, year, quarter, candidate, asOf) != nil ||
 			!candidate.HasData ||
 			candidate.QualityStatus == model.QualityUnknown {
 			continue

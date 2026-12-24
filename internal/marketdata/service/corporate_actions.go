@@ -126,7 +126,7 @@ func (s *DataService) AdjustmentFactorsAsOf(ctx context.Context, rawSymbol, star
 	if s == nil || s.store == nil {
 		return nil, errors.New("MariaDB adjustment-factor storage is not enabled")
 	}
-	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
+	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() {
 		return nil, errors.New("invalid adjustment-factor as_of query")
 	}
 	values, err := s.store.ListAdjustmentFactorsAsOf(ctx, symbol, startDate, endDate, asOf)
@@ -219,7 +219,7 @@ func (s *DataService) CorporateActionsAsOf(ctx context.Context, rawSymbol, start
 	if s == nil || s.store == nil {
 		return nil, errors.New("MariaDB corporate-action storage is not enabled")
 	}
-	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() || asOf.After(s.nowUTC()) {
+	if !validServiceDateRange(startDate, endDate) || asOf.IsZero() {
 		return nil, errors.New("invalid corporate-action as_of query")
 	}
 	values, err := s.store.ListCorporateActionsAsOf(ctx, symbol, startDate, endDate, asOf)

@@ -73,6 +73,15 @@ func TestDailyBarsAsOfRequiresRevisionStorage(t *testing.T) {
 	}
 }
 
+func TestDailyBarsAsOfClampsFutureEndDateToResearchCutoff(t *testing.T) {
+	svc := &DataService{defaultBars: 200, maxBars: 2000}
+	asOf := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	_, _, err := svc.DailyBarsAsOf(context.Background(), "600519.SH", "2026-10-01", "2026-12-30", 100, model.AdjustmentNone, asOf)
+	if !errors.Is(err, ErrDailyBarsAsOfUnavailable) {
+		t.Fatalf("a wider request window must be clamped before PIT storage lookup, got %v", err)
+	}
+}
+
 func TestDailyBarsAsOfDoesNotCompareDatabaseCutoffWithApplicationClock(t *testing.T) {
 	svc := &DataService{defaultBars: 200, maxBars: 2000}
 	// PIT 截止时间由 Run 创建时的数据库时钟冻结；Data 不应再用应用时钟重复比较。

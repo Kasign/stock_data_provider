@@ -338,8 +338,8 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	if err != nil {
 		return nil, err
 	}
-	if asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, errors.New("valuation as_of must be a valid non-future timestamp")
+	if asOf.IsZero() {
+		return nil, errors.New("valuation as_of timestamp is required")
 	}
 	if s == nil || s.store == nil {
 		return nil, ErrValuationsAsOfUnavailable
@@ -361,7 +361,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	ambiguousBest := false
 	for index := range revisions {
 		candidate := &revisions[index]
-		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, s.nowUTC()) {
+		if !valuationSnapshotEligibleAsOf(symbols, candidate, asOf, asOf) {
 			continue
 		}
 		rank := 0
@@ -415,7 +415,7 @@ func (s *DataService) ValuationsAsOf(ctx context.Context, rawSymbols []string, a
 	if best == nil {
 		return nil, ErrValuationsAsOfNotFound
 	}
-	if valuationSourceHasUnknownAvailabilityRevision(revisions, best.Source, symbols, s.nowUTC()) {
+	if valuationSourceHasUnknownAvailabilityRevision(revisions, best.Source, symbols, asOf) {
 		return nil, fmt.Errorf("%w: source_business_available_time_unknown_for_selected_source", ErrValuationsAsOfAmbiguous)
 	}
 	return best, nil

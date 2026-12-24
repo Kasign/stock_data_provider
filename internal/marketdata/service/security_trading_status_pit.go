@@ -147,11 +147,13 @@ func (s *DataService) SecurityTradingStatusAsOf(ctx context.Context, rawSymbol, 
 	if err != nil || parsedDate.Format("2006-01-02") != date {
 		return nil, fmt.Errorf("invalid trade date %q", rawTradeDate)
 	}
-	if asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, errors.New("security-trading-status as_of must be a valid non-future timestamp")
+	if asOf.IsZero() {
+		return nil, errors.New("security-trading-status as_of timestamp is required")
 	}
-	if date > s.nowUTC().In(marketLocation()).Format("2006-01-02") {
-		return nil, errors.New("trade date must not be in the future in Asia/Shanghai")
+	// 目标交易日必须不晚于本次研究截止日，而不是不晚于 Data 进程自己的当前日期。
+	// 这样 Risk 的历史交易日查询不会受数据库时钟与应用时钟的轻微偏差影响。
+	if date > asOf.In(marketLocation()).Format("2006-01-02") {
+		return nil, errors.New("trade date must not be after the research cutoff date in Asia/Shanghai")
 	}
 	if s.store == nil {
 		return nil, ErrSecurityTradingStatusAsOfUnavailable
@@ -166,7 +168,7 @@ func (s *DataService) SecurityTradingStatusAsOf(ctx context.Context, rawSymbol, 
 	if err != nil {
 		return nil, wrapPITStorageFailure(err)
 	}
-	best, selectErr := selectSecurityTradingStatusAsOf(revisions, symbol, date, asOf, s.nowUTC())
+	best, selectErr := selectSecurityTradingStatusAsOf(revisions, symbol, date, asOf, asOf)
 	if selectErr != nil {
 		return nil, selectErr
 	}
