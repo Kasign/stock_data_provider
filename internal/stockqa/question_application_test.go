@@ -165,7 +165,6 @@ func TestQuestionApplicationPersistsFailedAssistantMessage(t *testing.T) {
 	}
 }
 
-
 func TestQuestionApplicationPersistsSanitizedFailureDetail(t *testing.T) {
 	repository := &questionApplicationRepositoryStub{conversation: Conversation{
 		ID: "conv_test", OwnerSubject: "owner", Title: "问股",
