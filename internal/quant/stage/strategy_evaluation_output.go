@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -85,7 +86,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		switch rule.Status {
 		case "matched", "not_matched":
 			if !strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
-				!factorStageOpaqueRef(rule.ResultType) ||
+				!validStrategyEvaluationResultType(rule.ResultType) ||
 				!strategyEvaluationDecimalPattern.MatchString(rule.Actual) ||
 				rule.Reason != "" {
 				return ErrInvalidStrategyEvaluationOutput
@@ -99,7 +100,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 			if rule.ResultID != "" && (!strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
-				!factorStageOpaqueRef(rule.ResultType)) {
+				!validStrategyEvaluationResultType(rule.ResultType)) {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		default:
