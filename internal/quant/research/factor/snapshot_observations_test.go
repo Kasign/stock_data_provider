@@ -110,7 +110,7 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 			ProviderCode:    "baostock",
 			QualityStatus:   "valid",
 			TradingStatus:   "traded",
-			CloseEvidence:   &researchdata.ResearchDecimalEvidence{
+			CloseEvidence: &researchdata.ResearchDecimalEvidence{
 				EvidenceKind: "source_token",
 				SourceToken:  outcome,
 			},
