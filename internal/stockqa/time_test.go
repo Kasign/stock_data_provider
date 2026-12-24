@@ -82,12 +82,20 @@ func TestResolveAnalysisTimeSupportsExplicitInstantAndLookback(t *testing.T) {
 	if window.WindowFrom == nil || !window.WindowFrom.Equal(wantStart) || !window.AsOf.Equal(now) {
 		t.Fatalf("lookback window = %+v, want start %s and end %s", window, wantStart, now)
 	}
+	// 一年以上的自然日范围不应被额外限制；实际返回量仍由日线条数上限控制。
+	longWindow, err := ResolveAnalysisTime(context.Background(), service, "近400天")
+	if err != nil {
+		t.Fatalf("400-day lookback should be accepted: %v", err)
+	}
+	if longWindow.WindowFrom == nil || longWindow.AsOf != now {
+		t.Fatalf("400-day lookback = %+v, want a bounded window ending at %s", longWindow, now)
+	}
 }
 
 func TestResolveAnalysisTimeRejectsFutureAndUnknownExpressions(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	service := newFixedTimeService(t, now)
-	for _, expression := range []string{"2026-12-19", "2026-12-18T12:00:00+08:00", "上周三", "近400天"} {
+	for _, expression := range []string{"2026-12-19", "2026-12-18T12:00:00+08:00", "上周三", "近10000天"} {
 		if _, err := ResolveAnalysisTime(context.Background(), service, expression); !errors.Is(err, errInvalidTimeExpression) {
 			t.Fatalf("ResolveAnalysisTime(%q) error = %v, want invalid-time classification", expression, err)
 		}
@@ -206,10 +214,19 @@ func TestValidateAnalysisTimeEnforcesCalendarDateAndLookbackSemantics(t *testing
 		t.Fatal("lookback with a non-midnight WindowFrom unexpectedly accepted")
 	}
 
-	tooWideStart := time.Date(2025, 12, 17, 16, 0, 0, 0, time.UTC)
+	longStart := time.Date(2025, 11, 13, 16, 0, 0, 0, time.UTC)
+	longWindow := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &longStart, Mode: AnalysisTimeLookback}
+	if err := ValidateAnalysisTime(longWindow); err != nil {
+		t.Fatalf("400-day lookback should be accepted: %v", err)
+	}
+
+	tooWideStart, err := platformtime.StartOfDay(now.AddDate(0, 0, -9999), marketTimezone)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tooWide := AnalysisTime{SystemAsOf: now, AsOf: now, WindowFrom: &tooWideStart, Mode: AnalysisTimeLookback}
 	if err := ValidateAnalysisTime(tooWide); err == nil {
-		t.Fatal("lookback wider than 365 natural days unexpectedly accepted")
+		t.Fatal("lookback wider than 9999 natural days unexpectedly accepted")
 	}
 }
 

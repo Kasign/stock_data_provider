@@ -12,14 +12,43 @@ import (
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
-const marketTimezone = "Asia/Shanghai"
+const (
+	marketTimezone = "Asia/Shanghai"
+	// 日线查询自身最多返回 2000 条；时间窗口不应额外限制为一年。
+	maxLookbackCalendarDays = 9999
+)
 
 var (
 	errInvalidTimeExpression = errors.New("时间表达无效")
 	errTimeDependencyFailure = errors.New("服务端时间依赖不可用")
 )
 
-var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,2})天$`)
+var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,3})天package stockqa
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
+)
+
+const (
+	marketTimezone = "Asia/Shanghai"
+	// 日线查询自身最多返回 2000 条；时间窗口不应额外限制为一年。
+	maxLookbackCalendarDays = 9999
+)
+
+var (
+	errInvalidTimeExpression = errors.New("时间表达无效")
+	errTimeDependencyFailure = errors.New("服务端时间依赖不可用")
+)
+
+var lookbackExpression = )
 
 // AnalysisTime 表示本轮问答固定的服务端时点和可选查询窗口，所有时间均为 UTC。
 // 它是问股检索的业务时间锚点，不表示数据实际采集或入库时间。
@@ -97,8 +126,8 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 	// “近 N 天”按自然日计算，起点是北京时间当天零点；不是简单回退 N×24 小时。
 	if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
 		days, _ := strconv.Atoi(match[1])
-		if days > 365 {
-			return AnalysisTime{}, fmt.Errorf("%w: 相对查询范围最多支持 365 个自然日", errInvalidTimeExpression)
+		if days > maxLookbackCalendarDays {
+			return AnalysisTime{}, fmt.Errorf("%w: 相对查询范围最多支持 9999 个自然日", errInvalidTimeExpression)
 		}
 		from := localNow.AddDate(0, 0, -(days - 1))
 		start, err := platformtime.StartOfDay(from, marketTimezone)
@@ -198,8 +227,8 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 		toLocal := value.AsOf.In(location)
 		toDate := time.Date(toLocal.Year(), toLocal.Month(), toLocal.Day(), 0, 0, 0, 0, time.UTC)
 		calendarDays := int(toDate.Sub(fromDate)/(24*time.Hour)) + 1
-		if calendarDays < 1 || calendarDays > 365 {
-			return errors.New("近 N 天模式的自然日范围必须在 1–365 天之间")
+		if calendarDays < 1 || calendarDays > maxLookbackCalendarDays {
+			return errors.New("近 N 天模式的自然日范围必须在 1–9999 天之间")
 		}
 	}
 	return nil
