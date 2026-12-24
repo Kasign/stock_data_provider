@@ -190,7 +190,7 @@ type questionTurnMetadata struct {
 }
 
 // appendAssistantMessage 在请求取消后仍给助手消息留出短暂的持久化时间。
- // 浏览器关闭或网络断开不应让已经开始的问股轮次只留下用户问题。
+// 浏览器关闭或网络断开不应让已经开始的问股轮次只留下用户问题。
 func (a *QuestionApplication) appendAssistantMessage(ctx context.Context, message Message) (Message, error) {
 	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
