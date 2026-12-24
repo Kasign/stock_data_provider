@@ -128,7 +128,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		dependencies.TradingFactsSnapshotCreator, dependencies.TradingFactsReader,
 		dependencies.OrderBookSnapshotCreator, dependencies.OrderBookFactsReader,
 		dependencies.LimitPoolSnapshotCreator, dependencies.LimitPoolFactsReader,
-		dependencies.RiskDecisionIDs, repository,
+		dependencies.RiskDecisionIDs, repository, dependencies.Now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("assemble Quant Risk Stage adapter: %w", err)
