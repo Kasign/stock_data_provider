@@ -272,32 +272,49 @@ func buildQuestionWithRecentContext(question string, messages []Message, current
 		return question
 	}
 	lines := make([]string, 0, len(messages))
-	// 用户问题必须和紧随其后的成功助手回答组成完整轮次。
-	// 失败回答或请求中断后只留下的用户问题，都不能作为有效历史继续推断。
-	for index := 0; index+1 < len(messages); index++ {
-		userMessage := messages[index]
-		assistantMessage := messages[index+1]
-		if userMessage.ID == currentMessageID || userMessage.Role != "user" ||
-			userMessage.Status != "complete" || assistantMessage.Role != "assistant" ||
-			assistantMessage.Status != "complete" {
-			continue
-		}
-		for _, item := range []struct {
-			role    string
-			content string
-		}{
-			{role: "用户", content: userMessage.Content},
-			{role: "助手", content: assistantMessage.Content},
-		} {
-			content := strings.TrimSpace(item.content)
-			if content == "" {
+	// 用户问题必须和唯一对应的成功助手回答组成完整轮次。
+	// 如果多个用户问题连续出现，说明请求有并发交错，无法确认回答归属，这段上下文全部跳过。
+	var pendingUser *Message
+	ambiguousTurn := false
+	for _, message := range messages {
+		switch message.Role {
+		case "user":
+			if message.Status != "complete" || message.ID == currentMessageID {
+				pendingUser = nil
+				ambiguousTurn = false
 				continue
 			}
-			runes := []rune(content)
-			if len(runes) > 240 {
-				content = string(runes[:240]) + "…"
+			if pendingUser != nil {
+				ambiguousTurn = true
 			}
-			lines = append(lines, item.role+"："+content)
+			copy := message
+			pendingUser = &copy
+		case "assistant":
+			if pendingUser != nil && !ambiguousTurn && message.Status == "complete" {
+				for _, item := range []struct {
+					role    string
+					content string
+				}{
+					{role: "用户", content: pendingUser.Content},
+					{role: "助手", content: message.Content},
+				} {
+					content := strings.TrimSpace(item.content)
+					if content == "" {
+						continue
+					}
+					runes := []rune(content)
+					if len(runes) > 240 {
+						content = string(runes[:240]) + "…"
+					}
+					lines = append(lines, item.role+"："+content)
+				}
+			}
+			// 无论回答成功还是失败，都结束这段待配对的用户问题。
+			pendingUser = nil
+			ambiguousTurn = false
+		default:
+			pendingUser = nil
+			ambiguousTurn = false
 		}
 	}
 	if len(lines) == 0 {
