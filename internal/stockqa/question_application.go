@@ -264,7 +264,6 @@ func (a *QuestionApplication) persistFailedTurn(
 	return QuestionTurn{UserMessage: userMessage, AssistantMessage: assistant}, nil
 }
 
-
 // buildQuestionWithRecentContext 将最近对话作为轻量上下文附在当前问题前面。
 // 只取消息正文，不读取旧轮次的 Metadata 或 EvidenceSummary，避免把旧行情证据冒充本轮证据。
 func buildQuestionWithRecentContext(question string, messages []Message, currentMessageID string) string {
@@ -298,7 +297,7 @@ func buildQuestionWithRecentContext(question string, messages []Message, current
 	for len(lines) > 0 {
 		history := strings.Join(lines, "\n")
 		contextText := "此前对话（仅用于理解当前问题的指代，不代表本轮数据证据）：\n" + history +
-			"\n当前问题："+question
+			"\n当前问题：" + question
 		if len([]rune(contextText)) <= maxQuestionLength {
 			return contextText
 		}
