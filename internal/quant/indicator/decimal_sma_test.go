@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/domain"
 )
@@ -75,14 +74,13 @@ func TestDecimalSMARejectsInvalidWindow(t *testing.T) {
 }
 
 func TestDecimalSMAWithContextRequiresTrustedSnapshotContext(t *testing.T) {
-	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	calculation := domain.CalculationContext{
 		SystemAsOf: now.Add(-time.Hour), TradeDate: "2026-11-23",
 		InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 		AdjustmentBasis:   domain.AdjustmentBasisNone,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	got, err := DecimalSMAWithContext(calculation, now, []string{"1.01", "1.02", "1.03"}, SMAParams{Window: 3})
+	got, err := DecimalSMAWithContext(calculation, []string{"1.01", "1.02", "1.03"}, SMAParams{Window: 3})
 	if err != nil {
 		t.Fatalf("DecimalSMAWithContext() error = %v", err)
 	}
