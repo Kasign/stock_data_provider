@@ -59,10 +59,10 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidStrategyEvaluationOutput
 	}
-	if !validFactorOpaqueRef(output.RunRef) ||
+	if !factorStageOpaqueRef(output.RunRef) ||
 		strategy.ValidateReference(output.StrategyRef) != nil ||
 		output.StrategyVersion == 0 ||
-		!validFactorOpaqueRef(output.SecurityID) ||
+		!factorStageOpaqueRef(output.SecurityID) ||
 		!validISODate(output.TradeDate) ||
 		!validCanonicalUTC(output.SystemAsOf) ||
 		len(output.RuleResults) == 0 {
@@ -85,7 +85,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		switch rule.Status {
 		case "matched", "not_matched":
 			if !strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
-				!validFactorOpaqueRef(rule.ResultType) ||
+				!factorStageOpaqueRef(rule.ResultType) ||
 				!strategyEvaluationDecimalPattern.MatchString(rule.Actual) ||
 				rule.Reason != "" {
 				return ErrInvalidStrategyEvaluationOutput
@@ -99,7 +99,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 			if rule.ResultID != "" && (!strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
-				!validFactorOpaqueRef(rule.ResultType)) {
+				!factorStageOpaqueRef(rule.ResultType)) {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		default:
