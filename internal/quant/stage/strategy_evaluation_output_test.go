@@ -116,11 +116,11 @@ func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *te
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_matched"
 	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
-		RuleID: "momentum_5d_up",
-		ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		RuleID:     "momentum_5d_up",
+		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		ResultType: "factor",
-		Status: "not_matched",
-		Actual: "0.01",
+		Status:     "not_matched",
+		Actual:     "0.01",
 	})
 	payload := mustMarshalStageJSON(t, output)
 	if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
