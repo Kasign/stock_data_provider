@@ -135,7 +135,10 @@ try {
         payload: {
           run_ref: runRef, strategy_ref: "strategy_momentum", strategy_version: 2,
           security_id: "600000.SH", trade_date: "2026-10-30", system_as_of: "2026-10-30T15:59:59Z",
-          status: "matched", rule_results: [{ rule_id: "momentum_5d", status: "matched", actual: "0.05" }]
+          status: "matched", rule_results: [{
+          rule_id: "momentum_5d", status: "matched", actual: "0.05",
+          result_type: "factor", result_id: "quant_result:sha256:" + "c".repeat(64)
+        }]
         }
       });
     }
@@ -211,6 +214,7 @@ try {
   assert.match(strategyOnlyText, /策略条件已满足/);
   assert.match(strategyOnlyText, /规则已匹配/);
   assert.match(strategyOnlyText, /实际值 0.05/);
+  assert.match(strategyOnlyText, /来源 因子 ResultID quant_result:sha256:/, "strategy output shows the original Quant Result ID");
   assert.ok(resultReads.includes("run-strategy-only"));
   assert.ok(strategyReads.includes("run-strategy-only"));
   await page.locator("#close-run-flow-dialog").click();

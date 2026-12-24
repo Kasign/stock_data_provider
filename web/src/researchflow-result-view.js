@@ -203,7 +203,13 @@ export function renderStrategyEvaluationView({ document, evaluation }) {
     const ruleStatus = ruleStatusLabels[rule.status] || rule.status || "状态未报告";
     const actual = rule.actual === undefined || rule.actual === null ? "" : " · 实际值 " + String(rule.actual);
     const reason = typeof rule.reason === "string" && rule.reason ? " · " + rule.reason : "";
-    item.textContent = (rule.rule_id || "规则") + "：" + ruleStatus + actual + reason;
+    // 把实际使用的 Result 身份直接显示出来，用户可以据此回查原始指标证据。
+    const resultTypeLabels = { indicator: "指标", factor: "因子" };
+    const source = typeof rule.result_id === "string" && rule.result_id
+      ? " · 来源 " + (resultTypeLabels[rule.result_type] || rule.result_type || "未知") +
+        " ResultID " + rule.result_id
+      : "";
+    item.textContent = (rule.rule_id || "规则") + "：" + ruleStatus + actual + reason + source;
     list.append(item);
   }
   section.append(list);

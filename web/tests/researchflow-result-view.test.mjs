@@ -155,13 +155,18 @@ test("策略评估结果显示固定策略版本、整体状态和逐条规则",
     strategyRef: "strategy_demo", strategyVersion: 2, securityId: "600519.SH",
     tradeDate: "2026-11-27", systemAsOf: "2026-11-27T15:00:00Z",
     status: "not_evaluable",
-    ruleResults: [{ rule_id: "r1", status: "not_evaluable", reason: "metric_missing" }]
+    ruleResults: [{
+      rule_id: "r1", status: "not_evaluable", reason: "metric_quality_not_valid",
+      result_type: "factor", result_id: "quant_result:sha256:" + "a".repeat(64)
+    }]
   }});
   const text = allText(doc);
   assert.match(text, /策略评估结果/);
   assert.match(text, /strategy_demo v2/);
   assert.match(text, /数据不足/);
-  assert.match(text, /metric_missing/);
+  assert.match(text, /metric_quality_not_valid/);
+  assert.match(text, /来源 因子 ResultID quant_result:sha256:/);
+  assert.match(text, /a{64}/);
 });
 
 
