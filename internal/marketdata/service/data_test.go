@@ -1377,8 +1377,8 @@ func TestCurrentDailyBarRemainsPartialDuringLunchAndPostClosePublicationWindow(t
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := isCurrentIncompleteSessionBar(date, parsed); got != tc.want {
-				t.Fatalf("isCurrentIncompleteSessionBar(%s, %s)=%v, want %v", date, tc.time, got, tc.want)
+			if got := isDailyBarIncompleteAt(date, parsed); got != tc.want {
+				t.Fatalf("isDailyBarIncompleteAt(%s, %s)=%v, want %v", date, tc.time, got, tc.want)
 			}
 		})
 	}
@@ -3312,10 +3312,10 @@ func TestCurrentIncompleteDailyBarRespectsExchangeTradingCalendar(t *testing.T) 
 	loc := marketLocation()
 	now := time.Date(2026, 11, 3, 11, 0, 0, 0, loc)
 	date := now.Format("2006-01-02")
-	if isCurrentIncompleteSessionBarOnTradingDay(date, now, false) {
+	if isDailyBarIncompleteAtOnTradingDay(date, now, false) {
 		t.Fatal("a weekday exchange holiday must not be marked as an incomplete trading-session bar")
 	}
-	if !isCurrentIncompleteSessionBarOnTradingDay(date, now, true) {
+	if !isDailyBarIncompleteAtOnTradingDay(date, now, true) {
 		t.Fatal("an active trading day before close must be marked as potentially incomplete")
 	}
 }

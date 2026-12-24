@@ -228,7 +228,6 @@ func TestRebuildAdjustedDailyBarsCurrentStillRequiresSystemObservation(t *testin
 	}
 }
 
-
 func TestDailyBarPITCompletionUsesResearchCutoffNotCollectionTime(t *testing.T) {
 	cases := []struct {
 		name     string
