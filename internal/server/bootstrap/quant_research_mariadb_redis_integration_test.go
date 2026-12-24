@@ -626,6 +626,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		RunRef          string `json:"run_ref"`
 		StrategyRef     string `json:"strategy_ref"`
 		StrategyVersion uint64 `json:"strategy_version"`
+		SystemAsOf      string `json:"system_as_of"`
 		Status          string `json:"status"`
 		RuleResults     []struct {
 			RuleID   string `json:"rule_id"`
@@ -639,6 +640,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if strategyEvaluation.RunRef != strategyRun.Run.RunRef ||
 		strategyEvaluation.StrategyRef != strategyVersion.StrategyRef ||
 		strategyEvaluation.StrategyVersion != strategyVersion.Number ||
+		strategyEvaluation.SystemAsOf != completedStrategyRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		strategyEvaluation.Status != "matched" ||
 		len(strategyEvaluation.RuleResults) != 3 {
 		t.Fatalf("persisted strategy evaluation does not reference the selected version and all three rules: %+v",
