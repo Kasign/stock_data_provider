@@ -129,7 +129,6 @@ func ValidateStrategyEvaluationQualitySummaryJSON(payload []byte) error {
 	return nil
 }
 
-
 // validStrategyEvaluationRuleID 与策略定义的 validRuleText 保持相同边界，
 // 避免 Stage 输出校验比策略保存规则更严格，导致合法的用户规则无法持久化。
 func validStrategyEvaluationRuleID(value string) bool {
