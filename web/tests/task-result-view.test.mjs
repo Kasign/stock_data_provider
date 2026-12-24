@@ -109,3 +109,19 @@ test("Run result view distinguishes missing arrays and missing values without in
   assert.equal(document.querySelector("#task-result-warnings").hidden, true);
   assert.match(document.querySelector("#task-result-note").textContent, /run-empty/);
 });
+
+
+test("通用结果缺失时展示独立空状态，供策略评估结果继续显示", () => {
+  const document = render(null);
+  const metrics = document.querySelector("#task-result-metrics");
+  const structured = document.querySelector("#task-result-structured");
+  const text = descendants(structured).map(node => node.textContent).join("|");
+
+  assert.equal(metrics.children.length, 0);
+  assert.match(text, /通用研究结果/);
+  assert.match(text, /策略评估结果会单独显示/);
+  assert.match(document.querySelector("#task-result-note").textContent, /fallback-run/);
+  assert.equal(document.querySelector("#task-result-warnings").hidden, true);
+  assert.equal(document.querySelector("#task-result-json").textContent, "");
+  assert.equal(document.querySelector("#task-result-section").hidden, false);
+});

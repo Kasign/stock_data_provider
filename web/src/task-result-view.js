@@ -78,6 +78,28 @@ function resultPairs(record, fields) {
 
 
 export function renderTaskResultView({ document, result, runStatusLabel, fallbackRunId = "" }) {
+  // 策略 Stage Output 可以独立读取；没有通用结果时不能继续访问 result.quality。
+  // 先展示明确的空状态，调用方随后仍可把独立策略评估结果追加到页面。
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    const metricRoot = document.querySelector("#task-result-metrics");
+    metricRoot.replaceChildren();
+
+    const root = document.querySelector("#task-result-structured");
+    root.replaceChildren();
+    const emptyGrid = createResultSection(document, root, "通用研究结果");
+    appendResultEmpty(document, emptyGrid, "本次 Run 未返回通用研究结果；已读取的策略评估结果会单独显示。");
+
+    const warnings = document.querySelector("#task-result-warnings");
+    warnings.replaceChildren();
+    warnings.hidden = true;
+    document.querySelector("#task-result-json").textContent = "";
+    document.querySelector("#task-result-note").textContent = fallbackRunId
+      ? "Run 引用 " + fallbackRunId + "：未返回通用研究结果。"
+      : "未返回通用研究结果。";
+    document.querySelector("#task-result-section").hidden = false;
+    return;
+  }
+
   const quality = result.quality || {};
   const factors = Array.isArray(result.factors) ? result.factors : [];
   const signals = Array.isArray(result.signals) ? result.signals : [];
