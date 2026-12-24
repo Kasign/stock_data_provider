@@ -279,5 +279,7 @@ func (next Context) ValidateNextVersion(previous Context) error {
 }
 
 func isUTC(value time.Time) bool {
-	return value.Location() == time.UTC
+	// UTC 时刻由零偏移确定，不要求调用方使用 time.UTC 这个 Location 对象。
+	_, offset := value.Zone()
+	return offset == 0
 }

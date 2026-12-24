@@ -96,7 +96,6 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		QualityStatus:                  "valid",
 		Securities: []ResearchSecurityPanel{{
 			OutcomeBaseClose:               &outcomeBaseClose,
-			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
 			OutcomeBaseAdjustmentBasis:     "none",
 			OutcomeBaseSourceRef:           "source:daily-bar:outcome-base",
 			OutcomeBaseQualityStatus:       "valid",
@@ -116,7 +115,6 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 					TradeDate:           "2026-12-10",
 					Close:               &closeValue,
 					AdjustmentBasis:     "none",
-					BusinessAvailableAt: "2026-12-10T07:00:00Z",
 					SourceRef:           "source:daily-bar:feature-previous",
 					ProviderCode:        "baostock",
 					QualityStatus:       "valid",
@@ -127,7 +125,6 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 					TradeDate:           "2026-12-11",
 					Close:               &closeValue,
 					AdjustmentBasis:     "none",
-					BusinessAvailableAt: "2026-12-11T07:00:00Z",
 					SourceRef:           "source:daily-bar:feature",
 					ProviderCode:        "baostock",
 					QualityStatus:       "valid",
@@ -139,7 +136,6 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 				TradeDate:           "2026-12-14",
 				Close:               &closeValue,
 				AdjustmentBasis:     "none",
-				BusinessAvailableAt: "2026-12-14T07:00:00Z",
 				SourceRef:           "source:daily-bar:outcome",
 				ProviderCode:        "baostock",
 				QualityStatus:       "valid",
@@ -192,6 +188,15 @@ func TestResearchDataSnapshotReferencesAndReadRequestValidate(t *testing.T) {
 	readRequest.PurposeCode = "risk_decision"
 	if err := readRequest.Validate(); err == nil {
 		t.Fatal("wrong read purpose accepted")
+	}
+}
+
+func TestResearchDataSnapshotAcceptsEquivalentUTCStrings(t *testing.T) {
+	want := time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC)
+	for _, value := range []string{"2026-12-11T08:00:00Z", "2026-12-11T08:00:00+00:00"} {
+		if !validResearchUTC(value) || !sameResearchUTC(value, want) {
+			t.Errorf("equivalent UTC string %q was rejected", value)
+		}
 	}
 }
 

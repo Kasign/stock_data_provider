@@ -1,8 +1,10 @@
 ## 2026-12-24 时间约束整体 Review 与修复
 
-- **最新代码基线**：`repair_all` 分支最近代码提交 `884417ae51ed728ed1f25920d6c9870fe568ff78`；其后的 `48e9d57` 仅更新文档。仅修改 `repair_all`，未切换分支。
+- **最新代码基线**：`repair_all` 分支最近代码提交 `77f732383f3fb4fb11bf5acacb2efcb89bd26b68`（本轮修改前 HEAD）。仅修改 `repair_all`，未切换分支。
 - **Researchflow**：Run 研究截止时间在输入准备前由数据库时钟冻结；Risk `trade_date` 不再覆盖 Run cutoff，也不再决定 News 窗口。
 - **MarketData / Quant**：日线 PIT 按实际 `trade_date` 判断，不再用请求 `EndDate` 代替实际行情日期；删除 Data 历史读取与应用当前时钟的重复比较；Quant Close Series 不再用 `trustedNow` 做第二次时钟校验；Risk 交易日期按上海日期判断。
+- **横截面研究日线**：Feature/Outcome 日线不再要求 Provider 提供 `BusinessAvailableAt`，只按 `TradeDate` 和交易日历窗口判断；决策日基准收盘价也不再要求秒级可用时间。历史证券池成员资格仍保留 `BusinessAvailableAt` PIT，避免未来成分股信息泄漏。
+- **Research Context / StockQA**：UTC 时间按实际零偏移判断，不再依赖 Go `Location` 对象身份；Research Data 时间字符串接受等价的 `Z` / `+00:00` 表示。
 - **News**：`published_at` 是唯一业务时间。Researchflow News 窗口按 Run cutoff 所在上海自然日向前三天，截止点直接使用 Run cutoff；Get/List Evidence、分页快照和 Cursor 不再因应用时钟与 DB cutoff 有轻微偏差而拒绝请求。`system_observed_at` 只作审计/排序，快照 CreatedAt/ExpiresAt 和 Cursor IssuedAt/ExpiresAt 只负责 TTL。
 - **保留的业务门禁**：新闻发布时间不能晚于研究 cutoff；日线交易日期不能晚于 cutoff 日期；Risk 的盘口、涨跌停池、交易状态来源事实必须在 cutoff 前可用；同一事实的身份、版本、快照绑定和真实质量仍须成立。
 - **UTC 处理**：不再比较 Go `Location` 对象身份；绝对时间校验按零 UTC offset，写入数据库或 Manifest 前规范化为 UTC。Data/Quant Repository 的快照复用、审计和策略游标入口也已同步修正。横截面研究的 DecisionAsOf/ResearchSystemAsOf 仍分开表达决策时点和研究结果截止时点。

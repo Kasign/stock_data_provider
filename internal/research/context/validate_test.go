@@ -101,8 +101,8 @@ func TestContextValidateSystemAsOf(t *testing.T) {
 	if err := value.ValidateSystemAsOf(value.SystemAsOf.Add(time.Second)); err == nil {
 		t.Fatal("mismatched cutoff must fail")
 	}
-	if err := value.ValidateSystemAsOf(value.SystemAsOf.In(time.FixedZone("non-UTC", 0))); err == nil {
-		t.Fatal("equivalent instant in a non-UTC location must fail")
+	if err := value.ValidateSystemAsOf(value.SystemAsOf.In(time.FixedZone("UTC+0", 0))); err != nil {
+		t.Fatalf("equivalent zero-offset instant must pass: %v", err)
 	}
 }
 
@@ -210,7 +210,6 @@ func TestContextValidateRejectsUnsupportedSchemaVersionAndNonUTCTimes(t *testing
 	}{
 		{"unsupported schema version", func(c *Context) { c.SchemaVersion = "1.0.1" }, "supported version"},
 		{"non UTC context cutoff", func(c *Context) { c.SystemAsOf = c.SystemAsOf.In(time.FixedZone("UTC+8", 8*60*60)) }, "system_as_of"},
-		{"zero-offset non-UTC context cutoff", func(c *Context) { c.SystemAsOf = c.SystemAsOf.In(time.FixedZone("non-UTC", 0)) }, "system_as_of"},
 		{"non UTC created time", func(c *Context) { c.CreatedAt = c.CreatedAt.In(time.FixedZone("UTC+8", 8*60*60)) }, "created_at"},
 		{"non UTC section assembled time", func(c *Context) {
 			c.SectionRefs[0].AssembledAt = c.SectionRefs[0].AssembledAt.In(time.FixedZone("UTC+8", 8*60*60))
@@ -227,5 +226,19 @@ func TestContextValidateRejectsUnsupportedSchemaVersionAndNonUTCTimes(t *testing
 				t.Fatalf("Validate() error = %v, want containing %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestContextValidateAcceptsEquivalentZeroOffsetLocations(t *testing.T) {
+	value := validContext()
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	value.SystemAsOf = value.SystemAsOf.In(zeroOffset)
+	value.CreatedAt = value.CreatedAt.In(zeroOffset)
+	for index := range value.SectionRefs {
+		value.SectionRefs[index].AssembledAt = value.SectionRefs[index].AssembledAt.In(zeroOffset)
+		value.SectionRefs[index].SystemAsOf = value.SectionRefs[index].SystemAsOf.In(zeroOffset)
+	}
+	if err := value.Validate(); err != nil {
+		t.Fatalf("zero-offset times must not depend on Location identity: %v", err)
 	}
 }

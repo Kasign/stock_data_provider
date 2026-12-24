@@ -141,7 +141,7 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 	if value.SystemAsOf.IsZero() || value.AsOf.IsZero() {
 		return errors.New("SystemAsOf 和 AsOf 必须有值")
 	}
-	if value.SystemAsOf.Location() != time.UTC || value.AsOf.Location() != time.UTC {
+	if !hasZeroUTCOffset(value.SystemAsOf) || !hasZeroUTCOffset(value.AsOf) {
 		return errors.New("SystemAsOf 和 AsOf 必须统一使用 UTC")
 	}
 	switch value.Mode {
@@ -162,7 +162,7 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 		if value.WindowFrom.IsZero() {
 			return errors.New("WindowFrom 不能是零时间")
 		}
-		if value.WindowFrom.Location() != time.UTC {
+		if !hasZeroUTCOffset(*value.WindowFrom) {
 			return errors.New("WindowFrom 必须使用 UTC")
 		}
 		if value.WindowFrom.After(value.AsOf) {
@@ -203,4 +203,10 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 		}
 	}
 	return nil
+}
+
+// hasZeroUTCOffset 判断时刻的实际 UTC 偏移，不比较 Go Location 对象身份。
+func hasZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

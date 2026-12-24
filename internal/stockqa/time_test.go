@@ -225,3 +225,11 @@ func TestValidateAnalysisTimeRejectsFutureAndReversedWindow(t *testing.T) {
 		t.Fatal("reversed time window unexpectedly accepted")
 	}
 }
+
+func TestValidateAnalysisTimeAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
+	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.FixedZone("UTC+0", 0))
+	value := AnalysisTime{SystemAsOf: now, AsOf: now, Mode: AnalysisTimeCurrent}
+	if err := ValidateAnalysisTime(value); err != nil {
+		t.Fatalf("zero-offset times must not depend on Location identity: %v", err)
+	}
+}
