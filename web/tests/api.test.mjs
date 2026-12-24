@@ -126,7 +126,10 @@ test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async ()
       output_schema_version: "1.0.0",
       payload: {
         run_ref: "run-1", strategy_ref: "strategy_demo", strategy_version: 1,
-        status: "matched", rule_results: []
+        security_id: "600519.SH", trade_date: "2026-11-27",
+        system_as_of: "2026-11-27T15:00:00Z",
+        status: "matched",
+        rule_results: [{ rule_id: "rule-1", status: "matched", actual: "0.05" }]
       }
     });
   };

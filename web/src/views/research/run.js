@@ -323,8 +323,7 @@ function renderTaskResult(result, report = null) {
   const isDowngraded = result && result.isFullReport === false;
   const resolvedRunRef = isReport ? report.runRef : isDowngraded ? result.runRef : result?.run_id;
   state.runId = resolvedRunRef || state.runId;
-  // 策略评估结果可以独立于通用结果存在；通用结果为空时仍展示已读取的 Run 终态。
-  renderRunStatus((isReport || isDowngraded || !result) ? state.taskStatus : (result?.status || ""));
+  renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result?.status || ""));
   renderTaskFlowSummary();
   persistTaskReference();
   if (isReport) {
