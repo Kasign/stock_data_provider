@@ -12,6 +12,7 @@ import (
 type questionApplicationRepositoryStub struct {
 	conversation Conversation
 	messages     []Message
+	events       []string
 }
 
 func (r *questionApplicationRepositoryStub) CreateConversation(context.Context, Conversation) error {
@@ -30,6 +31,7 @@ func (r *questionApplicationRepositoryStub) DeleteConversation(context.Context, 
 	return nil
 }
 func (r *questionApplicationRepositoryStub) AppendMessage(ctx context.Context, message Message) (Message, error) {
+	r.events = append(r.events, "append_message")
 	if err := ctx.Err(); err != nil {
 		return Message{}, err
 	}
@@ -44,6 +46,7 @@ func (r *questionApplicationRepositoryStub) ListMessages(context.Context, string
 	return append([]Message(nil), r.messages...), nil
 }
 func (r *questionApplicationRepositoryStub) ListRecentMessages(_ context.Context, owner, conversationID string, limit int) ([]Message, error) {
+	r.events = append(r.events, "list_recent_messages")
 	if owner != r.conversation.OwnerSubject || conversationID != r.conversation.ID {
 		return nil, ErrConversationNotFound
 	}
@@ -128,6 +131,10 @@ func TestQuestionApplicationCarriesRecentConversationContext(t *testing.T) {
 	}
 	if strings.Contains(generatorInput, "evidence_summary") || strings.Contains(generatorInput, "failure_detail") {
 		t.Fatalf("旧轮次元数据不应混入当前问题文本: %q", generatorInput)
+	}
+	if len(repository.events) < 2 || repository.events[0] != "list_recent_messages" ||
+		repository.events[1] != "append_message" {
+		t.Fatalf("必须先读取本轮开始前的历史快照，再保存当前问题，实际顺序: %v", repository.events)
 	}
 }
 
