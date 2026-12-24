@@ -112,7 +112,7 @@ func (a *QuestionApplication) Ask(
 			return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 				"问题处理失败，请稍后重试。", "metadata", prepared)
 		}
-		assistant, appendErr := a.repository.AppendMessage(ctx, Message{
+		assistant, appendErr := a.appendAssistantMessage(ctx, Message{
 			ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
 			Role: "assistant", Status: "complete", Content: prepared.Message,
 			Metadata: metadata, CreatedAt: time.Now().UTC(),
@@ -161,7 +161,7 @@ func (a *QuestionApplication) Ask(
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"保存问股回答信息失败，请稍后重试。", "metadata", prepared)
 	}
-	assistant, err := a.repository.AppendMessage(ctx, Message{
+	assistant, err := a.appendAssistantMessage(ctx, Message{
 		ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
 		Role: "assistant", Status: "complete", Content: answer.Content,
 		Metadata: metadata, CreatedAt: time.Now().UTC(),
@@ -189,6 +189,14 @@ type questionTurnMetadata struct {
 	ModelDurationMS    int64               `json:"model_duration_ms,omitempty"`
 }
 
+// appendAssistantMessage 在请求取消后仍给助手消息留出短暂的持久化时间。
+ // 浏览器关闭或网络断开不应让已经开始的问股轮次只留下用户问题。
+func (a *QuestionApplication) appendAssistantMessage(ctx context.Context, message Message) (Message, error) {
+	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return a.repository.AppendMessage(persistCtx, message)
+}
+
 // persistFailedTurn 记录失败阶段和安全提示，不把 Provider 内部错误或完整 Prompt 写入历史。
 func (a *QuestionApplication) persistFailedTurn(
 	ctx context.Context,
@@ -209,7 +217,7 @@ func (a *QuestionApplication) persistFailedTurn(
 	if err != nil {
 		return QuestionTurn{}, fmt.Errorf("生成问股失败消息元数据失败: %w", err)
 	}
-	assistant, err := a.repository.AppendMessage(ctx, Message{
+	assistant, err := a.appendAssistantMessage(ctx, Message{
 		ID: assistantID, ConversationID: conversationID, OwnerSubject: ownerSubject,
 		Role: "assistant", Status: "failed", Content: content,
 		Metadata: metadata, CreatedAt: time.Now().UTC(),
