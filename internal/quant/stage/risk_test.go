@@ -142,8 +142,7 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 	}
 }
 
-// A non-input error must not prevent attempts to collect the remaining fact classes.
-
+// 非零 UTC 偏移不是规范的系统截止时间，必须在调用数据生产者前拒绝。
 func TestRiskAdapterRejectsNonUTCOffsetBeforeCreatingFacts(t *testing.T) {
 	now := time.Date(2026, 11, 25, 16, 0, 0, 0, time.UTC)
 	trading := &riskTradingCreatorFake{}
@@ -172,6 +171,7 @@ func TestRiskAdapterRejectsNonUTCOffsetBeforeCreatingFacts(t *testing.T) {
 	}
 }
 
+// A non-input error must not prevent attempts to collect the remaining fact classes.
 func TestRiskAdapterAttemptsRemainingCreatorsAfterExecutionError(t *testing.T) {
 	tradingErr := errors.New("trading snapshot storage failed")
 	limitPoolErr := errors.New("limit-pool authorization storage failed")
