@@ -191,7 +191,6 @@ type questionTurnMetadata struct {
 	ModelDurationMS    int64               `json:"model_duration_ms,omitempty"`
 }
 
-
 var (
 	questionFailureAuthorizationPattern = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*)(?:[a-z]+\s+)?[^\s,;]+`)
 	questionFailureSecretPattern = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)[^&\s,"'}]+`)
