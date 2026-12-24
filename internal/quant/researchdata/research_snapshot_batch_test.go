@@ -29,7 +29,7 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	for _, date := range featureDates {
 		featureBars = append(featureBars, ResearchDailyBar{
 			TradeDate: date, Close: &closeValue, AdjustmentBasis: "none",
-			SourceRef: "source:feature:" + date,
+			SourceRef:    "source:feature:" + date,
 			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
 		})
 	}
@@ -37,7 +37,7 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	for _, date := range outcomeDates {
 		outcomeBars = append(outcomeBars, ResearchDailyBar{
 			TradeDate: date, Close: &closeValue, AdjustmentBasis: "none",
-			SourceRef: "source:outcome:" + date,
+			SourceRef:    "source:outcome:" + date,
 			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
 		})
 	}
@@ -66,12 +66,12 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 				BusinessAvailableAt: "1999-11-10T00:00:00Z",
 				SourceRef:           "source:security-master:1", QualityStatus: "valid",
 			},
-			OutcomeBaseClose:               &closeValue,
-			OutcomeBaseAdjustmentBasis:     "none",
-			OutcomeBaseSourceRef:           "source:outcome-base:" + request.DecisionDate,
-			OutcomeBaseQualityStatus:       "valid",
-			OutcomeBaseEvidence:            evidence,
-			FeatureBars:                    featureBars, OutcomeBars: outcomeBars, QualityStatus: "valid",
+			OutcomeBaseClose:           &closeValue,
+			OutcomeBaseAdjustmentBasis: "none",
+			OutcomeBaseSourceRef:       "source:outcome-base:" + request.DecisionDate,
+			OutcomeBaseQualityStatus:   "valid",
+			OutcomeBaseEvidence:        evidence,
+			FeatureBars:                featureBars, OutcomeBars: outcomeBars, QualityStatus: "valid",
 		}},
 	}
 }
