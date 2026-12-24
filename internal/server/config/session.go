@@ -42,14 +42,26 @@ func LoadOwnerSession(env platformconfig.Env) (OwnerSession, error) {
 	if !enabled {
 		return OwnerSession{}, nil
 	}
+	cookieSecure, err := env.Bool("OWNER_SESSION_COOKIE_SECURE", true)
+	if err != nil {
+		return OwnerSession{}, err
+	}
+	cookieName := strings.TrimSpace(env.String("OWNER_SESSION_COOKIE_NAME", ""))
+	if cookieName == "" {
+		cookieName = "__Secure-owner_session"
+		if !cookieSecure {
+			// 本地 HTTP 开发关闭 Secure 时，默认名称也必须去掉 __Secure- 前缀。
+			cookieName = "owner_session"
+		}
+	}
 	cfg := OwnerSession{
 		Enabled:       true,
 		ResetRequired: resetRequired,
 		PublicOrigin:  strings.TrimSpace(env.String("OWNER_SESSION_PUBLIC_ORIGIN", "")),
 		Cookie: platformsecurity.SessionCookieConfig{
-			Name:     strings.TrimSpace(env.String("OWNER_SESSION_COOKIE_NAME", "__Secure-owner_session")),
+			Name:     cookieName,
 			Path:     strings.TrimSpace(env.String("OWNER_SESSION_COOKIE_PATH", "/api")),
-			Secure:   true,
+			Secure:   cookieSecure,
 			SameSite: http.SameSiteLaxMode,
 		},
 		CSRFHeader:     strings.TrimSpace(env.String("OWNER_SESSION_CSRF_HEADER", "X-CSRF-Token")),
@@ -63,9 +75,6 @@ func LoadOwnerSession(env platformconfig.Env) (OwnerSession, error) {
 			BaseBackoff:        time.Second,
 			MaxBackoff:         15 * time.Minute,
 		},
-	}
-	if cfg.Cookie.Secure, err = env.Bool("OWNER_SESSION_COOKIE_SECURE", true); err != nil {
-		return OwnerSession{}, err
 	}
 	if cfg.IdleTTL, err = env.Duration("OWNER_SESSION_IDLE_TTL", cfg.IdleTTL); err != nil {
 		return OwnerSession{}, err

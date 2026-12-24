@@ -29,6 +29,9 @@ func (c SessionCookieConfig) Validate() error {
 		strings.TrimSpace(c.Domain) != "" {
 		return errors.New("session cookie name/path/domain is invalid")
 	}
+	if strings.HasPrefix(c.Name, "__Secure-") && !c.Secure {
+		return errors.New("session cookie name with __Secure- prefix requires Secure=true")
+	}
 	if c.SameSite != http.SameSiteLaxMode {
 		return errors.New("session cookie SameSite must be Lax")
 	}
