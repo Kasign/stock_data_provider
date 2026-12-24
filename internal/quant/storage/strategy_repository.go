@@ -161,12 +161,15 @@ func (repository *MySQLStrategyRepository) List(
 	query := strategyHeadQuery
 	args := make([]any, 0, 4)
 	if before != nil {
-		if before.CreatedAt.IsZero() || before.CreatedAt.Location() != time.UTC ||
-			strategy.ValidateReference(before.StrategyRef) != nil {
+		if before.CreatedAt.IsZero() || strategy.ValidateReference(before.StrategyRef) != nil {
 			return nil, ErrInvalidStrategyRepository
 		}
+		if _, offset := before.CreatedAt.Zone(); offset != 0 {
+			return nil, ErrInvalidStrategyRepository
+		}
+		createdAt := before.CreatedAt.UTC()
 		query += " WHERE (s.created_at < ? OR (s.created_at = ? AND s.strategy_ref < ?))"
-		args = append(args, before.CreatedAt, before.CreatedAt, before.StrategyRef)
+		args = append(args, createdAt, createdAt, before.StrategyRef)
 	}
 	query += " ORDER BY s.created_at DESC, s.strategy_ref DESC LIMIT ?"
 	args = append(args, limit)
