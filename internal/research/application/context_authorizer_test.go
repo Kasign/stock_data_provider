@@ -133,7 +133,7 @@ func TestEvidenceContextAuthorizerRejectsEvidenceAuthorizationFailure(t *testing
 
 func TestEvidenceContextAuthorizerAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
 	zeroOffset := time.FixedZone("UTC+0", 0)
-	now := time.Now().UTC().In(zeroOffset)
+	now := time.Date(2026, 11, 9, 7, 0, 0, 0, zeroOffset)
 	repository := &evidenceContextRepositoryFake{record: researchevidence.Evidence{EvidenceID: "ev-1", SystemAsOf: now}}
 	authorizer := &evidenceContextAuthorizerFake{}
 	subject, err := NewEvidenceContextAuthorizer("service:researchflow", repository, authorizer)
