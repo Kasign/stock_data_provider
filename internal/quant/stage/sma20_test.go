@@ -54,7 +54,6 @@ func (reader *sma20SnapshotReaderStub) ReadAuthorizedCloseSeriesSnapshot(ctx con
 }
 
 func TestSMA20AdapterCreatesDataSnapshotThenPersistsQuantResult(t *testing.T) {
-	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	systemAsOf := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
 	refs := SnapshotReferences{
 		SnapshotRef:      "data_snapshot:sha256:" + strings.Repeat("a", 64),
@@ -66,7 +65,7 @@ func TestSMA20AdapterCreatesDataSnapshotThenPersistsQuantResult(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewProductionRegistry() error = %v", err)
 	}
-	service, err := application.NewCreateSMAService(reader, quantRegistry, result.NewMemoryRepository(), func() time.Time { return now })
+	service, err := application.NewCreateSMAService(reader, quantRegistry, result.NewMemoryRepository())
 	if err != nil {
 		t.Fatalf("NewCreateSMAService() error = %v", err)
 	}
