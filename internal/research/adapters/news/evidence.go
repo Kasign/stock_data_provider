@@ -266,7 +266,7 @@ func contentLevelRank(value string) int {
 
 func isUTC(value time.Time) bool {
 	_, offset := value.Zone()
-	return offset == 0 && value.Location() == time.UTC
+	return offset == 0
 }
 
 func cloneTime(value *time.Time) *time.Time {

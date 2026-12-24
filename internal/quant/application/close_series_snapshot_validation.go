@@ -72,7 +72,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	// 多台机器的时钟可能有轻微偏差，重复比较会误伤本来有效的快照。
 	pitAvailable := systemAsOfErr == nil && systemAsOf.Equal(requestSystemAsOf)
 	// 只检查实际返回的交易日，不能用请求区间的 EndDate 代替实际行情日期。
-		// 请求区间可以延伸到研究截止日之后，只要 Provider 没有返回未来交易日即可。
+	// 请求区间可以延伸到研究截止日之后，只要 Provider 没有返回未来交易日即可。
 	if pitAvailable {
 		cutoffTradeDate := systemAsOf.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
 		for _, bar := range snapshot.Bars {

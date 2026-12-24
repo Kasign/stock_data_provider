@@ -342,7 +342,7 @@ func validateRequiredUTC(name string, value time.Time) error {
 		return fmt.Errorf("%s is required", name)
 	}
 	_, offset := value.Zone()
-	if offset != 0 || value.Location() != time.UTC {
+	if offset != 0 {
 		return fmt.Errorf("%s must be UTC", name)
 	}
 	return nil

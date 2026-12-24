@@ -118,6 +118,17 @@ func TestEvidenceValidateRejectsInvalidContractValues(t *testing.T) {
 	}
 }
 
+func TestEvidenceAcceptsZeroOffsetTimeWithDifferentLocationObject(t *testing.T) {
+	value := goldenEvidence(t)
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	value.SystemObservedAt = value.SystemObservedAt.In(zeroOffset)
+	value.SystemAsOf = value.SystemAsOf.In(zeroOffset)
+	published := value.PublishedAt.In(zeroOffset)
+	value.PublishedAt = &published
+	setFingerprint(t, &value)
+	if err := value.Validate(); err != nil { t.Fatalf("same UTC instants must not depend on Go Location pointer identity: %v", err) }
+}
+
 func TestEvidenceStrictPITUsesPublishedAtAndKeepsObservationAudit(t *testing.T) {
 	value := goldenEvidence(t)
 	if err := value.ValidateForStrictPIT(value.SystemAsOf); err != nil {
