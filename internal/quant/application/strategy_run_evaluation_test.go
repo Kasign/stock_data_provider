@@ -337,7 +337,6 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 	}
 }
 
-
 func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}

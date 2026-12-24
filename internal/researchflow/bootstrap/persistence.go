@@ -128,7 +128,7 @@ func (reader runStageReader) GetRunStages(ctx context.Context, runRef string) (R
 		RunRef: result.Run.RunRef, RunStatus: result.Run.Status,
 		// 将 Run 创建时冻结的 PIT 时点一起透传，供下游确认结果没有串用其他研究时点。
 		SystemAsOf: result.Run.SystemAsOf.UTC(),
-		Stages: stages,
+		Stages:     stages,
 	}, nil
 }
 
