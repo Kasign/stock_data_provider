@@ -1,11 +1,11 @@
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **当前分支与 HEAD**：`repair_all`；本轮功能代码验证基线 `f06660be4dc944dd1817a905d564fee9241d4cec`。本轮只在该分支核查和提交，不切换分支。
+- **当前分支与 HEAD**：`repair_all`；本轮功能代码验证基线 `75e580d9021fad5e487baf4653df8e531c03101a`。本轮只在该分支核查和提交，不切换分支。
 - **QSR-005 策略主线**：策略定义/不可变版本、精确规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。真实 MariaDB/Redis Worker L3 已覆盖同一 Run 的三个 Factor 指标及独立 ResultID。当前仍待目标 NAS 的 Owner Session 历史读取和跨浏览器策略结果回读；完成前不启动 QSR-006 回测。
 - **当前模板身份**：`quant.research@1.4.0` / 合并 Output Registry `1.10.0`；`report.research@1.4.0` / 合并 Output Registry `3.2.0`。
 - **HTTP 契约补齐**：新增 Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）的 OpenAPI 与中文接口说明。
-- **功能代码基线自动化验收**：WebUI Checks run `51487980398`、WebUI Browser Smoke run `51487980455`、Required Checks run `51487980431`、Integration CI run `51487980463` 均 completed/success。Integration CI 覆盖根模块 Test/Vet、StockQA/Data/Quant MariaDB、News/Research/Researchflow 跨模块测试、Worker MariaDB/Redis、Quant 策略 L3、Compose、WebUI 测试和镜像构建。
-- **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API 已有实现；当前执行 SQA-009 WebUI 和真实部署跨浏览器恢复验收。旧的“启动 SQA-007 持久化”计划已过期。
+- **功能代码基线自动化验收**：Required Checks run `51490878847`、Integration CI run `51490878834`、Go Test Suite run `51490878884` 均 completed/success；WebUI Checks run `51489972783`、Browser Smoke run `51489972753`、Quant Module Validation run `51489972759` 也 completed/success。Integration CI 覆盖根模块 Test/Vet、StockQA/Data/Quant MariaDB、News/Research/Researchflow 跨模块测试、Worker MariaDB/Redis、Quant 策略 L3、Compose、WebUI 测试和镜像构建。
+- **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API 已有实现；请求取消后助手消息仍有 5 秒持久化窗口，避免问股历史只留下用户消息；当前执行 SQA-009 真实部署跨浏览器恢复验收。旧的“启动 SQA-007 持久化”计划已过期。
 - **其他真实环境边界**：NAS 部署、真实 Owner Session 跨浏览器验证、真实外部 Provider 和真实 LLM Gateway 调用不能由 CI 代替。
 - **后续顺序**：先完成 QSR-005 的 NAS 跨浏览器验收；并行收尾 StockQA SQA-009 的真实部署验收；QSR-005 关闭后再启动 QSR-006/回测输入事实闭环。
 
