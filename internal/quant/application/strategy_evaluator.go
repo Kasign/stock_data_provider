@@ -17,7 +17,7 @@ import (
 var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation input")
 
 // StrategyEvaluatorAlgorithmVersion 固定当前规则解释器语义；升级时必须显式提升版本。
-const StrategyEvaluatorAlgorithmVersion = "strategy-evaluator.v1"
+const StrategyEvaluatorAlgorithmVersion = strategy.AlgorithmVersionV1
 
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。

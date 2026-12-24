@@ -43,8 +43,8 @@
   "definition": {
     "name": "动量策略",
     "description": "",
-    "rule_set_version": "1.0.0",
-    "algorithm_version": "1.0.0",
+    "rule_set_version": "rules.v1",
+    "algorithm_version": "strategy-evaluator.v1",
     "rules": {
       "combination": "all",
       "rules": [
@@ -65,7 +65,7 @@
 ```
 
 - `definition.name` 必填，最多 120 字节；`description` 最多 2000 字节。
-- `rule_set_version` 必填，最多 64 字节；`algorithm_version` 必填，最多 128 字节。
+- `rule_set_version` 当前只支持 `rules.v1`；`algorithm_version` 当前只支持 `strategy-evaluator.v1`。未知版本在保存时拒绝，不能保存后等到运行时才失败。
 - `rules` 必须是严格 RuleSet 对象：`combination` 为 `all` 或 `any`，`rules` 至少一条；每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
 - `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
