@@ -193,7 +193,7 @@ type questionTurnMetadata struct {
 
 
 var (
-	questionFailureBearerPattern = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*bearer\s+)[^\s,;]+`)
+	questionFailureAuthorizationPattern = regexp.MustCompile(`(?i)(authorization\s*[:=]\s*)(?:bearer\s+)?[^\s,;]+`)
 	questionFailureSecretPattern = regexp.MustCompile(`(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password)(["']?\s*[:=]\s*["']?)[^&\s,"'}]+`)
 	questionFailureQueryPattern  = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|signature)=)[^&\s]+`)
 )
@@ -205,7 +205,7 @@ func sanitizeQuestionFailureDetail(cause error) string {
 		return ""
 	}
 	detail := strings.TrimSpace(cause.Error())
-	detail = questionFailureBearerPattern.ReplaceAllString(detail, "$1[REDACTED]")
+	detail = questionFailureAuthorizationPattern.ReplaceAllString(detail, "$1[REDACTED]")
 	detail = questionFailureSecretPattern.ReplaceAllString(detail, "$1$2[REDACTED]")
 	detail = questionFailureQueryPattern.ReplaceAllString(detail, "$1[REDACTED]")
 	runes := []rune(detail)
