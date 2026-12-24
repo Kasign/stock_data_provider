@@ -163,7 +163,9 @@ func (h *ownerSessionHTTPHandler) login(w http.ResponseWriter, r *http.Request) 
 	}
 	var input ownerLoginRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
-		if writeRequestBodyTooLarge(w, r, err) { return }
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
 		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_login_request", "login request is invalid", err))
 		return
 	}
