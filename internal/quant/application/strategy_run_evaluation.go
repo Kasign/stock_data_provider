@@ -131,8 +131,12 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 }
 
 func validStrategyRunSystemAsOf(value time.Time) bool {
-	// Run Read Model 已统一转成 UTC；拒绝零值和非 UTC，避免下游拿本机时区猜测研究截止时间。
-	return !value.IsZero() && value.Location() == time.UTC
+	// Run Read Model 必须是有效 UTC 时刻；只判断实际偏移，不依赖 Go Location 对象身份。
+	if value.IsZero() {
+		return false
+	}
+	_, offset := value.Zone()
+	return offset == 0
 }
 
 func (usecase *EvaluateStrategyForRun) validateRequest(

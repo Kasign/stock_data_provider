@@ -418,3 +418,10 @@ func TestEvaluateStrategyForRunRejectsRepositoryReturningAnotherVersion(t *testi
 		t.Fatalf("wrong strategy version error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
+
+func TestValidStrategyRunSystemAsOfAcceptsZeroOffsetLocation(t *testing.T) {
+	value := strategyRunSystemAsOf().In(time.FixedZone("UTC+0", 0))
+	if !validStrategyRunSystemAsOf(value) {
+		t.Fatal("zero-offset Run cutoff must be accepted regardless of Location identity")
+	}
+}

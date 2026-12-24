@@ -51,8 +51,7 @@ type reportResearchInputEnvelope struct {
 }
 
 type reportResearchQuantTarget struct {
-	Symbol    string `json:"symbol"`
-	TradeDate string `json:"trade_date"`
+	Symbol string `json:"symbol"`
 }
 
 // PrepareCreateRunParameters 使用 CreateRun 冻结的 SystemAsOf 准备新闻输入。
@@ -77,28 +76,25 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
 		SearchOutcomes: []newscontract.PreparedProviderOutcome{}, SearchIngestFailureReasons: map[string]int{},
 		Diagnostics: append([]string{}, diagnostics...),
 	}
-	if target.Symbol == "" || !validResearchSecuritySymbol(target.Symbol) || target.TradeDate == "" ||
-		containsResearchflowDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
-		prepared.Status = "skipped"
-		prepared.Diagnostics = append(prepared.Diagnostics, "news_target_security_or_trade_date_unavailable")
-		return injectResearchNewsInputs(envelope, prepared)
-	}
-
-	from, tradeDateEnd, err := researchNewsWindow(target.TradeDate)
-	if err != nil {
-		prepared.Status = "skipped"
-		prepared.Diagnostics = append(prepared.Diagnostics, "news_trade_date_invalid")
-		return injectResearchNewsInputs(envelope, prepared)
-	}
 	if systemAsOf.IsZero() {
 		return nil, errors.New("CreateRun SystemAsOf is required for news input preparation")
 	}
-	// 新闻必须同时满足交易日窗口和 Run 的研究时点，统一取两者较早值。
-	// 这里直接使用 CreateRun 传入的时间，不在 News 或 Researchflow 重新计算 SystemAsOf。
-	cutoff := tradeDateEnd
-	if systemAsOf.Before(cutoff) {
-		cutoff = systemAsOf.UTC()
+	if target.Symbol == "" || !validResearchSecuritySymbol(target.Symbol) ||
+		containsResearchflowDiagnostic(diagnostics, "news_quant_target_symbol_mismatch") {
+		prepared.Status = "skipped"
+		prepared.Diagnostics = append(prepared.Diagnostics, "news_target_security_unavailable")
+		return injectResearchNewsInputs(envelope, prepared)
 	}
+
+	// 新闻窗口以 Run 研究截止时间所在的上海自然日为基准，向前取三天。
+	// 不读取 Risk 的 trade_date，避免一个 Stage 的参数控制 News 的输入范围。
+	researchDate := systemAsOf.In(researchShanghaiLocation()).Format("2006-01-02")
+	from, _, err := researchNewsWindow(researchDate)
+	if err != nil {
+		return nil, fmt.Errorf("derive news window from Run research cutoff: %w", err)
+	}
+	// 新闻发布时间是唯一业务时间；最终截止点直接使用 Run 冻结的研究时间。
+	cutoff := systemAsOf.UTC()
 
 	feedCandidates, feedDiagnostics, feedErr := p.news.ListFeedCandidates(ctx, from, cutoff, systemAsOf)
 	if err := ctx.Err(); err != nil {
@@ -289,9 +285,6 @@ func resolveReportResearchTarget(stages map[string]json.RawMessage) (reportResea
 			target.Symbol = strings.TrimSpace(value.Symbol)
 		} else if value.Symbol != "" && target.Symbol != strings.TrimSpace(value.Symbol) {
 			diagnostics = append(diagnostics, "news_quant_target_symbol_mismatch")
-		}
-		if code == "quant.risk" {
-			target.TradeDate = strings.TrimSpace(value.TradeDate)
 		}
 	}
 	return target, diagnostics

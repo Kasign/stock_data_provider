@@ -98,8 +98,7 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 	parameters := json.RawMessage(`{"stages":{
 		"quant.sma20":{"symbol":"600000.SH"},
 		"quant.factor":{"symbol":"600000.SH"},
-		"quant.trend":{"symbol":"600000.SH"},
-		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
+		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
 		context.Background(), to, "create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters,
@@ -161,8 +160,7 @@ func TestNewsRunInputPreparerPreservesPartialSearchProviderOutcomes(t *testing.T
 	parameters := json.RawMessage(`{"stages":{
 		"quant.sma20":{"symbol":"600000.SH"},
 		"quant.factor":{"symbol":"600000.SH"},
-		"quant.trend":{"symbol":"600000.SH"},
-		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
+		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
 		context.Background(), to, "partial-search", reportResearchTemplateRef, "1.1.0", parameters,
@@ -224,8 +222,7 @@ func TestNewsRunInputPreparerUsesRunSystemAsOfForBothSources(t *testing.T) {
 	parameters := json.RawMessage(`{"stages":{
 		"quant.sma20":{"symbol":"600000.SH"},
 		"quant.factor":{"symbol":"600000.SH"},
-		"quant.trend":{"symbol":"600000.SH"},
-		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-14"}
+		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
 		context.Background(), systemAsOf, "cutoff-test", reportResearchTemplateRef, "1.1.0", parameters,
@@ -255,6 +252,32 @@ func TestNewsRunInputPreparerUsesRunSystemAsOfForBothSources(t *testing.T) {
 		if !request.PublishedAtTo.Equal(systemAsOf) {
 			t.Fatalf("candidate admission cutoff = %v, want %s", request.PublishedAtTo, systemAsOf)
 		}
+	}
+}
+
+func TestNewsRunInputPreparerIgnoresRiskTradeDate(t *testing.T) {
+	cutoff := time.Date(2026, 12, 14, 2, 0, 0, 0, time.UTC)
+	from, _, err := researchNewsWindow("2026-12-14")
+	if err != nil {
+		t.Fatal(err)
+	}
+	news := &newsRunInputSourceFake{}
+	preparer, err := NewNewsRunInputPreparer(news, &candidateAdmissionFake{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parameters := json.RawMessage(`{"stages":{
+		"quant.sma20":{"symbol":"600000.SH"},
+		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-01"}
+	}}`)
+	if _, err := preparer.PrepareCreateRunParameters(
+		context.Background(), cutoff, "risk-date-is-independent", reportResearchTemplateRef, "1.1.0", parameters,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if !news.feedFrom.Equal(from) || !news.feedTo.Equal(cutoff) {
+		t.Fatalf("News window must follow Run cutoff, not Risk trade_date: got %s..%s, want %s..%s",
+			news.feedFrom, news.feedTo, from, cutoff)
 	}
 }
 
