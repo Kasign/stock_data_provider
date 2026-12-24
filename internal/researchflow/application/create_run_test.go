@@ -647,7 +647,7 @@ func TestCreateRunIgnoresUnrelatedContextDeadline(t *testing.T) {
 	}
 }
 
-func TestCreateRunUsesHistoricalResearchCutoffAndKeepsCreationClockSeparate(t *testing.T) {
+func TestCreateRunUsesDatabaseClockAsResearchCutoffAndKeepsCreationClockSeparate(t *testing.T) {
 	createdAt := time.Date(2026, 12, 15, 6, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
 	tmpl.Ref = "report.research"
@@ -663,7 +663,7 @@ func TestCreateRunUsesHistoricalResearchCutoffAndKeepsCreationClockSeparate(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantAsOf := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	wantAsOf := createdAt
 	if !got.Run.SystemAsOf.Equal(wantAsOf) {
 		t.Fatalf("system_as_of = %s, want historical cutoff %s", got.Run.SystemAsOf, wantAsOf)
 	}
@@ -675,7 +675,7 @@ func TestCreateRunUsesHistoricalResearchCutoffAndKeepsCreationClockSeparate(t *t
 	}
 }
 
-func TestCreateRunRejectsHistoricalCutoffLaterThanCreationClock(t *testing.T) {
+func TestCreateRunDoesNotAdvanceResearchCutoffToRiskTradeDate(t *testing.T) {
 	createdAt := time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
 	tmpl.Ref = "report.research"
@@ -687,11 +687,15 @@ func TestCreateRunRejectsHistoricalCutoffLaterThanCreationClock(t *testing.T) {
 	cmd := command(createdAt)
 	cmd.TemplateRef = tmpl.Ref
 	cmd.Parameters = json.RawMessage(`{"stages":{"quant.risk":{"trade_date":"2026-12-11"}}}`)
-	if _, err := service.CreateRun(context.Background(), cmd); !errors.Is(err, domain.ErrInvalidCommand) {
-		t.Fatalf("future historical cutoff should be rejected, got %v", err)
+	got, err := service.CreateRun(context.Background(), cmd)
+	if err != nil {
+		t.Fatalf("Risk trade_date must not replace the database research cutoff: %v", err)
 	}
-	if repo.created != nil {
-		t.Fatal("Run with a future system_as_of must not be persisted")
+	if !got.Run.SystemAsOf.Equal(createdAt) {
+		t.Fatalf("system_as_of = %s, want database clock %s", got.Run.SystemAsOf, createdAt)
+	}
+	if repo.created == nil {
+		t.Fatal("Run with a valid database research cutoff should be persisted")
 	}
 }
 
@@ -711,7 +715,7 @@ func TestCreateRunUsesHistoricalCutoffForQuantResearchTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	want := createdAt
 	if !got.Run.SystemAsOf.Equal(want) {
 		t.Fatalf("quant.research system_as_of = %s, want %s", got.Run.SystemAsOf, want)
 	}
