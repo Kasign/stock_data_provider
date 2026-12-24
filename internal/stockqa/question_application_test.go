@@ -131,6 +131,19 @@ func TestQuestionApplicationCarriesRecentConversationContext(t *testing.T) {
 	}
 }
 
+func TestBuildQuestionWithRecentContextSkipsFailedAssistantMessages(t *testing.T) {
+	question := buildQuestionWithRecentContext("继续分析", []Message{
+		{ID: "user", Role: "user", Status: "complete", Content: "分析贵州茅台"},
+		{ID: "failed", Role: "assistant", Status: "failed", Content: "读取数据失败，请稍后重试。"},
+	}, "")
+	if !strings.Contains(question, "分析贵州茅台") {
+		t.Fatalf("正常历史用户问题没有保留: %q", question)
+	}
+	if strings.Contains(question, "读取数据失败") {
+		t.Fatalf("失败助手消息不应污染后续追问上下文: %q", question)
+	}
+}
+
 func TestQuestionApplicationPersistsUserAndAssistantMessages(t *testing.T) {
 	repository := &questionApplicationRepositoryStub{conversation: Conversation{
 		ID: "conv_test", OwnerSubject: "owner", Title: "问股",
