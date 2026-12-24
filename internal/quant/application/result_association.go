@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/result"
-	"time"
 )
 
 const (
@@ -29,8 +29,9 @@ type RunStageSnapshot struct {
 }
 
 type RunStageSet struct {
-	RunRef     string
-	RunStatus  string
+	RunRef    string
+	RunStatus string
+	// SystemAsOf 是 Researchflow Run 创建时冻结的 PIT 截止时点。
 	SystemAsOf time.Time
 	Stages     []RunStageSnapshot
 }

@@ -41,8 +41,9 @@ type RunStageSnapshot struct {
 
 // RunStageSet is the Researchflow-owned read projection for Stage association.
 type RunStageSet struct {
-	RunRef     string
-	RunStatus  string
+	RunRef    string
+	RunStatus string
+	// SystemAsOf 是 Run 创建时冻结的研究信息截止时点，不能由消费者重新取当前时间。
 	SystemAsOf time.Time
 	Stages     []RunStageSnapshot
 }
