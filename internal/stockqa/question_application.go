@@ -309,9 +309,8 @@ func buildQuestionWithRecentContext(question string, messages []Message, current
 					lines = append(lines, item.role+"："+content)
 				}
 			}
-			// 无论回答成功还是失败，都结束这段待配对的用户问题。
+			// 回答成功或失败都会结束待配对问题；并发交错一旦出现，本次历史快照剩余部分不再配对。
 			pendingUser = nil
-			ambiguousTurn = false
 		default:
 			pendingUser = nil
 			ambiguousTurn = false
