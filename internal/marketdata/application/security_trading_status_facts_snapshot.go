@@ -61,7 +61,7 @@ func (c *SecurityTradingStatusFactsSnapshotCreator) Create(
 	if symbol == "" || tradeDate == "" || purpose == "" {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot identity is incomplete")
 	}
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if systemAsOf.IsZero() || !zeroUTCOffset(systemAsOf) {
 		return SecurityTradingStatusFactsSnapshotReferences{}, errors.New("trading-status facts snapshot system_as_of must be UTC")
 	}
 	_, callerRef, _, err := trustedDataPrincipal(ctx)

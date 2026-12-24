@@ -208,7 +208,7 @@ func (c *OrderBookFactsSnapshotCreator) Create(
 	if c == nil || c.collector == nil || c.owner == nil || ctx == nil {
 		return OrderBookFactsSnapshotReferences{}, ErrOrderBookFactsSnapshotCreationUnavailable
 	}
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if systemAsOf.IsZero() || !zeroUTCOffset(systemAsOf) {
 		return OrderBookFactsSnapshotReferences{}, errors.New("order-book facts snapshot requires a UTC system_as_of")
 	}
 	snapshotRef, err := c.collector.Persist(ctx, symbol, systemAsOf, purpose)

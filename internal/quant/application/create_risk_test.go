@@ -570,3 +570,16 @@ func TestCreateRiskServiceAcceptsZeroOffsetLocationForRunCutoff(t *testing.T) {
 		t.Fatalf("zero-offset Run cutoff must be accepted: %v", err)
 	}
 }
+
+func TestValidateRiskSnapshotBindingUsesShanghaiResearchDate(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	snapshot.SystemAsOf = "2026-11-24T23:00:00Z"
+	request := CreateRiskRequest{
+		SnapshotRef: snapshot.SnapshotRef, AuthorizationRef: snapshot.AuthorizationRef,
+		SystemAsOf: time.Date(2026, 11, 24, 23, 30, 0, 0, time.UTC),
+	}
+	parameters := riskParameters{Symbol: snapshot.Symbol, TradeDate: snapshot.TradeDate}
+	if err := validateRiskSnapshotBinding(snapshot, request, parameters, time.Time{}); err != nil {
+		t.Fatalf("Shanghai trade date 2026-11-25 is valid at 2026-11-25 07:30 Shanghai cutoff: %v", err)
+	}
+}

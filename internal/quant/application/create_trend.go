@@ -96,7 +96,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil || service.now == nil ||
 		ctx == nil ||
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
-		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
+		request.SystemAsOf.IsZero() || !hasZeroUTCOffset(request.SystemAsOf) ||
 		len(request.Parameters) == 0 || len(request.Parameters) > trendMaxParamsBytes ||
 		!json.Valid(request.Parameters) || !canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return TrendExecutionResult{}, ErrInvalidCreateTrendRequest

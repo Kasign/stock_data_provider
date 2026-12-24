@@ -174,10 +174,10 @@ func BuildSecurityTradingStatusFactsSnapshot(
 	if !validDailyBarsCloseSeriesPurpose(purposeCode) {
 		return SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("unsupported trading-status facts purpose_code %q", purposeCode)
 	}
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if systemAsOf.IsZero() || !isZeroUTCOffset(systemAsOf) {
 		return SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts system_as_of must be a UTC time")
 	}
-	if availableAt.IsZero() || availableAt.Location() != time.UTC || availableAt.After(systemAsOf) {
+	if availableAt.IsZero() || !isZeroUTCOffset(availableAt) || availableAt.After(systemAsOf) {
 		return SecurityTradingStatusFactsSnapshot{}, errors.New("trading-status facts available_at must be a UTC source time no later than system_as_of")
 	}
 	canonicalSources, err := canonicalTradingStatusFactsSources(sources)
@@ -240,11 +240,11 @@ func (snapshot SecurityTradingStatusFactsSnapshot) Verify() error {
 		return errors.New("trading-status facts manifest available_at and system_as_of are required")
 	}
 	systemAsOf, err := time.Parse(time.RFC3339Nano, manifest.SystemAsOf)
-	if err != nil || systemAsOf.Location() != time.UTC {
+	if err != nil || !isZeroUTCOffset(systemAsOf) {
 		return errors.New("trading-status facts manifest system_as_of must be canonical UTC")
 	}
 	availableAt, err := time.Parse(time.RFC3339Nano, manifest.AvailableAt)
-	if err != nil || availableAt.Location() != time.UTC || availableAt.After(systemAsOf) {
+	if err != nil || !isZeroUTCOffset(availableAt) || availableAt.After(systemAsOf) {
 		return errors.New("trading-status facts manifest available_at must be canonical UTC and no later than system_as_of")
 	}
 	if !validDailyBarsCloseSeriesNonBlank(manifest.SnapshotRef) ||

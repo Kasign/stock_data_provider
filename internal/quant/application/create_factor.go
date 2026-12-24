@@ -116,7 +116,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil || service.now == nil ||
 		ctx == nil || strings.TrimSpace(request.FactorCode) == "" ||
 		strings.TrimSpace(request.SnapshotRef) == "" || strings.TrimSpace(request.AuthorizationRef) == "" ||
-		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
+		request.SystemAsOf.IsZero() || !hasZeroUTCOffset(request.SystemAsOf) ||
 		len(request.Parameters) == 0 || len(request.Parameters) > factorMaxParamsBytes ||
 		!json.Valid(request.Parameters) || !canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return FactorExecutionResult{}, ErrInvalidCreateFactorRequest

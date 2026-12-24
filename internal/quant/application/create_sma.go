@@ -136,7 +136,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if service == nil || service.snapshots == nil || service.registry == nil || service.persister == nil ||
 		ctx == nil || strings.TrimSpace(request.SnapshotRef) == "" ||
 		strings.TrimSpace(request.AuthorizationRef) == "" || request.SystemAsOf.IsZero() ||
-		request.SystemAsOf.Location() != time.UTC || len(request.Parameters) == 0 || !json.Valid(request.Parameters) ||
+		!hasZeroUTCOffset(request.SystemAsOf) || len(request.Parameters) == 0 || !json.Valid(request.Parameters) ||
 		!canonicalProviderCodeSet(request.AllowedProviderCodes) {
 		return SMAExecutionResult{}, ErrInvalidCreateSMARequest
 	}
