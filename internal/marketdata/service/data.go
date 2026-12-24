@@ -5307,8 +5307,8 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if err != nil {
 		return nil, nil, coverageEvidence, err
 	}
-	if asOf.IsZero() || asOf.After(s.nowUTC()) {
-		return nil, nil, coverageEvidence, errors.New("daily-bar as_of must be a valid non-future timestamp")
+	if asOf.IsZero() {
+		return nil, nil, coverageEvidence, errors.New("daily-bar as_of timestamp is required")
 	}
 	if limit <= 0 {
 		limit = s.defaultBars
@@ -5331,8 +5331,10 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	if err != nil || parsedEnd.Format("2006-01-02") != end {
 		return nil, nil, coverageEvidence, fmt.Errorf("invalid end date %q", end)
 	}
+	// 用户请求的日期窗口可以宽于历史研究截止日期；真正读取时将窗口末端截到截止日。
+	// 这样既不会读入未来交易日，也不会因为请求窗口写得较宽而拒绝整次研究。
 	if end > asOfDate {
-		return nil, nil, coverageEvidence, errors.New("end date must not be after as_of date in Asia/Shanghai")
+		end = asOfDate
 	}
 	if start != "" && start > end {
 		return nil, nil, coverageEvidence, errors.New("start date must not be after end date")

@@ -147,9 +147,9 @@ type DailyBar struct {
 }
 
 // DailyBarsQuery 定义当前视图或历史日线读取的显式参数。
-// SystemObservedAtCutoff 沿用既有字段名；在 PIT 查询中它承载研究业务截止时间，
-// 按 trade_date 和来源业务修订时间筛选，不得据此过滤 FetchedAt/NormalizedAt/SystemObservedAt。
-// 该字段为 nil 时读取当前视图。
+// SystemObservedAtCutoff 是历史研究截止时间（字段名暂沿用旧名）。
+// PIT 查询按 trade_date 和来源业务修订时间筛选，不得过滤 FetchedAt/NormalizedAt/SystemObservedAt。
+// 请求 EndDate 晚于截止日期时，Data 会自动截到截止日期；该字段为 nil 时读取当前视图。
 type DailyBarsQuery struct {
 	Symbol                 string
 	StartDate              string // 包含边界，格式为 YYYY-MM-DD；空值由 DataService 按现有规则处理。

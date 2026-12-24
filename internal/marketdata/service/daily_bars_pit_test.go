@@ -73,11 +73,13 @@ func TestDailyBarsAsOfRequiresRevisionStorage(t *testing.T) {
 	}
 }
 
-func TestDailyBarsAsOfRejectsFutureTimestampWithoutProviderFallback(t *testing.T) {
+func TestDailyBarsAsOfDoesNotCompareDatabaseCutoffWithApplicationClock(t *testing.T) {
 	svc := &DataService{defaultBars: 200, maxBars: 2000}
+	// PIT 截止时间由 Run 创建时的数据库时钟冻结；Data 不应再用应用时钟重复比较。
+	// 此处无存储，因此有效的非零截止时间最终应得到“PIT 存储不可用”，而不是时钟校验错误。
 	_, _, err := svc.DailyBarsAsOf(context.Background(), "600519.SH", "", "", 100, model.AdjustmentNone, time.Now().UTC().Add(time.Hour))
-	if err == nil || errors.Is(err, ErrDailyBarsAsOfUnavailable) {
-		t.Fatalf("future as_of should fail validation before storage lookup, got %v", err)
+	if !errors.Is(err, ErrDailyBarsAsOfUnavailable) {
+		t.Fatalf("valid cutoff must proceed to storage lookup without application-clock comparison, got %v", err)
 	}
 }
 
