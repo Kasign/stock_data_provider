@@ -269,12 +269,8 @@ func (a *QuestionApplication) persistFailedTurn(
 // 只取消息正文，不读取旧轮次的 Metadata 或 EvidenceSummary，避免把旧行情证据冒充本轮证据。
 func buildQuestionWithRecentContext(question string, messages []Message, currentMessageID string) string {
 	question = strings.TrimSpace(question)
-	available := maxQuestionLength - len([]rune(question)) - 80
-	if available <= 0 {
+	if maxQuestionLength-len([]rune(question))-80 <= 0 {
 		return question
-	}
-	if available > 1200 {
-		available = 1200
 	}
 	lines := make([]string, 0, len(messages))
 	for _, message := range messages {
