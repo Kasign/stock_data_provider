@@ -52,6 +52,7 @@ type ResearchflowDependencies struct {
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
 type ResearchflowCapabilities struct {
 	declaration                  stageport.ModuleCapabilities
+	now                          func() time.Time
 	db                           *sql.DB
 	repository                   resultRepository
 	tradingFactsPreparer         quantcontract.TradingFactsPreparer
@@ -179,7 +180,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
 	}
 	return &ResearchflowCapabilities{
-		declaration: declaration, db: dependencies.DB, repository: repository,
+		declaration: declaration, db: dependencies.DB, repository: repository, now: dependencies.Now,
 		tradingFactsPreparer:   dependencies.TradingFactsPreparer,
 		orderBookFactsPreparer: dependencies.OrderBookFactsPreparer,
 		limitPoolFactsPreparer: dependencies.LimitPoolFactsPreparer,
@@ -228,7 +229,17 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 		_ = json.Unmarshal(rawRisk, &historicalRisk)
 		historicalRisk.TradeDate = strings.TrimSpace(historicalRisk.TradeDate)
 	}
-	historicalRiskRun := historicalRisk.TradeDate != ""
+	// 实时盘口接口没有历史日期参数：只有目标交易日等于当前上海日期时才能预采集。
+	// 不能仅凭 Risk 参数存在 trade_date 就认定为历史 Run，因为正常 Risk 请求也必须带日期。
+	riskDateIsNotCurrent := false
+	if historicalRisk.TradeDate != "" {
+		if c.now == nil {
+			return errors.New("Quant Risk preparation clock is unavailable")
+		}
+		shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+		currentTradeDate := c.now().In(shanghai).Format("2006-01-02")
+		riskDateIsNotCurrent = historicalRisk.TradeDate != currentTradeDate
+	}
 
 	windows := make(map[string]*dailyBarsPreparationWindow)
 	addWindow := func(stageCode string, raw json.RawMessage) {
@@ -344,14 +355,14 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 					return err
 				}
 			}
-			if !historicalRiskRun && c.orderBookFactsPreparer != nil {
+			if !riskDateIsNotCurrent && c.orderBookFactsPreparer != nil {
 				if err := prepareRiskFact("order_book", func() error {
 					return c.orderBookFactsPreparer.PrepareOrderBookFacts(ctx, riskInput.Symbol)
 				}); err != nil {
 					return err
 				}
-			} else if historicalRiskRun {
-				slog.Info("Quant historical Run skips OrderBook preparation because the Provider exposes only current data",
+			} else if riskDateIsNotCurrent {
+				slog.Info("Quant Run skips current-only OrderBook preparation because trade_date is not the current Shanghai date",
 					"stage_code", QuantRiskStageCode, "symbol", riskInput.Symbol, "trade_date", riskInput.TradeDate)
 			}
 			if c.limitPoolFactsPreparer != nil {
