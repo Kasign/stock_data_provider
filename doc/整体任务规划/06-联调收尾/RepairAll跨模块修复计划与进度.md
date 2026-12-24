@@ -9,7 +9,7 @@
 ---
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **代码核验基线**：`repair_all` 分支当前 HEAD `2708e232dab69e2a66bb58910aa6332dd6e26506`；本轮已修改 Researchflow 报告上下文质量映射。本轮只在 `repair_all` 工作。该业务代码 HEAD 的 CI 尚未核实完成；最近一次整组自动化通过基线仍是历史 SHA，不能把旧结果套用到当前代码。
+- **代码核验基线**：本轮业务代码提交 `2708e232dab69e2a66bb58910aa6332dd6e26506`；文档同步提交后，`repair_all` 当前分支 HEAD 为 `ad96bf424857556a927c6a22a0ae565bff5b9398`。本轮只在 `repair_all` 工作。该业务代码 HEAD 的 CI 尚未核实完成；最近一次整组自动化通过基线仍是历史 SHA，不能把旧结果套用到当前代码。
 - **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API、SQA-009 WebUI 接入和服务端历史恢复代码均已具备。最近 8 条历史消息在提交开始时读取；只把完整成功的 user/assistant 轮次加入上下文，失败轮次、未完成轮次和并发交错后无法确认归属的消息不进入上下文。当前仍待真实 LLM Gateway 追问和 NAS 跨浏览器恢复验收。
 - **StockQA 历史读取**：会话列表已使用服务端复合游标分页，WebUI 逐页读取；消息历史按序号游标逐页读取并校验连续性。此前“最多 100 个会话且无游标分页”的记录已过期。
 - **QSR-005 策略主线**：策略定义/不可变版本、精确 Decimal 规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。MariaDB/Redis Worker L3 已覆盖同一 Run 的多指标 Factor 结果及独立 ResultID；真实 NAS Owner Session 历史读取和跨浏览器策略结果回读仍待完成。完成前不启动 QSR-006 回测。
