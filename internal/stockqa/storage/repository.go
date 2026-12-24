@@ -204,6 +204,51 @@ func (r *Repository) AppendMessage(ctx context.Context, value stockqa.Message) (
 }
 
 // ListMessages 按序号读取指定会话的消息；afterSequence 用于后续增量加载。
+// ListRecentMessages 只读取会话最近几条消息，避免长会话为了追问上下文而全量扫描历史。
+func (r *Repository) ListRecentMessages(ctx context.Context, ownerSubject, conversationID string, limit int) ([]stockqa.Message, error) {
+	if r == nil || r.db == nil {
+		return nil, ErrInvalidRepository
+	}
+	if ctx == nil || ownerSubject == "" || conversationID == "" || limit < 1 || limit > 20 {
+		return nil, errors.New("最近问股消息查询参数无效")
+	}
+	var exists int
+	if err := r.db.QueryRowContext(ctx,
+		"SELECT 1 FROM stockqa_conversations WHERE owner_subject=? AND conversation_id=?",
+		ownerSubject, conversationID).Scan(&exists); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, stockqa.ErrConversationNotFound
+		}
+		return nil, fmt.Errorf("确认问股会话归属失败: %w", err)
+	}
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT message_id, conversation_id, owner_subject, sequence_no, role, status, content, metadata, created_at FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? ORDER BY sequence_no DESC LIMIT ?",
+		ownerSubject, conversationID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("查询最近问股消息失败: %w", err)
+	}
+	defer rows.Close()
+	values := make([]stockqa.Message, 0, limit)
+	for rows.Next() {
+		var value stockqa.Message
+		var metadata string
+		if err := rows.Scan(&value.ID, &value.ConversationID, &value.OwnerSubject, &value.Sequence,
+			&value.Role, &value.Status, &value.Content, &metadata, &value.CreatedAt); err != nil {
+			return nil, fmt.Errorf("读取最近问股消息失败: %w", err)
+		}
+		value.Metadata = json.RawMessage(metadata)
+		values = append(values, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("读取最近问股消息列表失败: %w", err)
+	}
+	// SQL 为了高效取最新记录使用倒序；交给上层前恢复成正常对话顺序。
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+	}
+	return values, nil
+}
+
 func (r *Repository) ListMessages(ctx context.Context, ownerSubject, conversationID string, afterSequence uint64, limit int) ([]stockqa.Message, error) {
 	if r == nil || r.db == nil {
 		return nil, ErrInvalidRepository
