@@ -160,9 +160,10 @@ func TestBuildQuestionWithRecentContextSkipsAmbiguousConcurrentTurns(t *testing.
 		{ID: "user-a", Role: "user", Status: "complete", Content: "分析贵州茅台"},
 		{ID: "user-b", Role: "user", Status: "complete", Content: "分析宁德时代"},
 		{ID: "assistant-a", Role: "assistant", Status: "complete", Content: "贵州茅台的回答"},
+		{ID: "user-c", Role: "user", Status: "complete", Content: "分析比亚迪"},
 		{ID: "assistant-b", Role: "assistant", Status: "complete", Content: "宁德时代的回答"},
 	}, "")
-	if strings.Contains(question, "贵州茅台") || strings.Contains(question, "宁德时代") {
+	if strings.Contains(question, "贵州茅台") || strings.Contains(question, "宁德时代") || strings.Contains(question, "比亚迪") {
 		t.Fatalf("并发交错后无法确认归属的历史轮次不应进入上下文: %q", question)
 	}
 }
