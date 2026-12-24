@@ -392,3 +392,23 @@ func TestPrepareQuestionRejectsDomainsWithoutAReadImplementation(t *testing.T) {
 		}
 	}
 }
+
+
+func TestPrepareQuestionClarificationDoesNotRequireSplittingCompoundQuestion(t *testing.T) {
+	got, err := PrepareQuestion(
+		context.Background(),
+		Question{Text: "比较贵州茅台和五粮液的商业模式"},
+		fixedQuestionInterpreter{result: QuestionInterpretation{Status: InterpretationNeedsClarification}},
+		nil,
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != PreparationNeedsClarification {
+		t.Fatalf("status = %q, want clarification", got.Status)
+	}
+	if strings.Contains(got.Message, "拆分成单一问题") {
+		t.Fatalf("clarification should not force the user to split a compound question: %q", got.Message)
+	}
+}
