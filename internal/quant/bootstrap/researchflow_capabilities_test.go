@@ -203,6 +203,7 @@ func TestPrepareRunInputsPreparesRecoverableHistoricalRiskFactsAndSkipsLiveOrder
 	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
 	capabilities := &ResearchflowCapabilities{
 		tradingFactsPreparer: trading, orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+		now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 	}
 	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
@@ -219,6 +220,24 @@ func TestPrepareRunInputsPreparesRecoverableHistoricalRiskFactsAndSkipsLiveOrder
 	}
 }
 
+func TestPrepareRunInputsPreparesOrderBookForCurrentShanghaiTradeDate(t *testing.T) {
+	trading := &quantCapabilityTradingFactsPreparer{}
+	orderBook := &quantCapabilityOrderBookFactsPreparer{}
+	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
+	capabilities := &ResearchflowCapabilities{
+		tradingFactsPreparer: trading, orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+		// UTC 的前一日 16:00 已是上海次日 00:00，验证日期判断使用上海时区。
+		now: func() time.Time { return time.Date(2026, 12, 3, 16, 0, 0, 0, time.UTC) },
+	}
+	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
+	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
+		t.Fatalf("PrepareRunInputs: %v", err)
+	}
+	if trading.calls != 1 || limitPool.calls != 1 || orderBook.calls != 1 || orderBook.symbol != "600519.SH" {
+		t.Fatalf("current-day Risk facts were not all prepared: trading=%+v order_book=%+v limit_pool=%+v", trading, orderBook, limitPool)
+	}
+}
+
 func TestPrepareRunInputsPreparesHistoricalDailyBarsAlongsideRiskFacts(t *testing.T) {
 	dailyBars := &quantCapabilityDailyBarsPreparer{}
 	trading := &quantCapabilityTradingFactsPreparer{}
@@ -227,6 +246,7 @@ func TestPrepareRunInputsPreparesHistoricalDailyBarsAlongsideRiskFacts(t *testin
 	capabilities := &ResearchflowCapabilities{
 		dailyBarsPreparer: dailyBars, tradingFactsPreparer: trading,
 		orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+		now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 	}
 	parameters := json.RawMessage(`{"stages":{
 		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-04","limit":20},
