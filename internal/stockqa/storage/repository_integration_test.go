@@ -165,8 +165,9 @@ func TestStockQARepositoryPaginatesConversationsWithoutOverlap(t *testing.T) {
 		ids = append(ids, id)
 		value := stockqa.Conversation{
 			ID: id, OwnerSubject: "owner-page-" + suffix, Title: "分页测试",
-			CreatedAt: base.Add(time.Duration(index) * time.Minute),
-			UpdatedAt: base.Add(time.Duration(index) * time.Minute),
+			// 相同创建时间用于验证复合游标的会话 ID 次级排序。
+			CreatedAt: base,
+			UpdatedAt: base,
 		}
 		if err := repo.CreateConversation(ctx, value); err != nil {
 			t.Fatal(err)
@@ -181,10 +182,16 @@ func TestStockQARepositoryPaginatesConversationsWithoutOverlap(t *testing.T) {
 	if err != nil || len(first) != 2 {
 		t.Fatalf("第一页 = %+v，错误 = %v", first, err)
 	}
+	if first[0].ID != ids[2] || first[1].ID != ids[1] {
+		t.Fatalf("相同创建时间的第一页顺序错误：%+v", first)
+	}
 	cursor := &stockqa.ConversationCursor{CreatedAt: first[1].CreatedAt, ID: first[1].ID}
 	second, err := repo.ListConversations(ctx, "owner-page-"+suffix, cursor, 2)
 	if err != nil || len(second) != 1 {
 		t.Fatalf("第二页 = %+v，错误 = %v", second, err)
+	}
+	if second[0].ID != ids[0] {
+		t.Fatalf("相同创建时间的第二页顺序错误：%+v", second)
 	}
 	if second[0].ID == first[0].ID || second[0].ID == first[1].ID {
 		t.Fatalf("分页出现重复会话：第一页=%+v，第二页=%+v", first, second)

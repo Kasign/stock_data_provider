@@ -196,8 +196,9 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 		id := []string{"conv_page_0", "conv_page_1", "conv_page_2"}[index]
 		value := stockqa.Conversation{
 			ID: id, OwnerSubject: "owner", Title: "分页",
-			CreatedAt: base.Add(time.Duration(index) * time.Minute),
-			UpdatedAt: base.Add(time.Duration(index) * time.Minute),
+			// 三条会话使用相同创建时间，验证游标会继续按会话 ID 稳定排序。
+			CreatedAt: base,
+			UpdatedAt: base,
 		}
 		if err := repository.CreateConversation(context.Background(), value); err != nil {
 			t.Fatal(err)
@@ -216,8 +217,9 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 	if err := json.Unmarshal(first.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Items) != 2 || page.NextCursor == "" {
-		t.Fatalf("first page = %+v", page)
+	if len(page.Items) != 2 || page.NextCursor == "" ||
+		page.Items[0].ID != "conv_page_2" || page.Items[1].ID != "conv_page_1" {
+		t.Fatalf("first page order = %+v", page)
 	}
 	second := httptest.NewRecorder()
 	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet,
@@ -233,7 +235,7 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(last.Items) != 1 || last.NextCursor != "" ||
-		last.Items[0].ID == page.Items[0].ID || last.Items[0].ID == page.Items[1].ID {
+		last.Items[0].ID != "conv_page_0" {
 		t.Fatalf("second page = %+v", last)
 	}
 }
