@@ -143,7 +143,8 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
   - `news.search_candidates@1.0.0`；当 News Search 与 Feed 共用组合 Output Registry 时使用 `news.search_candidates@1.2.0`。
   - `news.feed_collection@1.0.0`：仅在 Feed 来源配置有效时装配。
   - `quant.sma20@2.0.0`、`quant.factor@2.0.0`、`quant.trend@2.0.0`、`quant.risk@2.0.1`：分别按对应 Quant Stage 的 Data 前置条件装配；Risk 模板版本随其绑定的 Output Registry 版本变化，当前绑定 `2.0.1`。
-  - `quant.research@1.1.0`：仅在四个基础 Quant Stage 与策略 Stage 均已装配时注册五 Stage 组合模板，绑定合并 Output Registry `1.9.0`；策略 Stage 为可选项，未选择策略时跳过，选择后等待 SMA20/Factor 完成再评估。四个基础 Stage 独立执行；单项输入不可用只阻断该 Stage，Run 可终态 `partial`。Risk 单 Stage Registry 版本由 Risk 模板单独绑定。
+  - `quant.research@1.4.0`：仅在四个基础 Quant Stage 与策略 Stage 均已装配时注册五 Stage 组合模板，绑定合并 Output Registry `1.10.0`；策略 Stage 为可选项，未选择策略时跳过，选择后等待 SMA20/Factor 进入终态再评估，不要求这两个可选 Stage 都成功。策略求值只消费当前 Run 已关联的有效 Indicator/Factor Result，缺失指标保留 `not_evaluable`。四个基础 Stage 独立执行；单项输入不可用只阻断该 Stage，Run 可终态 `partial`。Risk 单 Stage Registry 版本由 Risk 模板单独绑定。
+  - `report.research@1.4.0`：绑定合并 Output Registry `3.2.0`；News、SMA、Factor、Trend、Risk 独立执行，非成功 Stage 按模板传播为 `partial`；Risk 是完整报告的必要输入，无有效 RiskDecision 时不得生成完整报告。
 - 模板发布由 Server Composition 在启动装配阶段完成；部署环境不能假设上述模板全部可用。缺少前置条件时不注册相应模板，不伪造空 Stage 或默认 Provider。
 - Run API 负责 Run 创建、查询、取消及条件注册的受限结果读取；模板可用不代表完整 A 股研究分析、Research Context/Evidence、LLM 生成、Run 级硬风险门禁或完整研究报告已经完成。
 - Provider 数据质量、算法正确性、证据 PIT 和领域规则仍归各自模块；不改变本 HTTP 契约。
