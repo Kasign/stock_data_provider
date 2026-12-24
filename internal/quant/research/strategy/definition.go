@@ -83,8 +83,8 @@ func validJSONObject(raw json.RawMessage, max int) bool {
 	return decoder.Decode(new(any)) == io.EOF
 }
 
-// validRulesObject 要求规则配置是包含非空 rules 数组的对象，且每条规则也是对象。
-// 这里不预设指标、比较符或买卖阈值，避免在 Evaluator 规则尚未冻结前误定业务语义。
+// validRulesObject 使用唯一 RuleSet 解析器检查 all/any、规则编号、比较符和十进制阈值。
+// 指标是否有正式 Registry/Result 支持不在定义保存时猜测，由 Evaluator 按真实输入判断。
 func validRulesObject(raw json.RawMessage) bool {
 	if len(raw) > maxRulesBytes {
 		return false

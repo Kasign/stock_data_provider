@@ -65,7 +65,6 @@ func TestStrategyEvaluationStageExecutorRejectsMissingStrategySelection(t *testi
 	}
 }
 
-
 // TestStrategyEvaluationOutputDescriptorUsesStrongValidators 防止 Stage Output Registry 退化为仅检查 JSON 可解析。
 func TestStrategyEvaluationOutputDescriptorUsesStrongValidators(t *testing.T) {
 	descriptor := StrategyEvaluationOutputDescriptor()
