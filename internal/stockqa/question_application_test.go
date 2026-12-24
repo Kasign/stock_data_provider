@@ -43,13 +43,27 @@ func (r *questionApplicationRepositoryStub) AppendMessage(ctx context.Context, m
 func (r *questionApplicationRepositoryStub) ListMessages(context.Context, string, string, uint64, int) ([]Message, error) {
 	return append([]Message(nil), r.messages...), nil
 }
+func (r *questionApplicationRepositoryStub) ListRecentMessages(_ context.Context, owner, conversationID string, limit int) ([]Message, error) {
+	if owner != r.conversation.OwnerSubject || conversationID != r.conversation.ID {
+		return nil, ErrConversationNotFound
+	}
+	start := len(r.messages) - limit
+	if start < 0 {
+		start = 0
+	}
+	return append([]Message(nil), r.messages[start:]...), nil
+}
 
 type questionApplicationInterpreterStub struct {
 	result QuestionInterpretation
 	err    error
+	input  *string
 }
 
-func (s questionApplicationInterpreterStub) Interpret(context.Context, string) (QuestionInterpretation, error) {
+func (s questionApplicationInterpreterStub) Interpret(_ context.Context, input string) (QuestionInterpretation, error) {
+	if s.input != nil {
+		*s.input = input
+	}
 	return s.result, s.err
 }
 
@@ -58,16 +72,63 @@ type questionApplicationGeneratorStub struct {
 	answer     QuestionAnswer
 	err        error
 	cancel     context.CancelFunc
+	question   *string
 }
 
-func (s questionApplicationGeneratorStub) Generate(context.Context, string, QuestionDataResult) (QuestionAnswer, error) {
-	if s.repository != nil && len(s.repository.messages) != 1 {
+func (s questionApplicationGeneratorStub) Generate(_ context.Context, question string, _ QuestionDataResult) (QuestionAnswer, error) {
+	if s.question != nil {
+		*s.question = question
+	}
+	if s.repository != nil && (len(s.repository.messages) == 0 || s.repository.messages[len(s.repository.messages)-1].Role != "user") {
 		return QuestionAnswer{}, errors.New("用户消息必须先于模型调用持久化")
 	}
 	if s.cancel != nil {
 		s.cancel()
 	}
 	return s.answer, s.err
+}
+
+func TestQuestionApplicationCarriesRecentConversationContext(t *testing.T) {
+	now := time.Now().UTC()
+	repository := &questionApplicationRepositoryStub{
+		conversation: Conversation{
+			ID: "conv_test", OwnerSubject: "owner", Title: "问股",
+			CreatedAt: now, UpdatedAt: now,
+		},
+		messages: []Message{
+			{ID: "old-user", ConversationID: "conv_test", OwnerSubject: "owner", Role: "user", Status: "complete", Content: "分析贵州茅台最近的走势"},
+			{ID: "old-assistant", ConversationID: "conv_test", OwnerSubject: "owner", Role: "assistant", Status: "complete", Content: "上一轮讨论了贵州茅台的日线趋势。"},
+		},
+	}
+	var interpreterInput, generatorInput string
+	application, err := NewQuestionApplication(
+		repository,
+		questionApplicationInterpreterStub{
+			result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentGeneral},
+			input: &interpreterInput,
+		},
+		nil, nil, nil, nil,
+		questionApplicationGeneratorStub{
+			repository: repository, question: &generatorInput,
+			answer: QuestionAnswer{Content: "继续分析。"},
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = application.Ask(context.Background(), "owner", "conv_test", "那它的估值呢？")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{interpreterInput, generatorInput} {
+		if !strings.Contains(input, "上一轮讨论了贵州茅台的日线趋势。") ||
+			!strings.Contains(input, "当前问题：那它的估值呢？") {
+			t.Fatalf("追问没有携带最近对话上下文: %q", input)
+		}
+	}
+	if strings.Contains(generatorInput, "evidence_summary") || strings.Contains(generatorInput, "failure_detail") {
+		t.Fatalf("旧轮次元数据不应混入当前问题文本: %q", generatorInput)
+	}
 }
 
 func TestQuestionApplicationPersistsUserAndAssistantMessages(t *testing.T) {
