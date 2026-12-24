@@ -67,11 +67,11 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 	for _, item := range symbols {
 		baseClose := item.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
-			OutcomeBaseClose:               &baseClose,
-			OutcomeBaseAdjustmentBasis:     "none",
-			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + item.symbol,
-			OutcomeBaseQualityStatus:       "valid",
-			OutcomeBaseEvidence:            &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
+			OutcomeBaseClose:           &baseClose,
+			OutcomeBaseAdjustmentBasis: "none",
+			OutcomeBaseSourceRef:       "source:daily:outcome-base:" + item.symbol,
+			OutcomeBaseQualityStatus:   "valid",
+			OutcomeBaseEvidence:        &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: researchdata.ResearchUniverseMembership{
 				SecurityID:          item.securityID,
 				Symbol:              item.symbol,
@@ -95,7 +95,7 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 				ProviderCode:    "baostock",
 				QualityStatus:   "valid",
 				TradingStatus:   "traded",
-				CloseEvidence:   &researchdata.ResearchDecimalEvidence{
+				CloseEvidence: &researchdata.ResearchDecimalEvidence{
 					EvidenceKind: "source_token",
 					SourceToken:  value,
 				},
