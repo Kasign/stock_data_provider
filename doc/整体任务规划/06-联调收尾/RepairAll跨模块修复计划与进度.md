@@ -1,8 +1,8 @@
 ## 2026-12-24 时间约束整体 Review 与修复
 
-- **最新代码基线**：`repair_all` 分支最新业务代码提交 `f0f151e3a2a29519b31eebe9614721558c081711`。本轮只修改 `repair_all`，未切换分支。
+- **最新代码基线**：`repair_all` 分支最新业务代码提交 `95eaa4c75b02e3107bd8382a75951c944dfcdb92`。本轮只修改 `repair_all`，未切换分支。
 - **Researchflow**：Run 研究截止时间在输入准备前由数据库时钟冻结；Risk `trade_date` 不再覆盖 Run cutoff，也不再决定 News 窗口。
-- **MarketData / Quant**：日线 PIT 按实际 `trade_date` 判断，不再用请求 `EndDate` 代替实际行情日期；删除 Data 历史读取与应用当前时钟的重复比较；Quant Close Series 不再用 `trustedNow` 做第二次时钟校验；Risk 交易日期按上海日期判断。
+- **MarketData / Quant**：日线 PIT 按实际 `trade_date` 判断，不再用请求 `EndDate` 代替实际行情日期；删除 Data 历史读取与应用当前时钟的重复比较；Quant Close Series 不再用 `trustedNow` 做第二次时钟校验；Risk 交易日期按上海日期判断。 Data `DailyBarsAsOf` 同时排除 `IsPartial` 的未完成日线，Close Series Builder 再次拒绝 partial bar，避免把盘中未收盘 K 线作为完整日线计算输入。
 - **横截面研究日线**：Feature/Outcome 日线不再要求 Provider 提供 `BusinessAvailableAt`，只按 `TradeDate` 和交易日历窗口判断；决策日基准收盘价也不再要求秒级可用时间。历史证券池成员资格仍保留 `BusinessAvailableAt` PIT，避免未来成分股信息泄漏。
 - **Research Context / StockQA**：UTC 时间按实际零偏移判断，不再依赖 Go `Location` 对象身份；Research Data 时间字符串接受等价的 `Z` / `+00:00` 表示。
 - **News**：`published_at` 是唯一业务时间。Researchflow News 窗口按 Run cutoff 所在上海自然日向前三天，截止点直接使用 Run cutoff；Get/List Evidence、分页快照和 Cursor 不再因应用时钟与 DB cutoff 有轻微偏差而拒绝请求。`system_observed_at` 只作审计/排序，快照 CreatedAt/ExpiresAt 和 Cursor IssuedAt/ExpiresAt 只负责 TTL。
@@ -16,7 +16,7 @@
 - **Rank IC**：Observation 移除 `FactorAvailableAt` / `ForwardReturnAvailableAt`，不再从日线交易日拼接伪精确时间；Feature/Outcome 由 Data Snapshot 按 TradeDate 校验，OutcomeEndDate 不能晚于研究截止日。
 - **纯日线计算 Facade**：SMA20、Factor、Trend 不再注入应用进程时钟；`CalculationContext.Validate`、Indicator/Factor Context API 也移除无效 `trustedNow` 参数。Run cutoff 与 Data Snapshot 的绑定已足够，Risk 仍保留实际评估时钟。
 - **Run-scoped 快照缓存**：保留当前时钟只用于三小时缓存 TTL 和清理，不参与日线 PIT 或计算结果判断。
-- **验证状态**：前一代码 HEAD `8e7df003c52fed852f48ffffd946c44387a03ddf` 的 Required checks、Go test suite 成功；Integration CI 失败，根因是 `quant.risk` 因历史盘口被 Collector 的错误日期相等检查拒绝而降级。随后 `4b103936`、`9e09b869` 修复历史盘口复用和 Risk 日期/UTC 校验；`999b4991` 放宽 StockQA 自然日窗口，`19989f65` 校正时间表达式正则声明。最新业务代码 HEAD `f0f151e3a2a29519b31eebe9614721558c081711` 尚未执行对应 Go Test、Race、Vet、CI，也未做 NAS 真实数据 Run 验收；历史日期日终精度修复也包含在该待验证代码中。不能把前一 HEAD 的成功结果套用到新代码。
+- **验证状态**：前一代码 HEAD `8e7df003c52fed852f48ffffd946c44387a03ddf` 的 Required checks、Go test suite 成功；Integration CI 失败，根因是 `quant.risk` 因历史盘口被 Collector 的错误日期相等检查拒绝而降级。随后 `4b103936`、`9e09b869` 修复历史盘口复用和 Risk 日期/UTC 校验；`999b4991` 放宽 StockQA 自然日窗口，`19989f65` 校正时间表达式正则声明。最新业务代码 HEAD `95eaa4c75b02e3107bd8382a75951c944dfcdb92` 尚未执行对应 Go Test、Race、Vet、CI，也未做 NAS 真实数据 Run 验收；历史日期日终精度修复也包含在该待验证代码中。不能把前一 HEAD 的成功结果套用到新代码。
 ## 2026-12-24 Research Context 质量映射修复
 
 - **代码基线**：`repair_all` 分支，提交 `2708e232dab69e2a66bb58910aa6332dd6e26506`。
