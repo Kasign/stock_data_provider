@@ -16,7 +16,7 @@
 - 所有路由必须携带 Owner Session Cookie；默认 HTTPS 名称为 `__Secure-owner_session`，可由 `OWNER_SESSION_COOKIE_NAME` 覆盖。不接受 Bearer Token 代替 Owner Session。
 - GET 请求要求有效 Owner Session。
 - 若 `OWNER_SESSION_COOKIE_SECURE=false` 且未配置 Cookie 名称，Server 默认使用 `owner_session`，不使用浏览器要求 Secure 属性的 `__Secure-` 前缀。
-- POST 写请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖。`Origin` 必须与配置的 Owner Session 公共来源一致。
+- POST 写请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖；仓库自带 WebUI 固定使用默认 `X-CSRF-Token`，使用默认 WebUI 时不要修改该配置。`Origin` 必须与配置的 Owner Session 公共来源一致。
 - Owner 身份由 Session Principal 注入；请求体和查询参数不得指定 Owner ID、Caller Ref 或其他主体身份。
 - 响应使用 `Cache-Control: no-store` 和 `X-Content-Type-Options: nosniff`。
 - JSON 契约版本固定为 `schema_version: "1.0.0"`。

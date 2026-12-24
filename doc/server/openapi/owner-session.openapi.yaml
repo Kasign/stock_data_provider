@@ -166,7 +166,7 @@ components:
       type: apiKey
       in: header
       name: X-CSRF-Token
-      description: 默认 CSRF 请求头；由 OWNER_SESSION_CSRF_HEADER 覆盖。
+      description: 默认 CSRF 请求头为 X-CSRF-Token；虽然 Server 可配置覆盖，但仓库自带 WebUI 固定发送默认请求头。
   parameters:
     Origin:
       name: Origin
