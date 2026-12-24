@@ -25,3 +25,15 @@ test("策略定义构造器拒绝超出指标精度的阈值且不自动舍入",
     rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0.1234567890123" }]
   }), /精度/);
 });
+
+test("策略名称和说明按服务端 UTF-8 字节上限提前校验", () => {
+  assert.throws(() => buildQuantStrategyDefinition({
+    name: "策".repeat(41),
+    rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0" }]
+  }), /120 个 UTF-8 字节/);
+  assert.throws(() => buildQuantStrategyDefinition({
+    name: "正常名称",
+    description: "描".repeat(667),
+    rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0" }]
+  }), /2000 个 UTF-8 字节/);
+});

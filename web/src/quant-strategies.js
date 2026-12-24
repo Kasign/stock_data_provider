@@ -16,6 +16,11 @@ const OPERATORS = new Set(["gt", "gte", "lt", "lte", "eq", "neq"]);
 export function buildQuantStrategyDefinition({ name, description = "", combination = "all", rules = [] }) {
   const normalizedName = typeof name === "string" ? name.trim() : "";
   if (!normalizedName) throw new Error("请填写策略名称。");
+  // Server 按 UTF-8 字节数限制名称和说明；浏览器 maxlength 只按字符计数，这里提前对齐后端规则。
+  const normalizedDescription = typeof description === "string" ? description.trim() : "";
+  const encoder = new TextEncoder();
+  if (encoder.encode(normalizedName).length > 120) throw new Error("策略名称不能超过 120 个 UTF-8 字节。");
+  if (encoder.encode(normalizedDescription).length > 2000) throw new Error("策略说明不能超过 2000 个 UTF-8 字节。");
   if (!["all", "any"].includes(combination)) throw new Error("规则组合方式不受支持。");
   if (!Array.isArray(rules) || rules.length === 0) throw new Error("策略至少需要一条规则。");
 
@@ -48,7 +53,7 @@ export function buildQuantStrategyDefinition({ name, description = "", combinati
 
   return {
     name: normalizedName,
-    description: typeof description === "string" ? description.trim() : "",
+    description: normalizedDescription,
     rule_set_version: "rules.v1",
     algorithm_version: "strategy-evaluator.v1",
     rules: { combination, rules: normalizedRules },
