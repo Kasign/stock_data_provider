@@ -176,10 +176,16 @@ export function renderStrategyEvaluationView({ document, evaluation }) {
   const heading = document.createElement("h3");
   heading.textContent = "策略评估结果";
   section.append(heading);
+  // 整体 matched 也可能来自 any 组合中的部分规则，不能显示成“全部规则匹配”。
   const statusLabels = {
-    matched: "全部规则匹配",
+    matched: "策略条件已满足",
     not_matched: "策略条件未满足",
     not_evaluable: "数据不足，无法完整评估"
+  };
+  const ruleStatusLabels = {
+    matched: "规则已匹配",
+    not_matched: "规则未匹配",
+    not_evaluable: "规则不可评估"
   };
   const meta = document.createElement("p");
   meta.textContent = "策略 " + evaluation.strategyRef + " v" + evaluation.strategyVersion +
@@ -194,7 +200,7 @@ export function renderStrategyEvaluationView({ document, evaluation }) {
   const list = document.createElement("ul");
   for (const rule of evaluation.ruleResults) {
     const item = document.createElement("li");
-    const ruleStatus = statusLabels[rule.status] || rule.status || "状态未报告";
+    const ruleStatus = ruleStatusLabels[rule.status] || rule.status || "状态未报告";
     const actual = rule.actual === undefined || rule.actual === null ? "" : " · 实际值 " + String(rule.actual);
     const reason = typeof rule.reason === "string" && rule.reason ? " · " + rule.reason : "";
     item.textContent = (rule.rule_id || "规则") + "：" + ruleStatus + actual + reason;

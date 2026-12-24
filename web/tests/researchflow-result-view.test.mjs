@@ -163,3 +163,22 @@ test("策略评估结果显示固定策略版本、整体状态和逐条规则",
   assert.match(text, /数据不足/);
   assert.match(text, /metric_missing/);
 });
+
+
+test("策略整体 matched 不会误报为全部规则匹配", () => {
+  const doc = render(sampleView());
+  renderStrategyEvaluationView({ document: doc, evaluation: {
+    strategyRef: "strategy_any", strategyVersion: 1, securityId: "600519.SH",
+    tradeDate: "2026-11-27", systemAsOf: "2026-11-27T15:00:00Z",
+    status: "matched",
+    ruleResults: [
+      { rule_id: "r1", status: "matched", actual: "0.05" },
+      { rule_id: "r2", status: "not_evaluable", reason: "metric_missing" }
+    ]
+  }});
+  const text = allText(doc);
+  assert.match(text, /策略条件已满足/);
+  assert.doesNotMatch(text, /全部规则匹配/);
+  assert.match(text, /规则已匹配/);
+  assert.match(text, /规则不可评估/);
+});
