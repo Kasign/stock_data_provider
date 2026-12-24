@@ -332,7 +332,7 @@ function renderTaskResult(result, report = null) {
     // 两种视图都来自持久化内容，页面不自行补造研究结论或 Risk 状态。
     renderRunReportView({ document, view: report, runStatusLabel: taskStatusLabel, runSummary: state.runView?.resultSummary || null });
   } else if (isDowngraded) {
-    // 授权领域结果（SRV-CTR-001 1.1.0）：明确非完整研究报告，risk 无 payload。
+    // 授权领域结果（SRV-CTR-001 1.3.0）：明确非完整研究报告，risk 无 payload。
     renderResearchflowResultsView({
       document, view: result, runStatusLabel: taskStatusLabel,
       runStatus: state.taskStatus, runSummary: state.runView?.resultSummary || null

@@ -3649,7 +3649,7 @@ $("#archive-run-report").addEventListener("click", () => {
     $("#archive-run-report").textContent = "完整报告暂不支持归档";
     return;
   }
-  // 授权领域结果（SRV-CTR-001 1.1.0）不是完整研究报告，禁止作为报告归档。
+  // 授权领域结果（SRV-CTR-001 1.3.0）不是完整研究报告，禁止作为报告归档。
   if (state.runResult.isFullReport === false) {
     $("#archive-run-report").textContent = "降级结果不可归档为报告";
     return;

@@ -1,0 +1,408 @@
+openapi: 3.1.0
+info:
+  title: SRV-CTR-003 Quant Strategy Owner API
+  version: 1.0.0
+  description: 策略定义、不可变版本和 Owner Session 管理接口；策略求值结果由 SRV-CTR-001 提供。
+servers:
+  - url: /
+security: []
+paths:
+  /api/v1/owner/quant/strategies:
+    get:
+      operationId: listQuantStrategies
+      summary: 查询策略列表
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 1024
+          description: 服务端生成的不透明游标。
+      responses:
+        '200':
+          description: 策略列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategyListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createQuantStrategy
+      summary: 创建策略及首个不可变版本
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/WriteOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStrategyRequest'
+      responses:
+        '201':
+          description: 策略首个版本已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategyVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/owner/quant/strategies/{strategy_ref}:
+    get:
+      operationId: getQuantStrategy
+      summary: 查询策略当前版本摘要
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StrategyRef'
+      responses:
+        '200':
+          description: 策略当前版本摘要
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategySummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}:
+    get:
+      operationId: getQuantStrategyVersion
+      summary: 查询指定不可变策略版本
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StrategyRef'
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: 指定策略版本
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategyVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/owner/quant/strategies/{strategy_ref}/versions:
+    post:
+      operationId: appendQuantStrategyVersion
+      summary: 追加不可变策略版本
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/StrategyRef'
+        - $ref: '#/components/parameters/WriteOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppendStrategyVersionRequest'
+      responses:
+        '201':
+          description: 新版本已追加
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategyVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    OwnerSessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-owner_session
+    OwnerSessionCSRF:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  parameters:
+    StrategyRef:
+      name: strategy_ref
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    WriteOrigin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uri
+  responses:
+    BadRequest:
+      description: 请求参数或策略定义无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Owner Session 未认证
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Owner Session、CSRF 或 Origin 校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: 策略或版本不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Conflict:
+      description: expected_version 与当前版本不一致
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InternalError:
+      description: 服务端处理失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    StrategyRule:
+      type: object
+      additionalProperties: false
+      required: [rule_id, metric_code, schema_version, algorithm_version, operator, threshold]
+      properties:
+        rule_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        metric_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+        schema_version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        algorithm_version:
+          type: string
+          minLength: 1
+          maxLength: 128
+        operator:
+          type: string
+          enum: [gt, gte, lt, lte, eq, neq]
+        threshold:
+          type: string
+          pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$'
+    RuleSet:
+      type: object
+      additionalProperties: false
+      required: [combination, rules]
+      properties:
+        combination:
+          type: string
+          enum: [all, any]
+        rules:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StrategyRule'
+    StrategyDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 2000
+        rule_set_version:
+          type: string
+          minLength: 1
+          maxLength: 64
+        algorithm_version:
+          type: string
+          minLength: 1
+          maxLength: 128
+        rules:
+          $ref: '#/components/schemas/RuleSet'
+        parameter_schema:
+          type: object
+          additionalProperties: true
+        default_parameters:
+          type: object
+          additionalProperties: true
+    CreateStrategyRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, definition]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        definition:
+          $ref: '#/components/schemas/StrategyDefinition'
+    AppendStrategyVersionRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, expected_version, definition]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        expected_version:
+          type: integer
+          minimum: 1
+        definition:
+          $ref: '#/components/schemas/StrategyDefinition'
+    StrategySummary:
+      type: object
+      required: [schema_version, strategy_ref, current_version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        strategy_ref:
+          type: string
+        current_version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        description:
+          type: string
+        rule_set_version:
+          type: string
+        algorithm_version:
+          type: string
+        rules:
+          $ref: '#/components/schemas/RuleSet'
+        parameter_schema:
+          type: object
+        default_parameters:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    StrategyVersion:
+      type: object
+      required: [schema_version, strategy_ref, version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        strategy_ref:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        description:
+          type: string
+        rule_set_version:
+          type: string
+        algorithm_version:
+          type: string
+        rules:
+          $ref: '#/components/schemas/RuleSet'
+        parameter_schema:
+          type: object
+        default_parameters:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+    StrategyListResponse:
+      type: object
+      required: [schema_version, items, next_cursor]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StrategySummary'
+        next_cursor:
+          type: [string, 'null']
+    ErrorEnvelope:
+      type: object
+      required: [schema_version, error]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        error:
+          type: object
+          required: [class, code, message, retryable]
+          properties:
+            class:
+              type: string
+            code:
+              type: string
+            message:
+              type: string
+            retryable:
+              type: boolean
+            request_id:
+              type: string

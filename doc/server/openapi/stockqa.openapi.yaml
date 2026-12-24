@@ -1,0 +1,364 @@
+openapi: 3.1.0
+info:
+  title: SRV-CTR-004 StockQA Conversation Owner API
+  version: 1.0.0
+  description: Owner 会话、消息历史和问股入口；会话及消息由服务端持久化。
+servers:
+  - url: /
+security: []
+paths:
+  /api/v1/stockqa/conversations:
+    get:
+      operationId: listStockQAConversations
+      summary: 查询当前 Owner 的会话列表
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: 会话列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: createStockQAConversation
+      summary: 创建问股会话
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/WriteOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+      responses:
+        '201':
+          description: 会话已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/stockqa/conversations/{conversation_id}:
+    get:
+      operationId: getStockQAConversation
+      summary: 读取会话
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationID'
+      responses:
+        '200':
+          description: 会话详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: deleteStockQAConversation
+      summary: 删除当前 Owner 的会话及其消息
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationID'
+        - $ref: '#/components/parameters/WriteOrigin'
+      responses:
+        '204':
+          description: 会话已删除
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/stockqa/conversations/{conversation_id}/messages:
+    get:
+      operationId: listStockQAMessages
+      summary: 按消息序号读取会话历史
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationID'
+        - name: after_sequence
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: 消息列表和下一页序号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      operationId: askStockQAQuestion
+      summary: 在会话中提交问题
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/ConversationID'
+        - $ref: '#/components/parameters/WriteOrigin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskQuestionRequest'
+      responses:
+        '200':
+          description: 用户消息和 Assistant 回答（失败回答也会保留状态）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    OwnerSessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Secure-owner_session
+    OwnerSessionCSRF:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+  parameters:
+    ConversationID:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    WriteOrigin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uri
+  responses:
+    BadRequest:
+      description: 请求参数或内容无效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Owner Session 未认证
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Owner Session、CSRF 或 Origin 校验失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: 当前 Owner 下会话不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InternalError:
+      description: 服务端处理失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    CreateConversationRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        title:
+          type: string
+          maxLength: 255
+    AskQuestionRequest:
+      type: object
+      additionalProperties: false
+      required: [schema_version, question]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        question:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    Conversation:
+      type: object
+      required: [conversation_id, title, created_at, updated_at]
+      properties:
+        conversation_id:
+          type: string
+        title:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        last_message_at:
+          type: string
+          format: date-time
+    Message:
+      type: object
+      required: [message_id, sequence, role, status, content, metadata, created_at]
+      properties:
+        message_id:
+          type: string
+        sequence:
+          type: integer
+          minimum: 1
+        role:
+          type: string
+          enum: [user, assistant]
+        status:
+          type: string
+          enum: ['', complete, failed]
+        content:
+          type: string
+        metadata: {}
+        created_at:
+          type: string
+          format: date-time
+    ConversationListResponse:
+      type: object
+      required: [schema_version, items]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+    ConversationResponse:
+      type: object
+      required: [schema_version, conversation]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        conversation:
+          $ref: '#/components/schemas/Conversation'
+    MessageListResponse:
+      type: object
+      required: [schema_version, conversation_id, items]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        conversation_id:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_after_sequence:
+          type: integer
+          minimum: 1
+    AskResponse:
+      type: object
+      required: [schema_version, conversation_id, user_message, assistant_message]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        conversation_id:
+          type: string
+        user_message:
+          $ref: '#/components/schemas/Message'
+        assistant_message:
+          $ref: '#/components/schemas/Message'
+    ErrorEnvelope:
+      type: object
+      required: [schema_version, error]
+      properties:
+        schema_version:
+          const: '1.0.0'
+        error:
+          type: object
+          required: [class, code, message, retryable]
+          properties:
+            class:
+              type: string
+            code:
+              type: string
+            message:
+              type: string
+            retryable:
+              type: boolean
+            request_id:
+              type: string

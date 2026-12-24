@@ -582,7 +582,7 @@ export function cancelResearchflowRun(settings, runRef, signal) {
   });
 }
 
-// Authorized domain results only (SRV-CTR-001 1.1.0). This is not the full
+// Authorized domain results only (SRV-CTR-001 1.3.0). This is not the full
 // research report projection and must not be rendered as one.
 export function getResearchflowRunResults(settings, runRef, signalOrOptions, options = {}) {
   const value = String(runRef ?? "").trim();

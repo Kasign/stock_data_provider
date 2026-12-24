@@ -1,4 +1,4 @@
-// Researchflow 降级结果渲染器（SRV-CTR-001 1.1.0 authorized_domain_results）。
+// Researchflow 降级结果渲染器（SRV-CTR-001 1.3.0 authorized_domain_results）。
 //
 // 严格边界：输入必须是 researchflow-flow.js 的 projectResultsView 输出（降级视图）。
 // 本渲染器绝不把授权领域结果伪装成完整研究报告：显式标注“非完整研究报告”，
