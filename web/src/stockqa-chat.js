@@ -67,6 +67,19 @@ export async function readAllStockQAConversations(api, settings) {
     cursor = next;
   }
 }
+export function formatStockQAFailureSummary(metadata) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return "";
+  const phaseLabels = {
+    preparation: "问题理解",
+    data_read: "项目数据读取",
+    answer_generation: "回答生成",
+    metadata: "结果记录"
+  };
+  const phase = phaseLabels[metadata.failure_phase] || "问股处理";
+  const detail = typeof metadata.failure_detail === "string" ? metadata.failure_detail.trim() : "";
+  return detail ? "失败阶段：" + phase + "；诊断原因：" + detail : "失败阶段：" + phase;
+}
+
 export function formatStockQAEvidenceSummary(metadata) {
   const summary = metadata?.evidence_summary;
   if (!summary || typeof summary !== "object") return "";
@@ -234,6 +247,15 @@ export function bindStockQAChat({ root, getSettings, api }) {
           evidence.className = "chat-message-evidence";
           evidence.textContent = evidenceText;
           article.append(evidence);
+        }
+        if (message.status === "failed") {
+          const failureText = formatStockQAFailureSummary(message.metadata);
+          if (failureText) {
+            const failure = document.createElement("small");
+            failure.className = "chat-message-evidence";
+            failure.textContent = failureText;
+            article.append(failure);
+          }
         }
       }
       article.append(time); ui.transcript.append(article);
