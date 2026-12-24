@@ -273,7 +273,8 @@ func buildQuestionWithRecentContext(question string, messages []Message, current
 	}
 	lines := make([]string, 0, len(messages))
 	for _, message := range messages {
-		if message.ID == currentMessageID || (message.Role != "user" && message.Role != "assistant") {
+		if message.ID == currentMessageID || (message.Role != "user" && message.Role != "assistant") ||
+			message.Status != "complete" {
 			continue
 		}
 		content := strings.TrimSpace(message.Content)
