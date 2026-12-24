@@ -209,7 +209,7 @@ test("StockQA refresh does not invalidate an in-flight question", async () => {
   const chat = bindStockQAChat({ root, api });
   chat.setAuthenticated(true);
   // 等待登录后的会话列表和空消息历史加载完成。
-  for (let i = 0; i < 10 && !chat.getState().selected; i++) {
+  for (let i = 0; i < 10 && (!chat.getState().selected || chat.getState().loading); i++) {
     await new Promise((resolve) => setImmediate(resolve));
   }
   assert.equal(chat.getState().selected.conversation_id, "c1");
