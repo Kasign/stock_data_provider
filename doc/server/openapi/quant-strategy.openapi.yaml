@@ -46,6 +46,10 @@ paths:
           $ref: '#/components/responses/Unavailable'
         '504':
           $ref: '#/components/responses/Timeout'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
     post:
       operationId: createQuantStrategy
       summary: 创建策略及首个不可变版本
@@ -75,6 +79,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
   /api/v1/owner/quant/strategies/{strategy_ref}:
     get:
       operationId: getQuantStrategy
@@ -100,6 +108,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
   /api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}:
     get:
       operationId: getQuantStrategyVersion
@@ -131,6 +143,10 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
   /api/v1/owner/quant/strategies/{strategy_ref}/versions:
     post:
       operationId: appendQuantStrategyVersion
@@ -166,6 +182,10 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
 components:
   securitySchemes:
     OwnerSessionCookie:
