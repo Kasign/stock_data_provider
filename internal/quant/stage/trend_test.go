@@ -45,7 +45,6 @@ func newTestTrendAdapter(
 	}
 	service, err := application.NewCreateTrendService(
 		reader, quantRegistry, result.NewMemoryRepository(),
-		func() time.Time { return time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC) },
 	)
 	if err != nil {
 		t.Fatalf("NewCreateTrendService() error = %v", err)
