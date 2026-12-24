@@ -105,7 +105,7 @@ func TestQuestionApplicationCarriesRecentConversationContext(t *testing.T) {
 		repository,
 		questionApplicationInterpreterStub{
 			result: QuestionInterpretation{Status: InterpretationReady, Intent: IntentGeneral},
-			input: &interpreterInput,
+			input:  &interpreterInput,
 		},
 		nil, nil, nil, nil,
 		questionApplicationGeneratorStub{
