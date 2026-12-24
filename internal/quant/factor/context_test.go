@@ -91,7 +91,11 @@ func TestFactorWithContextAcceptsCutoffLaterThanApplicationClock(t *testing.T) {
 	ctx.SystemAsOf = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
-	_, err := Momentum60WithContext(ctx, now, []float64{100})
+	closes := make([]float64, 61)
+	for index := range closes {
+		closes[index] = 100 + float64(index)
+	}
+	_, err := Momentum60WithContext(ctx, now, closes)
 	if err != nil {
 		t.Fatalf("valid cutoff must not be rejected by the application clock: %v", err)
 	}

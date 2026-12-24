@@ -1,7 +1,7 @@
 ## 2026-12-24 历史时间约束 Review 与修正
 
-- 当前代码基线：`fceeff30f708ec84d1e7e72a4a9f1522ed7ebde3`，分支 `repair_all`；Go Test、Race、Vet、CI 尚未执行。
-- 已修复：Run 截止时间不再由 Risk 交易日覆盖；日线 PIT 请求窗口超出 cutoff 时截断而非拒绝；Data 各类历史读取不再与应用进程当前时钟重复比较；Risk 交易日期按研究 cutoff 日期判断；UTC 校验不再依赖 Go Location 对象身份。
+- 当前代码基线：`d98c3d71072e15db6ed89d5579112f59e41d1bdf`，分支 `repair_all`；Go Test、Race、Vet、CI 尚未执行。
+- 已修复：Run 截止时间不再由 Risk 交易日覆盖；日线 PIT 请求窗口超出 cutoff 时截断而非拒绝；Data 各类历史读取不再与应用进程当前时钟重复比较；Risk 交易日期按上海研究日期判断；Quant 各 Stage 与快照不再依赖 Go Location 对象身份。
 - 当前仍保留的历史数据准入规则均有业务依据：新闻按发布时间、日线按交易日、财务按披露/来源可用时间、估值按来源更新时间、公司行动/复权因子按来源可用时间。采集/入库/观察时间不作为历史准入条件。
 - 后续待处理：逐步将 Data Port 中历史遗留字段名 `SystemObservedAtCutoff` 统一改为 `ResearchCutoffTime`，需要跨模块整体替换并同步契约/测试，不能局部改名；另外继续复核各领域缺少来源业务时间时的降级/不可用行为。
 # Data 模块卡点
