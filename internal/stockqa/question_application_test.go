@@ -178,7 +178,7 @@ func TestQuestionApplicationPersistsSanitizedFailureDetail(t *testing.T) {
 		nil, nil, nil, nil,
 		questionApplicationGeneratorStub{
 			repository: repository,
-			err: errors.New("Authorization: Bearer top-secret Authorization: Basic basic-secret api_key=super-secret gateway timeout"),
+			err:        errors.New("Authorization: Bearer top-secret Authorization: Basic basic-secret api_key=super-secret gateway timeout"),
 		},
 	)
 	if err != nil {
