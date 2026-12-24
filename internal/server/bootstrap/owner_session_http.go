@@ -272,7 +272,9 @@ func (h *ownerSessionHTTPHandler) changePassword(w http.ResponseWriter, r *http.
 	}
 	var input ownerPasswordChangeRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
-		if writeRequestBodyTooLarge(w, r, err) { return }
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
 		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_password_change", "password change request is invalid", err))
 		return
 	}
