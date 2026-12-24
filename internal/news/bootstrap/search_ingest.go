@@ -257,4 +257,3 @@ func searchCandidateIngestFailureCode(observation newsdomain.Observation, err er
 		return "candidate_ingest_failed"
 	}
 }
-
