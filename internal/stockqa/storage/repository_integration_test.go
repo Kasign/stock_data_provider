@@ -156,20 +156,39 @@ func TestStockQARepositoryPaginatesConversationsWithoutOverlap(t *testing.T) {
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	base := time.Now().UTC().Truncate(time.Microsecond)
 	repo, err := NewRepository(db, nil)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	ids := make([]string, 0, 3)
 	for index := 0; index < 3; index++ {
-		id := fmt.Sprintf("conversation-page-%s-%d", suffix, index); ids = append(ids, id)
-		value := stockqa.Conversation{ID: id, OwnerSubject: "owner-page-" + suffix, Title: "分页测试", CreatedAt: base.Add(time.Duration(index)*time.Minute), UpdatedAt: base.Add(time.Duration(index)*time.Minute)}
-		if err := repo.CreateConversation(ctx, value); err != nil { t.Fatal(err) }
+		id := fmt.Sprintf("conversation-page-%s-%d", suffix, index)
+		ids = append(ids, id)
+		value := stockqa.Conversation{
+			ID: id, OwnerSubject: "owner-page-" + suffix, Title: "分页测试",
+			CreatedAt: base.Add(time.Duration(index) * time.Minute),
+			UpdatedAt: base.Add(time.Duration(index) * time.Minute),
+		}
+		if err := repo.CreateConversation(ctx, value); err != nil {
+			t.Fatal(err)
+		}
 	}
-	t.Cleanup(func() { for _, id := range ids { _, _ = db.ExecContext(context.Background(), "DELETE FROM stockqa_conversations WHERE conversation_id=?", id) } })
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_, _ = db.ExecContext(context.Background(), "DELETE FROM stockqa_conversations WHERE conversation_id=?", id)
+		}
+	})
 	first, err := repo.ListConversations(ctx, "owner-page-"+suffix, nil, 2)
-	if err != nil || len(first) != 2 { t.Fatalf("第一页 = %+v，错误 = %v", first, err) }
+	if err != nil || len(first) != 2 {
+		t.Fatalf("第一页 = %+v，错误 = %v", first, err)
+	}
 	cursor := &stockqa.ConversationCursor{CreatedAt: first[1].CreatedAt, ID: first[1].ID}
 	second, err := repo.ListConversations(ctx, "owner-page-"+suffix, cursor, 2)
-	if err != nil || len(second) != 1 { t.Fatalf("第二页 = %+v，错误 = %v", second, err) }
-	if second[0].ID == first[0].ID || second[0].ID == first[1].ID { t.Fatalf("分页出现重复会话：第一页=%+v，第二页=%+v", first, second) }
+	if err != nil || len(second) != 1 {
+		t.Fatalf("第二页 = %+v，错误 = %v", second, err)
+	}
+	if second[0].ID == first[0].ID || second[0].ID == first[1].ID {
+		t.Fatalf("分页出现重复会话：第一页=%+v，第二页=%+v", first, second)
+	}
 }
 
 func TestStockQARepositorySerializesConcurrentMessageSequence(t *testing.T) {

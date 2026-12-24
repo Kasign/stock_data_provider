@@ -56,12 +56,18 @@ func (r *Repository) CreateConversation(ctx context.Context, value stockqa.Conve
 // ListConversations 按创建时间和会话 ID 倒序分页，只返回当前 Owner 的会话。
 // 创建时间不会因新消息变化，因此翻页过程中会话活跃度变化也不会让记录跨页或漏读。
 func (r *Repository) ListConversations(ctx context.Context, ownerSubject string, cursor *stockqa.ConversationCursor, limit int) ([]stockqa.Conversation, error) {
-	if r == nil || r.db == nil { return nil, ErrInvalidRepository }
-	if ctx == nil || ownerSubject == "" || limit < 1 || limit > 101 { return nil, errors.New("会话列表查询参数无效") }
+	if r == nil || r.db == nil {
+		return nil, ErrInvalidRepository
+	}
+	if ctx == nil || ownerSubject == "" || limit < 1 || limit > 101 {
+		return nil, errors.New("会话列表查询参数无效")
+	}
 	query := "SELECT conversation_id, owner_subject, title, created_at, updated_at, last_message_at FROM stockqa_conversations WHERE owner_subject=?"
 	args := []any{ownerSubject}
 	if cursor != nil {
-		if cursor.CreatedAt.IsZero() || cursor.ID == "" { return nil, errors.New("会话列表游标无效") }
+		if cursor.CreatedAt.IsZero() || cursor.ID == "" {
+			return nil, errors.New("会话列表游标无效")
+		}
 		query += " AND (created_at < ? OR (created_at = ? AND conversation_id < ?))"
 		args = append(args, cursor.CreatedAt.UTC(), cursor.CreatedAt.UTC(), cursor.ID)
 	}

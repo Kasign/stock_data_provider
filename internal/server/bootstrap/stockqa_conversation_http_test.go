@@ -5,7 +5,6 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"sort"
 	"errors"
 	"net/http"
@@ -54,12 +53,25 @@ func (repository *stockQAHTTPTestRepository) CreateConversation(_ context.Contex
 func (repository *stockQAHTTPTestRepository) ListConversations(_ context.Context, owner string, cursor *stockqa.ConversationCursor, limit int) ([]stockqa.Conversation, error) {
 	values := make([]stockqa.Conversation, 0)
 	for _, value := range repository.conversations {
-		if value.OwnerSubject != owner { continue }
-		if cursor != nil && !(value.CreatedAt.Before(cursor.CreatedAt) || (value.CreatedAt.Equal(cursor.CreatedAt) && value.ID < cursor.ID)) { continue }
+		if value.OwnerSubject != owner {
+			continue
+		}
+		if cursor != nil && !(value.CreatedAt.Before(cursor.CreatedAt) ||
+			(value.CreatedAt.Equal(cursor.CreatedAt) && value.ID < cursor.ID)) {
+			continue
+		}
 		values = append(values, value)
 	}
-	sort.Slice(values, func(i, j int) bool { if values[i].CreatedAt.Equal(values[j].CreatedAt) { return values[i].ID > values[j].ID }; return values[i].CreatedAt.After(values[j].CreatedAt) })
-	if len(values) > limit { values = values[:limit] }; return values, nil
+	sort.Slice(values, func(i, j int) bool {
+		if values[i].CreatedAt.Equal(values[j].CreatedAt) {
+			return values[i].ID > values[j].ID
+		}
+		return values[i].CreatedAt.After(values[j].CreatedAt)
+	})
+	if len(values) > limit {
+		values = values[:limit]
+	}
+	return values, nil
 }
 
 func (repository *stockQAHTTPTestRepository) GetConversation(_ context.Context, owner, id string) (stockqa.Conversation, error) {
@@ -174,6 +186,55 @@ func TestStockQAConversationHTTPCreateListAndReadMessages(t *testing.T) {
 		"/api/v1/stockqa/conversations/"+created.Conversation.ID+"/messages", nil))
 	if messagesResponse.Code != http.StatusOK || !strings.Contains(messagesResponse.Body.String(), "查询贵州茅台最近的日线") {
 		t.Fatalf("messages status = %d, body = %s", messagesResponse.Code, messagesResponse.Body.String())
+	}
+}
+
+func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
+	repository := newStockQAHTTPTestRepository()
+	base := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+	for index := 0; index < 3; index++ {
+		id := []string{"conv_page_0", "conv_page_1", "conv_page_2"}[index]
+		value := stockqa.Conversation{
+			ID: id, OwnerSubject: "owner", Title: "分页",
+			CreatedAt: base.Add(time.Duration(index) * time.Minute),
+			UpdatedAt: base.Add(time.Duration(index) * time.Minute),
+		}
+		if err := repository.CreateConversation(context.Background(), value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := newStockQAConversationTestHandler(t, repository)
+	first := httptest.NewRecorder()
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/stockqa/conversations?limit=2", nil))
+	if first.Code != http.StatusOK {
+		t.Fatalf("first page status = %d, body = %s", first.Code, first.Body.String())
+	}
+	var page struct {
+		Items      []stockQAConversationItem `json:"items"`
+		NextCursor string                   `json:"next_cursor"`
+	}
+	if err := json.Unmarshal(first.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 || page.NextCursor == "" {
+		t.Fatalf("first page = %+v", page)
+	}
+	second := httptest.NewRecorder()
+	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet,
+		"/api/v1/stockqa/conversations?limit=2&cursor="+page.NextCursor, nil))
+	if second.Code != http.StatusOK {
+		t.Fatalf("second page status = %d, body = %s", second.Code, second.Body.String())
+	}
+	var last struct {
+		Items      []stockQAConversationItem `json:"items"`
+		NextCursor string                   `json:"next_cursor"`
+	}
+	if err := json.Unmarshal(second.Body.Bytes(), &last); err != nil {
+		t.Fatal(err)
+	}
+	if len(last.Items) != 1 || last.NextCursor != "" ||
+		last.Items[0].ID == page.Items[0].ID || last.Items[0].ID == page.Items[1].ID {
+		t.Fatalf("second page = %+v", last)
 	}
 }
 

@@ -101,16 +101,34 @@ func (h *stockQAConversationHTTPHandler) ownerSubject(r *http.Request) (string, 
 }
 
 // stockQAConversationCursor 是服务端分页游标的载荷；浏览器只保存并回传编码后的游标。
-type stockQAConversationCursor struct { CreatedAt time.Time `json:"created_at"`; ID string `json:"conversation_id"` }
+type stockQAConversationCursor struct {
+	CreatedAt time.Time `json:"created_at"`
+	ID        string    `json:"conversation_id"`
+}
+
 func encodeStockQAConversationCursor(value stockqa.Conversation) (string, error) {
 	payload, err := json.Marshal(stockQAConversationCursor{CreatedAt: value.CreatedAt.UTC(), ID: value.ID})
-	if err != nil { return "", err }; return base64.RawURLEncoding.EncodeToString(payload), nil
+	if err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(payload), nil
 }
+
 func decodeStockQAConversationCursor(raw string) (*stockqa.ConversationCursor, error) {
-	if raw == "" { return nil, nil }; if len(raw) > 2048 { return nil, errors.New("会话列表游标无效") }
-	payload, err := base64.RawURLEncoding.DecodeString(raw); if err != nil { return nil, errors.New("会话列表游标无效") }
+	if raw == "" {
+		return nil, nil
+	}
+	if len(raw) > 2048 {
+		return nil, errors.New("会话列表游标无效")
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		return nil, errors.New("会话列表游标无效")
+	}
 	var value stockQAConversationCursor
-	if err := json.Unmarshal(payload, &value); err != nil || value.CreatedAt.IsZero() || value.ID == "" || len(value.ID) > 64 { return nil, errors.New("会话列表游标无效") }
+	if err := json.Unmarshal(payload, &value); err != nil || value.CreatedAt.IsZero() || value.ID == "" || len(value.ID) > 64 {
+		return nil, errors.New("会话列表游标无效")
+	}
 	return &stockqa.ConversationCursor{CreatedAt: value.CreatedAt.UTC(), ID: value.ID}, nil
 }
 
@@ -134,13 +152,40 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		limit = value
 	}
 	cursor, err := decodeStockQAConversationCursor(r.URL.Query().Get("cursor"))
-	if err != nil { writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "stockqa.invalid_conversation_cursor", Message: "conversation cursor is invalid"}); return }
+	if err != nil {
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "stockqa.invalid_conversation_cursor",
+			Message: "conversation cursor is invalid",
+		})
+		return
+	}
 	items, err := h.repository.ListConversations(r.Context(), ownerSubject, cursor, limit+1)
-	if err != nil { h.writeRepositoryError(w, r, err); return }
-	hasMore := len(items) > limit; if hasMore { items = items[:limit] }
-	response := struct { SchemaVersion string `json:"schema_version"`; Items []stockQAConversationItem `json:"items"`; NextCursor string `json:"next_cursor,omitempty"` }{SchemaVersion: "1.0.0", Items: make([]stockQAConversationItem, 0, len(items))}
-	for _, item := range items { response.Items = append(response.Items, projectStockQAConversation(item)) }
-	if hasMore && len(items) > 0 { response.NextCursor, err = encodeStockQAConversationCursor(items[len(items)-1]); if err != nil { h.writeInternalError(w, r); return } }
+	if err != nil {
+		h.writeRepositoryError(w, r, err)
+		return
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	response := struct {
+		SchemaVersion string                    `json:"schema_version"`
+		Items         []stockQAConversationItem `json:"items"`
+		NextCursor    string                    `json:"next_cursor,omitempty"`
+	}{
+		SchemaVersion: "1.0.0",
+		Items:         make([]stockQAConversationItem, 0, len(items)),
+	}
+	for _, item := range items {
+		response.Items = append(response.Items, projectStockQAConversation(item))
+	}
+	if hasMore && len(items) > 0 {
+		response.NextCursor, err = encodeStockQAConversationCursor(items[len(items)-1])
+		if err != nil {
+			h.writeInternalError(w, r)
+			return
+		}
+	}
 	h.writeJSON(w, http.StatusOK, response)
 }
 
