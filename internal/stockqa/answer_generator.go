@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	questionAnswerPurpose        = "stockqa_answer"
-	questionAnswerOutputTokens   = 2048
-	maxQuestionAnswerInputBytes  = 4 << 20
+	questionAnswerPurpose       = "stockqa_answer"
+	questionAnswerOutputTokens  = 2048
+	maxQuestionAnswerInputBytes = 4 << 20
 	maxQuestionAnswerOutputSize  = 64 << 10
 )
 
