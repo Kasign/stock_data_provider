@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, normalizeStockQAQuestionTurnResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, normalizeStockQAQuestionTurnResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations, bindStockQAChat } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -174,4 +174,58 @@ test("StockQA question response validates conversation, roles and continuous seq
   assert.throws(() => normalizeStockQAQuestionTurnResponse({
     ...response, assistant_message: { ...response.assistant_message, content: "" }
   }, "c1", 3), /无效记录/);
+});
+
+
+test("StockQA refresh does not invalidate an in-flight question", async () => {
+  const nodes = {};
+  const makeNode = () => ({
+    value: "", disabled: false, hidden: false, dataset: {},
+    addEventListener(name, callback) { this.listeners ||= {}; this.listeners[name] = callback; },
+    setAttribute() {}, focus() {}, replaceChildren() {}, append() {},
+    querySelector() { return null; }
+  });
+  nodes["#chat-composer-form"] = makeNode();
+  nodes["#chat-composer-input"] = makeNode();
+  const root = {
+    querySelector(selector) { return nodes[selector] || null; },
+    querySelectorAll() { return []; }
+  };
+  let finishQuestion;
+  const api = {
+    async listConversations() {
+      return { schema_version: "1.0.0", items: [{
+        conversation_id: "c1", title: "会话", created_at: "2026-12-24T00:00:00Z",
+        updated_at: "2026-12-24T00:00:00Z"
+      }] };
+    },
+    async listMessages(_settings, conversationID) {
+      return { schema_version: "1.0.0", conversation_id: conversationID, items: [] };
+    },
+    askQuestion() {
+      return new Promise((resolve) => { finishQuestion = resolve; });
+    }
+  };
+  const chat = bindStockQAChat({ root, api });
+  chat.setAuthenticated(true);
+  // 等待登录后的会话列表和空消息历史加载完成。
+  for (let i = 0; i < 10 && !chat.getState().selected; i++) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(chat.getState().selected.conversation_id, "c1");
+  nodes["#chat-composer-input"].value = "测试问题";
+  nodes["#chat-composer-form"].listeners.submit({ preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(chat.getState().sending, true);
+
+  // 提交期间的刷新必须被忽略，不能让提交响应变成过期响应。
+  assert.equal(await chat.refresh(), false);
+  finishQuestion({
+    schema_version: "1.0.0", conversation_id: "c1",
+    user_message: { message_id: "m1", sequence: 1, role: "user", status: "complete", content: "测试问题", created_at: "2026-12-24T00:00:01Z" },
+    assistant_message: { message_id: "m2", sequence: 2, role: "assistant", status: "complete", content: "测试回答", created_at: "2026-12-24T00:00:02Z" }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(chat.getState().sending, false);
+  assert.deepEqual(chat.getState().messages.map((item) => item.sequence), [1, 2]);
 });
