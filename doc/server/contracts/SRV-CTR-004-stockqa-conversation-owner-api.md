@@ -50,7 +50,7 @@
 
 - `title` 最多 255 个字符；空标题使用默认值。创建会话请求体另有 8 KiB 上限。
 - `question` 必填，最多 4000 个字符；请求必须使用 `Content-Type: application/json`。问股提交请求体另有 16 KiB 上限；所有请求同时受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制（默认 4 MiB，可配置范围为 1 KiB–64 MiB），实际生效上限取两者较小值。超限返回 413 `server.request_too_large`。
-- 会话列表 `limit` 默认 50，范围 1–100；该接口当前不提供游标分页。
+- 会话列表 `limit` 默认 50，范围 1–100；可选 `cursor` 接收上一页的 `next_cursor`。响应存在 `next_cursor` 时继续请求，缺失时表示列表结束。游标按不可变创建时间和会话 ID 排序，不受后续消息更新影响。
 - 消息列表 `after_sequence` 默认 0，读取序号大于该值的消息；`limit` 默认 100，范围 1–500。
 - 消息按 `sequence` 递增；返回 `next_after_sequence` 时，客户端用该值作为下一页的 `after_sequence`。
 - 消息 `role` 为 `user` 或 `assistant`；已持久化消息的 `status` 为 `complete` 或 `failed`。Assistant 失败消息也作为历史记录保留。空状态只在 Repository 写入前被归一化为 `complete`，不会作为 API 响应返回。
