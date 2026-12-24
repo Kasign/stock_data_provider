@@ -245,8 +245,10 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("created quant.research Run is missing Stage %s", code)
 		}
 	}
-	if !created.Run.SystemAsOf.Equal(expectedSystemAsOf) {
-		t.Fatalf("Run system_as_of = %s, want historical cutoff %s", created.Run.SystemAsOf, expectedSystemAsOf)
+	// Run 截止时间由创建 Run 时的数据库时钟冻结，不从 Risk.trade_date 推导。
+	// 历史 trade_date 只约束行情/策略业务日期，不能反向改写 Run 的系统创建时间。
+	if !created.Run.SystemAsOf.After(expectedSystemAsOf) {
+		t.Fatalf("Run system_as_of = %s, want database creation time after historical trade date cutoff %s", created.Run.SystemAsOf, expectedSystemAsOf)
 	}
 	if !precollectedOrderBookAsOf.Before(created.Run.SystemAsOf) ||
 		!precollectedLimitPoolAsOf.Before(created.Run.SystemAsOf) {
