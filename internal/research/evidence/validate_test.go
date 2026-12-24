@@ -346,6 +346,7 @@ func TestEvidenceAcceptsZeroOffsetNonUTCLocations(t *testing.T) {
 		t.Fatalf("zero-offset timestamps must be accepted regardless of Go Location identity: %v", err)
 	}
 }
+
 func TestEvidenceJSONSerializationPreservesUTCNanosecondsAndExplicitNulls(t *testing.T) {
 	value := goldenEvidence(t)
 	value.SystemObservedAt = time.Date(2026, 11, 5, 8, 1, 2, 123456789, time.UTC)
