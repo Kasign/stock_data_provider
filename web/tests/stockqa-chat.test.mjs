@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -122,4 +122,13 @@ test("StockQA conversation history rejects a cursor that repeats on the next pag
     return { schema_version: "1.0.0", items: [{ conversation_id: id, title: id, created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }], next_cursor: "same" };
   } };
   await assert.rejects(readAllStockQAConversations(api, {}), /分页游标未能向前推进/);
+});
+
+test("StockQA newly created conversations keep the server's exact creation order", () => {
+  const values = sortStockQAConversations([
+    { conversation_id: "conv_z", created_at: "2026-12-24T00:00:00.123456Z" },
+    { conversation_id: "conv_a", created_at: "2026-12-24T00:00:00.123456Z" },
+    { conversation_id: "conv_b", created_at: "2026-12-24T00:00:00.123457Z" }
+  ]);
+  assert.deepEqual(values.map((item) => item.conversation_id), ["conv_b", "conv_z", "conv_a"]);
 });

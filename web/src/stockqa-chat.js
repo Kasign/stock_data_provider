@@ -6,6 +6,21 @@ function isStockQADateTime(value) {
     Number.isFinite(Date.parse(value));
 }
 
+// 按服务端的创建时间和会话 ID 顺序排列，保证新建后与重新加载的列表顺序一致。
+export function sortStockQAConversations(values) {
+  return [...values].sort((left, right) => {
+    // Date.parse 精确到毫秒；补充比较毫秒以下部分，匹配 MariaDB 的微秒时间精度。
+    const millisecondDifference = Date.parse(right.created_at) - Date.parse(left.created_at);
+    if (millisecondDifference !== 0) return millisecondDifference;
+    const fraction = (value) => value.match(/\\.(\\d+)(?:Z|[+-]\\d{2}:\\d{2})$/)?.[1] || "";
+    const remainder = (value) => Number((fraction(value).slice(3) + "000000").slice(0, 6));
+    const subMillisecondDifference = remainder(right.created_at) - remainder(left.created_at);
+    if (subMillisecondDifference !== 0) return subMillisecondDifference;
+    if (left.conversation_id === right.conversation_id) return 0;
+    return left.conversation_id < right.conversation_id ? 1 : -1;
+  });
+}
+
 export function normalizeStockQAConversationPage(response) {
   if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
   // 会话列表属于服务端历史入口；遇到异常记录时整体报错，不能静默隐藏一部分会话。
@@ -263,7 +278,9 @@ export function bindStockQAChat({ root, getSettings, api }) {
       if (generation !== state.generation) return false;
       if (!response?.conversation?.conversation_id) throw new Error("创建会话响应缺少会话 ID。");
       const conversation = response.conversation;
-      state.conversations = [conversation, ...state.conversations.filter((item) => item.conversation_id !== conversation.conversation_id)];
+      state.conversations = sortStockQAConversations([
+        ...state.conversations.filter((item) => item.conversation_id !== conversation.conversation_id), conversation
+      ]);
       state.selected = conversation; state.messages = []; state.loading = false;
       renderMessages(); render(); ui.input?.focus(); return true;
     } catch (error) {
