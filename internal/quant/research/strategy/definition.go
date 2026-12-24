@@ -24,6 +24,9 @@ var (
 )
 
 const (
+	// RuleSetVersionV1 是当前唯一可执行的策略规则结构版本；未知版本不能按旧规则解释。
+	RuleSetVersionV1 = "rules.v1"
+
 	maxNameBytes        = 120
 	maxDescriptionBytes = 2000
 	maxRulesBytes       = 64 * 1024
@@ -48,7 +51,7 @@ type Definition struct {
 func (definition Definition) Validate() error {
 	if definition.Name == "" || !utf8.ValidString(definition.Name) ||
 		strings.TrimSpace(definition.Name) != definition.Name || len(definition.Name) > maxNameBytes ||
-		!validVersion(definition.RuleSetVersion, 64) || !validVersion(definition.AlgorithmVersion, 128) ||
+		definition.RuleSetVersion != RuleSetVersionV1 || !validVersion(definition.AlgorithmVersion, 128) ||
 		!validJSONObject(definition.ParameterSchema, maxSchemaBytes) ||
 		!validJSONObject(definition.DefaultParameters, maxDefaultsBytes) ||
 		!validRulesObject(definition.Rules) {

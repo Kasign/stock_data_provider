@@ -36,6 +36,7 @@ func TestDefinitionValidateRejectsInvalidRuleAndParameterDocuments(t *testing.T)
 		{name: "schema must be an object", change: func(v *Definition) { v.ParameterSchema = json.RawMessage(`[]`) }},
 		{name: "defaults must be an object", change: func(v *Definition) { v.DefaultParameters = json.RawMessage(`null`) }},
 		{name: "version must be canonical", change: func(v *Definition) { v.RuleSetVersion = " rules.v1" }},
+		{name: "unsupported rule set version must not be stored", change: func(v *Definition) { v.RuleSetVersion = "rules.v2" }},
 		{name: "name must be canonical", change: func(v *Definition) { v.Name = " 策略" }},
 	}
 	for _, test := range tests {
