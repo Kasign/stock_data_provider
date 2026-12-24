@@ -407,7 +407,9 @@ func TestPrepareQuestionClarificationDoesNotRequireSplittingCompoundQuestion(t *
 	if got.Status != PreparationNeedsClarification {
 		t.Fatalf("status = %q, want clarification", got.Status)
 	}
-	if strings.Contains(got.Message, "拆分成单一问题") {
-		t.Fatalf("clarification should not force the user to split a compound question: %q", got.Message)
+	if strings.Contains(got.Message, "拆分成单一问题") ||
+		strings.Contains(got.Message, "证券/公司名称") ||
+		strings.Contains(got.Message, "时间范围") {
+		t.Fatalf("clarification should not request unrelated securities, dates, or question splitting: %q", got.Message)
 	}
 }
