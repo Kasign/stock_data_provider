@@ -143,6 +143,28 @@ func TestGetStageOutputForRunStageResolvesRunStageAttemptAndBothOutputResources(
 	}
 }
 
+// TestGetStageOutputForRunStageRestoresDegradedOutput 验证 not_evaluable 的 Stage 虽然降级结束，仍能读回已持久化结果。
+func TestGetStageOutputForRunStageRestoresDegradedOutput(t *testing.T) {
+	aggregate, attempt, payload, quality, expectation := validStageOutputReadFixture()
+	aggregate.Stages[0].Status = domain.StageDegraded
+	attempt.Status = domain.AttemptDegraded
+
+	reader, outputs, attempts, err := newStageOutputReadService(aggregate, attempt, payload, quality)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reader.Read(context.Background(), aggregate.Run.Ref, expectation)
+	if err != nil {
+		t.Fatalf("Read() must restore a Degraded Stage Output: %v", err)
+	}
+	if got.Ref != payload.Ref || got.AttemptRef != attempt.Ref ||
+		attempts.calls != 1 || attempts.ref != attempt.Ref ||
+		len(outputs.refs) != 2 {
+		t.Fatalf("degraded Stage Output association was not fully restored: output=%+v attempt=%+v resources=%v",
+			got, attempts.attempt, outputs.refs)
+	}
+}
+
 func TestGetStageOutputForRunStageRejectsUnfinishedOrUnlinkedStage(t *testing.T) {
 	for name, mutate := range map[string]func(*DomainRunAggregate){
 		"running":             func(value *DomainRunAggregate) { value.Stages[0].Status = domain.StageRunning },

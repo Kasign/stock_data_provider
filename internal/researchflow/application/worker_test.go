@@ -250,6 +250,36 @@ func TestWorkerPersistsProviderDiagnosticOutputForRetryWaitStage(t *testing.T) {
 	}
 }
 
+// TestWorkerPersistsProviderOutputForDegradedStage 确保 not_evaluable 等降级结果也会连同完整 Output 一起持久化。
+func TestWorkerPersistsProviderOutputForDegradedStage(t *testing.T) {
+	store, _ := newWorkerFixture()
+	result := StageExecutionResult{
+		AttemptStatus: domain.AttemptDegraded,
+		StageStatus:   domain.StageDegraded,
+		QualityStatus: "degraded",
+		ReasonCodes:   []string{"quant_strategy_not_evaluable"},
+		ProviderResult: &stageoutput.ProviderResult{
+			OutputType:     "trend",
+			SchemaVersion:  "1.0.0",
+			Payload:        []byte(`{"trend":"not_evaluable"}`),
+			QualitySummary: []byte(`{"quality":"degraded"}`),
+			DiagnosticRefs: []string{},
+		},
+	}
+	got, err := newWorker(t, store, result).Execute(context.Background(), "run-1", "stage-1", "attempt-new")
+	if err != nil {
+		t.Fatalf("Execute() should persist a valid Degraded Stage Output: %v", err)
+	}
+	if !got.Committed || store.commit.AttemptStatus != domain.AttemptDegraded ||
+		store.commit.Stage.Status != domain.StageDegraded || store.commit.StageOutput == nil {
+		t.Fatalf("Degraded Attempt, Stage and Output must be committed together: %+v", store.commit)
+	}
+	if string(store.commit.StageOutput.Envelope.Payload) != string(result.ProviderResult.Payload) {
+		t.Fatalf("persisted Degraded payload = %s, want %s",
+			store.commit.StageOutput.Envelope.Payload, result.ProviderResult.Payload)
+	}
+}
+
 func TestWorkerPersistsProviderDiagnosticOutputForFailedStage(t *testing.T) {
 	store, _ := newWorkerFixture()
 	result := StageExecutionResult{
