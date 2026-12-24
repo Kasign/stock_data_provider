@@ -5179,7 +5179,7 @@ func isTradingClock(t time.Time) bool {
 }
 
 func (s *DataService) currentDailyBarPartialState(ctx context.Context, tradeDate string, now time.Time) (bool, string) {
-	if !isCurrentIncompleteSessionBar(tradeDate, now) {
+	if !isDailyBarIncompleteAt(tradeDate, now) {
 		return false, ""
 	}
 	date := now.In(marketLocation()).Format("2006-01-02")
@@ -5187,16 +5187,16 @@ func (s *DataService) currentDailyBarPartialState(ctx context.Context, tradeDate
 	if err != nil || calendar == nil || calendar.QualityStatus != model.QualityValid || len(calendar.Items) != 1 {
 		return true, "partial_bar_detection_uses_weekday_fallback_calendar_unavailable"
 	}
-	return isCurrentIncompleteSessionBarOnTradingDay(tradeDate, now, calendar.Items[0].IsTradingDay), ""
+	return isDailyBarIncompleteAtOnTradingDay(tradeDate, now, calendar.Items[0].IsTradingDay), ""
 }
 
-func isCurrentIncompleteSessionBarOnTradingDay(tradeDate string, now time.Time, isTradingDay bool) bool {
-	return isTradingDay && isCurrentIncompleteSessionBar(tradeDate, now)
+func isDailyBarIncompleteAtOnTradingDay(tradeDate string, now time.Time, isTradingDay bool) bool {
+	return isTradingDay && isDailyBarIncompleteAt(tradeDate, now)
 }
 
-func isCurrentIncompleteSessionBar(tradeDate string, now time.Time) bool {
+func isDailyBarIncompleteAt(tradeDate string, cutoff time.Time) bool {
 	loc := marketLocation()
-	local := now.In(loc)
+	local := cutoff.In(loc)
 	if tradeDate != local.Format("2006-01-02") || local.Weekday() == time.Saturday || local.Weekday() == time.Sunday {
 		return false
 	}
@@ -5382,11 +5382,12 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}
-		if bar.IsPartial {
+		if bar.IsPartial || isDailyBarIncompleteAt(bar.TradeDate, asOf) {
+			// 即使完整 K 线是在研究截止时间之后才采集到，也不能倒灌到 15:05 前的盘中研究。
 			partialRevisionCount++
 			continue
 		}
-		// 完整日线历史准入按交易日期判断；本地采集、入库和观察时间只保留为审计信息。
+		// 完整日线历史准入按交易日期和收盘完成边界判断；本地采集、入库时间只保留为审计信息。
 		eligibleRevisions = append(eligibleRevisions, bar)
 	}
 	if partialRevisionCount > 0 {

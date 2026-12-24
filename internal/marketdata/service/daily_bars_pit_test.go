@@ -227,3 +227,25 @@ func TestRebuildAdjustedDailyBarsCurrentStillRequiresSystemObservation(t *testin
 		t.Fatal("current rebuild must reject factors that have not been observed by this system")
 	}
 }
+
+
+func TestDailyBarPITCompletionUsesResearchCutoffNotCollectionTime(t *testing.T) {
+	cases := []struct {
+		name     string
+		cutoff   time.Time
+		wantOpen bool
+	}{
+		{name: "before post-close publication boundary", cutoff: time.Date(2026, 12, 24, 7, 4, 59, 0, time.UTC), wantOpen: true},
+		{name: "at post-close publication boundary", cutoff: time.Date(2026, 12, 24, 7, 5, 0, 0, time.UTC), wantOpen: false},
+		{name: "after post-close publication boundary", cutoff: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC), wantOpen: false},
+		{name: "previous trading date", cutoff: time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC), wantOpen: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := isDailyBarIncompleteAt("2026-12-24", tc.cutoff)
+			if got != tc.wantOpen {
+				t.Fatalf("isDailyBarIncompleteAt() = %t, want %t", got, tc.wantOpen)
+			}
+		})
+	}
+}
