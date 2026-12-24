@@ -147,14 +147,16 @@ func closeSeriesValidationPolicyFromEntry(entry registry.Entry, purposeCode stri
 }
 
 func parseCloseSeriesUTC(value string) (time.Time, error) {
-	if !strings.HasSuffix(value, "Z") {
-		return time.Time{}, ErrInvalidCloseSeriesSnapshot
-	}
+	// 同一个 UTC 时刻可能写成 Z 或 +00:00；只校验实际偏移并统一转 UTC。
 	parsed, err := time.Parse(time.RFC3339Nano, value)
-	if err != nil || parsed.Location() != time.UTC || parsed.UTC().Format(time.RFC3339Nano) != value {
+	if err != nil {
 		return time.Time{}, ErrInvalidCloseSeriesSnapshot
 	}
-	return parsed, nil
+	_, offset := parsed.Zone()
+	if offset != 0 {
+		return time.Time{}, ErrInvalidCloseSeriesSnapshot
+	}
+	return parsed.UTC(), nil
 }
 
 func validCloseSeriesISODate(value string) bool {

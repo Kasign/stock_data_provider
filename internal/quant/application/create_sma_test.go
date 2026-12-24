@@ -342,3 +342,23 @@ func TestCreateSMAServiceRejectsSnapshotSourceOutsideAllowlist(t *testing.T) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidSMASnapshot", err)
 	}
 }
+
+func TestParseCloseSeriesUTCAcceptsEquivalentZeroOffsetFormats(t *testing.T) {
+	want := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
+	for _, value := range []string{"2026-11-23T00:00:00Z", "2026-11-23T00:00:00+00:00"} {
+		got, err := parseCloseSeriesUTC(value)
+		if err != nil {
+			t.Errorf("%q should be accepted: %v", value, err)
+			continue
+		}
+		if !got.Equal(want) {
+			t.Errorf("%q parsed as %s, want %s", value, got, want)
+		}
+	}
+}
+
+func TestParseCloseSeriesUTCRejectsNonZeroOffset(t *testing.T) {
+	if _, err := parseCloseSeriesUTC("2026-11-23T08:00:00+08:00"); err == nil {
+		t.Fatal("non-zero offset must not be accepted as UTC")
+	}
+}
