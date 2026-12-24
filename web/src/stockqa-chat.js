@@ -21,6 +21,15 @@ export function sortStockQAConversations(values) {
   });
 }
 
+// 新建会话也复用历史列表的记录校验，避免异常时间或标题进入前端状态。
+export function normalizeStockQACreateConversationResponse(response) {
+  if (!response || response.schema_version !== "1.0.0") throw new Error("问股新建会话响应格式不正确。");
+  return normalizeStockQAConversationPage({
+    schema_version: response.schema_version,
+    items: [response.conversation]
+  })[0];
+}
+
 export function normalizeStockQAConversationPage(response) {
   if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
   // 会话列表属于服务端历史入口；遇到异常记录时整体报错，不能静默隐藏一部分会话。
@@ -276,8 +285,8 @@ export function bindStockQAChat({ root, getSettings, api }) {
     try {
       const response = await api.createConversation(settings(), "新建问股");
       if (generation !== state.generation) return false;
-      if (!response?.conversation?.conversation_id) throw new Error("创建会话响应缺少会话 ID。");
-      const conversation = response.conversation;
+      // 新建响应与历史列表使用同一套字段校验，避免异常时间进入排序状态。
+      const conversation = normalizeStockQACreateConversationResponse(response);
       state.conversations = sortStockQAConversations([
         ...state.conversations.filter((item) => item.conversation_id !== conversation.conversation_id), conversation
       ]);

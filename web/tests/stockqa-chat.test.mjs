@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -131,4 +131,27 @@ test("StockQA newly created conversations keep the server's exact creation order
     { conversation_id: "conv_b", created_at: "2026-12-24T00:00:00.123457Z" }
   ]);
   assert.deepEqual(values.map((item) => item.conversation_id), ["conv_b", "conv_z", "conv_a"]);
+});
+
+test("StockQA create response validates the same required fields as history rows", () => {
+  const valid = {
+    schema_version: "1.0.0",
+    conversation: {
+      conversation_id: "conv_0123456789abcdef0123456789abcdef",
+      title: "新建问股",
+      created_at: "2026-12-24T00:00:00.123456Z",
+      updated_at: "2026-12-24T00:00:00.123456Z"
+    }
+  };
+  assert.deepEqual(normalizeStockQACreateConversationResponse(valid), valid.conversation);
+  assert.throws(() => normalizeStockQACreateConversationResponse({ ...valid, schema_version: "2.0.0" }), /响应格式/);
+  assert.throws(() => normalizeStockQACreateConversationResponse({
+    ...valid, conversation: { ...valid.conversation, created_at: "invalid-time" }
+  }), /无效记录/);
+  assert.throws(() => normalizeStockQACreateConversationResponse({
+    ...valid, conversation: { ...valid.conversation, updated_at: undefined }
+  }), /无效记录/);
+  assert.throws(() => normalizeStockQACreateConversationResponse({
+    ...valid, conversation: { ...valid.conversation, title: undefined }
+  }), /无效记录/);
 });
