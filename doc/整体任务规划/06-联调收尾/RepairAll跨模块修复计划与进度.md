@@ -8,6 +8,7 @@
 - **News**：`published_at` 是唯一业务时间。Researchflow News 窗口按 Run cutoff 所在上海自然日向前三天，截止点直接使用 Run cutoff；Get/List Evidence、分页快照和 Cursor 不再因应用时钟与 DB cutoff 有轻微偏差而拒绝请求。`system_observed_at` 只作审计/排序，快照 CreatedAt/ExpiresAt 和 Cursor IssuedAt/ExpiresAt 只负责 TTL。
 - **保留的业务门禁**：新闻发布时间不能晚于研究 cutoff；日线交易日期不能晚于 cutoff 日期；Risk 的盘口、涨跌停池、交易状态来源事实必须在 cutoff 前可用；同一事实的身份、版本、快照绑定和真实质量仍须成立。
 - **UTC 处理**：不再比较 Go `Location` 对象身份；绝对时间校验按零 UTC offset，写入数据库或 Manifest 前规范化为 UTC。Data/Quant Repository 的快照复用、审计和策略游标入口也已同步修正。横截面研究的 DecisionAsOf/ResearchSystemAsOf 仍分开表达决策时点和研究结果截止时点。
+- **Rank IC**：Observation 移除 `FactorAvailableAt` / `ForwardReturnAvailableAt`，不再从日线交易日拼接伪精确时间；Feature/Outcome 由 Data Snapshot 按 TradeDate 校验，OutcomeEndDate 不能晚于研究截止日。
 - **横截面研究日线**：Feature/Outcome 日线移除了 `BusinessAvailableAt` 必填与 PIT 比较，只按 `TradeDate` 和交易日历窗口判断；决策日基准收盘价不再要求秒级可用时间。证券池成员资格仍保留业务可用时间 PIT。
 - **UTC 表示**：Research Data 和 Quant Close Series 接受等价的 `Z` / `+00:00` 表示，拒绝非零偏移；Research Context、StockQA 也按零偏移判断。
 - **验证状态**：本轮补充了多个回归测试，但尚未执行整组 Go Test、Race、Vet、CI，也未做 NAS 真实数据 Run 验收。提交不代表测试通过。

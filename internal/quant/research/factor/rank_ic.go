@@ -28,7 +28,7 @@ type Observation struct {
 }
 
 // Request 描述一个横截面。DecisionAsOf 是历史决策时点，ResearchSystemAsOf 是本次研究的系统截止时间。
-// ForwardReturn 必须是决策日之后区间的真实收益，且标签在 ResearchSystemAsOf 前已经业务可用。
+// 日线标签按交易日期判断：未来收益区间必须晚于 DecisionDate，且结束日期不能晚于研究截止日。
 // 本算法不负责生成收益，也不负责证明输入来自权威 PIT Snapshot。
 type Request struct {
 	DecisionDate           string        `json:"decision_date"`
