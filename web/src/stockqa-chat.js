@@ -286,7 +286,9 @@ export function bindStockQAChat({ root, getSettings, api }) {
       const updated = { ...state.selected, updated_at: response.assistant_message.created_at || new Date().toISOString(),
         last_message_at: response.assistant_message.created_at || new Date().toISOString() };
       state.selected = updated;
-      state.conversations = [updated, ...state.conversations.filter((item) => item.conversation_id !== updated.conversation_id)];
+      // 会话列表按不可变创建时间排序；新消息只更新摘要，不改变列表位置。
+      state.conversations = state.conversations.map((item) =>
+        item.conversation_id === updated.conversation_id ? updated : item);
       state.sending = false; renderMessages(); render(); ui.input?.focus(); return true;
     } catch (error) {
       if (generation !== state.generation) return false;
