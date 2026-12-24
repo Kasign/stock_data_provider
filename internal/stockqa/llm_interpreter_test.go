@@ -113,3 +113,35 @@ func TestLLMQuestionInterpreterRejectsCancelledContext(t *testing.T) {
 		t.Fatalf("取消状态未传递: %v", err)
 	}
 }
+
+
+func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted,
+		OutputText: `{"status":"ready","intent":"general","security_query":"","time_expression":"","daily_bars_limit":0}`,
+	}}
+	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := interpreter.Interpret(context.Background(), "帮我比较两家公司的商业模式和估值逻辑")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != InterpretationReady || got.Intent != IntentGeneral {
+		t.Fatalf("broad research question was not accepted as general: %+v", got)
+	}
+	// 防止以后又把常见研究主题写回 unsupported 黑名单。
+	for _, phrase := range []string{
+		"general 是正常且宽泛的默认类别",
+		"基本面",
+		"估值",
+		"多证券比较",
+		"不要仅因为问题包含多个方面就要求用户拆分",
+		"不要把“当前没有对应数据接口”当成拒绝讨论的理由",
+	} {
+		if !strings.Contains(provider.request.Instructions, phrase) {
+			t.Fatalf("interpreter instructions missing permissive rule %q", phrase)
+		}
+	}
+}
