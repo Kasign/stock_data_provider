@@ -227,7 +227,7 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 	}
 	var last struct {
 		Items      []stockQAConversationItem `json:"items"`
-		NextCursor string                   `json:"next_cursor"`
+		NextCursor string                    `json:"next_cursor"`
 	}
 	if err := json.Unmarshal(second.Body.Bytes(), &last); err != nil {
 		t.Fatal(err)
