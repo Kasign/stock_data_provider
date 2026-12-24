@@ -272,24 +272,33 @@ func buildQuestionWithRecentContext(question string, messages []Message, current
 		return question
 	}
 	lines := make([]string, 0, len(messages))
-	for _, message := range messages {
-		if message.ID == currentMessageID || (message.Role != "user" && message.Role != "assistant") ||
-			message.Status != "complete" {
+	// 用户问题必须和紧随其后的成功助手回答组成完整轮次。
+	// 失败回答或请求中断后只留下的用户问题，都不能作为有效历史继续推断。
+	for index := 0; index+1 < len(messages); index++ {
+		userMessage := messages[index]
+		assistantMessage := messages[index+1]
+		if userMessage.ID == currentMessageID || userMessage.Role != "user" ||
+			userMessage.Status != "complete" || assistantMessage.Role != "assistant" ||
+			assistantMessage.Status != "complete" {
 			continue
 		}
-		content := strings.TrimSpace(message.Content)
-		if content == "" {
-			continue
+		for _, item := range []struct {
+			role    string
+			content string
+		}{
+			{role: "用户", content: userMessage.Content},
+			{role: "助手", content: assistantMessage.Content},
+		} {
+			content := strings.TrimSpace(item.content)
+			if content == "" {
+				continue
+			}
+			runes := []rune(content)
+			if len(runes) > 240 {
+				content = string(runes[:240]) + "…"
+			}
+			lines = append(lines, item.role+"："+content)
 		}
-		runes := []rune(content)
-		if len(runes) > 240 {
-			content = string(runes[:240]) + "…"
-		}
-		role := "助手"
-		if message.Role == "user" {
-			role = "用户"
-		}
-		lines = append(lines, role+"："+content)
 	}
 	if len(lines) == 0 {
 		return question
