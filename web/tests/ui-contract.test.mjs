@@ -1014,10 +1014,12 @@ test("Run Flow 字号覆盖由组件级联负责，不依赖全局 important", (
 });
 
 test("Run result DOM adapter owns structured result rendering while app retains task state", () => {
-  const rendererStart = app.indexOf("function renderTaskResult(result, report = null) {");
-  const rendererEnd = app.indexOf("\nfunction setTaskRefreshBusy(", rendererStart);
+  // Run 结果控制器已拆分到独立模块，直接核对该模块，避免从组合入口的其它函数误切片。
+  const researchRunSource = flattenFunctionDeclarations(researchRunModule);
+  const rendererStart = researchRunSource.indexOf("function renderTaskResult(result, report = null) {");
+  const rendererEnd = researchRunSource.indexOf("\nfunction setTaskRefreshBusy(", rendererStart);
   const renderer = rendererStart >= 0 && rendererEnd > rendererStart
-    ? app.slice(rendererStart, rendererEnd)
+    ? researchRunSource.slice(rendererStart, rendererEnd)
     : "";
   assert.ok(renderer.includes("state.runResult = result || null"));
   assert.ok(renderer.includes('state.runResultReadStatus = ""'));
