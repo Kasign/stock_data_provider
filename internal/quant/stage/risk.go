@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	"example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
 // Risk 门禁 Stage 的适配器（执行清单 1.4 / QNT-010）。
