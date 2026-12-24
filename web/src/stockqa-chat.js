@@ -12,7 +12,7 @@ export function sortStockQAConversations(values) {
     // Date.parse 精确到毫秒；补充比较毫秒以下部分，匹配 MariaDB 的微秒时间精度。
     const millisecondDifference = Date.parse(right.created_at) - Date.parse(left.created_at);
     if (millisecondDifference !== 0) return millisecondDifference;
-    const fraction = (value) => value.match(/\\.(\\d+)(?:Z|[+-]\\d{2}:\\d{2})$/)?.[1] || "";
+    const fraction = (value) => value.match(/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/)?.[1] || "";
     const remainder = (value) => Number((fraction(value).slice(3) + "000000").slice(0, 6));
     const subMillisecondDifference = remainder(right.created_at) - remainder(left.created_at);
     if (subMillisecondDifference !== 0) return subMillisecondDifference;
