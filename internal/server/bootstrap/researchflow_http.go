@@ -258,6 +258,9 @@ func (h *researchflowHTTPHandler) create(w http.ResponseWriter, r *http.Request)
 
 	var request publicdto.CreateRunRequest
 	if err := decodeOwnerJSON(r, &request); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_researchflow_create_request",
 			Message: "Researchflow CreateRun request is invalid",
@@ -443,7 +446,17 @@ func (h *researchflowHTTPHandler) getReport(w http.ResponseWriter, r *http.Reque
 func (h *researchflowHTTPHandler) cancel(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil {
 		body, err := io.ReadAll(r.Body)
-		if err != nil || len(strings.TrimSpace(string(body))) != 0 {
+		if err != nil {
+			if writeRequestBodyTooLarge(w, r, err) {
+				return
+			}
+			writePublicError(w, r, http.StatusBadRequest, publicError{
+				Class: "validation", Code: "server.invalid_researchflow_cancel_request",
+				Message: "Researchflow cancellation does not accept a request body",
+			})
+			return
+		}
+		if len(strings.TrimSpace(string(body))) != 0 {
 			writePublicError(w, r, http.StatusBadRequest, publicError{
 				Class: "validation", Code: "server.invalid_researchflow_cancel_request",
 				Message: "Researchflow cancellation does not accept a request body",

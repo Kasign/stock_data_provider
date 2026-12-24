@@ -101,8 +101,17 @@ func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var input dataPolicyPublishRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" ||
-		input.ExpectedCurrentVersion == nil || input.PolicyVersion == "" {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "server.invalid_data_policy_request",
+			Message: "Data policy publication request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" || input.ExpectedCurrentVersion == nil || input.PolicyVersion == "" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_data_policy_request",
 			Message: "Data policy publication request is invalid",

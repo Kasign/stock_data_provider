@@ -137,8 +137,17 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 		return
 	}
 	var input notificationChannelPublishRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" ||
-		input.ExpectedCurrentVersion == nil || *input.ExpectedCurrentVersion < 0 {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "server.invalid_notification_channel_config",
+			Message: "Notification channel configuration request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" || input.ExpectedCurrentVersion == nil || *input.ExpectedCurrentVersion < 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_channel_config",
 			Message: "Notification channel configuration request is invalid",
@@ -181,7 +190,17 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 		return
 	}
 	var input notificationSubscriptionWriteRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion != 0 {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "server.invalid_notification_subscription",
+			Message: "Notification subscription request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion != 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription",
 			Message: "Notification subscription request is invalid",
@@ -245,7 +264,17 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		return
 	}
 	var input notificationSubscriptionWriteRequest
-	if err := decodeOwnerJSON(r, &input); err != nil || input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion < 1 {
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		writePublicError(w, r, http.StatusBadRequest, publicError{
+			Class: "validation", Code: "server.invalid_notification_subscription_version",
+			Message: "Notification subscription version request is invalid",
+		})
+		return
+	}
+	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion < 1 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription_version",
 			Message: "Notification subscription version request is invalid",

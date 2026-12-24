@@ -142,6 +142,9 @@ func (h *newsEvidenceHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	var body newsEvidenceListRequest
 	if err := decodeOwnerJSON(r, &body); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "news.evidence_invalid_list_request",
 			Message: "News Evidence list request is invalid",
