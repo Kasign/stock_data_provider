@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
@@ -64,7 +65,10 @@ func TestRunStageReaderProjectsOnlyAssociationFieldsAndCopiesReferences(t *testi
 	outputRef, qualityRef := "output:001", "quality:001"
 	underlying := &stageAssociationApplicationRunReaderStub{
 		result: application.CreateRunResult{
-			Run: application.RunSnapshot{RunRef: "run:001", Status: application.RunStatusSucceeded},
+			Run: application.RunSnapshot{
+				RunRef: "run:001", Status: application.RunStatusSucceeded,
+				SystemAsOf: time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC),
+			},
 			Stages: []application.StageSnapshot{{
 				RunRef: "run:001", StageRef: "stage:001", StageCode: "quant.factor",
 				Status: application.StageStatusSucceeded, OutputRef: &outputRef,
@@ -77,7 +81,10 @@ func TestRunStageReaderProjectsOnlyAssociationFieldsAndCopiesReferences(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if underlying.runRef != "run:001" || result.RunRef != "run:001" || result.RunStatus != application.RunStatusSucceeded || len(result.Stages) != 1 {
+	if underlying.runRef != "run:001" || result.RunRef != "run:001" ||
+		result.RunStatus != application.RunStatusSucceeded ||
+		!result.SystemAsOf.Equal(time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC)) ||
+		result.SystemAsOf.Location() != time.UTC || len(result.Stages) != 1 {
 		t.Fatalf("unexpected Run Stage projection: source=%+v result=%+v", underlying, result)
 	}
 	stage := result.Stages[0]

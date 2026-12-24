@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"example.com/stock-analysis-flow/internal/quant/result"
+	"time"
 )
 
 const (
@@ -28,9 +29,10 @@ type RunStageSnapshot struct {
 }
 
 type RunStageSet struct {
-	RunRef    string
-	RunStatus string
-	Stages    []RunStageSnapshot
+	RunRef     string
+	RunStatus  string
+	SystemAsOf time.Time
+	Stages     []RunStageSnapshot
 }
 
 // RunStageReader is the cross-module port used to verify persisted Run/Stage association.

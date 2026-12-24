@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 	"example.com/stock-analysis-flow/internal/quant/result"
@@ -75,7 +76,10 @@ func (usecase *EvaluateStrategyForRun) Execute(
 	if run.RunStatus != "succeeded" && run.RunStatus != "partial" {
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run status %q is not eligible for strategy evaluation", ErrStrategyEvaluationInput, run.RunStatus)
 	}
-	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion)
+	if !validStrategyRunSystemAsOf(run.SystemAsOf) {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no valid frozen SystemAsOf", ErrStrategyEvaluationInput)
+	}
+	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion, run.SystemAsOf)
 }
 
 // ExecuteForStage 是 Quant Strategy Stage 专用入口。
@@ -102,6 +106,9 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 	if run.RunRef != runRef || run.RunStatus != "running" {
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage requires its own running Run", ErrStrategyEvaluationInput)
 	}
+	if !validStrategyRunSystemAsOf(run.SystemAsOf) {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no valid frozen SystemAsOf", ErrStrategyEvaluationInput)
+	}
 
 	// 不能只凭调用方传来的 StageRef 就信任执行上下文，必须回查数据库中的当前 Stage。
 	matchedStage := false
@@ -120,7 +127,12 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage does not belong to Run", ErrStrategyEvaluationInput)
 	}
 
-	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion)
+	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion, run.SystemAsOf)
+}
+
+func validStrategyRunSystemAsOf(value time.Time) bool {
+	// Run Read Model 已统一转成 UTC；拒绝零值和非 UTC，避免下游拿本机时区猜测研究截止时间。
+	return !value.IsZero() && value.Location() == time.UTC
 }
 
 func (usecase *EvaluateStrategyForRun) validateRequest(
@@ -147,7 +159,13 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	ctx context.Context,
 	runRef, strategyRef string,
 	strategyVersion uint64,
+	runSystemAsOf time.Time,
 ) (StrategyEvaluationResult, error) {
+	if !validStrategyRunSystemAsOf(runSystemAsOf) {
+		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
+	}
+	// Result 的 PIT 时点必须与 Run 创建时冻结的时点完全相同，不能仅检查多份 Result 彼此相同。
+	expectedSystemAsOf := runSystemAsOf.UTC().Format(time.RFC3339Nano)
 	// 先固定策略版本，再读取 Run 的结果。策略后来追加新版本，不会改变本次评估规则。
 	version, err := usecase.strategies.GetVersion(ctx, strategyRef, strategyVersion)
 	if err != nil {
@@ -183,17 +201,22 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 		if len(converted) == 0 {
 			continue
 		}
+		if envelope.SystemAsOf != expectedSystemAsOf {
+			return StrategyEvaluationResult{}, fmt.Errorf(
+				"%w: Quant Result %s SystemAsOf differs from the Run's frozen PIT time",
+				ErrStrategyEvaluationInput, envelope.ResultID,
+			)
+		}
 
 		// 一次策略评估只针对一个证券、一个交易日和一个 PIT 截止时点。
 		// 混入其他证券或不同观察时点会让规则组合失去可比性，因此必须停止，而不是挑一份继续算。
 		if usedResultCount == 0 {
 			securityID = envelope.SecurityID
 			tradeDate = envelope.TradeDate
-			systemAsOf = envelope.SystemAsOf
+			systemAsOf = expectedSystemAsOf
 		} else if envelope.SecurityID != securityID ||
-			envelope.TradeDate != tradeDate ||
-			envelope.SystemAsOf != systemAsOf {
-			return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains mixed security, trade date or PIT time", ErrStrategyEvaluationInput)
+			envelope.TradeDate != tradeDate {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains mixed security or trade date", ErrStrategyEvaluationInput)
 		}
 		usedResultCount++
 		inputs = append(inputs, converted...)

@@ -27,6 +27,7 @@ func (adapter quantRunStageReaderAdapter) GetRunStages(ctx context.Context, runR
 	}
 	return quantcontract.RunStageSet{
 		RunRef: aggregate.RunRef, RunStatus: aggregate.RunStatus,
+		SystemAsOf: aggregate.SystemAsOf.UTC(),
 		Stages: quantRunStageSnapshots(aggregate.RunRef, aggregate.Stages),
 	}, nil
 }

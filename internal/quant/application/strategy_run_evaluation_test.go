@@ -28,8 +28,14 @@ func (reader *strategyRunStageReader) GetRunStages(_ context.Context, runRef str
 	return reader.set, nil
 }
 
+func strategyRunSystemAsOf() time.Time {
+	return time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
+}
+
 func newCompletedStrategyRunReader() *strategyRunStageReader {
-	return &strategyRunStageReader{set: RunStageSet{RunStatus: "succeeded"}}
+	return &strategyRunStageReader{set: RunStageSet{
+		RunStatus: "succeeded", SystemAsOf: strategyRunSystemAsOf(),
+	}}
 }
 
 type strategyRunVersionReader struct {
@@ -130,7 +136,7 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
-		RunStatus: "running",
+		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
 		Stages: []RunStageSnapshot{{
 			RunRef: "run_123", Ref: "stage_strategy_1",
 			Code: StrategyEvaluationStageCode, Status: "running",
@@ -206,7 +212,9 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			versionReader := &strategyRunVersionReader{version: version}
-			runReader := &strategyRunStageReader{set: testCase.run}
+			runSet := testCase.run
+			runSet.SystemAsOf = strategyRunSystemAsOf()
+			runReader := &strategyRunStageReader{set: runSet}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 			}}
@@ -278,7 +286,9 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 			}}
-			runReader := &strategyRunStageReader{set: RunStageSet{RunStatus: status}}
+			runReader := &strategyRunStageReader{set: RunStageSet{
+				RunStatus: status, SystemAsOf: strategyRunSystemAsOf(),
+			}}
 			usecase, err := NewEvaluateStrategyForRun(versionReader, runReader, resultReader, newTestStrategyEvaluator(t))
 			if err != nil {
 				t.Fatal(err)
@@ -296,7 +306,9 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 func TestEvaluateStrategyForRunAllowsPartialTerminalRun(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
-	runReader := &strategyRunStageReader{set: RunStageSet{RunStatus: "partial"}}
+	runReader := &strategyRunStageReader{set: RunStageSet{
+		RunStatus: "partial", SystemAsOf: strategyRunSystemAsOf(),
+	}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 	}}
@@ -322,6 +334,49 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 	}
 	if resultReader.runRef != "" {
 		t.Fatalf("results were read for a mismatched Run: %q", resultReader.runRef)
+	}
+}
+
+
+func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{version: version}
+	// Result 与 Run 的时点只差一秒，但这已经是另一次研究的 PIT 边界，不能混用。
+	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate,
+			"2026-12-21T14:59:59Z", "0.08"),
+	}}
+	usecase, err := NewEvaluateStrategyForRun(
+		versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := usecase.Execute(
+		context.Background(), "run_123", version.StrategyRef, version.Number,
+	); !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("mismatched Run/Result SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
+	}
+}
+
+func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{version: version}
+	runReader := &strategyRunStageReader{set: RunStageSet{RunStatus: "succeeded"}}
+	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
+	}}
+	usecase, err := NewEvaluateStrategyForRun(versionReader, runReader, resultReader, newTestStrategyEvaluator(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := usecase.Execute(
+		context.Background(), "run_123", version.StrategyRef, version.Number,
+	); !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("missing Run SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
+	}
+	if resultReader.runRef != "" {
+		t.Fatalf("Quant results were read without a frozen Run SystemAsOf: %q", resultReader.runRef)
 	}
 }
 

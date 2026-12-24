@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
@@ -107,13 +108,16 @@ func quantFactorAssociationPayload(t *testing.T) json.RawMessage {
 func TestQuantRunStageReaderAdapterPreservesRunStatus(t *testing.T) {
 	source := &quantAssociationRunReaderStub{result: researchflowbootstrap.RunStageSet{
 		RunRef: quantAssociationTestRunRef, RunStatus: researchflowapplication.RunStatusPartial,
+		SystemAsOf: time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC),
 	}}
 	adapter := quantRunStageReaderAdapter{runs: source}
 	result, err := adapter.GetRunStages(context.Background(), quantAssociationTestRunRef)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.RunRef != quantAssociationTestRunRef || result.RunStatus != researchflowapplication.RunStatusPartial {
+	if result.RunRef != quantAssociationTestRunRef ||
+		result.RunStatus != researchflowapplication.RunStatusPartial ||
+		!result.SystemAsOf.Equal(time.Date(2026, 12, 22, 15, 0, 0, 0, time.UTC)) {
 		t.Fatalf("Run identity/status was not preserved by Quant adapter: %+v", result)
 	}
 }
