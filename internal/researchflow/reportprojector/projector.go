@@ -452,16 +452,28 @@ func (p *Projector) produceResearchContext(
 	if assembledAt.IsZero() || assembledAt.Location() != time.UTC {
 		return researchapp.ResearchContext{}, fmt.Errorf("Research Context assembly clock must return a non-zero UTC timestamp")
 	}
+	// Context 的质量跟随实际 Evidence：全部有效才标记 valid，任何非 valid 证据都保守降级。
+	// 不能因为证据来自 News 或经过派生导入，就把本身有效的证据一律标成 degraded。
+	sectionQuality := "valid"
+	for _, record := range evidence {
+		if record.QualityStatus != "valid" {
+			sectionQuality = "degraded"
+			break
+		}
+	}
 	section := researchapp.ContextSectionRef{
 		SectionID: contextSectionID, SectionVersion: contextSectionVer,
 		SourceOwner: "news", SourceRefs: uniqueSorted(sourceRefs),
-		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: "degraded",
+		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: sectionQuality,
 		Required: true, Included: true, AssembledAt: assembledAt, SystemAsOf: systemAsOf,
 	}
 	includedSections := []string{contextSectionID}
 	omittedSections := []researchapp.ContextOmittedSection{}
 	qualitySummary := researchapp.ContextQualitySummary{
-		Status: "degraded", ReasonCodes: []string{"derived_from_authorized_news_evidence"},
+		Status: sectionQuality, ReasonCodes: []string{},
+	}
+	if sectionQuality != "valid" {
+		qualitySummary.ReasonCodes = []string{"news_evidence_quality_not_valid"}
 	}
 	if len(evidence) == 0 {
 		// 新闻源本次没有产出可用证据，不应阻断已有 Quant + Risk 的研究报告。

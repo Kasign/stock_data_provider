@@ -332,7 +332,9 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 
 	_, err := projector.produceResearchContext(context.Background(), "run-1", asOf,
-		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{SourceRef: "news:1"}}})
+		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
+			SourceRef: "news:1", QualityStatus: "valid",
+		}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,6 +352,10 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 		t.Fatalf("Context idempotency identity is not stable and Run-scoped: %q", writer.lastCmd.IdempotencyKey)
 	}
 	section := writer.lastCmd.SectionRefs[0]
+	if section.QualityStatus != "valid" || writer.lastCmd.QualitySummary.Status != "valid" ||
+		len(writer.lastCmd.QualitySummary.ReasonCodes) != 0 {
+		t.Fatalf("all-valid News Evidence must keep Context quality valid: section=%+v summary=%+v", section, writer.lastCmd.QualitySummary)
+	}
 	if !section.AssembledAt.Equal(time.Date(2026, 12, 5, 0, 1, 0, 0, time.UTC)) || section.AssembledAt.Equal(asOf) {
 		t.Fatalf("Context section assembly time must use the actual database clock, not the historical cutoff: assembled_at=%s system_as_of=%s", section.AssembledAt, section.SystemAsOf)
 	}
@@ -358,6 +364,27 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 	}
 	if writer.lastReq.CallerRef != "service:researchflow" || writer.lastReq.PurposeCode != "research_analysis" {
 		t.Fatalf("context read did not use trusted caller/purpose: %+v", writer.lastReq)
+	}
+}
+
+func TestProduceResearchContextDegradesWhenEvidenceQualityIsNotValid(t *testing.T) {
+	deps := validDeps()
+	writer := deps.Context.(*contextWriterStub)
+	projector, err := NewProjector(deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = projector.produceResearchContext(context.Background(), "run-1", projectionRequest().SystemAsOf,
+		[]researchapp.EvidenceRecord{{EvidenceID: "ev-1", EvidenceDraft: researchapp.EvidenceDraft{
+			SourceRef: "news:1", QualityStatus: "degraded",
+		}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	section := writer.lastCmd.SectionRefs[0]
+	if section.QualityStatus != "degraded" || writer.lastCmd.QualitySummary.Status != "degraded" ||
+		!slices.Contains(writer.lastCmd.QualitySummary.ReasonCodes, "news_evidence_quality_not_valid") {
+		t.Fatalf("non-valid News Evidence must degrade Context quality: section=%+v summary=%+v", section, writer.lastCmd.QualitySummary)
 	}
 }
 
