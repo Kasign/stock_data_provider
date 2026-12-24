@@ -187,7 +187,6 @@ var quantFactorEndToEndCloses = []string{
 func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChain {
 	t.Helper()
 	cutoff := mustQuantFactorEndToEndTime(t, quantFactorEndToEndCutoff)
-	now := mustQuantFactorEndToEndTime(t, quantFactorEndToEndNow)
 	allDates := quantFactorEndToEndDates(len(quantFactorEndToEndCloses))
 	// 按请求根数取最近的样本，确保 20 根单指标测试仍使用原来的 20 根行情；
 	// 21 根批量测试则额外包含新增的最早交易日，不改变原有期望因子值。
