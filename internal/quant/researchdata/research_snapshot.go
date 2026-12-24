@@ -296,6 +296,10 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		!validResearchUTC(snapshot.ResearchSystemAsOf) {
 		return fmt.Errorf("invalid Quant research data snapshot identity or request binding")
 	}
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil || snapshot.OutcomeEndDate > request.ResearchSystemAsOf.In(shanghai).Format("2006-01-02") {
+		return fmt.Errorf("outcome end date is later than the research system date")
+	}
 	if request.Universe.Kind == ResearchUniverseIndexConstituent && snapshot.UniverseIndexCode != request.Universe.IndexCode {
 		return fmt.Errorf("historical index universe does not match the request")
 	}

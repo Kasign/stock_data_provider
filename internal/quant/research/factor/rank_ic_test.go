@@ -9,16 +9,15 @@ import (
 
 func validRequest() Request {
 	asOf := time.Date(2026, 12, 11, 15, 0, 0, 0, time.UTC)
-	availableAt := asOf.Add(-time.Hour)
 	return Request{
 		DecisionDate: "2026-12-11", DecisionAsOf: asOf,
 		ResearchSystemAsOf:     time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
 		ForwardReturnStartDate: "2026-12-14", ForwardReturnEndDate: "2026-12-18",
 		Observations: []Observation{
-			{Symbol: "000001.SZ", FactorValue: "1.0000000000001", FactorAvailableAt: availableAt, ForwardReturn: "0.01", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
-			{Symbol: "000002.SZ", FactorValue: "2", FactorAvailableAt: availableAt, ForwardReturn: "0.02", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
-			{Symbol: "600000.SH", FactorValue: "3", FactorAvailableAt: availableAt, ForwardReturn: "0.03", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
-			{Symbol: "600001.SH", FactorValue: "4", FactorAvailableAt: availableAt, ForwardReturn: "0.04", ForwardReturnAvailableAt: time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)},
+			{Symbol: "000001.SZ", FactorValue: "1.0000000000001", ForwardReturn: "0.01"},
+			{Symbol: "000002.SZ", FactorValue: "2", ForwardReturn: "0.02"},
+			{Symbol: "600000.SH", FactorValue: "3", ForwardReturn: "0.03"},
+			{Symbol: "600001.SH", FactorValue: "4", ForwardReturn: "0.04"},
 		},
 	}
 }
@@ -71,31 +70,17 @@ func TestAnalyzeRankICUsesAverageRanksForTies(t *testing.T) {
 	}
 }
 
-func TestAnalyzeRankICRejectsFutureFactorAndReturnLookahead(t *testing.T) {
+func TestAnalyzeRankICRejectsFutureFeatureAndOutcomeDates(t *testing.T) {
 	request := validRequest()
-	request.Observations[0].FactorAvailableAt = request.DecisionAsOf.Add(time.Nanosecond)
-	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
-		t.Fatalf("expected future factor availability rejection, got %v", err)
-	}
-
-	request = validRequest()
 	request.ForwardReturnStartDate = request.DecisionDate
 	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
-		t.Fatalf("expected forward return to start after decision date, got %v", err)
-	}
-}
-
-func TestAnalyzeRankICRejectsLabelsOutsideResearchWindow(t *testing.T) {
-	request := validRequest()
-	request.Observations[0].ForwardReturnAvailableAt = request.DecisionAsOf
-	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
-		t.Fatalf("expected label before decision rejection, got %v", err)
+		t.Fatalf("forward return must start after decision date: %v", err)
 	}
 
 	request = validRequest()
-	request.Observations[0].ForwardReturnAvailableAt = request.ResearchSystemAsOf.Add(time.Nanosecond)
+	request.ResearchSystemAsOf = time.Date(2026, 12, 17, 15, 59, 59, 0, time.UTC)
 	if _, err := AnalyzeRankIC(request); !errors.Is(err, ErrInvalidCrossSection) {
-		t.Fatalf("expected unavailable future label rejection, got %v", err)
+		t.Fatalf("outcome end date after the research system date must fail: %v", err)
 	}
 }
 
@@ -148,5 +133,15 @@ func TestAnalyzeRankICExposesUndefinedSentinelForConstantSeries(t *testing.T) {
 	}
 	if !errors.Is(err, ErrUndefinedRankIC) {
 		t.Fatalf("expected undefined Rank IC sentinel, got %v", err)
+	}
+}
+
+func TestAnalyzeRankICAcceptsEquivalentZeroOffsetLocations(t *testing.T) {
+	request := validRequest()
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
+	request.ResearchSystemAsOf = request.ResearchSystemAsOf.In(zeroOffset)
+	if _, err := AnalyzeRankIC(request); err != nil {
+		t.Fatalf("equivalent zero-offset instants must be accepted: %v", err)
 	}
 }

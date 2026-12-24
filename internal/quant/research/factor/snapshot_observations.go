@@ -77,8 +77,6 @@ func BuildRankICInput(
 
 		featureBars := indexResearchBars(security.FeatureBars)
 		closes := make([]string, 0, requiredBars)
-		// 因子依赖窗口内的全部行情，因此其业务可用时间取所有输入行情中最晚的时间。
-		factorAvailableAt := time.Time{}
 		featureUnavailable := false
 		for _, date := range featureDates {
 			bar, exists := featureBars[date]
@@ -87,13 +85,6 @@ func BuildRankICInput(
 				break
 			}
 			closes = append(closes, *bar.Close)
-			availableAt, parseErr := time.Parse(time.RFC3339Nano, bar.BusinessAvailableAt)
-			if parseErr != nil {
-				return RankICInputBuildResult{}, fmt.Errorf("invalid feature BusinessAvailableAt for %s on %s", member.Symbol, date)
-			}
-			if availableAt.After(factorAvailableAt) {
-				factorAvailableAt = availableAt
-			}
 		}
 		if featureUnavailable {
 			result.Exclusions = append(result.Exclusions, ObservationExclusion{Symbol: member.Symbol, ReasonCode: "feature_window_unavailable"})
@@ -132,22 +123,10 @@ func BuildRankICInput(
 		if err != nil {
 			return RankICInputBuildResult{}, fmt.Errorf("calculate forward return for %s: %w", member.Symbol, err)
 		}
-		// 标签只有在基准价和终点价都已业务可用后才算可用，取两者中较晚的时间。
-		forwardReturnAvailableAt, _ := time.Parse(time.RFC3339Nano, outcomeBar.BusinessAvailableAt)
-		outcomeBaseAvailableAt, _ := time.Parse(time.RFC3339Nano, security.OutcomeBaseBusinessAvailableAt)
-		if outcomeBaseAvailableAt.After(forwardReturnAvailableAt) {
-			forwardReturnAvailableAt = outcomeBaseAvailableAt
-		}
-		if !forwardReturnAvailableAt.After(decisionAsOf) || forwardReturnAvailableAt.After(researchSystemAsOf) {
-			return RankICInputBuildResult{}, fmt.Errorf("forward return for %s violates the research availability window", member.Symbol)
-		}
-
+		// Feature/Outcome 日线的 PIT 已在 Snapshot.Validate 中按 TradeDate 校验；
+		// 不再从交易日拼接伪造的秒级可用时间。
 		result.Request.Observations = append(result.Request.Observations, Observation{
-			Symbol:                   member.Symbol,
-			FactorValue:              factorResult.Value,
-			FactorAvailableAt:        factorAvailableAt,
-			ForwardReturn:            forwardReturn,
-			ForwardReturnAvailableAt: forwardReturnAvailableAt,
+			Symbol: member.Symbol, FactorValue: factorResult.Value, ForwardReturn: forwardReturn,
 		})
 	}
 	sort.Slice(result.Exclusions, func(i, j int) bool {

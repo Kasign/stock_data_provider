@@ -48,7 +48,7 @@ func (a *evidenceContextAuthorizer) AuthorizeContext(
 		strings.TrimSpace(callerRef) == "" || callerRef != a.callerRef ||
 		!validEvidenceContextPurpose(purpose) ||
 		value.SchemaVersion != researchcontext.SchemaVersion ||
-		value.SystemAsOf.IsZero() || value.SystemAsOf.Location() != time.UTC {
+		value.SystemAsOf.IsZero() || !hasZeroUTCOffset(value.SystemAsOf) {
 		return NewAuthorizationError(AuthorizationDenied, ErrEvidenceContextAccessDenied)
 	}
 	if err := ctx.Err(); err != nil {
@@ -80,4 +80,10 @@ func (a *evidenceContextAuthorizer) AuthorizeContext(
 
 func validEvidenceContextPurpose(purpose researchevidence.PurposeCode) bool {
 	return purpose == researchevidence.PurposeResearchAnalysis || purpose == researchevidence.PurposeRiskReview
+}
+
+// hasZeroUTCOffset 只检查实际时区偏移，避免把等价 UTC 时刻误判为非法。
+func hasZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

@@ -68,7 +68,6 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 		baseClose := item.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:               &baseClose,
-			OutcomeBaseBusinessAvailableAt: "2026-12-11T07:00:00Z",
 			OutcomeBaseAdjustmentBasis:     "none",
 			OutcomeBaseSourceRef:           "source:daily:outcome-base:" + item.symbol,
 			OutcomeBaseQualityStatus:       "valid",
@@ -92,7 +91,6 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 				TradeDate:           date,
 				Close:               &value,
 				AdjustmentBasis:     "none",
-				BusinessAvailableAt: date + "T07:00:00Z",
 				SourceRef:           fmt.Sprintf("source:daily:%s:%s", item.symbol, date),
 				ProviderCode:        "baostock",
 				QualityStatus:       "valid",
@@ -108,7 +106,6 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 			TradeDate:           "2026-12-14",
 			Close:               &outcome,
 			AdjustmentBasis:     "none",
-			BusinessAvailableAt: "2026-12-14T07:00:00Z",
 			SourceRef:           "source:daily:" + item.symbol + ":2026-12-14",
 			ProviderCode:        "baostock",
 			QualityStatus:       "valid",
@@ -161,9 +158,9 @@ func TestBuildRankICInputPreservesMissingOutcomeSecuritiesAsExclusions(t *testin
 
 func TestBuildRankICInputRejectsPITAndWindowViolations(t *testing.T) {
 	request, snapshot := rankICSnapshotFixture()
-	snapshot.Securities[0].OutcomeBars[0].BusinessAvailableAt = request.DecisionAsOf.Format(time.RFC3339Nano)
+	snapshot.Securities[0].OutcomeBars[0].TradeDate = request.DecisionDate
 	if _, err := BuildRankICInput(snapshot, request, "momentum_5d"); err == nil {
-		t.Fatal("outcome bar available at DecisionAsOf was accepted")
+		t.Fatal("outcome bar on the decision date must not be used as a forward return")
 	}
 
 	request, snapshot = rankICSnapshotFixture()

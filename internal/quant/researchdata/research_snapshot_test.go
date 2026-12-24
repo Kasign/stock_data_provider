@@ -163,6 +163,16 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 	if err := snapshot.Validate(request); err != nil {
 		t.Fatalf("daily bars without provider available_at must be accepted: %v", err)
 	}
+
+	// 未来收益窗口不能晚于本次研究系统截止日期。
+	originalResearchSystemAsOf := snapshot.ResearchSystemAsOf
+	lateRequest := request
+	lateRequest.ResearchSystemAsOf = time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	snapshot.ResearchSystemAsOf = lateRequest.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano)
+	if err := snapshot.Validate(lateRequest); err == nil {
+		t.Fatal("outcome window later than the research system date was accepted")
+	}
+	snapshot.ResearchSystemAsOf = originalResearchSystemAsOf
 }
 
 func TestResearchDataSnapshotReferencesAndReadRequestValidate(t *testing.T) {

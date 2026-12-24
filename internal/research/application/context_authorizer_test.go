@@ -130,3 +130,17 @@ func TestEvidenceContextAuthorizerRejectsEvidenceAuthorizationFailure(t *testing
 		t.Fatal("revoked Evidence authorization must fail closed")
 	}
 }
+
+func TestEvidenceContextAuthorizerAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	now := time.Now().UTC().In(zeroOffset)
+	repository := &evidenceContextRepositoryFake{record: researchevidence.Evidence{EvidenceID: "ev-1", SystemAsOf: now}}
+	authorizer := &evidenceContextAuthorizerFake{}
+	subject, err := NewEvidenceContextAuthorizer("service:researchflow", repository, authorizer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := subject.AuthorizeContext(context.Background(), "service:researchflow", researchevidence.PurposeResearchAnalysis, validEvidenceContextForAuthorizationTest(now)); err != nil {
+		t.Fatalf("equivalent UTC instant must be accepted: %v", err)
+	}
+}

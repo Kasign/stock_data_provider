@@ -20,14 +20,11 @@ var (
 )
 
 // Observation 是同一决策时点下的一只证券的因子值与未来收益。
-// FactorAvailableAt 是因子事实的业务可用时间；ForwardReturnAvailableAt 是未来收益标签的业务可用时间。
-// 两者都不是采集、入库或观察时间。
+// 日线 PIT 已由上游 Snapshot 按 TradeDate 校验；Observation 不再携带伪精确的可用时间。
 type Observation struct {
-	Symbol                   string    `json:"symbol"`
-	FactorValue              string    `json:"factor_value"`
-	FactorAvailableAt        time.Time `json:"factor_available_at"`
-	ForwardReturn            string    `json:"forward_return"`
-	ForwardReturnAvailableAt time.Time `json:"forward_return_available_at"`
+	Symbol        string `json:"symbol"`
+	FactorValue   string `json:"factor_value"`
+	ForwardReturn string `json:"forward_return"`
 }
 
 // Request 描述一个横截面。DecisionAsOf 是历史决策时点，ResearchSystemAsOf 是本次研究的系统截止时间。
@@ -69,14 +66,17 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 	if err != nil || endDate.Before(startDate) {
 		return RankICResult{}, invalid("forward_return_end_date")
 	}
-	if request.DecisionAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
-		request.ResearchSystemAsOf.IsZero() || request.ResearchSystemAsOf.Location() != time.UTC ||
+	if request.DecisionAsOf.IsZero() || !hasZeroUTCOffset(request.DecisionAsOf) ||
+		request.ResearchSystemAsOf.IsZero() || !hasZeroUTCOffset(request.ResearchSystemAsOf) ||
 		request.DecisionAsOf.After(request.ResearchSystemAsOf) {
-		return RankICResult{}, invalid("decision_as_of and research_system_as_of must be ordered UTC timestamps")
+		return RankICResult{}, invalid("decision_as_of and research_system_as_of must be ordered UTC instants")
 	}
 	shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
 	if request.DecisionAsOf.In(shanghai).Format("2006-01-02") != request.DecisionDate {
 		return RankICResult{}, invalid("decision_as_of must fall within decision_date in Asia/Shanghai")
+	}
+	if request.ResearchSystemAsOf.In(shanghai).Format("2006-01-02") < request.ForwardReturnEndDate {
+		return RankICResult{}, invalid("forward return end date is later than the research system date")
 	}
 	if len(request.Observations) < 3 {
 		return RankICResult{}, invalid("at least three observations are required")
@@ -94,17 +94,6 @@ func AnalyzeRankIC(request Request) (RankICResult, error) {
 			return RankICResult{}, invalid("duplicate observation symbol")
 		}
 		seen[symbol] = struct{}{}
-		if observation.FactorAvailableAt.IsZero() ||
-			observation.FactorAvailableAt.Location() != time.UTC ||
-			observation.FactorAvailableAt.After(request.DecisionAsOf) {
-			return RankICResult{}, invalid("factor value was not available at decision_as_of")
-		}
-		if observation.ForwardReturnAvailableAt.IsZero() ||
-			observation.ForwardReturnAvailableAt.Location() != time.UTC ||
-			!observation.ForwardReturnAvailableAt.After(request.DecisionAsOf) ||
-			observation.ForwardReturnAvailableAt.After(request.ResearchSystemAsOf) {
-			return RankICResult{}, invalid("forward return label availability must be after decision_as_of and not after research_system_as_of")
-		}
 		factorValues[index], err = parseDecimal(observation.FactorValue)
 		if err != nil {
 			return RankICResult{}, invalid("factor_value")
@@ -220,4 +209,10 @@ func pearson(left, right []float64) (float64, error) {
 
 func invalid(reason string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidCrossSection, reason)
+}
+
+// hasZeroUTCOffset 判断时刻的实际 UTC 偏移，不比较 Go Location 对象身份。
+func hasZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }
