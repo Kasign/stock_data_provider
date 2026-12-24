@@ -752,12 +752,16 @@ export function appendNotificationSubscriptionVersion(settings, subscriptionId, 
 }
 
 // Quant 策略定义 API：数据始终来自服务端，浏览器只提交规则配置，不提交指标结果。
-export function getQuantStrategies(settings, { limit = 50, signal } = {}) {
+export function getQuantStrategies(settings, { limit = 50, cursor, signal } = {}) {
   const value = Number(limit);
   if (!Number.isInteger(value) || value < 1 || value > 50) {
     return Promise.reject(new Error("策略列表条数必须为 1–50。"));
   }
+  if (cursor !== undefined && (typeof cursor !== "string" || !cursor.trim() || cursor.length > 1024)) {
+    return Promise.reject(new Error("策略列表游标无效。"));
+  }
   const query = new URLSearchParams({ limit: String(value) });
+  if (cursor !== undefined) query.set("cursor", cursor);
   return ownerRequest(settings, "/api/v1/owner/quant/strategies?" + query.toString(), { signal });
 }
 

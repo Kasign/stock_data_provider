@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildQuantStrategyDefinition } from "../src/quant-strategies.js";
+import { buildQuantStrategyDefinition, readAllQuantStrategies } from "../src/quant-strategies.js";
 
 test("策略定义构造器保留多条规则、规则编号和 all/any 组合", () => {
   const definition = buildQuantStrategyDefinition({
@@ -36,4 +36,35 @@ test("策略名称和说明按服务端 UTF-8 字节上限提前校验", () => {
     description: "描".repeat(667),
     rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0" }]
   }), /2000 个 UTF-8 字节/);
+});
+
+test("策略页面读取全部游标分页，不会只显示前 50 个", async () => {
+  const calls = [];
+  const items = await readAllQuantStrategies(async (_settings, options) => {
+    calls.push(options);
+    if (!options.cursor) {
+      return {
+        schema_version: "1.0.0",
+        items: Array.from({ length: 50 }, (_, index) => ({
+          strategy_ref: "strategy_" + index, current_version: 1, name: "策略" + index, rules: { rules: [] }
+        })),
+        next_cursor: "next-page"
+      };
+    }
+    return {
+      schema_version: "1.0.0",
+      items: [{ strategy_ref: "strategy_50", current_version: 1, name: "策略50", rules: { rules: [] } }],
+      next_cursor: null
+    };
+  }, {});
+  assert.equal(items.length, 51);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].cursor, "next-page");
+});
+test("策略分页游标不推进时明确失败，不无限循环", async () => {
+  await assert.rejects(readAllQuantStrategies(async () => ({
+    schema_version: "1.0.0",
+    items: [{ strategy_ref: "strategy_1", current_version: 1, name: "策略", rules: { rules: [] } }],
+    next_cursor: "same-cursor"
+  }), {}), /分页游标没有推进/);
 });

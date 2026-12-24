@@ -62,6 +62,39 @@ export function buildQuantStrategyDefinition({ name, description = "", combinati
   };
 }
 
+
+// readAllQuantStrategies 按服务端不透明游标读取全部策略，避免只显示第一页。
+export async function readAllQuantStrategies(listPage, settings) {
+  if (typeof listPage !== "function") throw new Error("策略列表读取接口不可用。");
+  const items = [];
+  const seenCursors = new Set();
+  const seenRefs = new Set();
+  let cursor;
+  for (;;) {
+    const response = await listPage(settings, { limit: 50, ...(cursor === undefined ? {} : { cursor }) });
+    if (response?.schema_version !== "1.0.0" || !Array.isArray(response.items) ||
+        !(response.next_cursor === null || (typeof response.next_cursor === "string" && response.next_cursor.length > 0 && response.next_cursor.length <= 1024))) {
+      throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
+    }
+    for (const item of response.items) {
+      if (!item || typeof item.strategy_ref !== "string" || !item.strategy_ref ||
+          !Number.isSafeInteger(item.current_version) || item.current_version < 1 ||
+          typeof item.name !== "string" || !item.name || !item.rules || typeof item.rules !== "object" ||
+          seenRefs.has(item.strategy_ref)) {
+        throw new Error("策略列表包含无效或重复定义，已拒绝部分展示。");
+      }
+      seenRefs.add(item.strategy_ref);
+      items.push(item);
+    }
+    if (response.next_cursor === null) return items;
+    if (response.items.length === 0 || seenCursors.has(response.next_cursor)) {
+      throw new Error("策略列表分页游标没有推进，已停止读取以避免遗漏或循环。");
+    }
+    seenCursors.add(response.next_cursor);
+    cursor = response.next_cursor;
+  }
+}
+
 export function bindQuantStrategies({ getSettings }) {
   const listBody = $("#quant-strategy-list-body");
   const feedback = $("#quant-strategy-feedback");
@@ -273,18 +306,8 @@ export function bindQuantStrategies({ getSettings }) {
       listBody.append(row);
     }
     try {
-      const response = await getQuantStrategies(getSettings(), { limit: 50 });
-      if (response?.schema_version !== "1.0.0" || !Array.isArray(response.items)) {
-        throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
-      }
+      strategies = await readAllQuantStrategies(getQuantStrategies, getSettings());
       hasLoaded = true;
-      const invalidItem = response.items.some(item =>
-        !item || typeof item.strategy_ref !== "string" || !item.strategy_ref ||
-        !Number.isSafeInteger(item.current_version) || item.current_version < 1 ||
-        typeof item.name !== "string" || !item.name || !item.rules || typeof item.rules !== "object"
-      );
-      if (invalidItem) throw new Error("策略列表包含不符合契约的定义，已拒绝部分展示。");
-      strategies = response.items;
       renderList();
       populateTaskSelect();
       showFeedback("已读取 " + strategies.length + " 个服务端策略。");

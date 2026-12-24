@@ -1368,7 +1368,7 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
 });
 
 
-test("Quant 策略列表走 Owner Session GET，不携带 Bearer 或 CSRF", async () => {
+test("Quant 策略列表支持不透明游标并走 Owner Session GET", async () => {
   const originalFetch = globalThis.fetch;
   const requests = [];
   clearOwnerSessionMemory();
@@ -1377,9 +1377,9 @@ test("Quant 策略列表走 Owner Session GET，不携带 Bearer 或 CSRF", asyn
     return jsonResponse({ schema_version: "1.0.0", items: [], next_cursor: null });
   };
   try {
-    const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30 });
+    const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30, cursor: "cursor value" });
     assert.equal(result.items.length, 0);
-    assert.equal(requests[0].url, "/api/v1/owner/quant/strategies?limit=30");
+    assert.equal(requests[0].url, "/api/v1/owner/quant/strategies?limit=30&cursor=cursor+value");
     assert.equal(requests[0].method, "GET");
     assert.equal(requests[0].credentials, "same-origin");
     assert.equal(requests[0].headers["X-CSRF-Token"], undefined);
