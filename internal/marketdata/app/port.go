@@ -153,7 +153,7 @@ type DailyBar struct {
 type DailyBarsQuery struct {
 	Symbol                 string
 	StartDate              string // 包含边界，格式为 YYYY-MM-DD；空值由 DataService 按现有规则处理。
-	EndDate                string // 包含边界，格式为 YYYY-MM-DD；PIT 查询不得晚于截止时点所在交易日。
+	EndDate                string // 包含边界，格式为 YYYY-MM-DD；PIT 查询晚于截止日时会自动截断。
 	Limit                  int    // 请求日线条数；非正数和上限由 DataService 现有配置规则处理。
 	AdjustmentBasis        AdjustmentBasis
 	SystemObservedAtCutoff *time.Time

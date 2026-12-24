@@ -727,13 +727,13 @@ func (s *DataService) FundamentalsAsOf(ctx context.Context, rawSymbol string, ye
 	if err != nil {
 		return nil, err
 	}
-	if year < 2007 || year > asOf.In(marketLocation()).Year() || quarter < 1 || quarter > 4 {
-		return nil, errors.New("fundamental report year/quarter is invalid")
-	}
 	if asOf.IsZero() {
 		return nil, errors.New("fundamentals as_of timestamp is required")
 	}
 	asOf = asOf.UTC()
+	if year < 2007 || year > asOf.In(marketLocation()).Year() || quarter < 1 || quarter > 4 {
+		return nil, errors.New("fundamental report year/quarter is invalid")
+	}
 	if fundamentalPeriodEnd(year, quarter) > asOf.In(marketLocation()).Format("2006-01-02") {
 		return nil, errors.New("fundamental report period must not be in the future")
 	}

@@ -126,7 +126,9 @@ func TestEvidenceAcceptsZeroOffsetTimeWithDifferentLocationObject(t *testing.T) 
 	published := value.PublishedAt.In(zeroOffset)
 	value.PublishedAt = &published
 	setFingerprint(t, &value)
-	if err := value.Validate(); err != nil { t.Fatalf("same UTC instants must not depend on Go Location pointer identity: %v", err) }
+	if err := value.Validate(); err != nil {
+		t.Fatalf("same UTC instants must not depend on Go Location pointer identity: %v", err)
+	}
 }
 
 func TestEvidenceStrictPITUsesPublishedAtAndKeepsObservationAudit(t *testing.T) {

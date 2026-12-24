@@ -268,8 +268,17 @@ func TestImporterAcceptsZeroOffsetTimeWithDifferentLocationObject(t *testing.T) 
 	record.SystemAsOf = record.SystemAsOf.In(zeroOffset)
 	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
 	importer, err := NewImporter(query, research)
-	if err != nil { t.Fatal(err) }
-	_, err = importer.ImportEvidence(context.Background(), ImportRequest{CallerRef: "service:researchflow", PurposeCode: "research_analysis", RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001"})
-	if err != nil { t.Fatalf("equal instants with a different zero-offset Location must be accepted: %v", err) }
-	if research.calls != 1 { t.Fatalf("Research Evidence writes = %d, want 1", research.calls) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
+		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
+		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001",
+	})
+	if err != nil {
+		t.Fatalf("equal instants with a different zero-offset Location must be accepted: %v", err)
+	}
+	if research.calls != 1 {
+		t.Fatalf("Research Evidence writes = %d, want 1", research.calls)
+	}
 }
