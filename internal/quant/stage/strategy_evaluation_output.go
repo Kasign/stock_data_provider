@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
@@ -19,7 +20,6 @@ const (
 var (
 	ErrInvalidStrategyEvaluationOutput = errors.New("invalid Quant strategy evaluation Stage output")
 	strategyEvaluationResultIDPattern  = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
-	strategyEvaluationRuleIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 	strategyEvaluationDecimalPattern   = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 )
 
@@ -75,7 +75,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 	}
 	seen := make(map[string]struct{}, len(output.RuleResults))
 	for _, rule := range output.RuleResults {
-		if !strategyEvaluationRuleIDPattern.MatchString(rule.RuleID) {
+		if !validStrategyEvaluationRuleID(rule.RuleID) {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 		if _, exists := seen[rule.RuleID]; exists {
@@ -126,4 +126,17 @@ func ValidateStrategyEvaluationQualitySummaryJSON(payload []byte) error {
 		return ErrInvalidStrategyEvaluationOutput
 	}
 	return nil
+}
+
+
+// validStrategyEvaluationRuleID 与策略定义的 validRuleText 保持相同边界，
+// 避免 Stage 输出校验比策略保存规则更严格，导致合法的用户规则无法持久化。
+func validStrategyEvaluationRuleID(value string) bool {
+	return value != "" && utf8.ValidString(value) && strings.TrimSpace(value) == value &&
+		len(value) <= 64 && !strings.ContainsAny(value, "\r\n\t ")
+}
+
+// 策略指标只允许来自当前已接入的 Indicator 或 Factor Result Payload。
+func validStrategyEvaluationResultType(value string) bool {
+	return value == "indicator" || value == "factor"
 }

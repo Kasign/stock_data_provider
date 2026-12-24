@@ -71,6 +71,15 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 	}
 }
 
+func TestStrategyEvaluationOutputAcceptsRuleIDAllowedByStrategyDefinition(t *testing.T) {
+	output := strategyEvaluationOutputFixture()
+	output.RuleResults[0].RuleID = "趋势_规则1"
+	payload := mustMarshalStageJSON(t, output)
+	if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+		t.Fatalf("valid UTF-8 rule ID rejected: %v", err)
+	}
+}
+
 func TestStrategyEvaluationOutputPreservesMissingMetricAsNotEvaluable(t *testing.T) {
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_evaluable"
