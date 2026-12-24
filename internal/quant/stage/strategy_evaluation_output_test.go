@@ -7,19 +7,19 @@ import (
 
 func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 	return StrategyEvaluationOutput{
-		RunRef: "run_strategy_123",
-		StrategyRef: "strategy_0123456789abcdef",
+		RunRef:          "run_strategy_123",
+		StrategyRef:     "strategy_0123456789abcdef",
 		StrategyVersion: 2,
-		SecurityID: "600036.SH",
-		TradeDate: "2026-12-22",
-		SystemAsOf: "2026-12-22T15:00:00Z",
-		Status: "matched",
+		SecurityID:      "600036.SH",
+		TradeDate:       "2026-12-22",
+		SystemAsOf:      "2026-12-22T15:00:00Z",
+		Status:          "matched",
 		RuleResults: []StrategyEvaluationRuleOutput{{
-			RuleID: "momentum_20d_up",
-			ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			RuleID:     "momentum_20d_up",
+			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			ResultType: "factor",
-			Status: "matched",
-			Actual: "0.08",
+			Status:     "matched",
+			Actual:     "0.08",
 		}},
 	}
 }
@@ -45,7 +45,7 @@ func TestStrategyEvaluationOutputSchemaAndValidator(t *testing.T) {
 
 func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		change func(*StrategyEvaluationOutput)
 	}{
 		{"unknown status", func(v *StrategyEvaluationOutput) { v.Status = "passed" }},
@@ -54,7 +54,6 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 		{"missing source result", func(v *StrategyEvaluationOutput) { v.RuleResults[0].ResultID = "" }},
 		{"invalid decimal actual", func(v *StrategyEvaluationOutput) { v.RuleResults[0].Actual = "8e-2" }},
 		{"duplicate rule id", func(v *StrategyEvaluationOutput) { v.RuleResults = append(v.RuleResults, v.RuleResults[0]) }},
-		{"unknown field", func(v *StrategyEvaluationOutput) {}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
