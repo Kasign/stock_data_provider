@@ -278,19 +278,19 @@ components:
         rule_id:
           type: string
           minLength: 1
-          maxLength: 64
+          x-maxBytes: 64
         metric_code:
           type: string
           minLength: 1
-          maxLength: 64
+          x-maxBytes: 64
         schema_version:
           type: string
           minLength: 1
-          maxLength: 64
+          x-maxBytes: 64
         algorithm_version:
           type: string
           minLength: 1
-          maxLength: 128
+          x-maxBytes: 128
         operator:
           type: string
           enum: [gt, gte, lt, lte, eq, neq]
@@ -318,18 +318,18 @@ components:
         name:
           type: string
           minLength: 1
-          maxLength: 120
+          x-maxBytes: 120
         description:
           type: string
-          maxLength: 2000
+          x-maxBytes: 2000
         rule_set_version:
           type: string
           minLength: 1
-          maxLength: 64
+          x-maxBytes: 64
         algorithm_version:
           type: string
           minLength: 1
-          maxLength: 128
+          x-maxBytes: 128
         rules:
           $ref: '#/components/schemas/RuleSet'
         parameter_schema:
