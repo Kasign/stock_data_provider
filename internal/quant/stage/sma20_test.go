@@ -106,7 +106,7 @@ func TestSMA20AdapterRejectsInvalidRequestBeforeCreatingSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewProductionRegistry() error = %v", err)
 	}
-	service, err := application.NewCreateSMAService(reader, quantRegistry, result.NewMemoryRepository(), func() time.Time { return now })
+	service, err := application.NewCreateSMAService(reader, quantRegistry, result.NewMemoryRepository())
 	if err != nil {
 		t.Fatalf("NewCreateSMAService() error = %v", err)
 	}
