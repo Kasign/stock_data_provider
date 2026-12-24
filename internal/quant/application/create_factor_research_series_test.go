@@ -136,7 +136,6 @@ func factorResearchEarlierFixture(
 
 	for index := range snapshot.Securities {
 		panel := &snapshot.Securities[index]
-		panel.OutcomeBaseBusinessAvailableAt = "2026-12-10T07:00:00Z"
 		panel.OutcomeBaseSourceRef = "source:daily:outcome-base:" + panel.Membership.Symbol + ":2026-12-10"
 		panel.FeatureBars = make([]researchdata.ResearchDailyBar, 0, len(snapshot.FeatureTradingDates))
 		closes := []string{"100", "100", "100", "100", "100", *panel.OutcomeBaseClose}
@@ -144,7 +143,6 @@ func factorResearchEarlierFixture(
 			value := closes[barIndex]
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
 				TradeDate: date, Close: &value, AdjustmentBasis: "none",
-				BusinessAvailableAt: date + "T07:00:00Z",
 				SourceRef:           "source:daily:" + panel.Membership.Symbol + ":" + date,
 				ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
 				CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
@@ -153,7 +151,6 @@ func factorResearchEarlierFixture(
 		outcome := "103"
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
 			TradeDate: "2026-12-11", Close: &outcome, AdjustmentBasis: "none",
-			BusinessAvailableAt: "2026-12-11T07:00:00Z",
 			SourceRef:           "source:daily:" + panel.Membership.Symbol + ":2026-12-11",
 			ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
 			CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
