@@ -48,7 +48,7 @@
 ```
 
 - `title` 最多 255 个字符；空标题使用默认值。
-- `question` 必填，最多 4000 个字符；请求体最大 16 KiB。
+- `question` 必填，最多 4000 个字符；请求必须使用 `Content-Type: application/json`。请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
 - 会话列表 `limit` 默认 50，范围 1–100；该接口当前不提供游标分页。
 - 消息列表 `after_sequence` 默认 0，读取序号大于该值的消息；`limit` 默认 100，范围 1–500。
 - 消息按 `sequence` 递增；返回 `next_after_sequence` 时，客户端用该值作为下一页的 `after_sequence`。
@@ -60,6 +60,8 @@
 | HTTP | 典型错误码 | 含义 |
 |---:|---|---|
 | 400 | `stockqa.invalid_conversation_request`、`stockqa.invalid_conversation_limit`、`stockqa.invalid_conversation_title`、`stockqa.invalid_conversation_id`、`stockqa.invalid_question_request`、`stockqa.invalid_question`、`stockqa.invalid_message_cursor`、`stockqa.invalid_message_limit`、`stockqa.invalid_conversation` | 请求、会话标识、问题或分页参数无效 |
+| 413 | `server.request_too_large` | 请求体超过 Root Server 全局大小限制 |
+| 503 | `server.overloaded` | HTTP 并发请求达到配置上限，响应带 `Retry-After: 1` |
 | 401 | Owner Session 未认证 | 缺失、过期或无效的 Session |
 | 403 | `server.stockqa_owner_session_required` 或 CSRF/Origin 校验失败 | 当前请求不满足 Owner 写入条件 |
 | 404 | `stockqa.conversation_not_found` | 当前 Owner 下不存在该会话 |

@@ -55,6 +55,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/WriteOrigin'
       requestBody:
+        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
         required: true
         content:
           application/json:
@@ -73,6 +74,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -154,6 +157,7 @@ paths:
         - $ref: '#/components/parameters/StrategyRef'
         - $ref: '#/components/parameters/WriteOrigin'
       requestBody:
+        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
         required: true
         content:
           application/json:
@@ -176,6 +180,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -241,6 +247,12 @@ components:
             $ref: '#/components/schemas/ErrorEnvelope'
     InternalError:
       description: 服务端处理失败
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RequestTooLarge:
+      description: 请求体超过 Root Server 配置的全局大小限制
       content:
         application/json:
           schema:
