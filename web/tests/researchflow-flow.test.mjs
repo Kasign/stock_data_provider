@@ -227,6 +227,16 @@ const riskItem = {
   system_as_of: "2026-11-27T08:00:00Z", quality_status: "unknown",
   result_status: "rejected", authorization_ref: "auth-2", payload_schema_version: "1.0.0"
 };
+const strategyOutputResponse = (payload = {}) => ({
+  schema_version: "1.0.0", run_ref: "run-1", stage_code: "quant.strategy.evaluate",
+  output_type: "quant.strategy_evaluation", output_schema_version: "1.0.0",
+  payload: {
+    run_ref: "run-1", strategy_ref: "strategy-1", strategy_version: 2,
+    security_id: "600519.SH", trade_date: "2026-11-27", system_as_of: "2026-11-27T15:00:00Z",
+    status: "matched", rule_results: [{ rule_id: "rule-1", status: "matched", actual: "0.05" }],
+    ...payload
+  }
+});
 
 test("projectResultsView 投影授权领域结果并明确标注非完整报告", () => {
   const view = projectResultsView(resultsResponse([factorItem, riskItem]));
@@ -297,6 +307,23 @@ test("报告模板身份与量化模板身份互不影响", () => {
   const quant = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k2", asOfDate: "2026-11-27" });
   assert.equal(Object.keys(quant.parameters.stages).length, 4);
   assert.equal(quant.template_ref, "quant.research");
+});
+
+test("projectStrategyEvaluationView 校验策略 Stage Output 身份和规则明细", () => {
+  const view = projectStrategyEvaluationView(strategyOutputResponse());
+  assert.equal(view.runRef, "run-1");
+  assert.equal(view.strategyRef, "strategy-1");
+  assert.equal(view.strategyVersion, 2);
+  assert.equal(view.ruleResults[0].actual, "0.05");
+});
+
+test("projectStrategyEvaluationView 拒绝损坏的规则明细和未知输出 Schema", () => {
+  for (const rule of [null, {}, { rule_id: "rule-1", status: "unknown" },
+    { rule_id: "rule-1", status: "matched", actual: 0.05 },
+    { rule_id: "rule-1", status: "matched", reason: 7 }]) {
+    assert.throws(() => projectStrategyEvaluationView(strategyOutputResponse({ rule_results: [rule] })), /规则结果结构/);
+  }
+  assert.throws(() => projectStrategyEvaluationView({ ...strategyOutputResponse(), output_schema_version: "2.0.0" }), /结果结构/);
 });
 
 // ---- projectTemplateCatalog ----

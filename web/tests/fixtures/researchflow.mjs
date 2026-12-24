@@ -1,4 +1,4 @@
-// 浏览器 smoke 测试共用的 Researchflow 夹具（SRV-CTR-001 1.1.0）。
+// 浏览器 smoke 测试共用的 Researchflow 夹具（SRV-CTR-001 1.3.0）。
 // 只构造契约允许的字段：Run/Stage 聚合状态与 authorized_domain_results 降级结果，
 // 不伪造事件、Attempt 或完整研究报告正文。
 
@@ -56,7 +56,7 @@ export function makeRunAggregate({
       run_ref: runRef,
       status: runStatus,
       template_ref: "quant.research",
-      template_version: "1.1.0",
+      template_version: "1.4.0",
       created_at: CREATED_AT,
       started_at: CREATED_AT,
       finished_at: ["succeeded", "partial", "failed", "cancelled"].includes(runStatus) ? "2026-10-30T06:35:00Z" : null,
