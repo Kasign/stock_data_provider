@@ -46,13 +46,9 @@ func LoadOwnerSession(env platformconfig.Env) (OwnerSession, error) {
 	if err != nil {
 		return OwnerSession{}, err
 	}
-	cookieName := strings.TrimSpace(env.String("OWNER_SESSION_COOKIE_NAME", ""))
+	cookieName := strings.TrimSpace(env.String("OWNER_SESSION_COOKIE_NAME", "owner_session"))
 	if cookieName == "" {
-		cookieName = "__Secure-owner_session"
-		if !cookieSecure {
-			// 本地 HTTP 开发关闭 Secure 时，默认名称也必须去掉 __Secure- 前缀。
-			cookieName = "owner_session"
-		}
+		cookieName = "owner_session"
 	}
 	cfg := OwnerSession{
 		Enabled:       true,
