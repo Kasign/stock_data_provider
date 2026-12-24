@@ -1,11 +1,19 @@
 // StockQA 浏览器界面只管理交互状态；会话和消息的唯一权威数据来自服务端。
 import { resolveChatViewState } from "./chat-state.js";
+function isStockQADateTime(value) {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
 export function normalizeStockQAConversationPage(response) {
   if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
   // 会话列表属于服务端历史入口；遇到异常记录时整体报错，不能静默隐藏一部分会话。
   for (const item of response.items) {
     if (!item || typeof item.conversation_id !== "string" || !item.conversation_id.trim() ||
-        typeof item.title !== "string") {
+        typeof item.title !== "string" || !isStockQADateTime(item.created_at) ||
+        !isStockQADateTime(item.updated_at) ||
+        (item.last_message_at != null && !isStockQADateTime(item.last_message_at))) {
       throw new Error("问股会话列表包含无效记录，未能读取完整会话列表。");
     }
   }
@@ -43,7 +51,8 @@ export function normalizeStockQAMessagePage(response, conversationID) {
         !Number.isSafeInteger(item.sequence) || item.sequence <= previousSequence ||
         (item.role !== "user" && item.role !== "assistant") ||
         (item.status !== "complete" && item.status !== "failed") ||
-        typeof item.content !== "string" || !item.content.trim()) {
+        typeof item.content !== "string" || !item.content.trim() ||
+        !isStockQADateTime(item.created_at)) {
       throw new Error("问股消息历史包含无效记录或顺序异常，未能读取完整历史。");
     }
     // 服务端按数据库消息序号返回；只验证顺序，不替服务端重新排序掩盖异常。
