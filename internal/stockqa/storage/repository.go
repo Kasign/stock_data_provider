@@ -222,7 +222,7 @@ func (r *Repository) ListRecentMessages(ctx context.Context, ownerSubject, conve
 		return nil, fmt.Errorf("确认问股会话归属失败: %w", err)
 	}
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT message_id, conversation_id, owner_subject, sequence_no, role, status, content, metadata, created_at FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? ORDER BY sequence_no DESC LIMIT ?",
+		"SELECT message_id, conversation_id, owner_subject, sequence_no, role, status, content, created_at FROM stockqa_messages WHERE owner_subject=? AND conversation_id=? ORDER BY sequence_no DESC LIMIT ?",
 		ownerSubject, conversationID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("查询最近问股消息失败: %w", err)
@@ -231,12 +231,10 @@ func (r *Repository) ListRecentMessages(ctx context.Context, ownerSubject, conve
 	values := make([]stockqa.Message, 0, limit)
 	for rows.Next() {
 		var value stockqa.Message
-		var metadata string
 		if err := rows.Scan(&value.ID, &value.ConversationID, &value.OwnerSubject, &value.Sequence,
-			&value.Role, &value.Status, &value.Content, &metadata, &value.CreatedAt); err != nil {
+			&value.Role, &value.Status, &value.Content, &value.CreatedAt); err != nil {
 			return nil, fmt.Errorf("读取最近问股消息失败: %w", err)
 		}
-		value.Metadata = json.RawMessage(metadata)
 		values = append(values, value)
 	}
 	if err := rows.Err(); err != nil {
