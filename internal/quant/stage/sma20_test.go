@@ -125,7 +125,6 @@ func TestSMA20AdapterRejectsInvalidRequestBeforeCreatingSnapshot(t *testing.T) {
 }
 
 func TestSMA20AdapterPropagatesDataSnapshotCreationFailure(t *testing.T) {
-	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	reader := &sma20SnapshotReaderStub{snapshot: validSMA20Snapshot("data_snapshot:sha256:" + strings.Repeat("a", 64))}
 	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
