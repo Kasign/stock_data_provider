@@ -23,32 +23,7 @@ var (
 	errTimeDependencyFailure = errors.New("服务端时间依赖不可用")
 )
 
-var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,3})天package stockqa
-
-import (
-	"context"
-	"errors"
-	"fmt"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
-
-	platformtime "example.com/stock-analysis-flow/internal/platform/time"
-)
-
-const (
-	marketTimezone = "Asia/Shanghai"
-	// 日线查询自身最多返回 2000 条；时间窗口不应额外限制为一年。
-	maxLookbackCalendarDays = 9999
-)
-
-var (
-	errInvalidTimeExpression = errors.New("时间表达无效")
-	errTimeDependencyFailure = errors.New("服务端时间依赖不可用")
-)
-
-var lookbackExpression = )
+var lookbackExpression = regexp.MustCompile(`^(?:近|最近)([1-9][0-9]{0,3})天$`)
 
 // AnalysisTime 表示本轮问答固定的服务端时点和可选查询窗口，所有时间均为 UTC。
 // 它是问股检索的业务时间锚点，不表示数据实际采集或入库时间。
