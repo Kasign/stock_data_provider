@@ -114,10 +114,9 @@ func TestLLMQuestionInterpreterRejectsCancelledContext(t *testing.T) {
 	}
 }
 
-
 func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
-		Status: llm.ResponseCompleted,
+		Status:     llm.ResponseCompleted,
 		OutputText: `{"status":"ready","intent":"general","security_query":"","time_expression":"","daily_bars_limit":0}`,
 	}}
 	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
