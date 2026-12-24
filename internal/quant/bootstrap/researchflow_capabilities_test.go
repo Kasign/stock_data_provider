@@ -246,7 +246,7 @@ func TestPrepareRunInputsPreparesHistoricalDailyBarsAlongsideRiskFacts(t *testin
 	capabilities := &ResearchflowCapabilities{
 		dailyBarsPreparer: dailyBars, tradingFactsPreparer: trading,
 		orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
-		now: func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) },
 	}
 	parameters := json.RawMessage(`{"stages":{
 		"quant.sma20":{"symbol":"600519.SH","start_date":"2026-10-10","end_date":"2026-12-04","limit":20},
