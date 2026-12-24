@@ -64,3 +64,22 @@ func TestStrategyEvaluationStageExecutorRejectsMissingStrategySelection(t *testi
 		t.Fatalf("missing strategy selection should fail the executor input, got %+v", result)
 	}
 }
+
+
+// TestStrategyEvaluationOutputDescriptorUsesStrongValidators 防止 Stage Output Registry 退化为仅检查 JSON 可解析。
+func TestStrategyEvaluationOutputDescriptorUsesStrongValidators(t *testing.T) {
+	descriptor := StrategyEvaluationOutputDescriptor()
+	if len(descriptor.Entries) != 1 {
+		t.Fatalf("strategy output registry entries = %d, want 1", len(descriptor.Entries))
+	}
+	entry := descriptor.Entries[0]
+	if entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
+		t.Fatal("strategy output registry validators are required")
+	}
+	if err := entry.PayloadValidator(json.RawMessage(`{"status":"matched"}`)); err == nil {
+		t.Fatal("incomplete strategy payload unexpectedly passed")
+	}
+	if err := entry.QualitySummaryValidator(json.RawMessage(`{"status":"matched","rules":0}`)); err == nil {
+		t.Fatal("invalid strategy quality summary unexpectedly passed")
+	}
+}

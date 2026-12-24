@@ -63,7 +63,7 @@
           "rule_id",
           "status"
         ],
-        "additionalProperties": true
+        "additionalProperties": false
       }
     }
   },

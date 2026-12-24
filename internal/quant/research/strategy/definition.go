@@ -37,7 +37,7 @@ const (
 )
 
 // Definition 是某个策略版本的完整定义。规则和参数结构以 JSON 保存，
-// 但本阶段只校验容器结构，不解释或执行规则；Evaluator 语义另行定义。
+// 规则结构版本与解释器版本必须是当前明确支持的版本，避免保存无法执行的策略。
 type Definition struct {
 	Name              string          `json:"name"`
 	Description       string          `json:"description"`
@@ -48,8 +48,8 @@ type Definition struct {
 	DefaultParameters json.RawMessage `json:"default_parameters"`
 }
 
-// Validate 在写入前检查策略定义的基本结构，避免把空内容或非结构化文本当成策略规则。
-// 具体规则字段和可执行语义由后续 Evaluator 契约负责校验，不在存储层猜测。
+// Validate 在写入前检查版本、规则结构和参数对象，避免把无法执行的定义存入仓库。
+// 指标是否已注册、指标版本和精度是否匹配真实 Result，仍由 Evaluator 在运行时检查。
 func (definition Definition) Validate() error {
 	if definition.Name == "" || !utf8.ValidString(definition.Name) ||
 		strings.TrimSpace(definition.Name) != definition.Name || len(definition.Name) > maxNameBytes ||

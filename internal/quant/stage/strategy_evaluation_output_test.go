@@ -71,6 +71,13 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 	}
 }
 
+func TestStrategyEvaluationOutputRejectsUnknownRuleResultFields(t *testing.T) {
+	payload := `{"run_ref":"run_strategy_123","strategy_ref":"strategy_0123456789abcdef","strategy_version":2,"security_id":"600036.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T15:00:00Z","status":"matched","rule_results":[{"rule_id":"r1","result_id":"quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","result_type":"factor","status":"matched","actual":"0.08","unexpected":true}]}`
+	if err := ValidateStrategyEvaluationOutputJSON([]byte(payload)); err == nil {
+		t.Fatal("unknown rule result field unexpectedly passed")
+	}
+}
+
 func TestStrategyEvaluationOutputAcceptsRuleIDAllowedByStrategyDefinition(t *testing.T) {
 	output := strategyEvaluationOutputFixture()
 	output.RuleResults[0].RuleID = "趋势_规则1"
