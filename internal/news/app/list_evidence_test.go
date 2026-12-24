@@ -247,3 +247,29 @@ func TestListEvidenceStopsResolvingItemsWhenContextIsCanceled(t *testing.T) {
 		t.Fatalf("canceled page resolved %d records, want 1", reader.calls)
 	}
 }
+
+func TestListEvidenceAcceptsRunCutoffAheadOfApplicationClock(t *testing.T) {
+	applicationNow := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request := validListEvidenceRequest(applicationNow)
+	request.SystemAsOf = applicationNow.Add(time.Second)
+	observedAt := applicationNow.Add(-time.Minute)
+	pageReader := evidenceSnapshotPageReaderStub{page: EvidenceSnapshotPage{
+		Items: []EvidenceSnapshotItem{{NewsID: "news-1", VersionID: "version-1", ObservationID: "observation-1", SystemObservedAt: observedAt}},
+		SnapshotRef: "snapshot-clock-skew", SystemAsOf: request.SystemAsOf,
+	}}
+	recordReader := &evidenceRecordReaderStub{records: map[string]ResearchEvidenceRecord{
+		"version-1": {NewsID: "news-1", VersionID: "version-1", ObservationID: "observation-1", SystemObservedAt: observedAt, SystemAsOf: request.SystemAsOf},
+	}}
+	usecase, err := NewListEvidence(pageReader, recordReader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return applicationNow }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Run cutoff slightly ahead of app clock must not block News list: %v", err)
+	}
+	if len(result.Items) != 1 || !result.SystemAsOf.Equal(request.SystemAsOf) {
+		t.Fatalf("unexpected News list result: %+v", result)
+	}
+}

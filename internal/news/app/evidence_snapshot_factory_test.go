@@ -89,6 +89,27 @@ func TestCreateEvidenceSnapshotForQueryFreezesOnlyPITReferences(t *testing.T) {
 	}
 }
 
+func TestCreateEvidenceSnapshotForQueryAllowsRunCutoffAheadOfApplicationClock(t *testing.T) {
+	applicationNow := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
+	request := validEvidenceListRequest(applicationNow)
+	request.Filters = &EvidenceQueryFilters{}
+	request.SystemAsOf = applicationNow.Add(time.Second)
+	query := &evidencePITRepositoryStub{records: evidencePITRecords(request.SystemAsOf)}
+	store := &evidenceSnapshotRepositoryStub{}
+	service, err := NewCreateEvidenceSnapshotForQuery(query, store, func() string { return "snapshot-clock-skew" })
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.now = func() time.Time { return applicationNow }
+	snapshot, err := service.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Run cutoff slightly ahead of app clock must not block News snapshot: %v", err)
+	}
+	if !snapshot.SystemAsOf.Equal(request.SystemAsOf) {
+		t.Fatalf("snapshot SystemAsOf = %s, want %s", snapshot.SystemAsOf, request.SystemAsOf)
+	}
+}
+
 func TestCreateEvidenceSnapshotForQueryRejectsOversizedAndInvalidPITResults(t *testing.T) {
 	now := time.Now().UTC()
 	request := validEvidenceListRequest(now)

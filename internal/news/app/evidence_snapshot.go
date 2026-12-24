@@ -53,7 +53,7 @@ func (s EvidenceSnapshot) Validate() error {
 		s.PageSize < 1 || s.PageSize > 100 ||
 		s.SortVersion != evidenceSortVersion ||
 		s.SystemAsOf.IsZero() || !validEvidenceUTC(s.SystemAsOf) ||
-		s.CreatedAt.IsZero() || !validEvidenceUTC(s.CreatedAt) || s.SystemAsOf.After(s.CreatedAt) ||
+		s.CreatedAt.IsZero() || !validEvidenceUTC(s.CreatedAt) ||
 		s.ExpiresAt.IsZero() || !validEvidenceUTC(s.ExpiresAt) ||
 		!s.ExpiresAt.Equal(s.CreatedAt.Add(EvidenceSnapshotTTL)) ||
 		s.Items == nil || len(s.Items) > MaximumEvidenceSnapshotSize {
@@ -106,7 +106,7 @@ func (s EvidenceSnapshot) MatchesRequest(request ListEvidenceRequest) bool {
 
 func (s EvidenceSnapshot) ValidateAt(now time.Time) error {
 	if s.Validate() != nil || now.IsZero() || !validEvidenceUTC(now) ||
-		s.CreatedAt.After(now) || s.SystemAsOf.After(now) || !now.Before(s.ExpiresAt) {
+		!now.Before(s.ExpiresAt) {
 		return ErrInvalidEvidenceSnapshot
 	}
 	return nil

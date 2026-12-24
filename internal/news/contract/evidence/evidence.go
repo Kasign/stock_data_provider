@@ -220,11 +220,11 @@ type ResearchEvidenceQuery interface {
 	ListEvidence(context.Context, ListEvidenceRequest) (ResearchEvidencePage, error)
 }
 
-func (r GetEvidenceRequest) Validate(now time.Time) error {
+func (r GetEvidenceRequest) Validate(_ time.Time) error {
 	if !validEvidenceCaller(r.CallerRef) ||
 		!validEvidencePurpose(r.PurposeCode) ||
 		!validEvidenceContentLevel(r.RequestedContentLevel) ||
-		!validEvidenceTime(r.SystemAsOf, now) ||
+		!validEvidenceTime(r.SystemAsOf) ||
 		!validEvidenceOptionalTime(r.PublishedAtTo) ||
 		!validEvidenceOpaqueRef(r.NewsID) ||
 		(r.VersionID != "" && !validEvidenceOpaqueRef(r.VersionID)) {
@@ -233,11 +233,11 @@ func (r GetEvidenceRequest) Validate(now time.Time) error {
 	return nil
 }
 
-func (r ListEvidenceRequest) Validate(now time.Time) error {
+func (r ListEvidenceRequest) Validate(_ time.Time) error {
 	if !validEvidenceCaller(r.CallerRef) ||
 		!validEvidencePurpose(r.PurposeCode) ||
 		!validEvidenceContentLevel(r.RequestedContentLevel) ||
-		!validEvidenceTime(r.SystemAsOf, now) ||
+		!validEvidenceTime(r.SystemAsOf) ||
 		r.Filters == nil ||
 		r.PageSize < 1 || r.PageSize > 100 ||
 		(r.Cursor != nil && (*r.Cursor == "" || len(*r.Cursor) > 4096 || hasEvidenceControl(*r.Cursor))) {
@@ -314,8 +314,9 @@ func validEvidenceRefList(values []string, maximum int) bool {
 	return true
 }
 
-func validEvidenceTime(value, now time.Time) bool {
-	return !value.IsZero() && !value.After(now) && validEvidenceUTC(value)
+func validEvidenceTime(value time.Time) bool {
+	// SystemAsOf 由 Run 创建时冻结，不能再与 News 进程时钟二次比较。
+	return !value.IsZero() && validEvidenceUTC(value)
 }
 
 func validEvidenceOptionalTime(value *time.Time) bool {

@@ -70,6 +70,20 @@ func TestEvidenceSnapshotValidateAcceptsStableReferenceOnlySnapshot(t *testing.T
 	}
 }
 
+func TestEvidenceSnapshotAllowsRunCutoffAndCreationTimeAheadOfApplicationClock(t *testing.T) {
+	applicationNow := time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
+	snapshot := validEvidenceSnapshot(applicationNow)
+	snapshot.CreatedAt = applicationNow.Add(time.Minute)
+	snapshot.SystemAsOf = applicationNow.Add(2 * time.Minute)
+	snapshot.ExpiresAt = snapshot.CreatedAt.Add(EvidenceSnapshotTTL)
+	if err := snapshot.Validate(); err != nil {
+		t.Fatalf("snapshot cutoff may be later than snapshot creation: %v", err)
+	}
+	if err := snapshot.ValidateAt(applicationNow); err != nil {
+		t.Fatalf("small application-clock skew must not invalidate a live snapshot: %v", err)
+	}
+}
+
 func TestEvidenceSnapshotValidateAtRejectsExpiredSnapshot(t *testing.T) {
 	now := time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
 	snapshot := validEvidenceSnapshot(now.Add(-EvidenceSnapshotTTL))
@@ -135,7 +149,6 @@ func TestEvidenceSnapshotValidateRejectsInvalidTTLFingerprintAndPITKey(t *testin
 		mutate func(*EvidenceSnapshot)
 	}{
 		{"wrong ttl", func(s *EvidenceSnapshot) { s.ExpiresAt = s.ExpiresAt.Add(time.Second) }},
-		{"system as of after snapshot creation", func(s *EvidenceSnapshot) { s.SystemAsOf = s.CreatedAt.Add(time.Second) }},
 		{"missing purpose", func(s *EvidenceSnapshot) { s.PurposeCode = "" }},
 		{"invalid purpose", func(s *EvidenceSnapshot) { s.PurposeCode = "unrestricted" }},
 		{"invalid content level", func(s *EvidenceSnapshot) { s.RequestedContentLevel = "unrestricted" }},

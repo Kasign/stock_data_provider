@@ -190,6 +190,29 @@ func TestGetEvidenceAllowsLateObservationWhenSourceVersionWasAlreadyAvailable(t 
 	}
 }
 
+func TestGetEvidenceAcceptsRunCutoffAheadOfApplicationClock(t *testing.T) {
+	applicationNow := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(applicationNow)
+	request.SystemAsOf = applicationNow.Add(time.Second)
+	publishedAt := applicationNow.Add(-time.Minute)
+	pit.Version.PublishedAt = &publishedAt
+	lateObservedAt := request.SystemAsOf.Add(time.Minute)
+	pit.Observation.ObservedAt = lateObservedAt
+	pit.Version.ObservedAt = lateObservedAt
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	usecase.now = func() time.Time { return applicationNow }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Run cutoff slightly ahead of app clock must not block News evidence: %v", err)
+	}
+	if !result.SystemAsOf.Equal(request.SystemAsOf) {
+		t.Fatalf("evidence SystemAsOf = %s, want %s", result.SystemAsOf, request.SystemAsOf)
+	}
+}
+
 func TestGetEvidenceRejectsPITRecordOutsideRequestedBoundary(t *testing.T) {
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 	request, pit := validGetEvidenceFixture(now)

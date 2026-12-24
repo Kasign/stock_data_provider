@@ -100,3 +100,24 @@ func TestResearchEvidencePageInitializesEmptyCollections(t *testing.T) {
 		t.Fatalf("empty collections must serialize as []: %s", encoded)
 	}
 }
+
+func TestEvidenceRequestsAcceptRunCutoffAheadOfApplicationClock(t *testing.T) {
+	applicationNow := time.Date(2026, 12, 24, 1, 0, 0, 0, time.UTC)
+	runCutoff := applicationNow.Add(time.Second)
+	getRequest := GetEvidenceRequest{
+		CallerRef: "research", PurposeCode: EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: EvidenceContentSummary, SystemAsOf: runCutoff,
+		PublishedAtTo: &runCutoff, NewsID: "news-1",
+	}
+	if err := getRequest.Validate(applicationNow); err != nil {
+		t.Fatalf("GetEvidence must accept the Run's frozen database cutoff: %v", err)
+	}
+	listRequest := ListEvidenceRequest{
+		CallerRef: "research", PurposeCode: EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: EvidenceContentSummary, SystemAsOf: runCutoff,
+		Filters: &EvidenceQueryFilters{PublishedAtTo: &runCutoff}, PageSize: 10,
+	}
+	if err := listRequest.Validate(applicationNow); err != nil {
+		t.Fatalf("ListEvidence must accept the Run's frozen database cutoff: %v", err)
+	}
+}
