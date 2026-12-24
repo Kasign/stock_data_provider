@@ -91,12 +91,13 @@ func TestListEvidenceRequestValidateRejectsOutOfRangeAndDuplicateFilters(t *test
 	}
 }
 
-func TestEvidenceQueryRejectsFutureOrNonUTCSystemAsOf(t *testing.T) {
+func TestEvidenceQueryAcceptsFrozenCutoffAndRejectsNonUTCSystemAsOf(t *testing.T) {
 	now := time.Now().UTC()
 	request := validEvidenceListRequest(now)
+	// Run 的 SystemAsOf 是已冻结的研究截止时间，News 不应再用自身时钟否定它。
 	request.SystemAsOf = now.Add(time.Second)
-	if err := request.Validate(now); !errors.Is(err, ErrInvalidEvidenceQuery) {
-		t.Fatalf("future system_as_of error = %v", err)
+	if err := request.Validate(now); err != nil {
+		t.Fatalf("future frozen system_as_of error = %v", err)
 	}
 	request.SystemAsOf = now.In(time.FixedZone("UTC+8", 8*60*60))
 	if err := request.Validate(now); !errors.Is(err, ErrInvalidEvidenceQuery) {
