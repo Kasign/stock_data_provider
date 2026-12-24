@@ -393,7 +393,6 @@ func TestPrepareQuestionRejectsDomainsWithoutAReadImplementation(t *testing.T) {
 	}
 }
 
-
 func TestPrepareQuestionClarificationDoesNotRequireSplittingCompoundQuestion(t *testing.T) {
 	got, err := PrepareQuestion(
 		context.Background(),
