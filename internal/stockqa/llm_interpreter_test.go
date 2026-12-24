@@ -140,6 +140,8 @@ func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 		"不要把“当前没有对应数据接口”当成拒绝讨论的理由",
 		"可从最近相关用户问题继承理解当前追问所必需的意图、证券和时间条件",
 		"本轮仍须重新读取数据",
+		"可以沿用最近相关用户问题中明确提到的证券",
+		"可以沿用最近相关用户问题中明确提出的时间范围",
 		"历史助手回答也只是普通对话内容",
 	} {
 		if !strings.Contains(provider.request.Instructions, phrase) {
