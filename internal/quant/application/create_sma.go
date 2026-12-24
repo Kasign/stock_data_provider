@@ -184,7 +184,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		AdjustmentBasis:   domain.AdjustmentBasisNone,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	calculated, err := indicator.DecimalSMAWithContext(calculationContext, time.Time{}, closes, indicator.SMAParams{Window: parameters.Window})
+	calculated, err := indicator.DecimalSMAWithContext(calculationContext, closes, indicator.SMAParams{Window: parameters.Window})
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("calculate exact SMA: %w", err)
 	}

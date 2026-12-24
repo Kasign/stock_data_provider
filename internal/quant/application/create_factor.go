@@ -174,7 +174,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
 	// Decimal 因子当前没有 *WithContext 包装，必须在 Facade 显式校验 PIT/复权/质量边界。
-	if err := calculationContext.Validate(time.Time{}, true); err != nil {
+	if err := calculationContext.Validate(true); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("%w: calculation context: %v", ErrInvalidFactorSnapshot, err)
 	}
 

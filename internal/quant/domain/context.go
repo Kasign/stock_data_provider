@@ -51,7 +51,7 @@ type CalculationContext struct {
 
 // Validate 校验研究截止时间的表示形式和输入边界。截止时间已由 Run 创建时冻结，Domain 不再与应用时钟二次比较。
 // requiresPrice=true 表示本次计算使用价格序列，必须明确且可比较复权口径。
-func (c CalculationContext) Validate(_ time.Time, requiresPrice bool) error {
+func (c CalculationContext) Validate(requiresPrice bool) error {
 	if c.SystemAsOf.IsZero() {
 		return ErrMissingSystemAsOf
 	}

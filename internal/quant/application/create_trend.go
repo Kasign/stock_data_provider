@@ -150,7 +150,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		AdjustmentBasis:   domain.AdjustmentBasisNone,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	if err := calculationContext.Validate(time.Time{}, true); err != nil {
+	if err := calculationContext.Validate(true); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("%w: calculation context: %v", ErrInvalidTrendSnapshot, err)
 	}
 

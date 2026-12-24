@@ -9,14 +9,13 @@ import (
 )
 
 func TestNewQuantMetricWithContextAppliesQualityPolicy(t *testing.T) {
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 	result := Result{
 		Code: "momentum_20d", Value: 0.12, Unit: "ratio",
 		Status: StatusAvailable, SampleCount: 21,
 	}
 	ctx := validFactorContext()
 
-	metric, err := NewQuantMetricWithContext(ctx, now, result, QualityValid, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityValid, "1.0.0")
 	if err != nil {
 		t.Fatalf("valid strict result rejected: %v", err)
 	}
@@ -24,13 +23,13 @@ func TestNewQuantMetricWithContextAppliesQualityPolicy(t *testing.T) {
 		t.Fatalf("unexpected metric projection: %+v", metric)
 	}
 
-	_, err = NewQuantMetricWithContext(ctx, now, result, QualityDegraded, "1.0.0")
+	_, err = NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
 	if !errors.Is(err, ErrQualityPolicyRejected) {
 		t.Fatalf("strict policy should reject degraded result, got %v", err)
 	}
 
 	ctx.QualityPolicy = domain.QualityPolicyAllowDegraded
-	metric, err = NewQuantMetricWithContext(ctx, now, result, QualityDegraded, "1.0.0")
+	metric, err = NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
 	if err != nil {
 		t.Fatalf("allow_degraded policy rejected degraded result: %v", err)
 	}
@@ -41,13 +40,12 @@ func TestNewQuantMetricWithContextAppliesQualityPolicy(t *testing.T) {
 
 func TestNewQuantMetricWithContextPreservesDegradedInsufficientDataUnderStrictPolicy(t *testing.T) {
 	ctx := validFactorContext()
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 	result := Result{
 		Code: "momentum_20d", Unit: "ratio",
 		Status: StatusInsufficientData, SampleCount: 12,
 	}
 
-	metric, err := NewQuantMetricWithContext(ctx, now, result, QualityDegraded, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
 	if err != nil {
 		t.Fatalf("strict policy must preserve unavailable diagnostic result: %v", err)
 	}
@@ -58,13 +56,12 @@ func TestNewQuantMetricWithContextPreservesDegradedInsufficientDataUnderStrictPo
 
 func TestNewQuantMetricWithContextKeepsInsufficientDataUnavailable(t *testing.T) {
 	ctx := validFactorContext()
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 	result := Result{
 		Code: "momentum_20d", Unit: "ratio",
 		Status: StatusInsufficientData, SampleCount: 12,
 	}
 
-	metric, err := NewQuantMetricWithContext(ctx, now, result, QualityUnknown, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityUnknown, "1.0.0")
 	if err != nil {
 		t.Fatalf("insufficient data should remain representable: %v", err)
 	}

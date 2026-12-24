@@ -19,7 +19,6 @@ func validFactorContext() domain.CalculationContext {
 }
 
 func TestFactorWithContextValidatesSharedCalculationContext(t *testing.T) {
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 	closes21 := make([]float64, 21)
 	for i := range closes21 {
 		closes21[i] = 100 + float64(i)
@@ -35,19 +34,19 @@ func TestFactorWithContextValidatesSharedCalculationContext(t *testing.T) {
 		want string
 	}{
 		{"momentum_5d", func(ctx domain.CalculationContext) (Result, error) {
-			return Momentum5WithContext(ctx, now, closes21[:6])
+			return Momentum5WithContext(ctx, closes21[:6])
 		}, "momentum_5d"},
 		{"ma20_distance", func(ctx domain.CalculationContext) (Result, error) {
-			return MADistance20WithContext(ctx, now, closes21)
+			return MADistance20WithContext(ctx, closes21)
 		}, "ma20_distance"},
 		{"momentum_20d", func(ctx domain.CalculationContext) (Result, error) {
-			return Momentum20WithContext(ctx, now, closes21)
+			return Momentum20WithContext(ctx, closes21)
 		}, "momentum_20d"},
 		{"momentum_60d", func(ctx domain.CalculationContext) (Result, error) {
-			return Momentum60WithContext(ctx, now, closes61)
+			return Momentum60WithContext(ctx, closes61)
 		}, "momentum_60d"},
 		{"volatility_20d", func(ctx domain.CalculationContext) (Result, error) {
-			return Volatility20WithContext(ctx, now, closes21)
+			return Volatility20WithContext(ctx, closes21)
 		}, "volatility_20d"},
 	}
 
@@ -67,9 +66,8 @@ func TestFactorWithContextValidatesSharedCalculationContext(t *testing.T) {
 func TestFactorWithContextRejectsUnknownAdjustmentBasis(t *testing.T) {
 	ctx := validFactorContext()
 	ctx.AdjustmentBasis = domain.AdjustmentBasisUnknown
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
-	_, err := Momentum20WithContext(ctx, now, []float64{100})
+	_, err := Momentum20WithContext(ctx, []float64{100})
 	if !errors.Is(err, domain.ErrUnknownAdjustmentBasis) {
 		t.Fatalf("expected ErrUnknownAdjustmentBasis, got %v", err)
 	}
@@ -78,9 +76,8 @@ func TestFactorWithContextRejectsUnknownAdjustmentBasis(t *testing.T) {
 func TestFactorWithContextRejectsMissingSnapshotReference(t *testing.T) {
 	ctx := validFactorContext()
 	ctx.InputSnapshotRefs = nil
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
-	_, err := Volatility20WithContext(ctx, now, []float64{100})
+	_, err := Volatility20WithContext(ctx, []float64{100})
 	if !errors.Is(err, domain.ErrMissingSnapshotRefs) {
 		t.Fatalf("expected ErrMissingSnapshotRefs, got %v", err)
 	}
@@ -89,13 +86,12 @@ func TestFactorWithContextRejectsMissingSnapshotReference(t *testing.T) {
 func TestFactorWithContextAcceptsCutoffLaterThanApplicationClock(t *testing.T) {
 	ctx := validFactorContext()
 	ctx.SystemAsOf = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
-	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
 	closes := make([]float64, 61)
 	for index := range closes {
 		closes[index] = 100 + float64(index)
 	}
-	_, err := Momentum60WithContext(ctx, now, closes)
+	_, err := Momentum60WithContext(ctx, closes)
 	if err != nil {
 		t.Fatalf("valid cutoff must not be rejected by the application clock: %v", err)
 	}
