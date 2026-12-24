@@ -205,7 +205,6 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 // 状态、bar 数）必须原样透出，不能被折叠成只剩一个 reason code。
 func TestValidateAuthorizedCloseSeriesSnapshotCarriesDiagnosticDetails(t *testing.T) {
 	request := validCreateTrendRequest()
-	trustedNow := factorExecutionNow()
 	snapshot := validCreateFactorSnapshot(sequenceCloses(1, 61))
 	snapshot.Coverage.CalendarQualityStatus = "degraded"
 
