@@ -203,7 +203,6 @@ func (r *Repository) AppendMessage(ctx context.Context, value stockqa.Message) (
 	return value, nil
 }
 
-// ListMessages 按序号读取指定会话的消息；afterSequence 用于后续增量加载。
 // ListRecentMessages 只读取会话最近几条消息，避免长会话为了追问上下文而全量扫描历史。
 func (r *Repository) ListRecentMessages(ctx context.Context, ownerSubject, conversationID string, limit int) ([]stockqa.Message, error) {
 	if r == nil || r.db == nil {
@@ -247,6 +246,7 @@ func (r *Repository) ListRecentMessages(ctx context.Context, ownerSubject, conve
 	return values, nil
 }
 
+// ListMessages 按序号读取指定会话的消息；afterSequence 用于后续增量加载。
 func (r *Repository) ListMessages(ctx context.Context, ownerSubject, conversationID string, afterSequence uint64, limit int) ([]stockqa.Message, error) {
 	if r == nil || r.db == nil {
 		return nil, ErrInvalidRepository
