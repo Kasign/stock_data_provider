@@ -43,7 +43,7 @@ func TestResolveAnalysisTimeUsesShanghaiCalendarAndEndOfDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantYesterday := time.Date(2026, 12, 17, 15, 59, 59, 0, time.UTC)
+	wantYesterday := time.Date(2026, 12, 17, 15, 59, 59, 999999999, time.UTC)
 	if !yesterday.AsOf.Equal(wantYesterday) {
 		t.Fatalf("yesterday AsOf = %s, want %s", yesterday.AsOf, wantYesterday)
 	}
@@ -51,7 +51,7 @@ func TestResolveAnalysisTimeUsesShanghaiCalendarAndEndOfDay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantHistorical := time.Date(2026, 12, 11, 15, 59, 59, 0, time.UTC)
+	wantHistorical := time.Date(2026, 12, 11, 15, 59, 59, 999999999, time.UTC)
 	if !historical.AsOf.Equal(wantHistorical) {
 		t.Fatalf("historical AsOf = %s, want %s", historical.AsOf, wantHistorical)
 	}
@@ -203,7 +203,7 @@ func TestValidateAnalysisTimeEnforcesCalendarDateAndLookbackSemantics(t *testing
 		t.Fatal("date mode with an arbitrary intraday AsOf unexpectedly accepted")
 	}
 
-	validHistoricalDate := AnalysisTime{SystemAsOf: now, AsOf: time.Date(2026, 12, 17, 15, 59, 59, 0, time.UTC), Mode: AnalysisTimeDate}
+	validHistoricalDate := AnalysisTime{SystemAsOf: now, AsOf: time.Date(2026, 12, 17, 15, 59, 59, 999999999, time.UTC), Mode: AnalysisTimeDate}
 	if err := ValidateAnalysisTime(validHistoricalDate); err != nil {
 		t.Fatalf("historical date end-of-day rejected: %v", err)
 	}

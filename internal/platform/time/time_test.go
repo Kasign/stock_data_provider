@@ -105,9 +105,13 @@ func TestEndOfDayUTCUsesExplicitIANATimezone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := stdtime.Date(2026, 12, 11, 15, 59, 59, 0, stdtime.UTC)
+	want := stdtime.Date(2026, 12, 11, 15, 59, 59, 999999999, stdtime.UTC)
 	if !got.Equal(want) {
-		t.Fatalf("EndOfDayUTC() = %s, want %s", got.Format(stdtime.RFC3339), want.Format(stdtime.RFC3339))
+		t.Fatalf("EndOfDayUTC() = %s, want %s", got.Format(stdtime.RFC3339Nano), want.Format(stdtime.RFC3339Nano))
+	}
+	// 日终边界必须包含最后一秒内的微秒和纳秒级数据。
+	if got.Nanosecond() != 999999999 {
+		t.Fatalf("EndOfDayUTC() nanoseconds = %d, want 999999999", got.Nanosecond())
 	}
 	if _, err := EndOfDayUTC("2026-02-30", "Asia/Shanghai"); err == nil {
 		t.Fatal("invalid calendar date was accepted")

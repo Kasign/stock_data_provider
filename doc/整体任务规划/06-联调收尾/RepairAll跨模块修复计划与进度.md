@@ -9,6 +9,7 @@
 - **保留的业务门禁**：新闻发布时间不能晚于研究 cutoff；日线交易日期不能晚于 cutoff 日期；Risk 的盘口、涨跌停池、交易状态来源事实必须在 cutoff 前可用；同一事实的身份、版本、快照绑定和真实质量仍须成立。
 - **Risk 日期与 UTC 校验续查**：Risk Stage 的 `TradeDate` 必须按 `Asia/Shanghai` 日期与 `SystemAsOf` 比较，不能截取 UTC 日期；UTC 合法性按实际零偏移判断，不比较 Go `Location` 对象身份。已补充上海跨日边界和零偏移时区回归测试。
 - **StockQA 时间窗口简化**：原先“近 N 天”被硬限制为 365 天，但 Data 日线读取已有最多 2000 条的实际数据量上限；一年上限没有对应的业务门槛。现将自然日窗口上限调整为 9999 天，长窗口的实际返回量仍由日线条数限制和 Data 覆盖证据控制，避免用户查询近两年/多年时被无故拒绝。
+- **历史日期日终精度**：`EndOfDayUTC` 原先只返回 `23:59:59.000000000`，会漏掉当天最后一秒内的微秒/纳秒数据。现改为北京时间当日最后一个纳秒 `23:59:59.999999999`，StockQA 的日期模式校验和回归测试同步使用完整日终边界；当前时点和明确 RFC3339 时点语义不变。
 - **准备顺序注释校正**：实际调用顺序为先冻结 Run `SystemAsOf`，再执行输入预准备，最后读取数据库时间生成 `CreatedAt`/`DeadlineAt`。已同步修正 Quant 预准备与盘口适配器注释，避免把三种时间用途混为一谈。
 - **UTC 处理**：不再比较 Go `Location` 对象身份；绝对时间校验按零 UTC offset，写入数据库或 Manifest 前规范化为 UTC。Data/Quant Repository 的快照复用、审计和策略游标入口也已同步修正。横截面研究的 DecisionAsOf/ResearchSystemAsOf 仍分开表达决策时点和研究结果截止时点。
 - **Risk/盘口续查修复**：发现 Data OrderBook Collector 错误要求盘口来源日期等于 Run `SystemAsOf` 日期，导致历史交易日盘口无法用于当前创建的历史研究 Run。现 Collector 只检查来源 `ObservedAt` 不晚于 cutoff；实际 `TradeDate` 绑定继续由 Quant Risk 消费端校验。新增回归测试覆盖跨日期复用。

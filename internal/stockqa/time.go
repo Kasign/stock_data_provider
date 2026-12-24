@@ -187,8 +187,8 @@ func ValidateAnalysisTime(value AnalysisTime) error {
 		localAsOf := value.AsOf.In(location)
 		localSystemAsOf := value.SystemAsOf.In(location)
 		if !localAsOf.Before(localSystemAsOf) || localAsOf.Hour() != 23 ||
-			localAsOf.Minute() != 59 || localAsOf.Second() != 59 || localAsOf.Nanosecond() != 0 {
-			return errors.New("日期模式的 AsOf 必须是当前服务端时点或历史日期的北京时间 23:59:59")
+			localAsOf.Minute() != 59 || localAsOf.Second() != 59 || localAsOf.Nanosecond() != 999999999 {
+			return errors.New("日期模式的 AsOf 必须是当前服务端时点或历史日期的北京时间日终")
 		}
 	case AnalysisTimeLookback:
 		if !value.AsOf.Equal(value.SystemAsOf) {

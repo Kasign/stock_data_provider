@@ -138,8 +138,8 @@ func AddCalendarDays(instant stdtime.Time, days int, timezone string) (stdtime.T
 	return instant.In(location).AddDate(0, 0, days), nil
 }
 
-// EndOfDayUTC returns 23:59:59 on the supplied local calendar date,
-// expressed in UTC. The timezone is an explicit IANA identifier.
+// EndOfDayUTC returns the final nanosecond of the supplied local calendar date,
+// expressed in UTC. This keeps the complete calendar day inside an inclusive AsOf boundary.
 func EndOfDayUTC(date, timezone string) (stdtime.Time, error) {
 	if date == "" {
 		return stdtime.Time{}, errors.New("calendar date is required")
@@ -152,5 +152,5 @@ func EndOfDayUTC(date, timezone string) (stdtime.Time, error) {
 	if err != nil || day.Format("2006-01-02") != date {
 		return stdtime.Time{}, fmt.Errorf("invalid calendar date %q", date)
 	}
-	return stdtime.Date(day.Year(), day.Month(), day.Day(), 23, 59, 59, 0, location).UTC(), nil
+	return stdtime.Date(day.Year(), day.Month(), day.Day(), 23, 59, 59, 999999999, location).UTC(), nil
 }
