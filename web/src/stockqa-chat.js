@@ -277,7 +277,8 @@ export function bindStockQAChat({ root, getSettings, api }) {
     return loadMessages(conversation);
   }
   async function refresh() {
-    if (!state.authenticated) return false;
+    // 提交中的问题不能被手动刷新抢占；否则旧请求返回时可能留下 sending=true。
+    if (!state.authenticated || state.sending) return false;
     const generation = ++state.generation;
     state.loading = true; state.error = ""; render();
     try {
