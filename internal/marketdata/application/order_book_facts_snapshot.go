@@ -70,7 +70,7 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 		return "", errors.New("order-book facts snapshot symbol is required and must be canonical")
 	}
 	asOfFromObservation := systemAsOf.IsZero()
-	if !asOfFromObservation && systemAsOf.Location() != time.UTC {
+	if !asOfFromObservation && !zeroUTCOffset(systemAsOf) {
 		return "", errors.New("order-book facts snapshot requires a UTC system_as_of")
 	}
 	if strings.TrimSpace(purpose) == "" {

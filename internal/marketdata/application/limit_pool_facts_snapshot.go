@@ -65,7 +65,7 @@ func (c *LimitPoolFactsSnapshotCollector) Persist(
 		return "", errors.New("limit-pool facts snapshot trade_date is required")
 	}
 	asOfFromObservation := systemAsOf.IsZero()
-	if !asOfFromObservation && systemAsOf.Location() != time.UTC {
+	if !asOfFromObservation && !zeroUTCOffset(systemAsOf) {
 		return "", errors.New("limit-pool facts snapshot requires a UTC system_as_of")
 	}
 	if !asOfFromObservation && !limitPoolTradeDateClosed(tradeDate, systemAsOf) {
@@ -239,4 +239,10 @@ func limitPoolTradeDateClosed(tradeDate string, systemAsOf time.Time) bool {
 	}
 	closeAt := time.Date(day.Year(), day.Month(), day.Day(), 15, 0, 0, 0, location)
 	return !systemAsOf.Before(closeAt)
+}
+
+// zeroUTCOffset 只判断时间的 UTC 偏移，不依赖 Go Location 对象身份。
+func zeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

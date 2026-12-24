@@ -253,3 +253,17 @@ func TestAssessTradabilityFactsMapsEveryMissingSnapshotCombination(t *testing.T)
 		})
 	}
 }
+
+func TestEvaluateTradabilityDecisionAcceptsZeroOffsetLocation(t *testing.T) {
+	evidence := validTradabilityEvidence()
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	evaluatedAt := time.Date(2026, 11, 25, 16, 0, 0, 0, zeroOffset)
+	systemAsOf := time.Date(2026, 11, 25, 15, 0, 0, 0, zeroOffset)
+	decision, err := EvaluateTradabilityDecision(context.Background(), "risk-decision-zero-offset", evaluatedAt, systemAsOf, evidence)
+	if err != nil {
+		t.Fatalf("zero-offset time must be accepted: %v", err)
+	}
+	if !strings.HasSuffix(decision.EvaluatedAt, "Z") || !strings.HasSuffix(decision.SystemAsOf, "Z") {
+		t.Fatalf("decision times must be normalized to canonical UTC: %+v", decision)
+	}
+}
