@@ -1,16 +1,16 @@
 ## 2026-12-24 RepairAll 最新核验节点
 
-- **当前分支与 HEAD**：`repair_all`；当前 HEAD `27e481a7d71262d0c05d5f72bad6115796b9ea29`。最近一次整仓自动化通过基线仍为 `75e580d9021fad5e487baf4653df8e531c03101a`；之后新增问股历史校验、首版数据域准入、HTTP 413 处理、Owner Session Cookie 配置和策略列表分页等代码，尚未执行新 CI。本轮只在该分支核查和提交，不切换分支。
-- **QSR-005 策略主线**：策略定义/不可变版本、精确规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。真实 MariaDB/Redis Worker L3 已覆盖同一 Run 的三个 Factor 指标及独立 ResultID。当前仍待目标 NAS 的 Owner Session 历史读取和跨浏览器策略结果回读；完成前不启动 QSR-006 回测。
+- **当前分支与 HEAD**：`repair_all`；当前 HEAD `48a0f6a94fb9cd3573dbda06cdd7d7a53067517b`。本轮只核对该分支，没有切换分支。该 HEAD 的 CI 尚未核实完成；最近一次整组自动化通过基线仍是历史 SHA，不能把旧结果套用到当前代码。
+- **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API、SQA-009 WebUI 接入和服务端历史恢复代码均已具备。最近 8 条历史消息在提交开始时读取；只把完整成功的 user/assistant 轮次加入上下文，失败轮次、未完成轮次和并发交错后无法确认归属的消息不进入上下文。当前仍待真实 LLM Gateway 追问和 NAS 跨浏览器恢复验收。
+- **StockQA 历史读取**：会话列表已使用服务端复合游标分页，WebUI 逐页读取；消息历史按序号游标逐页读取并校验连续性。此前“最多 100 个会话且无游标分页”的记录已过期。
+- **QSR-005 策略主线**：策略定义/不可变版本、精确 Decimal 规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。MariaDB/Redis Worker L3 已覆盖同一 Run 的多指标 Factor 结果及独立 ResultID；真实 NAS Owner Session 历史读取和跨浏览器策略结果回读仍待完成。完成前不启动 QSR-006 回测。
 - **当前模板身份**：`quant.research@1.4.0` / 合并 Output Registry `1.10.0`；`report.research@1.4.0` / 合并 Output Registry `3.2.0`。
-- **HTTP 契约补齐**：新增 Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）的 OpenAPI 与中文接口说明；Review 清理重复响应码、校正 `updated_at`/错误码/请求体上限，并补充 413。代码侧现已统一把 chunked Body 超限映射为 413。Owner Session 默认 Cookie 名统一为 `owner_session`，与 Docker Compose 和 `.env.example` 一致。
-- **功能代码基线自动化验收**：Required Checks run `51490878847`、Integration CI run `51490878834`、Go Test Suite run `51490878884` 均 completed/success；WebUI Checks run `51489972783`、Browser Smoke run `51489972753`、Quant Module Validation run `51489972759` 也 completed/success。Integration CI 覆盖根模块 Test/Vet、StockQA/Data/Quant MariaDB、News/Research/Researchflow 跨模块测试、Worker MariaDB/Redis、Quant 策略 L3、Compose、WebUI 测试和镜像构建。
-- **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API 已有实现；请求取消后助手消息仍有 5 秒持久化窗口，避免问股历史只留下用户消息；当前执行 SQA-009 真实部署跨浏览器恢复验收。旧的“启动 SQA-007 持久化”计划已过期。
+- **HTTP 契约**：Quant 策略 Owner API（SRV-CTR-003）和 StockQA 会话/问股 API（SRV-CTR-004）已有 OpenAPI 与中文接口说明；请求体超限统一映射为 413；Owner Session 默认 Cookie 名为 `owner_session`。
+- **News Evidence**：无新闻降级报告 L3 已通过；正向 News Evidence→Report 的合成来源 MariaDB/Redis L3 也已有通过记录。合成来源和显式版本绑定只证明内部报告链路，不证明真实 Provider 的正文版本首次公开时间或 PIT 资格；CNINFO 真实版本时间证据仍待核验。
 - **其他真实环境边界**：NAS 部署、真实 Owner Session 跨浏览器验证、真实外部 Provider 和真实 LLM Gateway 调用不能由 CI 代替。
-- **旧 Analysis 链核验**：当前树中已无 `internal/analysis` 业务包，也没有旧 `/api/v1/analysis` HTTP 路由；唯一保留的 `cmd/analysis-api/main.go` 只是历史命名的启动入口，实际调用 `internal/server/bootstrap.Run`，不再承载旧 Analysis 业务逻辑。
-- **当前已知边界**：StockQA 会话列表接口仍最多返回最近 100 个会话且无游标分页；消息历史可完整逐页读取。策略列表已支持全部游标页。
-- **后续顺序**：先完成 QSR-005 的 NAS 跨浏览器验收；并行收尾 StockQA SQA-009 的真实部署验收；QSR-005 关闭后再启动 QSR-006/回测输入事实闭环。
-
+- **旧 Analysis 链**：当前树中已无 `internal/analysis` 业务包，也没有旧 `/api/v1/analysis` HTTP 路由；`cmd/analysis-api/main.go` 只是历史命名的启动入口，实际调用 `internal/server/bootstrap.Run`。
+- **当前剩余主线**：真实行情与 Risk Run、真实 News Provider PIT、真实 LLM 报告 Generate/持久化/WebUI 回读、StockQA 和 QSR-005 的 NAS 跨浏览器验收。Notification Worker/RecipientDirectory 属可选支线，不阻断分析主链。
+- **执行约束**：当前优先推进不依赖 CI 的源码 Review、调用链核对和文档对齐；不等待 CI 才继续。任何代码/文档状态均区分“已实现”“自动化通过”“真实部署/数据验收”。
 
 ---
 
@@ -138,7 +138,7 @@
 - **Run 汇总与诊断**：Run 汇总不再合成 API 未提供的失败详情；各 Stage 的真实状态和 reason codes 保留。终态 Run 的浏览器测试夹具已修正为所有 Stage 都处于终态。
 - **WebUI 浏览器验收**：Run Flow 交互、失败/降级/恢复、Stock Research 交互和资料数据质量、Data Center Provider 探测、本地选股筛选/CSV/批量加入自选股、全市场分页生命周期均通过。验收期间修复了股票详情直接发起分析时的交易日异步竞态，以及选股模块缺失的格式化和自选股渲染依赖。
 - **LLM**：报告调用为非流式 `Generate`，Server 默认单次超时 60 分钟；Gateway 仓库部署配置为 3600 秒。未发现通用超时 Header 契约，不添加猜测 Header；失败日志已增加安全错误分类。真实 Gateway 请求和部署环境覆盖值仍待验证。
-- **未完成验收**：正向 News Evidence → Report 的 MariaDB/Redis L3 闭环、最新 Server 部署后的真实 Run、真实 Provider 数据、LLM Gateway 实际请求和 Markdown 报告价值仍未验收。自动化通过不等于真实部署可用。
+- **未完成验收**：真实 Provider 数据与来源版本 PIT 证据、最新 Server 部署后的真实 Run、LLM Gateway 实际请求和 Markdown 报告价值仍未验收。正向 News Evidence→Report 的合成来源 MariaDB/Redis L3 已通过，但不等于真实 Provider 验收。自动化通过不等于真实部署可用。
 
 ## 一、项目整体结论
 
@@ -149,7 +149,7 @@
 当前三个最高优先级问题：
 
 1. **Run 完整闭环**：至少一个日线分析 Stage 独立成功，Run 正常终态，报告保存且 WebUI 可读。
-2. **Research / LLM 内容闭环**：报告 Projector 已按 Run 关联的 News Evidence 做精确 VersionID、当前授权和 PIT 复核；摘录只在内存中传入，不写入 Research 长期存储。模型输入包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。无新闻报告 L3 已通过；正向 News Evidence 报告 L3 和真实 Gateway 验收仍未完成。Tokenizer/精确 Token 预算明确不做；LLM 调用恢复/响应复用暂缓。
+2. **Research / LLM 内容闭环**：报告 Projector 已按 Run 关联的 News Evidence 做精确 VersionID、当前授权和 PIT 复核；摘录只在内存中传入，不写入 Research 长期存储。模型输入包含 Evidence 摘录/来源与 PIT 元数据、Quant Payload、Research Claim 和确定性结论。无新闻报告 L3 和正向 News Evidence 合成来源报告 L3 均已通过；真实 Provider 版本时间/PIT 资格和真实 Gateway 验收仍未完成。Tokenizer/精确 Token 预算明确不做；LLM 调用恢复/响应复用暂缓。
 3. **正向证据与真实验收**：补齐正向 News Evidence 完整报告 L3，再部署最新代码执行真实 Run；不能把无新闻降级报告测试或 CI 通过当成正向证据闭环。
 
 ## 二、整体任务状态
@@ -159,14 +159,14 @@
 | 1. 个人使用规则与治理简化 | 主要完成 | `AGENTS.md` 已明确个人使用标准；避免企业级权限、审批、兼容和重复文档流程。 |
 | 2. 架构与模块职责收敛 | 部分完成 | 已完成多轮 Bootstrap、Port、Adapter、Stage 能力边界调整；仍有 Server 对模板/Stage 组合的部分认知及公开接口收窄工作。 |
 | 3. Data 行情数据链路 | 部分完成 | 本地/缓存复用、缺失日线准备、PIT 快照和 Provider 处理已有实现；真实数据缺口补齐、覆盖率和部署后读取仍需 Run 验证。 |
-| 4. News 采集与 Evidence | 部分完成 | CNINFO PDF 正文摘录、授权摘要入库和规范 URL 身份已接入；无新闻时的降级报告已通过 L3，正向 News Evidence 报告闭环待验证。 |
+| 4. News 采集与 Evidence | 部分完成 | CNINFO PDF 正文摘录、授权摘要入库和规范 URL 身份已接入；无新闻降级报告及正向合成来源报告 L3 已通过，真实 Provider 正文版本时间和 PIT 资格仍待验证。 |
 | 5. Quant 指标与 Risk | 部分完成 | SMA20/Factor/Trend 的独立执行和日线快照复用已有代码及自动化覆盖；Risk 三类事实预准备已补，仍需真实 Run 验证结果和缺失原因。 |
 | 6. Research Evidence / Context | 代码已补齐，待验证 | 报告投影阶段按 Run 关联和精确版本再次读取 News 摘录，复核授权/PIT/来源/时间/指纹；内容只作为临时输入，不落 Research 存储。 |
 | 7. Researchflow Run / Stage / Worker | 部分完成 | Run 生命周期、独立 Stage、诊断和完整报告 Projector 已生产装配；无新闻报告 L3 已通过，正向 News Evidence 报告、真实部署和故障恢复仍待验证。 |
 | 8. LLM 报告生成 | 超时链已核验，真实调用待验证 | 非流式 Generate 使用 60 分钟 Context Deadline；Gateway 仓库配置为 3600 秒；失败日志已补。真实 Gateway 和部署环境覆盖值仍待验证。 |
 | 9. 报告持久化与 WebUI 回读 | 部分完成 | 无新闻降级报告已通过 MariaDB/Redis 持久化和授权读回；正向新闻证据报告及部署后 WebUI 真实读取仍待验证。 |
 | 10. Notification | 非主链，部分完成 | Outbox Relay/接收能力已有；Fanout/Delivery Worker 与 RecipientDirectory 生产装配未闭环，不应阻断分析报告。 |
-| 11. 部署与整体验收 | CI 已通过，部署未验收 | 当前 SHA 的 WebUI checks、browser smoke、Integration CI、Required checks 均通过；真实 Provider、生产部署、LLM Gateway 和真实 Run 仍需验收。 |
+| 11. 部署与整体验收 | 当前 HEAD 自动化状态待核实，部署未验收 | 旧基线曾通过 WebUI checks、browser smoke、Integration CI、Required checks；当前 HEAD 48a0f6a 尚不能沿用旧结果。真实 Provider、生产部署、LLM Gateway 和真实 Run 仍需验收。 |
 
 ## 三、当前主链任务拆解
 
@@ -197,7 +197,7 @@
 - LLM 只负责解释和文字综合，不得成为行情事实、指标计算、数据质量或 Risk 的权威来源。
 - 报告投影必须由生产 Runtime 装配；失败时保留可诊断状态，不能伪造完整报告。
 
-**状态：Run 终态 Projector 已装配；无新闻报告已通过 MariaDB/Redis L3 持久化和授权读回。正向 News Evidence 报告内容链和真实部署仍待验证。**
+**状态：Run 终态 Projector 已装配；无新闻报告已通过 MariaDB/Redis L3 持久化和授权读回。正向 News Evidence 合成来源报告 L3 已通过；真实 Provider PIT 资格和真实部署仍待验证。**
 
 ### D. 报告与 WebUI
 
