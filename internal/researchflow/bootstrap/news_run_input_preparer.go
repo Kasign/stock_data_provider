@@ -302,11 +302,11 @@ func validResearchSecuritySymbol(value string) bool {
 	return value[7:] == "SH" || value[7:] == "SZ" || value[7:] == "BJ"
 }
 
-func researchNewsWindow(tradeDate string) (time.Time, time.Time, error) {
+func researchNewsWindow(researchDate string) (time.Time, time.Time, error) {
 	location := researchShanghaiLocation()
-	day, err := time.ParseInLocation("2006-01-02", tradeDate, location)
-	if err != nil || day.Format("2006-01-02") != tradeDate {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid TradeDate %q", tradeDate)
+	day, err := time.ParseInLocation("2006-01-02", researchDate, location)
+	if err != nil || day.Format("2006-01-02") != researchDate {
+		return time.Time{}, time.Time{}, fmt.Errorf("invalid Run research date %q", researchDate)
 	}
 	from := day.AddDate(0, 0, -3)
 	to := day.Add(24*time.Hour - time.Second)

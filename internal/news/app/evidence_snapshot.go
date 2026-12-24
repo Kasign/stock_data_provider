@@ -44,6 +44,7 @@ type EvidenceSnapshot struct {
 	Items                 []EvidenceSnapshotItem `json:"items"`
 }
 
+// Validate 校验分页快照自身完整性。SystemAsOf 属于业务研究时间，CreatedAt/ExpiresAt 只管理分页快照 TTL，两者不做先后比较。
 func (s EvidenceSnapshot) Validate() error {
 	if !validEvidenceOpaqueRef(s.SnapshotRef) ||
 		!validEvidenceCaller(s.CallerRef) ||
@@ -104,6 +105,7 @@ func (s EvidenceSnapshot) MatchesRequest(request ListEvidenceRequest) bool {
 		s.SystemAsOf.Equal(request.SystemAsOf)
 }
 
+// ValidateAt 只校验分页快照是否过期，不用应用时钟否定 Run 冻结的 SystemAsOf。
 func (s EvidenceSnapshot) ValidateAt(now time.Time) error {
 	if s.Validate() != nil || now.IsZero() || !validEvidenceUTC(now) ||
 		!now.Before(s.ExpiresAt) {

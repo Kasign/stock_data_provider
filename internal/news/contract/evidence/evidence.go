@@ -220,6 +220,7 @@ type ResearchEvidenceQuery interface {
 	ListEvidence(context.Context, ListEvidenceRequest) (ResearchEvidencePage, error)
 }
 
+// Validate 校验请求结构和业务时间边界；now 参数不再用于限制 Run 的研究截止时间。
 func (r GetEvidenceRequest) Validate(_ time.Time) error {
 	if !validEvidenceCaller(r.CallerRef) ||
 		!validEvidencePurpose(r.PurposeCode) ||
@@ -233,6 +234,7 @@ func (r GetEvidenceRequest) Validate(_ time.Time) error {
 	return nil
 }
 
+// Validate 校验列表查询结构；SystemAsOf 是 Run 冻结的研究截止时间，不与 News 进程时钟比较。
 func (r ListEvidenceRequest) Validate(_ time.Time) error {
 	if !validEvidenceCaller(r.CallerRef) ||
 		!validEvidencePurpose(r.PurposeCode) ||
