@@ -179,7 +179,7 @@ func TestQuestionApplicationPersistsSanitizedFailureDetail(t *testing.T) {
 		nil, nil, nil, nil,
 		questionApplicationGeneratorStub{
 			repository: repository,
-			err: errors.New("Authorization: Bearer top-secret api_key=super-secret gateway timeout"),
+			err: errors.New("Authorization: Bearer top-secret Authorization: Basic basic-secret api_key=super-secret gateway timeout"),
 		},
 	)
 	if err != nil {
@@ -197,7 +197,7 @@ func TestQuestionApplicationPersistsSanitizedFailureDetail(t *testing.T) {
 	if !ok || !strings.Contains(detail, "gateway timeout") {
 		t.Fatalf("失败消息没有保存可诊断原因: %s", turn.AssistantMessage.Metadata)
 	}
-	if strings.Contains(detail, "top-secret") || strings.Contains(detail, "super-secret") ||
+	if strings.Contains(detail, "top-secret") || strings.Contains(detail, "basic-secret") || strings.Contains(detail, "super-secret") ||
 		!strings.Contains(detail, "[REDACTED]") {
 		t.Fatalf("失败诊断信息没有正确脱敏: %q", detail)
 	}
