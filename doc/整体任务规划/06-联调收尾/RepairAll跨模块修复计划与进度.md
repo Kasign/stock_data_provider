@@ -1,3 +1,13 @@
+## 2026-12-24 日线 PIT 测试修复与跨模块时间复核续记
+
+- **当前代码基线**：`3297141f2442b59e358e5348a1a83ebf1415eb74`，分支 `repair_all`。
+- **本轮 CI 失败根因**：最新 HEAD `d4441f5b` 的 Required Checks、Go Test Suite、Integration CI 均失败。Required Checks 与 Go Test Suite 的 gofmt 检查只指出 `internal/marketdata/service/daily_bars_pit_test.go` 多余空行；MarketData 构建失败则是日线完整性辅助函数改名后，`data_test.go` 仍引用旧的 `isCurrentIncompleteSessionBar*` 名称。Integration CI 在 Data MariaDB PIT 任务中也因同一编译错误失败，并非数据库行为失败。
+- **已修复**：将 `data_test.go` 的测试调用统一改为当前 `isDailyBarIncompleteAt` / `isDailyBarIncompleteAtOnTradingDay`，并移除 PIT 测试文件多余空行；提交 `3297141f`。没有改动生产逻辑、放宽断言或调整 CI。
+- **News 复核**：Evidence 的 Get/List PIT 均按 PublishedAt 与 Run SystemAsOf 筛选；`ListEvidenceRequest.Validate` 不再把 Run cutoff 与当前进程时间比较。分页快照创建/过期时间只管理 TTL，版本观察时间只作审计和排序。当前未发现需要增加额外时间限制的理由。
+- **Researchflow 复核**：CreateRun 先通过数据库时钟冻结 SystemAsOf，再以同一值准备 Feed/Search 输入；输入准备完成后另读数据库时间生成 CreatedAt/DeadlineAt，不覆盖研究截止时间。News 窗口按 cutoff 的上海自然日向前三天，最终 PublishedAt 截止直接使用 SystemAsOf。
+- **Risk 复核**：盘口来源 ObservedAt 必须不晚于 cutoff；Quant 消费端进一步核对盘口所属上海交易日、收盘后盘口不能早于当日收盘，盘中盘口不能超过 15 分钟；涨跌停池按请求 TradeDate 精确绑定；交易状态与盘口证券身份必须一致。未发现可以通过删除门禁简化的错误限制。
+- **当前验证边界**：修复提交后尚未等待新 CI；本轮未执行 NAS 部署或真实 Provider/Run 验收。`d4441f5b` 的失败结果不能套用到新 HEAD，但也不能提前宣称修复后通过。
+
 ## 2026-12-24 时间约束整体 Review 与修复
 
 - **最新代码基线**：`repair_all` 分支最新业务代码提交 `977c0815f602bb2347edd94ad8a9958e3745f1b6`。本轮只修改 `repair_all`，未切换分支。
