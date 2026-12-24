@@ -120,7 +120,6 @@ func (adapter *RiskAdapter) Execute(
 	if err := ctx.Err(); err != nil {
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
-	var err error
 	snapshotRef, authorizationRef, err = adapter.facts.CreateTradingFactsSnapshot(
 		ctx, request.Symbol, request.TradeDate, request.SystemAsOf, RiskPurposeCode,
 	)
