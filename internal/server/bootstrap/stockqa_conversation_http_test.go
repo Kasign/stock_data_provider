@@ -5,10 +5,10 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
-	"sort"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -211,7 +211,7 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 	}
 	var page struct {
 		Items      []stockQAConversationItem `json:"items"`
-		NextCursor string                   `json:"next_cursor"`
+		NextCursor string                    `json:"next_cursor"`
 	}
 	if err := json.Unmarshal(first.Body.Bytes(), &page); err != nil {
 		t.Fatal(err)
