@@ -117,7 +117,7 @@ func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *te
 	output.Status = "not_matched"
 	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
 		RuleID:     "momentum_5d_up",
-		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
 		ResultType: "factor",
 		Status:     "not_matched",
 		Actual:     "0.01",
