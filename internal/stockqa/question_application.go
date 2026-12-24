@@ -86,6 +86,10 @@ func (a *QuestionApplication) Ask(
 	if err != nil {
 		return QuestionTurn{}, fmt.Errorf("生成问股助手消息 ID 失败: %w", err)
 	}
+	// 先读取本轮开始前的历史快照，再追加当前问题，避免同一会话的并发提问互相混入上下文。
+	// 即使读取历史失败，后面仍会先保存用户问题，再把失败原因作为助手消息持久化。
+	recentMessages, historyErr := a.repository.ListRecentMessages(ctx, ownerSubject, conversationID, 8)
+
 	now := time.Now().UTC()
 	userMessage, err := a.repository.AppendMessage(ctx, Message{
 		ID: userID, ConversationID: conversationID, OwnerSubject: ownerSubject,
@@ -95,10 +99,6 @@ func (a *QuestionApplication) Ask(
 	if err != nil {
 		return QuestionTurn{}, fmt.Errorf("保存问股用户消息失败: %w", err)
 	}
-
-	// 每轮只取最近几条历史消息用于理解“那家公司呢”“继续分析”等追问。
-	// 历史回答仅帮助理解上下文，本轮行情和日线证据仍必须重新读取。
-	recentMessages, historyErr := a.repository.ListRecentMessages(ctx, ownerSubject, conversationID, 8)
 	if historyErr != nil {
 		return a.persistFailedTurn(ctx, ownerSubject, conversationID, userMessage, assistantID,
 			"读取问股历史上下文失败，请稍后重试。", "context_read", PreparedQuestion{}, historyErr)
