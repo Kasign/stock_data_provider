@@ -922,9 +922,11 @@ function stockQAConversationID(value) {
   if (!/^conv_[0-9a-f]{32}$/.test(id)) throw new Error("问股会话 ID 无效。");
   return id;
 }
-export function listStockQAConversations(settings, { limit = 100, signal } = {}) {
+export function listStockQAConversations(settings, { cursor = "", limit = 100, signal } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) return Promise.reject(new Error("问股会话列表数量必须在 1 到 100 之间。"));
+  if (typeof cursor !== "string" || cursor.length > 2048) return Promise.reject(new Error("问股会话列表游标无效。"));
   const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
   return ownerRequest(settings, "/api/v1/stockqa/conversations?" + query.toString(), { signal });
 }
 export function createStockQAConversation(settings, title = "新建问股", signal) {

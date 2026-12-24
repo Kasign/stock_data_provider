@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -97,4 +97,29 @@ test("StockQA history rejects missing or invalid server timestamps", () => {
   assert.throws(() => normalizeStockQAMessagePage({ schema_version: "1.0.0", conversation_id: "c1", items: [
     { message_id: "m1", sequence: 1, role: "user", status: "complete", content: "问题", created_at: "not-a-time" }
   ] }, "c1"), /无效记录或顺序异常/);
+});
+
+
+test("StockQA conversation history follows server cursors until every page is read", async () => {
+  const cursors = [];
+  const makeConversation = (id) => ({ conversation_id: id, title: id, created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" });
+  const api = { async listConversations(_settings, options) {
+    cursors.push(options.cursor);
+    if (!options.cursor) return { schema_version: "1.0.0", items: Array.from({ length: 100 }, (_, i) => makeConversation("c" + i)), next_cursor: "page-2" };
+    return { schema_version: "1.0.0", items: [makeConversation("c100")] };
+  } };
+  const values = await readAllStockQAConversations(api, {});
+  assert.deepEqual(cursors, ["", "page-2"]);
+  assert.equal(values.length, 101);
+  assert.equal(values.at(-1).conversation_id, "c100");
+});
+
+test("StockQA conversation history rejects a cursor that repeats on the next page", async () => {
+  let calls = 0;
+  const api = { async listConversations() {
+    calls += 1;
+    const id = calls === 1 ? "c1" : "c2";
+    return { schema_version: "1.0.0", items: [{ conversation_id: id, title: id, created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }], next_cursor: "same" };
+  } };
+  await assert.rejects(readAllStockQAConversations(api, {}), /分页游标未能向前推进/);
 });

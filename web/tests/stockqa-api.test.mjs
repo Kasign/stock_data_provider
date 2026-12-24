@@ -15,19 +15,21 @@ test("StockQA API uses Owner Session and the fixed server contracts", async () =
   try {
     await loginOwnerSession({}, "test-password");
     await listStockQAConversations({}, { limit: 50 });
+    await listStockQAConversations({}, { limit: 50, cursor: "next-page" });
     await createStockQAConversation({}, "测试会话");
     await getStockQAConversation({}, "conv_0123456789abcdef0123456789abcdef");
     await listStockQAMessages({}, "conv_0123456789abcdef0123456789abcdef", { afterSequence: 4, limit: 200 });
     await askStockQAQuestion({}, "conv_0123456789abcdef0123456789abcdef", "分析一下 600519 最近走势");
     await deleteStockQAConversation({}, "conv_0123456789abcdef0123456789abcdef");
     assert.equal(calls[1].path, "/api/v1/stockqa/conversations?limit=50");
-    assert.deepEqual(JSON.parse(calls[2].body), { schema_version: "1.0.0", title: "测试会话" });
-    assert.equal(calls[2].headers["X-CSRF-Token"], "test-csrf");
-    assert.match(calls[4].path, /after_sequence=4&limit=200/);
-    assert.deepEqual(JSON.parse(calls[5].body), { schema_version: "1.0.0", question: "分析一下 600519 最近走势" });
-    assert.equal(calls[5].headers["X-CSRF-Token"], "test-csrf");
-    assert.equal(calls[6].method, "DELETE");
+    assert.equal(calls[2].path, "/api/v1/stockqa/conversations?limit=50&cursor=next-page");
+    assert.deepEqual(JSON.parse(calls[3].body), { schema_version: "1.0.0", title: "测试会话" });
+    assert.equal(calls[3].headers["X-CSRF-Token"], "test-csrf");
+    assert.match(calls[5].path, /after_sequence=4&limit=200/);
+    assert.deepEqual(JSON.parse(calls[6].body), { schema_version: "1.0.0", question: "分析一下 600519 最近走势" });
     assert.equal(calls[6].headers["X-CSRF-Token"], "test-csrf");
+    assert.equal(calls[7].method, "DELETE");
+    assert.equal(calls[7].headers["X-CSRF-Token"], "test-csrf");
     assert.ok(calls.every((call) => call.credentials === "same-origin"));
   } finally { globalThis.fetch = originalFetch; }
 });

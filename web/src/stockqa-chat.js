@@ -17,7 +17,31 @@ export function normalizeStockQAConversationPage(response) {
       throw new Error("问股会话列表包含无效记录，未能读取完整会话列表。");
     }
   }
+  if (response.next_cursor != null && (typeof response.next_cursor !== "string" || !response.next_cursor.trim())) throw new Error("问股会话列表分页游标无效。");
   return response.items;
+}
+
+// 按服务端游标读取全部会话，防止超过单页上限后旧会话被隐藏。
+export async function readAllStockQAConversations(api, settings) {
+  if (!api || typeof api.listConversations !== "function") throw new Error("问股会话列表接口不可用。");
+  let cursor = "";
+  const conversations = [];
+  const seenIDs = new Set();
+  const seenCursors = new Set();
+  for (;;) {
+    const response = await api.listConversations(settings, { cursor, limit: 100 });
+    const page = normalizeStockQAConversationPage(response);
+    for (const conversation of page) {
+      if (seenIDs.has(conversation.conversation_id)) throw new Error("问股会话分页返回重复记录，未能读取完整会话列表。");
+      seenIDs.add(conversation.conversation_id);
+      conversations.push(conversation);
+    }
+    const next = response.next_cursor;
+    if (next == null) return conversations;
+    if (page.length === 0 || seenCursors.has(next) || next === cursor) throw new Error("问股会话分页游标未能向前推进，未能读取完整会话列表。");
+    seenCursors.add(next);
+    cursor = next;
+  }
 }
 export function formatStockQAEvidenceSummary(metadata) {
   const summary = metadata?.evidence_summary;
@@ -215,9 +239,9 @@ export function bindStockQAChat({ root, getSettings, api }) {
     const generation = ++state.generation;
     state.loading = true; state.error = ""; render();
     try {
-      const response = await api.listConversations(settings(), { limit: 100 });
+      const conversations = await readAllStockQAConversations(api, settings());
       if (generation !== state.generation) return false;
-      state.conversations = normalizeStockQAConversationPage(response);
+      state.conversations = conversations;
       const selectedID = state.selected?.conversation_id;
       state.selected = state.conversations.find((item) => item.conversation_id === selectedID) || state.conversations[0] || null;
       state.messages = []; state.loading = false; render();
