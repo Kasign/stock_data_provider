@@ -85,7 +85,7 @@ type FactorExecutionResult struct {
 }
 
 // CreateFactorService 将 Data 已授权 Close Series Snapshot 转换为按活动 Registry
-// Entry 校验过的 Decimal Factor 结果并持久化。不注入默认 Entry、不签发授权、不建 Run 关联。
+// Entry 校验过的 Decimal Factor 结果并持久化。纯日线计算不依赖应用时钟；不注入默认 Entry、不签发授权、不建 Run 关联。
 type CreateFactorService struct {
 	snapshots CloseSeriesSnapshotReader
 	registry  *registry.Registry

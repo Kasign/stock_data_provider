@@ -63,6 +63,7 @@ type TrendExecutionResult struct {
 	InputQualityStatus string
 }
 
+// CreateTrendService 只依赖 Run cutoff 与 Data 授权快照，不依赖应用进程当前时钟。
 type CreateTrendService struct {
 	snapshots CloseSeriesSnapshotReader
 	registry  *registry.Registry

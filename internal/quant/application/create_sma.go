@@ -112,7 +112,7 @@ type CreateSMAService struct {
 	persister *resultPersister
 }
 
-// NewCreateSMAService 创建精确 SMA Facade；不注入默认 Registry Entry 或默认数据授权。
+// NewCreateSMAService 创建精确 SMA Facade；纯日线计算不依赖应用时钟，PIT 由 Run cutoff 和 Data 快照绑定。
 func NewCreateSMAService(
 	snapshots CloseSeriesSnapshotReader,
 	quantRegistry *registry.Registry,
