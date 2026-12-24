@@ -128,7 +128,7 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 ## 6. Cursor 与 Snapshot
 
 - Cursor 格式为 base64url(payload).base64url(signature)，签名为 HMAC-SHA256。
-- Claims 绑定 token_version、key_id、caller_ref、purpose_code、requested_content_level、filters fingerprint、page_size、system_as_of、snapshot_ref、sort_version、最后一条排序键、issued_at 和 expires_at。
+- Claims 绑定 token_version、key_id、caller_ref、purpose_code、requested_content_level、filters fingerprint、page_size、system_as_of、snapshot_ref、sort_version、最后一条排序键、issued_at 和 expires_at。`issued_at` 用于固定 TTL，不要求读取实例当前时间必须晚于签发时间；有效性由签名、请求绑定和 `expires_at` 决定。
 - filters fingerprint 只包含当前 ListEvidenceRequest 2.0.0 支持的 news_ids、source_refs、published_at_from、published_at_to；已移除过滤字段不进入 Cursor 身份，旧指纹 Cursor fail-closed，不做兼容解码。
 - Snapshot/Cursor TTL 固定 15 分钟。
 - 密钥由 Platform Secret 注入；轮换期间旧密钥至少保留到其签发的全部 Cursor 过期。
