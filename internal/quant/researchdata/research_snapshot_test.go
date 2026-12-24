@@ -62,6 +62,9 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 
 func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testing.T) {
 	request := validResearchSnapshotRequest()
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
+	request.ResearchSystemAsOf = request.ResearchSystemAsOf.In(zeroOffset)
 	closeValue := "10.25"
 	outcomeBaseClose := "10.25"
 	evidence := &ResearchDecimalEvidence{
@@ -76,8 +79,8 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		CallerRef:                      "service:quant",
 		PurposeCode:                    ResearchDataPurposeCode,
 		DecisionDate:                   request.DecisionDate,
-		DecisionAsOf:                   request.DecisionAsOf.Format(time.RFC3339Nano),
-		ResearchSystemAsOf:             request.ResearchSystemAsOf.Format(time.RFC3339Nano),
+		DecisionAsOf:                   request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf:             request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		HistoryStartDate:               request.HistoryStartDate,
 		OutcomeEndDate:                 "2026-12-18",
 		FeatureAdjustmentBasis:         request.FeatureAdjustmentBasis,

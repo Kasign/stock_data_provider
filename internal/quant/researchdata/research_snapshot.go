@@ -280,8 +280,8 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		snapshot.PurposeCode != ResearchDataPurposeCode ||
 		snapshot.PayloadKind != ResearchDataSnapshotPayloadKind ||
 		snapshot.DecisionDate != request.DecisionDate ||
-		snapshot.DecisionAsOf != request.DecisionAsOf.Format(time.RFC3339Nano) ||
-		snapshot.ResearchSystemAsOf != request.ResearchSystemAsOf.Format(time.RFC3339Nano) ||
+		snapshot.DecisionAsOf != request.DecisionAsOf.UTC().Format(time.RFC3339Nano) ||
+		snapshot.ResearchSystemAsOf != request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		snapshot.HistoryStartDate != request.HistoryStartDate ||
 		!validResearchDate(snapshot.OutcomeEndDate) || snapshot.OutcomeEndDate <= request.DecisionDate || snapshot.OutcomeAdjustmentReferenceDate != snapshot.OutcomeEndDate ||
 		(request.OutcomeAdjustmentBasis != "none" && snapshot.OutcomeAdjustmentAlgorithmVersion == "") ||

@@ -85,7 +85,7 @@ func validResearchSnapshotBatch() (ResearchDataSnapshotBatchRequest, ResearchDat
 		PayloadSchemaVersion:  ResearchDataSnapshotBatchPayloadSchemaVersion,
 		PayloadKind:           ResearchDataSnapshotBatchPayloadKind,
 		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
-		ResearchSystemAsOf: request.Requests[0].ResearchSystemAsOf.Format(time.RFC3339Nano),
+		ResearchSystemAsOf: request.Requests[0].ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		Snapshots: []ResearchDataSnapshot{
 			validResearchSnapshotForBatch(request.Requests[0], "data_snapshot:research:2026-12-11"),
 			validResearchSnapshotForBatch(request.Requests[1], "data_snapshot:research:2026-12-14"),

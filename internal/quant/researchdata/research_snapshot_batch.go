@@ -131,7 +131,7 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 		strings.TrimSpace(batch.CallerRef) == "" ||
 		batch.CallerRef != strings.TrimSpace(batch.CallerRef) ||
 		batch.PurposeCode != ResearchDataPurposeCode ||
-		batch.ResearchSystemAsOf != request.Requests[0].ResearchSystemAsOf.Format(time.RFC3339Nano) ||
+		batch.ResearchSystemAsOf != request.Requests[0].ResearchSystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		batch.QualityStatus == "" ||
 		len(batch.Snapshots) != len(request.Requests) {
 		return fmt.Errorf("invalid Quant research data snapshot batch identity or request binding")
