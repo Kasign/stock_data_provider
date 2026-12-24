@@ -8,7 +8,7 @@ import {
 } from "../src/researchflow-history.js";
 
 const item = {
-  run_ref: "run-1", status: "partial", template_ref: "quant.research", template_version: "1.4.0",
+  run_ref: "run-1", status: "partial", template_ref: "quant.research", template_version: "1.1.0",
   system_as_of: "2026-12-21T15:59:59Z", created_at: "2026-12-22T01:00:00Z",
   started_at: "2026-12-22T01:00:01Z", finished_at: "2026-12-22T01:01:00Z",
   result_available: true, termination_reason: null

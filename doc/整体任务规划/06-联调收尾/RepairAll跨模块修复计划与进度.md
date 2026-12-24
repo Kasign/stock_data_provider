@@ -1,13 +1,11 @@
-## 2026-12-24 RepairAll 最新核验节点
+## 2026-12-23 历史 Feed 新闻完整报告验收与 StockQA 持久化启动
 
-- **当前分支与 HEAD**：`repair_all @ 25e04967acb2022fa7ef7eed834d237f602b8f5a`。本轮只在该分支核查和提交，不切换分支。
-- **QSR-005 策略主线**：策略定义/不可变版本、精确规则求值、可信 Run 结果读取、可选策略 Stage、Owner API、多规则 WebUI 和服务端历史恢复链已接入。真实 MariaDB/Redis Worker L3 已覆盖同一 Run 的三个 Factor 指标及独立 ResultID。当前仍待目标 NAS 的 Owner Session 历史读取和跨浏览器策略结果回读；完成前不启动 QSR-006 回测。
-- **当前模板身份**：`quant.research@1.4.0` / 合并 Output Registry `1.10.0`；`report.research@1.4.0` / 合并 Output Registry `3.2.0`。
-- **当前 HEAD 自动化验收**：WebUI Checks run `51482517875`、WebUI Browser Smoke run `51482517825`、Required Checks run `51482517828`、Integration CI run `51482517821` 均 completed/success。Integration CI 覆盖根模块 Test/Vet、StockQA/Data/Quant MariaDB、News/Research/Researchflow 跨模块测试、Worker MariaDB/Redis、Quant 策略 L3、Compose、WebUI 测试和镜像构建。
-- **StockQA 主线**：SQA-006 回答生成、SQA-007 会话/消息持久化、SQA-008 Owner API 已有实现；当前执行 SQA-009 WebUI 和真实部署跨浏览器恢复验收。旧的“启动 SQA-007 持久化”计划已过期。
-- **其他真实环境边界**：NAS 部署、真实 Owner Session 跨浏览器验证、真实外部 Provider 和真实 LLM Gateway 调用不能由 CI 代替。
-- **后续顺序**：先完成 QSR-005 的 NAS 跨浏览器验收；并行收尾 StockQA SQA-009 的真实部署验收；QSR-005 关闭后再启动 QSR-006/回测输入事实闭环。
-
+- **代码基线**：`repair_all`，当前核验 HEAD `17753fb328f5adc834e43456822dc122381e6c9f`。
+- **历史 Feed 新闻截止时间修复**：提交 `01eb410` 将报告新闻截止时间改为读取唯一 Risk Result 的 `trade_date`，不再要求 SMA/Factor/Trend 的行情窗口日期与 Risk 日期一致；缺失、重复或非法 Risk 日期均返回错误，不推测截止时间。提交 `2d6a90e` 补齐测试编译依赖。
+- **正向完整报告验收**：`quant_research_mariadb_redis_integration_test.go` 中的“正向历史 Feed News Evidence 完整报告生成与授权读回”使用真实 MariaDB/Redis、Worker、Quant Stage、Finalizer 和 Report Projector；检查 Feed 新闻进入 PrepareEvidence，News Evidence 被写入持久化完整报告。无新闻场景另有独立降级报告测试，不会把无关 RSS 新闻冒充目标标的证据。
+- **自动化结果**：HEAD `17753fb` 的 Required checks run `51220434402`、Integration CI run `51220434323`、Go test suite run `51220434479` 均 completed/success。该结论仅覆盖自动化，不代表 NAS 部署或真实外部 Feed Provider 验收。
+- **当前结论**：历史 Feed 新闻完整报告代码链路及当前 HEAD 自动化验收通过，关闭此前“正向 Feed 完整报告测试待确认”事项。
+- **下一步**：启动 StockQA SQA-007 的持久化基础工作。先实现 Conversation/Message 的最小领域契约、Repository 和 StockQA 自有 Migration，复用 Root Server 共享 MariaDB；Owner 身份使用稳定主体标识，不绑定浏览器 Cookie/设备。SQA-006 的回答生成尚未完成，因此本阶段先完成可独立验证的持久化层，不提前开放问答 API 或 WebUI；生成中/失败状态和完整 AnswerTurn 回写在 SQA-006 接入时串联。
 
 ---
 
@@ -20,7 +18,7 @@
 - **真实性约束**：历史列表不自行推断证券代码、Run 级失败代码或错误消息。服务端历史摘要没有提供的字段不在 WebUI 伪造；具体 Stage 失败原因继续从对应 Stage 详情读取。
 - **新增验收**：API 分页请求测试、历史响应校验/筛选测试、RunRef 恢复测试；浏览器验收使用全新 Browser Context，不预置本地历史，验证重新登录后仍能看到服务端 Run。Run Flow 的部分完成、失败、聚合恢复和迟到响应隔离继续由现有浏览器验收覆盖。
 - **自动化状态（代码 HEAD 8ebbe90）**：WebUI checks success；WebUI browser smoke success；Required checks success（包含 Go Vet、Go Test 和模块依赖边界检查）。Integration CI 的 root Go tests/compile 步骤仍在运行，不能提前标记为通过。
-- **历史边界说明**：截至该节记录的 2026-12-22 节点，StockQA Conversation/Message 尚未完成；后续已完成 SQA-006 回答生成、SQA-007 会话/消息持久化和 SQA-008 Server API，当前推进 SQA-009 WebUI 与真实部署跨浏览器验收。
+- **未完成边界**：本轮只完成 Researchflow Run 历史恢复，不代表 StockQA 问股 Conversation/Message 已持久化。StockQA 当前规划中的 SQA-003 Research 新闻关联、SQA-005 既有 Run/Quant 读取、SQA-006 模型回答、SQA-007 会话消息持久化、SQA-008 Server API 和 SQA-009 WebUI 仍需按依赖顺序完成。
 - **真实验收**：本轮浏览器验收使用 API Fixture；尚未在 NAS/真实 Owner Session 下执行双浏览器登录、真实 Run 历史读取和真实策略结果回读。自动化通过不等于真实部署验收。
 ---
 

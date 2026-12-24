@@ -39,7 +39,6 @@ const STAGE_STATUSES = new Set([
   "skipped", "failed", "timed_out", "cancelled", "blocked"
 ]);
 const RESULT_TYPES = new Set(["indicator", "factor", "trend", "risk"]);
-const STRATEGY_RULE_STATUSES = new Set(["matched", "not_matched", "not_evaluable"]);
 const PAYLOAD_RESULT_TYPES = new Set(["indicator", "factor", "trend"]);
 const MIN_IDEMPOTENCY_KEY_LENGTH = 1;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
@@ -405,26 +404,13 @@ export function projectStrategyEvaluationView(response) {
   }
   const payload = response.payload;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      response.output_schema_version !== "1.0.0" ||
       payload.run_ref !== response.run_ref ||
       !["matched", "not_matched", "not_evaluable"].includes(payload.status) ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
-      typeof payload.security_id !== "string" || typeof payload.trade_date !== "string" ||
-      typeof payload.system_as_of !== "string" || !Array.isArray(payload.rule_results)) {
+      !Array.isArray(payload.rule_results)) {
     throw fail("策略评估结果结构无效");
   }
-  // 逐条校验规则结果，防止 null 或字段类型错误在页面渲染时触发异常。
-  const validRuleResults = payload.rule_results.every((rule) =>
-    rule && typeof rule === "object" && !Array.isArray(rule) &&
-    typeof rule.rule_id === "string" && rule.rule_id.length > 0 &&
-    STRATEGY_RULE_STATUSES.has(rule.status) &&
-    (rule.reason === undefined || typeof rule.reason === "string") &&
-    (rule.actual === undefined || typeof rule.actual === "string") &&
-    (rule.result_id === undefined || typeof rule.result_id === "string") &&
-    (rule.result_type === undefined || typeof rule.result_type === "string")
-  );
-  if (!validRuleResults) throw fail("策略评估规则结果结构无效");
   return {
     runRef: response.run_ref,
     strategyRef: payload.strategy_ref,

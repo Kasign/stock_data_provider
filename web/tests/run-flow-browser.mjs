@@ -15,8 +15,8 @@ const viewports = [{ width: 320, height: 800 }, { width: 768, height: 1024 }, { 
 
 // 服务端历史只返回 Run 摘要，不虚构证券列表；详情和 Stage 仍通过 RunRef 重新读取。
 const historyItems = [
-  { run_ref: "run-flow-b", status: "queued", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:30:00Z", created_at: "2026-10-30T06:30:00Z", started_at: null, finished_at: null, result_available: false, termination_reason: null },
-  { run_ref: "run-flow-a", status: "running", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: null, result_available: false, termination_reason: null }
+  { run_ref: "run-flow-b", status: "queued", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:30:00Z", created_at: "2026-10-30T06:30:00Z", started_at: null, finished_at: null, result_available: false, termination_reason: null },
+  { run_ref: "run-flow-a", status: "running", template_ref: "quant.research", template_version: "1.1.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: null, result_available: false, termination_reason: null }
 ];
 
 const server = createServer(async (req, res) => {
