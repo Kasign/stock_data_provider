@@ -1,6 +1,6 @@
 ## 2026-12-24 时间约束整体 Review 与修复
 
-- **最新代码基线**：`repair_all` 分支，HEAD `884417ae51ed728ed1f25920d6c9870fe568ff78`。仅修改 `repair_all`，未切换分支。
+- **最新代码基线**：`repair_all` 分支最近代码提交 `884417ae51ed728ed1f25920d6c9870fe568ff78`；其后的 `48e9d57` 仅更新文档。仅修改 `repair_all`，未切换分支。
 - **Researchflow**：Run 研究截止时间在输入准备前由数据库时钟冻结；Risk `trade_date` 不再覆盖 Run cutoff，也不再决定 News 窗口。
 - **MarketData / Quant**：日线 PIT 按实际 `trade_date` 判断，不再用请求 `EndDate` 代替实际行情日期；删除 Data 历史读取与应用当前时钟的重复比较；Quant Close Series 不再用 `trustedNow` 做第二次时钟校验；Risk 交易日期按上海日期判断。
 - **News**：`published_at` 是唯一业务时间。Researchflow News 窗口按 Run cutoff 所在上海自然日向前三天，截止点直接使用 Run cutoff；Get/List Evidence、分页快照和 Cursor 不再因应用时钟与 DB cutoff 有轻微偏差而拒绝请求。`system_observed_at` 只作审计/排序，快照 CreatedAt/ExpiresAt 和 Cursor IssuedAt/ExpiresAt 只负责 TTL。
