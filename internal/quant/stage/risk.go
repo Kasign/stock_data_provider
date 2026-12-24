@@ -10,6 +10,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
 // Risk 门禁 Stage 的适配器（执行清单 1.4 / QNT-010）。
@@ -58,8 +59,15 @@ func (adapter *RiskAdapter) Execute(
 		adapter.service == nil || ctx == nil ||
 		!quantSymbolPattern.MatchString(request.Symbol) ||
 		!validISODate(request.TradeDate) ||
-		request.SystemAsOf.IsZero() || !validRiskUTCOffset(request.SystemAsOf) ||
-		request.TradeDate > request.SystemAsOf.Format("2006-01-02") {
+		request.SystemAsOf.IsZero() || !validRiskUTCOffset(request.SystemAsOf) {
+		return RiskOutput{}, RiskQualitySummary{}, ErrInvalidRiskStageRequest
+	}
+	// TradeDate 是 A 股业务日期，必须按上海时区判断，不能直接截取 UTC 日期。
+	location, err := platformtime.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return RiskOutput{}, RiskQualitySummary{}, fmt.Errorf("load A-share market timezone: %w", err)
+	}
+	if request.TradeDate > request.SystemAsOf.In(location).Format("2006-01-02") {
 		return RiskOutput{}, RiskQualitySummary{}, ErrInvalidRiskStageRequest
 	}
 	if err := ctx.Err(); err != nil {

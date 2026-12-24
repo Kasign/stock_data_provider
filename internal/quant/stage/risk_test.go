@@ -93,7 +93,7 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 	tradingReader := &riskTradingReaderFake{}
 	orderBookReader := &riskOrderBookReaderFake{}
 	limitPoolReader := &riskLimitPoolReaderFake{}
-	now := time.Date(2026, 11, 25, 16, 0, 0, 0, time.UTC)
+	now := time.Date(2026, 11, 24, 23, 30, 0, 0, time.UTC) // UTC 仍是前一天，但上海已进入 11 月 25 日
 	service, err := application.NewCreateRiskService(
 		tradingReader, orderBookReader, limitPoolReader, riskDecisionIDFake{},
 		result.NewMemoryRepository(), func() time.Time { return now },
