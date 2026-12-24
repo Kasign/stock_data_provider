@@ -29,7 +29,7 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	for _, date := range featureDates {
 		featureBars = append(featureBars, ResearchDailyBar{
 			TradeDate: date, Close: &closeValue, AdjustmentBasis: "none",
-			BusinessAvailableAt: date + "T07:00:00Z", SourceRef: "source:feature:" + date,
+			SourceRef: "source:feature:" + date,
 			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
 		})
 	}
@@ -37,7 +37,7 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	for _, date := range outcomeDates {
 		outcomeBars = append(outcomeBars, ResearchDailyBar{
 			TradeDate: date, Close: &closeValue, AdjustmentBasis: "none",
-			BusinessAvailableAt: date + "T07:00:00Z", SourceRef: "source:outcome:" + date,
+			SourceRef: "source:outcome:" + date,
 			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
 		})
 	}
@@ -67,7 +67,6 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 				SourceRef:           "source:security-master:1", QualityStatus: "valid",
 			},
 			OutcomeBaseClose:               &closeValue,
-			OutcomeBaseBusinessAvailableAt: request.DecisionDate + "T07:00:00Z",
 			OutcomeBaseAdjustmentBasis:     "none",
 			OutcomeBaseSourceRef:           "source:outcome-base:" + request.DecisionDate,
 			OutcomeBaseQualityStatus:       "valid",
