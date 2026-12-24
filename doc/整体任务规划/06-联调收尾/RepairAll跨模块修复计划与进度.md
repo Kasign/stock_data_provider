@@ -1,3 +1,15 @@
+## 2026-12-24 CI 失败修复与个人使用流程复核
+
+- **当前代码基线**：`repair_all`，业务代码提交 `999e1f892ee1e51f49cdc419f06ce4d2800d5632`。
+- **上一 HEAD 的确定失败**：`6b1c48dc` 的 Required Checks / Go Test Suite 暴露两处旧测试仍期待整秒日终：Server 报告新闻 cutoff 测试仍期待 `23:59:59`；StockQA 日线查询测试仍使用整秒日期边界。生产代码返回完整的 `23:59:59.999999999` 是预期行为，不应回退。
+- **已修复**：同步两处测试 Fixture 到当天最后一个纳秒。没有改动生产时间逻辑，没有放宽校验。
+- **问股澄清提示优化**：PrepareQuestion 的通用澄清文案原先举例要求证券/公司名称、比较对象或时间范围；一般知识问题并不需要这些字段。现改为只要求补充当前问题真正缺少的必要信息，并明确不必拆分复合问题，也不必补充无关证券或时间条件；增加回归断言。
+- **Researchflow 可选 Stage 复核**：`quant.research` 的 SMA20、Factor、Trend、Risk 独立执行，失败/降级只影响 Run 汇总状态，不阻断其他指标；未选策略时 Strategy Stage 跳过且不产生影响。策略 Stage 对 SMA20/Factor 使用 `DependencyFailureContinue`，缺少指标时由 Evaluator 给出 `not_evaluable`，不伪造数值。Report Research 的 News/SMA20/Factor/Trend/Risk Stage 也互不依赖；但完整报告仍要求有效 Risk 结果，保留风险底线。
+- **StockQA 首版边界复核**：当前只支持 Quote、DailyBarsV2、General。News/Research/Quant 读取尚未接入属于已记录的首版边界，不应在 StockQA 中伪造读取能力；常见财务、估值、新闻、公告、策略、量化、多证券比较问题应走 General 自然语言分析，并明确本轮没有项目证据，不应因缺少专用接口而直接拒绝。
+- **验证状态**：`999e1f89` 的 Required Checks、Go Test Suite、Integration CI 均已触发，当前为 pending；没有把上一 HEAD 的失败或其他 HEAD 的通过结果套用到新提交。NAS 和真实 LLM Gateway 验收仍未执行。
+
+---
+
 ## 2026-12-24 日线 PIT 测试修复与跨模块时间复核续记
 
 - **当前代码基线**：`3297141f2442b59e358e5348a1a83ebf1415eb74`，分支 `repair_all`。
