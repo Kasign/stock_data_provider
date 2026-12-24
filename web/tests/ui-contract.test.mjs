@@ -882,7 +882,7 @@ test("Researchflow 历史由服务端分页读取，并通过 RunRef 恢复详�
   }
   assert.ok(app.includes("async function refreshResearchflowHistory({ append = false } = {})"));
   assert.match(app, /connectionGeneration !== state\.analysisConnectionGeneration/);
-  assert.match(app, /if \(!append\) \{\s*state\.runHistoryItems = \[\];\s*state\.runHistoryNextCursor = null;\s*\}/);
+  assert.match(app, /if \(!append\) \{\s*state\.runHistoryItems = \[\];\s*state\.runHistoryNextCursor = null;\s*state\.runHistoryConsumedCursors = new Set\(\);\s*\}/);
   assert.match(app, /state\.runHistoryNextCursor = page\.next_cursor/);
   assert.match(app, /researchflowHistoryToTaskReference\(item, state\.settings\.analysisBase\)/);
   assert.match(app, /data-open-run-ref/);
