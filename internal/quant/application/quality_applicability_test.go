@@ -156,7 +156,6 @@ func closeSeriesTestPolicy(t *testing.T) closeSeriesValidationPolicy {
 
 func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 	request := validCreateTrendRequest()
-	trustedNow := factorExecutionNow()
 	cases := []struct {
 		name       string
 		mutate     func(*CloseSeriesSnapshot)
@@ -187,7 +186,7 @@ func TestValidateAuthorizedCloseSeriesSnapshotReportsExactReason(t *testing.T) {
 			testCase.mutate(&snapshot)
 			_, err := validateAuthorizedCloseSeriesSnapshot(
 				snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes,
-				closeSeriesTestPolicy(t), trustedNow,
+				closeSeriesTestPolicy(t),
 			)
 			var applicability *InputNotApplicableError
 			if !errors.As(err, &applicability) || applicability.ReasonCode != testCase.wantReason {
@@ -212,7 +211,7 @@ func TestValidateAuthorizedCloseSeriesSnapshotCarriesDiagnosticDetails(t *testin
 
 	_, err := validateAuthorizedCloseSeriesSnapshot(
 		snapshot, request.SnapshotRef, request.SystemAsOf, request.AllowedProviderCodes,
-		closeSeriesTestPolicy(t), trustedNow,
+		closeSeriesTestPolicy(t),
 	)
 	var applicability *InputNotApplicableError
 	if !errors.As(err, &applicability) {
