@@ -32,7 +32,7 @@
 | caller_ref | 必填；由可信进程内调用上下文注入，不接受不可信 HTTP 请求自报身份 |
 | purpose_code | 必填：research_analysis / risk_review / user_display |
 | requested_content_level | 必填：metadata / summary / snippet / full |
-| system_as_of | 必填 RFC3339Nano UTC；不得晚于当前可信时刻，必须原样继承 Researchflow Run.SystemAsOf |
+| system_as_of | 必填 RFC3339Nano UTC；必须原样继承 Researchflow Run.SystemAsOf，不与 News 进程当前时钟比较 |
 | news_id | 必填不透明 News ID |
 | version_id | 可选；省略时按 system_as_of 选择当时可见版本，不得默认读取当前最新版本 |
 
@@ -89,17 +89,17 @@ News 不拥有独立证券关系表。Run 创建前的关联只在标题或 Prov
 ## 4. PIT 与发布时间
 
 - Query 只读取已持久化新闻，不隐式搜索 Provider、不触发采集。
-- Version 和 owning Observation 都必须在 `system_as_of` 之前可见。
+- Version 和 owning Observation 必须能够按身份关联并通过当前授权复核；Observation 的 `system_observed_at` 可以晚于 `system_as_of`，不作为历史准入条件。
 - `published_at` 是新闻唯一业务时间：采用来源声明的发布时间，同时作为本项目历史研究的有效时间和可获取时间。
 - 历史 Evidence 必须有合法 `published_at`，且 `published_at <= system_as_of`；缺失、非法或晚于截止点时，Query 排除该记录，单条查询返回 PIT not found。
-- 不使用 `fetched_at`、`normalized_at`、`system_observed_at` 或当前时间填补发布时间；这些时间只用于采集诊断、审计和运维。
+- 不使用 `fetched_at`、`normalized_at`、`system_observed_at` 或当前时间填补发布时间；这些时间只用于采集诊断、审计、排序和运维，即使晚于 `system_as_of` 也不因此排除历史新闻。
 - 本项目接受来源声明的发布时间作为历史研究时间依据，不额外证明它是否为具体内容版本首次公开时间；报告不得将其描述为系统已独立验证的首次公开时刻。
 
 固定排序版本 news-evidence-v1：
 
 system_observed_at DESC, news_id ASC, version_id ASC。
 
-首屏按 system_as_of 创建不可变结果集 Snapshot；后续页必须沿用同一 Snapshot，不重跑 PIT 查询、不使用 OFFSET、不在 Snapshot 丢失时重建。
+首屏按 system_as_of 创建不可变结果集 Snapshot；后续页必须沿用同一 Snapshot，不重跑 PIT 查询、不使用 OFFSET、不在 Snapshot 丢失时重建。Snapshot 的 `created_at` / `expires_at` 只管理分页 TTL，不与 `system_as_of` 做先后比较；也不拿 News 应用时钟否定 Run 冻结的研究截止时间。
 
 ## 5. 当前策略与读取一致性
 
