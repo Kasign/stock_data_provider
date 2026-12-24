@@ -143,16 +143,16 @@ func factorResearchEarlierFixture(
 			value := closes[barIndex]
 			panel.FeatureBars = append(panel.FeatureBars, researchdata.ResearchDailyBar{
 				TradeDate: date, Close: &value, AdjustmentBasis: "none",
-				SourceRef:           "source:daily:" + panel.Membership.Symbol + ":" + date,
-				ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
+				SourceRef:    "source:daily:" + panel.Membership.Symbol + ":" + date,
+				ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded",
 				CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
 		}
 		outcome := "103"
 		panel.OutcomeBars = []researchdata.ResearchDailyBar{{
 			TradeDate: "2026-12-11", Close: &outcome, AdjustmentBasis: "none",
-			SourceRef:           "source:daily:" + panel.Membership.Symbol + ":2026-12-11",
-			ProviderCode:        "baostock", QualityStatus: "valid", TradingStatus: "traded",
+			SourceRef:    "source:daily:" + panel.Membership.Symbol + ":2026-12-11",
+			ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded",
 			CloseEvidence: &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
 	}
