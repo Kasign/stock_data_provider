@@ -283,6 +283,7 @@ func TestPrepareRunInputsPreparesHistoricalFactsButSkipsCurrentOrderBook(t *test
 	limitPool := &quantCapabilityLimitPoolFactsPreparer{}
 	capabilities := &ResearchflowCapabilities{
 		tradingFactsPreparer: trading, orderBookFactsPreparer: orderBook, limitPoolFactsPreparer: limitPool,
+		now: func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) },
 	}
 	parameters := json.RawMessage(`{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}`)
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
