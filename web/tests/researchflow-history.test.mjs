@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   filterResearchflowHistory,
   normalizeResearchflowHistoryResponse,
+  validateResearchflowHistoryProgress,
   researchflowHistoryToTaskReference,
   researchflowTemplateLabel
 } from "../src/researchflow-history.js";
@@ -40,4 +41,12 @@ test("converts a history row into the existing Run detail selector without symbo
   assert.equal(reference.baseRef, "/");
   assert.equal(reference.error_message, "", "Run 终止原因不伪装成用户可读错误消息");
   assert.equal(researchflowTemplateLabel("report.research"), "综合研究");
+});
+
+test("Researchflow 历史分页游标必须前进且不能重复", () => {
+  assert.equal(validateResearchflowHistoryProgress(null, "cursor-1", [item], new Set()), true);
+  assert.throws(() => validateResearchflowHistoryProgress("cursor-1", "cursor-1", [item], new Set()), /游标没有推进/);
+  assert.throws(() => validateResearchflowHistoryProgress("cursor-2", "cursor-1", [item], new Set(["cursor-1"])), /游标没有推进/);
+  assert.throws(() => validateResearchflowHistoryProgress("cursor-1", "cursor-2", [], new Set()), /游标没有推进/);
+  assert.equal(validateResearchflowHistoryProgress("cursor-1", null, [], new Set(["cursor-1"])), true);
 });

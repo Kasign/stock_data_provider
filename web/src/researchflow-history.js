@@ -12,7 +12,7 @@ function nullableDateTime(value) {
 export function normalizeResearchflowHistoryResponse(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
       payload.schema_version !== "1.0.0" || !Array.isArray(payload.items) ||
-      !(payload.next_cursor === null || (typeof payload.next_cursor === "string" && payload.next_cursor.trim()))) {
+      !(payload.next_cursor === null || (typeof payload.next_cursor === "string" && payload.next_cursor.trim() && payload.next_cursor.length <= 4096))) {
     throw new Error("服务端 Researchflow 历史响应结构无效。");
   }
   const items = payload.items.map((item) => {
@@ -48,6 +48,17 @@ function dateOnly(value) {
   if (!Number.isFinite(timestamp)) return "";
   const date = new Date(timestamp);
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
+
+// 校验 Run 历史游标是否真正前进，避免服务端重复游标让“加载更多”反复返回同一页。
+export function validateResearchflowHistoryProgress(currentCursor, nextCursor, items, consumedCursors = new Set()) {
+  if (nextCursor === null) return true;
+  if (!Array.isArray(items) || items.length === 0 ||
+      nextCursor === currentCursor || consumedCursors.has(nextCursor)) {
+    throw new Error("Researchflow 历史分页游标没有推进，已停止重复读取。");
+  }
+  return true;
 }
 
 export function filterResearchflowHistory(items = [], filters = {}) {

@@ -104,7 +104,7 @@ import {
 } from "./format.js";
 import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from "./task-event-format.js";
 import { buildTaskFlowSummaryViewModel } from "./task-flow-summary-view-model.js";
-import { normalizeResearchflowHistoryResponse, filterResearchflowHistory, researchflowHistoryToTaskReference } from "./researchflow-history.js";
+import { normalizeResearchflowHistoryResponse, validateResearchflowHistoryProgress, filterResearchflowHistory, researchflowHistoryToTaskReference } from "./researchflow-history.js";
 import { renderResearchflowHistoryList } from "./researchflow-history-view.js";
 import { renderRunStatusView, renderSelectedTaskEventView } from "./task-event-view.js";
 import { buildTaskEventNode } from "./task-event-node.js";
@@ -161,6 +161,7 @@ const state = {
   // Run 历史来自服务端；代际号用于丢弃切换服务地址或重新登录前发出的旧请求。
   runHistoryItems: [],
   runHistoryNextCursor: null,
+  runHistoryConsumedCursors: new Set(),
   runHistoryLoading: false,
   runHistoryError: "登录 Owner Session 后才能读取服务端研究历史。",
   runHistoryGeneration: 0,
@@ -368,6 +369,7 @@ async function refreshResearchflowHistory({ append = false } = {}) {
   if (!state.ownerSessionAuthenticated) {
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
+    state.runHistoryConsumedCursors = new Set();
     state.runHistoryError = "登录 Owner Session 后才能读取服务端研究历史。";
     renderRecentTasks();
     return false;
@@ -381,6 +383,7 @@ async function refreshResearchflowHistory({ append = false } = {}) {
   if (!append) {
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
+    state.runHistoryConsumedCursors = new Set();
   }
   state.runHistoryLoading = true;
   state.runHistoryError = "";
@@ -391,6 +394,8 @@ async function refreshResearchflowHistory({ append = false } = {}) {
         connectionGeneration !== state.analysisConnectionGeneration ||
         !state.ownerSessionAuthenticated) return false;
     const page = normalizeResearchflowHistoryResponse(response);
+    validateResearchflowHistoryProgress(cursor, page.next_cursor, page.items, state.runHistoryConsumedCursors);
+    if (cursor !== null) state.runHistoryConsumedCursors.add(cursor);
     const merged = append ? [...state.runHistoryItems, ...page.items] : page.items;
     const seen = new Set();
     state.runHistoryItems = merged.filter((item) => {
@@ -3992,6 +3997,7 @@ $("#owner-session-logout")?.addEventListener("click", async () => {
     state.runHistoryGeneration += 1;
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
+    state.runHistoryConsumedCursors = new Set();
     state.runHistoryLoading = false;
     state.runHistoryError = "登录后读取服务端研究历史。";
     renderRecentTasks();
