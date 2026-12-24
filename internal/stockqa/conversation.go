@@ -55,6 +55,8 @@ type ConversationRepository interface {
 	DeleteConversation(ctx context.Context, ownerSubject, conversationID string) error
 	AppendMessage(ctx context.Context, value Message) (Message, error)
 	ListMessages(ctx context.Context, ownerSubject, conversationID string, afterSequence uint64, limit int) ([]Message, error)
+	// ListRecentMessages 返回最近消息，按从旧到新的顺序排列，供多轮问股理解上下文。
+	ListRecentMessages(ctx context.Context, ownerSubject, conversationID string, limit int) ([]Message, error)
 }
 
 // ValidateConversation 校验会话的必要身份和时间字段。
