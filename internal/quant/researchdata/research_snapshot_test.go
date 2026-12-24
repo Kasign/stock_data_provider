@@ -62,6 +62,7 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 
 func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testing.T) {
 	request := validResearchSnapshotRequest()
+	request.ResearchSystemAsOf = time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
 	zeroOffset := time.FixedZone("UTC+0", 0)
 	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
 	request.ResearchSystemAsOf = request.ResearchSystemAsOf.In(zeroOffset)
