@@ -1022,7 +1022,7 @@ test("Run result DOM adapter owns structured result rendering while app retains 
   assert.ok(renderer.includes("state.runResult = result || null"));
   assert.ok(renderer.includes('state.runResultReadStatus = ""'));
   assert.ok(renderer.includes("persistTaskReference()"));
-  assert.ok(renderer.includes('renderRunStatus((isReport || isDowngraded) ? state.taskStatus : (result?.status || ""))'));
+  assert.ok(renderer.includes('renderRunStatus((isReport || isDowngraded || !result) ? state.taskStatus : (result?.status || ""))'));
   assert.ok(renderer.includes('const isReport = Boolean(report) && report.isFullReport === true;'));
   assert.ok(renderer.includes('const isDowngraded = result && result.isFullReport === false;'));
   // 三种视图必须各自分发：完整报告 → 报告渲染器；降级结果 → 降级渲染器；旧 RunResult → 原渲染器。
