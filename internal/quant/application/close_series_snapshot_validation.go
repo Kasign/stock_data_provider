@@ -35,7 +35,7 @@ func validateAuthorizedCloseSeriesSnapshot(
 	requestSystemAsOf time.Time,
 	allowedProviderCodes []string,
 	policy closeSeriesValidationPolicy,
-	trustedNow time.Time,
+	_ time.Time,
 ) (time.Time, error) {
 	// 第一段只做身份/结构完整性：任何一项不成立说明 Snapshot 本身不自洽，
 	// 与"输入质量不达标"是两类问题，不能合并成同一个错误。
@@ -68,15 +68,13 @@ func validateAuthorizedCloseSeriesSnapshot(
 	// 第二段把 Data 记录的质量事实交给封闭映射表；普通日线 PIT 由 Run cutoff 与
 	// 行情所属交易日期决定。系统采集/归一化/入库/观察时间不参与此判断。
 	systemAsOf, systemAsOfErr := parseCanonicalCloseSeriesUTC(snapshot.SystemAsOf)
-	trustedNowValid := !trustedNow.IsZero() && trustedNow.Location() == time.UTC
-	pitAvailable := systemAsOfErr == nil && trustedNowValid && systemAsOf.Equal(requestSystemAsOf) &&
-		!trustedNow.Before(systemAsOf)
-	// 行情日期不能晚于研究截止日；事后采集不改变历史日线所属的交易日期。
+	// Run 的研究截止时间已由创建时的数据库时钟冻结；这里不再拿应用进程时钟二次比较。
+	// 多台机器的时钟可能有轻微偏差，重复比较会误伤本来有效的快照。
+	pitAvailable := systemAsOfErr == nil && systemAsOf.Equal(requestSystemAsOf)
+	// 只检查实际返回的交易日，不能用请求区间的 EndDate 代替实际行情日期。
+		// 请求区间可以延伸到研究截止日之后，只要 Provider 没有返回未来交易日即可。
 	if pitAvailable {
 		cutoffTradeDate := systemAsOf.In(time.FixedZone("Asia/Shanghai", 8*60*60)).Format("2006-01-02")
-		if snapshot.EndDate > cutoffTradeDate {
-			pitAvailable = false
-		}
 		for _, bar := range snapshot.Bars {
 			if bar.TradeDate > cutoffTradeDate {
 				pitAvailable = false

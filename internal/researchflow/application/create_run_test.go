@@ -267,9 +267,8 @@ func TestCreateRunPreparesInputsAfterIdempotencyWithFrozenSystemAsOf(t *testing.
 	}
 }
 
-func TestCreateRunPassesHistoricalSystemAsOfToInputPreparer(t *testing.T) {
+func TestCreateRunKeepsRiskTradeDateSeparateFromRunResearchCutoff(t *testing.T) {
 	createdAt := time.Date(2026, 12, 15, 2, 0, 0, 0, time.UTC)
-	wantSystemAsOf := time.Date(2026, 12, 14, 15, 59, 59, 0, time.UTC)
 	repo := &repositoryStub{}
 	clock := &countingClockStub{now: createdAt}
 	tmpl := validTemplate()
@@ -291,9 +290,9 @@ func TestCreateRunPassesHistoricalSystemAsOfToInputPreparer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !preparer.lastSystemAsOf.Equal(wantSystemAsOf) || !got.Run.SystemAsOf.Equal(wantSystemAsOf) {
-		t.Fatalf("preparer/Run SystemAsOf = %s/%s, want %s",
-			preparer.lastSystemAsOf, got.Run.SystemAsOf, wantSystemAsOf)
+	if !preparer.lastSystemAsOf.Equal(createdAt) || !got.Run.SystemAsOf.Equal(createdAt) {
+		t.Fatalf("Risk trade_date must not override Run cutoff: preparer/Run SystemAsOf = %s/%s, want %s",
+			preparer.lastSystemAsOf, got.Run.SystemAsOf, createdAt)
 	}
 	if !got.Run.CreatedAt.Equal(createdAt) || clock.calls != 2 {
 		t.Fatalf("CreatedAt/clock calls = %s/%d, want %s/2", got.Run.CreatedAt, clock.calls, createdAt)

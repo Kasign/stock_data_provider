@@ -126,6 +126,18 @@ func TestCreateSMAServicePersistsInsufficientDataForMissingBarsWithinRequestedLi
 	}
 }
 
+func TestCreateSMAServiceAllowsRequestedEndDateAfterCutoffWhenBarsAreHistorical(t *testing.T) {
+	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
+	snapshot := validCreateSMASnapshot()
+	// 查询窗口允许延伸到未来；真正参与计算的每根日线仍必须不晚于研究截止日。
+	snapshot.EndDate = "2026-12-30"
+	service := newTestCreateSMAService(t, &createSMASnapshotReader{snapshot: snapshot},
+		result.NewMemoryRepository(), now)
+	if _, err := service.Execute(context.Background(), validCreateSMARequest()); err != nil {
+		t.Fatalf("historical bars inside cutoff must be accepted even when requested EndDate is later: %v", err)
+	}
+}
+
 func TestCreateSMAServiceUsesLastObservedTradingDateWhenQueryEndsOnNonTradingDay(t *testing.T) {
 	now := time.Date(2026, 11, 24, 8, 0, 0, 0, time.UTC)
 	snapshot := validCreateSMASnapshot()

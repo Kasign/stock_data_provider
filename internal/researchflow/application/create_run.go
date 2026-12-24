@@ -191,22 +191,14 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		existing.Replayed = true
 		return existing, nil
 	}
-	// 先冻结本次研究的时间边界，再准备外部输入。
-	// 这样新闻等外部数据只能使用 Run 最终保存的同一个 SystemAsOf，不能在准备过程中重新取时间。
+	// 使用数据库时间冻结本次 Run 的研究截止时间，再准备外部输入。
+	// Risk 的 trade_date 只属于 Risk Stage，不能反过来修改新闻和其他行情 Stage 的研究边界。
 	systemAsOfNow, err := s.clock.NowUTC(ctx)
 	if err != nil {
 		return CreateRunResult{}, fmt.Errorf("read database UTC clock for SystemAsOf: %w", err)
 	}
 	systemAsOfNow = systemAsOfNow.UTC()
 	systemAsOf := systemAsOfNow
-	if historicalAsOf, applies, resolveErr := resolveHistoricalResearchSystemAsOf(command.TemplateRef, command.Parameters); resolveErr != nil {
-		return CreateRunResult{}, fmt.Errorf("%w: resolve historical system_as_of: %v", domain.ErrInvalidCommand, resolveErr)
-	} else if applies {
-		if historicalAsOf.After(systemAsOfNow) {
-			return CreateRunResult{}, fmt.Errorf("%w: historical system_as_of is later than Run creation time", domain.ErrInvalidCommand)
-		}
-		systemAsOf = historicalAsOf
-	}
 
 	// 幂等检查通过后才准备外部输入；重复请求已在上面直接返回，不会再次搜索或入库。
 	// 原始请求指纹仍作为幂等身份，准备后的参数只冻结到本次 Run。
