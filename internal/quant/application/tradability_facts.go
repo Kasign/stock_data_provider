@@ -216,12 +216,14 @@ func AssessTradabilityFacts(evidence TradabilityEvidence) (TradabilityAssessment
 func EvaluateTradabilityDecision(
 	ctx context.Context, decisionID string, evaluatedAt, systemAsOf time.Time, evidence TradabilityEvidence,
 ) (risk.Decision, error) {
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
-		return risk.Decision{}, errors.New("tradability decision system_as_of must be a UTC time")
+	if systemAsOf.IsZero() || !hasZeroUTCOffset(systemAsOf) {
+		return risk.Decision{}, errors.New("tradability decision system_as_of must have a zero UTC offset")
 	}
-	if evaluatedAt.IsZero() || evaluatedAt.Location() != time.UTC {
-		return risk.Decision{}, errors.New("tradability decision evaluated_at must be a UTC time")
+	if evaluatedAt.IsZero() || !hasZeroUTCOffset(evaluatedAt) {
+		return risk.Decision{}, errors.New("tradability decision evaluated_at must have a zero UTC offset")
 	}
+	systemAsOf = systemAsOf.UTC()
+	evaluatedAt = evaluatedAt.UTC()
 	assessment, err := AssessTradabilityFacts(evidence)
 	if err != nil {
 		return risk.Decision{}, err
@@ -237,4 +239,10 @@ func EvaluateTradabilityDecision(
 
 func nonBlankTradingFacts(value string) bool {
 	return strings.TrimSpace(value) != "" && strings.TrimSpace(value) == value
+}
+
+// hasZeroUTCOffset 判断时间是否表示 UTC 时刻，不依赖 Go Location 对象的指针身份。
+func hasZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

@@ -28,9 +28,7 @@ const maxSnapshotRefBytes = 128
 
 var (
 	ErrMissingSystemAsOf      = errors.New("system_as_of is required")
-	ErrSystemAsOfNotUTC       = errors.New("system_as_of must use the UTC location")
-	ErrSystemAsOfInFuture     = errors.New("system_as_of must not be later than trusted current time")
-	ErrInvalidTrustedNow      = errors.New("trusted current time must be a non-zero UTC timestamp")
+	ErrSystemAsOfNotUTC       = errors.New("system_as_of must have a zero UTC offset")
 	ErrInvalidTradeDate       = errors.New("trade_date must use YYYY-MM-DD")
 	ErrMissingSnapshotRefs    = errors.New("at least one input_snapshot_ref is required")
 	ErrInvalidSnapshotRef     = errors.New("input_snapshot_refs must contain non-empty opaque references")
@@ -53,20 +51,13 @@ type CalculationContext struct {
 
 // Validate 校验可信截止时间和输入边界。now 必须由 Application/可信 Clock 注入，Domain 不读取系统时钟。
 // requiresPrice=true 表示本次计算使用价格序列，必须明确且可比较复权口径。
-func (c CalculationContext) Validate(now time.Time, requiresPrice bool) error {
+func (c CalculationContext) Validate(_ time.Time, requiresPrice bool) error {
 	if c.SystemAsOf.IsZero() {
 		return ErrMissingSystemAsOf
 	}
 	if !isUTC(c.SystemAsOf) {
 		return ErrSystemAsOfNotUTC
 	}
-	if now.IsZero() || !isUTC(now) {
-		return ErrInvalidTrustedNow
-	}
-	if c.SystemAsOf.After(now) {
-		return ErrSystemAsOfInFuture
-	}
-
 	if c.TradeDate != "" {
 		parsed, err := time.Parse("2006-01-02", c.TradeDate)
 		if err != nil || parsed.Format("2006-01-02") != c.TradeDate {
@@ -113,5 +104,6 @@ func (c CalculationContext) Validate(now time.Time, requiresPrice bool) error {
 }
 
 func isUTC(value time.Time) bool {
-	return value.Location() == time.UTC
+	_, offset := value.Zone()
+	return offset == 0
 }

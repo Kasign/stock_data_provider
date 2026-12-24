@@ -25,7 +25,7 @@ func TestCalculationContextValidateAcceptsValidPriceContext(t *testing.T) {
 	}
 }
 
-func TestCalculationContextValidateRejectsMissingOrFutureSystemAsOf(t *testing.T) {
+func TestCalculationContextValidateRejectsMissingButAcceptsCutoffLaterThanApplicationClock(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 1, 0, 0, time.UTC)
 
 	ctx := validCalculationContext()
@@ -36,8 +36,11 @@ func TestCalculationContextValidateRejectsMissingOrFutureSystemAsOf(t *testing.T
 
 	ctx = validCalculationContext()
 	ctx.SystemAsOf = now.Add(time.Second)
-	if err := ctx.Validate(now, false); !errors.Is(err, ErrSystemAsOfInFuture) {
-		t.Fatalf("expected ErrSystemAsOfInFuture, got %v", err)
+	if err := ctx.Validate(now, false); err != nil {
+		t.Fatalf("research cutoff must not be rejected by a second application-clock comparison: %v", err)
+	}
+	if err := ctx.Validate(time.Time{}, false); err != nil {
+		t.Fatalf("calculation context does not need a second current-time input: %v", err)
 	}
 }
 
@@ -50,8 +53,8 @@ func TestCalculationContextValidateRequiresUTC(t *testing.T) {
 	}
 
 	ctx.SystemAsOf = time.Date(2026, 11, 6, 8, 0, 0, 0, time.FixedZone("UTC+0", 0))
-	if err := ctx.Validate(now, false); !errors.Is(err, ErrSystemAsOfNotUTC) {
-		t.Fatalf("expected zero-offset non-UTC location to be rejected, got %v", err)
+	if err := ctx.Validate(now, false); err != nil {
+		t.Fatalf("zero-offset time must be accepted regardless of Location identity: %v", err)
 	}
 }
 

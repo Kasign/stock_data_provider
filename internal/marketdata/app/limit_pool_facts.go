@@ -85,7 +85,8 @@ func BuildLimitPoolFactsPayload(
 	marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
 	for _, pool := range []*model.LimitPoolSnapshot{up, down} {
 		sourceAt := pool.ProviderTimestamp.UTC()
-		if pool.ProviderTimestamp.Location() != time.UTC ||
+		_, sourceOffset := pool.ProviderTimestamp.Zone()
+		if sourceOffset != 0 ||
 			sourceAt.After(pool.FetchedAt.UTC()) ||
 			sourceAt.In(marketLocation).Format("2006-01-02") != pool.TradeDate {
 			return LimitPoolFactsPayload{}, fmt.Errorf("%w: %s pool source available_at is inconsistent with its collection time or trade_date", ErrInvalidLimitPoolFacts, pool.PoolType)
@@ -207,7 +208,7 @@ func (payload LimitPoolFactsPayload) Validate() error {
 		return ErrInvalidLimitPoolFacts
 	}
 	if payload.ObservedAt.IsZero() || payload.SystemObservedAt.IsZero() ||
-		payload.ObservedAt.Location() != time.UTC || payload.SystemObservedAt.Location() != time.UTC ||
+		!isZeroUTCOffset(payload.ObservedAt) || !isZeroUTCOffset(payload.SystemObservedAt) ||
 		payload.ObservedAt.After(payload.SystemObservedAt) {
 		return ErrInvalidLimitPoolFacts
 	}
@@ -224,4 +225,10 @@ func (payload LimitPoolFactsPayload) Validate() error {
 		return ErrInvalidLimitPoolFacts
 	}
 	return nil
+}
+
+// isZeroUTCOffset 只判断时刻的 UTC 偏移，不依赖 Go Location 对象身份。
+func isZeroUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

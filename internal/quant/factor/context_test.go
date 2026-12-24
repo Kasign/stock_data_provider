@@ -86,13 +86,13 @@ func TestFactorWithContextRejectsMissingSnapshotReference(t *testing.T) {
 	}
 }
 
-func TestFactorWithContextRejectsFutureSystemAsOf(t *testing.T) {
+func TestFactorWithContextAcceptsCutoffLaterThanApplicationClock(t *testing.T) {
 	ctx := validFactorContext()
 	ctx.SystemAsOf = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
 	_, err := Momentum60WithContext(ctx, now, []float64{100})
-	if !errors.Is(err, domain.ErrSystemAsOfInFuture) {
-		t.Fatalf("expected ErrSystemAsOfInFuture, got %v", err)
+	if err != nil {
+		t.Fatalf("valid cutoff must not be rejected by the application clock: %v", err)
 	}
 }

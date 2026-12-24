@@ -98,13 +98,13 @@ func TestIndicatorWithContextRejectsMissingSnapshotReference(t *testing.T) {
 	}
 }
 
-func TestIndicatorWithContextRejectsFutureSystemAsOf(t *testing.T) {
+func TestIndicatorWithContextAcceptsCutoffLaterThanApplicationClock(t *testing.T) {
 	ctx := validIndicatorContext()
 	ctx.SystemAsOf = time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	now := time.Date(2026, 11, 9, 7, 0, 0, 0, time.UTC)
 
-	_, err := MACDWithContext(ctx, now, []float64{100}, MACDParams{FastWindow: 1, SlowWindow: 2, SignalWindow: 1})
-	if !errors.Is(err, domain.ErrSystemAsOfInFuture) {
-		t.Fatalf("expected ErrSystemAsOfInFuture, got %v", err)
+	_, err := MACDWithContext(ctx, now, []float64{100, 101, 102, 103}, MACDParams{FastWindow: 1, SlowWindow: 2, SignalWindow: 1})
+	if err != nil {
+		t.Fatalf("valid cutoff must not be rejected by the application clock: %v", err)
 	}
 }

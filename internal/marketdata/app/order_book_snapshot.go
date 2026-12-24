@@ -65,7 +65,7 @@ func BuildOrderBookFactsSnapshot(
 	if !validDailyBarsCloseSeriesPurpose(purposeCode) {
 		return OrderBookFactsSnapshot{}, fmt.Errorf("unsupported order-book facts purpose_code %q", purposeCode)
 	}
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if systemAsOf.IsZero() || !isZeroUTCOffset(systemAsOf) {
 		return OrderBookFactsSnapshot{}, errors.New("order-book facts system_as_of must be a UTC time")
 	}
 	if systemAsOf.Before(payload.ObservedAt) {

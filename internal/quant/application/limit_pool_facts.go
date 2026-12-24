@@ -86,11 +86,11 @@ func (snapshot LimitPoolFactsSnapshot) Validate() error {
 		return fmt.Errorf("%w: trade_date is not canonical", ErrInvalidLimitPoolFactsSnapshot)
 	}
 	observedAt, err := time.Parse(time.RFC3339Nano, snapshot.ObservedAt)
-	if err != nil || observedAt.Location() != time.UTC {
+	if err != nil || !hasZeroUTCOffset(observedAt) {
 		return fmt.Errorf("%w: observed_at is not a canonical UTC time", ErrInvalidLimitPoolFactsSnapshot)
 	}
 	systemAsOf, err := time.Parse(time.RFC3339Nano, snapshot.SystemAsOf)
-	if err != nil || systemAsOf.Location() != time.UTC {
+	if err != nil || !hasZeroUTCOffset(systemAsOf) {
 		return fmt.Errorf("%w: system_as_of is not a canonical UTC time", ErrInvalidLimitPoolFactsSnapshot)
 	}
 	if observedAt.After(systemAsOf) {

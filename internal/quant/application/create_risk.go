@@ -125,11 +125,12 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		!validRiskReferencePair(request.SnapshotRef, request.AuthorizationRef) ||
 		!validRiskReferencePair(request.OrderBookSnapshotRef, request.OrderBookAuthorizationRef) ||
 		!validRiskReferencePair(request.LimitPoolSnapshotRef, request.LimitPoolAuthorizationRef) ||
-		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
+		request.SystemAsOf.IsZero() || !hasZeroUTCOffset(request.SystemAsOf) ||
 		len(request.Parameters) == 0 || len(request.Parameters) > riskMaxParamsBytes ||
 		!json.Valid(request.Parameters) {
 		return RiskExecutionResult{}, ErrInvalidCreateRiskRequest
 	}
+	request.SystemAsOf = request.SystemAsOf.UTC()
 	if err := ctx.Err(); err != nil {
 		return RiskExecutionResult{}, err
 	}
@@ -248,7 +249,7 @@ func riskResultStatus(status risk.DecisionStatus) string {
 // validateRiskSnapshotBinding 把参数、请求与事实快照三者钉在一起。
 // 任何一项不一致都拒绝：错配的快照会让"拒绝"看起来像是关于另一只证券的结论。
 func validateRiskSnapshotBinding(
-	snapshot TradingFactsSnapshot, request CreateRiskRequest, parameters riskParameters, trustedNow time.Time,
+	snapshot TradingFactsSnapshot, request CreateRiskRequest, parameters riskParameters, _ time.Time,
 ) error {
 	if err := snapshot.Validate(); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidRiskSnapshot, err)
@@ -265,8 +266,12 @@ func validateRiskSnapshotBinding(
 	if parseErr != nil || snapshotAsOf.After(request.SystemAsOf.UTC()) {
 		return fmt.Errorf("%w: trading-status Snapshot was published after the evaluation instant", ErrInvalidRiskSnapshot)
 	}
-	if trustedNow.IsZero() || snapshot.TradeDate > request.SystemAsOf.UTC().Format("2006-01-02") {
-		return fmt.Errorf("%w: trade_date is later than the evaluation instant", ErrInvalidRiskSnapshot)
+	location, locationErr := platformtime.LoadLocation("Asia/Shanghai")
+	if locationErr != nil {
+		return fmt.Errorf("%w: load A-share market timezone: %v", ErrInvalidRiskSnapshot, locationErr)
+	}
+	if snapshot.TradeDate > request.SystemAsOf.In(location).Format("2006-01-02") {
+		return fmt.Errorf("%w: trade_date is later than the evaluation date", ErrInvalidRiskSnapshot)
 	}
 	return nil
 }

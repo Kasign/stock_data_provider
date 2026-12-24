@@ -66,7 +66,7 @@ func BuildLimitPoolFactsSnapshot(
 	if !validDailyBarsCloseSeriesPurpose(purposeCode) {
 		return LimitPoolFactsSnapshot{}, fmt.Errorf("unsupported limit-pool facts purpose_code %q", purposeCode)
 	}
-	if systemAsOf.IsZero() || systemAsOf.Location() != time.UTC {
+	if systemAsOf.IsZero() || !isZeroUTCOffset(systemAsOf) {
 		return LimitPoolFactsSnapshot{}, errors.New("limit-pool facts system_as_of must be a UTC time")
 	}
 	// systemAsOf 是研究业务截止时间；payload.SystemObservedAt 是事后采集审计时间。

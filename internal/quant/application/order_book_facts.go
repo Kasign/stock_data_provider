@@ -61,11 +61,11 @@ func (snapshot OrderBookFactsSnapshot) Validate() error {
 		return fmt.Errorf("%w: quality_status %q is not admissible", ErrInvalidOrderBookFactsSnapshot, snapshot.QualityStatus)
 	}
 	observedAt, err := time.Parse(time.RFC3339Nano, snapshot.ObservedAt)
-	if err != nil || observedAt.Location() != time.UTC {
+	if err != nil || !hasZeroUTCOffset(observedAt) {
 		return fmt.Errorf("%w: observed_at is not a canonical UTC time", ErrInvalidOrderBookFactsSnapshot)
 	}
 	systemAsOf, err := time.Parse(time.RFC3339Nano, snapshot.SystemAsOf)
-	if err != nil || systemAsOf.Location() != time.UTC {
+	if err != nil || !hasZeroUTCOffset(systemAsOf) {
 		return fmt.Errorf("%w: system_as_of is not a canonical UTC time", ErrInvalidOrderBookFactsSnapshot)
 	}
 	if observedAt.After(systemAsOf) {

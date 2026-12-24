@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -78,7 +79,7 @@ func TestBuildOrderBookFactsSnapshotRejectsUntrustedInputs(t *testing.T) {
 	if _, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "unknown_purpose", systemAsOf); err == nil {
 		t.Fatal("unknown purpose must be rejected")
 	}
-	if _, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "risk_review", systemAsOf.Local()); err == nil {
+	if _, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "risk_review", systemAsOf.In(time.FixedZone("CST", 8*3600))); err == nil {
 		t.Fatal("non-UTC system_as_of must be rejected")
 	}
 	if _, err := BuildOrderBookFactsSnapshot(payload, nil, "principal:service:researchflow", "risk_review", systemAsOf); err == nil {
@@ -213,3 +214,15 @@ func validateOrderBookPayloadSchema(schema *jsonschema.Schema, encoded []byte) e
 }
 
 func stringPointer(value string) *string { return &value }
+
+func TestBuildOrderBookFactsSnapshotAcceptsZeroOffsetLocation(t *testing.T) {
+	payload, sources, systemAsOf := orderBookSnapshotTestInput(t)
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	snapshot, err := BuildOrderBookFactsSnapshot(payload, sources, "principal:service:researchflow", "risk_review", systemAsOf.In(zeroOffset))
+	if err != nil {
+		t.Fatalf("zero-offset system_as_of must be accepted: %v", err)
+	}
+	if !strings.HasSuffix(snapshot.Manifest.SystemAsOf, "Z") {
+		t.Fatalf("system_as_of must be normalized to Z, got %q", snapshot.Manifest.SystemAsOf)
+	}
+}

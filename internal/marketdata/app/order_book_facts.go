@@ -50,7 +50,7 @@ func BuildOrderBookFactsPayload(book model.OrderBook) (OrderBookFactsPayload, er
 	}
 	return OrderBookFactsPayload{
 		SchemaVersion: OrderBookFactsPayloadSchemaVersion, PayloadKind: OrderBookFactsPayloadKind,
-		Symbol: book.Symbol, ObservedAt: book.ObservedAt, SystemObservedAt: book.SystemObservedAt,
+		Symbol: book.Symbol, ObservedAt: book.ObservedAt.UTC(), SystemObservedAt: book.SystemObservedAt.UTC(),
 		TradableVolumeShares: volume, BidLevels: len(book.Bids), AskLevels: len(book.Asks),
 		Source: book.Source, QualityStatus: quality,
 	}, nil

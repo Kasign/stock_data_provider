@@ -558,3 +558,15 @@ func TestCreateRiskServiceDoesNotHideResultPersistenceFailure(t *testing.T) {
 		t.Fatalf("persisted records = %d, want 0 after persistence failure", repository.Records())
 	}
 }
+
+func TestCreateRiskServiceAcceptsZeroOffsetLocationForRunCutoff(t *testing.T) {
+	snapshot := validTradingFactsSnapshot()
+	orderBook := validOrderBookFactsSnapshot()
+	service, _, _, _ := newCreateRiskTestService(t, snapshot, orderBook)
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	request := riskTestRequest(snapshot, orderBook, validLimitPoolFactsSnapshot(), mustRiskTime(t, snapshot.SystemAsOf), riskTestParameters(snapshot))
+	request.SystemAsOf = request.SystemAsOf.In(zeroOffset)
+	if _, err := service.Execute(context.Background(), request); err != nil {
+		t.Fatalf("zero-offset Run cutoff must be accepted: %v", err)
+	}
+}
