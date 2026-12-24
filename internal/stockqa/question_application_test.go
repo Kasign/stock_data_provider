@@ -138,16 +138,20 @@ func TestQuestionApplicationCarriesRecentConversationContext(t *testing.T) {
 	}
 }
 
-func TestBuildQuestionWithRecentContextSkipsFailedAssistantMessages(t *testing.T) {
+func TestBuildQuestionWithRecentContextSkipsFailedAndIncompleteTurns(t *testing.T) {
 	question := buildQuestionWithRecentContext("继续分析", []Message{
-		{ID: "user", Role: "user", Status: "complete", Content: "分析贵州茅台"},
-		{ID: "failed", Role: "assistant", Status: "failed", Content: "读取数据失败，请稍后重试。"},
+		{ID: "valid-user", Role: "user", Status: "complete", Content: "分析贵州茅台"},
+		{ID: "valid-assistant", Role: "assistant", Status: "complete", Content: "上一轮讨论了贵州茅台的日线趋势。"},
+		{ID: "failed-user", Role: "user", Status: "complete", Content: "分析宁德时代的最新行情"},
+		{ID: "failed-assistant", Role: "assistant", Status: "failed", Content: "读取数据失败，请稍后重试。"},
+		{ID: "pending-user", Role: "user", Status: "complete", Content: "再分析一下比亚迪"},
 	}, "")
-	if !strings.Contains(question, "分析贵州茅台") {
-		t.Fatalf("正常历史用户问题没有保留: %q", question)
+	if !strings.Contains(question, "分析贵州茅台") || !strings.Contains(question, "上一轮讨论了贵州茅台") {
+		t.Fatalf("成功完成的历史问答没有保留: %q", question)
 	}
-	if strings.Contains(question, "读取数据失败") {
-		t.Fatalf("失败助手消息不应污染后续追问上下文: %q", question)
+	if strings.Contains(question, "宁德时代") || strings.Contains(question, "读取数据失败") ||
+		strings.Contains(question, "比亚迪") {
+		t.Fatalf("失败或未完成轮次不应进入后续追问上下文: %q", question)
 	}
 }
 
