@@ -257,23 +257,23 @@ func TestOrderBookFactsSnapshotCollectorReusesHistoricalSourceTimeAfterLateColle
 	}
 }
 
-func TestOrderBookFactsSnapshotCollectorRejectsSnapshotFromAnotherTradeDate(t *testing.T) {
-	snapshot, book := orderBookApplicationSnapshot(t)
-	cutoff := time.Date(book.ObservedAt.Year(), book.ObservedAt.Month(), book.ObservedAt.Day()+1, 15, 59, 59, 0, time.UTC)
+func TestOrderBookFactsSnapshotCollectorReusesEarlierTradeDateSnapshotBeforeCutoff(t *testing.T) {
+	snapshot, _ := orderBookApplicationSnapshot(t)
+	// 研究截止日期晚于盘口所属交易日；只要来源时刻早于 cutoff，Collector 就应允许复用。
+	cutoff := time.Date(2026, 11, 28, 15, 59, 59, 0, time.UTC)
 	repository := &orderBookSnapshotRepositoryStub{reusable: snapshot}
 	collector, err := NewOrderBookFactsSnapshotCollector(
-		orderBookReaderStub{err: errors.New("live provider must not be called for a wrong-date historical snapshot")}, repository,
+		orderBookReaderStub{err: errors.New("historical reuse must not call live provider")}, repository,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = collector.Persist(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
-	var inputErr *app.OrderBookFactsInputError
-	if !errors.As(err, &inputErr) || inputErr.Reason != app.OrderBookFactsInputSourceUnavailable {
-		t.Fatalf("wrong-date order-book snapshot error=%v, want source_unavailable", err)
+	ref, err := collector.Persist(orderBookPrincipalContext(t), "600519.SH", cutoff, "risk_review")
+	if err != nil {
+		t.Fatalf("historical snapshot from an earlier trade date should be reusable: %v", err)
 	}
-	if repository.saved {
-		t.Fatal("snapshot from another trade date must not be rebound to this Run")
+	if ref != snapshot.Manifest.SnapshotRef || repository.saved || repository.lookupCalls != 1 {
+		t.Fatalf("ref=%q saved=%v lookups=%d; want existing snapshot reused without rewriting", ref, repository.saved, repository.lookupCalls)
 	}
 }
 

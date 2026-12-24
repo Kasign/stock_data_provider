@@ -58,7 +58,7 @@ func (adapter *RiskAdapter) Execute(
 		adapter.service == nil || ctx == nil ||
 		!quantSymbolPattern.MatchString(request.Symbol) ||
 		!validISODate(request.TradeDate) ||
-		request.SystemAsOf.IsZero() || request.SystemAsOf.Location() != time.UTC ||
+		request.SystemAsOf.IsZero() || !validRiskUTCOffset(request.SystemAsOf) ||
 		request.TradeDate > request.SystemAsOf.Format("2006-01-02") {
 		return RiskOutput{}, RiskQualitySummary{}, ErrInvalidRiskStageRequest
 	}
@@ -221,4 +221,10 @@ func (adapter *RiskAdapter) Execute(
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
 	return output, quality, nil
+}
+
+// validRiskUTCOffset 判断时间的实际 UTC 偏移，不比较 Go Location 对象身份。
+func validRiskUTCOffset(value time.Time) bool {
+	_, offset := value.Zone()
+	return offset == 0
 }

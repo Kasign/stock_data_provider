@@ -97,13 +97,8 @@ func (c *OrderBookFactsSnapshotCollector) Persist(
 			if parseErr != nil || reusedObservedAt.After(systemAsOf) {
 				return "", errors.New("reused order-book facts source observation is after the requested research cutoff")
 			}
-			marketLocation := time.FixedZone("Asia/Shanghai", 8*60*60)
-			if reusedObservedAt.In(marketLocation).Format("2006-01-02") != systemAsOf.In(marketLocation).Format("2006-01-02") {
-				return "", &app.OrderBookFactsInputError{
-					Reason: app.OrderBookFactsInputSourceUnavailable,
-					Detail: "source_observation_trade_date_mismatch",
-				}
-			}
+			// Collector 只知道证券和研究截止时点，不知道 Risk 请求的目标 TradeDate。
+			// 这里只判断来源事实是否早于 cutoff；具体交易日绑定由 Quant Risk 消费端校验。
 			reusedSystemAsOf, parseErr := time.Parse(time.RFC3339Nano, existing.Manifest.SystemAsOf)
 			if parseErr != nil {
 				return "", errors.New("reused order-book facts snapshot has an invalid system_as_of")

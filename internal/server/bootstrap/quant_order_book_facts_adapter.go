@@ -38,8 +38,8 @@ type quantOrderBookFactsPreparationPort interface {
 	PersistOrderBookFactsSnapshot(context.Context, string, time.Time, string) (string, error)
 }
 
-// PrepareOrderBookFacts 在 Run 固定 SystemAsOf 前采集最新盘口快照，不提前签发授权。
-// Risk Stage 后续创建授权时会复用这份已持久化快照。
+// PrepareOrderBookFacts 在 SystemAsOf 已冻结后采集盘口，不提前签发授权。
+// Stage Creator 只会复用来源 ObservedAt 不晚于 Run cutoff 的记录，并保留真实采集时间。
 func (adapter *quantOrderBookFactsAdapter) PrepareOrderBookFacts(ctx context.Context, symbol string) error {
 	if adapter == nil || adapter.data == nil || ctx == nil {
 		return errors.New("Quant order-book facts preparer is unavailable")

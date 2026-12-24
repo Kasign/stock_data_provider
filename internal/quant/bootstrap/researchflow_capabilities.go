@@ -197,9 +197,9 @@ type dailyBarsPreparationWindow struct {
 	limit  int
 }
 
-// PrepareRunInputs 在 CreateRun 采样 SystemAsOf 前准备本次 Run 的 Quant 输入。
-// 日线由 Data 负责本地复用、缺口补齐和 Provider fallback；Risk 的交易状态、盘口和
-// 涨跌停池分别提前固化为事实快照。Worker 后续仍按固定 SystemAsOf 读取授权快照。
+// PrepareRunInputs 在 CreateRun 冻结 SystemAsOf 后、持久化 Run 前准备 Quant 输入。
+// 日线由 Data 负责本地复用、缺口补齐和 Provider fallback；Risk 事实只允许来源时间不晚于
+// 已冻结 cutoff 的快照进入后续 Stage，采集时间仅作审计。
 func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, parameters json.RawMessage) error {
 	if c == nil {
 		return errors.New("Quant pre-run preparation is unavailable")
@@ -319,8 +319,8 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 		}
 	}
 
-	// Risk 的三类事实都在 Run.SystemAsOf 固定前准备。每类独立尝试，单一来源失败
-	// 只影响 Risk 对应事实，不阻断 Run 或其他 Stage；Stage 执行时复用已持久化快照。
+	// Run.SystemAsOf 已在进入本方法前冻结。Risk 的三类事实在此时点之后预准备，
+	// 后续 Creator 必须按来源事实时间筛选，晚于 cutoff 的事实不能进入 Risk；单类缺失只降级 Risk。
 	var riskInput struct {
 		Symbol    string `json:"symbol"`
 		TradeDate string `json:"trade_date"`

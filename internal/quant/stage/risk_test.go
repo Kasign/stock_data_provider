@@ -107,7 +107,7 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 	}
 
 	output, quality, err := adapter.Execute(context.Background(), RiskRequest{
-		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now,
+		Symbol: "600519.SH", TradeDate: "2026-11-25", SystemAsOf: now.In(time.FixedZone("UTC+0", 0)),
 	})
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -143,6 +143,35 @@ func TestRiskAdapterAttemptsAllCreatorsAndAssessesExplicitMissingFacts(t *testin
 }
 
 // A non-input error must not prevent attempts to collect the remaining fact classes.
+
+func TestRiskAdapterRejectsNonUTCOffsetBeforeCreatingFacts(t *testing.T) {
+	now := time.Date(2026, 11, 25, 16, 0, 0, 0, time.UTC)
+	trading := &riskTradingCreatorFake{}
+	orderBook := &riskOrderBookCreatorFake{}
+	limitPool := &riskLimitPoolCreatorFake{}
+	service, err := application.NewCreateRiskService(
+		&riskTradingReaderFake{}, &riskOrderBookReaderFake{}, &riskLimitPoolReaderFake{},
+		riskDecisionIDFake{}, result.NewMemoryRepository(), func() time.Time { return now },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter, err := NewRiskAdapter(trading, orderBook, limitPool, service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = adapter.Execute(context.Background(), RiskRequest{
+		Symbol: "600519.SH", TradeDate: "2026-11-25",
+		SystemAsOf: now.In(time.FixedZone("UTC+8", 8*60*60)),
+	})
+	if !errors.Is(err, ErrInvalidRiskStageRequest) {
+		t.Fatalf("Execute() error = %v, want ErrInvalidRiskStageRequest for non-zero UTC offset", err)
+	}
+	if trading.calls != 0 || orderBook.calls != 0 || limitPool.calls != 0 {
+		t.Fatalf("creators called for non-UTC cutoff: %d/%d/%d", trading.calls, orderBook.calls, limitPool.calls)
+	}
+}
+
 func TestRiskAdapterAttemptsRemainingCreatorsAfterExecutionError(t *testing.T) {
 	tradingErr := errors.New("trading snapshot storage failed")
 	limitPoolErr := errors.New("limit-pool authorization storage failed")
