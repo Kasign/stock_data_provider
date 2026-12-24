@@ -161,10 +161,12 @@ components:
       type: apiKey
       in: cookie
       name: __Secure-owner_session
+      description: 默认 HTTPS Cookie 名称；由 OWNER_SESSION_COOKIE_NAME 覆盖。关闭 OWNER_SESSION_COOKIE_SECURE 且未设置名称时，默认名称为 owner_session。
     OwnerSessionCSRF:
       type: apiKey
       in: header
       name: X-CSRF-Token
+      description: 默认 CSRF 请求头；由 OWNER_SESSION_CSRF_HEADER 覆盖。
   parameters:
     Origin:
       name: Origin
