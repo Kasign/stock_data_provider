@@ -136,6 +136,24 @@ export async function readAllStockQAMessages(api, settings, conversationID) {
     afterSequence = next;
   }
 }
+// 校验问股提交响应中的两条消息，确保属于当前会话且序号紧接已有历史。
+export function normalizeStockQAQuestionTurnResponse(response, conversationID, afterSequence = 0) {
+  if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID ||
+      !Number.isSafeInteger(afterSequence) || afterSequence < 0) {
+    throw new Error("问股提交响应格式不正确。");
+  }
+  const messages = normalizeStockQAMessagePage({
+    schema_version: response.schema_version,
+    conversation_id: response.conversation_id,
+    items: [response.user_message, response.assistant_message]
+  }, conversationID);
+  if (messages.length !== 2 || messages[0].role !== "user" || messages[1].role !== "assistant" ||
+      messages[0].sequence !== afterSequence + 1 || messages[1].sequence !== afterSequence + 2) {
+    throw new Error("问股提交响应中的消息顺序或序号不正确。");
+  }
+  return messages;
+}
+
 function find(root, selector) { return root?.querySelector(selector) || null; }
 function disable(node, value) {
   if (!node) return;
@@ -306,8 +324,9 @@ export function bindStockQAChat({ root, getSettings, api }) {
     try {
       const response = await api.askQuestion(settings(), conversationID, question);
       if (generation !== state.generation) return false;
-      if (!response?.user_message || !response?.assistant_message) throw new Error("问股提交响应缺少用户消息或助手消息。");
-      state.messages = [...state.messages, response.user_message, response.assistant_message].sort((a, b) => a.sequence - b.sequence);
+      const afterSequence = state.messages.at(-1)?.sequence || 0;
+      const turnMessages = normalizeStockQAQuestionTurnResponse(response, conversationID, afterSequence);
+      state.messages = [...state.messages, ...turnMessages];
       if (ui.input) ui.input.value = "";
       const updated = { ...state.selected, updated_at: response.assistant_message.created_at || new Date().toISOString(),
         last_message_at: response.assistant_message.created_at || new Date().toISOString() };

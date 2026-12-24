@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
+import { normalizeStockQAConversationPage, normalizeStockQAMessagePage, normalizeStockQACreateConversationResponse, normalizeStockQAQuestionTurnResponse, formatStockQAEvidenceSummary, readAllStockQAMessages, readAllStockQAConversations, sortStockQAConversations } from "../src/stockqa-chat.js";
 test("StockQA conversation page rejects malformed rows instead of hiding sessions", () => {
   assert.deepEqual(normalizeStockQAConversationPage({ schema_version: "1.0.0", items: [
     { conversation_id: "c1", title: "第一段", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }
@@ -154,4 +154,24 @@ test("StockQA create response validates the same required fields as history rows
   assert.throws(() => normalizeStockQACreateConversationResponse({
     ...valid, conversation: { ...valid.conversation, title: undefined }
   }), /无效记录/);
+});
+
+test("StockQA question response validates conversation, roles and continuous sequence", () => {
+  const response = {
+    schema_version: "1.0.0",
+    conversation_id: "c1",
+    user_message: { message_id: "m1", sequence: 4, role: "user", status: "complete", content: "问题", created_at: "2026-12-24T00:00:00Z" },
+    assistant_message: { message_id: "m2", sequence: 5, role: "assistant", status: "complete", content: "回答", created_at: "2026-12-24T00:00:01Z" }
+  };
+  assert.deepEqual(normalizeStockQAQuestionTurnResponse(response, "c1", 3), [response.user_message, response.assistant_message]);
+  assert.throws(() => normalizeStockQAQuestionTurnResponse({ ...response, conversation_id: "c2" }, "c1", 3), /响应格式/);
+  assert.throws(() => normalizeStockQAQuestionTurnResponse({
+    ...response, assistant_message: { ...response.assistant_message, sequence: 7 }
+  }, "c1", 3), /顺序或序号/);
+  assert.throws(() => normalizeStockQAQuestionTurnResponse({
+    ...response, user_message: { ...response.user_message, role: "assistant" }
+  }, "c1", 3), /顺序或序号/);
+  assert.throws(() => normalizeStockQAQuestionTurnResponse({
+    ...response, assistant_message: { ...response.assistant_message, content: "" }
+  }, "c1", 3), /无效记录/);
 });
