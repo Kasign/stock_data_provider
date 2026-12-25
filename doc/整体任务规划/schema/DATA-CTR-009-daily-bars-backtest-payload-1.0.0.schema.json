@@ -61,7 +61,7 @@
         "source_token": { "type": "string", "minLength": 1 },
         "source_fraction_digits": { "type": "integer", "minimum": 0 },
         "protocol_scale": { "type": "integer", "minimum": 0 },
-        "unit_conversion_factor": { "$ref": "#/$defs/decimal" }
+        "unit_conversion_factor": { "const": "1" }
       },
       "allOf": [
         {
