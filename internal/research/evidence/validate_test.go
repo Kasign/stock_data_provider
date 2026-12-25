@@ -148,7 +148,7 @@ func TestEvidenceStrictPITUsesPublishedAtAndKeepsObservationAudit(t *testing.T) 
 	withoutPublication := goldenEvidence(t)
 	withoutPublication.PublishedAt = nil
 	setFingerprint(t, &withoutPublication)
-	if err := withoutPublication.ValidateForStrictPIT(withoutPublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "published_at is unknown") {
+	if err := withoutPublication.ValidateForStrictPIT(withoutPublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "exactly one of published_at or published_date") {
 		t.Fatalf("missing PublishedAt should be rejected, got %v", err)
 	}
 
@@ -391,5 +391,22 @@ func TestEvidenceJSONSerializationPreservesUTCNanosecondsAndExplicitNulls(t *tes
 		if got := string(fields[name]); got != expected {
 			t.Errorf("%s = %s, want %s", name, got, expected)
 		}
+	}
+}
+
+func TestEvidenceStrictPITAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
+	value := goldenEvidence(t)
+	value.PublishedAt = nil
+	value.PublishedDate = "2026-11-05"
+	setFingerprint(t, &value)
+	if err := value.ValidateForStrictPIT(value.SystemAsOf); err != nil {
+		t.Fatalf("date-only news should be visible after its Shanghai day ended: %v", err)
+	}
+
+	sameDayCutoff := mustTime(t, "2026-11-05T15:59:59Z")
+	value.SystemAsOf = sameDayCutoff
+	setFingerprint(t, &value)
+	if err := value.ValidateForStrictPIT(sameDayCutoff); err == nil || !strings.Contains(err.Error(), "not fully elapsed") {
+		t.Fatalf("date-only news must remain hidden during its Shanghai calendar day, got %v", err)
 	}
 }

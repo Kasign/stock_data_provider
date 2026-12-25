@@ -182,7 +182,6 @@ func (e Evidence) ComputeContentFingerprint() (string, error) {
 		"evidence_type":             string(e.EvidenceType),
 		"limitations":               e.Limitations,
 		"published_at":              nullableTime(e.PublishedAt),
-		"published_date":            nullableStringValue(e.PublishedDate),
 		"quality_status":            string(e.QualityStatus),
 		"source_locator":            nullableString(e.SourceLocator),
 		"source_owner":              string(e.SourceOwner),
@@ -197,6 +196,9 @@ func (e Evidence) ComputeContentFingerprint() (string, error) {
 		"system_observed_at":        e.SystemObservedAt.UTC().Format(time.RFC3339Nano),
 		"valid_time_end":            nullableTime(e.ValidTimeEnd),
 		"valid_time_start":          nullableTime(e.ValidTimeStart),
+	}
+	if e.PublishedDate != "" {
+		fields["published_date"] = e.PublishedDate
 	}
 	canonical, err := canonicalObject(fields)
 	if err != nil {
