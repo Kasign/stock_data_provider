@@ -41,7 +41,7 @@ export const SUBVIEWS = Object.freeze({
 export const DEFAULT_SUBVIEW = Object.freeze({
   stocks: "all",
   research: "thesis",
-  quant: "factor",
+  quant: "strategy",
   chat: "session",
   learn: "catalog",
   system: "health",
