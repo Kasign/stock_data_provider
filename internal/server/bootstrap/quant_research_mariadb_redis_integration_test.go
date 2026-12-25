@@ -901,13 +901,18 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("publish report L3 workflow templates: %v", err)
 	}
 	if expectNewsEvidence {
-		cutoff, cutoffErr := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
-		if cutoffErr != nil {
-			t.Fatalf("resolve positive historical Feed cutoff: %v", cutoffErr)
+		// News 窗口按 Run 创建时的 SystemAsOf 向前取三天，与 Risk 的历史 trade_date 无关。
+		// 用最近一个完整的上海自然日作为正向夹具，另放一条窗口外新闻验证日期过滤。
+		shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
+		feedSystemAsOf := time.Now().UTC()
+		feedDisclosureDate := time.Now().In(shanghai).AddDate(0, 0, -1).Format("2006-01-02")
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, feedDisclosureDate, feedSystemAsOf)
+		parsedDisclosureDate, parseErr := time.ParseInLocation("2006-01-02", feedDisclosureDate, shanghai)
+		if parseErr != nil {
+			t.Fatalf("parse positive historical Feed date: %v", parseErr)
 		}
-		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, l3SeedRiskTradeDate, cutoff)
-		oldDisclosureDate := time.Date(2026, 12, 15, 0, 0, 0, 0, time.FixedZone("Asia/Shanghai", 8*60*60)).AddDate(0, 0, -4).Format("2006-01-02")
-		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, oldDisclosureDate, cutoff)
+		oldDisclosureDate := parsedDisclosureDate.AddDate(0, 0, -4).Format("2006-01-02")
+		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, oldDisclosureDate, feedSystemAsOf)
 	}
 	reportTemplateVersion := ""
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
