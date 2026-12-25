@@ -99,6 +99,8 @@ try {
     await route.continue();
   });
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
+  // 等待 Owner Session 初始化完成，避免在异步恢复会话期间操作被登录遮罩拦截。
+  await page.locator("#owner-login-gate").waitFor({ state: "hidden" });
   await page.locator('.nav-link[data-view="market"]').click();
   await page.locator('.nav-link[data-view="stocks"]').click();
   await page.locator("#load-market-stocks").click();
