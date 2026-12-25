@@ -1,12 +1,12 @@
 ## 2026-12-25 日期级发布时间贯通改造（最新进展）
 
-- **当前基线**：`repair_all`，代码与文档当前基线 `cace21a2954e4dc01e70860e7b809b056db41d9c`。
+- **当前基线**：`repair_all`，代码与文档当前基线 `343415cfc365fcb60e72f6215d2b68bbf57498b4`。
 - **News 数据模型**：Candidate 区分精确 `PublishedAt` 和日期级 `PublishedDate`；NewsItem、NewsItemVersion、MariaDB 当前记录与版本记录均持久化日期级字段。日期不会补成零点或日末时间，观察/采集/入库时间不替代业务发布时间。
 - **News Evidence**：Get/List、授权复核、Feed/Search 准入和分页快照均已传递日期字段。日期级新闻只有在上海自然日结束后才可见；同一上海自然日内日期级版本与精确时间版本内容冲突时，按不可比较歧义处理，不猜测顺序。
 - **Research 与报告**：Research Evidence DTO、严格 PIT 校验、指纹、MariaDB 持久化、News 导入/授权复核、Report Projection/Projector 和 RunResult 均已接入日期字段。RunResult 契约升至 2.6.0；News Search Stage 升至 1.1.0；Server News Evidence HTTP 读/分页响应升至 1.1.0。
 - **测试补充**：已增加日期解析、指纹变化、上海自然日边界、Research 导入、候选准入、报告时间分类、HTTP 响应和 MariaDB PIT 集成测试。MariaDB 集成用例覆盖同一上海日期内 date-only 与精确时间版本的歧义排除。
 - **契约校验**：Research Evidence 2.1.0 Schema 已修正 News `published_at`/`published_date` 二选一约束；增加真实 Schema 编译与正反例验证。
-- **自动化状态**：本轮 CI 曾发现 gofmt、重复 Schema ID、Research Evidence 测试夹具缺失业务时间、RunResult 版本夹具过期、Evidence 查询未使用导入等问题，已按日志修复。最新 HEAD `5e65782` 的 Go Test、Required Checks、Integration CI 已触发，尚未取得最终 PASS。不能把旧 HEAD 结果套用到当前代码。
+- **自动化状态**：本轮 CI 曾发现 gofmt、重复 Schema ID、Research Evidence 测试夹具缺失业务时间、RunResult 版本夹具过期、Evidence 查询未使用导入等问题，已按日志修复。代码提交 `8f0d5a90` 的 Integration CI 与 Go Test Suite 在后续文档提交时被取消；当前 HEAD `343415c` 仅包含后续进度文档更新，没有新的完整 CI 结果。不能把旧 HEAD 结果套用到当前代码。
 - **真实验收缺口**：真实 NAS 部署、真实 Provider 对日期精度的输出、真实 Run 报告和跨浏览器回读仍未完成。自动化通过也不能替代这些验收。News/Research 初始迁移结构已调整，现有开发库需清空并重新执行迁移。
 
 **PIT 规则**：精确时间按 UTC 截止点判断；日期级新闻要求 `PublishedDate < cutoff(Asia/Shanghai).Date`。发布日期等于截止点所在上海自然日时不可见。日期级与精确时间版本落在同一上海自然日且内容不同，无法证明先后时整体排除。
