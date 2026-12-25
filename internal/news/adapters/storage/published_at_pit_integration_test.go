@@ -220,6 +220,31 @@ func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 		t.Fatalf("date-only publication was changed: %+v", record.Version)
 	}
 
+	// 日期级发布时间不能证明发生在同一天的盘中查询起点之后；只有上海零点起点可以包含整天。
+	middayFrom := time.Date(2026, 11, 4, 4, 0, 0, 0, time.UTC) // 上海时间 12:00
+	midnightFrom := time.Date(2026, 11, 3, 16, 0, 0, 0, time.UTC) // 上海时间 11 月 4 日 00:00
+	rangeRequest := app.ListEvidenceRequest{
+		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: nextDayCutoff,
+		Filters: &app.EvidenceQueryFilters{NewsIDs: []string{newsID}, PublishedAtFrom: &middayFrom},
+		PageSize: 10,
+	}
+	middayRecords, err := repository.ListEvidenceVersionsAt(ctx, rangeRequest)
+	if err != nil {
+		t.Fatalf("list date-only News from midday: %v", err)
+	}
+	if len(middayRecords) != 0 {
+		t.Fatalf("date-only News must not be included after an unprovable same-day lower bound, got %d", len(middayRecords))
+	}
+	rangeRequest.Filters.PublishedAtFrom = &midnightFrom
+	midnightRecords, err := repository.ListEvidenceVersionsAt(ctx, rangeRequest)
+	if err != nil {
+		t.Fatalf("list date-only News from Shanghai midnight: %v", err)
+	}
+	if len(midnightRecords) != 1 {
+		t.Fatalf("date-only News should be included from Shanghai midnight, got %d", len(midnightRecords))
+	}
+
 	// 同一上海自然日内，日期级记录与精确时刻记录无法证明先后，必须整体标记歧义。
 	exactVersionID := versionID + "-exact"
 	exactPublishedAt := time.Date(2026, 11, 4, 8, 0, 0, 0, time.UTC) // 上海时间 16:00
