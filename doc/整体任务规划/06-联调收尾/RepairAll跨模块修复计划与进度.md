@@ -5,7 +5,7 @@
 - MariaDB/Redis L3 正向 Feed Evidence 测试恢复，验证晚于 Risk 交易日但早于 Run 截止时间的新闻可作为背景证据进入报告。
 - 增加全新 MySQL Run Repository 的持久化回读断言：报告的 RunRef、ResultRef、SchemaVersion 与 JSON 正文必须与授权读回结果完全一致。
 - WebUI 另已修复历史 Run 切换、服务地址切换、新建 Run 时旧 `runReport` 残留问题；测试覆盖两处活动 Run 重置和新建 Run 重置。
-- 当前业务代码基线：`9f0b491e79cb11f5ed5c0a5c05219773db1c3cc2`；代码验证基线：`1d9fc35a0b80e9a33a3814254f33c6ca9b2dbe5d`；本轮文档同步提交：`66f6609a`、`c5eff76a`，当前分支 HEAD 为 `c5eff76acd572ab07a733537ff9cf01537a253e0`。该 HEAD 的 Go Test Suite（Run `51728763199`）、Integration CI（Run `51728763271`）和 Required Checks（Run `51728763204`）均已成功，所有列出的 Jobs 均为 success。
+- 当前业务代码基线：`9f0b491e79cb11f5ed5c0a5c05219773db1c3cc2`；代码验证基线：`1d9fc35a0b80e9a33a3814254f33c6ca9b2dbe5d`；其后仅追加本进度记录的文档同步提交，未改动业务代码。当前分支 HEAD 以 GitHub `repair_all` 引用为准。该 HEAD 的 Go Test Suite（Run `51728763199`）、Integration CI（Run `51728763271`）和 Required Checks（Run `51728763204`）均已成功，所有列出的 Jobs 均为 success。
 - 代码与自动化状态已核实到当前 HEAD；真实 NAS 双浏览器登录、历史 Run 恢复、真实 Provider 新闻时间精度、真实行情/Risk 数据和真实 LLM Gateway 仍需现场验收。自动化 L3 使用合成来源，不能代替真实 Provider 证据。
 
 
