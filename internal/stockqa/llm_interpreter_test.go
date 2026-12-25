@@ -150,7 +150,6 @@ func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 	}
 }
 
-
 func TestLLMQuestionInterpreterClearsIncidentalFieldsForGeneralQuestions(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		Status: llm.ResponseCompleted,
