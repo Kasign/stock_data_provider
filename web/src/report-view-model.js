@@ -49,7 +49,7 @@ function parseISO(value, label) {
 
 // 日期级发布时间只保留年月日，不能转换成零点时间冒充精确时刻。
 function parseDateOnly(value, label) {
-  if (!nonEmptyString(value) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (!nonEmptyString(value) || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw fail(label + " 必须是 YYYY-MM-DD 日期");
   }
   const parsed = new Date(value + "T00:00:00Z");
@@ -296,7 +296,7 @@ export function projectReportView(response) {
       }
       item.canonical_url = parsedURL.href;
     }
-    const hasPublishedAt = item.published_at !== null;
+    const hasPublishedAt = item.published_at !== null && item.published_at !== undefined;
     const hasPublishedDate = nonEmptyString(item.published_date);
     if (hasPublishedAt === hasPublishedDate) {
       throw fail("新闻必须且只能提供 published_at 或 published_date");
