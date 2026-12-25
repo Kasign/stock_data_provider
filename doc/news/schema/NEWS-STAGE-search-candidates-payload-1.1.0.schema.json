@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:kasign:stock_data_provider:news:stage:search_candidates:payload:1.0.0",
+  "$id": "urn:kasign:stock_data_provider:news:stage:search_candidates:payload:1.1.0",
   "title": "News Search Candidates Stage Payload",
   "type": "object",
   "properties": {
