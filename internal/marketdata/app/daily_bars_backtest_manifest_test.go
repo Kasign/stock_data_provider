@@ -62,3 +62,21 @@ func TestBuildDailyBarsBacktestSnapshotRejectsInvalidCallerAndPurpose(t *testing
 		t.Fatal("unexpected payload kind")
 	}
 }
+
+
+func TestBuildDailyBarsBacktestSnapshotAllowsMissingOptionalAmount(t *testing.T) {
+	query, read := validDailyBarsBacktestFixture()
+	read.Bars[0].ExactValues.RawAmount = nil
+	read.Bars[0].ExactValues.RawAmountEvidence = nil
+	read.Bars[0].ExactValues.AmountCNY = nil
+	read.Bars[0].ExactValues.AmountCNYEvidence = nil
+	input, err := BuildDailyBarsBacktestInput(query, read)
+	if err != nil { t.Fatal(err) }
+	bar := input.Payload.Bars[0]
+	if bar.RawAmount != nil || bar.AmountCNY != nil || bar.RawAmountUnit != "" || bar.RawAmountField != "" {
+		t.Fatalf("missing optional amount must remain absent without orphan metadata: %+v", bar)
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("missing optional amount must not invalidate otherwise usable daily bars: %v", err)
+	}
+}

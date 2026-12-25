@@ -211,7 +211,6 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		result := DailyBarsBacktestBar{
 			TradeDate: bar.TradeDate, Open: exact.Open, High: exact.High, Low: exact.Low, Close: exact.Close,
 			OpenEvidence: openEvidence, HighEvidence: highEvidence, LowEvidence: lowEvidence, CloseEvidence: closeEvidence,
-			RawVolumeUnit: bar.RawVolumeUnit, RawAmountUnit: bar.RawAmountUnit, RawAmountField: bar.RawAmountField,
 			VolumeUnit: bar.VolumeUnit, AmountUnit: bar.AmountUnit,
 			SourceRef: bar.Source, SourceVersion: bar.SourceVersion, NormalizationVersion: bar.NormalizationVersion,
 			FetchedAt: optionalCloseSeriesTimeValue(bar.FetchedAt), NormalizedAt: optionalCloseSeriesTimeValue(bar.NormalizedAt),
@@ -228,6 +227,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			}
 			value := exact.RawVolume
 			result.RawVolume, result.RawVolumeEvidence = &value, &evidence
+			result.RawVolumeUnit = bar.RawVolumeUnit
 		}
 		if exact.RawAmount != nil {
 			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.RawAmount, exact.RawAmountEvidence, false)
@@ -239,6 +239,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			}
 			value := *exact.RawAmount
 			result.RawAmount, result.RawAmountEvidence = &value, &evidence
+			result.RawAmountUnit, result.RawAmountField = bar.RawAmountUnit, bar.RawAmountField
 		}
 		if exact.AmountCNY != nil {
 			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.AmountCNY, exact.AmountCNYEvidence, false)
