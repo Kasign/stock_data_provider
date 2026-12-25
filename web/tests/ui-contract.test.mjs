@@ -1547,7 +1547,11 @@ test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   const chatNav = chatNavStart >= 0 && chatNavEnd >= 0 ? html.slice(chatNavStart, chatNavEnd) : "";
   assert.match(chatNav, /title="问股 API 已接入，登录 Owner Session 后使用">API已接入/);
   assert.doesNotMatch(chatNav, /待接入/);
-  assert.match(html, /class="nav-link-state" title="[^"]*待接入[^"]*">待接入/);
+  const quantNavStart = html.indexOf('data-view="quant"');
+  const quantNavEnd = html.indexOf("</button>", quantNavStart);
+  const quantNav = quantNavStart >= 0 && quantNavEnd >= 0 ? html.slice(quantNavStart, quantNavEnd) : "";
+  assert.match(quantNav, /title="策略定义与研究 Run 评估已接入；独立回测执行接口待接入">策略已接入/);
+  assert.doesNotMatch(quantNav, />待接入</);
   assert.match(html, /nav-link-state/);
   assert.match(stylesheet, /nav-link-state/);
 });
