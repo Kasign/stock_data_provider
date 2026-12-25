@@ -171,9 +171,9 @@ Owner Session **没有默认用户名/密码**，身份固定为 `owner`。首�
 4. 验证登录态：
 
 ```bash
-# 部署机执行，把 Cookie 名/值换成浏览器实际值（HTTP 环境按第 3.2 节改名后为 owner_session）
+# 部署机执行，把 Cookie 名和值换成浏览器实际值；Cookie 名使用 .env 中的 OWNER_SESSION_COOKIE_NAME
 curl -s -o /dev/null -w '%{http_code}\n' \
-  -H 'Cookie: owner_session=<浏览器中的 Cookie 值>' \
+  -H 'Cookie: <OWNER_SESSION_COOKIE_NAME>=<浏览器中的 Cookie 值>' \
   http://127.0.0.1:8092/api/v1/owner/session
 ```
 
