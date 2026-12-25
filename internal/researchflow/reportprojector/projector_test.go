@@ -447,27 +447,27 @@ func TestClassifyNewsTimePositionUsesPublishedAt(t *testing.T) {
 	tradeDates := []string{"2026-12-03"}
 	systemAsOf := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	publishedAt := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
-	got := classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	got := classifyNewsTimePosition(&publishedAt, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "来源发布时间晚于目标交易日") {
 		t.Fatalf("PublishedAt after trade date should be described as later background, got %q", got)
 	}
 	publishedAt = time.Date(2026, 12, 2, 1, 0, 0, 0, time.UTC)
-	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(&publishedAt, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "来源发布时间早于目标交易日") {
 		t.Fatalf("PublishedAt before trade date should be explicit, got %q", got)
 	}
 	publishedAt = time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC) // 09:00 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(&publishedAt, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "盘前") {
 		t.Fatalf("pre-market publication should be distinguished, got %q", got)
 	}
 	publishedAt = time.Date(2026, 12, 3, 2, 30, 0, 0, time.UTC) // 10:30 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(&publishedAt, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "上午交易时段") {
 		t.Fatalf("intraday publication should be distinguished, got %q", got)
 	}
 	publishedAt = time.Date(2026, 12, 3, 7, 30, 0, 0, time.UTC) // 15:30 Asia/Shanghai
-	got = classifyNewsTimePosition(&publishedAt, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(&publishedAt, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "收盘后") {
 		t.Fatalf("post-close publication should be distinguished, got %q", got)
 	}
