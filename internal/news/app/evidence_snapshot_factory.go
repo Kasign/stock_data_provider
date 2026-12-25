@@ -67,6 +67,10 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 		return EvidenceSnapshot{}, ErrInvalidEvidenceQuery
 	}
 	items := make([]EvidenceSnapshotItem, 0, len(records))
+	var publishedAtTo *time.Time
+	if request.Filters != nil {
+		publishedAtTo = request.Filters.PublishedAtTo
+	}
 	for _, record := range records {
 		if record.Version.ID == "" ||
 			record.Version.NewsID == "" ||
@@ -77,10 +81,7 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 			record.Observation.ObservedAt.IsZero() ||
 			!validEvidencePublication(record.Version, GetEvidenceRequest{
 				SystemAsOf: request.SystemAsOf,
-				PublishedAtTo: func() *time.Time {
-					if request.Filters == nil { return nil }
-					return request.Filters.PublishedAtTo
-				}(),
+				PublishedAtTo: publishedAtTo,
 			}) {
 			return EvidenceSnapshot{}, ErrInvalidEvidenceSnapshot
 		}
