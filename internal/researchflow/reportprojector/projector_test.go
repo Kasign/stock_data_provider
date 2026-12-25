@@ -478,6 +478,49 @@ func TestClassifyNewsTimePositionUsesPublishedAt(t *testing.T) {
 	}
 }
 
+func TestExplanationInputPreservesDateOnlyNewsPublication(t *testing.T) {
+	asOf := projectionRequest().SystemAsOf
+	publishedDate := "2026-12-03"
+	sourceVersion, sourceLocator := "version-date-only", "news-date-only"
+	fingerprint := strings.Repeat("d", 64)
+	evidence := []researchapp.EvidenceRecord{{
+		EvidenceID: "ev-date-only",
+		EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: "source:date-only",
+			SourceVersion: &sourceVersion, SourceLocator: &sourceLocator,
+			ContentLevel: "summary", PublishedDate: publishedDate,
+			SystemAsOf: asOf, SystemObservedAt: asOf.Add(2 * time.Hour),
+			QualityStatus: "valid", Limitations: []string{},
+		},
+		ContentFingerprint: fingerprint,
+	}}
+	contents := []EvidenceContent{{
+		EvidenceID: "ev-date-only", NewsID: sourceLocator, VersionID: sourceVersion,
+		SourceRef: "source:date-only", NewsContentFingerprint: fingerprint,
+		Title: "仅日期发布时间新闻", ContentLevel: "summary",
+		ContentExcerpt: "这条新闻只提供发布日期，没有具体时刻。",
+		PublishedDate: publishedDate, SystemAsOf: asOf,
+		SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid",
+	}}
+
+	input, err := explanationInput(
+		projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-date-only"},
+		evidence, contents, nil, nil, researchapp.ReportConclusion{},
+	)
+	if err != nil {
+		t.Fatalf("date-only News should be accepted after Shanghai day end: %v", err)
+	}
+	if !strings.Contains(input, "发布时间："+publishedDate+"（仅日期，未提供具体时刻）") {
+		t.Fatalf("report input must preserve date-only publication precision: %s", input)
+	}
+	if strings.Contains(input, publishedDate+" 00:00:00") {
+		t.Fatalf("report input must not fabricate a midnight publication time: %s", input)
+	}
+	if !strings.Contains(input, "无法确认盘中发布时间") {
+		t.Fatalf("same-day date-only News must not be described as intraday-known: %s", input)
+	}
+}
+
 func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	sourceVersion, sourceLocator := "version:1", "news:1"
