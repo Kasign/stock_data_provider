@@ -36,7 +36,6 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 	}
 }
 
-
 func TestDailyBarsBacktestPayloadMatchesGolden(t *testing.T) {
 	query, read := validDailyBarsBacktestFixture()
 	input, err := BuildDailyBarsBacktestInput(query, read)

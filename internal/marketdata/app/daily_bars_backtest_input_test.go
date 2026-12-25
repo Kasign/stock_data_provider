@@ -110,7 +110,6 @@ func TestBuildDailyBarsBacktestInputRejectsProviderOutsideAllowlist(t *testing.T
 	}
 }
 
-
 func TestBuildDailyBarsBacktestInputRejectsLimitAboveSchemaMaximum(t *testing.T) {
 	query, snapshot := validDailyBarsBacktestFixture()
 	query.Limit = 1001
