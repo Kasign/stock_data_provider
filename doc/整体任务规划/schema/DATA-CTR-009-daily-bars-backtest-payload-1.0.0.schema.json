@@ -71,10 +71,6 @@
         {
           "if": { "properties": { "evidence_kind": { "const": "protocol_fixed_scale" } }, "required": ["evidence_kind"] },
           "then": { "required": ["protocol_scale"] }
-        },
-        {
-          "if": { "properties": { "evidence_kind": { "const": "provider_contract" } }, "required": ["evidence_kind"] },
-          "then": { "required": ["source_fraction_digits"] }
         }
       ]
     },
