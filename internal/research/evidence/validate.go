@@ -71,6 +71,15 @@ func (e Evidence) Validate() error {
 	if err := validateRequiredUTC("system_as_of", e.SystemAsOf); err != nil {
 		return err
 	}
+	if e.PublishedDate != "" {
+		parsed, err := time.Parse("2006-01-02", e.PublishedDate)
+		if err != nil || parsed.Format("2006-01-02") != e.PublishedDate {
+			return fmt.Errorf("published_date must use YYYY-MM-DD")
+		}
+	}
+	if e.SourceOwner == SourceNews && ((e.PublishedAt == nil) == (e.PublishedDate == "")) {
+		return fmt.Errorf("news evidence requires exactly one of published_at or published_date")
+	}
 	for _, item := range []struct {
 		name  string
 		value *time.Time
@@ -142,13 +151,19 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 	if e.SystemAsOf.After(runAsOf) {
 		return fmt.Errorf("evidence system_as_of is later than Run system_as_of")
 	}
-	// 新闻以 PublishedAt 作为唯一业务时间；采集时间只用于诊断。
+	// 精确时刻按 UTC 比较；日期级新闻要等上海自然日结束后才可见。
 	if e.SourceOwner == SourceNews {
-		if e.PublishedAt == nil || e.PublishedAt.IsZero() {
-			return fmt.Errorf("published_at is unknown; news evidence is not strict-PIT eligible")
-		}
-		if e.PublishedAt.After(e.SystemAsOf) {
+		if e.PublishedAt != nil && e.PublishedAt.After(e.SystemAsOf) {
 			return fmt.Errorf("published_at is later than evidence system_as_of")
+		}
+		if e.PublishedDate != "" {
+			location, err := time.LoadLocation("Asia/Shanghai")
+			if err != nil {
+				location = time.FixedZone("Asia/Shanghai", 8*60*60)
+			}
+			if e.PublishedDate >= e.SystemAsOf.In(location).Format("2006-01-02") {
+				return fmt.Errorf("published_date is not fully elapsed at evidence system_as_of")
+			}
 		}
 	}
 	return nil
@@ -167,6 +182,7 @@ func (e Evidence) ComputeContentFingerprint() (string, error) {
 		"evidence_type":             string(e.EvidenceType),
 		"limitations":               e.Limitations,
 		"published_at":              nullableTime(e.PublishedAt),
+		"published_date":            nullableStringValue(e.PublishedDate),
 		"quality_status":            string(e.QualityStatus),
 		"source_locator":            nullableString(e.SourceLocator),
 		"source_owner":              string(e.SourceOwner),

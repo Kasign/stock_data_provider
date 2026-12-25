@@ -93,6 +93,7 @@ type EvidenceDraft struct {
 	ClaimRef                *string    `json:"claim_ref"`
 	SubjectRefs             []string   `json:"subject_refs"`
 	PublishedAt             *time.Time `json:"published_at"`
+	PublishedDate           string     `json:"published_date,omitempty"`
 	SystemObservedAt        time.Time  `json:"system_observed_at"`
 	ValidTimeStart          *time.Time `json:"valid_time_start"`
 	ValidTimeEnd            *time.Time `json:"valid_time_end"`
@@ -630,6 +631,7 @@ func toDomainEvidence(v EvidenceDraft) researchevidence.Evidence {
 		SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef), SubjectRefs: cloneStrings(v.SubjectRefs),
 		PublishedAt:      cloneTime(v.PublishedAt),
+		PublishedDate:    v.PublishedDate,
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: researchevidence.Stance(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),
@@ -644,7 +646,7 @@ func fromDomainEvidence(v researchevidence.Evidence) EvidenceRecord {
 		DiscoveryProvider: cloneString(v.DiscoveryProvider), PublisherName: cloneString(v.PublisherName),
 		PublisherDomain: cloneString(v.PublisherDomain), SourceVersion: cloneString(v.SourceVersion), SourceLocator: cloneString(v.SourceLocator),
 		DerivedFromRefs: cloneStrings(v.DerivedFromRefs), ClaimRef: cloneString(v.ClaimRef),
-		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt),
+		SubjectRefs: cloneStrings(v.SubjectRefs), PublishedAt: cloneTime(v.PublishedAt), PublishedDate: v.PublishedDate,
 		SystemObservedAt: v.SystemObservedAt, ValidTimeStart: cloneTime(v.ValidTimeStart), ValidTimeEnd: cloneTime(v.ValidTimeEnd),
 		SystemAsOf: v.SystemAsOf, Stance: string(v.Stance), Confidence: cloneFloat(v.Confidence),
 		ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion),

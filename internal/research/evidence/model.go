@@ -65,6 +65,7 @@ type Evidence struct {
 	ClaimRef                *string       `json:"claim_ref"`
 	SubjectRefs             []string      `json:"subject_refs"`
 	PublishedAt             *time.Time    `json:"published_at"`
+	PublishedDate           string        `json:"published_date,omitempty"`
 	SystemObservedAt        time.Time     `json:"system_observed_at"`
 	ValidTimeStart          *time.Time    `json:"valid_time_start"`
 	ValidTimeEnd            *time.Time    `json:"valid_time_end"`
