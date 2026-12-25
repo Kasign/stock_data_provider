@@ -106,14 +106,20 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 	request.AddCookie(newsEvidenceCookie())
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK { t.Fatalf("status = %d; body=%s", response.Code, response.Body.String()) }
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
+	}
 	var payload struct {
-		SchemaVersion string `json:"schema_version"`
+		SchemaVersion  string     `json:"schema_version"`
 		Item struct {
-			PublishedAt *time.Time `json:"published_at"`
-			PublishedDate string `json:"published_date"`
+			PublishedAt   *time.Time `json:"published_at"`
+			PublishedDate string     `json:"published_date"`
 		} `json:"item"`
 	}
-	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil { t.Fatal(err) }
-	if payload.SchemaVersion != "1.1.0" || payload.Item.PublishedAt != nil || payload.Item.PublishedDate != "2026-12-04" { t.Fatalf("date-only publication was not preserved: %+v", payload) }
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.SchemaVersion != "1.1.0" || payload.Item.PublishedAt != nil || payload.Item.PublishedDate != "2026-12-04" {
+		t.Fatalf("date-only publication was not preserved: %+v", payload)
+	}
 }
