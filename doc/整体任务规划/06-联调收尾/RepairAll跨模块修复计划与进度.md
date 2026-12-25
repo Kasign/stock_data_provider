@@ -1,3 +1,12 @@
+## 2026-12-25 WebUI 日期级新闻展示修正与自动化结果
+
+- 新增测试第一次失败的原因是测试误把报告视图的原始 `published_at` 字段写成 camelCase 断言；已修正测试字段，未改动服务端 DTO 或报告数据。
+- 修正提交：`e3868f21`。
+- 该代码提交的 WebUI checks 已通过（Run `51720123144`，包含 JS 语法检查与 760 项单元测试）；Browser Smoke 仍运行中，Required Checks / Integration CI 尚未完成。
+- `d00e0cd9` 的 WebUI 单测 759/760 通过，唯一失败为测试字段断言，后续已修正。不得把旧提交失败套用到修正提交，也不得提前宣称整个仓库 CI 通过。
+
+---
+
 ## 2026-12-25 WebUI 日期级新闻报告展示修复
 
 - **问题**：后端 RunResult 的 `PersistedNewsItem` 已包含 `published_date`，但 WebUI 完整报告模型仅校验 `published_at`，渲染器也只展示 UTC 精确时间，日期级新闻在页面丢失发布日期。
