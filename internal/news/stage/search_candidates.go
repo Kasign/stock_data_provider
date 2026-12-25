@@ -47,6 +47,7 @@ type Candidate struct {
 	CanonicalURL    string     `json:"canonical_url"`
 	PublishedAtRaw  string     `json:"published_at_raw"`
 	PublishedAt     *time.Time `json:"published_at"`
+	PublishedDate   string     `json:"published_date,omitempty"`
 	FetchedAt       *time.Time `json:"fetched_at"`
 	NormalizedAt    *time.Time `json:"normalized_at"`
 	ObservedAt      time.Time  `json:"observed_at"`
@@ -168,7 +169,7 @@ func marshalSearchCandidates(result domain.SearchResult) (json.RawMessage, error
 			Title: candidate.Title, ProviderSummary: candidate.ProviderSummary,
 			SubjectRefs: append([]string{}, candidate.SubjectRefs...),
 			RawURL:      candidate.RawURL, CanonicalURL: candidate.CanonicalURL,
-			PublishedAtRaw: candidate.PublishedAtRaw, PublishedAt: toUTC(candidate.PublishedAt),
+			PublishedAtRaw: candidate.PublishedAtRaw, PublishedAt: toUTC(candidate.PublishedAt), PublishedDate: candidate.PublishedDate,
 			FetchedAt: toUTC(candidate.FetchedAt), NormalizedAt: toUTC(candidate.NormalizedAt),
 			ObservedAt: candidate.ObservedAt.UTC(), QueryDimension: candidate.QueryDimension,
 			MissingFields: append([]string{}, candidate.MissingFields...),

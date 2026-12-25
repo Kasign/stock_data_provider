@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
@@ -40,6 +41,8 @@ func ValidatePayloadJSON(raw json.RawMessage) error {
 			return errors.New("news stage: candidate observation and missing_fields are required")
 		}
 		if (candidate.PublishedAt != nil && candidate.PublishedAt.IsZero()) ||
+			(candidate.PublishedAt != nil && candidate.PublishedDate != "") ||
+			(candidate.PublishedDate != "" && !validCandidatePublishedDate(candidate.PublishedDate)) ||
 			(candidate.FetchedAt != nil && candidate.FetchedAt.IsZero()) ||
 			(candidate.NormalizedAt != nil && candidate.NormalizedAt.IsZero()) {
 			return errors.New("news stage: candidate contains a zero optional timestamp")
@@ -98,6 +101,11 @@ func ValidateQualitySummaryJSON(raw json.RawMessage) error {
 		}
 	}
 	return nil
+}
+
+func validCandidatePublishedDate(value string) bool {
+	parsed, err := time.Parse("2006-01-02", value)
+	return err == nil && parsed.Format("2006-01-02") == value
 }
 
 func validSearchStatus(status domain.SearchStatus) bool {
