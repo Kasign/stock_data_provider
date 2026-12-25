@@ -473,10 +473,32 @@ try {
     }));
   });
   const noCredentialPage = await noCredentialContext.newPage();
-  await noCredentialPage.route("**/api/**", route => route.fulfill({
-    status: 503, contentType: "application/json",
-    body: JSON.stringify({ error: { message: "not configured" } })
-  }));
+  await noCredentialPage.route("**/api/**", async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    // Owner 会话与业务 Provider 凭据相互独立；本用例只模拟 Owner 已登录。
+    if (pathname === "/api/v1/owner/setup") {
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ mode: "login" })
+      });
+    }
+    if (pathname === "/api/v1/owner/session") {
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ authenticated: true, expires_at: "2026-11-04T04:00:00Z" })
+      });
+    }
+    if (pathname === "/api/v1/owner/session/csrf") {
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify({ csrf_token: "browser-research-csrf" })
+      });
+    }
+    return route.fulfill({
+      status: 503, contentType: "application/json",
+      body: JSON.stringify({ error: { message: "not configured" } })
+    });
+  });
   await noCredentialPage.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
   await openStockFinancialPanel(noCredentialPage, "600519.SH");
   await noCredentialPage.locator("#load-valuations").click();
