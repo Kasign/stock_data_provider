@@ -163,7 +163,7 @@ type GetEvidenceRequest struct {
 }
 
 // ResearchEvidenceRecord is the stable, read-only DTO consumed by Research.
-// Historical Evidence must carry PublishedAt; collection timestamps remain optional audit metadata.
+// 历史新闻 Evidence 必须带精确发布时间或日期级发布时间；采集时间只作审计。
 type ResearchEvidenceRecord struct {
 	NewsID                string                        `json:"news_id"`
 	ObservationID         string                        `json:"observation_id"`
@@ -180,6 +180,7 @@ type ResearchEvidenceRecord struct {
 	PublisherName         *string                       `json:"publisher_name,omitempty"`
 	PublisherDomain       *string                       `json:"publisher_domain,omitempty"`
 	PublishedAt           *time.Time                    `json:"published_at"`
+	PublishedDate         string                        `json:"published_date,omitempty"`
 	PublishedAtRaw        *string                       `json:"published_at_raw,omitempty"`
 	SystemObservedAt      time.Time                     `json:"system_observed_at"`
 	FetchedAt             *time.Time                    `json:"fetched_at,omitempty"`

@@ -125,11 +125,8 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		(!validEvidenceUTC(observation.RetentionUntil) || !observation.RetentionUntil.After(observation.ObservedAt)) {
 		return false
 	}
-	if version.PublishedAt == nil || version.PublishedAt.IsZero() ||
-		!validEvidenceUTC(*version.PublishedAt) ||
-		version.PublishedAt.After(request.SystemAsOf) ||
-		(request.PublishedAtTo != nil && version.PublishedAt.After(*request.PublishedAtTo)) {
-		// 发布时间缺失或晚于研究截止点的新闻，不属于本次历史 Evidence。
+	if !validEvidencePublication(version, request) {
+		// 日期级发布时间必须等到上海自然日结束后才进入历史 Evidence。
 		return false
 	}
 	if observation.PayloadPurgedAt != nil {
@@ -140,6 +137,32 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		}
 	}
 	return true
+}
+
+// validEvidencePublication 只接受来源明确给出的精确时刻或日期，绝不以采集时间补齐。
+func validEvidencePublication(version domain.NewsItemVersion, request GetEvidenceRequest) bool {
+	if version.PublishedAt != nil {
+		return version.PublishedDate == "" && !version.PublishedAt.IsZero() && validEvidenceUTC(*version.PublishedAt) &&
+			!version.PublishedAt.After(request.SystemAsOf) &&
+			(request.PublishedAtTo == nil || !version.PublishedAt.After(*request.PublishedAtTo))
+	}
+	if version.PublishedDate == "" {
+		return false
+	}
+	parsed, err := time.Parse("2006-01-02", version.PublishedDate)
+	if err != nil || parsed.Format("2006-01-02") != version.PublishedDate {
+		return false
+	}
+	cutoff := request.SystemAsOf.UTC()
+	if request.PublishedAtTo != nil && request.PublishedAtTo.Before(cutoff) {
+		cutoff = request.PublishedAtTo.UTC()
+	}
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		location = time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	// 只有截止点已经进入下一上海自然日，前一日的日期级新闻才可见。
+	return version.PublishedDate < cutoff.In(location).Format("2006-01-02")
 }
 
 func researchEvidenceRecordFromPIT(
@@ -160,6 +183,7 @@ func researchEvidenceRecordFromPIT(
 		BusinessQualityStatus: EvidenceBusinessQualityUnknown,
 		QualityStatus:         EvidenceQualityUnknown,
 		PublishedAt:           cloneEvidenceTime(pit.Version.PublishedAt),
+		PublishedDate:         pit.Version.PublishedDate,
 		SystemObservedAt:      pit.Version.ObservedAt.UTC(),
 		ContentLevel:          actualEvidenceContentLevel(layers),
 		SystemAsOf:            request.SystemAsOf.UTC(),
