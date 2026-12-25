@@ -674,7 +674,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	child.stop(t)
 
 	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
-	// 本项明确验证无目标标的新闻时的降级报告；不把无关 RSS 新闻冒充目标标的证据。
+	// 第二项故意准备晚于 Risk 交易日的近期 Feed 新闻，确认报告不会把事后新闻混入历史分析。
 	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
@@ -684,7 +684,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		)
 	})
 
-	t.Run("report.research 正向历史 Feed News Evidence 完整报告生成与授权读回", func(t *testing.T) {
+	t.Run("report.research 超出 Risk 交易日的 Feed News 不进入完整报告", func(t *testing.T) {
 		newsConfig := newsFeedStartupConfig(t)
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
@@ -1105,11 +1105,13 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("unexpected persisted report L3 identity or Quant/Risk content: %+v", payload)
 	}
 	if expectNewsEvidence {
-		if len(payload.Sources.EvidenceRefs) == 0 {
-			t.Fatalf("positive report L3 did not materialize News Evidence into the complete report: prepared=%+v payload=%+v", preparedEvidence, payload)
+		// News Prepare 阶段按 Run 时点选出近期 Feed；但 Risk 交易日更早时，
+		// Projector 必须按 Risk 交易日再次做 PIT 截止，不能把事后新闻导入报告。
+		if len(preparedEvidence.NewsIDs) != 1 || len(payload.Sources.EvidenceRefs) != 0 ||
+			len(payload.Sources.ClaimRefs) != 0 || len(payload.Conclusion.NewsConclusionRefs) != 0 ||
+			!containsString(payload.Conclusion.DegradeReasons, "news_evidence_not_pit_visible") {
+			t.Fatalf("Feed News later than Risk trade date must be excluded from the historical report: prepared=%+v payload=%+v", preparedEvidence, payload)
 		}
-		t.Logf("positive report L3 News Evidence persisted: news_ids=%v evidence_refs=%v claim_refs=%v news_conclusion_refs=%v",
-			preparedEvidence.NewsIDs, payload.Sources.EvidenceRefs, payload.Sources.ClaimRefs, payload.Conclusion.NewsConclusionRefs)
 	} else if len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
 		len(payload.Conclusion.NewsConclusionRefs) != 0 {
 		t.Fatalf("no-news report L3 must not fabricate Evidence, Claim or News Conclusion refs: %+v", payload.Sources)
