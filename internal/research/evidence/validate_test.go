@@ -148,7 +148,7 @@ func TestEvidenceStrictPITUsesPublishedAtAndKeepsObservationAudit(t *testing.T) 
 	withoutPublication := goldenEvidence(t)
 	withoutPublication.PublishedAt = nil
 	setFingerprint(t, &withoutPublication)
-	if err := withoutPublication.ValidateForStrictPIT(withoutPublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "exactly one of published_at or published_date") {
+	if err := withoutPublication.ValidateForStrictPIT(withoutPublication.SystemAsOf); err == nil || !strings.Contains(err.Error(), "both unknown") {
 		t.Fatalf("missing PublishedAt should be rejected, got %v", err)
 	}
 

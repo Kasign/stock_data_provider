@@ -77,8 +77,8 @@ func (e Evidence) Validate() error {
 			return fmt.Errorf("published_date must use YYYY-MM-DD")
 		}
 	}
-	if e.SourceOwner == SourceNews && ((e.PublishedAt == nil) == (e.PublishedDate == "")) {
-		return fmt.Errorf("news evidence requires exactly one of published_at or published_date")
+	if e.SourceOwner == SourceNews && e.PublishedAt != nil && e.PublishedDate != "" {
+		return fmt.Errorf("news evidence cannot set both published_at and published_date")
 	}
 	for _, item := range []struct {
 		name  string
@@ -153,6 +153,9 @@ func (e Evidence) validatePITEnvelope(runAsOf time.Time) error {
 	}
 	// 精确时刻按 UTC 比较；日期级新闻要等上海自然日结束后才可见。
 	if e.SourceOwner == SourceNews {
+		if e.PublishedAt == nil && e.PublishedDate == "" {
+			return fmt.Errorf("published_at and published_date are both unknown; news evidence is not strict-PIT eligible")
+		}
 		if e.PublishedAt != nil && e.PublishedAt.After(e.SystemAsOf) {
 			return fmt.Errorf("published_at is later than evidence system_as_of")
 		}
