@@ -704,3 +704,25 @@ func TestCollectSourceDoesNotFetchCNINFOPDFOutsideAllowlist(t *testing.T) {
 		t.Fatalf("missing-field diagnostics do not identify the rejected attachment URL: %v", result.Entries[0].Candidate.MissingFields)
 	}
 }
+
+
+func TestCollectSourcePreservesDateOnlyPublication(t *testing.T) {
+	body := `<?xml version="1.0"?><rss version="2.0"><channel><title>媒体 Feed</title><item><guid>item-date-only</guid><title>日期级新闻</title><link>https://publisher.example/story/date-only</link><description>来源摘要</description><pubDate>2026-11-04</pubDate></item></channel></rss>`
+	transport := &sourceTransportStub{response: feedResponse(body, "application/rss+xml", http.StatusOK)}
+	useCase := NewCollectSource(sourceCatalogStub{registration: approvedSourceRegistration()}, transport)
+
+	result, err := useCase.Execute(context.Background(), validCollectRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Entries) != 1 {
+		t.Fatalf("collected entries=%+v", result.Entries)
+	}
+
+	// 日期级发布时间必须从 Feed 原文贯通到 Candidate，不能补造具体时分秒。
+	candidate := result.Entries[0].Candidate
+	if candidate.PublishedAtRaw != "2026-11-04" || candidate.PublishedAt != nil ||
+		candidate.PublishedDate != "2026-11-04" || len(candidate.MissingFields) != 0 {
+		t.Fatalf("日期级发布时间没有正确保留: %+v", candidate)
+	}
+}
