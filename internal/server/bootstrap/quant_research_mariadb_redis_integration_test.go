@@ -1102,6 +1102,11 @@ func runReportResearchMariaDBRedisL3(
 			EvidenceRefs    []string `json:"evidence_refs"`
 			ClaimRefs       []string `json:"claim_refs"`
 		} `json:"sources"`
+		NewsItems []struct {
+			NewsID        string     `json:"news_id"`
+			PublishedAt   *time.Time `json:"published_at"`
+			PublishedDate string     `json:"published_date"`
+		} `json:"news_items"`
 		Conclusion struct {
 			Actionability      string   `json:"actionability"`
 			DataStatus         string   `json:"data_status"`
@@ -1126,6 +1131,8 @@ func runReportResearchMariaDBRedisL3(
 		// 新闻发布时间晚于 Risk 交易日，但早于 Run SystemAsOf；它应保留为事后背景证据。
 		if len(preparedEvidence.NewsIDs) != 1 || len(payload.Sources.EvidenceRefs) != 1 ||
 			len(payload.Sources.ClaimRefs) == 0 || len(payload.Conclusion.NewsConclusionRefs) == 0 ||
+			len(payload.NewsItems) != 1 || payload.NewsItems[0].NewsID != preparedEvidence.NewsIDs[0] ||
+			payload.NewsItems[0].PublishedAt == nil || payload.NewsItems[0].PublishedDate != "" ||
 			containsString(payload.Conclusion.DegradeReasons, "news_evidence_not_pit_visible") {
 			t.Fatalf("Feed News before Run cutoff must materialize even when later than Risk trade date: prepared=%+v payload=%+v", preparedEvidence, payload)
 		}
