@@ -221,12 +221,12 @@ func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 	}
 
 	// 日期级发布时间不能证明发生在同一天的盘中查询起点之后；只有上海零点起点可以包含整天。
-	middayFrom := time.Date(2026, 11, 4, 4, 0, 0, 0, time.UTC) // 上海时间 12:00
+	middayFrom := time.Date(2026, 11, 4, 4, 0, 0, 0, time.UTC)    // 上海时间 12:00
 	midnightFrom := time.Date(2026, 11, 3, 16, 0, 0, 0, time.UTC) // 上海时间 11 月 4 日 00:00
 	rangeRequest := app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: nextDayCutoff,
-		Filters: &app.EvidenceQueryFilters{NewsIDs: []string{newsID}, PublishedAtFrom: &middayFrom},
+		Filters:  &app.EvidenceQueryFilters{NewsIDs: []string{newsID}, PublishedAtFrom: &middayFrom},
 		PageSize: 10,
 	}
 	middayRecords, err := repository.ListEvidenceVersionsAt(ctx, rangeRequest)
