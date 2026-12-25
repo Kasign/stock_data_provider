@@ -190,6 +190,7 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	var securityID, metricTradeDate, fallbackTradeDate string
 	identityResultCount := 0
 	metricResultCount := 0
+	fallbackTradeDateMismatch := false
 	for _, envelope := range envelopes {
 		// 每种 Quant 结果都必须属于同一证券和同一个 Run 的 PIT 时点。
 		// Trend/Risk 的业务交易日可能与指标数据最新日期不同，因此不能覆盖指标日期。
@@ -234,8 +235,9 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 			inputs = append(inputs, converted...)
 		default:
 			// Risk/Trend 只用于确认证券身份和无指标时的兜底交易日，不推导可比较数值。
-			if metricResultCount == 0 && fallbackTradeDate != envelope.TradeDate {
-				return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains identity results from mixed trade dates", ErrStrategyEvaluationInput)
+			// 先记录兜底日期是否冲突；如果后面找到了指标，最终日期应以指标为准。
+			if fallbackTradeDate != envelope.TradeDate {
+				fallbackTradeDateMismatch = true
 			}
 		}
 	}
@@ -245,6 +247,9 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	tradeDate := fallbackTradeDate
 	if metricResultCount > 0 {
 		tradeDate = metricTradeDate
+	} else if fallbackTradeDateMismatch {
+		// 没有任何指标时，只能依赖 Risk/Trend 确认交易日；多个日期无法确定唯一研究对象。
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains identity results from mixed trade dates", ErrStrategyEvaluationInput)
 	}
 	systemAsOf := expectedSystemAsOf
 
