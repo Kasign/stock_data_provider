@@ -297,6 +297,34 @@ func TestRunEvidenceMaterializerRetriesLedgerFailureWithoutDuplicatingResearchEv
 	}
 }
 
+func TestRunEvidenceMaterializerRejectsLedgerEvidenceWithDifferentRunSystemAsOf(t *testing.T) {
+	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
+	staleAsOf := asOf.Add(-24 * time.Hour)
+	publishedAt := staleAsOf.Add(-time.Hour)
+	sourceVersion, sourceLocator := "version:stale", "news:1"
+	research := &reportServiceStub{evidence: map[string]researchapp.EvidenceRecord{
+		"res_evidence_stale": {
+			EvidenceID: "res_evidence_stale",
+			EvidenceDraft: researchapp.EvidenceDraft{
+				SourceOwner: "news", SourceRef: "source:1",
+				SourceVersion: &sourceVersion, SourceLocator: &sourceLocator,
+				ContentLevel: "summary", PublishedAt: &publishedAt,
+				SystemAsOf: staleAsOf, SystemObservedAt: staleAsOf.Add(-time.Hour),
+			},
+		},
+	}}
+	ledger := &evidenceLedgerStub{refs: map[string]string{"run:1/news:1": "res_evidence_stale"}}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+
+	if _, err := materializer.ReadEvidence(context.Background(), "run:1"); err == nil {
+		t.Fatal("Ledger Evidence created at another SystemAsOf must not be reused by this Run")
+	}
+	if len(read.requests) != 0 || research.imported != 0 {
+		t.Fatalf("mismatched Ledger Evidence must fail before News content read or re-import: reads=%d imports=%d",
+			len(read.requests), research.imported)
+	}
+}
+
 func TestRunEvidenceMaterializerHonoursConcurrentLedgerWinner(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{refs: map[string]string{"run:1/news:1": "res_evidence_winner"}}
