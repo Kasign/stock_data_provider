@@ -191,10 +191,16 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("production WorkflowSet does not contain current quant.research@1.4.0")
 	}
 
-	expectedSystemAsOf, err := platformtime.EndOfDayUTC(l3SeedRiskTradeDate, "Asia/Shanghai")
+	// 历史 Run 的截止点取交易日上海时区日末，不依赖已移除的时间工具包。
+	shanghaiLocation, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
-		t.Fatalf("resolve historical L3 Run cutoff: %v", err)
+		t.Fatalf("load Shanghai timezone for historical L3 Run: %v", err)
 	}
+	tradeDate, err := time.ParseInLocation("2006-01-02", l3SeedRiskTradeDate, shanghaiLocation)
+	if err != nil {
+		t.Fatalf("parse historical L3 trade date: %v", err)
+	}
+	expectedSystemAsOf := tradeDate.AddDate(0, 0, 1).Add(-time.Nanosecond).UTC()
 	precollectedOrderBookRef, precollectedOrderBookAsOf := seedQuantResearchL3OrderBook(
 		t, ctx, l3DataStore, l3SeedRiskTradeDate, expectedSystemAsOf,
 	)
