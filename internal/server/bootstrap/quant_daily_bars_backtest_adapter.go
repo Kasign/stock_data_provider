@@ -59,9 +59,17 @@ func (a *quantDailyBarsBacktestAdapter) ReadAuthorizedDailyBarsBacktestSnapshot(
 	if m.SnapshotRef != snapshotRef || m.PurposeCode != purpose {
 		return quantcontract.DailyBarsBacktestSnapshot{}, errors.New("Data backtest Snapshot identity mismatch")
 	}
-	payload, err := json.Marshal(s.Payload)
+	payloadJSON, err := json.Marshal(s.Payload)
 	if err != nil {
 		return quantcontract.DailyBarsBacktestSnapshot{}, err
+	}
+	var payload quantcontract.DailyBarsBacktestPayload
+	if err := json.Unmarshal(payloadJSON, &payload); err != nil {
+		return quantcontract.DailyBarsBacktestSnapshot{}, fmt.Errorf("decode Data backtest Payload contract: %w", err)
+	}
+	if payload.SchemaVersion != quantcontract.DailyBarsBacktestPayloadSchemaVersion ||
+		payload.PayloadKind != quantcontract.DailyBarsBacktestPayloadKind {
+		return quantcontract.DailyBarsBacktestSnapshot{}, errors.New("Data backtest Payload schema identity mismatch")
 	}
 	sources := make([]quantcontract.DailyBarsBacktestSource, len(m.Sources))
 	for i, v := range m.Sources {
