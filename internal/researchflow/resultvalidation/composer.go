@@ -107,7 +107,7 @@ func ComposeResult(input ResultCompositionInput, quantRegistry *Registry) (Compo
 	if err := validateResearchContext(input.Context, input.SystemAsOf); err != nil {
 		return ComposedResearchResult{}, err
 	}
-	// 历史研究中的 News Evidence 必须具有截止点前的 PublishedAt；采集时间不参与准入。
+	// 历史研究中的 News Evidence 必须具有截止点前的精确时刻或已完整结束的上海自然日；采集时间不参与准入。
 	evidenceIDs, err := validateResearchEvidence(input.Evidence, input.SystemAsOf)
 	if err != nil {
 		return ComposedResearchResult{}, err
@@ -576,6 +576,24 @@ func validateResearchContext(value researchapp.ResearchContext, expectedSystemAs
 	return nil
 }
 
+func researchEvidencePublicationPITSafe(publishedAt *time.Time, publishedDate string, systemAsOf time.Time) bool {
+	if publishedAt != nil {
+		return publishedDate == "" && !publishedAt.IsZero() && isUTC(*publishedAt) && !publishedAt.After(systemAsOf)
+	}
+	if publishedDate == "" {
+		return false
+	}
+	parsed, err := time.Parse("2006-01-02", publishedDate)
+	if err != nil || parsed.Format("2006-01-02") != publishedDate {
+		return false
+	}
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		location = time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	return publishedDate < systemAsOf.In(location).Format("2006-01-02")
+}
+
 func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSystemAsOf time.Time) (map[string]struct{}, error) {
 	ids := make(map[string]struct{}, len(values))
 	for _, value := range values {
@@ -592,8 +610,7 @@ func validateResearchEvidence(values []researchapp.EvidenceRecord, expectedSyste
 			return nil, fmt.Errorf("%w: invalid Research Evidence %q", ErrInvalidResultComposition, value.EvidenceID)
 		}
 		// SystemObservedAt 是采集审计时间；只有 News 的 PublishedAt 决定新闻业务 PIT。
-		if draft.SourceOwner == "news" && (draft.PublishedAt == nil || draft.PublishedAt.IsZero() ||
-			!isUTC(*draft.PublishedAt) || draft.PublishedAt.After(draft.SystemAsOf)) {
+		if draft.SourceOwner == "news" && !researchEvidencePublicationPITSafe(draft.PublishedAt, draft.PublishedDate, draft.SystemAsOf) {
 			return nil, fmt.Errorf("%w: News Evidence %q has an invalid published_at for its system_as_of",
 				ErrInvalidResultComposition, value.EvidenceID)
 		}

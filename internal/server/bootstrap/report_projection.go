@@ -118,6 +118,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 			NewsContentFingerprint: content.ContentFingerprint,
 			ContentLevel:           string(content.ContentLevel), ContentExcerpt: excerpt,
 			PublishedAt:      cloneReportProjectionTime(content.PublishedAt),
+			PublishedDate:    content.PublishedDate,
 			SystemObservedAt: content.SystemObservedAt, SystemAsOf: content.SystemAsOf,
 			QualityStatus: string(content.QualityStatus),
 		})
@@ -146,7 +147,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
 			// 重用旧 Ledger 记录时也要复核研究日期，不能让旧的越界版本绕过新截止规则。
 			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 		}
@@ -226,7 +227,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 		string(value.ContentLevel) != record.ContentLevel ||
 		!value.SystemAsOf.Equal(record.SystemAsOf) ||
 		!value.SystemObservedAt.Equal(record.SystemObservedAt) ||
-		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) {
+		!sameReportProjectionTime(value.PublishedAt, record.PublishedAt) || value.PublishedDate != record.PublishedDate {
 		return newscontract.ResearchEvidenceRecord{}, fmt.Errorf("authorized News content does not match Research Evidence %q", record.EvidenceID)
 	}
 	return value, nil
@@ -235,6 +236,24 @@ func (m *runEvidenceMaterializer) readReportContent(
 func validReportNewsFingerprint(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && len(decoded) == 32
+}
+
+func reportProjectionPublicationBeforeCutoff(publishedAt *time.Time, publishedDate string, cutoff time.Time) bool {
+	if publishedAt != nil {
+		return publishedDate == "" && !publishedAt.After(cutoff)
+	}
+	if publishedDate == "" {
+		return false
+	}
+	parsed, err := time.Parse("2006-01-02", publishedDate)
+	if err != nil || parsed.Format("2006-01-02") != publishedDate {
+		return false
+	}
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		location = time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	return publishedDate < cutoff.In(location).Format("2006-01-02")
 }
 
 func sameReportProjectionTime(left, right *time.Time) bool {
