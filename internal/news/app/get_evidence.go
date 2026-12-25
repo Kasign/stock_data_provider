@@ -140,15 +140,19 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 }
 
 func effectiveEvidenceCutoff(request GetEvidenceRequest) time.Time {
-	cutoff := effectiveEvidenceCutoff(request)
+	cutoff := request.SystemAsOf.UTC()
+	if request.PublishedAtTo != nil && request.PublishedAtTo.Before(cutoff) {
+		cutoff = request.PublishedAtTo.UTC()
+	}
 	return cutoff
 }
 
 // validEvidencePublication 只接受来源明确给出的精确时刻或日期，绝不以采集时间补齐。
 func validEvidencePublication(version domain.NewsItemVersion, request GetEvidenceRequest) bool {
+	cutoff := effectiveEvidenceCutoff(request)
 	if version.PublishedAt != nil {
-		return version.PublishedDate == "" && !version.PublishedAt.IsZero() && validEvidenceUTC(*version.PublishedAt) &&
-			!version.PublishedAt.After(effectiveEvidenceCutoff(request))
+		return version.PublishedDate == "" && !version.PublishedAt.IsZero() &&
+			validEvidenceUTC(*version.PublishedAt) && !version.PublishedAt.After(cutoff)
 	}
 	if version.PublishedDate == "" {
 		return false
@@ -156,10 +160,6 @@ func validEvidencePublication(version domain.NewsItemVersion, request GetEvidenc
 	parsed, err := time.Parse("2006-01-02", version.PublishedDate)
 	if err != nil || parsed.Format("2006-01-02") != version.PublishedDate {
 		return false
-	}
-	cutoff := request.SystemAsOf.UTC()
-	if request.PublishedAtTo != nil && request.PublishedAtTo.Before(cutoff) {
-		cutoff = request.PublishedAtTo.UTC()
 	}
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
