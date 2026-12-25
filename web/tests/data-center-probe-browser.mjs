@@ -133,6 +133,7 @@ try {
     const json = (status, body) => route.fulfill({
       status, contentType: "application/json", body: JSON.stringify(body)
     });
+    if (pathname.endsWith("/api/v1/owner/setup") && request.method() === "GET") return json(200, { mode: "login" });
     if (pathname.endsWith("/api/v1/owner/session") && request.method() === "GET") return json(200, { authenticated: true, expires_at: "2026-11-19T10:00:00Z" });
     if (pathname.endsWith("/api/v1/owner/session/csrf") && request.method() === "POST") return json(200, { authenticated: true, csrf_token: "browser-probe-csrf" });
     if (pathname.endsWith("/healthz")) return json(200, { status: "ok" });
