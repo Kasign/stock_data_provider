@@ -9,7 +9,7 @@
 
 > 适用环境：部署机 `192.168.3.101` 上的 Root Server 单入口（docker-compose，web:8093 → server:8092）。
 > 责任边界：本文所有步骤由**用户在部署机执行**；代码侧旧 Analysis 删除与 WebUI Researchflow 迁移已完成并通过 CI，无需再改代码。
-> 更新日期：2026-12-07。部署地址和容器名按当前目标环境确认；配置项以当前分支的 `.env.example`、Compose 文件和 Server Config Loader 为准。
+> 更新日期：2026-12-25。部署地址和容器名按当前目标环境确认；配置项以当前分支的 `.env.example`、Compose 文件和 Server Config Loader 为准。
 > 关键提醒：预采集和 Run 必须使用目标市场最近一个**已收盘交易日**。不要固定沿用本文示例日期；执行前先从当前交易日历/数据源确认日期。
 
 ## 0. 先确认四个地址/路径
