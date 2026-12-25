@@ -51,6 +51,19 @@ try {
   const thirdMarketStocksResponseGate = new Promise(resolve => { releaseThirdMarketStocksResponse = resolve; });
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
+    // Owner Session 与行情 Provider 凭据相互独立；本测试只模拟 Owner 会话成功。
+    if (url.pathname === "/api/v1/owner/setup" && route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "login" }) });
+      return;
+    }
+    if (url.pathname === "/api/v1/owner/session" && route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, expires_at: "2026-11-04T05:00:00Z" }) });
+      return;
+    }
+    if (url.pathname === "/api/v1/owner/session/csrf" && route.request().method() === "POST") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ csrf_token: "screening-browser-csrf" }) });
+      return;
+    }
     if (url.pathname === "/api/v1/market/stocks") {
       marketStocksRequests += 1;
       if (marketStocksRequests === 2 && holdSecondMarketStocksResponse) {
