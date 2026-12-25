@@ -34,8 +34,8 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
+	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
