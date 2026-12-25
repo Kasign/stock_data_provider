@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { DEFAULT_SUBVIEW } from "../src/shell/router.js";
 import { buildQuantStrategyDefinition, readAllQuantStrategies } from "../src/quant-strategies.js";
 
 test("策略定义构造器保留多条规则、规则编号和 all/any 组合", () => {
@@ -67,4 +69,23 @@ test("策略分页游标不推进时明确失败，不无限循环", async () =>
     items: [{ strategy_ref: "strategy_1", current_version: 1, name: "策略", rules: { rules: [] } }],
     next_cursor: "same-cursor"
   }), {}), /分页游标没有推进/);
+});
+
+test("策略与回测默认打开已接入的策略管理，而不是待接入的因子研究", () => {
+  assert.equal(DEFAULT_SUBVIEW.quant, "strategy");
+});
+
+test("策略列表不在 Owner Session 恢复前自动请求，并提供退出登录清理入口", async () => {
+  const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\bvoid\s+refresh\(\)\s*;/);
+  assert.match(source, /return \{ refresh, clear \};/);
+});
+
+test("主入口在 Owner Session 恢复、登录及进入策略页时刷新策略列表", async () => {
+  const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(source, /const quantStrategies = bindQuantStrategies\(/);
+  assert.match(source, /if \(state\.view === "quant"\) void quantStrategies\.refresh\(\);/);
+  assert.match(source, /else if \(nextView === "quant"\) void quantStrategies\.refresh\(\);/);
+  assert.match(source, /refreshAuthenticatedWorkspace\(\);\s*return true;/);
+  assert.match(source, /quantStrategies\.clear\(\);/);
 });
