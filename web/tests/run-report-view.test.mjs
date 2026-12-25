@@ -339,6 +339,41 @@ test("renderRunReportView 将结论、时间、新闻证据和引用按阅读层
   assert.match(quant.textContent, /12.5/);
 });
 
+test("日期级新闻发布时间在报告中按原始精度展示", () => {
+  const report = validReport({
+    news_items: [{
+      evidence_id: "ev_date", news_id: "news_date", source_ref: "source_date",
+      canonical_url: "", title: "日期级新闻", publisher_name: "示例来源", publisher_domain: "example.com",
+      published_at: null, published_date: "2026-12-03", available_at: "2026-12-04T00:00:00Z",
+      content_level: "summary", content_excerpt: "仅提供发布日期。", quality_status: "valid",
+      availability_status: "verified", limitations: []
+    }]
+  });
+  const view = projectReportView(validEnvelope({ report }));
+  assert.equal(view.newsItems[0].publishedAt, null);
+  assert.equal(view.newsItems[0].publishedDate, "2026-12-03");
+  const document = new FakeDocument();
+  renderRunReportView({ document, view, runStatusLabel: "已完成" });
+  const news = document.querySelector("#task-result-structured").children
+    .find(section => section.className.includes("report-news"));
+  assert.match(news.textContent, /发布时间（仅日期）/);
+  assert.match(news.textContent, /2026-12-03（未提供具体时刻）/);
+  assert.doesNotMatch(news.textContent, /2026-12-03 00:00:00/);
+});
+
+test("报告模型拒绝缺失或冲突的新闻发布时间字段", () => {
+  for (const item of [
+    { published_at: null, published_date: "" },
+    { published_at: "2026-12-03T00:00:00Z", published_date: "2026-12-03" },
+    { published_at: null, published_date: "2026-02-30" }
+  ]) {
+    const report = validReport({
+      news_items: [{ ...validReport().news_items[0], ...item }]
+    });
+    assert.throws(() => projectReportView(validEnvelope({ report })), /published_at 或 published_date|有效日期/);
+  }
+});
+
 test("完整报告投影保留全部来源字段", () => {
   const view = projectReportView(validEnvelope());
   assert.equal(view.sources.contextId, "ctx_1");
