@@ -48,6 +48,31 @@ func TestLLMQuestionAnswerGeneratorUsesNoToolsAndRecordsActualModel(t *testing.T
 	}
 }
 
+func TestLLMQuestionAnswerGeneratorUsesFullDeclaredOutputLimit(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted, OutputText: "完整回答",
+	}}
+	generator, err := NewLLMQuestionAnswerGenerator(
+		provider, "test-provider", "test-model", time.Second,
+		llm.CapabilityState{
+			ProviderID: "test-provider", ModelID: "test-model",
+			MaxOutputTokensLimit: 8192,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := QuestionPlan{Domains: []DataDomain{DomainGeneral}}
+	if _, err := generator.Generate(context.Background(), "请详细分析", QuestionDataResult{
+		Prepared: PreparedQuestion{Status: PreparationReady, Plan: &plan},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if provider.request.MaxOutputTokens != 8192 {
+		t.Fatalf("回答输出上限 = %d，期望使用模型声明的 8192 tokens", provider.request.MaxOutputTokens)
+	}
+}
+
 func TestLLMQuestionAnswerGeneratorGeneralModeSupportsResearchTopics(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		Status: llm.ResponseCompleted, OutputText: "可以从商业模式、盈利质量和估值假设进行比较。",
