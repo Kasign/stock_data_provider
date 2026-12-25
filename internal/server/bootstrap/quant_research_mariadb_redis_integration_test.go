@@ -674,7 +674,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	child.stop(t)
 
 	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
-	// 第二项故意准备晚于 Risk 交易日的近期 Feed 新闻，确认报告不会把事后新闻混入历史分析。
+	// 第二项验证近期 Feed 新闻晚于 Risk 交易日、但早于 Run SystemAsOf 时仍作为事后背景进入报告。
 	t.Run("report.research 完整报告生成与授权读回", func(t *testing.T) {
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
@@ -684,7 +684,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		)
 	})
 
-	t.Run("report.research 超出 Risk 交易日的 Feed News 不进入完整报告", func(t *testing.T) {
+	t.Run("report.research 正向历史 Feed News Evidence 完整报告生成与授权读回", func(t *testing.T) {
 		newsConfig := newsFeedStartupConfig(t)
 		runReportResearchMariaDBRedisL3(
 			t, ctx, shared, db, dataModule, capacity, principalCtx,
@@ -1105,12 +1105,11 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("unexpected persisted report L3 identity or Quant/Risk content: %+v", payload)
 	}
 	if expectNewsEvidence {
-		// News Prepare 阶段按 Run 时点选出近期 Feed；但 Risk 交易日更早时，
-		// Projector 必须按 Risk 交易日再次做 PIT 截止，不能把事后新闻导入报告。
-		if len(preparedEvidence.NewsIDs) != 1 || len(payload.Sources.EvidenceRefs) != 0 ||
-			len(payload.Sources.ClaimRefs) != 0 || len(payload.Conclusion.NewsConclusionRefs) != 0 ||
-			!containsString(payload.Conclusion.DegradeReasons, "news_evidence_not_pit_visible") {
-			t.Fatalf("Feed News later than Risk trade date must be excluded from the historical report: prepared=%+v payload=%+v", preparedEvidence, payload)
+		// 新闻发布时间晚于 Risk 交易日，但早于 Run SystemAsOf；它应保留为事后背景证据。
+		if len(preparedEvidence.NewsIDs) != 1 || len(payload.Sources.EvidenceRefs) != 1 ||
+			len(payload.Sources.ClaimRefs) == 0 || len(payload.Conclusion.NewsConclusionRefs) == 0 ||
+			containsString(payload.Conclusion.DegradeReasons, "news_evidence_not_pit_visible") {
+			t.Fatalf("Feed News before Run cutoff must materialize even when later than Risk trade date: prepared=%+v payload=%+v", preparedEvidence, payload)
 		}
 	} else if len(payload.Sources.EvidenceRefs) != 0 || len(payload.Sources.ClaimRefs) != 0 ||
 		len(payload.Conclusion.NewsConclusionRefs) != 0 {
