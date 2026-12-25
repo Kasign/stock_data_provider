@@ -380,7 +380,9 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
         item.quality_status === "valid" ? "positive" : "warning");
       card.append(badges);
       appendKeyValueLines(document, card, [
-        ["发布时间（UTC）", item.published_at],
+        item.published_at !== null
+          ? ["发布时间（UTC）", item.published_at]
+          : ["发布时间（仅日期）", item.published_date + "（未提供具体时刻）"],
         ["可见时间 available_at（UTC）", item.available_at],
         ["Evidence ID", item.evidence_id],
         ["News ID", item.news_id],
