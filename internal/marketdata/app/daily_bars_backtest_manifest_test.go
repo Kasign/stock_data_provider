@@ -63,7 +63,6 @@ func TestBuildDailyBarsBacktestSnapshotRejectsInvalidCallerAndPurpose(t *testing
 	}
 }
 
-
 func TestBuildDailyBarsBacktestSnapshotAllowsMissingOptionalAmount(t *testing.T) {
 	query, read := validDailyBarsBacktestFixture()
 	read.Bars[0].ExactValues.RawAmount = nil
@@ -71,7 +70,9 @@ func TestBuildDailyBarsBacktestSnapshotAllowsMissingOptionalAmount(t *testing.T)
 	read.Bars[0].ExactValues.AmountCNY = nil
 	read.Bars[0].ExactValues.AmountCNYEvidence = nil
 	input, err := BuildDailyBarsBacktestInput(query, read)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	bar := input.Payload.Bars[0]
 	if bar.RawAmount != nil || bar.AmountCNY != nil || bar.RawAmountUnit != "" || bar.RawAmountField != "" {
 		t.Fatalf("missing optional amount must remain absent without orphan metadata: %+v", bar)

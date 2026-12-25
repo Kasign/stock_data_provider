@@ -14,7 +14,7 @@ import (
 
 const (
 	DailyBarsBacktestManifestSchemaVersion = "1.0.0"
-	dailyBarsBacktestSnapshotRefPrefix = "data_snapshot:sha256:"
+	dailyBarsBacktestSnapshotRefPrefix     = "data_snapshot:sha256:"
 )
 
 // DailyBarsBacktestManifest 将输入内容、调用身份、用途和 PIT 时点绑定。
