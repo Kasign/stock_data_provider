@@ -166,8 +166,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \\
 Owner Session **没有默认用户名/密码**，身份固定为 `owner`。首次部署流程：
 
 1. 浏览器打开 `http://127.0.0.1:8093`（必须与你配置的 `OWNER_SESSION_PUBLIC_ORIGIN` 完全一致）。
-2. 首次部署时，全屏登录页会根据服务端返回的 `setup_required` 模式直接显示密码初始化表单；设置成功后再登录，不需要先进入工作台设置页。对应端点为 `POST /api/v1/owner/setup`，服务端使用 Argon2id 保存密码（参数即第 3.2 节三项）。
-3. 使用设置好的密码登录，对应端点 `POST /api/v1/owner/session`。成功后写入 HttpOnly Cookie，Path 为 `/api`；CSRF Token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。当前 `.env.example` 的 HTTP 调试值为 `OWNER_SESSION_COOKIE_NAME=owner_session`、`OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 部署应配置 `__Secure_owner_session` 与 `true`。
+2. 首次部署时，全屏登录页会根据服务端返回的 `setup_required` 模式直接显示密码初始化表单；对应端点为 `POST /api/v1/owner/setup`，服务端使用 Argon2id 保存密码，并在成功响应中直接签发 Owner Session、设置 HttpOnly Cookie 和返回 CSRF Token，因此首次设置后不需要再单独登录，也不需要先进入工作台设置页。
+3. 后续在新浏览器或 Session 过期后，使用设置好的密码登录，对应端点 `POST /api/v1/owner/session`。成功后同样写入 HttpOnly Cookie，Path 为 `/api`；CSRF Token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。当前 `.env.example` 的 HTTP 调试值为 `OWNER_SESSION_COOKIE_NAME=owner_session`、`OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 部署应配置 `__Secure_owner_session` 与 `true`。
 4. 验证登录态：
 
 ```bash
