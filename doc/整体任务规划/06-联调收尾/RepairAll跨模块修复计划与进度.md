@@ -1,3 +1,13 @@
+## 2026-12-25 Browser Smoke 收口与部署验收文档校正
+
+- **当前分支**：`repair_all`；本节更新前 HEAD 为 `67e881ff54d958d2537ec9357c2fb4a4be2f45d5`，未切换或修改其他分支。
+- **Owner Session 浏览器验收**：Browser Smoke Run `51772315511`（源码 SHA `7f23e39cffc1a24e04be2aa1debb80f9a34d1692`）全部 22 个步骤成功，包括行情分页生命周期；Required Checks Run `51772344717`（SHA `423ad161c6467c7cbcac11edb9be1073a5049d13`）全部成功。对应失败根因是各 Browser Context 的 Owner Session fixture 不完整，已全量检查 14 个脚本并补齐最后一处行情分页夹具，没有放宽业务断言。
+- **WEB-004 复核**：Stage 结构化诊断和时间已展示；Attempt 通过独立 Owner Session API 读取，失败不阻断 Run/Stage 刷新。Run 创建前 Quant 预准备是无独立 Run 身份的数据预热，失败会记录 Server 日志并继续创建，Worker Stage 再执行权威读取和 PIT 校验；不再为预热增加第二套持久化事件流。项目问题台账已按此结论更新。
+- **时间语义注释**：校正 Quant 预准备、Researchflow CreateRun 和 WebUI Attempt API 的过期注释，明确 Quant 预准备先于 Run `SystemAsOf` 采样；未改变业务执行逻辑。
+- **部署清单同步**：修正 Run 历史分页接口、首次设置密码后自动签发 Session、Owner Cookie HTTP/HTTPS 配置、Risk 自动预准备及历史盘口边界，以及 `/results` 与完整报告 `/result` 的验收区别。
+- **验证边界**：本轮后续提交仅改中文注释和文档，没有修改业务逻辑；未为这些注释/文档改动重复运行 CI。最新完整自动化成功证据仍以上述两个 Run 为准。真实 NAS 部署、真实 Provider/Risk 数据、真实 LLM Gateway、RunResult 持久化回读及双浏览器恢复仍未验收；不能把 Browser Smoke 或 Required Checks 通过等同于生产闭环完成。
+- **下一步**：以部署清单和当前 `repair_all` HEAD 核对目标环境配置，完成部署后的 Owner Session、真实行情/Risk Run、完整报告及跨浏览器回读验收；没有真实凭据或环境访问时保持 `NOT_RUN`，不使用合成数据替代。
+
 ## 2026-12-25 完整报告 PIT 与跨进程回读修复
 
 - 报告 Evidence Materializer 原先误用 Quant Risk 的 `trade_date` 作为新闻发布时间上限，排除了晚于交易日、但早于 Run 冻结 `SystemAsOf` 的事后背景新闻。现统一改为 Run `SystemAsOf`；Risk 交易日只用于报告解释新闻时间位置。
