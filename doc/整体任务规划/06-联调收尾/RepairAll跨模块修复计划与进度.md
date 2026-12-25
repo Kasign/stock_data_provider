@@ -1,11 +1,12 @@
-## 2026-12-25 修复完整报告新闻 PIT 截止时间
+## 2026-12-25 完整报告 PIT 与跨进程回读修复
 
-- 报告 Evidence Materializer 原先误用 Quant Risk 的 `trade_date` 作为新闻发布时间上限，排除了晚于交易日、但早于 Run 冻结 `SystemAsOf` 的事后背景新闻。
-- 现已统一改为 Run `SystemAsOf`，用于 Evidence 导入、授权复读、Ledger 复用和内容读取；Risk 交易日只用于报告解释新闻时间位置，不承担新闻 PIT 截止。
-- 补充 Materializer 单测，并恢复真实 MariaDB/Redis L3 正向 Feed Evidence 报告验收。
-- 日期级新闻解释测试补齐证券和 Quant 交易日夹具，测试意图保持不变。
-- 本轮代码修复提交：`df864948`、`4c283748`、`8729ff82`、`452cb08e`；相关测试夹具提交：`01c26d42`、`28a6bf52`。
-- 当前 HEAD 自动化结果待确认，不能把上一 HEAD 的 CI 失败当作本轮修复后的结果。
+- 报告 Evidence Materializer 原先误用 Quant Risk 的 `trade_date` 作为新闻发布时间上限，排除了晚于交易日、但早于 Run 冻结 `SystemAsOf` 的事后背景新闻。现统一改为 Run `SystemAsOf`；Risk 交易日只用于报告解释新闻时间位置。
+- Ledger 复用时校验 Research Evidence 的 `SystemAsOf` 与当前 Run 一致；不匹配时作为数据完整性错误处理，不静默拼接其他截止时点的证据。
+- MariaDB/Redis L3 正向 Feed Evidence 测试恢复，验证晚于 Risk 交易日但早于 Run 截止时间的新闻可作为背景证据进入报告。
+- 增加全新 MySQL Run Repository 的持久化回读断言：报告的 RunRef、ResultRef、SchemaVersion 与 JSON 正文必须与授权读回结果完全一致。
+- WebUI 另已修复历史 Run 切换、服务地址切换、新建 Run 时旧 `runReport` 残留问题；测试覆盖两处活动 Run 重置和新建 Run 重置。
+- 当前代码基线：`9f0b491e79cb11f5ed5c0a5c05219773db1c3cc2`。前一代码节点仅有 gofmt 失败，已修正；最新 Go Test Suite、Integration CI、Required Checks 仍在运行，不能提前宣称通过。
+- 真实 NAS 双浏览器登录、历史 Run 恢复和真实 Provider 数据仍需现场验收。
 
 ---
 
