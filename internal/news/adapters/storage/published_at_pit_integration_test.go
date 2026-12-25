@@ -160,3 +160,98 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 		}(), versionID)
 	}
 }
+
+
+func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
+	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
+	if dsn == "" {
+		t.Skip("set NEWS_MARIADB_TEST_DSN to run News PublishedDate PIT integration")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	db, err := sql.Open("mysql", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+		t.Fatalf("apply News migrations: %v", err)
+	}
+	repository, err := NewMySQLRepository(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
+	newsID := "published-date-pit-news-" + suffix
+	observationID := "published-date-pit-observation-" + suffix
+	versionID := "published-date-pit-version-" + suffix
+	publishedDate := "2026-11-04"
+	sameDayCutoff := time.Date(2026, 11, 4, 15, 59, 59, 0, time.UTC)
+	nextDayCutoff := time.Date(2026, 11, 4, 16, 0, 0, 0, time.UTC)
+	observedAt := time.Now().UTC().Add(time.Minute)
+	retentionUntil := observedAt.Add(time.Hour)
+	if err := insertIntegrationNewsItem(ctx, db, newsID); err != nil {
+		t.Fatalf("insert News item: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "UPDATE news_items SET published_date = ? WHERE news_id = ?", publishedDate, newsID); err != nil {
+		t.Fatalf("set News published_date: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO news_observations (observation_id, idempotency_key, source_id, provider_code, candidate_json, observed_at, identity_status, news_id, retention_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		observationID, observationID+"-key", "published-date-pit-source", "test-provider",
+		[]byte("{\"title\":\"PublishedDate PIT fixture\",\"published_date\":\"2026-11-04\"}"), observedAt, "matched", newsID, retentionUntil); err != nil {
+		t.Fatalf("insert date-only Observation: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO news_item_versions (version_id, news_id, version_no, fingerprint, title, content_json, published_date, observed_at, observation_id) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)",
+		versionID, newsID, strings.Repeat("c", 64), "PublishedDate PIT fixture",
+		[]byte("{\"title\":\"PublishedDate PIT fixture\"}"), publishedDate, observedAt, observationID); err != nil {
+		t.Fatalf("insert date-only Version: %v", err)
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{NewsID: newsID, VersionID: versionID, SystemAsOf: sameDayCutoff}); !errors.Is(err, app.ErrEvidencePITNotFound) {
+		t.Fatalf("date-only News must be hidden before Shanghai day end, got %v", err)
+	}
+	record, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{NewsID: newsID, VersionID: versionID, SystemAsOf: nextDayCutoff})
+	if err != nil {
+		t.Fatalf("date-only News should be visible after Shanghai day end: %v", err)
+	}
+	if record.Version.PublishedAt != nil || record.Version.PublishedDate != publishedDate {
+		t.Fatalf("date-only publication was changed: %+v", record.Version)
+	}
+
+	// 同一上海自然日内，日期级记录与精确时刻记录无法证明先后，必须整体标记歧义。
+	exactVersionID := versionID + "-exact"
+	exactPublishedAt := time.Date(2026, 11, 4, 8, 0, 0, 0, time.UTC) // 上海时间 16:00
+	exactObservationID := observationID + "-exact"
+	if _, err := db.ExecContext(ctx, "INSERT INTO news_observations (observation_id, idempotency_key, source_id, provider_code, candidate_json, observed_at, identity_status, news_id, retention_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		exactObservationID, exactObservationID+"-key", "published-date-pit-source", "test-provider",
+		[]byte("{\"title\":\"Exact time version\"}"), observedAt.Add(time.Second), "matched", newsID, retentionUntil); err != nil {
+		t.Fatalf("insert exact-time Observation: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, "INSERT INTO news_item_versions (version_id, news_id, version_no, fingerprint, title, content_json, published_at, observed_at, observation_id) VALUES (?, ?, 2, ?, ?, ?, ?, ?, ?)",
+		exactVersionID, newsID, strings.Repeat("d", 64), "Exact time version",
+		[]byte("{\"title\":\"Exact time version\"}"), exactPublishedAt, observedAt.Add(time.Second), exactObservationID); err != nil {
+		t.Fatalf("insert exact-time Version: %v", err)
+	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{NewsID: newsID, SystemAsOf: nextDayCutoff}); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("same Shanghai date without comparable precision must be ambiguous, got %v", err)
+	}
+	request := app.ListEvidenceRequest{
+		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
+		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: nextDayCutoff,
+		Filters: &app.EvidenceQueryFilters{NewsIDs: []string{newsID}, PublishedAtTo: &nextDayCutoff}, PageSize: 10,
+	}
+	count, err := repository.CountAmbiguousEvidenceVersionsAt(ctx, request)
+	if err != nil || count != 1 {
+		t.Fatalf("ambiguous date-only/exact versions count=%d err=%v, want 1", count, err)
+	}
+	listed, err := repository.ListEvidenceVersionsAt(ctx, request)
+	if err != nil {
+		t.Fatalf("list ambiguous date-only versions: %v", err)
+	}
+	if len(listed) != 0 {
+		t.Fatalf("ambiguous same-day versions must be excluded from List, got %+v", listed)
+	}
+}
