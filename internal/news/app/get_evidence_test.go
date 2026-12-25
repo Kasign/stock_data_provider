@@ -378,7 +378,9 @@ func TestGetEvidenceAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 
 	pit.Version.PublishedDate = "2026-11-09"
 	usecase, err = NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) {
 		t.Fatalf("same Shanghai calendar day must remain PIT-invisible, got %v", err)

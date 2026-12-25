@@ -334,7 +334,9 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	payload.NewsItems[0].PublishedAt = nil
 	payload.NewsItems[0].PublishedDate = "2026-11-08"
 	dateOnlyJSON, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), dateOnlyJSON); err != nil {
 		t.Fatalf("date-only RunResult NewsItem violates published schema: %v; json=%s", err, dateOnlyJSON)
 	}
