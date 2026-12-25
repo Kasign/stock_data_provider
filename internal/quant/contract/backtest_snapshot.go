@@ -78,6 +78,7 @@ type DailyBarsBacktestPayload struct {
 // Data 已完成精度、PIT、授权和指纹验证；Server 只做类型映射，不重算行情值。
 type DailyBarsBacktestSnapshot struct {
 	SnapshotRef           string
+	ManifestFingerprint   string
 	ManifestSchemaVersion string
 	PayloadSchemaVersion  string
 	PayloadKind           string

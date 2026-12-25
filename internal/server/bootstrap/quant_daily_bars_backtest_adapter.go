@@ -81,7 +81,7 @@ func (a *quantDailyBarsBacktestAdapter) ReadAuthorizedDailyBarsBacktestSnapshot(
 		sources[i] = quantcontract.DailyBarsBacktestSource{SourceRef: v.SourceRef, SourceVersion: version, ProviderInterfaceVersion: v.ProviderInterfaceVersion}
 	}
 	return quantcontract.DailyBarsBacktestSnapshot{
-		SnapshotRef: m.SnapshotRef, ManifestSchemaVersion: m.SchemaVersion, PayloadSchemaVersion: s.Payload.SchemaVersion,
+		SnapshotRef: m.SnapshotRef, ManifestFingerprint: m.ManifestFingerprint, ManifestSchemaVersion: m.SchemaVersion, PayloadSchemaVersion: s.Payload.SchemaVersion,
 		PayloadKind: s.Payload.PayloadKind, CallerRef: m.CallerRef, PurposeCode: m.PurposeCode, Symbol: m.Symbol,
 		StartDate: m.StartDate, EndDate: m.EndDate, AdjustmentBasis: string(m.AdjustmentBasis), SystemAsOf: m.SystemAsOf,
 		Sources: sources, PayloadFingerprint: s.PayloadFingerprint, Payload: payload,
