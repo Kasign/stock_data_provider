@@ -80,7 +80,7 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 	if store.record.ExpectedVersion != 7 || store.record.TerminalStatus != domain.RunFailed ||
 		store.record.TerminationReason != "deadline_exceeded" || store.record.ResultSummaryRef == "" ||
 		store.record.OutboxRef == "" || store.record.ResultRef == "" ||
-		store.record.ResultSchemaVersion != "2.5.0" || len(store.record.ResultPayload) == 0 ||
+		store.record.ResultSchemaVersion != "2.6.0" || len(store.record.ResultPayload) == 0 ||
 		got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
 		t.Fatalf("unexpected persistence record: %+v", store.record)
 	}

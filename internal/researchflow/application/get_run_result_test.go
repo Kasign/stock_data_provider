@@ -49,8 +49,8 @@ func validRunResultReadRecord() RunResultReadRecord {
 	return RunResultReadRecord{
 		ResultRef:     "result-1",
 		RunRef:        "run-1",
-		SchemaVersion: "2.5.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-1"}`),
+		SchemaVersion: "2.6.0",
+		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-1"}`),
 	}
 }
 
@@ -124,7 +124,7 @@ func TestGetRunResultRejectsMismatchedPersistedIdentity(t *testing.T) {
 
 func diagnosticRunResultReadRecord(status domain.RunStatus, reason string) RunResultReadRecord {
 	payload := json.RawMessage(`{
-		"schema_version":"2.5.0","run_ref":"run-1","report_status":"diagnostic",
+		"schema_version":"2.6.0","run_ref":"run-1","report_status":"diagnostic",
 		"run_status":"` + string(status) + `","termination_reason":"` + reason + `",
 		"report_diagnostic":{"reason_code":"terminal_diagnostic","message":"Run 执行诊断"},
 		"result_summary":{
@@ -135,7 +135,7 @@ func diagnosticRunResultReadRecord(status domain.RunStatus, reason string) RunRe
 			"actionability_status":"blocked"
 		}
 	}`)
-	return RunResultReadRecord{ResultRef: "result-1", RunRef: "run-1", SchemaVersion: "2.5.0", Payload: payload}
+	return RunResultReadRecord{ResultRef: "result-1", RunRef: "run-1", SchemaVersion: "2.6.0", Payload: payload}
 }
 
 func TestGetRunResultAllowsCancelledAndDeadlineTerminalRuns(t *testing.T) {
