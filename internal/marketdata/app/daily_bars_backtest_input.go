@@ -241,9 +241,11 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	}
 	sources := make([]DailyBarsBacktestSource, 0, len(sourceVersions))
 	for source, version := range sourceVersions {
-		providerVersion := version
+		// DailyBar.SourceVersion 是 Provider 数据版本，不是 Provider 接口版本。
+		// 两种版本语义不同，不能把数据版本冒充接口版本写入 Manifest。
+		providerDataVersion := version
 		sources = append(sources, DailyBarsBacktestSource{
-			SourceRef: source, SourceVersion: nil, ProviderInterfaceVersion: providerVersion,
+			SourceRef: source, SourceVersion: &providerDataVersion,
 		})
 	}
 	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
