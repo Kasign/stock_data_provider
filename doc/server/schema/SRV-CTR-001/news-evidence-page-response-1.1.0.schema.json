@@ -54,7 +54,6 @@
         "quality_status",
         "system_observed_at",
         "content_level",
-        "authorization_status",
         "system_as_of",
         "relation_status"
       ],
@@ -132,11 +131,6 @@
         "content_excerpt": {
           "type": "string",
           "maxLength": 4096
-        },
-        "authorization_status": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
         },
         "system_as_of": {
           "type": "string",
