@@ -67,10 +67,39 @@ try {
 
   for (const page of [first, second]) {
     await page.route("**/*", async route => {
-      const url = new URL(route.request().url());
+      const request = route.request();
+      const url = new URL(request.url());
+      // 该测试只验证设置页的跨标签存储；用服务端免密模式完成 Owner Session 初始化，
+      // 避免把新登录遮罩误当成设置页交互的一部分。
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/setup" && request.method() === "GET") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ schema_version: "1.0.0", mode: "open" })
+        });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session" && request.method() === "GET") {
+        return route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "server.session_unauthenticated", message: "当前浏览器没有有效的 Owner Session。" } })
+        });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session/anonymous" && request.method() === "POST") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            schema_version: "1.0.0",
+            authenticated: true,
+            csrf_token: "settings-browser-smoke-csrf",
+            expires_at: "2026-12-26T00:00:00Z"
+          })
+        });
+      }
       if (url.origin === baseUrl && (
         url.pathname.includes("/api/") ||
-        /\/(?:health\/(?:ready|live)|readyz|healthz)$/.test(url.pathname)
+        /\\/(?:health\\/(?:ready|live)|readyz|healthz)$/.test(url.pathname)
       )) {
         return route.fulfill({
           status: 503,
@@ -82,6 +111,10 @@ try {
     });
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
     await page.locator("#settings-form").waitFor({ state: "attached" });
+    await page.waitForFunction(() =>
+      document.querySelector("#owner-login-gate")?.hidden === true &&
+      document.querySelector("#owner-session-status-pill")?.textContent.includes("免密访问已开启")
+    );
   }
 
   await first.locator('.nav-link[data-view="settings"]').click();
