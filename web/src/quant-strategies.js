@@ -265,7 +265,7 @@ export function bindQuantStrategies({ getSettings }) {
       const cell = document.createElement("td");
       cell.colSpan = 5;
       cell.className = "table-empty";
-      cell.textContent = "服务端当前没有策略定义。";
+      cell.textContent = hasLoaded ? "服务端当前没有策略定义。" : "登录 Owner Session 后读取服务端策略列表。";
       row.append(cell);
       listBody.append(row);
       return;
@@ -317,6 +317,7 @@ export function bindQuantStrategies({ getSettings }) {
       return true;
     } catch (error) {
       strategies = [];
+      hasLoaded = false;
       renderList();
       populateTaskSelect();
       showFeedback("读取策略失败：" + (error?.message || "未知错误") + "。请确认 Owner Session 已登录后重试。", true);
@@ -398,6 +399,18 @@ export function bindQuantStrategies({ getSettings }) {
     if (button) beginEdit(button.dataset.editStrategyRef);
   });
 
-  void refresh();
-  return { refresh };
+  // 不在模块初始化时请求受保护接口；等待 Owner Session 恢复后由主入口显式刷新。
+  renderList();
+  populateTaskSelect();
+  showFeedback("请先登录 Owner Session 后读取服务端策略列表。", true);
+
+  function clear() {
+    strategies = [];
+    hasLoaded = false;
+    renderList();
+    populateTaskSelect();
+    showFeedback("请先登录 Owner Session 后读取服务端策略列表。", true);
+  }
+
+  return { refresh, clear };
 }
