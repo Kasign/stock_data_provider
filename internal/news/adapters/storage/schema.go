@@ -12,7 +12,7 @@ import (
 // Migration 仍是唯一 DDL 来源；这里仅声明启动校验需要的列名。
 var requiredNewsSchemaColumns = map[string][]string{
 	"news_items": {
-		"news_id", "canonical_url", "canonical_url_hash", "title", "publisher_name", "publisher_domain", "author", "published_at", "content_json", "content_fingerprint", "created_at", "updated_at",
+		"news_id", "canonical_url", "canonical_url_hash", "title", "publisher_name", "publisher_domain", "author", "published_date", "published_at", "content_json", "content_fingerprint", "created_at", "updated_at",
 	},
 	"news_identifiers": {
 		"source_id", "identifier_hash", "identifier_value", "news_id", "created_at",
@@ -21,7 +21,7 @@ var requiredNewsSchemaColumns = map[string][]string{
 		"observation_id", "idempotency_key", "source_id", "provider_code", "query_dimension", "endpoint_id", "source_policy_version_id", "endpoint_policy_version_id", "provider_output_policy_ref", "provider_output_policy_version_id", "policy_evaluated_at", "candidate_json", "observed_at", "retention_until", "payload_purged_at", "identity_status", "news_id", "reason_code",
 	},
 	"news_item_versions": {
-		"version_id", "news_id", "version_no", "fingerprint", "title", "publisher_name", "publisher_domain", "author", "published_at", "content_json", "observed_at", "observation_id",
+		"version_id", "news_id", "version_no", "fingerprint", "title", "publisher_name", "publisher_domain", "author", "published_date", "published_at", "content_json", "observed_at", "observation_id",
 	},
 	"news_evidence_snapshots": {
 		"snapshot_ref", "caller_ref", "filters_fingerprint", "page_size", "system_as_of", "sort_version", "created_at", "expires_at", "item_count", "payload_json", "payload_hash",

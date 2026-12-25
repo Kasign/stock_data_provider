@@ -344,6 +344,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 			item.PublisherDomain = candidate.PublisherDomain
 			item.Author = candidate.Author
 			item.PublishedAt = candidate.PublishedAt
+			item.PublishedDate = candidate.PublishedDate
 			item.Content = content
 			item.ContentFingerprint = fingerprint
 			item.UpdatedAt = observedAt
@@ -390,6 +391,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 		item.PublisherDomain = versionCandidate.PublisherDomain
 		item.Author = versionCandidate.Author
 		item.PublishedAt = versionCandidate.PublishedAt
+		item.PublishedDate = versionCandidate.PublishedDate
 		item.Content = versionContent
 		item.ContentFingerprint = fingerprint
 		item.UpdatedAt = observedAt
@@ -409,6 +411,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 				Fingerprint: fingerprint, Title: versionCandidate.Title,
 				PublisherName: versionCandidate.PublisherName, PublisherDomain: versionCandidate.PublisherDomain,
 				Author: versionCandidate.Author, PublishedAt: versionCandidate.PublishedAt,
+				PublishedDate: versionCandidate.PublishedDate,
 				Content: versionContent, ObservedAt: observedAt, ObservationID: observation.ID,
 			}
 			if err := tx.AppendNewsItemVersion(ctx, version); err != nil {
@@ -454,6 +457,9 @@ func preserveExistingNewsVersion(
 	if current.PublishedAt != nil {
 		publishedAt := current.PublishedAt.UTC()
 		candidate.PublishedAt = &publishedAt
+		candidate.PublishedDate = ""
+	} else if current.PublishedDate != "" {
+		candidate.PublishedDate = current.PublishedDate
 	}
 	if current.Content.SourceSummary != "" {
 		content.SourceSummary = current.Content.SourceSummary
