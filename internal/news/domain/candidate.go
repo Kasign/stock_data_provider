@@ -40,7 +40,10 @@ func NormalizeCandidate(candidate Candidate, observedAt time.Time, queryDimensio
 	} else if publishedDate, ok := parseCandidateDate(candidate.PublishedAtRaw); ok {
 		candidate.PublishedDate = publishedDate
 	}
-	if candidate.PublishedDate != "" {
+	if candidate.PublishedAt != nil {
+		// 精确时刻比日期更具体；两者不能同时作为同一条新闻的发布时间。
+		candidate.PublishedDate = ""
+	} else if candidate.PublishedDate != "" {
 		if _, err := time.Parse("2006-01-02", candidate.PublishedDate); err != nil {
 			candidate.PublishedDate = ""
 		}

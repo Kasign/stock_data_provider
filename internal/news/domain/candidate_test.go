@@ -40,7 +40,7 @@ func TestNormalizeCandidateDoesNotInferPublicationTimezoneOrPublisherDomain(t *t
 		Title: "标题", RawURL: "https://article.example/path",
 		PublishedAtRaw: "2026-11-04", PublisherName: "媒体",
 	}, time.Time{}, "")
-	if got.PublishedAt != nil || len(got.MissingFields) != 1 || got.MissingFields[0] != "published_at" {
+	if got.PublishedAt != nil || got.PublishedDate != "2026-11-04" || len(got.MissingFields) != 0 {
 		t.Fatalf("candidate=%+v", got)
 	}
 	if got.PublisherDomain != "" {
