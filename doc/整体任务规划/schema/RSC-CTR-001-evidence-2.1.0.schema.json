@@ -321,8 +321,55 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "source_owner": {
+            "const": "news"
+          }
+        },
+        "required": [
+          "source_owner"
+        ]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "properties": {
+              "published_at": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "published_at"
+            ],
+            "not": {
+              "required": [
+                "published_date"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "published_at": {
+                "type": "null"
+              },
+              "published_date": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            },
+            "required": [
+              "published_at",
+              "published_date"
+            ]
+          }
+        ]
+      }
     }
   ],
-  "$comment": "All date-time values must be RFC3339Nano UTC (Z). Semantic validators must enforce system_observed_at <= system_as_of. News Evidence requires published_at != null and published_at <= system_as_of. system_observed_at is audit metadata and may be later than the Run cutoff.",
+  "$comment": "All date-time values must be RFC3339Nano UTC (Z). Semantic validators must enforce system_observed_at <= system_as_of. News Evidence must contain exactly one business publication value: published_at (an exact timestamp not later than system_as_of) or published_date (a source-provided Shanghai calendar date strictly earlier than the Shanghai date of system_as_of). system_observed_at is audit metadata and may be later than the Run cutoff.",
   "description": "News Evidence 的 published_at（精确时刻）与 published_date（日期级）二选一；日期级新闻不得推断盘中时刻。"
 }
