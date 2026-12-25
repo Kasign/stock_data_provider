@@ -183,7 +183,7 @@ func (b newsEvidenceListRequest) toApplicationRequest(now time.Time) newscontrac
 
 func (h *newsEvidenceHTTPHandler) writeRecord(w http.ResponseWriter, r *http.Request, record newscontract.ResearchEvidenceRecord) {
 	response := newsEvidenceItemResponse{
-		SchemaVersion: "1.0.0",
+		SchemaVersion: "1.1.0",
 		ResourceKind:  "news_evidence",
 		Item:          projectNewsEvidenceItem(record),
 	}
@@ -196,7 +196,7 @@ func (h *newsEvidenceHTTPHandler) writePage(w http.ResponseWriter, r *http.Reque
 		items = append(items, projectNewsEvidenceItem(record))
 	}
 	response := newsEvidencePageResponse{
-		SchemaVersion: "1.0.0",
+		SchemaVersion: "1.1.0",
 		ResourceKind:  "news_evidence_page",
 		SnapshotRef:   page.SnapshotRef,
 		SystemAsOf:    page.SystemAsOf,
@@ -276,6 +276,7 @@ type newsEvidenceItem struct {
 	PublisherName         *string    `json:"publisher_name,omitempty"`
 	PublisherDomain       *string    `json:"publisher_domain,omitempty"`
 	PublishedAt           *time.Time `json:"published_at,omitempty"`
+	PublishedDate         string     `json:"published_date,omitempty"`
 	SystemObservedAt      time.Time  `json:"system_observed_at"`
 	ContentLevel          string     `json:"content_level"`
 	ContentExcerpt        *string    `json:"content_excerpt,omitempty"`
@@ -295,6 +296,7 @@ func projectNewsEvidenceItem(record newscontract.ResearchEvidenceRecord) newsEvi
 		PublisherName:         record.PublisherName,
 		PublisherDomain:       record.PublisherDomain,
 		PublishedAt:           record.PublishedAt,
+		PublishedDate:         record.PublishedDate,
 		SystemObservedAt:      record.SystemObservedAt,
 		ContentLevel:          string(record.ContentLevel),
 		ContentExcerpt:        record.ContentExcerpt,
