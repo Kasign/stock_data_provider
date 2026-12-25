@@ -12,7 +12,6 @@ import (
 
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	newsstagecontract "example.com/stock-analysis-flow/internal/news/stagecontract"
-	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
@@ -37,7 +36,6 @@ type runEvidenceMaterializer struct {
 	ledger        researchflowbootstrap.RunEvidenceLedger
 	callerRef     string
 	systemAsOf    func(context.Context, string) (time.Time, error)
-	publishedAtTo func(context.Context, string) (time.Time, error)
 	now           func() time.Time
 }
 
@@ -60,21 +58,22 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 	if len(newsIDs) == 0 {
 		return input, nil
 	}
-	if m.publishedAtTo == nil {
-		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_trade_date_cutoff_unavailable")
+	if m.systemAsOf == nil {
+		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_run_cutoff_unavailable")
 		return input, nil
 	}
-	publishedAtTo, cutoffErr := m.publishedAtTo(ctx, runRef)
-	if cutoffErr != nil || publishedAtTo.IsZero() || publishedAtTo.Location() != time.UTC {
-		// 无法确定研究日期时，宁可不导入新闻，也不能按当前系统时间放宽历史边界。
-		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_trade_date_cutoff_unavailable")
+	// 新闻是否能进入本次报告，只由 Run 创建时冻结的 SystemAsOf 决定。
+	// Risk.trade_date 用于判断新闻相对交易日的位置，不得提前过滤事后背景新闻。
+	runSystemAsOf, cutoffErr := m.systemAsOf(ctx, runRef)
+	if cutoffErr != nil || runSystemAsOf.IsZero() || runSystemAsOf.Location() != time.UTC {
+		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_run_cutoff_unavailable")
 		return input, nil
 	}
 	for _, newsID := range newsIDs {
-		record, err := m.evidenceFor(ctx, runRef, newsID, publishedAtTo)
+		record, err := m.evidenceFor(ctx, runRef, newsID, runSystemAsOf)
 		if errors.Is(err, newscontract.ErrEvidencePITNotFound) {
-			// News Feed runs after Run.SystemAsOf is fixed. Newly observed items
-			// are not historical facts at that cutoff; omit only this item.
+			// News Feed may persist after Run creation; the News reader decides visibility
+			// from source-provided publication time, not observation or storage time.
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_not_pit_visible")
 			continue
 		}
@@ -87,7 +86,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 		if err != nil {
 			return researchflowbootstrap.ReportEvidenceInput{}, err
 		}
-		content, contentErr := m.readReportContent(ctx, runRef, newsID, record, publishedAtTo)
+		content, contentErr := m.readReportContent(ctx, runRef, newsID, record, runSystemAsOf)
 		if errors.Is(contentErr, newscontract.ErrEvidencePITNotFound) {
 			input.DegradeReasons = append(input.DegradeReasons, "news_evidence_content_not_pit_visible")
 			continue
@@ -128,14 +127,7 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 	return input, nil
 }
 
-func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsID string, publishedAtTo time.Time) (researchapp.EvidenceRecord, error) {
-	if m.systemAsOf == nil {
-		return researchapp.EvidenceRecord{}, errors.New("report Evidence materialization has no Run system_as_of source")
-	}
-	systemAsOf, err := m.systemAsOf(ctx, runRef)
-	if err != nil {
-		return researchapp.EvidenceRecord{}, fmt.Errorf("read Run system_as_of for report Evidence: %w", err)
-	}
+func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsID string, systemAsOf time.Time) (researchapp.EvidenceRecord, error) {
 	existing, found, err := m.ledger.GetRunEvidenceRef(ctx, runRef, newsID)
 	if err != nil {
 		return researchapp.EvidenceRecord{}, err
@@ -396,31 +388,6 @@ func reportProjectionCallerRef(declarations []stageport.ModuleCapabilities) stri
 		}
 	}
 	return "service:researchflow"
-}
-
-func reportNewsPublishedAtCutoff(results []researchflowbootstrap.ReportQuantResult) (time.Time, error) {
-	// 报告研究日期以 Risk Stage 的 trade_date 为准。
-	// SMA、Factor、Trend 的 trade_date 是各自行情窗口的最后交易日，可能早于 Risk 评估日；
-	// 把所有 Quant 结果的日期强行要求一致，会错误地阻止正常的历史报告导入新闻证据。
-	riskTradeDate := ""
-	riskCount := 0
-	for _, result := range results {
-		if result.ResultType != "risk" {
-			continue
-		}
-		riskCount++
-		if riskCount > 1 {
-			return time.Time{}, errors.New("Run Quant results contain multiple Risk results")
-		}
-		riskTradeDate = strings.TrimSpace(result.TradeDate)
-	}
-	if riskCount != 1 {
-		return time.Time{}, errors.New("Run Quant results do not contain exactly one Risk result")
-	}
-	if riskTradeDate == "" {
-		return time.Time{}, errors.New("Run Risk result does not contain TradeDate")
-	}
-	return platformtime.EndOfDayUTC(riskTradeDate, "Asia/Shanghai")
 }
 
 func pointerReportText(value *string) string {
