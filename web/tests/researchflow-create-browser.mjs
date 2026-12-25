@@ -101,6 +101,7 @@ try {
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
     let createRequests = 0;
+    let strategyListReads = 0;
     let runPolls = 0;
     let resultReads = 0;
     let csrfHeaderSeen = false;
@@ -134,6 +135,7 @@ try {
         });
       }
       if (pathname === "/api/v1/owner/quant/strategies" && method === "GET") {
+        strategyListReads += 1;
         return json(200, {
           schema_version: "1.0.0",
           items: [{
@@ -234,6 +236,8 @@ try {
       "登录后研究历史必须来自服务端 Run 列表");
     await page.locator("#task-symbols").fill("600519");
     await page.locator("#idempotency-key").fill("browser-create-key");
+    // 策略下拉框采用按需加载；真实用户打开下拉框时会触发 focus 读取。
+    await page.locator("#task-strategy").focus();
     await page.locator("#task-strategy option[value=" + '"strategy_test|2"' + "]").waitFor({ state: "attached" });
     await page.locator("#task-strategy").selectOption("strategy_test|2");
     await page.locator("#create-task-button").click();
@@ -251,6 +255,7 @@ try {
       throw new Error(error.message + " debug=" + JSON.stringify({ debug, createRequests, runPolls, resultReads, pageErrors }));
     });
 
+    assert.equal(strategyListReads, 1, "打开策略下拉框必须读取一次服务端策略列表");
     assert.equal(createRequests, 1, "表单创建必须恰好调用一次 Researchflow 创建端点");
     assert.equal(csrfHeaderSeen, true, "创建请求必须携带 Owner Session CSRF Token");
     assert.ok(runPolls >= 1, "必须轮询 Run/Stage 聚合状态");
