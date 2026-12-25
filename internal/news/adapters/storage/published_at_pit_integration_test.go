@@ -16,8 +16,8 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
-// TestNewsPublishedAtPITMariaDBIntegration 验证发布时间是唯一历史准入时间。
-// Observation 即使晚于研究截止点，只要 PublishedAt 不晚于截止点，仍可用于历史回放。
+// TestNewsPublishedAtPITMariaDBIntegration 验证精确时间和日期级时间的历史准入边界。
+// Observation 即使晚于研究截止点，只要来源发布时间符合对应精度的 PIT 规则，仍可用于历史回放。
 func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
@@ -196,7 +196,7 @@ func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 	if err := insertIntegrationNewsItem(ctx, db, newsID); err != nil {
 		t.Fatalf("insert News item: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE news_items SET published_date = ? WHERE news_id = ?", publishedDate, newsID); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE news_items SET published_date = ?, published_at = NULL WHERE news_id = ?", publishedDate, newsID); err != nil {
 		t.Fatalf("set News published_date: %v", err)
 	}
 	if _, err := db.ExecContext(ctx, "INSERT INTO news_observations (observation_id, idempotency_key, source_id, provider_code, candidate_json, observed_at, identity_status, news_id, retention_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
