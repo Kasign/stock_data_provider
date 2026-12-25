@@ -299,7 +299,8 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 			return nil, diagnostics, err
 		}
 		if record.Version.NewsID == "" || record.Version.ID == "" ||
-			record.Version.PublishedAt == nil || record.Version.PublishedAt.IsZero() {
+			(record.Version.PublishedAt == nil && record.Version.PublishedDate == "") ||
+			(record.Version.PublishedAt != nil && record.Version.PublishedDate != "") {
 			continue
 		}
 
@@ -332,8 +333,9 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 		}
 		if authorized.NewsID != record.Version.NewsID || authorized.VersionID != record.Version.ID ||
 			authorized.SourceRef == "" || authorized.SourceRef != record.SourceRef ||
-			!authorized.SystemAsOf.Equal(systemAsOf.UTC()) || authorized.PublishedAt == nil ||
-			authorized.PublishedAt.After(systemAsOf) || authorized.PublishedAt.After(to) {
+			!authorized.SystemAsOf.Equal(systemAsOf.UTC()) ||
+			!newsPublicationAtOrBefore(authorized.PublishedAt, authorized.PublishedDate, systemAsOf) ||
+			!newsPublicationAtOrBefore(authorized.PublishedAt, authorized.PublishedDate, to) {
 			return nil, diagnostics, newsapp.ErrInvalidEvidenceQuery
 		}
 
@@ -346,7 +348,7 @@ func (c *ResearchflowCapabilities) ListFeedCandidates(
 		}
 		candidates = append(candidates, newscontract.FeedCandidate{
 			NewsID: authorized.NewsID, SourceRef: authorized.SourceRef,
-			PublishedAt: cloneNewsTime(authorized.PublishedAt),
+			PublishedAt: cloneNewsTime(authorized.PublishedAt), PublishedDate: authorized.PublishedDate,
 			SubjectRefs: append([]string(nil), authorized.RelationRefs...),
 			Title:       title, Summary: summary,
 		})
@@ -394,7 +396,7 @@ func searchCandidateToContract(value newsdomain.Candidate) newscontract.SearchCa
 		PublisherName: value.PublisherName, Author: value.Author, PublisherDomain: value.PublisherDomain,
 		Title: value.Title, ProviderSummary: value.ProviderSummary, SubjectRefs: append([]string(nil), value.SubjectRefs...),
 		RawURL: value.RawURL, CanonicalURL: value.CanonicalURL, PublishedAtRaw: value.PublishedAtRaw,
-		PublishedAt: cloneNewsTime(value.PublishedAt), FetchedAt: cloneNewsTime(value.FetchedAt),
+		PublishedAt: cloneNewsTime(value.PublishedAt), PublishedDate: value.PublishedDate, FetchedAt: cloneNewsTime(value.FetchedAt),
 		NormalizedAt: cloneNewsTime(value.NormalizedAt), ObservedAt: value.ObservedAt,
 		QueryDimension: value.QueryDimension, MissingFields: append([]string(nil), value.MissingFields...),
 	}
@@ -406,10 +408,28 @@ func searchCandidateFromContract(value newscontract.SearchCandidate) newsdomain.
 		PublisherName: value.PublisherName, Author: value.Author, PublisherDomain: value.PublisherDomain,
 		Title: value.Title, ProviderSummary: value.ProviderSummary, SubjectRefs: append([]string(nil), value.SubjectRefs...),
 		RawURL: value.RawURL, CanonicalURL: value.CanonicalURL, PublishedAtRaw: value.PublishedAtRaw,
-		PublishedAt: cloneNewsTime(value.PublishedAt), FetchedAt: cloneNewsTime(value.FetchedAt),
+		PublishedAt: cloneNewsTime(value.PublishedAt), PublishedDate: value.PublishedDate, FetchedAt: cloneNewsTime(value.FetchedAt),
 		NormalizedAt: cloneNewsTime(value.NormalizedAt), ObservedAt: value.ObservedAt,
 		QueryDimension: value.QueryDimension, MissingFields: append([]string(nil), value.MissingFields...),
 	}
+}
+
+func newsPublicationAtOrBefore(publishedAt *time.Time, publishedDate string, cutoff time.Time) bool {
+	if publishedAt != nil {
+		return publishedDate == "" && !publishedAt.IsZero() && !publishedAt.After(cutoff)
+	}
+	if publishedDate == "" {
+		return false
+	}
+	parsed, err := time.Parse("2006-01-02", publishedDate)
+	if err != nil || parsed.Format("2006-01-02") != publishedDate {
+		return false
+	}
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		location = time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	return publishedDate < cutoff.In(location).Format("2006-01-02")
 }
 
 func cloneNewsTime(value *time.Time) *time.Time {

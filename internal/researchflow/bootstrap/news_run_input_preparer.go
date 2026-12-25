@@ -171,7 +171,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
 			Source: researchapp.NewsCandidateSourceSearch, TargetSymbol: target.Symbol,
 			SearchQuery:          searchQuery,
 			SearchQueryDimension: "report_research", SearchQuerySymbol: target.Symbol, SearchQueryScoped: true,
-			PublishedAt: candidate.PublishedAt, PublishedAtFrom: from, PublishedAtTo: cutoff,
+			PublishedAt: candidate.PublishedAt, PublishedDate: candidate.PublishedDate, PublishedAtFrom: from, PublishedAtTo: cutoff,
 			SubjectRefs: candidate.SubjectRefs, Title: candidate.Title, Summary: candidate.ProviderSummary,
 		})
 		if err := ctx.Err(); err != nil {
