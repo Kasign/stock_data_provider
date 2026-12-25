@@ -139,14 +139,14 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
-			// 重用旧 Ledger 记录时也要复核研究日期，不能让旧的越界版本绕过新截止规则。
+		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
+			// 重用旧 Ledger 记录时也要复核Run 截止时间，不能让旧的越界版本绕过新截止规则。
 			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 		}
 		return record, nil
 	}
 	importer, err := researchbootstrap.NewEvidenceImporter(
-		runBoundEvidenceQuery{materializer: m, runRef: runRef, publishedAtTo: publishedAtTo}, m.research,
+		runBoundEvidenceQuery{materializer: m, runRef: runRef, systemAsOf: systemAsOf}, m.research,
 	)
 	if err != nil {
 		return researchapp.EvidenceRecord{}, fmt.Errorf("create report Evidence importer: %w", err)
@@ -155,7 +155,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 		RequestedContentLevel: string(newscontract.EvidenceContentSummary),
 		SystemAsOf:            systemAsOf,
-		PublishedAtTo:         &publishedAtTo,
+		PublishedAtTo:         &systemAsOf,
 		NewsID:                newsID,
 		// 只有 News 的 PublishedAt 不晚于 Run 截止点时，才允许导入 Research。
 		// 未证明的新闻由上面的 ErrEvidencePITNotFound 分支省略，不进入 Context/Claim。
@@ -177,20 +177,20 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
+		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
 			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 		}
 		return record, nil
 	}
 	// A concurrent finalization won the ledger; reuse its Evidence instead of
-	// the row this call appended, but still enforce the same TradeDate cutoff.
+	// the row this call appended, but still enforce the same Run cutoff.
 	record, readErr := m.research.GetEvidence(ctx, researchapp.EvidenceRef{
 		EvidenceID: recorded, CallerRef: m.callerRef, PurposeCode: reportProjectionPurpose,
 	})
 	if readErr != nil {
 		return researchapp.EvidenceRecord{}, readErr
 	}
-	if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
+	if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
 		return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 	}
 	return record, nil
