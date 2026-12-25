@@ -957,6 +957,7 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
   }
   if (refreshData && previousView !== nextView && state.ownerSessionAuthenticated) {
     if (nextView === "market") void refreshMarketWorkspace();
+    else if (nextView === "quant") void quantStrategies.refresh();
     else if (nextView === "stocks") void refreshSources();
     else if (nextView === "watchlist") { watchlistRender.renderWatchlist(); void watchlistRender.ensureWatchlistQuotes(); }
     else if (nextView === "research") {
@@ -2191,7 +2192,7 @@ async function runQuoteQuery(event) {
   }
 }
 // 策略管理与研究任务共用同一份服务端策略清单；浏览器不缓存策略定义作为事实源。
-bindQuantStrategies({ getSettings: () => state.settings });
+const quantStrategies = bindQuantStrategies({ getSettings: () => state.settings });
 
 const researchRun = createResearchRunView({
   state,
@@ -3846,6 +3847,7 @@ function refreshAuthenticatedWorkspace() {
   if (!state.ownerSessionAuthenticated) return;
   void refreshResearchflowHistory();
   void refreshServices();
+  if (state.view === "quant") void quantStrategies.refresh();
   if (state.view === "market") {
     void refreshMarketWorkspace();
     $("#load-market-session")?.click();
@@ -3945,6 +3947,8 @@ async function initializeOwnerSessionControls() {
     state.ownerSessionAuthenticated = true;
     stockQAChat.setAuthenticated(true);
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at });
+    // 页面可能在登录态恢复前已打开策略页；恢复成功后补读一次受保护的策略列表。
+    refreshAuthenticatedWorkspace();
     return true;
   } catch (error) {
     state.ownerSessionAuthenticated = false;
@@ -3998,6 +4002,7 @@ $("#owner-session-logout")?.addEventListener("click", async () => {
     await logoutOwnerSession(state.settings);
     state.ownerSessionAuthenticated = false;
     stockQAChat.setAuthenticated(false);
+    quantStrategies.clear();
     state.runHistoryGeneration += 1;
     state.runHistoryItems = [];
     state.runHistoryNextCursor = null;
