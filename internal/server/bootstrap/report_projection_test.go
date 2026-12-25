@@ -172,13 +172,13 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 		},
 	}}
 	materializer := &runEvidenceMaterializer{
-		identities:    evidenceIdentityStub{ids: identity},
-		readEvidence:  read.read,
-		research:      research,
-		ledger:        ledger,
-		callerRef:     "service:researchflow",
-		systemAsOf:    func(context.Context, string) (time.Time, error) { return asOf, nil },
-		now:           func() time.Time { return asOf },
+		identities:   evidenceIdentityStub{ids: identity},
+		readEvidence: read.read,
+		research:     research,
+		ledger:       ledger,
+		callerRef:    "service:researchflow",
+		systemAsOf:   func(context.Context, string) (time.Time, error) { return asOf, nil },
+		now:          func() time.Time { return asOf },
 	}
 	return materializer, read
 }
@@ -451,4 +451,3 @@ func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
 		t.Fatal("missing input_snapshot_refs must remain nil")
 	}
 }
-
