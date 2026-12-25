@@ -297,7 +297,7 @@ func (t *mysqlNewsTransaction) UpdateNewsItem(ctx context.Context, item domain.N
 		content_fingerprint = ?, updated_at = ?
 		WHERE news_id = ?`,
 		nullableString(item.CanonicalURL), nullableString(item.CanonicalURLHash),
-		item.Title, item.PublisherName, item.PublisherDomain, item.Author, item.PublishedAt,
+		item.Title, item.PublisherName, item.PublisherDomain, item.Author, nullableString(item.PublishedDate), item.PublishedAt,
 		contentJSON, item.ContentFingerprint, item.UpdatedAt.UTC(), item.ID,
 	)
 	if err != nil {
