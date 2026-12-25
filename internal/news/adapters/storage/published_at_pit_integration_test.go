@@ -161,7 +161,6 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 	}
 }
 
-
 func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {

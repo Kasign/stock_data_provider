@@ -110,8 +110,8 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
 	}
 	var payload struct {
-		SchemaVersion  string     `json:"schema_version"`
-		Item struct {
+		SchemaVersion string `json:"schema_version"`
+		Item          struct {
 			PublishedAt   *time.Time `json:"published_at"`
 			PublishedDate string     `json:"published_date"`
 		} `json:"item"`
