@@ -187,11 +187,12 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	}
 
 	var inputs []StrategyMetricInput
-	var securityID, tradeDate string
+	var securityID, metricTradeDate, fallbackTradeDate string
 	identityResultCount := 0
+	metricResultCount := 0
 	for _, envelope := range envelopes {
-		// 每种 Quant 结果都带有同一 Run 的证券、交易日和 PIT 身份。
-		// 即使 SMA20/Factor 没有产出，也可以用已完成的 Trend/Risk 结果确认研究对象。
+		// 每种 Quant 结果都必须属于同一证券和同一个 Run 的 PIT 时点。
+		// Trend/Risk 的业务交易日可能与指标数据最新日期不同，因此不能覆盖指标日期。
 		if err := envelope.Validate(); err != nil {
 			return StrategyEvaluationResult{}, fmt.Errorf("%w: invalid associated Quant Result %s", ErrStrategyEvaluationInput, envelope.ResultID)
 		}
@@ -207,30 +208,43 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 			)
 		}
 
-		// 一次策略评估只针对一个证券、一个交易日和一个 PIT 截止时点。
-		// Trend/Risk 只能补充研究身份，不能被当作策略指标参与规则比较。
+		// 同一个 Run 不允许混入不同证券；这条约束对所有结果类型都成立。
 		if identityResultCount == 0 {
 			securityID = envelope.SecurityID
-			tradeDate = envelope.TradeDate
-		} else if envelope.SecurityID != securityID || envelope.TradeDate != tradeDate {
-			return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains mixed security or trade date", ErrStrategyEvaluationInput)
+			fallbackTradeDate = envelope.TradeDate
+		} else if envelope.SecurityID != securityID {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains mixed securities", ErrStrategyEvaluationInput)
 		}
 		identityResultCount++
 
 		switch envelope.Payload.(type) {
 		case result.IndicatorPayload, result.FactorPayload:
+			// 策略交易日由真正参与比较的指标结果决定。Risk/Trend 是独立业务判断，
+			// 其交易日不一定等于指标序列最后一根 K 线日期，不能拿来误拒绝有效指标。
+			if metricResultCount == 0 {
+				metricTradeDate = envelope.TradeDate
+			} else if envelope.TradeDate != metricTradeDate {
+				return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains metric results from mixed trade dates", ErrStrategyEvaluationInput)
+			}
+			metricResultCount++
 			converted, convertErr := strategyMetricInputsFromResult(envelope)
 			if convertErr != nil {
 				return StrategyEvaluationResult{}, fmt.Errorf("convert Quant Result %s to strategy metrics: %w", envelope.ResultID, convertErr)
 			}
 			inputs = append(inputs, converted...)
 		default:
-			// Risk/Trend 只用于确认 Run 身份，不从摘要或解释字段推导可比较数值。
-			continue
+			// Risk/Trend 只用于确认证券身份和无指标时的兜底交易日，不推导可比较数值。
+			if metricResultCount == 0 && fallbackTradeDate != envelope.TradeDate {
+				return StrategyEvaluationResult{}, fmt.Errorf("%w: Run contains identity results from mixed trade dates", ErrStrategyEvaluationInput)
+			}
 		}
 	}
 	if identityResultCount == 0 {
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no associated stock Quant Result to identify the strategy evaluation", ErrStrategyEvaluationInput)
+	}
+	tradeDate := fallbackTradeDate
+	if metricResultCount > 0 {
+		tradeDate = metricTradeDate
 	}
 	systemAsOf := expectedSystemAsOf
 
