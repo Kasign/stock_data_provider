@@ -1,3 +1,14 @@
+## 2026-12-25 修复完整报告新闻 PIT 截止时间
+
+- 报告 Evidence Materializer 原先误用 Quant Risk 的 `trade_date` 作为新闻发布时间上限，排除了晚于交易日、但早于 Run 冻结 `SystemAsOf` 的事后背景新闻。
+- 现已统一改为 Run `SystemAsOf`，用于 Evidence 导入、授权复读、Ledger 复用和内容读取；Risk 交易日只用于报告解释新闻时间位置，不承担新闻 PIT 截止。
+- 补充 Materializer 单测，并恢复真实 MariaDB/Redis L3 正向 Feed Evidence 报告验收。
+- 日期级新闻解释测试补齐证券和 Quant 交易日夹具，测试意图保持不变。
+- 本轮代码修复提交：`df864948`、`4c283748`、`8729ff82`、`452cb08e`；相关测试夹具提交：`01c26d42`、`28a6bf52`。
+- 当前 HEAD 自动化结果待确认，不能把上一 HEAD 的 CI 失败当作本轮修复后的结果。
+
+---
+
 ## 2026-12-25 WebUI 日期级新闻展示修正与自动化结果
 
 - 新增测试第一次失败的原因是测试误把报告视图的原始 `published_at` 字段写成 camelCase 断言；已修正测试字段，未改动服务端 DTO 或报告数据。
