@@ -1,3 +1,12 @@
+## 2026-12-25 Feed L3 失败定位与修复
+
+- 当前工作基线：`repair_all`，News 测试修复提交 `31c32d7036e3652ae40c1ed7f9d9a15a1be51fe8`，清理未使用导入提交 `caba2d356d74d5673357c4b8d8397d288dc11450`。
+- 复查 Integration CI 日志，失败仅发生在正向历史 Feed Evidence 子用例，Prepare Evidence 输出为 `empty`、`FeedNewsCount=0`；其他相关 Quant Stage 已正常产出。
+- 根因是集成夹具仍按 Risk 的固定历史 `trade_date=2026-12-15` 构造新闻，而当前 News 窗口已按 Run 的 `SystemAsOf` 所在上海自然日向前取三天。夹具新闻超出当前窗口，测试数据与现行规则不一致。
+- 已将夹具调整为相对执行时点生成窗口内的最近完整上海自然日新闻，并保留一条更早四天的窗口外新闻；Risk 历史日期与事实不变。未修改生产 PIT 规则、未放宽断言。
+- News 模块进度文档已同步记录根因和修改边界。新 HEAD 尚未取得 CI 结果。
+- 日期级发布时间仍是独立待办：当前 Candidate/Version/Evidence 只保存精确 `PublishedAt`，日期-only 数据无法进入正式历史 Evidence。后续需要完整贯通独立日期字段及上海自然日结束后的 PIT 准入，不能把日期补成伪精确时间。
+
 ## 2026-12-24 CI 失败修复与个人使用流程复核
 
 - **当前代码基线**：`repair_all`，业务代码提交 `999e1f892ee1e51f49cdc419f06ce4d2800d5632`。
