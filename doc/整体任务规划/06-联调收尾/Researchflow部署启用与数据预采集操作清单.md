@@ -1,4 +1,4 @@
-# Researchflow 部署启用与数据预采集操作清单（逐步执行版）
+## 2026-12-25 按当前代码修正部署清单\n\n- 修正 Run 历史列表路由说明：当前 Server 已注册 Owner Session 保护的 `GET /api/v1/researchflow/runs`，支持游标分页，不再写成“没有列表接口”。\n- 修正首次 Owner 密码初始化路径：现在由全屏登录页按 `setup_required` 模式直接引导设置密码；Cookie 的 HTTP/HTTPS 配置按当前 `.env.example` 说明。\n- 修正 Risk 预准备语义：Quant 预准备发生在 Run `SystemAsOf` 采样前；失败记录日志并继续创建 Run，Worker Stage 再执行正式授权读取与 PIT/质量判断。交易状态、涨跌停池会自动尝试准备；历史日期跳过只有实时接口的盘口。手工 CLI 不再是必经步骤。\n- 修正结果验收：区分授权领域结果 `/results` 与完整报告 `/result`，不再把 `results[]` 必须非空作为通用 Run 成功条件。\n\n# Researchflow 部署启用与数据预采集操作清单（逐步执行版）
 
 > 适用环境：部署机 `192.168.3.101` 上的 Root Server 单入口（docker-compose，web:8093 → server:8092）。
 > 责任边界：本文所有步骤由**用户在部署机执行**；代码侧旧 Analysis 删除与 WebUI Researchflow 迁移已完成并通过 CI，无需再改代码。
@@ -152,15 +152,15 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \\
 - 返回 `404` → 回到第 2、3 步：确认镜像含新代码、`.env` 容量两项都配置且重启生效。
 - 返回 `000` / 连接拒绝 → 确认 server 容器 Up、端口 8092 映射正确。
 
-注意：当前契约**没有 Run 列表路由**（`GET /api/v1/researchflow/runs`）。支持创建、按 Run Ref 查询、取消和条件注册的授权结果读取。这里使用未认证 POST 探测，避免把不存在的列表操作当作服务探针。登录态请用第 5 步的 `GET /api/v1/owner/session` 判断。
+注意：当前 Server 已注册 Owner Session 保护的 Run 历史列表路由 `GET /api/v1/researchflow/runs`，支持 `limit`（1–50）和 `cursor` 分页；生产组合已装配列表用例时该路由可用。此处仍使用未认证 POST 探测，返回 401 只证明创建路由受 Owner Session 保护，不代表列表查询已经验证。登录后可在 WebUI「研究中心」查看服务端历史，也可用 `GET /api/v1/researchflow/runs?limit=20` 验证列表。
 
 ## 5. 浏览器登录 Owner Session（首次需设置密码）
 
 Owner Session **没有默认用户名/密码**，身份固定为 `owner`。首次部署流程：
 
 1. 浏览器打开 `http://127.0.0.1:8093`（必须与你配置的 `OWNER_SESSION_PUBLIC_ORIGIN` 完全一致）。
-2. 进入页面「设置 → 安全与备份」，首次访问会引导设置 owner 密码；对应端点 `POST /api/v1/owner/setup`，服务端用 Argon2id 存储（参数即第 3.2 节三项）。
-3. 用刚设置的密码登录，对应端点 `POST /api/v1/owner/session`。成功后写入 HttpOnly Cookie（默认名 `__Secure-owner_session`，Path `/api`）；CSRF token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。
+2. 首次部署时，全屏登录页会根据服务端返回的 `setup_required` 模式直接显示密码初始化表单；设置成功后再登录，不需要先进入工作台设置页。对应端点为 `POST /api/v1/owner/setup`，服务端使用 Argon2id 保存密码（参数即第 3.2 节三项）。
+3. 使用设置好的密码登录，对应端点 `POST /api/v1/owner/session`。成功后写入 HttpOnly Cookie，Path 为 `/api`；CSRF Token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。当前 `.env.example` 的 HTTP 调试值为 `OWNER_SESSION_COOKIE_NAME=owner_session`、`OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 部署应配置 `__Secure_owner_session` 与 `true`。
 4. 验证登录态：
 
 ```bash
@@ -173,7 +173,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 返回 `200` 表示 Cookie 有效。若登录后仍 401，按此顺序排查：
 
 - `OWNER_SESSION_PUBLIC_ORIGIN` 与浏览器地址栏是否**完全一致**（含协议、端口）。
-- **HTTP 访问必须改 Cookie 配置**：见第 3.2 节末尾的 `OWNER_SESSION_COOKIE_SECURE` / `OWNER_SESSION_COOKIE_NAME`；默认的 `__Secure-owner_session` + Secure=true 在 HTTP 下会被浏览器拒绝，表现为“登录成功但一刷新就掉线”。
+- **HTTP 访问**：确认 `.env` 中使用 `OWNER_SESSION_COOKIE_NAME=owner_session` 和 `OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 则使用 `__Secure_owner_session` 和 `true`。不要只根据 Compose 的回退默认值判断实际 Cookie，最终以部署容器环境变量为准。
 - 若设了 `OWNER_SESSION_RESET_REQUIRED=true`，会强制重置密码，按页面提示重设。
 
 ## 6. 准备真实 PIT 事实数据
@@ -190,9 +190,10 @@ Data Migration V3 会为尚无当前策略的四类 Quant 内部数据访问能�
 
 ### 6.2 Risk 交易状态事实
 
-- 创建包含 `quant.risk` 的 Run 时，Server 在调用 Researchflow CreateRun、固定 `SystemAsOf` 之前，调用 Quant Bootstrap 的 Run 输入预采集 Port；由 Data 采集并持久化交易状态事实。
-- 已结束的历史交易日优先复用 MariaDB 中已持久化、核心事实完整且 `SystemObservedAt` 不晚于当前时点的 PIT 版本；不完整版本不会被当作完整缓存，才继续请求 Provider。
-- 当前仓库只有 Tushare 实现完整的 `SecurityTradingStatusProvider`（历史简称、ST、停复牌、上市/退市和交易日事实）。默认 Provider 配置关闭 Tushare；要启用 Risk 事实预采集，部署环境必须配置 Tushare Token，并开启以下能力：
+- 创建包含 `quant.risk` 的 Run 时，Server 会在调用 Researchflow CreateRun Application、采样 Run `SystemAsOf` 之前，调用 Quant Bootstrap 的预准备入口。它会按当前配置尝试准备交易状态、涨跌停池；实时盘口只在目标交易日为当前上海日期时尝试准备，历史日期会跳过当前盘口接口。
+- 预准备是数据预热，不是 Run 成功的前置条件。Provider 未启用、凭据缺失或采集失败时，Server 记录结构化警告并继续创建 Run；后续 Risk Stage 再通过正式授权读取链核验事实、来源时间和质量，并给出实际的缺失原因/风险结果。不要把预准备日志警告直接等同于 Run 创建失败，也不要把 Run 创建成功理解为 Risk 已通过。
+- 已持久化事实可以复用，但最终是否可用于本次 Run 由 Stage 按冻结的 `SystemAsOf` 与事实业务时间判断；`FetchedAt`、`RecordedAt` 等本地审计时间不能替代来源业务时间。
+- 当前仓库的 Tushare `SecurityTradingStatusProvider` 提供历史简称、ST、停复牌、上市/退市和交易日事实。Tushare 默认关闭；只有确认账号具有相应权限后才配置 Token 并开启以下能力：
 
 ```dotenv
 MARKET_DATA_TUSHARE_ENABLED=true
@@ -202,21 +203,15 @@ MARKET_DATA_TUSHARE_SECURITY_TRADING_STATUS_ENABLED=true
 MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 ```
 
-- 不要把 Token 写入仓库或提交到 Git。缺少 Token、未启用能力或 Provider 返回不完整事实时，Run 创建预采集会明确失败；不会伪造正常状态，也不会创建一个注定因 Risk 事实缺失而 partial 的 Run。
-- Tushare 同时提供完整日期覆盖的交易日历。若只启用默认 BaoStock 日历，BaoStock 日历虽覆盖完整自然日，但质量仍带有上游时间戳未暴露的降级证据；在没有可用 Tushare 日历时，不能据此保证 Quant 的严格日历质量门禁通过。
+- 不要把 Token 写入仓库或提交到 Git。没有 Tushare 权限时保持开关关闭即可；Run 仍可创建，Risk Stage 会按实际可用事实给出降级、未知或失败结果，不会把缺失事实伪装成正常。
+- Tushare 同时提供交易日历。BaoStock 日历可能带有上游时间戳未暴露的质量警告；是否可用于 Close Series 由当前 Data/Quant 的完整覆盖与质量规则决定。以 Stage 的 `calendar_quality`、`coverage_basis`、`trading_calendar_ref` 和 reason codes 为准，不要仅凭 Provider 名称预判成功或失败。
 
-### 6.3 仍需手工准备的 Risk 输入
+### 6.3 Risk 事实的自动预准备与历史边界
 
-涨跌停池与五档盘口仍需确认目标日期/实时窗口有真实数据。当前相关 Worker 默认关闭，部署验收仍按 CLI 采集：
-
-```bash
-TRADE_DATE="YYYY-MM-DD"  # 最近已收盘交易日
-cd <SRC_DIR>
-make limit-pool-collect ARGS="-symbol 600519.SH -trade-date $TRADE_DATE"
-make order-book-collect ARGS="-symbol 600519.SH"
-```
-
-执行前确认 Server Migration 已完成、`DB_DSN` 指向目标 MariaDB，且 Eastmoney/BaoStock 等相应 Provider 能正常访问。命令只采集真实数据，不生成授权快照；Risk Stage 仍通过 Data Snapshot Creator 和授权 PIT Reader 消费数据。
+- 正常创建包含 `quant.risk` 的 Run 时，交易状态和涨跌停池会由 Quant 预准备入口自动尝试采集；无需先手工运行 CLI，也不需要通过页面发布授权快照。
+- 盘口 Provider 当前只有实时读取能力。目标交易日是当前上海日期时才会自动尝试预采集；历史 Run 不会拿当前盘口冒充历史事实，Risk Stage 应明确报告历史盘口不可用。
+- 预准备失败只写 Server 日志，不阻止 Run 创建。最终事实以 Risk Stage 的授权快照读取、PIT 校验和 Decision 为准。若 Stage 报告事实缺失，再根据 `fact_kind`、`symbol`、`trade_date`、Provider reason code 和 Data 诊断日志定位来源。
+- `make limit-pool-collect` / `make order-book-collect` 仅作为人工排障或数据采集工具，不是 Run 的必经步骤；手工采集也不会自动签发授权快照，更不能证明历史 PIT 资格。
 
 ## 7. 端到端验收（按顺序，问题会逐层暴露）
 
@@ -224,14 +219,14 @@ make order-book-collect ARGS="-symbol 600519.SH"
 2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8092/api/v1/researchflow/runs` → 401。
 3. **浏览器登录**：打开 WebUI，确认页面无报错、无旧 Analysis 请求（浏览器 DevTools Network 中不应出现 `/api/v1/analysis/`）。
 4. **创建 Run**：输入标的 `600519.SH`，`asOfDate` 选择前面确认的最近已收盘交易日，提交后观察 Run 状态到终态。
-5. **读取结果**：状态为 `succeeded` / `partial` 后，结果区应显示授权领域结果，并明确标注“非完整研究报告”；`results[]` 不应为空。
+5. **读取结果**：核对 Run、各 Stage 状态及各自 reason codes；若 Quant Stage 产生了可授权结果，再验证 `/results` 领域结果读取。`/results` 为空时先检查是否有成功/降级的 Quant 输出，不要仅凭数组是否为空判断 Run 是否创建成功。若本次使用 `complete_report` 模板且部署装配了报告投影器，再单独验证 `/result` 完整报告读取；摘要型模板不应期待完整报告。
 6. **取消路径**：另建一个 Run，在排队/运行中取消，确认状态变为 cancelled。
 
 判定：
 
 - 第 2 步仍 404 → 回第 2、3 步（镜像版本或 `.env` 容量未生效）。
 - 路由 401 但页面无数据 → 确认 WebUI 已部署含 Researchflow 迁移的代码（本次部署记录的精确 `repair_all` SHA）。
-- 能创建 Run 但 `results[]` 为空 → 回第 6 步检查预采集与 PIT 数据。
+- Run 创建成功但没有预期的 Quant 结果 → 按 Stage 状态、诊断详情和 PIT/质量 reason codes 检查实际数据；不要把预准备日志或 `results[]` 空数组单独当作根因。
 - 周末/节假日跑 Run 被门禁拒绝 → 检查 `asOfDate` 是否为已收盘交易日。
 
 ## 8. 停服窗口核验与清理旧数据结构
