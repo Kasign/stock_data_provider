@@ -357,3 +357,26 @@ func TestGetEvidenceExposesCandidateSubjectReferences(t *testing.T) {
 		t.Fatalf("subject relation was not exposed: %+v", result)
 	}
 }
+
+func TestGetEvidenceAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request, pit := validGetEvidenceFixture(now)
+	pit.Version.PublishedAt = nil
+	pit.Version.PublishedDate = "2026-11-08"
+	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil { t.Fatal(err) }
+	usecase.now = func() time.Time { return now }
+	result, err := usecase.Execute(context.Background(), request)
+	if err != nil { t.Fatalf("previous Shanghai day should be visible: %v", err) }
+	if result.PublishedAt != nil || result.PublishedDate != "2026-11-08" {
+		t.Fatalf("date-only publication was changed: %+v", result)
+	}
+
+	pit.Version.PublishedDate = "2026-11-09"
+	usecase, err = NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
+	if err != nil { t.Fatal(err) }
+	usecase.now = func() time.Time { return now }
+	if _, err := usecase.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceQuery) {
+		t.Fatalf("same Shanghai calendar day must remain PIT-invisible, got %v", err)
+	}
+}

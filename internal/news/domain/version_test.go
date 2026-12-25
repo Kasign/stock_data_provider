@@ -143,3 +143,11 @@ func TestBuildVersionFingerprintChangesWithRawBodyDeclaration(t *testing.T) {
 		t.Fatal("raw body content-type declaration change must produce a new version fingerprint")
 	}
 }
+
+func TestBuildVersionFingerprintIncludesPublishedDate(t *testing.T) {
+	first := Candidate{Title: "标题", PublishedDate: "2026-11-05"}
+	second := Candidate{Title: "标题", PublishedDate: "2026-11-06"}
+	if BuildVersionFingerprint(first, ContentLayers{}) == BuildVersionFingerprint(second, ContentLayers{}) {
+		t.Fatal("日期级发布时间变化必须形成不同内容版本指纹")
+	}
+}
