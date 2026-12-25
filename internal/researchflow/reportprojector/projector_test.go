@@ -1331,6 +1331,36 @@ func TestProjectNewsItemsIncludesAuthorizedCanonicalURL(t *testing.T) {
 	}
 }
 
+func TestProjectNewsItemsPreservesDateOnlyPublication(t *testing.T) {
+	newsID := "news-date-only"
+	record := researchapp.EvidenceRecord{
+		EvidenceID: "ev-date-only",
+		EvidenceDraft: researchapp.EvidenceDraft{
+			SourceOwner: "news", SourceRef: "source:date-only",
+			SourceLocator: &newsID, ContentLevel: "summary",
+			PublishedDate: "2026-12-03", Limitations: []string{},
+		},
+	}
+	items := projectNewsItems([]researchapp.EvidenceRecord{record}, nil)
+	if len(items) != 1 {
+		t.Fatalf("projected news item count = %d, want 1", len(items))
+	}
+	if items[0].PublishedAt != nil || items[0].PublishedDate != "2026-12-03" {
+		t.Fatalf("date-only publication precision changed: %+v", items[0])
+	}
+	encoded, err := json.Marshal(items[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(encoded, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["published_at"] != nil || payload["published_date"] != "2026-12-03" {
+		t.Fatalf("RunResult JSON must preserve null precise time and date-only value: %s", encoded)
+	}
+}
+
 func stringPtr(value string) *string { return &value }
 
 // TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails 验证校验错误能定位到具体结果。
