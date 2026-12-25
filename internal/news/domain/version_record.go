@@ -12,6 +12,8 @@ type NewsItemVersion struct {
 	PublisherName   string
 	PublisherDomain string
 	Author          string
+	// PublishedDate 仅在来源没有提供具体时刻时保存日期级发布时间。
+	PublishedDate   string
 	PublishedAt     *time.Time
 	Content         ContentLayers
 	ObservedAt      time.Time

@@ -21,6 +21,7 @@ func BuildVersionFingerprint(candidate Candidate, content ContentLayers) string 
 	writeFingerprintField(digest, normalizeCandidateText(candidate.Author))
 	// URL、ProviderItemID 和 SourceItemID 都是身份信息，不属于内容版本。
 	writeFingerprintField(digest, publishedTimeFingerprint(candidate))
+	writeFingerprintField(digest, strings.TrimSpace(candidate.PublishedDate))
 	writeFingerprintField(digest, normalizeCandidateText(content.SourceSummary))
 	writeFingerprintField(digest, string(content.SourceSummaryOrigin))
 	writeFingerprintField(digest, content.BodyDeclaredTypeRaw)
