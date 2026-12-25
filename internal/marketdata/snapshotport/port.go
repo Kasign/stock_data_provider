@@ -25,6 +25,12 @@ type DailyBarsCloseSeriesSnapshotRepository interface {
 	GetDailyBarsCloseSeriesSnapshot(ctx context.Context, snapshotRef string) (app.DailyBarsCloseSeriesSnapshot, error)
 }
 
+// DailyBarsBacktestSnapshotRepository 保存完整 OHLC 日线回测输入，与 SMA Close Series 使用不同 payload_kind。
+type DailyBarsBacktestSnapshotRepository interface {
+	SaveDailyBarsBacktestSnapshot(ctx context.Context, snapshot app.DailyBarsBacktestSnapshot) error
+	GetDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef string) (app.DailyBarsBacktestSnapshot, error)
+}
+
 // SecurityTradingStatusFactsSnapshotRepository 是交易状态事实快照的持久化 Port。
 // 它与 close-series 共用同一张不可变快照存储，由 payload_kind 分流；
 // 两个 Port 分开定义，使任一种 Payload 的存储实现都不会被迫依赖另一种。
