@@ -237,6 +237,9 @@ func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 	if _, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{NewsID: newsID, SystemAsOf: nextDayCutoff}); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
 		t.Fatalf("same Shanghai date without comparable precision must be ambiguous, got %v", err)
 	}
+	if _, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{NewsID: newsID, VersionID: versionID, SystemAsOf: nextDayCutoff}); !errors.Is(err, app.ErrEvidenceVersionAmbiguous) {
+		t.Fatalf("explicit VersionID must not bypass same-day ambiguity, got %v", err)
+	}
 	request := app.ListEvidenceRequest{
 		CallerRef: "service:research", PurposeCode: app.EvidencePurposeResearchAnalysis,
 		RequestedContentLevel: app.EvidenceContentMetadata, SystemAsOf: nextDayCutoff,

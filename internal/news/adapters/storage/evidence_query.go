@@ -32,28 +32,46 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 	}
 	query := evidencePITSelect + ` WHERE o.payload_purged_at IS NULL AND v.news_id = ?`
 	args := []any{request.NewsID}
-	if request.VersionID != "" {
-		query += " AND v.version_id = ?"
-		args = append(args, request.VersionID)
-	}
-	// 发布时间是唯一业务时间。缺失发布时间的新闻不进入历史研究，不能用采集时间补齐。
+	// 精确时间按 UTC 比较；日期级发布时间必须早于 cutoff 所在上海自然日。
 	query += " AND ((v.published_at IS NOT NULL AND v.published_at <= ?) OR (v.published_at IS NULL AND v.published_date IS NOT NULL AND v.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
 	args = append(args, asOf, asOf)
+	orderBy := " ORDER BY COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) DESC, v.published_at DESC, v.version_id ASC"
+
 	if request.VersionID != "" {
-		record, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query, args...))
+		targetArgs := append(append([]any(nil), args...), request.VersionID)
+		target, err := scanEvidencePITRecord(r.db.QueryRowContext(ctx, query+" AND v.version_id = ?", targetArgs...))
 		if errors.Is(err, sql.ErrNoRows) {
 			return app.EvidencePITRecord{}, app.ErrEvidencePITNotFound
 		}
 		if err != nil {
 			return app.EvidencePITRecord{}, err
 		}
-		return record, nil
+
+		// 显式指定 VersionID 也不能绕过同一上海自然日的内容版本歧义。
+		rows, err := r.db.QueryContext(ctx, query+orderBy, args...)
+		if err != nil {
+			return app.EvidencePITRecord{}, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			other, scanErr := scanEvidencePITRecord(rows)
+			if scanErr != nil {
+				return app.EvidencePITRecord{}, scanErr
+			}
+			if sameEvidencePublication(target.Version, other.Version) &&
+				target.Version.Fingerprint != other.Version.Fingerprint {
+				return app.EvidencePITRecord{}, app.ErrEvidenceVersionAmbiguous
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return app.EvidencePITRecord{}, err
+		}
+		return target, nil
 	}
 
 	// 同一来源可用时刻若对应多个不同内容指纹，无法证明哪个内容版本先后生效。
 	// 相同指纹只是重复记录，可按稳定 ID 去重；不同指纹必须返回歧义。
-	query += " ORDER BY COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) DESC, v.published_at DESC, v.version_id ASC"
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.db.QueryContext(ctx, query+orderBy, args...)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
 	}
