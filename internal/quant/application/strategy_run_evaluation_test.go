@@ -296,6 +296,31 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	}
 }
 
+// Risk 的业务交易日可以晚于日线指标的最后交易日；有指标时策略日期应以指标结果为准。
+func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{version: version}
+	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+		newStrategyRunRiskEnvelope(t, testStrategySecurityID, "2026-12-25", testStrategySystemAsOf),
+		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
+	}}
+	usecase, err := NewEvaluateStrategyForRun(
+		versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number)
+	if err != nil {
+		t.Fatalf("Risk date must not override the actual metric date: %v", err)
+	}
+	if evaluation.SecurityID != testStrategySecurityID || evaluation.TradeDate != testStrategyTradeDate {
+		t.Fatalf("strategy identity = %s/%s, want metric identity %s/%s",
+			evaluation.SecurityID, evaluation.TradeDate, testStrategySecurityID, testStrategyTradeDate)
+	}
+}
+
 func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	cases := []struct {
