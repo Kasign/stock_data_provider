@@ -41,7 +41,7 @@ func TestAuthorizedDailyBarsBacktestSnapshotReaderRejectsAnotherPrincipal(t *tes
 	}
 	policySnapshotJSON, err := json.Marshal(authorizedDataPolicySnapshot{
 		SchemaVersion: "1.0.0", SnapshotRef: policyStore.current.Version.PolicyVersion,
-		Policies: []dataAuthorizationPolicyRecord{{
+		Policies: []authorizedDataPolicyVersion{{
 			PolicyType:    authorization.DataAccessPolicyType,
 			PolicyRef:     authorization.DailyBarsV2PolicyRef,
 			PolicyVersion: policyStore.current.Version.PolicyVersion,
