@@ -984,6 +984,8 @@ async function createTask(event) {
   state.taskStatusErrorRetrying = false;
   setQualityPill($("#task-status-pill"), "unknown", "正在创建");
   state.runResult = null;
+  // 新 Run 创建前清空上一个 Run 的完整报告，防止结果跨 Run 串用。
+  state.runReport = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   state.runView = null;
