@@ -28,15 +28,7 @@
         "raw_url": {"type": "string"},
         "canonical_url": {"type": "string"},
         "published_at_raw": {"type": "string"},
-        "published_at": {
-          "type": ["string", "null"],
-          "format": "date-time"
-        },
-        "published_date": {
-          "type": "string",
-          "format": "date",
-          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-        },
+        "published_at": {"$ref": "#/$defs/nullable_datetime"},
         "fetched_at": {"$ref": "#/$defs/nullable_datetime"},
         "normalized_at": {"$ref": "#/$defs/nullable_datetime"},
         "observed_at": {"type": "string", "format": "date-time"},
