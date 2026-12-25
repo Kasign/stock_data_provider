@@ -158,9 +158,13 @@ func TestNewsEvidenceQueryContractV3_1Golden(t *testing.T) {
 func TestNewsEvidenceQueryContractV3_1RequiresExactlyOnePublicationPrecision(t *testing.T) {
 	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.1.0.golden.json")
 	payload, err := os.ReadFile(goldenPath)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var instance map[string]any
-	if err := json.Unmarshal(payload, &instance); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(payload, &instance); err != nil {
+		t.Fatal(err)
+	}
 	item := instance["items"].([]any)[0].(map[string]any)
 
 	// 日期级发布时间是合法业务时间，不能因缺少精确时刻而被拒绝。
