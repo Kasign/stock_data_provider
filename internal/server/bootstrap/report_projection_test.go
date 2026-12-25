@@ -247,6 +247,28 @@ func TestRunEvidenceMaterializerUsesRunSystemAsOfAsNewsPITCutoff(t *testing.T) {
 	}
 }
 
+func TestRunEvidenceMaterializerDoesNotFallbackWhenRunSystemAsOfUnavailable(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+	materializer.systemAsOf = func(context.Context, string) (time.Time, error) {
+		return time.Time{}, errors.New("Run cutoff unavailable")
+	}
+
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Records) != 0 || len(result.Contents) != 0 ||
+		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_run_cutoff_unavailable" {
+		t.Fatalf("missing Run cutoff must be explicit and fail closed: %+v", result)
+	}
+	if research.imported != 0 || ledger.recorded != 0 || len(read.requests) != 0 {
+		t.Fatalf("missing Run cutoff must not read or import News using a fallback clock: imported=%d ledger=%d reads=%d",
+			research.imported, ledger.recorded, len(read.requests))
+	}
+}
+
 func TestRunEvidenceMaterializerRetriesLedgerFailureWithoutDuplicatingResearchEvidence(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{recordErr: errors.New("ledger write unavailable")}
