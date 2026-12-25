@@ -122,4 +122,26 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 	if payload.SchemaVersion != "1.1.0" || payload.Item.PublishedAt != nil || payload.Item.PublishedDate != "2026-12-04" {
 		t.Fatalf("date-only publication was not preserved: %+v", payload)
 	}
+	document, err := os.ReadFile(filepath.Join("..", "..", "..", "doc/server/schema/SRV-CTR-001/news-evidence-read-response-1.1.0.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.Draft = jsonschema.Draft2020
+	compiler.AssertFormat = true
+	const schemaURL = "https://server.invalid/news-evidence-read-response-date-only-1.1.0.schema.json"
+	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := compiler.Compile(schemaURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rawPayload any
+	if err := json.Unmarshal(response.Body.Bytes(), &rawPayload); err != nil {
+		t.Fatal(err)
+	}
+	if err := compiled.Validate(rawPayload); err != nil {
+		t.Fatalf("date-only response violates schema: %v", err)
+	}
 }
