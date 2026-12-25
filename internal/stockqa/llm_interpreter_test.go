@@ -149,3 +149,24 @@ func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 		}
 	}
 }
+
+
+func TestLLMQuestionInterpreterClearsIncidentalFieldsForGeneralQuestions(t *testing.T) {
+	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
+		Status: llm.ResponseCompleted,
+		OutputText: `{"status":"ready","intent":"general","security_query":"贵州茅台","time_expression":"近20天","daily_bars_limit":20}`,
+	}}
+	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := interpreter.Interpret(context.Background(), "比较贵州茅台和五粮液的商业模式与估值逻辑")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != InterpretationReady || got.Intent != IntentGeneral ||
+		got.SecurityQuery != "" || got.TimeExpression != "" || got.DailyBarsLimit != 0 {
+		t.Fatalf("一般知识问题携带了无关检索参数: %+v", got)
+	}
+}
