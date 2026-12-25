@@ -486,6 +486,7 @@ func TestExplanationInputPreservesDateOnlyNewsPublication(t *testing.T) {
 	evidence := []researchapp.EvidenceRecord{{
 		EvidenceID: "ev-date-only",
 		EvidenceDraft: researchapp.EvidenceDraft{
+			SubjectRefs: []string{"600036.SH"},
 			SourceOwner: "news", SourceRef: "source:date-only",
 			SourceVersion: &sourceVersion, SourceLocator: &sourceLocator,
 			ContentLevel: "summary", PublishedDate: publishedDate,
@@ -505,7 +506,11 @@ func TestExplanationInputPreservesDateOnlyNewsPublication(t *testing.T) {
 
 	input, err := explanationInput(
 		projectionRequest(), researchapp.ResearchContext{ContextID: "ctx-date-only"},
-		evidence, contents, nil, nil, researchapp.ReportConclusion{},
+		evidence, contents, []resultvalidation.QuantResultEnvelope{{
+			ResultID: "quant-date-only", ResultType: "indicator", Scope: "stock",
+			SecurityID: "600036.SH", SystemAsOf: asOf, TradeDate: "2026-12-03",
+			QualityStatus: "valid", ResultStatus: "completed",
+		}}, nil, researchapp.ReportConclusion{},
 	)
 	if err != nil {
 		t.Fatalf("date-only News should be accepted after Shanghai day end: %v", err)
