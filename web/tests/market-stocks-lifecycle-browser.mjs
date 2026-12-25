@@ -54,6 +54,19 @@ try {
 
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
+    // Owner 会话与行情 Provider 凭据独立；本测试只隔离行情 API，不应关闭 Owner 登录入口。
+    if (url.pathname === "/api/v1/owner/setup" && route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "login" }) });
+      return;
+    }
+    if (url.pathname === "/api/v1/owner/session" && route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, expires_at: "2099-12-31T23:59:59Z" }) });
+      return;
+    }
+    if (url.pathname === "/api/v1/owner/session/csrf" && route.request().method() === "POST") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ csrf_token: "market-stocks-lifecycle-csrf" }) });
+      return;
+    }
     if (url.pathname === "/api/v1/market/stocks") {
       const pageNumber = Number(url.searchParams.get("page") || 1);
       const pageSize = Number(url.searchParams.get("page_size") || 50);
@@ -100,6 +113,8 @@ try {
   });
 
   await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
+  // Owner Session 初始化完成后再进行真实点击，避免全屏登录遮罩拦截导航。
+  await page.locator("#owner-login-gate").waitFor({ state: "hidden" });
   await page.locator('.nav-link[data-view="stocks"]').click();
   await page.locator("#load-market-stocks").click();
   await page.waitForFunction(() => document.querySelectorAll("#market-stocks-body tr").length === 50);
