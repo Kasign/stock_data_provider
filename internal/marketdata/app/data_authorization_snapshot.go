@@ -13,6 +13,11 @@ type DataAuthorizedSnapshotRepository interface {
 	) (DataAuthorizationDecision, DailyBarsCloseSeriesSnapshot, authorization.CurrentPolicy, error)
 }
 
+// DataAuthorizedDailyBarsBacktestRepository 在同一只读事务中读取日线回测快照的授权和当前策略。
+type DataAuthorizedDailyBarsBacktestRepository interface {
+	ReadDataAuthorizedDailyBarsBacktestSnapshot(context.Context, string, string) (DataAuthorizationDecision, DailyBarsBacktestSnapshot, authorization.CurrentPolicy, error)
+}
+
 // DataAuthorizedTradingFactsRepository 在同一只读事务中读取授权决策、撤销状态、
 // 交易事实数据类的当前策略和交易状态事实快照。
 //
