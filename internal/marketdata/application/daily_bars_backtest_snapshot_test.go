@@ -13,9 +13,9 @@ import (
 
 type dataAuthorizedDailyBarsBacktestRepositoryFake struct {
 	decision app.DataAuthorizationDecision
-	current authorization.CurrentPolicy
+	current  authorization.CurrentPolicy
 	snapshot app.DailyBarsBacktestSnapshot
-	err error
+	err      error
 }
 
 func (f dataAuthorizedDailyBarsBacktestRepositoryFake) ReadDataAuthorizedDailyBarsBacktestSnapshot(
@@ -42,8 +42,8 @@ func TestAuthorizedDailyBarsBacktestSnapshotReaderRejectsAnotherPrincipal(t *tes
 	policySnapshotJSON, err := json.Marshal(authorizedDataPolicySnapshot{
 		SchemaVersion: "1.0.0", SnapshotRef: policyStore.current.Version.PolicyVersion,
 		Policies: []dataAuthorizationPolicyRecord{{
-			PolicyType: authorization.DataAccessPolicyType,
-			PolicyRef: authorization.DailyBarsV2PolicyRef,
+			PolicyType:    authorization.DataAccessPolicyType,
+			PolicyRef:     authorization.DailyBarsV2PolicyRef,
 			PolicyVersion: policyStore.current.Version.PolicyVersion,
 		}},
 	})
@@ -52,7 +52,7 @@ func TestAuthorizedDailyBarsBacktestSnapshotReaderRejectsAnotherPrincipal(t *tes
 	}
 	reader, err := NewAuthorizedDailyBarsBacktestSnapshotReader(dataAuthorizedDailyBarsBacktestRepositoryFake{
 		decision: app.DataAuthorizationDecision{AuthorizationRef: refJSON, PolicySnapshot: policySnapshotJSON},
-		current: policyStore.current,
+		current:  policyStore.current,
 	})
 	if err != nil {
 		t.Fatal(err)
