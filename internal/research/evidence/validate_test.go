@@ -1,11 +1,16 @@
 package evidence
 
 import (
+	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"math"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
 const goldenFingerprint = "e7c0c653ea54db1fdccc75e9eeb1ca4bb2aac3d88564020e1da1ace2da4af4e5"
@@ -409,4 +414,89 @@ func TestEvidenceStrictPITAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 	if err := value.ValidateForStrictPIT(sameDayCutoff); err == nil || !strings.Contains(err.Error(), "not fully elapsed") {
 		t.Fatalf("date-only news must remain hidden during its Shanghai calendar day, got %v", err)
 	}
+}
+
+ 
+// TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision 验证 Research Evidence Schema
+// 与 Go 严格 PIT 规则一致：新闻必须是精确时刻或日期级时间，不能两者都填或都缺失。
+func TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision(t *testing.T) {
+	document, err := os.ReadFile(filepath.Join("..", "..", "..", "doc/整体任务规划/schema/RSC-CTR-001-evidence-2.1.0.schema.json"))
+	if err != nil {
+		t.Fatalf("read Research Evidence schema: %v", err)
+	}
+	compiler := jsonschema.NewCompiler()
+	compiler.Draft = jsonschema.Draft2020
+	compiler.AssertFormat = true
+	const schemaURL = "https://research.invalid/RSC-CTR-001-evidence-2.1.0.schema.json"
+	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
+		t.Fatalf("add Research Evidence schema: %v", err)
+	}
+	compiled, err := compiler.Compile(schemaURL)
+	if err != nil {
+		t.Fatalf("compile Research Evidence schema: %v", err)
+	}
+
+	value := goldenEvidence(t)
+	value.PublishedAt = nil
+	value.PublishedDate = "2026-11-05"
+	setFingerprint(t, &value)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal date-only Evidence: %v", err)
+	}
+	var dateOnly any
+	if err := json.Unmarshal(encoded, &dateOnly); err != nil {
+		t.Fatalf("decode date-only Evidence: %v", err)
+	}
+	if err := compiled.Validate(dateOnly); err != nil {
+		t.Fatalf("date-only Evidence does not match schema: %v", err)
+	}
+
+	value.PublishedAt = ptrTime(mustTime(t, "2026-11-05T08:00:00Z"))
+	value.PublishedDate = ""
+	setFingerprint(t, &value)
+	encoded, err = json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal exact-time Evidence: %v", err)
+	}
+	var exact any
+	if err := json.Unmarshal(encoded, &exact); err != nil {
+		t.Fatalf("decode exact-time Evidence: %v", err)
+	}
+	if err := compiled.Validate(exact); err != nil {
+		t.Fatalf("exact-time Evidence does not match schema: %v", err)
+	}
+
+	value.PublishedDate = "2026-11-05"
+	setFingerprint(t, &value)
+	encoded, err = json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal Evidence with conflicting publication precision: %v", err)
+	}
+	var conflicting any
+	if err := json.Unmarshal(encoded, &conflicting); err != nil {
+		t.Fatalf("decode conflicting Evidence: %v", err)
+	}
+	if err := compiled.Validate(conflicting); err == nil {
+		t.Fatal("schema accepted both published_at and published_date")
+	}
+
+	value.PublishedAt = nil
+	value.PublishedDate = ""
+	setFingerprint(t, &value)
+	encoded, err = json.Marshal(value)
+	if err != nil {
+		t.Fatalf("marshal Evidence without publication time: %v", err)
+	}
+	var missing any
+	if err := json.Unmarshal(encoded, &missing); err != nil {
+		t.Fatalf("decode Evidence without publication time: %v", err)
+	}
+	if err := compiled.Validate(missing); err == nil {
+		t.Fatal("schema accepted News Evidence without published_at or published_date")
+	}
+}
+
+func ptrTime(value time.Time) *time.Time {
+	return &value
 }
