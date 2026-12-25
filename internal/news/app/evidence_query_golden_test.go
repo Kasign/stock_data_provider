@@ -105,9 +105,9 @@ func TestNewsListEvidenceRequestV1FrozenGoldenRemainsValid(t *testing.T) {
 	}
 }
 
-func compileNewsEvidencePageSchemaV3(t *testing.T) *jsonschema.Schema {
+func compileNewsEvidencePageSchemaV3_1(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaPath := filepath.Join("..", "..", "..", "doc", "news", "schema", "NEWS-CTR-001-research-evidence-page-3.0.0.schema.json")
+	schemaPath := filepath.Join("..", "..", "..", "doc", "news", "schema", "NEWS-CTR-001-research-evidence-page-3.1.0.schema.json")
 	schemaBytes, err := os.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +117,7 @@ func compileNewsEvidencePageSchemaV3(t *testing.T) *jsonschema.Schema {
 		t.Fatal(err)
 	}
 	schemaID, ok := document["$id"].(string)
-	if !ok || !strings.HasSuffix(schemaID, "-3.0.0.schema.json") {
+	if !ok || !strings.HasSuffix(schemaID, "research-evidence-page:3.1.0") {
 		t.Fatalf("schema %s has wrong $id: %v", schemaPath, schemaID)
 	}
 	compiler := jsonschema.NewCompiler()
@@ -132,8 +132,8 @@ func compileNewsEvidencePageSchemaV3(t *testing.T) *jsonschema.Schema {
 	return compiled
 }
 
-func TestNewsEvidenceQueryContractV3Golden(t *testing.T) {
-	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.0.0.golden.json")
+func TestNewsEvidenceQueryContractV3_1Golden(t *testing.T) {
+	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.1.0.golden.json")
 	payload, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatal(err)
@@ -142,33 +142,43 @@ func TestNewsEvidenceQueryContractV3Golden(t *testing.T) {
 	if err := json.Unmarshal(payload, &instance); err != nil {
 		t.Fatal(err)
 	}
-	if err := compileNewsEvidencePageSchemaV3(t).Validate(instance); err != nil {
-		t.Fatalf("NEWS-CTR-001 3.0.0 schema rejected golden: %v", err)
+	if err := compileNewsEvidencePageSchemaV3_1(t).Validate(instance); err != nil {
+		t.Fatalf("NEWS-CTR-001 3.1.0 schema rejected golden: %v", err)
 	}
 	var page ResearchEvidencePage
 	if err := json.Unmarshal(payload, &page); err != nil {
 		t.Fatal(err)
 	}
 	if len(page.Items) != 1 || page.Items[0].PublishedAt == nil {
-		t.Fatalf("3.0.0 golden must contain only historical records with PublishedAt: %+v", page.Items)
+		t.Fatalf("3.1.0 golden must contain only historical records with PublishedAt: %+v", page.Items)
 	}
 }
 
-func TestNewsEvidenceQueryContractV3RejectsMissingPublishedAt(t *testing.T) {
-	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.0.0.golden.json")
+// TestNewsEvidenceQueryContractV3_1RequiresExactlyOnePublicationPrecision 验证新闻发布时间必须保留来源精度。
+func TestNewsEvidenceQueryContractV3_1RequiresExactlyOnePublicationPrecision(t *testing.T) {
+	goldenPath := filepath.Join("..", "..", "..", "doc", "news", "golden", "NEWS-CTR-001-research-evidence-page-3.1.0.golden.json")
 	payload, err := os.ReadFile(goldenPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	var instance map[string]any
-	if err := json.Unmarshal(payload, &instance); err != nil {
-		t.Fatal(err)
-	}
-	items := instance["items"].([]any)
-	item := items[0].(map[string]any)
+	if err := json.Unmarshal(payload, &instance); err != nil { t.Fatal(err) }
+	item := instance["items"].([]any)[0].(map[string]any)
+
+	// 日期级发布时间是合法业务时间，不能因缺少精确时刻而被拒绝。
 	item["published_at"] = nil
-	if err := compileNewsEvidencePageSchemaV3(t).Validate(instance); err == nil {
-		t.Fatal("NEWS-CTR-001 3.0.0 must reject missing PublishedAt in historical Evidence")
+	item["published_date"] = "2026-11-06"
+	if err := compileNewsEvidencePageSchemaV3_1(t).Validate(instance); err != nil {
+		t.Fatalf("date-only publication should be accepted: %v", err)
+	}
+	// 两种精度同时出现会产生互相矛盾的时间口径，必须拒绝。
+	item["published_at"] = "2026-11-06T08:30:00Z"
+	if err := compileNewsEvidencePageSchemaV3_1(t).Validate(instance); err == nil {
+		t.Fatal("schema accepted both published_at and published_date")
+	}
+	// 两种发布时间都缺失时，不能进入历史 Evidence。
+	item["published_at"] = nil
+	delete(item, "published_date")
+	if err := compileNewsEvidencePageSchemaV3_1(t).Validate(instance); err == nil {
+		t.Fatal("schema accepted News Evidence without a publication time")
 	}
 }
 

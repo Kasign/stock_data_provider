@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:stock_data_provider:news:research-evidence-page:3.1.0",
   "title": "NEWS-CTR-001 Research Evidence Page 3.1.0",
-  "description": "NEWS-CTR-001 3.0.0：精确 published_at 与日期级 published_date 二选一。日期级发布时间只在对应上海自然日结束后进入历史 Evidence；采集/观察/存储时间仅用于诊断与审计。",
+  "description": "NEWS-CTR-001 3.1.0：精确 published_at 与日期级 published_date 必须且只能提供一种。日期级发布时间只在对应上海自然日结束后进入历史 Evidence；采集/观察/存储时间仅用于诊断与审计。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -210,7 +210,34 @@
             "provided"
           ]
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "published_at": {
+              "type": "string"
+            }
+          },
+          "not": {
+            "required": [
+              "published_date"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "published_at": {
+              "type": "null"
+            },
+            "published_date": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "published_date"
+          ]
+        }
+      ]
     }
   }
 }
