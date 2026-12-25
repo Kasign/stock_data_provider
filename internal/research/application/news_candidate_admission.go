@@ -23,6 +23,7 @@ type NewsCandidateAdmissionRequest struct {
 	SearchQuerySymbol    string
 	SearchQueryScoped    bool
 	PublishedAt          *time.Time
+	PublishedDate        string
 	PublishedAtFrom      time.Time
 	PublishedAtTo        time.Time
 	SubjectRefs          []string
@@ -44,12 +45,30 @@ func evaluateNewsCandidate(request NewsCandidateAdmissionRequest) NewsCandidateA
 		request.PublishedAtTo.IsZero() || request.PublishedAtFrom.After(request.PublishedAtTo) {
 		return NewsCandidateAdmissionResult{ReasonCode: "invalid_admission_request"}
 	}
-	if request.PublishedAt == nil || request.PublishedAt.IsZero() {
+	if request.PublishedAt != nil {
+		if request.PublishedDate != "" || request.PublishedAt.IsZero() {
+			return NewsCandidateAdmissionResult{ReasonCode: "publication_time_invalid"}
+		}
+		publishedAt := request.PublishedAt.UTC()
+		if publishedAt.Before(request.PublishedAtFrom.UTC()) || publishedAt.After(request.PublishedAtTo.UTC()) {
+			return NewsCandidateAdmissionResult{ReasonCode: "published_at_out_of_window"}
+		}
+	} else if request.PublishedDate != "" {
+		parsed, err := time.Parse("2006-01-02", request.PublishedDate)
+		if err != nil || parsed.Format("2006-01-02") != request.PublishedDate {
+			return NewsCandidateAdmissionResult{ReasonCode: "published_date_invalid"}
+		}
+		location, err := time.LoadLocation("Asia/Shanghai")
+		if err != nil {
+			location = time.FixedZone("Asia/Shanghai", 8*60*60)
+		}
+		fromDate := request.PublishedAtFrom.In(location).Format("2006-01-02")
+		toDate := request.PublishedAtTo.In(location).Format("2006-01-02")
+		if request.PublishedDate < fromDate || request.PublishedDate >= toDate {
+			return NewsCandidateAdmissionResult{ReasonCode: "published_date_out_of_window"}
+		}
+	} else {
 		return NewsCandidateAdmissionResult{ReasonCode: "published_at_missing"}
-	}
-	publishedAt := request.PublishedAt.UTC()
-	if publishedAt.Before(request.PublishedAtFrom.UTC()) || publishedAt.After(request.PublishedAtTo.UTC()) {
-		return NewsCandidateAdmissionResult{ReasonCode: "published_at_out_of_window"}
 	}
 
 	hasTargetRef, hasOtherSecurityRef := matchNewsCandidateSubjectRefs(request.SubjectRefs, target)

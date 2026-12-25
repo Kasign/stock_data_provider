@@ -17,6 +17,7 @@ type SearchCandidate struct {
 	RawURL          string
 	CanonicalURL    string
 	PublishedAtRaw  string
+	PublishedDate   string
 	PublishedAt     *time.Time
 	FetchedAt       *time.Time
 	NormalizedAt    *time.Time
@@ -48,8 +49,9 @@ type SearchCandidateResult struct {
 type FeedCandidate struct {
 	NewsID      string
 	SourceRef   string
-	PublishedAt *time.Time
-	SubjectRefs []string
+	PublishedAt   *time.Time
+	PublishedDate string
+	SubjectRefs   []string
 	Title       string
 	Summary     string
 }

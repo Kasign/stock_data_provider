@@ -112,7 +112,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
 			}
 			admission, admissionErr := p.research.EvaluateNewsCandidate(ctx, researchapp.NewsCandidateAdmissionRequest{
 				Source: researchapp.NewsCandidateSourceFeed, TargetSymbol: target.Symbol,
-				PublishedAt: candidate.PublishedAt, PublishedAtFrom: from, PublishedAtTo: cutoff,
+				PublishedAt: candidate.PublishedAt, PublishedDate: candidate.PublishedDate, PublishedAtFrom: from, PublishedAtTo: cutoff,
 				SubjectRefs: candidate.SubjectRefs, Title: candidate.Title, Summary: candidate.Summary,
 			})
 			if err := ctx.Err(); err != nil {
