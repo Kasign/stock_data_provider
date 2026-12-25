@@ -98,9 +98,19 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		return AnalysisTime{SystemAsOf: now, AsOf: asOf, Mode: AnalysisTimeDate}, nil
 	}
 
-	// “近 N 天”按自然日计算，起点是北京时间当天零点；不是简单回退 N×24 小时。
-	if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
-		days, _ := strconv.Atoi(match[1])
+	// “近一周”等常见说法统一按近 7 个自然日处理；“上周”是固定自然周，语义不同，不在这里猜测。
+	// 数字形式继续支持“近 N 天 / 最近 N 天”，起点按北京时间自然日计算。
+	lookbackDays := 0
+	switch expression {
+	case "近一周", "最近一周", "过去一周", "近一周内", "最近7天", "最近 7 天":
+		lookbackDays = 7
+	default:
+		if match := lookbackExpression.FindStringSubmatch(expression); len(match) == 2 {
+			lookbackDays, _ = strconv.Atoi(match[1])
+		}
+	}
+	if lookbackDays > 0 {
+		days := lookbackDays
 		if days > maxLookbackCalendarDays {
 			return AnalysisTime{}, fmt.Errorf("%w: 相对查询范围最多支持 9999 个自然日", errInvalidTimeExpression)
 		}
@@ -136,7 +146,7 @@ func ResolveAnalysisTime(ctx context.Context, source TimeSource, expression stri
 		}
 		return AnalysisTime{SystemAsOf: now, AsOf: instant, Mode: AnalysisTimeInstant}, nil
 	}
-	return AnalysisTime{}, fmt.Errorf("%w: 无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天和近 N 天", errInvalidTimeExpression, expression)
+	return AnalysisTime{}, fmt.Errorf("%w: 无法识别时间表达 %q；支持日期、RFC3339 时间、今天/昨天、近一周和近 N 天", errInvalidTimeExpression, expression)
 }
 
 // ValidateAnalysisTime 校验服务端锚点、时间模式和窗口字段之间的一致性，防止未来时点或反向窗口。
