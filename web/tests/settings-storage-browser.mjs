@@ -99,7 +99,7 @@ try {
       }
       if (url.origin === baseUrl && (
         url.pathname.includes("/api/") ||
-        /\\/(?:health\\/(?:ready|live)|readyz|healthz)$/.test(url.pathname)
+        /\/(?:health\/(?:ready|live)|readyz|healthz)$/.test(url.pathname)
       )) {
         return route.fulfill({
           status: 503,
