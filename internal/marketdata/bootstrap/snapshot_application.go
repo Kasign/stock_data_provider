@@ -50,6 +50,32 @@ func (m *Module) ReadAuthorizedDailyBarsCloseSeriesSnapshot(
 	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
 }
 
+// CreateDailyBarsBacktestSnapshot 创建并授权完整 OHLC 日线回测输入快照。
+func (m *Module) CreateDailyBarsBacktestSnapshot(ctx context.Context, query marketdatacontract.DailyBarsQuery, purpose string) (marketdatacontract.DailyBarsBacktestSnapshotReferences, error) {
+	if m == nil || m.store == nil || m.application == nil {
+		return application.DailyBarsBacktestSnapshotReferences{}, errors.New("Market Data backtest Snapshot persistence is unavailable")
+	}
+	reader, ok := m.application.(app.DailyBarsV2Reader)
+	if !ok {
+		return application.DailyBarsBacktestSnapshotReferences{}, errors.New("Market Data V2 Reader is unavailable")
+	}
+	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
+	if err != nil { return application.DailyBarsBacktestSnapshotReferences{}, err }
+	creator, err := application.NewDailyBarsBacktestSnapshotCreator(reader, m.store, owner)
+	if err != nil { return application.DailyBarsBacktestSnapshotReferences{}, err }
+	return creator.Create(ctx, query, purpose)
+}
+
+// ReadAuthorizedDailyBarsBacktestSnapshot 只通过日线数据类授权读取完整回测输入。
+func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef, authorizationRef, purpose string) (marketdatacontract.DailyBarsBacktestSnapshot, error) {
+	if m == nil || m.store == nil {
+		return app.DailyBarsBacktestSnapshot{}, errors.New("Market Data backtest Snapshot persistence is unavailable")
+	}
+	reader, err := application.NewAuthorizedDailyBarsBacktestSnapshotReader(m.store)
+	if err != nil { return app.DailyBarsBacktestSnapshot{}, err }
+	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
+}
+
 // PrepareSecurityTradingStatus 在 Researchflow 固定 Run.SystemAsOf 之前采集并持久化交易状态事实。
 // 该入口只调用 Data 自己的 Provider/Service；下游 Stage 仍只能走 PIT 读取器。
 func (m *Module) PrepareSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) error {
