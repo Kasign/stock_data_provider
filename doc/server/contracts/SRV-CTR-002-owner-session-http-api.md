@@ -157,6 +157,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 - 必须是当前有效 Owner Session，且通过 Origin/Host 与 CSRF 校验。
 - enabled=false：关闭密码登录，不删除密码凭据，不撤销现有 Session；此后任何能访问网页的人都可以创建免密 Owner Session 并使用 Owner 功能。
 - enabled=true：必须同时提供新密码（至少 8 个 Unicode 字符，UTF-8 不超过 1024 字节）；不验证旧密码，直接更新密码并递增 CredentialVersion，旧 Session 全部失效，当前浏览器收到新的 Session Cookie 和 CSRF Token。
+- 若当前 `password_login_enabled=true`，该接口返回 409，不得用“重新开启”路径替换现有密码；已启用状态下修改密码必须调用 `PUT /api/v1/owner/password` 并验证 current_password。
 - 关闭后重新开启始终重新设置密码，不尝试恢复旧密码。
 - 密码登录开关持久化在 MariaDB，服务重启后保持；登录接口在开关关闭时拒绝密码登录。
 
