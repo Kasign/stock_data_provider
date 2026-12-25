@@ -66,7 +66,18 @@ try {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.stack || error.message));
   await page.route("**/*", async route => {
-    const url = new URL(route.request().url());
+    const request = route.request();
+    const url = new URL(request.url());
+    // 自选股测试不验证登录本身；按生产初始化协议建立免密 Owner Session。
+    if (url.origin === baseUrl && url.pathname === "/api/v1/owner/setup" && request.method() === "GET") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", mode: "open" }) });
+    }
+    if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session" && request.method() === "GET") {
+      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "server.session_unauthenticated", message: "当前浏览器没有有效的 Owner Session。" } }) });
+    }
+    if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session/anonymous" && request.method() === "POST") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", authenticated: true, csrf_token: "watchlist-browser-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
+    }
     if (url.pathname === "/api/v1/market/quotes") {
       quoteRequests += 1;
       if (quoteRequests === 1) { markFirstStarted(); await firstGate; }
@@ -100,6 +111,8 @@ try {
 
   // 关闭进入页自动读取，保持本用例按请求序号编排的确定性时序。
   await page.goto(baseUrl + "?autoQuotes=0", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelector("#owner-login-gate")?.hidden === true
+    && document.querySelector("#owner-session-status-pill")?.textContent.includes("免密访问已开启"));
   await page.locator('.nav-link[data-view="watchlist"]').click();
   const refresh = page.locator("#refresh-watchlist-quotes");
   const status = page.locator("#watchlist-quote-refresh-status");
