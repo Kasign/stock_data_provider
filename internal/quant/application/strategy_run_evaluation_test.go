@@ -11,6 +11,7 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 	"example.com/stock-analysis-flow/internal/quant/result"
+	"example.com/stock-analysis-flow/internal/quant/risk"
 )
 
 type strategyRunStageReader struct {
@@ -94,6 +95,52 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 		t.Fatal(err)
 	}
 	envelope, err := result.BuildEnvelope(source, "authorization-ref:trusted-reader", payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return envelope
+}
+
+
+// newStrategyRunRiskEnvelope 构造一份没有策略指标、但能确认 Run 证券身份的 Risk Result。
+func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf string) result.Envelope {
+	t.Helper()
+	decision, err := result.NewRiskPayload(risk.Decision{
+		DecisionID: "risk-decision-strategy-run-fixture",
+		Status: risk.DecisionUnknown,
+		RuleSetVersion: "risk-rules.v1",
+		EvaluatedAt: "2026-12-21T15:00:01Z",
+		SystemAsOf: systemAsOf,
+		Reasons: []risk.Reason{{
+			Code: "fixture_missing_fact", Severity: risk.SeverityBlock,
+			Status: risk.ReasonUnknown, SafeMessage: "fixture risk fact is unknown",
+			EvidenceRefs: []string{},
+		}},
+		InputRefs: []string{"snapshot:strategy-run-risk-fixture"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	payloadJSON, err := json.Marshal(decision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asOf, err := time.Parse(time.RFC3339Nano, systemAsOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := manifest.BuildWithPayload(manifest.Input{
+		ResultType: "risk", Scope: "stock", SecurityID: securityID,
+		TradeDate: tradeDate, Period: "1d", QualityStatus: "valid",
+		ResultStatus: "completed", SchemaVersion: result.EnvelopeSchemaVersion,
+		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "risk-rules.v1",
+		ParameterFingerprint: "sha256:strategy-run-risk-fixture", SystemAsOf: asOf,
+		InputSnapshotRefs: []string{"snapshot:strategy-run-risk-fixture"},
+	}, payloadJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := result.BuildEnvelope(source, "authorization-ref:trusted-reader", decision)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,6 +423,33 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 	}
 	if resultReader.runRef != "" {
 		t.Fatalf("Quant results were read without a frozen Run SystemAsOf: %q", resultReader.runRef)
+	}
+}
+
+
+func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *testing.T) {
+	version := testStrategyVersion(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{version: version}
+	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+		newStrategyRunRiskEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf),
+	}}
+	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number)
+	if err != nil {
+		t.Fatalf("missing Indicator/Factor results should degrade to not_evaluable: %v", err)
+	}
+	if evaluation.Status != StrategyEvaluationNotEvaluable ||
+		evaluation.SecurityID != testStrategySecurityID ||
+		evaluation.TradeDate != testStrategyTradeDate ||
+		evaluation.SystemAsOf != testStrategySystemAsOf ||
+		len(evaluation.RuleResults) != 1 ||
+		evaluation.RuleResults[0].Status != StrategyRuleNotEvaluable ||
+		evaluation.RuleResults[0].Reason != "metric_missing" {
+		t.Fatalf("strategy result did not retain identity and missing-metric reason: %+v", evaluation)
 	}
 }
 
