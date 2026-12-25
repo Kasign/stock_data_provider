@@ -159,8 +159,9 @@ func NewCreateRunService(
 // 它只负责把请求整理成可持久化的 Run 和 Stage，不在这里计算指标或抓取新闻。
 // 真正的业务执行会由后续 Scheduler 找到可执行的 Stage，再交给 Worker。
 //
-// 这段流程的顺序很重要：先确认请求身份和是否重复提交，再准备输入、解析模板、
-// 冻结研究时间和参数，最后把 Run 与全部 Stage 一次性写入数据库。
+// 这段流程的顺序很重要：先确认请求身份和幂等重放，再由数据库时钟冻结 SystemAsOf，
+// 使用这个截止点准备 News 等输入，随后解析模板并生成 Run/Stage，最后一次性写入数据库。
+// Server 在进入本 Application 之前还会执行 Quant 数据预热；它不属于这里的持久化输入准备。
 func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.CreateRunCommand) (CreateRunResult, error) {
 	callerRef, err := s.identity.AuthenticatedCallerRef(ctx)
 	if err != nil || strings.TrimSpace(callerRef) == "" {
