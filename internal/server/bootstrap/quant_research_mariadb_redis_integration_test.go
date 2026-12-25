@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -33,6 +34,7 @@ import (
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
@@ -1072,6 +1074,22 @@ func runReportResearchMariaDBRedisL3(
 	if err != nil {
 		t.Fatalf("authorized report L3 read-back: %v; result_ref=%v; projection_error=%v",
 			err, loaded.Run.ResultRef, projectorCapture.lastError())
+	}
+	// 用全新 Repository 实例模拟 Server 进程重启，确认 MariaDB 中的完整报告正文可原样读回。
+	freshRunRepository, err := researchflowstorage.NewMySQLRunRepository(db, researchflowstorage.CapacityLimits{
+		MaxQueuedRuns: capacity.MaxQueuedRuns, MaxWorkers: capacity.MaxWorkers,
+	})
+	if err != nil {
+		t.Fatalf("create fresh Run Repository for report restart read-back: %v", err)
+	}
+	freshRecord, err := freshRunRepository.GetRunResult(ctx, created.Run.RunRef)
+	if err != nil {
+		t.Fatalf("read persisted report after Repository recreation: %v", err)
+	}
+	if freshRecord.RunRef != record.RunRef || freshRecord.ResultRef != record.ResultRef ||
+		freshRecord.SchemaVersion != record.SchemaVersion || !bytes.Equal(freshRecord.Payload, record.Payload) {
+		t.Fatalf("report read after Repository recreation changed its identity or payload: before=%+v after=%+v",
+			record, freshRecord)
 	}
 	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.6.0" {
 		t.Fatalf("persisted report identity = %+v", record)
