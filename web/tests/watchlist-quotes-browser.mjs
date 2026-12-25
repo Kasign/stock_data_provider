@@ -112,7 +112,7 @@ try {
   // 关闭进入页自动读取，保持本用例按请求序号编排的确定性时序。
   await page.goto(baseUrl + "?autoQuotes=0", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelector("#owner-login-gate")?.hidden === true
-    && document.querySelector("#owner-session-status-pill")?.textContent.includes("免密访问已开启"));
+    && document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "open_session");
   await page.locator('.nav-link[data-view="watchlist"]').click();
   const refresh = page.locator("#refresh-watchlist-quotes");
   const status = page.locator("#watchlist-quote-refresh-status");

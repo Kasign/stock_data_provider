@@ -113,7 +113,7 @@ try {
     await page.locator("#settings-form").waitFor({ state: "attached" });
     await page.waitForFunction(() =>
       document.querySelector("#owner-login-gate")?.hidden === true &&
-      document.querySelector("#owner-session-status-pill")?.textContent.includes("免密访问已开启")
+      document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "open_session"
     );
   }
 

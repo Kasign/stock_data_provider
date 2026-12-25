@@ -103,7 +103,7 @@ try {
     await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
     await page.locator("#research-panel-run").waitFor({ state: "visible" });
     await page.locator("#tasks-view").waitFor({ state: "visible" });
-    await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+    await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "logged_in" && document.querySelector("#owner-login-gate")?.hidden === true);
     await page.locator('[data-open-run-ref="run-flow-a"]').waitFor({ state: "visible" });
     await page.locator('[data-open-run-ref="run-flow-a"]').click();
     await page.locator("#run-flow-dialog[open]").waitFor();

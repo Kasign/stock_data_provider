@@ -151,7 +151,7 @@ try {
   await page.locator('.nav-link[data-view="research"]').click();
   await page.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
   await page.locator("#tasks-view").waitFor({ state: "visible" });
-  await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已登录");
+  await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "logged_in" && document.querySelector("#owner-login-gate")?.hidden === true);
   // 1. partial：Stage 降级 + 授权领域结果降级渲染。
   await page.locator('[data-open-run-ref="run-partial"]').click();
   await page.locator("#run-flow-dialog[open]").waitFor();

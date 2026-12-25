@@ -3919,6 +3919,8 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
   };
   const [label, tone] = states[mode] || states.unavailable;
   pill.textContent = label;
+  // 给浏览器验收和辅助工具提供稳定状态码，避免依赖可调整的展示文案。
+  pill.dataset.sessionMode = mode;
   pill.className = `availability-pill ${tone}`;
   const setupMode = mode === "setup_required" || mode === "reset_required";
   const needsLogin = mode === "logged_out" || mode === "unavailable" || setupMode;

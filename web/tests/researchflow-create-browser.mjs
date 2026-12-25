@@ -220,7 +220,7 @@ try {
     });
 
     await page.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-    await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已启用密码登录" && document.querySelector("#owner-login-gate")?.hidden === true);
+    await page.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "logged_in" && document.querySelector("#owner-login-gate")?.hidden === true);
     assert.deepEqual(pageErrors, [], "应用启动时不应有未捕获异常: " + pageErrors.join(" | "));
     await page.locator('.nav-link[data-view="research"]').click();
     await page.waitForTimeout(0);
@@ -329,7 +329,7 @@ try {
       return route.continue();
     });
     await secondPage.goto(baseUrl, { waitUntil: "load", timeout: 30000 });
-    await secondPage.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.textContent.trim() === "已启用密码登录" && document.querySelector("#owner-login-gate")?.hidden === true);
+    await secondPage.waitForFunction(() => document.querySelector("#owner-session-status-pill")?.dataset.sessionMode === "logged_in" && document.querySelector("#owner-login-gate")?.hidden === true);
     await secondPage.locator('.nav-link[data-view="research"]').click();
     await secondPage.locator('[data-subview-tabs="research"] [data-subview="run"]').click();
     await secondPage.locator("#tasks-view").waitFor({ state: "visible" });
