@@ -179,7 +179,6 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 		ledger:        ledger,
 		callerRef:     "service:researchflow",
 		systemAsOf:    func(context.Context, string) (time.Time, error) { return asOf, nil },
-		publishedAtTo: func(context.Context, string) (time.Time, error) { return asOf, nil },
 		now:           func() time.Time { return asOf },
 	}
 	return materializer, read
@@ -225,27 +224,27 @@ func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	}
 }
 
-func TestRunEvidenceMaterializerSkipsNewsPublishedAfterTradeDate(t *testing.T) {
+func TestRunEvidenceMaterializerUsesRunSystemAsOfAsNewsPITCutoff(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
 	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
-	cutoff := time.Date(2026, 12, 4, 23, 59, 59, 0, time.UTC)
-	materializer.publishedAtTo = func(context.Context, string) (time.Time, error) { return cutoff, nil }
+	// 新闻晚于目标交易日也可以作为事后背景；只要发布时间不晚于 Run 冻结时点，就应保留。
+	publishedAt := time.Date(2026, 12, 5, 5, 30, 0, 0, time.UTC)
+	value := read.records["news:1"]
+	value.PublishedAt = &publishedAt
+	read.records["news:1"] = value
 
 	result, err := materializer.ReadEvidence(context.Background(), "run:1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Records) != 0 || len(result.Contents) != 0 ||
-		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_not_pit_visible" {
-		t.Fatalf("post-TradeDate News must be omitted from historical report: %+v", result)
+	if len(result.Records) != 1 || len(result.Contents) != 1 ||
+		len(result.DegradeReasons) != 0 || research.imported != 1 || ledger.recorded != 1 {
+		t.Fatalf("News published after a market trade date but before Run cutoff must remain available as background: %+v", result)
 	}
-	if research.imported != 0 || ledger.recorded != 0 {
-		t.Fatalf("post-TradeDate News must not enter Research Evidence: imported=%d ledger=%d", research.imported, ledger.recorded)
-	}
-	if len(read.requests) != 1 || read.requests[0].PublishedAtTo == nil ||
-		!read.requests[0].PublishedAtTo.Equal(cutoff) {
-		t.Fatalf("historical cutoff was not passed to News: %+v", read.requests)
+	if len(read.requests) != 2 || read.requests[0].PublishedAtTo == nil ||
+		!read.requests[0].PublishedAtTo.Equal(time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)) {
+		t.Fatalf("News PIT cutoff must equal Run SystemAsOf: %+v", read.requests)
 	}
 }
 
@@ -432,61 +431,3 @@ func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
 	}
 }
 
-// TestReportNewsPublishedAtCutoffUsesRiskTradeDate 验证新闻截止日来自本次研究的 Risk 评估日。
-// 其他 Quant Stage 的 trade_date 代表各自行情窗口末日，不能覆盖报告的研究日期。
-func TestReportNewsPublishedAtCutoffUsesRiskTradeDate(t *testing.T) {
-	results := []researchflowbootstrap.ReportQuantResult{
-		{ResultType: "indicator", TradeDate: "2026-10-30"},
-		{ResultType: "factor", TradeDate: "2026-10-30"},
-		{ResultType: "trend", TradeDate: "2026-10-30"},
-		{ResultType: "risk", TradeDate: "2026-12-15"},
-	}
-	got, err := reportNewsPublishedAtCutoff(results)
-	if err != nil {
-		t.Fatalf("resolve report News cutoff: %v", err)
-	}
-	want := time.Date(2026, 12, 15, 15, 59, 59, 999999999, time.UTC)
-	if !got.Equal(want) || got.Location() != time.UTC {
-		t.Fatalf("News cutoff = %s, want %s", got, want)
-	}
-}
-
-func TestReportNewsPublishedAtCutoffRequiresOneRiskTradeDate(t *testing.T) {
-	tests := []struct {
-		name    string
-		results []researchflowbootstrap.ReportQuantResult
-	}{
-		{
-			name: "missing Risk result",
-			results: []researchflowbootstrap.ReportQuantResult{
-				{ResultType: "indicator", TradeDate: "2026-10-30"},
-			},
-		},
-		{
-			name: "missing Risk trade date",
-			results: []researchflowbootstrap.ReportQuantResult{
-				{ResultType: "risk"},
-			},
-		},
-		{
-			name: "duplicate Risk results",
-			results: []researchflowbootstrap.ReportQuantResult{
-				{ResultType: "risk", TradeDate: "2026-12-15"},
-				{ResultType: "risk", TradeDate: "2026-12-15"},
-			},
-		},
-		{
-			name: "invalid Risk trade date",
-			results: []researchflowbootstrap.ReportQuantResult{
-				{ResultType: "risk", TradeDate: "2026-02-30"},
-			},
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if _, err := reportNewsPublishedAtCutoff(test.results); err == nil {
-				t.Fatal("invalid Risk date context must not produce a News cutoff")
-			}
-		})
-	}
-}
