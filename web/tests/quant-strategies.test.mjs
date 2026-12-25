@@ -79,6 +79,8 @@ test("策略列表不在 Owner Session 恢复前自动请求，并提供退出�
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /\bvoid\s+refresh\(\)\s*;/);
   assert.match(source, /return \{ refresh, clear \};/);
+  assert.match(source, /requestGeneration !== generation/);
+  assert.match(source, /generation \+= 1/);
 });
 
 test("主入口在 Owner Session 恢复、登录及进入策略页时刷新策略列表", async () => {
