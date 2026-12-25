@@ -6,6 +6,11 @@ const api = await readFile(new URL("../src/api.js", import.meta.url), "utf8");
 const runView = await readFile(new URL("../src/views/research/run.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 
+test("切换 Run、切换服务地址和创建新 Run 时清空旧完整报告", () => {
+  assert.match(app, /state\.runResult = null;\s*\/\/ 切换 Run 或服务地址时，必须同步清空完整报告，避免旧 Run 内容残留。\s*state\.runReport = null;/);
+  assert.match(runView, /state\.runResult = null;\s*\/\/ 新 Run 创建前清空上一个 Run 的完整报告，防止结果跨 Run 串用。\s*state\.runReport = null;/);
+});
+
 test("完整报告读取走 /result 且 404 视为无报告", () => {
   assert.match(api, /\/api\/v1\/researchflow\/runs\/" \+ encodeURIComponent\(value\) \+ "\/result"/);
   assert.match(api, /\.then\(\(response\) => projectReportView\(response\)\)/);
