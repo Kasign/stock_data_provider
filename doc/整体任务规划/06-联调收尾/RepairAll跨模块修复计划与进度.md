@@ -1,6 +1,6 @@
 ## 2026-12-25 Feed L3 失败定位与修复
 
-- 当前工作基线：`repair_all`，News 测试修复提交 `31c32d7036e3652ae40c1ed7f9d9a15a1be51fe8`，清理未使用导入提交 `caba2d356d74d5673357c4b8d8397d288dc11450`。
+- 当前工作基线：`repair_all`，News 测试修复提交 `31c32d7036e3652ae40c1ed7f9d9a15a1be51fe8`，清理未使用导入提交 `caba2d356d74d5673357c4b8d8397d288dc11450`，固定同一时钟采样点提交 `88ac2a173d38ad56e91920bad9dd8b66d6d2497b`。
 - 复查 Integration CI 日志，失败仅发生在正向历史 Feed Evidence 子用例，Prepare Evidence 输出为 `empty`、`FeedNewsCount=0`；其他相关 Quant Stage 已正常产出。
 - 根因是集成夹具仍按 Risk 的固定历史 `trade_date=2026-12-15` 构造新闻，而当前 News 窗口已按 Run 的 `SystemAsOf` 所在上海自然日向前取三天。夹具新闻超出当前窗口，测试数据与现行规则不一致。
 - 已将夹具调整为相对执行时点生成窗口内的最近完整上海自然日新闻，并保留一条更早四天的窗口外新闻；Risk 历史日期与事实不变。未修改生产 PIT 规则、未放宽断言。
