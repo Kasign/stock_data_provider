@@ -1,3 +1,14 @@
+## 2026-12-25 当前分支继续推进：问股历史顺序与日期级新闻报告
+
+- **分支与基线**：仅在 `repair_all` 工作；开始时 HEAD 为 `94dd86b15bc3a8d3244a89969b0d0acc1dfeb1ea`。本轮没有使用其他分支上的提交。
+- **StockQA 生产消息顺序已核实**：`internal/stockqa/storage/repository.go` 的 `ListRecentMessages` 先按 `sequence_no DESC LIMIT ?` 取最近消息，再在 Repository 内反转为旧到新；符合 `ConversationRepository` 契约。MariaDB 集成测试也断言最近两条按正确顺序返回，并覆盖 Owner 隔离。此项没有发现生产缺陷，不做无意义改动。
+- **News → Research → Report 日期字段复核**：Candidate、News 版本、Research Evidence 和 Report Projector 均保留 `PublishedAt` / `PublishedDate` 两种精度；报告输入对日期级新闻明确标注“仅日期，未提供具体时刻”，时间分类不会把同日日期级新闻说成盘中已知。日期级 PIT 仍要求发布日期早于 cutoff 所在上海自然日。
+- **补充报告层回归测试**：新增 `TestExplanationInputPreservesDateOnlyNewsPublication`，验证日期级发布时间进入报告模型输入时保持原始日期精度、不补造零点，并明确提示无法确认盘中发布时间。提交：`26bdbe6324ae03346ea261612f6eb86ce848ac0c`。
+- **Quant 策略 Run 关联复核**：策略评估从指定 Run 的授权结果读取 Indicator/Factor，只允许同一证券、交易日和冻结 SystemAsOf；拒绝混合身份、混合 PIT、错误 Run 或非终态普通评估。当前未发现需修改的确定性问题。
+- **验证边界**：本轮未执行本地 Go Test、Race、Vet 或 CI；新增测试需由本轮最新 HEAD 的自动化验证。NAS、真实 Provider、真实 Run 和跨浏览器恢复仍未验收。
+
+---
+
 ## 2026-12-25 日期级发布时间贯通改造（最新进展）
 
 - **当前基线**：`repair_all`，代码与文档当前基线 `343415cfc365fcb60e72f6215d2b68bbf57498b4`。
