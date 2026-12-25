@@ -903,8 +903,9 @@ func runReportResearchMariaDBRedisL3(
 		// News 窗口按 Run 创建时的 SystemAsOf 向前取三天，与 Risk 的历史 trade_date 无关。
 		// 用最近一个完整的上海自然日作为正向夹具，另放一条窗口外新闻验证日期过滤。
 		shanghai := time.FixedZone("Asia/Shanghai", 8*60*60)
-		feedSystemAsOf := time.Now().UTC()
-		feedDisclosureDate := time.Now().In(shanghai).AddDate(0, 0, -1).Format("2006-01-02")
+		now := time.Now()
+		feedSystemAsOf := now.UTC()
+		feedDisclosureDate := now.In(shanghai).AddDate(0, 0, -1).Format("2006-01-02")
 		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, feedDisclosureDate, feedSystemAsOf)
 		parsedDisclosureDate, parseErr := time.ParseInLocation("2006-01-02", feedDisclosureDate, shanghai)
 		if parseErr != nil {
