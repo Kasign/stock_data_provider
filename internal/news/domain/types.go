@@ -17,13 +17,13 @@ type Candidate struct {
 	CanonicalURL    string
 	PublishedAtRaw  string
 	// PublishedDate 保存来源只提供年月日时的日期事实，不伪装成具体时刻。
-	PublishedDate   string
-	PublishedAt     *time.Time
-	FetchedAt       *time.Time
-	NormalizedAt    *time.Time
-	ObservedAt      time.Time
-	QueryDimension  string
-	MissingFields   []string
+	PublishedDate  string
+	PublishedAt    *time.Time
+	FetchedAt      *time.Time
+	NormalizedAt   *time.Time
+	ObservedAt     time.Time
+	QueryDimension string
+	MissingFields  []string
 }
 
 // SearchRequest 描述一次 Provider 查询；凭证和 endpoint 不由外部请求控制。

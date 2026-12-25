@@ -412,7 +412,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 				PublisherName: versionCandidate.PublisherName, PublisherDomain: versionCandidate.PublisherDomain,
 				Author: versionCandidate.Author, PublishedAt: versionCandidate.PublishedAt,
 				PublishedDate: versionCandidate.PublishedDate,
-				Content: versionContent, ObservedAt: observedAt, ObservationID: observation.ID,
+				Content:       versionContent, ObservedAt: observedAt, ObservationID: observation.ID,
 			}
 			if err := tx.AppendNewsItemVersion(ctx, version); err != nil {
 				return err
