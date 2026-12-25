@@ -128,8 +128,9 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		}
 	}
 	if filters.PublishedAtFrom != nil {
-		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND v.published_date >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
-		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND (v.published_date > DATE(DATE_ADD(?, INTERVAL 8 HOUR)) OR (v.published_date = DATE(DATE_ADD(?, INTERVAL 8 HOUR)) AND TIME(DATE_ADD(?, INTERVAL 8 HOUR)) = '00:00:00'))))"
+		// 日期级新闻没有盘中时刻：只有查询起点正好是上海零点，才能包含同一天的记录。
+		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
 	}
 	if filters.PublishedAtTo != nil {
 		query += " AND ((v.published_at IS NOT NULL AND v.published_at <= ?) OR (v.published_at IS NULL AND v.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
@@ -205,8 +206,9 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		}
 	}
 	if filters.PublishedAtFrom != nil {
-		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND v.published_date >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
-		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND (v.published_date > DATE(DATE_ADD(?, INTERVAL 8 HOUR)) OR (v.published_date = DATE(DATE_ADD(?, INTERVAL 8 HOUR)) AND TIME(DATE_ADD(?, INTERVAL 8 HOUR)) = '00:00:00'))))"
+		// 日期级新闻没有盘中时刻：只有查询起点正好是上海零点，才能包含同一天的记录。
+		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
 	}
 	if filters.PublishedAtTo != nil {
 		query += " AND ((v.published_at IS NOT NULL AND v.published_at <= ?) OR (v.published_at IS NULL AND v.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
