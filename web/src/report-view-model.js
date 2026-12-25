@@ -47,6 +47,18 @@ function parseISO(value, label) {
   return value;
 }
 
+// 日期级发布时间只保留年月日，不能转换成零点时间冒充精确时刻。
+function parseDateOnly(value, label) {
+  if (!nonEmptyString(value) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    throw fail(label + " 必须是 YYYY-MM-DD 日期");
+  }
+  const parsed = new Date(value + "T00:00:00Z");
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw fail(label + " 不是有效日期");
+  }
+  return value;
+}
+
 function projectConclusion(value) {
   const conclusion = requireObject(value, "conclusion");
   if (!nonEmptyString(conclusion.text)) throw fail("conclusion.text 必须是非空文本");
@@ -284,7 +296,13 @@ export function projectReportView(response) {
       }
       item.canonical_url = parsedURL.href;
     }
-    if (item.published_at !== null) parseISO(item.published_at, "news_items[].published_at");
+    const hasPublishedAt = item.published_at !== null;
+    const hasPublishedDate = nonEmptyString(item.published_date);
+    if (hasPublishedAt === hasPublishedDate) {
+      throw fail("新闻必须且只能提供 published_at 或 published_date");
+    }
+    if (hasPublishedAt) parseISO(item.published_at, "news_items[].published_at");
+    if (hasPublishedDate) parseDateOnly(item.published_date, "news_items[].published_date");
     if (item.available_at !== null) parseISO(item.available_at, "news_items[].available_at");
     if (!["verified", "unverified"].includes(item.availability_status)) throw fail("新闻可见时间状态不受支持");
     stringList(item.limitations, "news_items[].limitations");
