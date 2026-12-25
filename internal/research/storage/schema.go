@@ -16,7 +16,7 @@ var requiredResearchSchemaColumns = map[string][]string{
 		"context_id", "context_version", "system_as_of", "payload_sha256", "payload", "created_at",
 	},
 	"research_evidence_records": {
-		"evidence_id", "source_owner", "source_ref", "source_version", "published_at",
+		"evidence_id", "source_owner", "source_ref", "source_version", "published_date", "published_at",
 		"system_observed_at", "system_as_of", "quality_status", "content_level",
 		"content_fingerprint", "payload_sha256", "payload", "created_at",
 	},
