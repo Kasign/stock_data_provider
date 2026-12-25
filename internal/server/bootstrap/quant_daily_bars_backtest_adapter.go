@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 
-	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
@@ -62,4 +61,3 @@ func(a *quantDailyBarsBacktestAdapter)ReadAuthorizedDailyBarsBacktestSnapshot(ct
 var _ quantcontract.DailyBarsBacktestSnapshotCreator=(*quantDailyBarsBacktestAdapter)(nil)
 var _ quantcontract.DailyBarsBacktestSnapshotReader=(*quantDailyBarsBacktestAdapter)(nil)
 
-var _ = marketdatabootstrap.Module{}
