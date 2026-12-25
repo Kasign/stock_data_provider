@@ -1,0 +1,313 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"math/big"
+	"sort"
+	"strings"
+	"time"
+)
+
+// DailyBarsBacktestPayloadKind 与 SMA Close Series 分开，明确这是完整日线输入。
+const (
+	DailyBarsBacktestPayloadSchemaVersion = "1.0.0"
+	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
+)
+
+// DailyBarsBacktestDecimalEvidence 保存精确值对应的原始来源证据。
+type DailyBarsBacktestDecimalEvidence struct {
+	EvidenceKind         string `json:"evidence_kind"`
+	SourceToken          string `json:"source_token"`
+	SourceFractionDigits *int   `json:"source_fraction_digits,omitempty"`
+	ProtocolScale        *int   `json:"protocol_scale,omitempty"`
+	UnitConversionFactor string `json:"unit_conversion_factor,omitempty"`
+}
+
+// DailyBarsBacktestCoverage 保存 V2 Reader 同次读取返回的覆盖证据。
+type DailyBarsBacktestCoverage struct {
+	CalendarQualityStatus QualityStatus `json:"calendar_quality_status"`
+	ExpectedTradingDays   int           `json:"expected_trading_days"`
+	RequestedLimit        int           `json:"requested_limit"`
+	MinimumRequiredBars   int           `json:"minimum_required_bars"`
+	CoverageBasis         string        `json:"coverage_basis"`
+	CoverageSufficient    bool          `json:"coverage_sufficient"`
+	Warnings              []string      `json:"warnings"`
+}
+
+// DailyBarsBacktestBar 是单条完整日线。成交量/成交额为可选字段，缺失时保持 nil。
+type DailyBarsBacktestBar struct {
+	TradeDate string `json:"trade_date"`
+	Open      string `json:"open"`
+	High      string `json:"high"`
+	Low       string `json:"low"`
+	Close     string `json:"close"`
+
+	OpenEvidence  DailyBarsBacktestDecimalEvidence `json:"open_evidence"`
+	HighEvidence  DailyBarsBacktestDecimalEvidence `json:"high_evidence"`
+	LowEvidence   DailyBarsBacktestDecimalEvidence `json:"low_evidence"`
+	CloseEvidence DailyBarsBacktestDecimalEvidence `json:"close_evidence"`
+
+	RawVolume         *string                              `json:"raw_volume,omitempty"`
+	RawVolumeUnit     string                               `json:"raw_volume_unit,omitempty"`
+	RawVolumeEvidence *DailyBarsBacktestDecimalEvidence    `json:"raw_volume_evidence,omitempty"`
+	RawAmount         *string                              `json:"raw_amount,omitempty"`
+	RawAmountUnit     string                               `json:"raw_amount_unit,omitempty"`
+	RawAmountField    string                               `json:"raw_amount_field,omitempty"`
+	RawAmountEvidence *DailyBarsBacktestDecimalEvidence    `json:"raw_amount_evidence,omitempty"`
+	AmountCNY         *string                              `json:"amount_cny,omitempty"`
+	AmountCNYEvidence *DailyBarsBacktestDecimalEvidence    `json:"amount_cny_evidence,omitempty"`
+	VolumeUnit        string                               `json:"volume_unit,omitempty"`
+	AmountUnit        string                               `json:"amount_unit,omitempty"`
+
+	SourceRef            string        `json:"source_ref"`
+	SourceVersion        string        `json:"source_version"`
+	NormalizationVersion string        `json:"normalization_version"`
+	FetchedAt            *string       `json:"fetched_at,omitempty"`
+	NormalizedAt         *string       `json:"normalized_at,omitempty"`
+	RecordedAt           *string       `json:"recorded_at,omitempty"`
+	SystemObservedAt     *string       `json:"system_observed_at,omitempty"`
+	QualityStatus        QualityStatus `json:"quality_status"`
+	QualityReasons       []string      `json:"quality_reasons"`
+}
+
+// DailyBarsBacktestPayload 是首阶段单证券、日频、未复权的完整日线输入。
+type DailyBarsBacktestPayload struct {
+	SchemaVersion      string                       `json:"schema_version"`
+	PayloadKind        string                       `json:"payload_kind"`
+	Symbol             string                       `json:"symbol"`
+	Interval           string                       `json:"interval"`
+	StartDate          string                       `json:"start_date"`
+	EndDate            string                       `json:"end_date"`
+	AdjustmentBasis    AdjustmentBasis              `json:"adjustment_basis"`
+	TradingCalendarRef string                       `json:"trading_calendar_ref"`
+	QualityStatus      QualityStatus                `json:"quality_status"`
+	Warnings           []string                     `json:"warnings"`
+	CoverageEvidence   DailyBarsBacktestCoverage    `json:"coverage_evidence"`
+	Bars               []DailyBarsBacktestBar       `json:"bars"`
+}
+
+// DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
+type DailyBarsBacktestSource struct {
+	SourceRef                string  `json:"source_ref"`
+	SourceVersion            *string `json:"source_version"`
+	ProviderInterfaceVersion string  `json:"provider_interface_version"`
+}
+
+// DailyBarsBacktestInput 是 Snapshot Builder 的输入；SystemAsOf 是 Run 的业务截止时间。
+type DailyBarsBacktestInput struct {
+	Payload    DailyBarsBacktestPayload
+	Sources    []DailyBarsBacktestSource
+	SystemAsOf time.Time
+}
+
+// BuildDailyBarsBacktestInput 将 Data V2 的同次读取结果转换为完整未复权日线输入。
+// 精确值只从 ExactValues 读取；绝不使用 float64 回填缺失的十进制字段。
+func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snapshot) (DailyBarsBacktestInput, error) {
+	if strings.TrimSpace(query.Symbol) == "" || query.Symbol != strings.TrimSpace(query.Symbol) {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest symbol must be canonical")
+	}
+	if !validCloseSeriesDate(query.StartDate) || !validCloseSeriesDate(query.EndDate) || query.StartDate > query.EndDate {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires a valid explicit date range")
+	}
+	if query.Limit <= 0 || query.AdjustmentBasis != AdjustmentNone {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires a positive limit and unadjusted data")
+	}
+	if query.SystemObservedAtCutoff == nil || query.SystemObservedAtCutoff.IsZero() {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires an explicit PIT cutoff")
+	}
+	cutoff := query.SystemObservedAtCutoff.UTC()
+	if snapshot.SystemObservedAtCutoff == nil || !snapshot.SystemObservedAtCutoff.Equal(cutoff) {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars V2 cutoff does not match the requested PIT cutoff")
+	}
+	if snapshot.Symbol != query.Symbol || snapshot.Interval != "1d" || snapshot.AdjustmentBasis != AdjustmentNone {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars V2 identity or adjustment basis does not match the request")
+	}
+	if snapshot.TradingCalendarRef == nil || strings.TrimSpace(*snapshot.TradingCalendarRef) == "" {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires the same-read trading calendar reference")
+	}
+	coverage := snapshot.CoverageEvidence
+	if coverage.CalendarQualityStatus != QualityValid || coverage.CoverageBasis != "exchange_calendar" ||
+		coverage.ExpectedTradingDays <= 0 || coverage.MinimumRequiredBars <= 0 ||
+		!coverage.CoverageSufficient || len(snapshot.Bars) < coverage.MinimumRequiredBars {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest coverage evidence is insufficient or degraded")
+	}
+	if snapshot.QualityStatus != QualityValid {
+		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest snapshot quality %q is not valid", snapshot.QualityStatus)
+	}
+	warnings, err := canonicalDailyBarsCloseSeriesStringSet(snapshot.Warnings)
+	if err != nil {
+		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars warnings: %w", err)
+	}
+	coverageWarnings, err := canonicalDailyBarsCloseSeriesStringSet(coverage.Warnings)
+	if err != nil {
+		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars coverage warnings: %w", err)
+	}
+	payload := DailyBarsBacktestPayload{
+		SchemaVersion: DailyBarsBacktestPayloadSchemaVersion,
+		PayloadKind: DailyBarsBacktestPayloadKind,
+		Symbol: snapshot.Symbol, Interval: "1d",
+		StartDate: query.StartDate, EndDate: query.EndDate,
+		AdjustmentBasis: AdjustmentNone, TradingCalendarRef: strings.TrimSpace(*snapshot.TradingCalendarRef),
+		QualityStatus: snapshot.QualityStatus, Warnings: warnings,
+		CoverageEvidence: DailyBarsBacktestCoverage{
+			CalendarQualityStatus: coverage.CalendarQualityStatus,
+			ExpectedTradingDays: coverage.ExpectedTradingDays, RequestedLimit: query.Limit,
+			MinimumRequiredBars: coverage.MinimumRequiredBars, CoverageBasis: coverage.CoverageBasis,
+			CoverageSufficient: coverage.CoverageSufficient, Warnings: coverageWarnings,
+		},
+		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
+	}
+	previousDate := ""
+	sourceVersions := make(map[string]string)
+	for index, bar := range snapshot.Bars {
+		if bar.IsPartial || !validCloseSeriesDate(bar.TradeDate) ||
+			bar.TradeDate < query.StartDate || bar.TradeDate > query.EndDate ||
+			(previousDate != "" && bar.TradeDate <= previousDate) {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d has a partial, invalid, out-of-range or unordered trade date", index)
+		}
+		previousDate = bar.TradeDate
+		if bar.Symbol != snapshot.Symbol || bar.Period != "1d" || bar.AdjustmentBasis != AdjustmentNone {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d identity or adjustment basis mismatch", index)
+		}
+		if bar.QualityStatus != QualityValid {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d quality %q is not valid", index, bar.QualityStatus)
+		}
+		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) ||
+			strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) ||
+			strings.TrimSpace(bar.NormalizationVersion) == "" {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d source or normalization version is missing", index)
+		}
+		if len(query.AllowedProviderCodes) > 0 && !containsCloseSeriesProvider(query.AllowedProviderCodes, bar.Source) {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d source %q is outside the PIT provider allowlist", index, bar.Source)
+		}
+		if prior, ok := sourceVersions[bar.Source]; ok && prior != bar.SourceVersion {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest source %q has inconsistent provider interface versions", bar.Source)
+		}
+		sourceVersions[bar.Source] = bar.SourceVersion
+		if bar.ExactValues == nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d has no exact-value evidence", index)
+		}
+		exact := bar.ExactValues
+		openEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Open, exact.OpenEvidence, true)
+		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Open: %w", index, err) }
+		highEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.High, exact.HighEvidence, true)
+		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d High: %w", index, err) }
+		lowEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Low, exact.LowEvidence, true)
+		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Low: %w", index, err) }
+		closeEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Close, exact.CloseEvidence, true)
+		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Close: %w", index, err) }
+		if err := validateBacktestOHLC(exact.Open, exact.High, exact.Low, exact.Close); err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d OHLC: %w", index, err)
+		}
+		result := DailyBarsBacktestBar{
+			TradeDate: bar.TradeDate, Open: exact.Open, High: exact.High, Low: exact.Low, Close: exact.Close,
+			OpenEvidence: openEvidence, HighEvidence: highEvidence, LowEvidence: lowEvidence, CloseEvidence: closeEvidence,
+			RawVolumeUnit: bar.RawVolumeUnit, RawAmountUnit: bar.RawAmountUnit, RawAmountField: bar.RawAmountField,
+			VolumeUnit: bar.VolumeUnit, AmountUnit: bar.AmountUnit,
+			SourceRef: bar.Source, SourceVersion: bar.SourceVersion, NormalizationVersion: bar.NormalizationVersion,
+			FetchedAt: optionalCloseSeriesTimeValue(bar.FetchedAt), NormalizedAt: optionalCloseSeriesTimeValue(bar.NormalizedAt),
+			RecordedAt: optionalCloseSeriesTime(bar.RecordedAt), SystemObservedAt: optionalCloseSeriesTime(bar.SystemObservedAt),
+			QualityStatus: bar.QualityStatus,
+		}
+		if exact.RawVolume != "" {
+			evidence, err := validateBacktestDecimalEvidence(bar.Source, exact.RawVolume, exact.RawVolumeEvidence, false)
+			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume: %w", index, err) }
+			if strings.TrimSpace(bar.RawVolumeUnit) == "" {
+				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume has no unit", index)
+			}
+			value := exact.RawVolume
+			result.RawVolume, result.RawVolumeEvidence = &value, &evidence
+		}
+		if exact.RawAmount != nil {
+			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.RawAmount, exact.RawAmountEvidence, false)
+			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount: %w", index, err) }
+			if strings.TrimSpace(bar.RawAmountUnit) == "" {
+				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount has no unit", index)
+			}
+			value := *exact.RawAmount
+			result.RawAmount, result.RawAmountEvidence = &value, &evidence
+		}
+		if exact.AmountCNY != nil {
+			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.AmountCNY, exact.AmountCNYEvidence, false)
+			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d CNY amount: %w", index, err) }
+			value := *exact.AmountCNY
+			result.AmountCNY, result.AmountCNYEvidence = &value, &evidence
+		}
+		reasons, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons)
+		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d quality reasons: %w", index, err) }
+		result.QualityReasons = reasons
+		payload.Bars = append(payload.Bars, result)
+	}
+	sources := make([]DailyBarsBacktestSource, 0, len(sourceVersions))
+	for source, version := range sourceVersions {
+		providerVersion := version
+		sources = append(sources, DailyBarsBacktestSource{
+			SourceRef: source, SourceVersion: nil, ProviderInterfaceVersion: providerVersion,
+		})
+	}
+	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
+	return DailyBarsBacktestInput{Payload: payload, Sources: sources, SystemAsOf: cutoff}, nil
+}
+
+// validateBacktestDecimalEvidence 确认精确值能由 Provider 原始 token/协议精度还原。
+func validateBacktestDecimalEvidence(source, value string, evidence *DailyBarDecimalEvidence, strictlyPositive bool) (DailyBarsBacktestDecimalEvidence, error) {
+	if evidence == nil || !dailyBarsCloseSeriesDecimalRE.MatchString(value) ||
+		!dailyBarsCloseSeriesSourceTokenRE.MatchString(evidence.SourceToken) {
+		return DailyBarsBacktestDecimalEvidence{}, errors.New("decimal value and source token must be valid strings")
+	}
+	ratio, ok := new(big.Rat).SetString(value)
+	if !ok || (strictlyPositive && ratio.Sign() <= 0) || (!strictlyPositive && ratio.Sign() < 0) {
+		return DailyBarsBacktestDecimalEvidence{}, errors.New("decimal value is outside the permitted range")
+	}
+	if strings.TrimSpace(evidence.UnitConversionFactor) != "" && evidence.UnitConversionFactor != "1" {
+		return DailyBarsBacktestDecimalEvidence{}, fmt.Errorf("source %q has an unsupported unit conversion factor", source)
+	}
+	result := DailyBarsBacktestDecimalEvidence{
+		EvidenceKind: evidence.EvidenceKind, SourceToken: evidence.SourceToken,
+		UnitConversionFactor: evidence.UnitConversionFactor,
+	}
+	switch evidence.EvidenceKind {
+	case "observed_token":
+		if evidence.SourceFractionDigits == nil || *evidence.SourceFractionDigits < 0 || evidence.ProtocolScale != nil {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("observed token requires fraction digits only")
+		}
+		digits := 0
+		if dot := strings.IndexByte(evidence.SourceToken, '.'); dot >= 0 { digits = len(evidence.SourceToken)-dot-1 }
+		if digits != *evidence.SourceFractionDigits {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("source token precision does not match its evidence")
+		}
+		token, ok := new(big.Rat).SetString(evidence.SourceToken)
+		if !ok || token.Cmp(ratio) != 0 {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("exact value differs from its observed source token")
+		}
+		copy := *evidence.SourceFractionDigits
+		result.SourceFractionDigits = &copy
+	case "protocol_fixed_scale":
+		if evidence.ProtocolScale == nil || *evidence.ProtocolScale < 0 || evidence.SourceFractionDigits != nil {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("fixed-scale token requires protocol scale only")
+		}
+		raw, err := new(big.Int).SetString(evidence.SourceToken, 10)
+		if !err { return DailyBarsBacktestDecimalEvidence{}, errors.New("fixed-scale source token must be an integer") }
+		scale := *evidence.ProtocolScale
+		denominator := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
+		token := new(big.Rat).SetFrac(raw, denominator)
+		if token.Cmp(ratio) != 0 { return DailyBarsBacktestDecimalEvidence{}, errors.New("exact value differs from its fixed-scale source token") }
+		copy := scale
+		result.ProtocolScale = &copy
+	default:
+		return DailyBarsBacktestDecimalEvidence{}, fmt.Errorf("unsupported decimal evidence kind %q", evidence.EvidenceKind)
+	}
+	return result, nil
+}
+
+func validateBacktestOHLC(open, high, low, close string) error {
+	o, _ := new(big.Rat).SetString(open)
+	h, _ := new(big.Rat).SetString(high)
+	l, _ := new(big.Rat).SetString(low)
+	c, _ := new(big.Rat).SetString(close)
+	if l.Cmp(h) > 0 || o.Cmp(l) < 0 || o.Cmp(h) > 0 || c.Cmp(l) < 0 || c.Cmp(h) > 0 {
+		return errors.New("OHLC values are not internally consistent")
+	}
+	return nil
+}
