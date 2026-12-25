@@ -101,7 +101,6 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 	return envelope
 }
 
-
 // newStrategyRunRiskEnvelope 构造一份没有策略指标、但能确认 Run 证券身份的 Risk Result。
 func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf string) result.Envelope {
 	t.Helper()
@@ -425,7 +424,6 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 		t.Fatalf("Quant results were read without a frozen Run SystemAsOf: %q", resultReader.runRef)
 	}
 }
-
 
 func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
