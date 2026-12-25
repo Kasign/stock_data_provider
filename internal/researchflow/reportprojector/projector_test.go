@@ -1322,3 +1322,20 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 		t.Fatalf("validation error must include result identity and refs state, got %v", err)
 	}
 }
+
+func TestClassifyNewsDateOnlyDoesNotInventIntradayTime(t *testing.T) {
+	tradeDates := []string{"2026-11-05"}
+	systemAsOf := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
+	got := classifyNewsTimePosition(nil, "2026-11-05", tradeDates, systemAsOf)
+	if !strings.Contains(got, "无法确认盘中发布时间") {
+		t.Fatalf("date-only publication on target date must not be treated as intraday-known, got %q", got)
+	}
+	got = classifyNewsTimePosition(nil, "2026-11-04", tradeDates, systemAsOf)
+	if !strings.Contains(got, "早于目标交易日") {
+		t.Fatalf("earlier date-only publication should be classified as prior, got %q", got)
+	}
+	got = classifyNewsTimePosition(nil, "2026-11-06", tradeDates, systemAsOf)
+	if !strings.Contains(got, "事后背景") {
+		t.Fatalf("later date-only publication should be classified as background, got %q", got)
+	}
+}
