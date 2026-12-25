@@ -458,7 +458,7 @@ func preserveExistingNewsVersion(
 		publishedAt := current.PublishedAt.UTC()
 		candidate.PublishedAt = &publishedAt
 		candidate.PublishedDate = ""
-	} else if current.PublishedDate != "" {
+	} else if candidate.PublishedAt == nil && candidate.PublishedDate == "" && current.PublishedDate != "" {
 		candidate.PublishedDate = current.PublishedDate
 	}
 	if current.Content.SourceSummary != "" {
