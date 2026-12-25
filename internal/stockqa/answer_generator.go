@@ -14,7 +14,6 @@ import (
 
 const (
 	questionAnswerPurpose       = "stockqa_answer"
-	questionAnswerOutputTokens  = 2048
 	maxQuestionAnswerInputBytes = 4 << 20
 	maxQuestionAnswerOutputSize = 64 << 10
 )
@@ -67,10 +66,9 @@ func NewLLMQuestionAnswerGenerator(
 		capabilities.MaxOutputTokensLimit <= 0 {
 		return nil, errors.New("问股回答生成器缺少匹配的模型能力证据")
 	}
-	maxOutputTokens := questionAnswerOutputTokens
-	if capabilities.MaxOutputTokensLimit < maxOutputTokens {
-		maxOutputTokens = capabilities.MaxOutputTokensLimit
-	}
+	// 模型能力证据已经给出可用输出上限，不再额外套一个固定的 2048 token 小上限。
+	// 这样长篇研究回答可以使用模型实际支持的输出空间，同时不会超过 Provider 声明的能力。
+	maxOutputTokens := capabilities.MaxOutputTokensLimit
 	return &LLMQuestionAnswerGenerator{
 		provider: provider, providerID: providerID, modelID: modelID,
 		requestTimeout: requestTimeout, maxOutputTokens: maxOutputTokens,
