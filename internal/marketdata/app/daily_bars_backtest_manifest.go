@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	DailyBarsBacktestManifestSchemaVersion = "1.0.0"
+	DailyBarsBacktestManifestSchemaVersion = "2.0.0"
 	dailyBarsBacktestSnapshotRefPrefix     = "data_snapshot:sha256:"
 )
 
@@ -237,8 +237,9 @@ func canonicalBacktestSources(in []DailyBarsBacktestSource) ([]DailyBarsBacktest
 	}
 	out := append([]DailyBarsBacktestSource(nil), in...)
 	for i, s := range out {
-		if !validDailyBarsCloseSeriesNonBlank(s.SourceRef) || s.SourceVersion == nil || !validDailyBarsCloseSeriesNonBlank(*s.SourceVersion) ||
-			(s.ProviderInterfaceVersion != "" && !validDailyBarsCloseSeriesNonBlank(s.ProviderInterfaceVersion)) {
+		if !validDailyBarsCloseSeriesNonBlank(s.SourceRef) ||
+			(s.SourceVersion != nil && !validDailyBarsCloseSeriesNonBlank(*s.SourceVersion)) ||
+			!validDailyBarsCloseSeriesNonBlank(s.ProviderInterfaceVersion) {
 			return nil, fmt.Errorf("backtest source %d is invalid", i)
 		}
 		out[i].SourceVersion = cloneDailyBarsCloseSeriesString(s.SourceVersion)
@@ -255,7 +256,7 @@ func validateBacktestSourceBinding(p DailyBarsBacktestPayload, sources []DailyBa
 	declared := make(map[string]string, len(sources))
 	used := make(map[string]bool, len(sources))
 	for _, s := range sources {
-		declared[s.SourceRef] = *s.SourceVersion
+		declared[s.SourceRef] = s.ProviderInterfaceVersion
 	}
 	for i, b := range p.Bars {
 		v, ok := declared[b.SourceRef]

@@ -21,12 +21,9 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesManifestAndPayload(t *testing.T) 
 	if snapshot.Manifest.SnapshotRef == "" || snapshot.PayloadFingerprint == "" || snapshot.Manifest.ManifestFingerprint == "" {
 		t.Fatal("snapshot must contain all content-addressed identities")
 	}
-	if len(snapshot.Manifest.Sources) != 1 || snapshot.Manifest.Sources[0].SourceVersion == nil ||
-		*snapshot.Manifest.Sources[0].SourceVersion != "eastmoney-stock-api-v1" {
-		t.Fatalf("provider data version was not preserved as source version: %+v", snapshot.Manifest.Sources)
-	}
-	if snapshot.Manifest.Sources[0].ProviderInterfaceVersion != "" {
-		t.Fatalf("unknown provider interface version must not be fabricated: %+v", snapshot.Manifest.Sources[0])
+	if len(snapshot.Manifest.Sources) != 1 || snapshot.Manifest.Sources[0].SourceVersion != nil ||
+		snapshot.Manifest.Sources[0].ProviderInterfaceVersion != "eastmoney-stock-api-v1" {
+		t.Fatalf("DailyBar.SourceVersion must be preserved as provider interface version, not source data version: %+v", snapshot.Manifest.Sources)
 	}
 }
 
