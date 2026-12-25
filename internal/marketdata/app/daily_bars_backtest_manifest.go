@@ -151,7 +151,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 	}
 	c := p.CoverageEvidence
 	if c.CalendarQualityStatus != QualityValid || c.CoverageBasis != "exchange_calendar" || !c.CoverageSufficient ||
-		c.ExpectedTradingDays <= 0 || c.RequestedLimit <= 0 || c.MinimumRequiredBars <= 0 ||
+		c.ExpectedTradingDays <= 0 || c.RequestedLimit <= 0 || c.RequestedLimit > 1000 || c.MinimumRequiredBars <= 0 ||
 		len(p.Bars) == 0 || len(p.Bars) > c.RequestedLimit || len(p.Bars) < c.MinimumRequiredBars {
 		return errors.New("daily-bars backtest coverage is insufficient")
 	}

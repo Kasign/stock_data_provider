@@ -109,3 +109,12 @@ func TestBuildDailyBarsBacktestInputRejectsProviderOutsideAllowlist(t *testing.T
 		t.Fatal("provider outside the PIT allowlist must be rejected")
 	}
 }
+
+
+func TestBuildDailyBarsBacktestInputRejectsLimitAboveSchemaMaximum(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	query.Limit = 1001
+	if _, err := BuildDailyBarsBacktestInput(query, snapshot); err == nil {
+		t.Fatal("limit above the DATA-CTR-009 maximum must be rejected")
+	}
+}

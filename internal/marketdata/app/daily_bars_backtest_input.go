@@ -110,7 +110,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	if !validCloseSeriesDate(query.StartDate) || !validCloseSeriesDate(query.EndDate) || query.StartDate > query.EndDate {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires a valid explicit date range")
 	}
-	if query.Limit <= 0 || query.AdjustmentBasis != AdjustmentNone {
+	if query.Limit <= 0 || query.Limit > 1000 || query.AdjustmentBasis != AdjustmentNone {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires a positive limit and unadjusted data")
 	}
 	if query.SystemObservedAtCutoff == nil || query.SystemObservedAtCutoff.IsZero() {
