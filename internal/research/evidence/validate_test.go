@@ -3,9 +3,9 @@ package evidence
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
-	"math"
 	"strings"
 	"testing"
 	"time"
@@ -416,7 +416,7 @@ func TestEvidenceStrictPITAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 	}
 }
 
- 
+
 // TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision 验证 Research Evidence Schema
 // 与 Go 严格 PIT 规则一致：新闻必须是精确时刻或日期级时间，不能两者都填或都缺失。
 func TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision(t *testing.T) {
