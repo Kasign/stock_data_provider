@@ -139,8 +139,13 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 		return QuestionInterpretation{}, errors.New("问股解释结果包含未知状态")
 	}
 	switch result.Intent {
-	case IntentQuote, IntentDailyBars, IntentGeneral:
-		// 首版只开放已接通读取路径的行情、日线和一般知识问题。
+	case IntentQuote, IntentDailyBars:
+		// 行情和日线意图会使用证券、时间及条数参数，后续由 PrepareQuestion 再校验。
+	case IntentGeneral:
+		// 一般知识问题不读取行情数据；模型偶尔带出的证券/时间线索不能让正常问题变成准备失败。
+		result.SecurityQuery = ""
+		result.TimeExpression = ""
+		result.DailyBarsLimit = 0
 	default:
 		return QuestionInterpretation{Status: InterpretationUnsupported}, nil
 	}
