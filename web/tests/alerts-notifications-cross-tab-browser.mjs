@@ -61,6 +61,16 @@ try {
   for (const page of [first, second]) {
     await page.route("**/*", async route => {
       const url = new URL(route.request().url());
+      // 该验收只测试本地规则与通知偏好的跨标签同步；使用免密模式建立真实前端 Owner Session。
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/setup" && route.request().method() === "GET") {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", mode: "open" }) });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session" && route.request().method() === "GET") {
+        return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "server.session_unauthenticated", message: "当前浏览器没有有效的 Owner Session。" } }) });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session/anonymous" && route.request().method() === "POST") {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", authenticated: true, csrf_token: "alerts-notifications-browser-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
+      }
       if (url.origin === baseUrl && (url.pathname.includes("/api/") || /\/(?:health\/(?:ready|live)|readyz|healthz)$/.test(url.pathname))) {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ status: "unavailable", error: "isolated browser fixture" }) });
       }
