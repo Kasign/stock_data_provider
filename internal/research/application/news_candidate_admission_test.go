@@ -135,6 +135,24 @@ func TestEvaluateNewsCandidateAdmission(t *testing.T) {
 			reason: "feed_security_relation_unconfirmed",
 		},
 		{
+			name: "Feed date-only publication is accepted after the Shanghai day ended",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedDate: "2026-12-20", PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"security:600000.SH"},
+			},
+			accepted: true, reason: "subject_ref_matches_target",
+		},
+		{
+			name: "Feed date-only publication on cutoff day is rejected",
+			request: NewsCandidateAdmissionRequest{
+				Source: NewsCandidateSourceFeed, TargetSymbol: "600000.SH",
+				PublishedDate: "2026-12-21", PublishedAtFrom: from, PublishedAtTo: to,
+				SubjectRefs: []string{"security:600000.SH"},
+			},
+			reason: "published_date_out_of_window",
+		},
+		{
 			name: "Missing PublishedAt is rejected",
 			request: NewsCandidateAdmissionRequest{
 				Source: NewsCandidateSourceSearch, TargetSymbol: "600000.SH",
