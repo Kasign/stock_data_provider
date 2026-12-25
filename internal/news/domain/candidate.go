@@ -37,6 +37,13 @@ func NormalizeCandidate(candidate Candidate, observedAt time.Time, queryDimensio
 	} else if parsed, ok := parseCandidateTimestamp(candidate.PublishedAtRaw); ok {
 		parsed = parsed.UTC()
 		candidate.PublishedAt = &parsed
+	} else if publishedDate, ok := parseCandidateDate(candidate.PublishedAtRaw); ok {
+		candidate.PublishedDate = publishedDate
+	}
+	if candidate.PublishedDate != "" {
+		if _, err := time.Parse("2006-01-02", candidate.PublishedDate); err != nil {
+			candidate.PublishedDate = ""
+		}
 	}
 	if candidate.FetchedAt != nil {
 		fetchedAt := candidate.FetchedAt.UTC()
@@ -55,13 +62,23 @@ func NormalizeCandidate(candidate Candidate, observedAt time.Time, queryDimensio
 	if candidate.RawURL == "" {
 		candidate.MissingFields = append(candidate.MissingFields, "url")
 	}
-	if candidate.PublishedAt == nil {
+	if candidate.PublishedAt == nil && candidate.PublishedDate == "" {
 		candidate.MissingFields = append(candidate.MissingFields, "published_at")
 	}
 	if candidate.PublisherName == "" {
 		candidate.MissingFields = append(candidate.MissingFields, "publisher")
 	}
 	return candidate
+}
+
+// parseCandidateDate 只接受明确的 YYYY-MM-DD，不为日期补造时分秒或时区。
+func parseCandidateDate(raw string) (string, bool) {
+	value := strings.TrimSpace(raw)
+	parsed, err := time.Parse("2006-01-02", value)
+	if err != nil || parsed.Format("2006-01-02") != value {
+		return "", false
+	}
+	return value, true
 }
 
 func parseCandidateTimestamp(raw string) (time.Time, bool) {

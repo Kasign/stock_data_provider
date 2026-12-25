@@ -156,3 +156,13 @@ func TestNormalizeCandidateDeduplicatesSubjectRefs(t *testing.T) {
 		t.Fatalf("subject refs = %v", got.SubjectRefs)
 	}
 }
+
+func TestNormalizeCandidatePreservesDateOnlyPublication(t *testing.T) {
+	got := NormalizeCandidate(Candidate{Title: "标题", RawURL: "https://article.example/path", PublisherName: "媒体", PublishedAtRaw: "2026-11-04"}, time.Time{}, "")
+	if got.PublishedAt != nil || got.PublishedDate != "2026-11-04" {
+		t.Fatalf("日期级发布时间被错误转换: published_at=%v published_date=%q", got.PublishedAt, got.PublishedDate)
+	}
+	if len(got.MissingFields) != 0 {
+		t.Fatalf("日期级发布时间不应视为缺失: %v", got.MissingFields)
+	}
+}

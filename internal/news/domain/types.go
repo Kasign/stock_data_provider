@@ -16,6 +16,8 @@ type Candidate struct {
 	RawURL          string
 	CanonicalURL    string
 	PublishedAtRaw  string
+	// PublishedDate 保存来源只提供年月日时的日期事实，不伪装成具体时刻。
+	PublishedDate   string
 	PublishedAt     *time.Time
 	FetchedAt       *time.Time
 	NormalizedAt    *time.Time
