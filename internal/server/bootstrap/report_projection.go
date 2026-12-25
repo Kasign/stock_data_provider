@@ -30,13 +30,13 @@ const reportProjectionPurpose = "research_analysis"
 // runEvidenceMaterializer turns the News identities a Run actually produced into
 // Research Evidence, exactly once per (Run, News identity).
 type runEvidenceMaterializer struct {
-	identities    newscontract.RunEvidenceAssociationVerifier
-	readEvidence  func(context.Context, string, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
-	research      researchbootstrap.Service
-	ledger        researchflowbootstrap.RunEvidenceLedger
-	callerRef     string
-	systemAsOf    func(context.Context, string) (time.Time, error)
-	now           func() time.Time
+	identities   newscontract.RunEvidenceAssociationVerifier
+	readEvidence func(context.Context, string, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
+	research     researchbootstrap.Service
+	ledger       researchflowbootstrap.RunEvidenceLedger
+	callerRef    string
+	systemAsOf   func(context.Context, string) (time.Time, error)
+	now          func() time.Time
 }
 
 // ReadEvidenceForRun returns the Research Evidence records bound to this Run.
