@@ -77,9 +77,6 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 	}
 	currentObservation := record.Observation
 	currentVersion := record.Version
-	if err := ensureNoAmbiguousPublicationVersion(ctx, tx, currentVersion, asOf); err != nil {
-		return domain.ContentLayers{}, domain.Observation{}, err
-	}
 	if currentObservation.ID != observation.ID || currentObservation.NewsID != observation.NewsID ||
 		!currentObservation.ObservedAt.Equal(observation.ObservedAt) ||
 		currentVersion.ID != version.ID || currentVersion.NewsID != version.NewsID ||
@@ -141,53 +138,4 @@ func sameEvidencePublishedAt(left, right *time.Time) bool {
 		return left == nil && right == nil
 	}
 	return left.Equal(*right)
-}
-
-// ensureNoAmbiguousPublicationVersion 在锁定的新闻版本范围内复核同一业务发布时间，
-// 防止预检之后新写入的冲突版本绕过显式 VersionID 读取。
-func ensureNoAmbiguousPublicationVersion(
-	ctx context.Context,
-	tx *sql.Tx,
-	target domain.NewsItemVersion,
-	asOf time.Time,
-) error {
-	rows, err := tx.QueryContext(ctx, `SELECT version_id, fingerprint, published_at, published_date
-		FROM news_item_versions WHERE news_id = ? FOR UPDATE`, target.NewsID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	cutoffDate := asOf.In(evidenceShanghaiLocation()).Format("2006-01-02")
-	for rows.Next() {
-		var versionID, fingerprint string
-		var publishedAt, publishedDate sql.NullTime
-		if err := rows.Scan(&versionID, &fingerprint, &publishedAt, &publishedDate); err != nil {
-			return err
-		}
-		if versionID == target.ID {
-			continue
-		}
-		other := domain.NewsItemVersion{ID: versionID, NewsID: target.NewsID, Fingerprint: fingerprint}
-		if publishedAt.Valid {
-			value := publishedAt.Time.UTC()
-			other.PublishedAt = &value
-			if value.After(asOf) {
-				continue
-			}
-		} else if publishedDate.Valid {
-			other.PublishedDate = publishedDate.Time.Format("2006-01-02")
-			if other.PublishedDate >= cutoffDate {
-				continue
-			}
-		} else {
-			continue
-		}
-		if sameEvidencePublication(target, other) && target.Fingerprint != other.Fingerprint {
-			return app.ErrEvidenceVersionAmbiguous
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	return nil
 }
