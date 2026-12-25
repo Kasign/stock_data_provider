@@ -146,9 +146,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 		},
 	}
 	input.ResultRef = "result-" + suffix
-	input.ResultSchemaVersion = "2.5.0"
+	input.ResultSchemaVersion = "2.6.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -337,7 +337,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 
 	input := completeFinalizationForTest()
 	payload, _ := json.Marshal(map[string]any{
-		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -348,7 +348,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input.ResultSummaryRef = "result-summary-" + suffix
 	input.OutboxRef = "result-outbox-" + suffix
 	input.ResultRef = "result-result-" + suffix
-	input.ResultSchemaVersion = "2.5.0"
+	input.ResultSchemaVersion = "2.6.0"
 	input.ResultPayload = payload
 	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
 	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
@@ -396,7 +396,7 @@ func completeFinalizationForTest() RunFinalization {
 		ActionabilityStatus: "not_evaluated",
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": "run-1", "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    summary,
@@ -404,14 +404,14 @@ func completeFinalizationForTest() RunFinalization {
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
 		SummarySchemaVersion: "v1", OutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
-		Summary: summary, ResultRef: "result-1", ResultSchemaVersion: "2.5.0", ResultPayload: payload,
+		Summary: summary, ResultRef: "result-1", ResultSchemaVersion: "2.6.0", ResultPayload: payload,
 	}
 }
 
 func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFinalization {
 	t.Helper()
 	input.ResultRef = "run-result-" + input.RunRef
-	input.ResultSchemaVersion = "2.5.0"
+	input.ResultSchemaVersion = "2.6.0"
 	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 		payload := map[string]any{
 			"schema_version":     input.ResultSchemaVersion,
@@ -471,7 +471,7 @@ func TestFinalizeRunRejectsMismatchedDiagnosticTerminationReasonBeforeTransactio
 func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
-		"wrong_run":     json.RawMessage(`{"schema_version":"2.5.0","report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
+		"wrong_run":     json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
 		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","report_status":"complete","run_ref":"run-1","system_as_of":"2026-12-20T00:00:00Z"}`),
 		"not_an_object": json.RawMessage(`[]`),
 		"invalid_json":  json.RawMessage(`{"schema_version":`),
@@ -479,7 +479,7 @@ func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			input := completeFinalizationForTest()
 			input.ResultRef = "result-1"
-			input.ResultSchemaVersion = "2.5.0"
+			input.ResultSchemaVersion = "2.6.0"
 			input.ResultPayload = payload
 			_, err := repository.FinalizeRun(context.Background(), input)
 			if err == nil || errors.Is(err, sql.ErrConnDone) {
@@ -579,9 +579,9 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 		},
 	}
 	input.ResultRef = "result-cancel-" + suffix
-	input.ResultSchemaVersion = "2.5.0"
+	input.ResultSchemaVersion = "2.6.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
 		"run_status":         "cancelled",
 		"termination_reason": "user_cancelled",
 		"report_diagnostic":  map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
@@ -723,9 +723,9 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 	}
 	input.ResultRef = "rollback-result-" + suffix
-	input.ResultSchemaVersion = "2.5.0"
+	input.ResultSchemaVersion = "2.6.0"
 	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -830,7 +830,7 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		input.OutboxRef = "race-outbox-" + label + "-" + suffix
 		input.ResultRef = "race-result-" + label + "-" + suffix
 		input.ResultPayload, _ = json.Marshal(map[string]any{
-			"schema_version": "2.5.0", "run_ref": runRef, "report_status": "diagnostic",
+			"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
 			"run_status":        "succeeded",
 			"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 			"result_summary":    input.Summary,
