@@ -62,6 +62,16 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
     const json = (status, body) => route.fulfill({
       status, contentType: "application/json", body: JSON.stringify(body)
     });
+    // Owner 会话与 Provider 数据源独立；本测试只模拟已登录，不伪造业务数据。
+    if (pathname === "/api/v1/owner/setup") {
+      return json(200, { mode: "login" });
+    }
+    if (pathname === "/api/v1/owner/session") {
+      return json(200, { authenticated: true, expires_at: "2026-11-04T04:00:00Z" });
+    }
+    if (pathname === "/api/v1/owner/session/csrf") {
+      return json(200, { csrf_token: "browser-research-csrf" });
+    }
     if (pathname.endsWith("/profile")) {
       return json(200, {
         symbol: "000001.SZ", name: "平安银行", security_type_label: "普通股",
