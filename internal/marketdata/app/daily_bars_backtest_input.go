@@ -48,17 +48,17 @@ type DailyBarsBacktestBar struct {
 	LowEvidence   DailyBarsBacktestDecimalEvidence `json:"low_evidence"`
 	CloseEvidence DailyBarsBacktestDecimalEvidence `json:"close_evidence"`
 
-	RawVolume         *string                              `json:"raw_volume,omitempty"`
-	RawVolumeUnit     string                               `json:"raw_volume_unit,omitempty"`
-	RawVolumeEvidence *DailyBarsBacktestDecimalEvidence    `json:"raw_volume_evidence,omitempty"`
-	RawAmount         *string                              `json:"raw_amount,omitempty"`
-	RawAmountUnit     string                               `json:"raw_amount_unit,omitempty"`
-	RawAmountField    string                               `json:"raw_amount_field,omitempty"`
-	RawAmountEvidence *DailyBarsBacktestDecimalEvidence    `json:"raw_amount_evidence,omitempty"`
-	AmountCNY         *string                              `json:"amount_cny,omitempty"`
-	AmountCNYEvidence *DailyBarsBacktestDecimalEvidence    `json:"amount_cny_evidence,omitempty"`
-	VolumeUnit        string                               `json:"volume_unit,omitempty"`
-	AmountUnit        string                               `json:"amount_unit,omitempty"`
+	RawVolume         *string                           `json:"raw_volume,omitempty"`
+	RawVolumeUnit     string                            `json:"raw_volume_unit,omitempty"`
+	RawVolumeEvidence *DailyBarsBacktestDecimalEvidence `json:"raw_volume_evidence,omitempty"`
+	RawAmount         *string                           `json:"raw_amount,omitempty"`
+	RawAmountUnit     string                            `json:"raw_amount_unit,omitempty"`
+	RawAmountField    string                            `json:"raw_amount_field,omitempty"`
+	RawAmountEvidence *DailyBarsBacktestDecimalEvidence `json:"raw_amount_evidence,omitempty"`
+	AmountCNY         *string                           `json:"amount_cny,omitempty"`
+	AmountCNYEvidence *DailyBarsBacktestDecimalEvidence `json:"amount_cny_evidence,omitempty"`
+	VolumeUnit        string                            `json:"volume_unit,omitempty"`
+	AmountUnit        string                            `json:"amount_unit,omitempty"`
 
 	SourceRef            string        `json:"source_ref"`
 	SourceVersion        string        `json:"source_version"`
@@ -73,18 +73,18 @@ type DailyBarsBacktestBar struct {
 
 // DailyBarsBacktestPayload 是首阶段单证券、日频、未复权的完整日线输入。
 type DailyBarsBacktestPayload struct {
-	SchemaVersion      string                       `json:"schema_version"`
-	PayloadKind        string                       `json:"payload_kind"`
-	Symbol             string                       `json:"symbol"`
-	Interval           string                       `json:"interval"`
-	StartDate          string                       `json:"start_date"`
-	EndDate            string                       `json:"end_date"`
-	AdjustmentBasis    AdjustmentBasis              `json:"adjustment_basis"`
-	TradingCalendarRef string                       `json:"trading_calendar_ref"`
-	QualityStatus      QualityStatus                `json:"quality_status"`
-	Warnings           []string                     `json:"warnings"`
-	CoverageEvidence   DailyBarsBacktestCoverage    `json:"coverage_evidence"`
-	Bars               []DailyBarsBacktestBar       `json:"bars"`
+	SchemaVersion      string                    `json:"schema_version"`
+	PayloadKind        string                    `json:"payload_kind"`
+	Symbol             string                    `json:"symbol"`
+	Interval           string                    `json:"interval"`
+	StartDate          string                    `json:"start_date"`
+	EndDate            string                    `json:"end_date"`
+	AdjustmentBasis    AdjustmentBasis           `json:"adjustment_basis"`
+	TradingCalendarRef string                    `json:"trading_calendar_ref"`
+	QualityStatus      QualityStatus             `json:"quality_status"`
+	Warnings           []string                  `json:"warnings"`
+	CoverageEvidence   DailyBarsBacktestCoverage `json:"coverage_evidence"`
+	Bars               []DailyBarsBacktestBar    `json:"bars"`
 }
 
 // DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
@@ -145,14 +145,14 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	}
 	payload := DailyBarsBacktestPayload{
 		SchemaVersion: DailyBarsBacktestPayloadSchemaVersion,
-		PayloadKind: DailyBarsBacktestPayloadKind,
-		Symbol: snapshot.Symbol, Interval: "1d",
+		PayloadKind:   DailyBarsBacktestPayloadKind,
+		Symbol:        snapshot.Symbol, Interval: "1d",
 		StartDate: query.StartDate, EndDate: query.EndDate,
 		AdjustmentBasis: AdjustmentNone, TradingCalendarRef: strings.TrimSpace(*snapshot.TradingCalendarRef),
 		QualityStatus: snapshot.QualityStatus, Warnings: warnings,
 		CoverageEvidence: DailyBarsBacktestCoverage{
 			CalendarQualityStatus: coverage.CalendarQualityStatus,
-			ExpectedTradingDays: coverage.ExpectedTradingDays, RequestedLimit: query.Limit,
+			ExpectedTradingDays:   coverage.ExpectedTradingDays, RequestedLimit: query.Limit,
 			MinimumRequiredBars: coverage.MinimumRequiredBars, CoverageBasis: coverage.CoverageBasis,
 			CoverageSufficient: coverage.CoverageSufficient, Warnings: coverageWarnings,
 		},
@@ -190,13 +190,21 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		exact := bar.ExactValues
 		openEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Open, exact.OpenEvidence, true)
-		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Open: %w", index, err) }
+		if err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Open: %w", index, err)
+		}
 		highEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.High, exact.HighEvidence, true)
-		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d High: %w", index, err) }
+		if err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d High: %w", index, err)
+		}
 		lowEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Low, exact.LowEvidence, true)
-		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Low: %w", index, err) }
+		if err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Low: %w", index, err)
+		}
 		closeEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Close, exact.CloseEvidence, true)
-		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Close: %w", index, err) }
+		if err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Close: %w", index, err)
+		}
 		if err := validateBacktestOHLC(exact.Open, exact.High, exact.Low, exact.Close); err != nil {
 			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d OHLC: %w", index, err)
 		}
@@ -212,7 +220,9 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		if exact.RawVolume != "" {
 			evidence, err := validateBacktestDecimalEvidence(bar.Source, exact.RawVolume, exact.RawVolumeEvidence, false)
-			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume: %w", index, err) }
+			if err != nil {
+				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume: %w", index, err)
+			}
 			if strings.TrimSpace(bar.RawVolumeUnit) == "" {
 				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume has no unit", index)
 			}
@@ -221,7 +231,9 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		if exact.RawAmount != nil {
 			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.RawAmount, exact.RawAmountEvidence, false)
-			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount: %w", index, err) }
+			if err != nil {
+				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount: %w", index, err)
+			}
 			if strings.TrimSpace(bar.RawAmountUnit) == "" {
 				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount has no unit", index)
 			}
@@ -230,12 +242,16 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		if exact.AmountCNY != nil {
 			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.AmountCNY, exact.AmountCNYEvidence, false)
-			if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d CNY amount: %w", index, err) }
+			if err != nil {
+				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d CNY amount: %w", index, err)
+			}
 			value := *exact.AmountCNY
 			result.AmountCNY, result.AmountCNYEvidence = &value, &evidence
 		}
 		reasons, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons)
-		if err != nil { return DailyBarsBacktestInput{}, fmt.Errorf("bar %d quality reasons: %w", index, err) }
+		if err != nil {
+			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d quality reasons: %w", index, err)
+		}
 		result.QualityReasons = reasons
 		payload.Bars = append(payload.Bars, result)
 	}
@@ -275,7 +291,9 @@ func validateBacktestDecimalEvidence(source, value string, evidence *DailyBarDec
 			return DailyBarsBacktestDecimalEvidence{}, errors.New("observed token requires fraction digits only")
 		}
 		digits := 0
-		if dot := strings.IndexByte(evidence.SourceToken, '.'); dot >= 0 { digits = len(evidence.SourceToken)-dot-1 }
+		if dot := strings.IndexByte(evidence.SourceToken, '.'); dot >= 0 {
+			digits = len(evidence.SourceToken) - dot - 1
+		}
 		if digits != *evidence.SourceFractionDigits {
 			return DailyBarsBacktestDecimalEvidence{}, errors.New("source token precision does not match its evidence")
 		}
@@ -290,11 +308,15 @@ func validateBacktestDecimalEvidence(source, value string, evidence *DailyBarDec
 			return DailyBarsBacktestDecimalEvidence{}, errors.New("fixed-scale token requires protocol scale only")
 		}
 		raw, err := new(big.Int).SetString(evidence.SourceToken, 10)
-		if !err { return DailyBarsBacktestDecimalEvidence{}, errors.New("fixed-scale source token must be an integer") }
+		if !err {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("fixed-scale source token must be an integer")
+		}
 		scale := *evidence.ProtocolScale
 		denominator := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
 		token := new(big.Rat).SetFrac(raw, denominator)
-		if token.Cmp(ratio) != 0 { return DailyBarsBacktestDecimalEvidence{}, errors.New("exact value differs from its fixed-scale source token") }
+		if token.Cmp(ratio) != 0 {
+			return DailyBarsBacktestDecimalEvidence{}, errors.New("exact value differs from its fixed-scale source token")
+		}
 		copy := scale
 		result.ProtocolScale = &copy
 	default:

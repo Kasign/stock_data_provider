@@ -45,7 +45,7 @@ type (
 	DailyBarsQuery                     = marketdataapp.DailyBarsQuery
 	AdjustmentBasis                    = marketdataapp.AdjustmentBasis
 	DailyBarsCloseSeriesSnapshot       = marketdataapp.DailyBarsCloseSeriesSnapshot
-	DailyBarsBacktestSnapshot           = marketdataapp.DailyBarsBacktestSnapshot
+	DailyBarsBacktestSnapshot          = marketdataapp.DailyBarsBacktestSnapshot
 	SecurityTradingStatusFactsSnapshot = marketdataapp.SecurityTradingStatusFactsSnapshot
 	OrderBookFactsSnapshot             = marketdataapp.OrderBookFactsSnapshot
 	LimitPoolFactsSnapshot             = marketdataapp.LimitPoolFactsSnapshot
@@ -54,7 +54,7 @@ type (
 // 快照引用 DTO 别名。
 type (
 	DailyBarsCloseSeriesSnapshotReferences       = marketdataapplication.DailyBarsCloseSeriesSnapshotReferences
-	DailyBarsBacktestSnapshotReferences           = marketdataapplication.DailyBarsBacktestSnapshotReferences
+	DailyBarsBacktestSnapshotReferences          = marketdataapplication.DailyBarsBacktestSnapshotReferences
 	OrderBookFactsSnapshotReferences             = marketdataapplication.OrderBookFactsSnapshotReferences
 	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences

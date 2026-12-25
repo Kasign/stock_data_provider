@@ -60,9 +60,13 @@ func (m *Module) CreateDailyBarsBacktestSnapshot(ctx context.Context, query mark
 		return application.DailyBarsBacktestSnapshotReferences{}, errors.New("Market Data V2 Reader is unavailable")
 	}
 	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
-	if err != nil { return application.DailyBarsBacktestSnapshotReferences{}, err }
+	if err != nil {
+		return application.DailyBarsBacktestSnapshotReferences{}, err
+	}
 	creator, err := application.NewDailyBarsBacktestSnapshotCreator(reader, m.store, owner)
-	if err != nil { return application.DailyBarsBacktestSnapshotReferences{}, err }
+	if err != nil {
+		return application.DailyBarsBacktestSnapshotReferences{}, err
+	}
 	return creator.Create(ctx, query, purpose)
 }
 
@@ -72,7 +76,9 @@ func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, sn
 		return app.DailyBarsBacktestSnapshot{}, errors.New("Market Data backtest Snapshot persistence is unavailable")
 	}
 	reader, err := application.NewAuthorizedDailyBarsBacktestSnapshotReader(m.store)
-	if err != nil { return app.DailyBarsBacktestSnapshot{}, err }
+	if err != nil {
+		return app.DailyBarsBacktestSnapshot{}, err
+	}
 	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
 }
 

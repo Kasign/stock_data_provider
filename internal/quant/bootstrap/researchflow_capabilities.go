@@ -30,25 +30,25 @@ var ErrMixedRunTargetSecurity = errors.New("quant.researchflow.mixed_run_target_
 // needed to assemble Quant's Researchflow-facing capabilities. Data adapters remain
 // Root-owned bridges; Quant owns all four Stage adapters and their Executors.
 type ResearchflowDependencies struct {
-	DB                          *sql.DB
-	resultRepository            resultRepository
-	DailyBarsSnapshotCreator    quantcontract.DailyBarsCloseSeriesSnapshotCreator
+	DB                               *sql.DB
+	resultRepository                 resultRepository
+	DailyBarsSnapshotCreator         quantcontract.DailyBarsCloseSeriesSnapshotCreator
 	DailyBarsBacktestSnapshotCreator quantcontract.DailyBarsBacktestSnapshotCreator
-	DailyBarsBacktestSnapshotReader quantcontract.DailyBarsBacktestSnapshotReader
-	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
-	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
-	TradingFactsReader          quantcontract.TradingFactsReader
-	TradingFactsPreparer        quantcontract.TradingFactsPreparer
-	OrderBookFactsPreparer      quantcontract.OrderBookFactsPreparer
-	LimitPoolFactsPreparer      quantcontract.LimitPoolFactsPreparer
-	DailyBarsPreparer           marketdataapp.DailyBarsV2Reader
-	OrderBookSnapshotCreator    quantcontract.OrderBookSnapshotCreator
-	OrderBookFactsReader        quantcontract.OrderBookFactsReader
-	LimitPoolSnapshotCreator    quantcontract.LimitPoolSnapshotCreator
-	LimitPoolFactsReader        quantcontract.LimitPoolFactsReader
-	RiskDecisionIDs             quantcontract.RiskDecisionIDGenerator
-	Now                         func() time.Time
-	DailyBarsProviderCodes      []string
+	DailyBarsBacktestSnapshotReader  quantcontract.DailyBarsBacktestSnapshotReader
+	CloseSeriesSnapshotReader        quantcontract.CloseSeriesSnapshotReader
+	TradingFactsSnapshotCreator      quantcontract.TradingFactsSnapshotCreator
+	TradingFactsReader               quantcontract.TradingFactsReader
+	TradingFactsPreparer             quantcontract.TradingFactsPreparer
+	OrderBookFactsPreparer           quantcontract.OrderBookFactsPreparer
+	LimitPoolFactsPreparer           quantcontract.LimitPoolFactsPreparer
+	DailyBarsPreparer                marketdataapp.DailyBarsV2Reader
+	OrderBookSnapshotCreator         quantcontract.OrderBookSnapshotCreator
+	OrderBookFactsReader             quantcontract.OrderBookFactsReader
+	LimitPoolSnapshotCreator         quantcontract.LimitPoolSnapshotCreator
+	LimitPoolFactsReader             quantcontract.LimitPoolFactsReader
+	RiskDecisionIDs                  quantcontract.RiskDecisionIDGenerator
+	Now                              func() time.Time
+	DailyBarsProviderCodes           []string
 }
 
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
@@ -61,8 +61,8 @@ type ResearchflowCapabilities struct {
 	orderBookFactsPreparer       quantcontract.OrderBookFactsPreparer
 	limitPoolFactsPreparer       quantcontract.LimitPoolFactsPreparer
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
-	dailyBarsBacktestCreator quantcontract.DailyBarsBacktestSnapshotCreator
-	dailyBarsBacktestReader quantcontract.DailyBarsBacktestSnapshotReader
+	dailyBarsBacktestCreator     quantcontract.DailyBarsBacktestSnapshotCreator
+	dailyBarsBacktestReader      quantcontract.DailyBarsBacktestSnapshotReader
 	strategyEvaluationConfigured bool                              // 防止同一 Quant 能力集合重复注册策略 Stage。
 	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
@@ -185,12 +185,12 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository, now: dependencies.Now,
-		tradingFactsPreparer:   dependencies.TradingFactsPreparer,
-		orderBookFactsPreparer: dependencies.OrderBookFactsPreparer,
-		limitPoolFactsPreparer: dependencies.LimitPoolFactsPreparer,
-		dailyBarsPreparer:      dependencies.DailyBarsPreparer,
+		tradingFactsPreparer:     dependencies.TradingFactsPreparer,
+		orderBookFactsPreparer:   dependencies.OrderBookFactsPreparer,
+		limitPoolFactsPreparer:   dependencies.LimitPoolFactsPreparer,
+		dailyBarsPreparer:        dependencies.DailyBarsPreparer,
 		dailyBarsBacktestCreator: dependencies.DailyBarsBacktestSnapshotCreator,
-		dailyBarsBacktestReader: dependencies.DailyBarsBacktestSnapshotReader,
+		dailyBarsBacktestReader:  dependencies.DailyBarsBacktestSnapshotReader,
 	}, nil
 }
 
@@ -470,7 +470,6 @@ func (c *ResearchflowCapabilities) StrategyDefinitions() quantcontract.StrategyD
 	}
 	return c.strategyDefinitions
 }
-
 
 // CreateDailyBarsBacktestSnapshot 为后续回测用例提供完整未复权日线快照。
 // 这里仅转发 Data 已实现的创建能力，不绕过 Data 的 PIT、精度和授权门禁。
