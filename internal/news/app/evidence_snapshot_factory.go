@@ -80,7 +80,7 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 			record.Version.ObservedAt.IsZero() ||
 			record.Observation.ObservedAt.IsZero() ||
 			!validEvidencePublication(record.Version, GetEvidenceRequest{
-				SystemAsOf: request.SystemAsOf,
+				SystemAsOf:    request.SystemAsOf,
 				PublishedAtTo: publishedAtTo,
 			}) {
 			return EvidenceSnapshot{}, ErrInvalidEvidenceSnapshot
