@@ -283,7 +283,7 @@ func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
 
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.5.0.schema.json"))
+	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.6.0.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,11 +330,19 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), encoded); err != nil {
 		t.Fatalf("RunResult projection violates published schema: %v; json=%s", err, encoded)
 	}
+
+	payload.NewsItems[0].PublishedAt = nil
+	payload.NewsItems[0].PublishedDate = "2026-11-08"
+	dateOnlyJSON, err := json.Marshal(payload)
+	if err != nil { t.Fatal(err) }
+	if err := validateRunResultInstanceForTest(t, compileRunResultContractSchemaForTest(t), dateOnlyJSON); err != nil {
+		t.Fatalf("date-only RunResult NewsItem violates published schema: %v; json=%s", err, dateOnlyJSON)
+	}
 }
 
 func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
 	diagnostic := map[string]any{
-		"schema_version": "2.5.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"schema_version": "2.6.0", "run_ref": "run-1", "report_status": "diagnostic",
 		"run_status": "cancelled", "termination_reason": "user_cancelled",
 		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
 		"result_summary": map[string]any{
