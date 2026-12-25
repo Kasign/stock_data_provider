@@ -283,6 +283,20 @@ func TestOwnerPasswordLoginCanBeDisabledAndReenabledWithNewPassword(t *testing.T
 		t.Fatal(err)
 	}
 	oldCookie := loginRecorder.Result().Cookies()[0]
+	// 密码登录仍启用时，不能借助“重新开启”接口绕过旧密码验证来替换密码。
+	prematureEnable := httptest.NewRequest(http.MethodPut, "https://stocks.example.com/api/v1/owner/password-login", strings.NewReader(`{"enabled":true,"new_password":"bypass-old-password"}`))
+	prematureEnable.Header.Set("Content-Type", "application/json")
+	prematureEnable.Header.Set("Origin", "https://stocks.example.com")
+	prematureEnable.Header.Set("X-CSRF-Token", loginBody.CSRFToken)
+	prematureEnable.AddCookie(oldCookie)
+	prematureEnableRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(prematureEnableRecorder, prematureEnable)
+	if prematureEnableRecorder.Code != http.StatusConflict {
+		t.Fatalf("re-enable while already enabled = %d %s, want 409", prematureEnableRecorder.Code, prematureEnableRecorder.Body.String())
+	}
+	if credentials.credential.CredentialVersion != 1 || credentials.credential.PasswordHash != "hash:correct" {
+		t.Fatalf("password changed without old-password verification: %+v", credentials.credential)
+	}
 	disable := httptest.NewRequest(http.MethodPut, "https://stocks.example.com/api/v1/owner/password-login", strings.NewReader(`{"enabled":false}`))
 	disable.Header.Set("Content-Type", "application/json")
 	disable.Header.Set("Origin", "https://stocks.example.com")

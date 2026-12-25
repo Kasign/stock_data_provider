@@ -208,6 +208,17 @@ func (h *ownerSessionHTTPHandler) setPasswordLogin(w http.ResponseWriter, r *htt
 		return
 	}
 	if input.Enabled {
+		// 只有当前密码登录处于关闭状态时，才允许通过该接口设置新密码重新开启。
+		// 已启用密码登录时，修改密码必须走验证旧密码的独立接口。
+		credential, err := h.credentials.GetOwnerCredential(r.Context())
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		if credential.PasswordLoginEnabled {
+			h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_login_already_enabled", "Owner password login is already enabled; use password change with the current password", nil))
+			return
+		}
 		issue, err := h.lifecycle.SetOwnerPassword(r.Context(), []byte(input.NewPassword), true, observability.FromContext(r.Context()))
 		if err != nil {
 			h.writeError(w, r, err)
