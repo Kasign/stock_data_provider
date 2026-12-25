@@ -83,13 +83,14 @@ func TestResolveAnalysisTimeSupportsExplicitInstantAndLookback(t *testing.T) {
 		t.Fatalf("lookback window = %+v, want start %s and end %s", window, wantStart, now)
 	}
 	// 常见自然语言的一周表达统一为 7 个自然日，避免用户必须改写成数字格式。
+	wantWeekStart := time.Date(2026, 12, 11, 16, 0, 0, 0, time.UTC)
 	for _, expression := range []string{"近一周", "最近一周", "过去一周", "近一周内", "最近7天", "最近 7 天"} {
 		got, err := ResolveAnalysisTime(context.Background(), service, expression)
 		if err != nil {
 			t.Fatalf("ResolveAnalysisTime(%q): %v", expression, err)
 		}
-		if got.WindowFrom == nil || !got.WindowFrom.Equal(wantStart) || !got.AsOf.Equal(now) {
-			t.Fatalf("ResolveAnalysisTime(%q) = %+v, want same 7-day window as 近3天 test anchor", expression, got)
+		if got.WindowFrom == nil || !got.WindowFrom.Equal(wantWeekStart) || !got.AsOf.Equal(now) {
+			t.Fatalf("ResolveAnalysisTime(%q) = %+v, want start %s and end %s", expression, got, wantWeekStart, now)
 		}
 	}
 	// 一年以上的自然日范围不应被额外限制；实际返回量仍由日线条数上限控制。
