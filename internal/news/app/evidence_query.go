@@ -69,7 +69,7 @@ type EvidencePITRecord struct {
 }
 
 // EvidencePITRepository is the storage port used only by the News query Facade.
-// 历史准入按具体版本的 PublishedAt 判断；Observation/Version 的观察时间只作审计。
+// 历史准入按具体版本的精确时刻或日期精度判断；观察时间只作审计。
 type EvidencePITRepository interface {
 	GetEvidenceVersionAt(context.Context, GetEvidenceRequest) (EvidencePITRecord, error)
 	ListEvidenceVersionsAt(context.Context, ListEvidenceRequest) ([]EvidencePITRecord, error)

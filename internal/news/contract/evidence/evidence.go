@@ -129,10 +129,12 @@ type EvidenceAssociationOutputContract struct {
 // EvidenceQueryFilters is a closed filter set. It deliberately has no SQL,
 // field-name, URL, or caller-supplied ordering fields.
 type EvidenceQueryFilters struct {
-	NewsIDs         []string   `json:"news_ids,omitempty"`
-	SourceRefs      []string   `json:"source_refs,omitempty"`
+	NewsIDs    []string `json:"news_ids,omitempty"`
+	SourceRefs []string `json:"source_refs,omitempty"`
+	// PublishedAtFrom 是包含式下界；日期级新闻只有在起点为上海零点时才能包含同日记录。
 	PublishedAtFrom *time.Time `json:"published_at_from,omitempty"`
-	PublishedAtTo   *time.Time `json:"published_at_to,omitempty"`
+	// PublishedAtTo 是包含式精确时间上界；日期级新闻需在上界所在上海自然日结束后才可纳入。
+	PublishedAtTo *time.Time `json:"published_at_to,omitempty"`
 }
 
 // ListEvidenceRequest is an in-process Application request. CallerRef must be
