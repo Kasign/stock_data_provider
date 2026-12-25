@@ -1,3 +1,17 @@
+## 2026-12-25 日期级发布时间贯通改造（最新进展）
+
+- **当前基线**：`repair_all`，代码与文档当前 HEAD `642366c1dfb03b74bbd2f3dd1f615ecff0ac6c53`。
+- **News 数据模型**：Candidate 区分精确 `PublishedAt` 和日期级 `PublishedDate`；NewsItem、NewsItemVersion、MariaDB 当前记录与版本记录均持久化日期级字段。日期不会补成零点或日末时间，观察/采集/入库时间不替代业务发布时间。
+- **News Evidence**：Get/List、授权复核、Feed/Search 准入和分页快照均已传递日期字段。日期级新闻只有在上海自然日结束后才可见；同一上海自然日内日期级版本与精确时间版本内容冲突时，按不可比较歧义处理，不猜测顺序。
+- **Research 与报告**：Research Evidence DTO、严格 PIT 校验、指纹、MariaDB 持久化、News 导入/授权复核、Report Projection/Projector 和 RunResult 均已接入日期字段。RunResult 契约升至 2.6.0；News Search Stage 升至 1.1.0；Server News Evidence HTTP 读/分页响应升至 1.1.0。
+- **测试补充**：已增加日期解析、指纹变化、上海自然日边界、Research 导入、候选准入、报告时间分类、HTTP 响应和 MariaDB PIT 集成测试。MariaDB 集成用例覆盖同一上海日期内 date-only 与精确时间版本的歧义排除。
+- **自动化状态**：本轮多个 HEAD 的 CI 曾因 gofmt 和重复 Schema ID 失败，均已按日志修正；最新 HEAD 的 Go Test、Required Checks、Integration CI 尚未全部完成并取得最终 PASS。不能把旧 HEAD 结果套用到当前代码。
+- **真实验收缺口**：真实 NAS 部署、真实 Provider 对日期精度的输出、真实 Run 报告和跨浏览器回读仍未完成。自动化通过也不能替代这些验收。
+
+**PIT 规则**：精确时间按 UTC 截止点判断；日期级新闻要求 `PublishedDate < cutoff(Asia/Shanghai).Date`。发布日期等于截止点所在上海自然日时不可见。日期级与精确时间版本落在同一上海自然日且内容不同，无法证明先后时整体排除。
+
+---
+
 ## 2026-12-25 Feed L3 失败定位与修复
 
 - 当前工作基线：`repair_all`，News 测试修复提交 `31c32d7036e3652ae40c1ed7f9d9a15a1be51fe8`，清理未使用导入提交 `caba2d356d74d5673357c4b8d8397d288dc11450`，固定同一时钟采样点提交 `88ac2a173d38ad56e91920bad9dd8b66d6d2497b`。
@@ -5,7 +19,7 @@
 - 根因是集成夹具仍按 Risk 的固定历史 `trade_date=2026-12-15` 构造新闻，而当前 News 窗口已按 Run 的 `SystemAsOf` 所在上海自然日向前取三天。夹具新闻超出当前窗口，测试数据与现行规则不一致。
 - 已将夹具调整为相对执行时点生成窗口内的最近完整上海自然日新闻，并保留一条更早四天的窗口外新闻；Risk 历史日期与事实不变。未修改生产 PIT 规则、未放宽断言。
 - News 模块进度文档已同步记录根因和修改边界。新 HEAD 尚未取得 CI 结果。
-- 日期级发布时间仍是独立待办：当前 Candidate/Version/Evidence 只保存精确 `PublishedAt`，日期-only 数据无法进入正式历史 Evidence。后续需要完整贯通独立日期字段及上海自然日结束后的 PIT 准入，不能把日期补成伪精确时间。
+- 日期级发布时间待办已由本文档顶部的 2026-12-25 贯通改造记录替代；此前仅保存精确 `PublishedAt` 的状态已过期。
 
 ## 2026-12-24 CI 失败修复与个人使用流程复核
 
