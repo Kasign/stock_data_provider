@@ -65,6 +65,10 @@ try {
     );
   }
 
+  // 先进入研究中心并切换到研究笔记分区，避免在隐藏面板中断言记录可见。
+  await first.locator('[data-view="research"]').click();
+  await first.locator("#research-view:not([hidden])").waitFor();
+  await switchSub(first, "notes");
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: noteKey, item: note("note-1", "初始笔记", "初始内容") });
   await first.locator(".research-note-card").filter({ hasText: "初始笔记" }).waitFor();
   assert.equal(await first.locator("#research-note-editor").isVisible(), false, "note editor is not permanently occupying the list workspace");
