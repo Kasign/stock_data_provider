@@ -139,9 +139,8 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
-			// 重用旧 Ledger 记录时也要复核Run 截止时间，不能让旧的越界版本绕过新截止规则。
-			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+		if err := validateReportEvidenceRunCutoff(record, systemAsOf); err != nil {
+			return researchapp.EvidenceRecord{}, err
 		}
 		return record, nil
 	}
@@ -177,8 +176,8 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
-			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+		if err := validateReportEvidenceRunCutoff(record, systemAsOf); err != nil {
+			return researchapp.EvidenceRecord{}, err
 		}
 		return record, nil
 	}
@@ -190,8 +189,8 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 	if readErr != nil {
 		return researchapp.EvidenceRecord{}, readErr
 	}
-	if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, systemAsOf) {
-		return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
+	if err := validateReportEvidenceRunCutoff(record, systemAsOf); err != nil {
+		return researchapp.EvidenceRecord{}, err
 	}
 	return record, nil
 }
@@ -228,6 +227,16 @@ func (m *runEvidenceMaterializer) readReportContent(
 func validReportNewsFingerprint(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && len(decoded) == 32
+}
+
+func validateReportEvidenceRunCutoff(record researchapp.EvidenceRecord, runSystemAsOf time.Time) error {
+	if record.SystemAsOf.IsZero() || !record.SystemAsOf.Equal(runSystemAsOf) {
+		return fmt.Errorf("Research Evidence %q SystemAsOf does not match its Run cutoff", record.EvidenceID)
+	}
+	if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, runSystemAsOf) {
+		return newscontract.ErrEvidencePITNotFound
+	}
+	return nil
 }
 
 func reportProjectionPublicationBeforeCutoff(publishedAt *time.Time, publishedDate string, cutoff time.Time) bool {
