@@ -714,7 +714,7 @@
             <div class="feature-form-grid screening-form-grid">
               <label class="field"><span>市场</span><select id="screening-market" disabled aria-disabled="true"><option>等待市场能力接口</option></select></label>
               <label class="field"><span>股票池</span><select id="screening-universe" disabled aria-disabled="true"><option>等待股票池接口</option></select></label>
-              <label class="field"><span>策略</span><select id="screening-strategy" disabled aria-disabled="true"><option>策略管理已接入；回测执行尚未接入</option></select></label>
+              <label class="field"><span>策略</span><select id="screening-strategy" disabled aria-disabled="true"><option>等待策略清单接口</option></select></label>
               <label class="field"><span>候选数量上限</span><input id="screening-candidate-limit" type="number" disabled aria-disabled="true" placeholder="由服务端 schema 定义" /></label>
               <label class="field"><span>最低涨跌幅（%）</span><input id="screening-min-change" type="number" disabled aria-disabled="true" placeholder="参数范围待后端定义" /></label>
               <label class="field"><span>最低换手率（%）</span><input id="screening-min-turnover" type="number" disabled aria-disabled="true" placeholder="参数范围待后端定义" /></label>
@@ -841,7 +841,7 @@
             <section class="panel" aria-labelledby="quant-backtest-config-title">
               <div class="panel-heading"><div><h2 id="quant-backtest-config-title">回测配置</h2><p>配置用于复现一次回测：同一策略版本、同一股票池、同一区间与成本假设必须能还原相同请求。</p></div><span class="availability-pill is-unavailable">不可提交</span></div>
               <div class="feature-form-grid quant-config-grid">
-                <label class="field"><span>策略版本</span><select disabled aria-disabled="true"><option>等待策略清单接口</option></select></label>
+                <label class="field"><span>策略版本</span><select disabled aria-disabled="true"><option>策略管理已接入；回测执行尚未接入</option></select></label>
                 <label class="field"><span>股票池</span><select disabled aria-disabled="true"><option>等待股票池接口</option></select></label>
                 <label class="field"><span>开始日期</span><input type="date" disabled aria-disabled="true" /></label>
                 <label class="field"><span>结束日期</span><input type="date" disabled aria-disabled="true" /></label>
