@@ -139,12 +139,12 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 		}
 	}
 	if filters.PublishedAtFrom != nil {
-		query += " AND COALESCE(DATE(v.published_at), v.published_date) >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))"
-		args = append(args, filters.PublishedAtFrom.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND v.published_date >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
+		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
 	}
 	if filters.PublishedAtTo != nil {
-		query += " AND COALESCE(DATE(v.published_at), v.published_date) <= DATE(DATE_ADD(?, INTERVAL 8 HOUR))"
-		args = append(args, filters.PublishedAtTo.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at <= ?) OR (v.published_at IS NULL AND v.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
+		args = append(args, filters.PublishedAtTo.UTC(), filters.PublishedAtTo.UTC())
 	}
 
 	query += " ORDER BY v.version_observed_at DESC, v.news_id ASC, v.version_id ASC LIMIT ?"
@@ -188,7 +188,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		candidate_json, observation_observed_at, retention_until, payload_purged_at,
 		identity_status, observation_news_id, reason_code, version_id, news_id,
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
-		published_at, version_observed_at, version_observation_id, canonical_url
+		published_date, published_at, version_observed_at, version_observation_id, canonical_url
 	) AS (` + evidencePITSelect + `)
 		SELECT COUNT(DISTINCT v.news_id)
 		FROM evidence_versions v
@@ -216,12 +216,12 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 		}
 	}
 	if filters.PublishedAtFrom != nil {
-		query += " AND COALESCE(DATE(v.published_at), v.published_date) >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))"
-		args = append(args, filters.PublishedAtFrom.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at >= ?) OR (v.published_at IS NULL AND v.published_date >= DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
+		args = append(args, filters.PublishedAtFrom.UTC(), filters.PublishedAtFrom.UTC())
 	}
 	if filters.PublishedAtTo != nil {
-		query += " AND COALESCE(DATE(v.published_at), v.published_date) <= DATE(DATE_ADD(?, INTERVAL 8 HOUR))"
-		args = append(args, filters.PublishedAtTo.UTC())
+		query += " AND ((v.published_at IS NOT NULL AND v.published_at <= ?) OR (v.published_at IS NULL AND v.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))"
+		args = append(args, filters.PublishedAtTo.UTC(), filters.PublishedAtTo.UTC())
 	}
 
 	var count int
