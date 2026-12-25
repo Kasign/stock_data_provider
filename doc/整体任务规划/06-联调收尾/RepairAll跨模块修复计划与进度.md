@@ -1,6 +1,6 @@
 ## 2026-12-25 日期级发布时间贯通改造（最新进展）
 
-- **当前基线**：`repair_all`，代码与文档当前基线 `efc26d909fc5c7fc9fe35bd992bed7e8a62dd088`。
+- **当前基线**：`repair_all`，代码与文档当前基线 `cace21a2954e4dc01e70860e7b809b056db41d9c`。
 - **News 数据模型**：Candidate 区分精确 `PublishedAt` 和日期级 `PublishedDate`；NewsItem、NewsItemVersion、MariaDB 当前记录与版本记录均持久化日期级字段。日期不会补成零点或日末时间，观察/采集/入库时间不替代业务发布时间。
 - **News Evidence**：Get/List、授权复核、Feed/Search 准入和分页快照均已传递日期字段。日期级新闻只有在上海自然日结束后才可见；同一上海自然日内日期级版本与精确时间版本内容冲突时，按不可比较歧义处理，不猜测顺序。
 - **Research 与报告**：Research Evidence DTO、严格 PIT 校验、指纹、MariaDB 持久化、News 导入/授权复核、Report Projection/Projector 和 RunResult 均已接入日期字段。RunResult 契约升至 2.6.0；News Search Stage 升至 1.1.0；Server News Evidence HTTP 读/分页响应升至 1.1.0。
@@ -12,6 +12,13 @@
 **PIT 规则**：精确时间按 UTC 截止点判断；日期级新闻要求 `PublishedDate < cutoff(Asia/Shanghai).Date`。发布日期等于截止点所在上海自然日时不可见。日期级与精确时间版本落在同一上海自然日且内容不同，无法证明先后时整体排除。
 
 ---
+
+## 2026-12-25 StockQA General 参数归一化
+
+- 当前基线：`repair_all`，HEAD `cace21a2954e4dc01e70860e7b809b056db41d9c`。
+- 修复问股解释器对 General 意图返回多余证券/时间/日线参数时造成的无必要准备失败：只在 LLM 解释器边界清空不参与 General 检索的字段，Quote/DailyBars 参数和 PrepareQuestion 的业务校验保持不变。
+- 新增回归测试覆盖模型误带多余字段的情况；没有扩大数据域、放宽证券确认或 PIT 规则。详细记录见 `doc/stockqa/当前任务状态和进度.md`。
+- 最新代码 HEAD 的 Integration CI 正在运行；真实 LLM Gateway、NAS 部署及跨浏览器验收仍未完成。
 
 ## 2026-12-25 Feed 日期级发布时间采集链回归覆盖
 
