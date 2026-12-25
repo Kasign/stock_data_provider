@@ -25,6 +25,31 @@ func (*questionInterpreterTestProvider) Stream(context.Context, llm.ModelRequest
 	return llm.ModelResponse{}, errors.New("问股解释器不应调用 Stream")
 }
 
+func TestLLMQuestionInterpreterRecognizesExplicitWeeklyTrendWithoutCallingModel(t *testing.T) {
+	for _, question := range []string{
+		"分析一下华电辽能最近一周的走势",
+		"华电辽能近一周走势怎么样？",
+		"当前问题：分析一下华电辽能最近一周的走势",
+	} {
+		provider := &questionInterpreterTestProvider{}
+		interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := interpreter.Interpret(context.Background(), question)
+		if err != nil {
+			t.Fatalf("%q: %v", question, err)
+		}
+		if got.Status != InterpretationReady || got.Intent != IntentDailyBars ||
+			got.SecurityQuery != "华电辽能" || got.TimeExpression != "最近一周" {
+			t.Fatalf("%q: interpretation = %+v", question, got)
+		}
+		if provider.request.RequestID != "" {
+			t.Fatalf("%q: deterministic question unexpectedly called LLM", question)
+		}
+	}
+}
+
 func TestLLMQuestionInterpreterReturnsOnlySupportedIntent(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
 		Status:     llm.ResponseCompleted,
