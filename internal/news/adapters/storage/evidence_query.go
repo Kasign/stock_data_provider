@@ -316,10 +316,29 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 }
 
 func sameEvidencePublication(left, right domain.NewsItemVersion) bool {
+	leftDate := left.PublishedDate
+	if leftDate == "" && left.PublishedAt != nil {
+		leftDate = left.PublishedAt.In(evidenceShanghaiLocation()).Format("2006-01-02")
+	}
+	rightDate := right.PublishedDate
+	if rightDate == "" && right.PublishedAt != nil {
+		rightDate = right.PublishedAt.In(evidenceShanghaiLocation()).Format("2006-01-02")
+	}
+	if leftDate != rightDate {
+		return false
+	}
 	if left.PublishedDate != "" || right.PublishedDate != "" {
-		return left.PublishedDate != "" && left.PublishedDate == right.PublishedDate
+		return true
 	}
 	return sameEvidencePublishedAt(left.PublishedAt, right.PublishedAt)
+}
+
+func evidenceShanghaiLocation() *time.Location {
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return time.FixedZone("Asia/Shanghai", 8*60*60)
+	}
+	return location
 }
 
 func isEvidenceUTC(value time.Time) bool {

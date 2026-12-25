@@ -68,7 +68,11 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}
 	// 正文读取必须再次确认同一版本的 PublishedAt 不晚于研究截止点。
-	if record.Version.PublishedAt == nil || record.Version.PublishedAt.After(asOf) {
+	if record.Version.PublishedAt != nil {
+		if record.Version.PublishedAt.After(asOf) || record.Version.PublishedDate != "" {
+			return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
+		}
+	} else if record.Version.PublishedDate == "" || record.Version.PublishedDate >= asOf.In(evidenceShanghaiLocation()).Format("2006-01-02") {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrEvidencePITNotFound
 	}
 	currentObservation := record.Observation
@@ -80,6 +84,7 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		currentVersion.ObservationID != version.ObservationID ||
 		currentVersion.Fingerprint != version.Fingerprint ||
 		!sameEvidencePublishedAt(currentVersion.PublishedAt, version.PublishedAt) ||
+		currentVersion.PublishedDate != version.PublishedDate ||
 		!currentVersion.ObservedAt.Equal(version.ObservedAt) {
 		return domain.ContentLayers{}, domain.Observation{}, app.ErrInvalidEvidenceQuery
 	}

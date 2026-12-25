@@ -84,7 +84,7 @@ func (u *GetEvidence) Execute(ctx context.Context, request GetEvidenceRequest) (
 	}
 	// 当前策略锁定、授权复核和正文读取必须共享一个 MariaDB 事务。
 	content, currentObservation, err := u.atomicContent.GetEvidenceContentWithCurrentAuthorization(
-		ctx, pit.Observation, string(request.PurposeCode), contentLevel, pit.Version, request.SystemAsOf,
+		ctx, pit.Observation, string(request.PurposeCode), contentLevel, pit.Version, effectiveEvidenceCutoff(request),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
 			return u.authorizer.ExecuteWithCurrentPolicies(readCtx, observation, string(request.PurposeCode), contentLevel, current)
 		},
@@ -137,6 +137,11 @@ func validEvidencePITRecord(pit EvidencePITRecord, request GetEvidenceRequest) b
 		}
 	}
 	return true
+}
+
+func effectiveEvidenceCutoff(request GetEvidenceRequest) time.Time {
+	cutoff := effectiveEvidenceCutoff(request)
+	return cutoff
 }
 
 // validEvidencePublication 只接受来源明确给出的精确时刻或日期，绝不以采集时间补齐。
