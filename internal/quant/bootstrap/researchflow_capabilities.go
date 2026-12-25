@@ -33,6 +33,8 @@ type ResearchflowDependencies struct {
 	DB                          *sql.DB
 	resultRepository            resultRepository
 	DailyBarsSnapshotCreator    quantcontract.DailyBarsCloseSeriesSnapshotCreator
+	DailyBarsBacktestSnapshotCreator quantcontract.DailyBarsBacktestSnapshotCreator
+	DailyBarsBacktestSnapshotReader quantcontract.DailyBarsBacktestSnapshotReader
 	CloseSeriesSnapshotReader   quantcontract.CloseSeriesSnapshotReader
 	TradingFactsSnapshotCreator quantcontract.TradingFactsSnapshotCreator
 	TradingFactsReader          quantcontract.TradingFactsReader
@@ -59,6 +61,8 @@ type ResearchflowCapabilities struct {
 	orderBookFactsPreparer       quantcontract.OrderBookFactsPreparer
 	limitPoolFactsPreparer       quantcontract.LimitPoolFactsPreparer
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
+	dailyBarsBacktestCreator quantcontract.DailyBarsBacktestSnapshotCreator
+	dailyBarsBacktestReader quantcontract.DailyBarsBacktestSnapshotReader
 	strategyEvaluationConfigured bool                              // 防止同一 Quant 能力集合重复注册策略 Stage。
 	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
@@ -185,6 +189,8 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		orderBookFactsPreparer: dependencies.OrderBookFactsPreparer,
 		limitPoolFactsPreparer: dependencies.LimitPoolFactsPreparer,
 		dailyBarsPreparer:      dependencies.DailyBarsPreparer,
+		dailyBarsBacktestCreator: dependencies.DailyBarsBacktestSnapshotCreator,
+		dailyBarsBacktestReader: dependencies.DailyBarsBacktestSnapshotReader,
 	}, nil
 }
 
@@ -463,4 +469,22 @@ func (c *ResearchflowCapabilities) StrategyDefinitions() quantcontract.StrategyD
 		return nil
 	}
 	return c.strategyDefinitions
+}
+
+
+// CreateDailyBarsBacktestSnapshot 为后续回测用例提供完整未复权日线快照。
+// 这里仅转发 Data 已实现的创建能力，不绕过 Data 的 PIT、精度和授权门禁。
+func (c *ResearchflowCapabilities) CreateDailyBarsBacktestSnapshot(ctx context.Context, request quantcontract.SnapshotCreateRequest) (quantcontract.SnapshotReferences, error) {
+	if c == nil || c.dailyBarsBacktestCreator == nil {
+		return quantcontract.SnapshotReferences{}, errors.New("Quant daily-bars backtest Snapshot creator is unavailable")
+	}
+	return c.dailyBarsBacktestCreator.CreateDailyBarsBacktestSnapshot(ctx, request)
+}
+
+// ReadAuthorizedDailyBarsBacktestSnapshot 通过 Data 授权读取完整 OHLCV 输入。
+func (c *ResearchflowCapabilities) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef, authorizationRef, purpose string) (quantcontract.DailyBarsBacktestSnapshot, error) {
+	if c == nil || c.dailyBarsBacktestReader == nil {
+		return quantcontract.DailyBarsBacktestSnapshot{}, errors.New("Quant daily-bars backtest Snapshot reader is unavailable")
+	}
+	return c.dailyBarsBacktestReader.ReadAuthorizedDailyBarsBacktestSnapshot(ctx, snapshotRef, authorizationRef, purpose)
 }
