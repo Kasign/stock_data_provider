@@ -59,11 +59,6 @@ type questionInterpretationJSON struct {
 }
 
 func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (QuestionInterpretation, error) {
-	// 对“证券名称 + 明确一周范围 + 走势”这类无歧义常见问法直接按日线处理，避免模型把完整问题误判为需要补充信息。
-	// 最终证券身份仍由 Data 目录确认；这里提取的名称只是搜索线索，不会直接成为 SecurityRef。
-	if result, ok := interpretSimpleDailyBarsQuestion(text); ok {
-		return result, nil
-	}
 	if i == nil || i.provider == nil {
 		return QuestionInterpretation{}, errors.New("问股解释器未装配")
 	}
@@ -78,6 +73,11 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 		return QuestionInterpretation{}, errors.New("问股问题为空或超过长度限制")
 	}
 
+	// 对“证券名称 + 明确一周范围 + 走势”这类无歧义常见问法直接按日线处理，避免模型把完整问题误判为需要补充信息。
+	// 最终证券身份仍由 Data 目录确认；这里提取的名称只是搜索线索，不会直接成为 SecurityRef。
+	if result, ok := interpretSimpleDailyBarsQuestion(text); ok {
+		return result, nil
+	}
 	requestID, err := newQuestionModelRequestID()
 	if err != nil {
 		return QuestionInterpretation{}, fmt.Errorf("生成问股模型请求 ID 失败: %w", err)
@@ -167,7 +167,7 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 var simpleDailyBarsQuestionPattern = regexp.MustCompile(`^(?:(?:请|帮我|请帮我)?(?:分析一下|分析|看看|看一下|查看|查一下))?(.+?)(近一周|最近一周|过去一周|近7天|最近7天)(?:的)?(?:走势|表现|行情|涨跌(?:情况)?)(?:怎么样|如何)?[？?。！!]*$`)
 
 // interpretSimpleDailyBarsQuestion 识别常见且信息完整的单证券一周走势问法。
- // 它只负责提取查询线索；证券是否存在、是否唯一，仍必须由 Data 证券目录确认。
+// 它只负责提取查询线索；证券是否存在、是否唯一，仍必须由 Data 证券目录确认。
 func interpretSimpleDailyBarsQuestion(text string) (QuestionInterpretation, bool) {
 	text = strings.TrimSpace(text)
 	if marker := strings.LastIndex(text, "当前问题："); marker >= 0 {
