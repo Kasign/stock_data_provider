@@ -316,6 +316,8 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 		&row.manifestFingerprint, &row.payloadFingerprint, &row.manifestVersion, &row.payloadVersion, &row.manifestJSON, &row.payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		switch payloadKind {
+		case app.DailyBarsBacktestPayloadKind:
+			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrDailyBarsBacktestSnapshotNotFound, snapshotRef)
 		case app.SecurityTradingStatusFactsPayloadKind:
 			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrSecurityTradingStatusFactsSnapshotNotFound, snapshotRef)
 		case app.OrderBookFactsPayloadKind:
