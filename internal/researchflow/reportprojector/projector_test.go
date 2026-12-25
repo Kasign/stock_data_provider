@@ -499,7 +499,7 @@ func TestExplanationInputPreservesDateOnlyNewsPublication(t *testing.T) {
 		SourceRef: "source:date-only", NewsContentFingerprint: fingerprint,
 		Title: "仅日期发布时间新闻", ContentLevel: "summary",
 		ContentExcerpt: "这条新闻只提供发布日期，没有具体时刻。",
-		PublishedDate: publishedDate, SystemAsOf: asOf,
+		PublishedDate:  publishedDate, SystemAsOf: asOf,
 		SystemObservedAt: asOf.Add(2 * time.Hour), QualityStatus: "valid",
 	}}
 
