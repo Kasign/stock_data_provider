@@ -241,3 +241,29 @@ func TestCreateEvidenceSnapshotForQueryHonorsContextCancellation(t *testing.T) {
 		}
 	})
 }
+
+func TestCreateEvidenceSnapshotForQueryAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
+	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	request := validEvidenceListRequest(now)
+	request.Filters = &EvidenceQueryFilters{}
+	request.SystemAsOf = now
+	record := evidencePITRecords(now)[0]
+	record.Version.PublishedAt = nil
+	record.Version.PublishedDate = "2026-11-08"
+	query := &evidencePITRepositoryStub{records: []EvidencePITRecord{record}}
+	store := &evidenceSnapshotRepositoryStub{}
+	service, _ := NewCreateEvidenceSnapshotForQuery(query, store, func() string { return "snapshot-date-only" })
+	service.now = func() time.Time { return now }
+	if _, err := service.Execute(context.Background(), request); err != nil {
+		t.Fatalf("previous Shanghai day should be snapshotted: %v", err)
+	}
+
+	record.Version.PublishedDate = "2026-11-09"
+	query = &evidencePITRepositoryStub{records: []EvidencePITRecord{record}}
+	store = &evidenceSnapshotRepositoryStub{}
+	service, _ = NewCreateEvidenceSnapshotForQuery(query, store, func() string { return "snapshot-date-only-same-day" })
+	service.now = func() time.Time { return now }
+	if _, err := service.Execute(context.Background(), request); !errors.Is(err, ErrInvalidEvidenceSnapshot) {
+		t.Fatalf("same-day date-only news must not enter snapshot, got %v", err)
+	}
+}
