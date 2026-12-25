@@ -194,17 +194,17 @@ func (t *mysqlNewsTransaction) FindNewsItemByID(ctx context.Context, newsID stri
 }
 
 const newsItemSelect = `SELECT news_id, canonical_url, canonical_url_hash, title, publisher_name,
-	publisher_domain, author, published_at, content_json, content_fingerprint, created_at, updated_at
+	publisher_domain, author, published_date, published_at, content_json, content_fingerprint, created_at, updated_at
 	FROM news_items`
 
 func scanNewsItem(row rowScanner) (domain.NewsItem, error) {
 	var item domain.NewsItem
 	var canonicalURL, canonicalURLHash sql.NullString
-	var publishedAt sql.NullTime
+	var publishedDate, publishedAt sql.NullTime
 	var contentJSON []byte
 	err := row.Scan(
 		&item.ID, &canonicalURL, &canonicalURLHash, &item.Title, &item.PublisherName,
-		&item.PublisherDomain, &item.Author, &publishedAt, &contentJSON,
+		&item.PublisherDomain, &item.Author, &publishedDate, &publishedAt, &contentJSON,
 		&item.ContentFingerprint, &item.CreatedAt, &item.UpdatedAt,
 	)
 	if err != nil {
@@ -215,6 +215,9 @@ func scanNewsItem(row rowScanner) (domain.NewsItem, error) {
 	}
 	if canonicalURLHash.Valid {
 		item.CanonicalURLHash = canonicalURLHash.String
+	}
+	if publishedDate.Valid {
+		item.PublishedDate = publishedDate.Time.Format("2006-01-02")
 	}
 	if publishedAt.Valid {
 		value := publishedAt.Time.UTC()
@@ -271,10 +274,10 @@ func (t *mysqlNewsTransaction) CreateNewsItem(ctx context.Context, item domain.N
 	}
 	_, err = t.tx.ExecContext(ctx, `INSERT INTO news_items
 		(news_id, canonical_url, canonical_url_hash, title, publisher_name, publisher_domain,
-		 author, published_at, content_json, content_fingerprint, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 author, published_date, published_at, content_json, content_fingerprint, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		item.ID, nullableString(item.CanonicalURL), nullableString(item.CanonicalURLHash),
-		item.Title, item.PublisherName, item.PublisherDomain, item.Author, item.PublishedAt,
+		item.Title, item.PublisherName, item.PublisherDomain, item.Author, nullableString(item.PublishedDate), item.PublishedAt,
 		contentJSON, item.ContentFingerprint, item.CreatedAt.UTC(), item.UpdatedAt.UTC(),
 	)
 	return err
@@ -290,7 +293,7 @@ func (t *mysqlNewsTransaction) UpdateNewsItem(ctx context.Context, item domain.N
 	}
 	result, err := t.tx.ExecContext(ctx, `UPDATE news_items SET
 		canonical_url = ?, canonical_url_hash = ?, title = ?, publisher_name = ?,
-		publisher_domain = ?, author = ?, published_at = ?, content_json = ?,
+		publisher_domain = ?, author = ?, published_date = ?, published_at = ?, content_json = ?,
 		content_fingerprint = ?, updated_at = ?
 		WHERE news_id = ?`,
 		nullableString(item.CanonicalURL), nullableString(item.CanonicalURLHash),
@@ -480,20 +483,23 @@ func (t *mysqlNewsTransaction) NewsItemVersionByObservationID(ctx context.Contex
 }
 
 const versionSelect = `SELECT version_id, news_id, version_no, fingerprint, title,
-	publisher_name, publisher_domain, author, published_at, content_json, observed_at, observation_id
+	publisher_name, publisher_domain, author, published_date, published_at, content_json, observed_at, observation_id
 	FROM news_item_versions`
 
 func scanVersion(row rowScanner) (domain.NewsItemVersion, error) {
 	var result domain.NewsItemVersion
-	var publishedAt sql.NullTime
+	var publishedDate, publishedAt sql.NullTime
 	var contentJSON []byte
 	err := row.Scan(
 		&result.ID, &result.NewsID, &result.VersionNo, &result.Fingerprint, &result.Title,
 		&result.PublisherName, &result.PublisherDomain, &result.Author,
-		&publishedAt, &contentJSON, &result.ObservedAt, &result.ObservationID,
+		&publishedDate, &publishedAt, &contentJSON, &result.ObservedAt, &result.ObservationID,
 	)
 	if err != nil {
 		return domain.NewsItemVersion{}, err
+	}
+	if publishedDate.Valid {
+		result.PublishedDate = publishedDate.Time.Format("2006-01-02")
 	}
 	if publishedAt.Valid {
 		value := publishedAt.Time.UTC()
@@ -516,10 +522,10 @@ func (t *mysqlNewsTransaction) AppendNewsItemVersion(ctx context.Context, versio
 	}
 	_, err = t.tx.ExecContext(ctx, `INSERT INTO news_item_versions
 		(version_id, news_id, version_no, fingerprint, title, publisher_name, publisher_domain,
-		 author, published_at, content_json, observed_at, observation_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 author, published_date, published_at, content_json, observed_at, observation_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		version.ID, version.NewsID, version.VersionNo, version.Fingerprint, version.Title,
-		version.PublisherName, version.PublisherDomain, version.Author, version.PublishedAt,
+		version.PublisherName, version.PublisherDomain, version.Author, nullableString(version.PublishedDate), version.PublishedAt,
 		contentJSON, version.ObservedAt.UTC(), version.ObservationID,
 	)
 	return err
