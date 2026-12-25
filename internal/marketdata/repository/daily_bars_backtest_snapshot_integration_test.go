@@ -83,14 +83,16 @@ func TestMariaDBDailyBarsBacktestSnapshotIsImmutableAndVerifiable(t *testing.T) 
 	if _, err := store.db.ExecContext(ctx, "UPDATE market_data_daily_bars_close_series_snapshots SET payload_json='{}' WHERE snapshot_ref=? AND payload_kind=?", snapshot.Manifest.SnapshotRef, app.DailyBarsBacktestPayloadKind); err != nil {
 		t.Fatalf("tamper with stored Payload: %v", err)
 	}
+	defer func() {
+		if _, restoreErr := store.db.ExecContext(ctx, "UPDATE market_data_daily_bars_close_series_snapshots SET manifest_json=?, payload_json=? WHERE snapshot_ref=? AND payload_kind=?", string(manifestJSON), string(payloadJSON), snapshot.Manifest.SnapshotRef, app.DailyBarsBacktestPayloadKind); restoreErr != nil {
+			t.Errorf("restore stored Snapshot after integrity test: %v", restoreErr)
+		}
+	}()
 	if _, err := store.GetDailyBarsBacktestSnapshot(ctx, snapshot.Manifest.SnapshotRef); err == nil {
 		t.Fatal("tampered Payload must fail content verification")
 	}
 	if err := store.SaveDailyBarsBacktestSnapshot(ctx, snapshot); err == nil {
 		t.Fatal("Save must not overwrite a conflicting immutable record")
-	}
-	if _, err := store.db.ExecContext(ctx, "UPDATE market_data_daily_bars_close_series_snapshots SET manifest_json=?, payload_json=? WHERE snapshot_ref=? AND payload_kind=?", string(manifestJSON), string(payloadJSON), snapshot.Manifest.SnapshotRef, app.DailyBarsBacktestPayloadKind); err != nil {
-		t.Fatalf("restore stored Snapshot after integrity test: %v", err)
 	}
 }
 
