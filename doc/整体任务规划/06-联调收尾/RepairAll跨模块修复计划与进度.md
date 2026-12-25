@@ -1,6 +1,6 @@
 ## 2026-12-25 日期级发布时间贯通改造（最新进展）
 
-- **当前基线**：`repair_all`，代码与文档当前基线 `5e65782dc8a769cb7008aeb9eded67dfc09cc892`。
+- **当前基线**：`repair_all`，代码与文档当前基线 `efc26d909fc5c7fc9fe35bd992bed7e8a62dd088`。
 - **News 数据模型**：Candidate 区分精确 `PublishedAt` 和日期级 `PublishedDate`；NewsItem、NewsItemVersion、MariaDB 当前记录与版本记录均持久化日期级字段。日期不会补成零点或日末时间，观察/采集/入库时间不替代业务发布时间。
 - **News Evidence**：Get/List、授权复核、Feed/Search 准入和分页快照均已传递日期字段。日期级新闻只有在上海自然日结束后才可见；同一上海自然日内日期级版本与精确时间版本内容冲突时，按不可比较歧义处理，不猜测顺序。
 - **Research 与报告**：Research Evidence DTO、严格 PIT 校验、指纹、MariaDB 持久化、News 导入/授权复核、Report Projection/Projector 和 RunResult 均已接入日期字段。RunResult 契约升至 2.6.0；News Search Stage 升至 1.1.0；Server News Evidence HTTP 读/分页响应升至 1.1.0。
@@ -12,6 +12,13 @@
 **PIT 规则**：精确时间按 UTC 截止点判断；日期级新闻要求 `PublishedDate < cutoff(Asia/Shanghai).Date`。发布日期等于截止点所在上海自然日时不可见。日期级与精确时间版本落在同一上海自然日且内容不同，无法证明先后时整体排除。
 
 ---
+
+## 2026-12-25 Feed 日期级发布时间采集链回归覆盖
+
+- 当前基线：`repair_all`，HEAD `efc26d909fc5c7fc9fe35bd992bed7e8a62dd088`。
+- 对 Feed 采集路径补充日期级发布时间端到端单测：从 RSS `pubDate=YYYY-MM-DD` 经 CollectSource 转为 Candidate，验证保留 PublishedDate、不生成 PublishedAt，且不再标记发布时间缺失。
+- 本次仅增加测试与同步进度文档，没有改动生产逻辑；具体 News 规则与提交记录见 `doc/news/当前任务状态和进度.md`。
+- 前一代码基线 `b63ef225` 的 Required Checks、Go Test Suite 和 Integration CI 在完成前被取消；新 HEAD 尚无自动化运行记录，不能将前一基线已完成的模块 Job 视为新 HEAD 全量通过。
 
 ## 2026-12-25 Feed L3 失败定位与修复
 
