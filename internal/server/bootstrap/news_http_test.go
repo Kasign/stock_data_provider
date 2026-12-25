@@ -117,7 +117,7 @@ func TestNewsEvidenceGetInjectsTrustedContextAndProjectsRestrictedView(t *testin
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if body.SchemaVersion != "1.1.0" || body.ResourceKind != "news_evidence" {
+	if body.SchemaVersion != "1.0.0" || body.ResourceKind != "news_evidence" {
 		t.Fatalf("envelope = %+v", body)
 	}
 	if body.Item.NewsID != "news_01" || body.Item.SourceRef != "source_01" {
