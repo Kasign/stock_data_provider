@@ -146,6 +146,8 @@ const state = {
   settings: loadSettings(),
   ownerSessionAuthenticated: false,
   ownerPasswordLoginEnabled: true,
+  // 复选框只修改待保存值，服务端状态必须由明确的保存操作更新。
+  ownerPasswordLoginDraftEnabled: true,
   view: "market",
   sub: null,
   stockSymbol: "",
@@ -3941,9 +3943,17 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
   }
   authenticated.hidden = mode !== "logged_in" && mode !== "open_session";
   const passwordToggle = $("#owner-password-login-enabled");
-  if (passwordToggle) passwordToggle.checked = state.ownerPasswordLoginEnabled;
+  const draftPasswordLoginEnabled = state.ownerPasswordLoginDraftEnabled;
+  if (passwordToggle) passwordToggle.checked = draftPasswordLoginEnabled;
   const enableForm = $("#owner-password-login-enable-form");
-  if (enableForm && !state.ownerPasswordLoginEnabled) enableForm.hidden = true;
+  const needsNewPassword = draftPasswordLoginEnabled && !state.ownerPasswordLoginEnabled;
+  if (enableForm) enableForm.hidden = !needsNewPassword;
+  const enablePassword = $("#owner-enable-password");
+  const enablePasswordConfirm = $("#owner-enable-password-confirm");
+  if (enablePassword) enablePassword.required = needsNewPassword;
+  if (enablePasswordConfirm) enablePasswordConfirm.required = needsNewPassword;
+  const savePasswordLoginButton = $("#owner-password-login-save-button");
+  if (savePasswordLoginButton) savePasswordLoginButton.hidden = draftPasswordLoginEnabled === state.ownerPasswordLoginEnabled;
   const logoutButton = $("#owner-session-logout");
   if (logoutButton) logoutButton.hidden = !state.ownerPasswordLoginEnabled;
   const changeForm = $("#owner-password-change-form");
@@ -3987,6 +3997,7 @@ async function initializeOwnerSessionControls() {
   try {
     const setup = await getOwnerSetupStatus(state.settings);
     state.ownerPasswordLoginEnabled = setup?.mode !== "open";
+    state.ownerPasswordLoginDraftEnabled = state.ownerPasswordLoginEnabled;
     if (setup?.mode === "setup_blocked") {
       state.ownerSessionAuthenticated = false;
       stockQAChat.setAuthenticated(false);
@@ -4053,6 +4064,7 @@ $("#owner-login-form")?.addEventListener("submit", async (event) => {
     form.reset();
     state.ownerSessionAuthenticated = true;
     state.ownerPasswordLoginEnabled = true;
+    state.ownerPasswordLoginDraftEnabled = true;
     stockQAChat.setAuthenticated(true);
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at, message: setupMode ? "密码设置成功，已自动登录。" : "登录成功。" });
     refreshAuthenticatedWorkspace();
@@ -4064,6 +4076,53 @@ $("#owner-login-form")?.addEventListener("submit", async (event) => {
     }
     const mode = error?.status === 404 ? "disabled" : (ownerSessionSetupMode === "setup_required" || ownerSessionSetupMode === "reset_required" ? ownerSessionSetupMode : "logged_out");
     renderOwnerSessionControls(mode, { message: ownerSessionErrorMessage(error) });
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
+
+// 密码登录开关采用“修改待保存状态 + 明确保存”，避免误触直接开放 Owner 功能。
+$("#owner-password-login-enabled")?.addEventListener("change", (event) => {
+  state.ownerPasswordLoginDraftEnabled = event.currentTarget.checked;
+  renderOwnerSessionControls(state.ownerPasswordLoginEnabled ? "logged_in" : "open_session", {
+    message: state.ownerPasswordLoginDraftEnabled === state.ownerPasswordLoginEnabled
+      ? "已取消未保存的密码登录设置变更。"
+      : state.ownerPasswordLoginDraftEnabled
+        ? "输入并确认新密码，然后保存以开启密码登录。"
+        : "密码登录将在保存后关闭；届时任何能访问网页的人都可以使用 Owner 功能。"
+  });
+});
+
+$("#owner-password-login-settings-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = $("#owner-password-login-save-button");
+  const enabled = state.ownerPasswordLoginDraftEnabled;
+  if (enabled === state.ownerPasswordLoginEnabled) return;
+  const password = $("#owner-enable-password")?.value ?? "";
+  const confirmation = $("#owner-enable-password-confirm")?.value ?? "";
+  if (enabled && password !== confirmation) {
+    renderOwnerSessionControls(state.ownerPasswordLoginEnabled ? "logged_in" : "open_session", { message: "两次输入的新密码不一致。" });
+    return;
+  }
+  if (button) button.disabled = true;
+  try {
+    const result = await setOwnerPasswordLogin(state.settings, enabled, enabled ? password : "");
+    state.ownerPasswordLoginEnabled = enabled;
+    state.ownerPasswordLoginDraftEnabled = enabled;
+    form.reset();
+    if (enabled) {
+      state.ownerSessionAuthenticated = true;
+      stockQAChat.setAuthenticated(true);
+      renderOwnerSessionControls("logged_in", { expiresAt: result.expires_at, message: "新密码设置成功，密码登录已开启。其他浏览器的旧 Session 已失效。" });
+      refreshAuthenticatedWorkspace();
+    } else {
+      // 关闭密码登录不会删除当前 Session；后端保留当前 Cookie。
+      renderOwnerSessionControls("open_session", { message: "密码登录已关闭。任何能访问网页的人都可以使用 Owner 功能。" });
+    }
+  } catch (error) {
+    state.ownerPasswordLoginDraftEnabled = state.ownerPasswordLoginEnabled;
+    renderOwnerSessionControls(state.ownerPasswordLoginEnabled ? "logged_in" : "open_session", { message: ownerSessionErrorMessage(error) });
   } finally {
     if (button) button.disabled = false;
   }

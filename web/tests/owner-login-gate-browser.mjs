@@ -73,7 +73,7 @@ try {
   assert.equal(layout.width, layout.viewportWidth);
   assert.equal(layout.height, layout.viewportHeight);
   assert.equal(await page.locator("#owner-login-form").isVisible(), true);
-  assert.equal(await page.locator("#settings-form").isVisible(), true, "the workspace remains mounted behind the blocking gate");
+  assert.equal(await page.locator("#settings-form").isVisible(), false, "unauthenticated workspace controls must remain hidden behind the blocking gate");
   console.log("Owner login gate browser acceptance passed: stylesheet loaded and login gate covers the full viewport.");
 } finally {
   if (browser) await browser.close();

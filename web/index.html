@@ -1719,15 +1719,17 @@
                       <div class="owner-session-actions"><button class="button button-primary" id="owner-login-button" type="submit">登录</button></div>
                     </form>
                     <div id="owner-session-authenticated" hidden>
+                      <form class="owner-password-login-settings-form" id="owner-password-login-settings-form">
                       <div class="owner-password-login-control">
                         <label class="owner-password-login-toggle"><input id="owner-password-login-enabled" type="checkbox" checked />启用密码登录</label>
-                        <p class="field-hint">关闭后，任何能访问网页的人都可以使用 Owner 功能；重新开启时需要重新设置密码。</p>
+                        <p class="field-hint">取消勾选后，点击保存才会关闭密码登录；关闭后任何能访问网页的人都可以使用 Owner 功能。重新开启必须设置新密码。</p>
                       </div>
-                      <form class="settings-field-grid owner-session-form" id="owner-password-login-enable-form" hidden>
-                        <label class="field"><span>新 Owner 密码（至少 8 个字符）</span><input id="owner-enable-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required /></label>
-                        <label class="field"><span>确认新密码</span><input id="owner-enable-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required /></label>
-                        <div class="owner-session-actions"><button class="button button-primary" id="owner-password-login-enable-button" type="submit">设置密码并开启</button></div>
-                      </form>
+                      <div class="settings-field-grid owner-session-form" id="owner-password-login-enable-form" hidden>
+                        <label class="field"><span>新 Owner 密码（至少 8 个字符）</span><input id="owner-enable-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" /></label>
+                        <label class="field"><span>确认新密码</span><input id="owner-enable-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="1024" /></label>
+                      </div>
+                      <div class="owner-session-actions"><button class="button button-primary" id="owner-password-login-save-button" type="submit" hidden>保存设置</button></div>
+                    </form>
                       <div class="owner-session-actions"><span class="field-hint">当前浏览器已建立 Owner Session。</span><button class="button button-secondary" id="owner-session-logout" type="button">退出登录</button></div>
                       <form class="settings-field-grid owner-session-form" id="owner-password-change-form">
                         <label class="field"><span>当前密码</span><input id="owner-current-password" type="password" autocomplete="current-password" maxlength="1024" required /></label>
