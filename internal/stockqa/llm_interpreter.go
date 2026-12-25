@@ -164,8 +164,7 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 	return result, nil
 }
 
-
-var simpleDailyBarsQuestionPattern = regexp.MustCompile(`^(?:(?:请|帮我|请帮我)?(?:分析一下|分析|看看|看一下|查看|查一下))?(.+?)(近一周|最近一周|过去一周|近7天|最近7天)(?:的)?(?:走势|表现|行情|涨跌(?:情况)?)?[？?。！!]*package stockqa
+var simpleDailyBarsQuestionPattern = regexp.MustCompile(`^(?:(?:请|帮我|请帮我)?(?:分析一下|分析|看看|看一下|查看|查一下))?(.+?)(近一周|最近一周|过去一周|近7天|最近7天)(?:的)?(?:走势|表现|行情|涨跌(?:情况)?)(?:怎么样|如何)?[？?。！!]*package stockqa
 
 import (
 	"bytes"
@@ -330,7 +329,6 @@ func (i *LLMQuestionInterpreter) Interpret(ctx context.Context, text string) (Qu
 	}
 	return result, nil
 }
-
 )
 
 // interpretSimpleDailyBarsQuestion 识别常见且信息完整的单证券一周走势问法。
