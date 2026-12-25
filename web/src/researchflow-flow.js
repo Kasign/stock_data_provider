@@ -6,8 +6,8 @@
 //   浏览器不持有也不发送 Idempotency-Key header。
 // - 首个业务链固定为 quant.research@1.4.0 单标的四基础 Stage，策略评估为可选 Stage；日期/窗口与 factor code
 //   以保守默认填充，调用方可显式覆盖，但必须经过本层的范围校验。
-// - GetRun 聚合只投影 Run/Stage 状态；SRV-CTR-001 首期没有事件/Attempt 接口，
-//   本层绝不伪造事件或 Attempt 明细。
+// - GetRun 聚合投影 Run/Stage 状态和服务端 Stage 诊断；Attempt 历史通过独立的
+//   Owner Session `/runs/{run_ref}/attempts` 端点读取，不混入聚合响应；本层不伪造执行事件。
 // - results 是 authorized_domain_results 受限投影，不是完整研究报告；risk 项禁止携带
 //   payload。任何违背该边界的响应一律 fail-closed 拒绝。
 
