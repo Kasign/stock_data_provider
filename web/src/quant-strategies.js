@@ -111,6 +111,7 @@ export function bindQuantStrategies({ getSettings }) {
   let editing = null;
   let loading = false;
   let hasLoaded = false;
+  let generation = 0;
 
   function showFeedback(message, isError = false) {
     if (!feedback) return;
@@ -298,6 +299,7 @@ export function bindQuantStrategies({ getSettings }) {
   async function refresh() {
     if (loading) return false;
     loading = true;
+    const requestGeneration = ++generation;
     if (listBody) {
       listBody.replaceChildren();
       const row = document.createElement("tr");
@@ -309,13 +311,16 @@ export function bindQuantStrategies({ getSettings }) {
       listBody.append(row);
     }
     try {
-      strategies = await readAllQuantStrategies(getQuantStrategies, getSettings());
+      const items = await readAllQuantStrategies(getQuantStrategies, getSettings());
+      if (requestGeneration !== generation) return false;
+      strategies = items;
       hasLoaded = true;
       renderList();
       populateTaskSelect();
       showFeedback("已读取 " + strategies.length + " 个服务端策略。");
       return true;
     } catch (error) {
+      if (requestGeneration !== generation) return false;
       strategies = [];
       hasLoaded = false;
       renderList();
@@ -323,7 +328,7 @@ export function bindQuantStrategies({ getSettings }) {
       showFeedback("读取策略失败：" + (error?.message || "未知错误") + "。请确认 Owner Session 已登录后重试。", true);
       return false;
     } finally {
-      loading = false;
+      if (requestGeneration === generation) loading = false;
     }
   }
 
@@ -405,6 +410,9 @@ export function bindQuantStrategies({ getSettings }) {
   showFeedback("请先登录 Owner Session 后读取服务端策略列表。", true);
 
   function clear() {
+    // 让退出登录前尚未完成的请求失效，防止旧会话结果在退出后重新写回页面。
+    generation += 1;
+    loading = false;
     strategies = [];
     hasLoaded = false;
     renderList();
