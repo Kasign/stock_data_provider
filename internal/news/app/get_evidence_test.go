@@ -386,3 +386,20 @@ func TestGetEvidenceAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 		t.Fatalf("same Shanghai calendar day must remain PIT-invisible, got %v", err)
 	}
 }
+
+func TestEffectiveEvidenceCutoffUsesEarlierPublishedAtTo(t *testing.T) {
+	systemAsOf := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	publishedAtTo := time.Date(2026, 11, 8, 15, 59, 59, 0, time.UTC)
+	got := effectiveEvidenceCutoff(GetEvidenceRequest{SystemAsOf: systemAsOf, PublishedAtTo: &publishedAtTo})
+	if !got.Equal(publishedAtTo) {
+		t.Fatalf("effective cutoff = %s, want PublishedAtTo %s", got, publishedAtTo)
+	}
+	version := domain.NewsItemVersion{PublishedDate: "2026-11-08"}
+	if validEvidencePublication(version, GetEvidenceRequest{SystemAsOf: systemAsOf, PublishedAtTo: &publishedAtTo}) {
+		t.Fatal("date-only news must remain hidden while PublishedAtTo is still on the same Shanghai day")
+	}
+	publishedAtTo = time.Date(2026, 11, 8, 16, 0, 0, 0, time.UTC)
+	if !validEvidencePublication(version, GetEvidenceRequest{SystemAsOf: systemAsOf, PublishedAtTo: &publishedAtTo}) {
+		t.Fatal("date-only news should become visible when PublishedAtTo reaches the next Shanghai day")
+	}
+}
