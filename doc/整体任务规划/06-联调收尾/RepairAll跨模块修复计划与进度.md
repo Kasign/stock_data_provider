@@ -18,7 +18,7 @@
 - 当前基线：`repair_all`，HEAD `cace21a2954e4dc01e70860e7b809b056db41d9c`。
 - 修复问股解释器对 General 意图返回多余证券/时间/日线参数时造成的无必要准备失败：只在 LLM 解释器边界清空不参与 General 检索的字段，Quote/DailyBars 参数和 PrepareQuestion 的业务校验保持不变。
 - 新增回归测试覆盖模型误带多余字段的情况；没有扩大数据域、放宽证券确认或 PIT 规则。详细记录见 `doc/stockqa/当前任务状态和进度.md`。
-- 最新代码 HEAD 的 Integration CI 正在运行；真实 LLM Gateway、NAS 部署及跨浏览器验收仍未完成。
+- 代码提交 `8f0d5a90` 的 Integration CI 与 Go Test Suite 因后续进度文档提交被取消，未取得完整测试结果；当前 HEAD 仅追加进度文档，没有新的自动化运行。真实 LLM Gateway、NAS 部署及跨浏览器验收仍未完成。
 
 ## 2026-12-25 Feed 日期级发布时间采集链回归覆盖
 
