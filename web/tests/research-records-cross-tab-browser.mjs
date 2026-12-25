@@ -40,17 +40,29 @@ try {
   first.on("pageerror", error => errors.push(error.stack || error.message));
   for (const page of [first, second]) {
     await page.route("**/*", async route => {
-      const url = new URL(route.request().url());
-      if (url.origin === baseUrl && (url.pathname.includes("/api/") || /\/(?:health\/(?:ready|live)|readyz|healthz)$/.test(url.pathname))) {
+      const request = route.request();
+      const url = new URL(request.url());
+      // 研究记录跨标签测试不测登录本身；使用免密模式建立真实前端 Session 状态。
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/setup" && request.method() === "GET") {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", mode: "open" }) });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session" && request.method() === "GET") {
+        return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "server.session_unauthenticated", message: "当前浏览器没有有效的 Owner Session。" } }) });
+      }
+      if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session/anonymous" && request.method() === "POST") {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", authenticated: true, csrf_token: "research-records-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
+      }
+      if (url.origin === baseUrl && (url.pathname.includes("/api/") || /\\/(?:health\\/(?:ready|live)|readyz|healthz)$/.test(url.pathname))) {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ status: "unavailable", error: "isolated browser fixture" }) });
       }
       return route.continue();
     });
     await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
     await page.locator("#research-note-form").waitFor({ state: "attached" });
-    await page.locator('.nav-link[data-view="research"]').click();
-    await page.locator('[data-subview-tabs="research"] [data-subview="notes"]').click();
-    await page.locator("#research-panel-notes").waitFor({ state: "visible" });
+    await page.waitForFunction(() =>
+      document.querySelector("#owner-login-gate")?.hidden === true &&
+      document.querySelector("#owner-session-status-pill")?.textContent.includes("免密访问已开启")
+    );
   }
 
   await second.evaluate(({ key, item }) => localStorage.setItem(key, JSON.stringify([item])), { key: noteKey, item: note("note-1", "初始笔记", "初始内容") });
