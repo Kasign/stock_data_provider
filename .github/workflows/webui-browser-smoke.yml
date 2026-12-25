@@ -57,6 +57,11 @@ jobs:
         timeout-minutes: 5
         run: node tests/browser-smoke.mjs
 
+      - name: Run Owner login gate browser acceptance
+        working-directory: web
+        timeout-minutes: 5
+        run: node tests/owner-login-gate-browser.mjs
+
       - name: Analyze CSS cascade structure with PostCSS
         working-directory: web
         timeout-minutes: 5
