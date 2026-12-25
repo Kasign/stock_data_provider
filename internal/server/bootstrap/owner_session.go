@@ -24,8 +24,9 @@ import (
 type dataAuthorizationPolicyManager = marketdatacontract.DataAuthorizationPolicyManager
 
 type ownerSessionResetState struct {
-	mu       sync.RWMutex
-	required bool
+	mu           sync.RWMutex
+	required     bool
+	setupEnabled bool
 }
 
 func (s *ownerSessionResetState) Required() bool {
@@ -37,12 +38,22 @@ func (s *ownerSessionResetState) Required() bool {
 	return s.required
 }
 
+func (s *ownerSessionResetState) SetupAllowed() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.setupEnabled
+}
+
 func (s *ownerSessionResetState) Complete() {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
 	s.required = false
+	s.setupEnabled = false
 	s.mu.Unlock()
 }
 
@@ -191,7 +202,7 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 Owner Session Lifecycle Service 失败: %w", err)
 	}
-	resetState := &ownerSessionResetState{required: cfg.ResetRequired}
+	resetState := &ownerSessionResetState{required: cfg.ResetRequired, setupEnabled: cfg.SetupEnabled}
 	sessionCredentials := ownerSessionCredentialGate{credentials: credentials, resetState: resetState}
 	authenticator, err := serversecurity.NewSessionAuthenticator(
 		sessions, sessionCredentials, serversecurity.SessionAuthenticatorConfig{

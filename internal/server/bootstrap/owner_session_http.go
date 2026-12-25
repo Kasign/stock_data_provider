@@ -53,6 +53,11 @@ type ownerPasswordSetupRequest struct {
 	NewPassword string `json:"new_password"`
 }
 
+type ownerPasswordLoginRequest struct {
+	Enabled     bool   `json:"enabled"`
+	NewPassword string `json:"new_password,omitempty"`
+}
+
 type ownerSetupStatusResponse struct {
 	SchemaVersion string `json:"schema_version"`
 	Mode          string `json:"mode"`
@@ -74,6 +79,8 @@ func newOwnerSessionHTTPHandler(composition *ownerSessionComposition, cookie pla
 	mux.HandleFunc("GET /api/v1/owner/setup", h.setupStatus)
 	mux.HandleFunc("POST /api/v1/owner/setup", h.setupPassword)
 	mux.HandleFunc("POST /api/v1/owner/session", h.login)
+	mux.HandleFunc("POST /api/v1/owner/session/anonymous", h.anonymousSession)
+	mux.HandleFunc("PUT /api/v1/owner/password-login", h.setPasswordLogin)
 	mux.HandleFunc("GET /api/v1/owner/session", h.current)
 	mux.HandleFunc("DELETE /api/v1/owner/session", h.logout)
 	mux.HandleFunc("POST /api/v1/owner/session/rotate", h.rotate)
@@ -84,16 +91,21 @@ func newOwnerSessionHTTPHandler(composition *ownerSessionComposition, cookie pla
 
 func (h *ownerSessionHTTPHandler) setupStatus(w http.ResponseWriter, r *http.Request) {
 	h.noStore(w)
-	resetRequired := h.resetState.Required()
-	_, err := h.credentials.GetOwnerCredential(r.Context())
+	credential, err := h.credentials.GetOwnerCredential(r.Context())
 	mode := "login"
 	if isOwnerCredentialMissing(err) {
-		mode = "setup_required"
+		if h.resetState.SetupAllowed() {
+			mode = "setup_required"
+		} else {
+			mode = "setup_blocked"
+		}
 	} else if err != nil {
 		h.writeError(w, r, err)
 		return
-	} else if resetRequired {
+	} else if h.resetState.Required() {
 		mode = "reset_required"
+	} else if _, ok := h.credentials.(platformsecurity.OwnerPasswordLoginStore); ok && !credential.PasswordLoginEnabled {
+		mode = "open"
 	}
 	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{SchemaVersion: "1.0.0", Mode: mode})
 }
@@ -120,6 +132,10 @@ func (h *ownerSessionHTTPHandler) setupPassword(w http.ResponseWriter, r *http.R
 		return
 	}
 	allowReset := h.resetState.Required()
+	if isOwnerCredentialMissing(err) && !h.resetState.SetupAllowed() {
+		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_setup_disabled", "Initial Owner password setup is disabled by server configuration", nil))
+		return
+	}
 	if err == nil && !allowReset {
 		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_setup_not_required", "Owner password setup is not required", nil))
 		return
@@ -137,6 +153,84 @@ func (h *ownerSessionHTTPHandler) setupPassword(w http.ResponseWriter, r *http.R
 	})
 }
 
+// anonymousSession 在关闭密码登录时为当前浏览器签发 Owner Session。
+func (h *ownerSessionHTTPHandler) anonymousSession(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+	if err := h.authenticator.ValidateLoginOrigin(r); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	credential, err := h.credentials.GetOwnerCredential(r.Context())
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	if h.resetState.Required() {
+		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_reset_required", "Owner password reset is required", nil))
+		return
+	}
+	if credential.PasswordLoginEnabled {
+		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_login_required", "Owner password login is enabled", nil))
+		return
+	}
+	if _, ok := h.credentials.(platformsecurity.OwnerPasswordLoginStore); !ok {
+		h.writeError(w, r, platformfault.New(platformfault.ClassUnavailable, "server.owner_password_login_setting_unavailable", "Owner password login setting is unavailable", nil))
+		return
+	}
+	issue, err := h.lifecycle.CreateOwnerSession(r.Context(), observability.FromContext(r.Context()))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	http.SetCookie(w, issue.Cookie)
+	h.writeJSON(w, http.StatusOK, ownerSessionResponse{SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
+}
+
+// setPasswordLogin 关闭时保留当前 Session；重新开启时设置新密码并撤销旧 Session。
+func (h *ownerSessionHTTPHandler) setPasswordLogin(w http.ResponseWriter, r *http.Request) {
+	h.noStore(w)
+	_, sessionCookie, authErr := h.authenticator.Authenticate(r)
+	if authErr != nil {
+		h.writeError(w, r, authErr)
+		return
+	}
+	store, ok := h.credentials.(platformsecurity.OwnerPasswordLoginStore)
+	if !ok {
+		h.writeError(w, r, platformfault.New(platformfault.ClassUnavailable, "server.owner_password_login_setting_unavailable", "Owner password login setting is unavailable", nil))
+		return
+	}
+	var input ownerPasswordLoginRequest
+	if err := decodeOwnerJSON(r, &input); err != nil {
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
+		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_password_login_setting", "Owner password login setting is invalid", err))
+		return
+	}
+	if input.Enabled {
+		issue, err := h.lifecycle.SetOwnerPassword(r.Context(), []byte(input.NewPassword), true, observability.FromContext(r.Context()))
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		h.resetState.Complete()
+		http.SetCookie(w, issue.Cookie)
+		h.writeJSON(w, http.StatusOK, ownerSessionResponse{SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
+		return
+	}
+	if input.NewPassword != "" {
+		h.writeError(w, r, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_password_login_setting", "A new password is only accepted when enabling password login", nil))
+		return
+	}
+	if err := store.SetOwnerPasswordLoginEnabled(r.Context(), false); err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	if sessionCookie != nil {
+		http.SetCookie(w, sessionCookie)
+	}
+	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{SchemaVersion: "1.0.0", Mode: "open"})
+}
 func isOwnerCredentialMissing(err error) bool {
 	if err == nil {
 		return false
@@ -152,13 +246,17 @@ func (h *ownerSessionHTTPHandler) login(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	resetRequired := h.resetState.Required()
-	_, credentialErr := h.credentials.GetOwnerCredential(r.Context())
+	credential, credentialErr := h.credentials.GetOwnerCredential(r.Context())
 	if resetRequired || isOwnerCredentialMissing(credentialErr) {
 		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_setup_required", "Owner password setup must be completed before login", nil))
 		return
 	}
 	if credentialErr != nil {
 		h.writeError(w, r, credentialErr)
+		return
+	}
+	if _, ok := h.credentials.(platformsecurity.OwnerPasswordLoginStore); ok && !credential.PasswordLoginEnabled {
+		h.writeError(w, r, platformfault.New(platformfault.ClassConflict, "server.owner_password_login_disabled", "Owner password login is disabled", nil))
 		return
 	}
 	var input ownerLoginRequest

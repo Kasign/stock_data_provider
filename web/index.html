@@ -25,10 +25,20 @@
     <link rel="stylesheet" href="/styles-16-watchlist-v4.css?v=25e96f90ec" />
     <link rel="stylesheet" href="/styles-17-settings.css?v=a9593b67a3" />
     <link rel="stylesheet" href="/screening-local-batch.css?v=982fb39dc4" />
+    <link rel="stylesheet" href="/owner-login.css?v=1" />
     <script type="module" src="/src/theme.js"></script>
     <script type="module" src="/src/app.js"></script>
   </head>
   <body>
+    <div class="owner-login-gate" id="owner-login-gate" hidden role="dialog" aria-modal="true" aria-labelledby="owner-login-gate-title" aria-describedby="owner-login-gate-description">
+      <div class="owner-login-card">
+        <div class="owner-login-brand">K · 行情研究台</div>
+        <h1 id="owner-login-gate-title" tabindex="-1">登录研究工作台</h1>
+        <p id="owner-login-gate-description">请输入 Owner 密码继续。</p>
+        <div id="owner-login-gate-form-slot"></div>
+        <p class="owner-login-footnote">登录状态由服务端管理，不会在浏览器本地保存密码。</p>
+      </div>
+    </div>
     <a class="skip-link" href="#main-content">跳转到主内容</a>
     <div class="app-shell">
       <aside class="sidebar" id="primary-sidebar">
@@ -1709,10 +1719,19 @@
                       <div class="owner-session-actions"><button class="button button-primary" id="owner-login-button" type="submit">登录</button></div>
                     </form>
                     <div id="owner-session-authenticated" hidden>
+                      <div class="owner-password-login-control">
+                        <label class="owner-password-login-toggle"><input id="owner-password-login-enabled" type="checkbox" checked />启用密码登录</label>
+                        <p class="field-hint">关闭后，任何能访问网页的人都可以使用 Owner 功能；重新开启时需要重新设置密码。</p>
+                      </div>
+                      <form class="settings-field-grid owner-session-form" id="owner-password-login-enable-form" hidden>
+                        <label class="field"><span>新 Owner 密码（至少 8 个字符）</span><input id="owner-enable-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required /></label>
+                        <label class="field"><span>确认新密码</span><input id="owner-enable-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required /></label>
+                        <div class="owner-session-actions"><button class="button button-primary" id="owner-password-login-enable-button" type="submit">设置密码并开启</button></div>
+                      </form>
                       <div class="owner-session-actions"><span class="field-hint">当前浏览器已建立 Owner Session。</span><button class="button button-secondary" id="owner-session-logout" type="button">退出登录</button></div>
                       <form class="settings-field-grid owner-session-form" id="owner-password-change-form">
                         <label class="field"><span>当前密码</span><input id="owner-current-password" type="password" autocomplete="current-password" maxlength="1024" required /></label>
-                        <label class="field"><span>新密码</span><input id="owner-new-password" type="password" autocomplete="new-password" maxlength="1024" required /></label>
+                        <label class="field"><span>新密码</span><input id="owner-new-password" type="password" autocomplete="new-password" minlength="8" maxlength="1024" required /></label>
                         <div class="owner-session-actions"><button class="button button-secondary" id="owner-password-change-button" type="submit">修改密码</button></div>
                       </form>
                     </div>

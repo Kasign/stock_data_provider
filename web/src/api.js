@@ -416,6 +416,11 @@ function validateOwnerPassword(value, fieldName) {
   if (bytes < 1 || bytes > 1024) throw new Error(`${fieldName} 的 UTF-8 长度必须为 1–1024 字节。`);
 }
 
+function validateNewOwnerPassword(value, fieldName) {
+  validateOwnerPassword(value, fieldName);
+  if (Array.from(value).length < 8) throw new Error(`${fieldName} 至少需要 8 个字符。`);
+}
+
 function ownerRequest(settings, path, { method = "GET", body, signal, csrf = false } = {}) {
   const headers = {};
   if (csrf) {
@@ -450,7 +455,7 @@ export function getOwnerSetupStatus(settings, signal) {
 }
 
 export async function setupOwnerPassword(settings, newPassword, signal) {
-  validateOwnerPassword(newPassword, "新管理员密码");
+  validateNewOwnerPassword(newPassword, "新管理员密码");
   const result = await ownerRequest(settings, "/api/v1/owner/setup", {
     method: "POST", body: { new_password: newPassword }, signal
   });
@@ -462,6 +467,32 @@ export async function setupOwnerPassword(settings, newPassword, signal) {
   return result;
 }
 
+export async function createAnonymousOwnerSession(settings, signal) {
+  const result = await ownerRequest(settings, "/api/v1/owner/session/anonymous", { method: "POST", signal });
+  if (typeof result?.csrf_token !== "string" || !result.csrf_token) {
+    ownerCSRFToken = "";
+    throw new Error("免密会话响应缺少 CSRF Token，无法建立安全会话。");
+  }
+  ownerCSRFToken = result.csrf_token;
+  return result;
+}
+
+export async function setOwnerPasswordLogin(settings, enabled, newPassword = "", signal) {
+  if (typeof enabled !== "boolean") throw new Error("密码登录开关状态无效。");
+  if (enabled) validateNewOwnerPassword(newPassword, "新管理员密码");
+  const result = await ownerRequest(settings, "/api/v1/owner/password-login", {
+    method: "PUT", body: enabled ? { enabled: true, new_password: newPassword } : { enabled: false },
+    signal, csrf: true
+  });
+  if (enabled) {
+    if (typeof result?.csrf_token !== "string" || !result.csrf_token) {
+      ownerCSRFToken = "";
+      throw new Error("密码设置响应缺少 CSRF Token，请重新登录。");
+    }
+    ownerCSRFToken = result.csrf_token;
+  }
+  return result;
+}
 export function getOwnerSession(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/session", { signal });
 }
@@ -501,7 +532,7 @@ export async function rotateOwnerSession(settings, signal) {
 
 export async function changeOwnerPassword(settings, currentPassword, newPassword, signal) {
   validateOwnerPassword(currentPassword, "当前密码");
-  validateOwnerPassword(newPassword, "新密码");
+  validateNewOwnerPassword(newPassword, "新密码");
   const result = await ownerRequest(settings, "/api/v1/owner/password", {
     method: "PUT",
     body: { current_password: currentPassword, new_password: newPassword },

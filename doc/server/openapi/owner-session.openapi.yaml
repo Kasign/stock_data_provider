@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-002 Owner Session API
-  version: 1.2.0
-  description: SRV-CTR-002 Owner Session API 1.2.0. DTO Schema versions remain independently versioned; CSRF token stays in browser runtime memory.
+  version: 1.3.0
+  description: SRV-CTR-002 Owner Session API 1.3.0. DTO Schema versions remain independently versioned; CSRF token stays in browser runtime memory.
 servers:
   - url: /
 security: []
@@ -10,7 +10,7 @@ paths:
   /api/v1/owner/setup:
     get:
       operationId: getOwnerSetupStatus
-      summary: Read whether first setup, forced reset or login is required
+      summary: Read whether first setup, forced reset, login or open access is required
       responses:
         '200':
           description: Current Owner setup mode.
@@ -132,6 +132,54 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/owner/session/anonymous:
+    post:
+      operationId: createAnonymousOwnerSession
+      summary: Create an Owner Session while password login is disabled
+      description: Allowed only when password_login_enabled is false. The new session still uses the normal Owner Session cookie and CSRF protections.
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: Anonymous browser session created.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
+          content:
+            application/json:
+              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/password-login:
+    put:
+      operationId: setOwnerPasswordLogin
+      summary: Disable password login or re-enable it with a new password
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../schema/SRV-CTR-002/owner-password-login-request-1.0.0.schema.json' }
+      responses:
+        '200':
+          description: Password login disabled, or new password stored and a fresh session issued.
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '../schema/SRV-CTR-002/owner-setup-status-response-1.0.0.schema.json' }
+                  - { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/owner/password:
     put:
       operationId: changeOwnerPassword

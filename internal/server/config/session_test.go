@@ -45,6 +45,7 @@ func TestLoadOwnerSessionLoadsExplicitConfiguration(t *testing.T) {
 	values := map[string]string{
 		"OWNER_SESSION_ENABLED":            "true",
 		"OWNER_SESSION_RESET_REQUIRED":     "true",
+		"OWNER_PASSWORD_SETUP_ENABLED":     "false",
 		"OWNER_SESSION_PUBLIC_ORIGIN":      "https://stocks.example.com",
 		"OWNER_SESSION_ARGON2_MEMORY_KIB":  "65536",
 		"OWNER_SESSION_ARGON2_ITERATIONS":  "3",
@@ -57,7 +58,7 @@ func TestLoadOwnerSessionLoadsExplicitConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadOwnerSession() error = %v", err)
 	}
-	if !cfg.Enabled || !cfg.ResetRequired || !cfg.Cookie.Secure || cfg.Cookie.SameSite != http.SameSiteLaxMode ||
+	if !cfg.Enabled || cfg.SetupEnabled || !cfg.ResetRequired || !cfg.Cookie.Secure || cfg.Cookie.SameSite != http.SameSiteLaxMode ||
 		cfg.IdleTTL != 12*time.Hour || cfg.AbsoluteTTL != 7*24*time.Hour ||
 		cfg.Argon2id.Memory != 65536 || cfg.Argon2id.Iterations != 3 ||
 		cfg.Argon2id.Parallelism != 2 {

@@ -290,6 +290,14 @@ try {
         contentType: "application/json",
         body: JSON.stringify(body)
       });
+      // This dashboard smoke suite intentionally runs without an Owner Session.
+      // Return an explicit disabled response so unrelated feature tests remain unauthenticated.
+      if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+        return json(404, {
+          schema_version: "1.0.0",
+          error: { class: "not_found", code: "server.owner_session_disabled", message: "Owner Session disabled", retryable: false }
+        });
+      }
       const delayMarketLifecycleResponse = async (body) => {
         if (viewport.width !== 320 || marketLifecycleScenario !== "delayed") return false;
         marketLifecycleRequests.push(pathname);
@@ -640,34 +648,40 @@ try {
       await page.locator("#market-view").waitFor({ state: "visible" });
     }
 
-    // Keyboard users must be able to reveal and activate the skip link before traversing the dashboard.
-    await page.keyboard.press("Tab");
-    const skipLinkState = await page.locator(".skip-link").evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      return {
-        focused: document.activeElement === element,
-        top: rect.top,
-        outlineStyle: style.outlineStyle,
-        outlineWidth: style.outlineWidth
-      };
-    });
-    await page.waitForFunction(() => {
-      const element = document.querySelector(".skip-link");
-      if (!element || document.activeElement !== element) return false;
-      const top = element.getBoundingClientRect().top;
-      return top >= 0 && top < 60;
-    }, null, { timeout: 2000 });
-    const visibleSkipLinkState = await page.locator(".skip-link").evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      const style = getComputedStyle(element);
-      return { top: rect.top, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
-    });
-    assert.equal(skipLinkState.focused, true, "the first keyboard tab stop should be the skip-to-content link");
-    assert.ok(visibleSkipLinkState.top >= 0 && visibleSkipLinkState.top < 60, "the skip link must become visible when focused");
-    assert.notEqual(visibleSkipLinkState.outlineStyle, "none", "the focused skip link must have a visible outline");
-    assert.notEqual(visibleSkipLinkState.outlineWidth, "0px", "the focused skip link outline must be non-zero");
-    assert.notEqual(skipLinkState.outlineWidth, "0px", "the focused skip link outline must be non-zero");
+    // A blocking Owner login gate owns keyboard focus; otherwise the dashboard skip link is first.
+    const loginGateVisible = await page.locator("#owner-login-gate").isVisible();
+    if (loginGateVisible) {
+      const focusInsideGate = await page.locator("#owner-login-gate").evaluate((element) => element.contains(document.activeElement));
+      assert.equal(focusInsideGate, true, "a visible Owner login gate must receive keyboard focus");
+      const focusCycle = await page.locator("#owner-login-gate").evaluate((element) => {
+        const items = [...element.querySelectorAll('input:not([disabled]), button:not([disabled])')].filter((item) => !item.hidden);
+        return { first: items[0] === document.activeElement, count: items.length };
+      });
+      assert.ok(focusCycle.count > 0, "a visible login gate must provide keyboard-operable controls");
+    } else {
+      await page.keyboard.press("Tab");
+      const skipLinkState = await page.locator(".skip-link").evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return { focused: document.activeElement === element, top: rect.top, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
+      });
+      await page.waitForFunction(() => {
+        const element = document.querySelector(".skip-link");
+        if (!element || document.activeElement !== element) return false;
+        const top = element.getBoundingClientRect().top;
+        return top >= 0 && top < 60;
+      }, null, { timeout: 2000 });
+      const visibleSkipLinkState = await page.locator(".skip-link").evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return { top: rect.top, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };
+      });
+      assert.equal(skipLinkState.focused, true, "the first keyboard tab stop should be the skip-to-content link");
+      assert.ok(visibleSkipLinkState.top >= 0 && visibleSkipLinkState.top < 60, "the skip link must become visible when focused");
+      assert.notEqual(visibleSkipLinkState.outlineStyle, "none", "the focused skip link must have a visible outline");
+      assert.notEqual(visibleSkipLinkState.outlineWidth, "0px", "the focused skip link outline must be non-zero");
+      assert.notEqual(skipLinkState.outlineWidth, "0px", "the focused skip link outline must be non-zero");
+    }
 
     if (viewport.width === 320) {
       await page.locator("#market-sentiment-history-start").fill("2026-10-01");
@@ -2242,6 +2256,13 @@ try {
   blockedStoragePage.on("pageerror", (error) => blockedStorageErrors.push(error.message));
   await blockedStoragePage.route("**/*", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+      return route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "server.owner_session_disabled", message: "Owner Session disabled" } })
+      });
+    }
     if (pathname.includes("/api/") || pathname.endsWith("/health/ready") || pathname.endsWith("/readyz")) {
       return route.fulfill({
         status: 503,
@@ -2348,6 +2369,13 @@ try {
   quotaPage.on("pageerror", (error) => quotaErrors.push(error.message));
   await quotaPage.route("**/*", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+      return route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "server.owner_session_disabled", message: "Owner Session disabled" } })
+      });
+    }
     if (pathname.includes("/api/") || pathname.endsWith("/health/ready") || pathname.endsWith("/readyz")) {
       return route.fulfill({
         status: 503,

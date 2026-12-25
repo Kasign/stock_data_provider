@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
@@ -207,6 +208,33 @@ func (s *SessionLifecycleService) Login(ctx context.Context, input LoginInput) (
 	return issue, nil
 }
 
+// CreateOwnerSession 在关闭密码登录时为浏览器建立普通 Owner Session；仍使用服务端凭据版本校验会话。
+func (s *SessionLifecycleService) CreateOwnerSession(ctx context.Context, requestID string) (SessionIssue, error) {
+	if err := s.validateOperation(ctx, requestID); err != nil {
+		return SessionIssue{}, err
+	}
+	credential, err := s.credentials.GetOwnerCredential(ctx)
+	if err != nil {
+		return SessionIssue{}, err
+	}
+	if credential.Subject != "owner" || credential.CredentialVersion == 0 {
+		return SessionIssue{}, platformfault.New(platformfault.ClassInternal, "server.invalid_owner_credential", "Owner credential is invalid", nil)
+	}
+	if credential.PasswordLoginEnabled {
+		return SessionIssue{}, platformfault.New(platformfault.ClassConflict, "server.owner_password_login_required", "Owner password login is enabled", nil)
+	}
+	issue, digest, err := s.createSession(ctx, credential.CredentialVersion)
+	if err != nil {
+		return SessionIssue{}, err
+	}
+	if err := s.writeAudit(ctx, requestID, platformsecurity.AuditSessionCreated,
+		"owner", platformsecurity.AuditResultSuccess, platformsecurity.AuditSourceAnonymous, "passwordless_session_created"); err != nil {
+		_ = s.sessions.Revoke(ctx, digest)
+		return SessionIssue{}, err
+	}
+	return issue, nil
+}
+
 func (s *SessionLifecycleService) Logout(ctx context.Context, rawToken, requestID string) (*http.Cookie, error) {
 	if err := s.validateOperation(ctx, requestID); err != nil {
 		return nil, err
@@ -294,7 +322,7 @@ func (s *SessionLifecycleService) SetOwnerPassword(ctx context.Context, newPassw
 	if err := s.validateOperation(ctx, requestID); err != nil {
 		return SessionIssue{}, err
 	}
-	if len(newPassword) == 0 || len(newPassword) > 1024 {
+	if !validOwnerPassword(newPassword) {
 		return SessionIssue{}, platformfault.New(platformfault.ClassValidation, "server.invalid_owner_password", "new Owner password is invalid", nil)
 	}
 	hash, err := s.hasher.Hash(newPassword)
@@ -337,13 +365,18 @@ func (s *SessionLifecycleService) SetOwnerPassword(ctx context.Context, newPassw
 	return issue, nil
 }
 
+// validOwnerPassword 要求新密码至少 8 个字符，且 UTF-8 编码不超过 1024 字节。
+func validOwnerPassword(password []byte) bool {
+	return len(password) <= 1024 && utf8.Valid(password) && utf8.RuneCount(password) >= 8
+}
+
 func (s *SessionLifecycleService) ChangePassword(ctx context.Context, currentPassword, newPassword []byte, requestID string) error {
 	defer clear(currentPassword)
 	defer clear(newPassword)
 	if err := s.validateOperation(ctx, requestID); err != nil {
 		return err
 	}
-	if len(currentPassword) == 0 || len(currentPassword) > 1024 || len(newPassword) == 0 || len(newPassword) > 1024 {
+	if len(currentPassword) == 0 || len(currentPassword) > 1024 || !validOwnerPassword(newPassword) {
 		return platformfault.New(platformfault.ClassValidation, "server.invalid_password_change", "password change input is invalid", nil)
 	}
 	credential, err := s.credentials.GetOwnerCredential(ctx)
@@ -352,6 +385,9 @@ func (s *SessionLifecycleService) ChangePassword(ctx context.Context, currentPas
 	}
 	if credential.Subject != "owner" || credential.CredentialVersion == 0 || credential.PasswordHash == "" {
 		return platformfault.New(platformfault.ClassInternal, "server.invalid_owner_credential", "Owner credential is invalid", nil)
+	}
+	if !credential.PasswordLoginEnabled {
+		return platformfault.New(platformfault.ClassConflict, "server.owner_password_login_disabled", "Password changes require password login to be enabled", nil)
 	}
 	valid, err := s.hasher.Verify(credential.PasswordHash, currentPassword)
 	if err != nil {

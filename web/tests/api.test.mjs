@@ -5,6 +5,8 @@ import {
   analysisHealth,
   analysisLiveness,
   changeOwnerPassword,
+  createAnonymousOwnerSession,
+  setOwnerPasswordLogin,
   clearOwnerSessionMemory,
   cancelResearchflowRun,
   createResearchflowRun,
@@ -805,6 +807,46 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
   } finally {
     clearOwnerSessionMemory();
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("Owner password login can switch to anonymous sessions and back with a new password", async () => {
+  clearOwnerSessionMemory();
+  const requests = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const record = { url: String(url), method: init.method || "GET", headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null };
+    requests.push(record);
+    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "login-csrf" });
+    }
+    if (record.url === "/api/v1/owner/password-login" && record.method === "PUT" && record.body.enabled === false) {
+      return jsonResponse({ schema_version: "1.0.0", mode: "open" });
+    }
+    if (record.url === "/api/v1/owner/session/anonymous" && record.method === "POST") {
+      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "anonymous-csrf" });
+    }
+    if (record.url === "/api/v1/owner/password-login" && record.method === "PUT" && record.body.enabled === true) {
+      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "new-login-csrf" });
+    }
+    throw new Error("unexpected request " + record.url);
+  };
+  try {
+    const settings = {};
+    await loginOwnerSession(settings, "current-password");
+    await setOwnerPasswordLogin(settings, false);
+    assert.equal(requests[1].url, "/api/v1/owner/password-login");
+    assert.equal(requests[1].headers["X-CSRF-Token"], "login-csrf");
+    assert.deepEqual(requests[1].body, { enabled: false });
+    await createAnonymousOwnerSession(settings);
+    assert.equal(requests[2].url, "/api/v1/owner/session/anonymous");
+    await setOwnerPasswordLogin(settings, true, "new-owner-password");
+    assert.equal(requests[3].headers["X-CSRF-Token"], "anonymous-csrf");
+    assert.deepEqual(requests[3].body, { enabled: true, new_password: "new-owner-password" });
+    await assert.rejects(setOwnerPasswordLogin(settings, true, "short"), /至少需要 8 个字符/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearOwnerSessionMemory();
   }
 });
 

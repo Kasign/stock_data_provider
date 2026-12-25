@@ -122,7 +122,7 @@ func (a *lifecycleTestAudit) Write(_ context.Context, event platformsecurity.Sec
 func newLifecycleTestService(t *testing.T, auditErr error) (*SessionLifecycleService, *lifecycleTestCredentials, *lifecycleTestSessions, *lifecycleTestRateLimiter, *lifecycleTestAudit) {
 	t.Helper()
 	credentials := &lifecycleTestCredentials{credential: platformsecurity.OwnerCredential{
-		Subject: "owner", PasswordHash: "encoded:correct", CredentialVersion: 7,
+		Subject: "owner", PasswordHash: "encoded:correct", CredentialVersion: 7, PasswordLoginEnabled: true,
 	}}
 	sessions := &lifecycleTestSessions{}
 	limiter := &lifecycleTestRateLimiter{checkResult: platformsecurity.LoginRateLimitResult{Allowed: true}}
@@ -462,5 +462,37 @@ func TestSessionLifecycleChangePasswordRejectsOversizedPasswords(t *testing.T) {
 	}
 	if len(audit.events) != 0 {
 		t.Fatalf("invalid password input should be rejected before credential/audit work: %+v", audit.events)
+	}
+}
+
+func TestSessionLifecycleSetOwnerPasswordRequiresEightCharacters(t *testing.T) {
+	service, credentials, sessions, _, audit := newLifecycleTestService(t, nil)
+	if _, err := service.SetOwnerPassword(context.Background(), []byte("short7!"), true, "req-short-password"); err == nil {
+		t.Fatal("SetOwnerPassword accepted fewer than eight characters")
+	}
+	if credentials.credential.CredentialVersion != 7 || sessions.createdDigest != "" || len(audit.events) != 0 {
+		t.Fatal("short password changed credential or created a session")
+	}
+}
+
+func TestSessionLifecycleCreateOwnerSessionRejectsEnabledPasswordLogin(t *testing.T) {
+	service, credentials, sessions, _, audit := newLifecycleTestService(t, nil)
+	credentials.credential.PasswordLoginEnabled = true
+	if _, err := service.CreateOwnerSession(context.Background(), "req-anonymous"); err == nil {
+		t.Fatal("CreateOwnerSession accepted while password login is enabled")
+	}
+	if sessions.createdDigest != "" || len(audit.events) != 0 {
+		t.Fatal("rejected anonymous session created state")
+	}
+}
+
+func TestSessionLifecycleChangePasswordRejectsWhenPasswordLoginDisabled(t *testing.T) {
+	service, credentials, sessions, _, audit := newLifecycleTestService(t, nil)
+	credentials.credential.PasswordLoginEnabled = false
+	if err := service.ChangePassword(context.Background(), []byte("correct"), []byte("new-owner-password"), "req-disabled-password-change"); err == nil {
+		t.Fatal("ChangePassword accepted while password login is disabled")
+	}
+	if credentials.credential.CredentialVersion != 7 || sessions.createdDigest != "" || len(audit.events) != 0 {
+		t.Fatal("password change while disabled modified credential or created a session")
 	}
 }

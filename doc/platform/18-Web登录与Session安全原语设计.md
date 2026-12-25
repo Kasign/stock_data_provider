@@ -3,7 +3,7 @@
 - 最近核验：2026-11-30
 - 代码核验分支：`repair_all`
 - Platform 代码核验基线：`2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
-- HTTP 契约： [SRV-CTR-002 1.2.0](../server/contracts/SRV-CTR-002-owner-session-http-api.md)，当前状态 `freeze-ready`，待项目负责人正式冻结
+- HTTP 契约： [SRV-CTR-002 1.3.0](../server/contracts/SRV-CTR-002-owner-session-http-api.md)，当前状态 `freeze-ready`，待项目负责人正式冻结
 - 本文性质：Platform 公共安全原语与 Server/Web 职责边界；不维护 API 字段、路由清单或当前任务进度
 
 ## 1. 设计结论
@@ -36,10 +36,12 @@ Server 是唯一对外 HTTP 宿主。Nginx 仅反向代理，不是认证边界�
 ## 3. Credential 生命周期
 
 - MariaDB 是 Owner Credential 的权威事实源，保存 Argon2id encoded hash、固定 Owner subject、credential_version 和必要时间字段；不保存明文密码。
-- 首次设置：仅当数据库尚无 Owner Credential 时，通过 SRV-CTR-002 定义的同源设置流程开放。
+- 首次设置：仅当数据库尚无 Owner Credential 且 `OWNER_PASSWORD_SETUP_ENABLED=true` 时，通过 SRV-CTR-002 定义的同源设置流程开放；默认 true，首次成功设置后当前进程关闭初始化入口。
 - 强制重设：仅当 Server 以 `OWNER_SESSION_RESET_REQUIRED=true` 启动时开放；重设成功后当前进程恢复正常登录流程。
 - 首次设置和强制重设都通过 Owner HTTP 页面完成；不使用 `owner-init` 命令、初始化 Secret 文件或手工挂载流程。
-- 密码修改/强制重设通过 CredentialVersion CAS 更新；成功后递增版本，使所有旧 Session 失效。
+- 是否要求密码登录保存在 Owner Credential 同一 MariaDB 记录中。关闭后 WebUI 通过匿名入口签发标准 Owner Session，所有 Owner API 仍执行 Cookie/CSRF/Origin/Host 校验；但任何能访问网页的人均可使用 Owner 功能。
+- 重新开启密码登录必须设置新密码，不验证旧密码；通过 CredentialVersion CAS 更新，成功后递增版本，使所有旧 Session 失效。普通修改密码仍验证当前密码。
+- 新密码至少 8 个 Unicode 字符，UTF-8 不超过 1024 字节；既有密码验证不强制新增长度规则。
 - Argon2id 参数不得未经目标部署硬件基准直接视为生产最优值；参数由 Server 显式配置，密码、哈希和验证输入不得进入日志、Fault 或诊断。
 
 ## 4. Session 与 Redis
@@ -73,9 +75,9 @@ Server 是唯一对外 HTTP 宿主。Nginx 仅反向代理，不是认证边界�
 ## 7. 当前实现与未完成验收
 
 - Platform L1：PLAT-015～019 的 Credential、Session、CSRF、RateLimit、Security Audit 公共原语已实现；Platform 当前状态见[模块当前任务状态](./当前任务状态和进度.md)。
-- Server A2：Owner Session 路由、独立 Session 认证链、Cookie/CSRF/Origin/Host 和 CredentialVersion 相关实现已进入当前 Root Server；接口与版本以 SRV-CTR-002 1.2.0 为准。
+- Server A2：Owner Session 路由、独立 Session 认证链、Cookie/CSRF/Origin/Host 和 CredentialVersion 相关实现已进入当前 Root Server；接口与版本以 SRV-CTR-002 1.3.0 为准。
 - Web A2：浏览器使用同源 HttpOnly Session Cookie，CSRF Token 只保存在运行时内存；Web 当前状态见[Web 当前任务状态](../web/当前任务状态和进度.md)。
-- 契约状态：SRV-CTR-002 1.2.0 为 `freeze-ready`，正式冻结仍待项目负责人确认。
+- 契约状态：SRV-CTR-002 1.3.0 为 `freeze-ready`，正式冻结仍待项目负责人确认。
 - 部署 A3：目标环境 HTTPS/Secure Cookie、可信代理、Secret 注入、Redis 故障/数据丢失、强制重设和恢复流程仍须在实际部署环境验收。
 - 自动化测试通过不等于目标部署通过；旧 SHA 的 CI 记录只作为历史证据，不代表当前部署验收。
 

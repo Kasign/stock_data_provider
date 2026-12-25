@@ -41,6 +41,8 @@ import {
   getQuantResearchResultsView,
   listResearchflowRuns,
   getOwnerSetupStatus,
+  createAnonymousOwnerSession,
+  setOwnerPasswordLogin,
   loginOwnerSession,
   setupOwnerPassword,
   logoutOwnerSession,
@@ -143,6 +145,7 @@ let pendingBrowserImport = null;
 const state = {
   settings: loadSettings(),
   ownerSessionAuthenticated: false,
+  ownerPasswordLoginEnabled: true,
   view: "market",
   sub: null,
   stockSymbol: "",
@@ -3867,6 +3870,30 @@ function refreshAuthenticatedWorkspace() {
 }
 
 let ownerSessionSetupMode = "login";
+const ownerLoginGate = $("#owner-login-gate");
+const ownerLoginGateSlot = $("#owner-login-gate-form-slot");
+const ownerLoginForm = $("#owner-login-form");
+if (ownerLoginGateSlot && ownerLoginForm) ownerLoginGateSlot.append(ownerLoginForm);
+
+ownerLoginGate?.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || ownerLoginGate.hidden) return;
+  const focusable = [...ownerLoginGate.querySelectorAll('input:not([disabled]), button:not([disabled])')]
+    .filter((element) => !element.hidden && element.getClientRects().length > 0);
+  if (focusable.length === 0) {
+    event.preventDefault();
+    $("#owner-login-gate-title")?.focus();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
 
 function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {}) {
   const pill = $("#owner-session-status-pill");
@@ -3881,8 +3908,10 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
     checking: ["正在检查登录态", "is-readonly"],
     logged_out: ["未登录", "is-warning"],
     setup_required: ["首次设置密码", "is-warning"],
+    setup_blocked: ["初始化未开放", "is-error"],
     reset_required: ["需要重设密码", "is-warning"],
-    logged_in: ["已登录", "is-local"],
+    logged_in: ["已启用密码登录", "is-local"],
+    open_session: ["免密访问已开启", "is-local"],
     disabled: ["服务端未启用", "is-unavailable"],
     unavailable: ["服务端不可用", "is-error"]
   };
@@ -3890,15 +3919,36 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
   pill.textContent = label;
   pill.className = `availability-pill ${tone}`;
   const setupMode = mode === "setup_required" || mode === "reset_required";
-  loginForm.hidden = mode !== "logged_out" && mode !== "unavailable" && !setupMode;
+  const needsLogin = mode === "logged_out" || mode === "unavailable" || setupMode;
+  const needsGate = needsLogin || mode === "setup_blocked";
+  loginForm.hidden = !needsLogin;
+  const gateWasHidden = ownerLoginGate?.hidden ?? true;
+  if (ownerLoginGate) ownerLoginGate.hidden = !needsGate;
+  if (needsGate && gateWasHidden) {
+    const firstField = needsLogin ? $("#owner-login-password") : $("#owner-login-gate-title");
+    firstField?.focus();
+  }
+  const gateDescription = $("#owner-login-gate-description");
+  if (gateDescription) gateDescription.textContent = mode === "setup_blocked" ? "服务端未开放首次密码初始化，请将 OWNER_PASSWORD_SETUP_ENABLED 设置为 true 后重启服务。" : setupMode ? "首次使用需要设置 Owner 密码并确认。" : "请输入 Owner 密码继续。";
   if (confirmField) confirmField.hidden = !setupMode;
   if (loginButton) loginButton.textContent = setupMode ? "设置密码" : "登录";
   const passwordLabel = loginForm.querySelector("label.field > span");
-  if (passwordLabel) passwordLabel.textContent = setupMode ? "新 Owner 密码" : "Owner 密码";
+  if (passwordLabel) passwordLabel.textContent = setupMode ? "新 Owner 密码（至少 8 个字符）" : "Owner 密码";
   const passwordInput = $("#owner-login-password");
-  if (passwordInput) passwordInput.autocomplete = setupMode ? "new-password" : "current-password";
-  authenticated.hidden = mode !== "logged_in";
-  expiry.textContent = mode === "logged_in"
+  if (passwordInput) {
+    passwordInput.autocomplete = setupMode ? "new-password" : "current-password";
+    passwordInput.minLength = setupMode ? 8 : 0;
+  }
+  authenticated.hidden = mode !== "logged_in" && mode !== "open_session";
+  const passwordToggle = $("#owner-password-login-enabled");
+  if (passwordToggle) passwordToggle.checked = state.ownerPasswordLoginEnabled;
+  const enableForm = $("#owner-password-login-enable-form");
+  if (enableForm && !state.ownerPasswordLoginEnabled) enableForm.hidden = true;
+  const logoutButton = $("#owner-session-logout");
+  if (logoutButton) logoutButton.hidden = !state.ownerPasswordLoginEnabled;
+  const changeForm = $("#owner-password-change-form");
+  if (changeForm) changeForm.hidden = !state.ownerPasswordLoginEnabled;
+  expiry.textContent = mode === "logged_in" || mode === "open_session"
     ? `会话有效至 ${formatDateTime(expiresAt)}`
     : mode === "disabled"
       ? "请启用 OWNER_SESSION_ENABLED 并配置公开 Origin。"
@@ -3906,18 +3956,20 @@ function renderOwnerSessionControls(mode, { expiresAt = "", message = "" } = {})
         ? "正在读取服务端会话状态。"
         : "登录态不会保存在浏览器本地存储中。";
   feedback.textContent = message || (mode === "logged_in"
-    ? "登录成功。CSRF Token 仅保存在当前页面运行时内存。"
-    : mode === "logged_out"
-      ? "请使用 Owner 密码登录。"
-      : mode === "setup_required"
-        ? "首次部署尚未设置 Owner 密码，请设置后继续。"
-        : mode === "reset_required"
-          ? "服务端已启用密码重设开关，请设置新的 Owner 密码。"
-          : mode === "disabled"
-        ? "当前服务端未挂载 Owner Session 接口。"
-        : mode === "unavailable"
-          ? "无法确认服务端登录状态，请检查连接后重试。"
-          : "正在检查登录态。");
+    ? "密码登录已启用。密码只保存在服务端，浏览器仅持有 HttpOnly Session Cookie。"
+    : mode === "open_session"
+      ? "密码登录已关闭。任何能访问网页的人都可以使用 Owner 功能。"
+      : mode === "logged_out"
+        ? "请输入 Owner 密码登录。"
+        : mode === "setup_required"
+          ? "首次部署尚未设置 Owner 密码，请设置后继续。"
+          : mode === "reset_required"
+            ? "服务端要求重新设置 Owner 密码。完成后请将 OWNER_SESSION_RESET_REQUIRED 改回 false，避免下次重启再次强制重设。"
+            : mode === "disabled"
+              ? "当前服务端未挂载 Owner Session 接口。"
+              : mode === "unavailable"
+                ? "无法确认服务端登录状态，请检查连接后重试。"
+                : "正在检查登录态。");
 }
 
 function ownerSessionErrorMessage(error) {
@@ -3934,6 +3986,14 @@ async function initializeOwnerSessionControls() {
   renderOwnerSessionControls("checking");
   try {
     const setup = await getOwnerSetupStatus(state.settings);
+    state.ownerPasswordLoginEnabled = setup?.mode !== "open";
+    if (setup?.mode === "setup_blocked") {
+      state.ownerSessionAuthenticated = false;
+      stockQAChat.setAuthenticated(false);
+      clearOwnerSessionMemory();
+      renderOwnerSessionControls("setup_blocked");
+      return false;
+    }
     if (setup?.mode === "setup_required" || setup?.mode === "reset_required") {
       state.ownerSessionAuthenticated = false;
       stockQAChat.setAuthenticated(false);
@@ -3943,14 +4003,22 @@ async function initializeOwnerSessionControls() {
       return false;
     }
     ownerSessionSetupMode = "login";
-    const session = await restoreOwnerSession(state.settings);
+    let session;
+    try {
+      session = await restoreOwnerSession(state.settings);
+    } catch (error) {
+      if (setup?.mode !== "open" || error?.status !== 401) throw error;
+      session = await createAnonymousOwnerSession(state.settings);
+    }
     state.ownerSessionAuthenticated = true;
     stockQAChat.setAuthenticated(true);
-    renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at });
-    // 页面可能在登录态恢复前已打开策略页；恢复成功后补读一次受保护的策略列表。
+    renderOwnerSessionControls(setup?.mode === "open" ? "open_session" : "logged_in", { expiresAt: session.expires_at });
     refreshAuthenticatedWorkspace();
     return true;
   } catch (error) {
+    if (error?.code === "server.owner_password_login_required" || error?.code === "server.owner_password_reset_required") {
+      return initializeOwnerSessionControls();
+    }
     state.ownerSessionAuthenticated = false;
     stockQAChat.setAuthenticated(false);
     clearOwnerSessionMemory();
@@ -3984,10 +4052,16 @@ $("#owner-login-form")?.addEventListener("submit", async (event) => {
     }
     form.reset();
     state.ownerSessionAuthenticated = true;
+    state.ownerPasswordLoginEnabled = true;
     stockQAChat.setAuthenticated(true);
     renderOwnerSessionControls("logged_in", { expiresAt: session.expires_at, message: setupMode ? "密码设置成功，已自动登录。" : "登录成功。" });
     refreshAuthenticatedWorkspace();
   } catch (error) {
+    if (error?.code === "server.owner_password_login_disabled") {
+      state.ownerPasswordLoginEnabled = false;
+      await initializeOwnerSessionControls();
+      return;
+    }
     const mode = error?.status === 404 ? "disabled" : (ownerSessionSetupMode === "setup_required" || ownerSessionSetupMode === "reset_required" ? ownerSessionSetupMode : "logged_out");
     renderOwnerSessionControls(mode, { message: ownerSessionErrorMessage(error) });
   } finally {

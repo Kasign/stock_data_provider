@@ -27,9 +27,10 @@ var (
 // OwnerCredential is the single-owner credential snapshot. PasswordHash is a
 // PHC-encoded Argon2id hash and must never be logged or exposed in API output.
 type OwnerCredential struct {
-	Subject           string `json:"-"`
-	PasswordHash      string `json:"-"`
-	CredentialVersion uint64 `json:"-"`
+	Subject              string `json:"-"`
+	PasswordHash         string `json:"-"`
+	CredentialVersion    uint64 `json:"-"`
+	PasswordLoginEnabled bool   `json:"-"`
 }
 
 // String deliberately omits the password hash so ordinary formatted logging
@@ -52,6 +53,11 @@ type CredentialStore interface {
 	GetOwnerCredential(ctx context.Context) (OwnerCredential, error)
 	InitializeOwnerCredential(ctx context.Context, passwordHash string) (OwnerCredential, error)
 	UpdateOwnerPassword(ctx context.Context, expectedVersion uint64, passwordHash string) (OwnerCredential, error)
+}
+
+// OwnerPasswordLoginStore 保存是否要求浏览器密码登录；该设置与密码凭据一起持久化。
+type OwnerPasswordLoginStore interface {
+	SetOwnerPasswordLoginEnabled(ctx context.Context, enabled bool) error
 }
 
 // SQLCredentialStore is the MariaDB-backed implementation of CredentialStore.
@@ -107,10 +113,12 @@ func ownerCredentialMigrations(tableName string) []storage.Migration {
 		updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
 		CHECK (owner_id = 1)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`, tableName)
-	return []storage.Migration{{
-		Version: 1, Description: "create single owner credential store",
-		Statements: []string{statement},
-	}}
+	return []storage.Migration{
+		{Version: 1, Description: "create single owner credential store", Statements: []string{statement}},
+		{Version: 2, Description: "add owner password login switch", Statements: []string{
+			"ALTER TABLE " + tableName + " ADD COLUMN password_login_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER credential_version",
+		}},
+	}
 }
 
 func (s *SQLCredentialStore) GetOwnerCredential(ctx context.Context) (OwnerCredential, error) {
@@ -120,9 +128,9 @@ func (s *SQLCredentialStore) GetOwnerCredential(ctx context.Context) (OwnerCrede
 	var credential OwnerCredential
 	credential.Subject = "owner"
 	err := s.db.QueryRowContext(ctx,
-		"SELECT password_hash, credential_version FROM "+s.tableName+" WHERE owner_id = ?",
+		"SELECT password_hash, credential_version, password_login_enabled FROM "+s.tableName+" WHERE owner_id = ?",
 		ownerCredentialID,
-	).Scan(&credential.PasswordHash, &credential.CredentialVersion)
+	).Scan(&credential.PasswordHash, &credential.CredentialVersion, &credential.PasswordLoginEnabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OwnerCredential{}, fault.New(fault.ClassNotFound, "platform.security.owner_credential_not_found", "owner credential is not initialized", errOwnerCredentialNotFound)
 	}
@@ -146,7 +154,7 @@ func (s *SQLCredentialStore) InitializeOwnerCredential(ctx context.Context, pass
 		return OwnerCredential{}, fault.New(fault.ClassValidation, "platform.security.invalid_password_hash", "password hash is invalid", err)
 	}
 	_, err := s.db.ExecContext(ctx,
-		"INSERT INTO "+s.tableName+" (owner_id, password_hash, credential_version) VALUES (?, ?, 1)",
+		"INSERT INTO "+s.tableName+" (owner_id, password_hash, credential_version, password_login_enabled) VALUES (?, ?, 1, 1)",
 		ownerCredentialID, passwordHash,
 	)
 	if err != nil {
@@ -156,7 +164,7 @@ func (s *SQLCredentialStore) InitializeOwnerCredential(ctx context.Context, pass
 		}
 		return OwnerCredential{}, credentialStoreFault("could not initialize owner credential", err)
 	}
-	return OwnerCredential{Subject: "owner", PasswordHash: passwordHash, CredentialVersion: 1}, nil
+	return OwnerCredential{Subject: "owner", PasswordHash: passwordHash, CredentialVersion: 1, PasswordLoginEnabled: true}, nil
 }
 
 func (s *SQLCredentialStore) UpdateOwnerPassword(ctx context.Context, expectedVersion uint64, passwordHash string) (OwnerCredential, error) {
@@ -174,7 +182,7 @@ func (s *SQLCredentialStore) UpdateOwnerPassword(ctx context.Context, expectedVe
 	}
 
 	result, err := s.db.ExecContext(ctx,
-		"UPDATE "+s.tableName+" SET password_hash = ?, credential_version = credential_version + 1 WHERE owner_id = ? AND credential_version = ?",
+		"UPDATE "+s.tableName+" SET password_hash = ?, credential_version = credential_version + 1, password_login_enabled = 1 WHERE owner_id = ? AND credential_version = ?",
 		passwordHash, ownerCredentialID, expectedVersion,
 	)
 	if err != nil {
@@ -198,7 +206,31 @@ func (s *SQLCredentialStore) UpdateOwnerPassword(ctx context.Context, expectedVe
 		}
 		return OwnerCredential{}, fault.New(fault.ClassConflict, "platform.security.credential_version_conflict", "owner credential changed; reload before retrying", errOwnerCredentialConflict)
 	}
-	return OwnerCredential{Subject: "owner", PasswordHash: passwordHash, CredentialVersion: expectedVersion + 1}, nil
+	return OwnerCredential{Subject: "owner", PasswordHash: passwordHash, CredentialVersion: expectedVersion + 1, PasswordLoginEnabled: true}, nil
+}
+
+// SetOwnerPasswordLoginEnabled 修改是否要求浏览器输入密码。该开关保存在 MariaDB，重启后仍然有效。
+func (s *SQLCredentialStore) SetOwnerPasswordLoginEnabled(ctx context.Context, enabled bool) error {
+	if err := s.validate(ctx); err != nil {
+		return err
+	}
+	result, err := s.db.ExecContext(ctx,
+		"UPDATE "+s.tableName+" SET password_login_enabled = ? WHERE owner_id = ?",
+		enabled, ownerCredentialID,
+	)
+	if err != nil {
+		return credentialStoreFault("could not update owner password login setting", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return credentialStoreFault("could not confirm owner password login setting", err)
+	}
+	if affected == 0 {
+		if _, err := s.GetOwnerCredential(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLCredentialStore) validate(ctx context.Context) error {

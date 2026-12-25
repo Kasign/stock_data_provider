@@ -15,6 +15,7 @@ import (
 // OwnerSession 配置浏览器 Owner Session；默认关闭以保持现有 Bearer 路径兼容。
 type OwnerSession struct {
 	Enabled         bool
+	SetupEnabled    bool
 	ResetRequired   bool
 	PublicOrigin    string
 	Cookie          platformsecurity.SessionCookieConfig
@@ -29,6 +30,10 @@ type OwnerSession struct {
 // LoadOwnerSession 仅在显式启用时解析配置。Argon2id 成本必须由目标硬件基准测试决定。
 func LoadOwnerSession(env platformconfig.Env) (OwnerSession, error) {
 	enabled, err := env.Bool("OWNER_SESSION_ENABLED", false)
+	if err != nil {
+		return OwnerSession{}, err
+	}
+	setupEnabled, err := env.Bool("OWNER_PASSWORD_SETUP_ENABLED", true)
 	if err != nil {
 		return OwnerSession{}, err
 	}
@@ -52,6 +57,7 @@ func LoadOwnerSession(env platformconfig.Env) (OwnerSession, error) {
 	}
 	cfg := OwnerSession{
 		Enabled:       true,
+		SetupEnabled:  setupEnabled,
 		ResetRequired: resetRequired,
 		PublicOrigin:  strings.TrimSpace(env.String("OWNER_SESSION_PUBLIC_ORIGIN", "")),
 		Cookie: platformsecurity.SessionCookieConfig{

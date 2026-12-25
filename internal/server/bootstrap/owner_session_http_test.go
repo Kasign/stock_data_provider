@@ -19,20 +19,24 @@ import (
 )
 
 type ownerHTTPTestCredentials struct {
-	credential platformsecurity.OwnerCredential
+	credential           platformsecurity.OwnerCredential
+	passwordLoginEnabled bool
 }
 
 func (s *ownerHTTPTestCredentials) GetOwnerCredential(context.Context) (platformsecurity.OwnerCredential, error) {
 	if s.credential.Subject == "" {
 		return platformsecurity.OwnerCredential{}, platformfault.New(platformfault.ClassNotFound, "platform.owner_credential_not_found", "Owner credential not found", nil)
 	}
-	return s.credential, nil
+	credential := s.credential
+	credential.PasswordLoginEnabled = s.passwordLoginEnabled
+	return credential, nil
 }
 func (s *ownerHTTPTestCredentials) InitializeOwnerCredential(_ context.Context, hash string) (platformsecurity.OwnerCredential, error) {
 	if s.credential.Subject != "" {
 		return platformsecurity.OwnerCredential{}, errors.New("credential already exists")
 	}
-	s.credential = platformsecurity.OwnerCredential{Subject: "owner", CredentialVersion: 1, PasswordHash: hash}
+	s.credential = platformsecurity.OwnerCredential{Subject: "owner", CredentialVersion: 1, PasswordHash: hash, PasswordLoginEnabled: true}
+	s.passwordLoginEnabled = true
 	return s.credential, nil
 }
 func (s *ownerHTTPTestCredentials) UpdateOwnerPassword(_ context.Context, version uint64, hash string) (platformsecurity.OwnerCredential, error) {
@@ -41,7 +45,13 @@ func (s *ownerHTTPTestCredentials) UpdateOwnerPassword(_ context.Context, versio
 	}
 	s.credential.PasswordHash = hash
 	s.credential.CredentialVersion++
+	s.passwordLoginEnabled = true
 	return s.credential, nil
+}
+
+func (s *ownerHTTPTestCredentials) SetOwnerPasswordLoginEnabled(_ context.Context, enabled bool) error {
+	s.passwordLoginEnabled = enabled
+	return nil
 }
 
 type ownerHTTPTestSessions struct {
@@ -145,8 +155,11 @@ func newOwnerHTTPTestHandler(t *testing.T, sessions *ownerHTTPTestSessions, cred
 	return newOwnerHTTPTestHandlerWithReset(t, sessions, credentials, false)
 }
 
-func newOwnerHTTPTestHandlerWithReset(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, resetRequired bool) http.Handler {
+func newOwnerHTTPTestHandlerWithReset(t *testing.T, sessions *ownerHTTPTestSessions, credentials *ownerHTTPTestCredentials, resetRequired bool, setupEnabled ...bool) http.Handler {
 	t.Helper()
+	if credentials.credential.Subject != "" && !credentials.passwordLoginEnabled {
+		credentials.passwordLoginEnabled = true
+	}
 	cookie := platformsecurity.SessionCookieConfig{
 		Name: "__Secure-owner_session", Path: "/api", Secure: true, SameSite: http.SameSiteLaxMode,
 	}
@@ -164,7 +177,11 @@ func newOwnerHTTPTestHandlerWithReset(t *testing.T, sessions *ownerHTTPTestSessi
 	if err != nil {
 		t.Fatal(err)
 	}
-	resetState := &ownerSessionResetState{required: resetRequired}
+	setupAllowed := true
+	if len(setupEnabled) > 0 {
+		setupAllowed = setupEnabled[0]
+	}
+	resetState := &ownerSessionResetState{required: resetRequired, setupEnabled: setupAllowed}
 	sessionCredentials := ownerSessionCredentialGate{credentials: credentials, resetState: resetState}
 	authenticator, err := serversecurity.NewSessionAuthenticator(sessions, sessionCredentials, serversecurity.SessionAuthenticatorConfig{
 		Cookie: cookie, PublicOrigin: "https://stocks.example.com", CSRFHeader: "X-CSRF-Token", IdleTTL: time.Hour,
@@ -213,6 +230,101 @@ func platformconfigForOwnerHTTP(token string) platformconfig.Secret {
 		}
 		return "", false
 	}).Secret("PLATFORM_ADMIN_TOKEN")
+}
+
+func TestOwnerSessionSetupCanBeDisabledByServerConfig(t *testing.T) {
+	credentials := &ownerHTTPTestCredentials{}
+	handler := newOwnerHTTPTestHandlerWithReset(t, &ownerHTTPTestSessions{records: make(map[string]platformsecurity.SessionRecord)}, credentials, false, false)
+	status := httptest.NewRecorder()
+	handler.ServeHTTP(status, httptest.NewRequest(http.MethodGet, "https://stocks.example.com/api/v1/owner/setup", nil))
+	if status.Code != http.StatusOK || !strings.Contains(status.Body.String(), `"mode":"setup_blocked"`) {
+		t.Fatalf("setup status = %d %s, want setup_blocked", status.Code, status.Body.String())
+	}
+	request := httptest.NewRequest(http.MethodPost, "https://stocks.example.com/api/v1/owner/setup", strings.NewReader(`{"new_password":"new-owner-password"}`))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", "https://stocks.example.com")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "server.owner_password_setup_disabled") {
+		t.Fatalf("setup while disabled = %d %s, want 409", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestOwnerAnonymousSessionCannotBypassForcedPasswordReset(t *testing.T) {
+	credentials := &ownerHTTPTestCredentials{
+		credential:           platformsecurity.OwnerCredential{Subject: "owner", PasswordHash: "hash:correct", CredentialVersion: 1},
+		passwordLoginEnabled: false,
+	}
+	handler := newOwnerHTTPTestHandlerWithReset(t, &ownerHTTPTestSessions{records: make(map[string]platformsecurity.SessionRecord)}, credentials, true)
+	request := httptest.NewRequest(http.MethodPost, "https://stocks.example.com/api/v1/owner/session/anonymous", nil)
+	request.Header.Set("Origin", "https://stocks.example.com")
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), "server.owner_password_reset_required") {
+		t.Fatalf("anonymous session during forced reset = %d %s, want 409", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestOwnerPasswordLoginCanBeDisabledAndReenabledWithNewPassword(t *testing.T) {
+	credentials := &ownerHTTPTestCredentials{credential: platformsecurity.OwnerCredential{Subject: "owner", PasswordHash: "hash:correct", CredentialVersion: 1}, passwordLoginEnabled: true}
+	sessions := &ownerHTTPTestSessions{records: make(map[string]platformsecurity.SessionRecord)}
+	handler := newOwnerHTTPTestHandler(t, sessions, credentials)
+	login := httptest.NewRequest(http.MethodPost, "https://stocks.example.com/api/v1/owner/session", strings.NewReader(`{"password":"correct"}`))
+	login.Header.Set("Content-Type", "application/json")
+	login.Header.Set("Origin", "https://stocks.example.com")
+	login.RemoteAddr = "192.0.2.10:4321"
+	loginRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(loginRecorder, login)
+	if loginRecorder.Code != http.StatusOK {
+		t.Fatalf("login = %d %s", loginRecorder.Code, loginRecorder.Body.String())
+	}
+	var loginBody ownerSessionResponse
+	if err := json.Unmarshal(loginRecorder.Body.Bytes(), &loginBody); err != nil {
+		t.Fatal(err)
+	}
+	oldCookie := loginRecorder.Result().Cookies()[0]
+	disable := httptest.NewRequest(http.MethodPut, "https://stocks.example.com/api/v1/owner/password-login", strings.NewReader(`{"enabled":false}`))
+	disable.Header.Set("Content-Type", "application/json")
+	disable.Header.Set("Origin", "https://stocks.example.com")
+	disable.Header.Set("X-CSRF-Token", loginBody.CSRFToken)
+	disable.AddCookie(oldCookie)
+	disabled := httptest.NewRecorder()
+	handler.ServeHTTP(disabled, disable)
+	if disabled.Code != http.StatusOK || !strings.Contains(disabled.Body.String(), `"mode":"open"`) {
+		t.Fatalf("disable password login = %d %s", disabled.Code, disabled.Body.String())
+	}
+	anonymous := httptest.NewRequest(http.MethodPost, "https://stocks.example.com/api/v1/owner/session/anonymous", nil)
+	anonymous.Header.Set("Origin", "https://stocks.example.com")
+	anonymousRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(anonymousRecorder, anonymous)
+	if anonymousRecorder.Code != http.StatusOK {
+		t.Fatalf("anonymous session = %d %s", anonymousRecorder.Code, anonymousRecorder.Body.String())
+	}
+	var anonymousBody ownerSessionResponse
+	if err := json.Unmarshal(anonymousRecorder.Body.Bytes(), &anonymousBody); err != nil {
+		t.Fatal(err)
+	}
+	newCookie := anonymousRecorder.Result().Cookies()[0]
+	enable := httptest.NewRequest(http.MethodPut, "https://stocks.example.com/api/v1/owner/password-login", strings.NewReader(`{"enabled":true,"new_password":"new-owner-password"}`))
+	enable.Header.Set("Content-Type", "application/json")
+	enable.Header.Set("Origin", "https://stocks.example.com")
+	enable.Header.Set("X-CSRF-Token", anonymousBody.CSRFToken)
+	enable.AddCookie(newCookie)
+	enabled := httptest.NewRecorder()
+	handler.ServeHTTP(enabled, enable)
+	if enabled.Code != http.StatusOK {
+		t.Fatalf("enable password login = %d %s", enabled.Code, enabled.Body.String())
+	}
+	if credentials.credential.CredentialVersion != 2 || !credentials.passwordLoginEnabled || credentials.credential.PasswordHash != "hash:new-owner-password" {
+		t.Fatalf("password was not replaced: %+v", credentials.credential)
+	}
+	oldSession := httptest.NewRequest(http.MethodGet, "https://stocks.example.com/api/v1/owner/session", nil)
+	oldSession.AddCookie(oldCookie)
+	oldSessionRecorder := httptest.NewRecorder()
+	handler.ServeHTTP(oldSessionRecorder, oldSession)
+	if oldSessionRecorder.Code != http.StatusUnauthorized {
+		t.Fatalf("old session after password reset = %d, want 401", oldSessionRecorder.Code)
+	}
 }
 
 func TestOwnerSessionFirstSetupAndForcedReset(t *testing.T) {

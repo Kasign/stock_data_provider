@@ -63,7 +63,7 @@ func TestMariaDBCredentialStoreIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if credential.Subject != "owner" || credential.CredentialVersion != 1 || credential.PasswordHash != initialHash {
+	if credential.Subject != "owner" || credential.CredentialVersion != 1 || credential.PasswordHash != initialHash || !credential.PasswordLoginEnabled {
 		t.Fatalf("unexpected initialized credential metadata: subject=%q version=%d", credential.Subject, credential.CredentialVersion)
 	}
 	if _, err := store.InitializeOwnerCredential(ctx, initialHash); err == nil {
@@ -79,13 +79,23 @@ func TestMariaDBCredentialStoreIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.CredentialVersion != 1 || loaded.PasswordHash != initialHash {
+	if loaded.CredentialVersion != 1 || loaded.PasswordHash != initialHash || !loaded.PasswordLoginEnabled {
 		t.Fatalf("loaded credential metadata mismatch: subject=%q version=%d", loaded.Subject, loaded.CredentialVersion)
 	}
 	if ok, err := hasher.Verify(loaded.PasswordHash, []byte("initial integration password")); err != nil || !ok {
 		t.Fatalf("stored password hash did not verify: ok=%v err=%v", ok, err)
 	}
 
+	if err := store.SetOwnerPasswordLoginEnabled(ctx, false); err != nil {
+		t.Fatalf("disable password login: %v", err)
+	}
+	disabled, err := store.GetOwnerCredential(ctx)
+	if err != nil || disabled.PasswordLoginEnabled {
+		t.Fatalf("password login switch was not persisted as disabled: enabled=%v err=%v", disabled.PasswordLoginEnabled, err)
+	}
+	if err := store.SetOwnerPasswordLoginEnabled(ctx, true); err != nil {
+		t.Fatalf("enable password login: %v", err)
+	}
 	updatedHash, err := hasher.Hash([]byte("updated integration password"))
 	if err != nil {
 		t.Fatal(err)

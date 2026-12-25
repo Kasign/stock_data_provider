@@ -16,7 +16,9 @@
       "type": "string",
       "enum": [
         "login",
+        "open",
         "setup_required",
+        "setup_blocked",
         "reset_required"
       ]
     }
