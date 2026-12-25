@@ -705,7 +705,6 @@ func TestCollectSourceDoesNotFetchCNINFOPDFOutsideAllowlist(t *testing.T) {
 	}
 }
 
-
 func TestCollectSourcePreservesDateOnlyPublication(t *testing.T) {
 	body := `<?xml version="1.0"?><rss version="2.0"><channel><title>媒体 Feed</title><item><guid>item-date-only</guid><title>日期级新闻</title><link>https://publisher.example/story/date-only</link><description>来源摘要</description><pubDate>2026-11-04</pubDate></item></channel></rss>`
 	transport := &sourceTransportStub{response: feedResponse(body, "application/rss+xml", http.StatusOK)}
