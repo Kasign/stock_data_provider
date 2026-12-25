@@ -146,7 +146,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		return record, nil
 	}
 	importer, err := researchbootstrap.NewEvidenceImporter(
-		runBoundEvidenceQuery{materializer: m, runRef: runRef, systemAsOf: systemAsOf}, m.research,
+		runBoundEvidenceQuery{materializer: m, runRef: runRef, runSystemAsOf: systemAsOf}, m.research,
 	)
 	if err != nil {
 		return researchapp.EvidenceRecord{}, fmt.Errorf("create report Evidence importer: %w", err)
@@ -197,7 +197,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 }
 
 func (m *runEvidenceMaterializer) readReportContent(
-	ctx context.Context, runRef, newsID string, record researchapp.EvidenceRecord, publishedAtTo time.Time,
+	ctx context.Context, runRef, newsID string, record researchapp.EvidenceRecord, runSystemAsOf time.Time,
 ) (newscontract.ResearchEvidenceRecord, error) {
 	if record.SourceOwner != "news" || record.SourceLocator == nil || record.SourceVersion == nil ||
 		*record.SourceLocator != newsID || record.SystemAsOf.IsZero() {
@@ -206,7 +206,7 @@ func (m *runEvidenceMaterializer) readReportContent(
 	value, err := m.readEvidence(ctx, runRef, newscontract.GetEvidenceRequest{
 		CallerRef: m.callerRef, PurposeCode: newscontract.EvidencePurposeCode(reportProjectionPurpose),
 		RequestedContentLevel: newscontract.EvidenceContentSummary, SystemAsOf: record.SystemAsOf,
-		PublishedAtTo: &publishedAtTo,
+		PublishedAtTo: &runSystemAsOf,
 		NewsID:        newsID, VersionID: *record.SourceVersion,
 	})
 	if err != nil {
@@ -268,14 +268,14 @@ func cloneReportProjectionTime(value *time.Time) *time.Time {
 type runBoundEvidenceQuery struct {
 	materializer  *runEvidenceMaterializer
 	runRef        string
-	publishedAtTo time.Time
+	runSystemAsOf time.Time
 }
 
 func (q runBoundEvidenceQuery) GetEvidence(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	if q.materializer == nil {
 		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
-	request.PublishedAtTo = &q.publishedAtTo
+	request.PublishedAtTo = &q.runSystemAsOf
 	return q.materializer.readEvidence(ctx, q.runRef, request)
 }
 
