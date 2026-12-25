@@ -85,7 +85,7 @@ func newFeedStage(
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed IngestCollectedSource use case: %w", err)
 	}
-	// Feed 与 Search 统一使用 PublishedAt；采集后不再执行独立 AvailableAt 资格审核。
+	// Feed 与 Search 统一保留精确 PublishedAt 或日期级 PublishedDate；不再另造 AvailableAt。
 	adapter, err := newsstage.NewFeedCollectionAdapter(registrations, collect, ingest)
 	if err != nil {
 		return nil, fmt.Errorf("create News Feed collection Stage adapter: %w", err)
