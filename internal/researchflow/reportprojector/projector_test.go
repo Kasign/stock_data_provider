@@ -472,7 +472,7 @@ func TestClassifyNewsTimePositionUsesPublishedAt(t *testing.T) {
 		t.Fatalf("post-close publication should be distinguished, got %q", got)
 	}
 	var missing *time.Time
-	got = classifyNewsTimePosition(missing, tradeDates, systemAsOf)
+	got = classifyNewsTimePosition(missing, "", tradeDates, systemAsOf)
 	if !strings.Contains(got, "发布时间未知") {
 		t.Fatalf("missing PublishedAt should remain unknown, got %q", got)
 	}

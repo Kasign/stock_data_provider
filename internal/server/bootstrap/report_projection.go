@@ -185,7 +185,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 		if readErr != nil {
 			return researchapp.EvidenceRecord{}, readErr
 		}
-		if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+		if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
 			return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 		}
 		return record, nil
@@ -198,7 +198,7 @@ func (m *runEvidenceMaterializer) evidenceFor(ctx context.Context, runRef, newsI
 	if readErr != nil {
 		return researchapp.EvidenceRecord{}, readErr
 	}
-	if record.PublishedAt == nil || record.PublishedAt.After(publishedAtTo) {
+	if !reportProjectionPublicationBeforeCutoff(record.PublishedAt, record.PublishedDate, publishedAtTo) {
 		return researchapp.EvidenceRecord{}, newscontract.ErrEvidencePITNotFound
 	}
 	return record, nil
