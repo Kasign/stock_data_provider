@@ -2264,6 +2264,8 @@ function activateTaskReference(record) {
   state.taskStatusError = "";
   state.taskStatusErrorRetrying = false;
   state.runResult = null;
+  // 切换 Run 或服务地址时，必须同步清空完整报告，避免旧 Run 内容残留。
+  state.runReport = null;
   state.runResultReadStatus = "";
   state.runResultReadError = "";
   state.runView = null;
