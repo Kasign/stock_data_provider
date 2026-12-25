@@ -57,7 +57,7 @@
       "additionalProperties": false,
       "required": ["evidence_kind", "source_token"],
       "properties": {
-        "evidence_kind": { "type": "string", "enum": ["provider_contract", "observed_token", "protocol_fixed_scale"] },
+        "evidence_kind": { "type": "string", "enum": ["observed_token", "protocol_fixed_scale"] },
         "source_token": { "type": "string", "minLength": 1 },
         "source_fraction_digits": { "type": "integer", "minimum": 0 },
         "protocol_scale": { "type": "integer", "minimum": 0 },

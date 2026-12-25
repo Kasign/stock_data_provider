@@ -159,7 +159,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 	}
 	previousDate := ""
-	sourceVersions := make(map[string]string)
+	providerInterfaceVersions := make(map[string]string)
 	for index, bar := range snapshot.Bars {
 		if bar.IsPartial || !validCloseSeriesDate(bar.TradeDate) ||
 			bar.TradeDate < query.StartDate || bar.TradeDate > query.EndDate ||
@@ -181,10 +181,10 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		if len(query.AllowedProviderCodes) > 0 && !containsCloseSeriesProvider(query.AllowedProviderCodes, bar.Source) {
 			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d source %q is outside the PIT provider allowlist", index, bar.Source)
 		}
-		if prior, ok := sourceVersions[bar.Source]; ok && prior != bar.SourceVersion {
+		if prior, ok := providerInterfaceVersions[bar.Source]; ok && prior != bar.SourceVersion {
 			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest source %q has inconsistent provider interface versions", bar.Source)
 		}
-		sourceVersions[bar.Source] = bar.SourceVersion
+		providerInterfaceVersions[bar.Source] = bar.SourceVersion
 		if bar.ExactValues == nil {
 			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d has no exact-value evidence", index)
 		}
@@ -256,13 +256,13 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		result.QualityReasons = reasons
 		payload.Bars = append(payload.Bars, result)
 	}
-	sources := make([]DailyBarsBacktestSource, 0, len(sourceVersions))
-	for source, version := range sourceVersions {
-		// DailyBar.SourceVersion 是 Provider 数据版本，不是 Provider 接口版本。
-		// 两种版本语义不同，不能把数据版本冒充接口版本写入 Manifest。
-		providerDataVersion := version
+	sources := make([]DailyBarsBacktestSource, 0, len(providerInterfaceVersions))
+	for source, version := range providerInterfaceVersions {
+		// DailyBar.SourceVersion 表示 Provider 接口/数据协议版本，写入 ProviderInterfaceVersion。
+		// SourceVersion 是独立数据版本；当前 Data V2 未提供该字段，因此保持 nil。
+		providerInterfaceVersion := version
 		sources = append(sources, DailyBarsBacktestSource{
-			SourceRef: source, ProviderInterfaceVersion: providerDataVersion,
+			SourceRef: source, ProviderInterfaceVersion: providerInterfaceVersion,
 		})
 	}
 	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
