@@ -1,4 +1,11 @@
-## 2026-12-25 按当前代码修正部署清单\n\n- 修正 Run 历史列表路由说明：当前 Server 已注册 Owner Session 保护的 `GET /api/v1/researchflow/runs`，支持游标分页，不再写成“没有列表接口”。\n- 修正首次 Owner 密码初始化路径：现在由全屏登录页按 `setup_required` 模式直接引导设置密码；Cookie 的 HTTP/HTTPS 配置按当前 `.env.example` 说明。\n- 修正 Risk 预准备语义：Quant 预准备发生在 Run `SystemAsOf` 采样前；失败记录日志并继续创建 Run，Worker Stage 再执行正式授权读取与 PIT/质量判断。交易状态、涨跌停池会自动尝试准备；历史日期跳过只有实时接口的盘口。手工 CLI 不再是必经步骤。\n- 修正结果验收：区分授权领域结果 `/results` 与完整报告 `/result`，不再把 `results[]` 必须非空作为通用 Run 成功条件。\n\n# Researchflow 部署启用与数据预采集操作清单（逐步执行版）
+## 2026-12-25 按当前代码修正部署清单
+
+- 修正 Run 历史列表路由说明：当前 Server 已注册 Owner Session 保护的 `GET /api/v1/researchflow/runs`，支持游标分页，不再写成“没有列表接口”。
+- 修正首次 Owner 密码初始化路径：现在由全屏登录页按 `setup_required` 模式直接引导设置密码；Cookie 的 HTTP/HTTPS 配置按当前 `.env.example` 说明。
+- 修正 Risk 预准备语义：Quant 预准备发生在 Run `SystemAsOf` 采样前；失败记录日志并继续创建 Run，Worker Stage 再执行正式授权读取与 PIT/质量判断。交易状态、涨跌停池会自动尝试准备；历史日期跳过只有实时接口的盘口。手工 CLI 不再是必经步骤。
+- 修正结果验收：区分授权领域结果 `/results` 与完整报告 `/result`，不再把 `results[]` 必须非空作为通用 Run 成功条件。
+
+# Researchflow 部署启用与数据预采集操作清单（逐步执行版）
 
 > 适用环境：部署机 `192.168.3.101` 上的 Root Server 单入口（docker-compose，web:8093 → server:8092）。
 > 责任边界：本文所有步骤由**用户在部署机执行**；代码侧旧 Analysis 删除与 WebUI Researchflow 迁移已完成并通过 CI，无需再改代码。
