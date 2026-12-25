@@ -52,7 +52,7 @@ try {
       if (url.origin === baseUrl && url.pathname === "/api/v1/owner/session/anonymous" && request.method() === "POST") {
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", authenticated: true, csrf_token: "research-records-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
       }
-      if (url.origin === baseUrl && (url.pathname.includes("/api/") || /\\/(?:health\\/(?:ready|live)|readyz|healthz)$/.test(url.pathname))) {
+      if (url.origin === baseUrl && (url.pathname.includes("/api/") || ["/health/ready", "/health/live", "/readyz", "/healthz"].includes(url.pathname))) {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ status: "unavailable", error: "isolated browser fixture" }) });
       }
       return route.continue();
