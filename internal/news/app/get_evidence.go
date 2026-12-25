@@ -148,8 +148,7 @@ func effectiveEvidenceCutoff(request GetEvidenceRequest) time.Time {
 func validEvidencePublication(version domain.NewsItemVersion, request GetEvidenceRequest) bool {
 	if version.PublishedAt != nil {
 		return version.PublishedDate == "" && !version.PublishedAt.IsZero() && validEvidenceUTC(*version.PublishedAt) &&
-			!version.PublishedAt.After(request.SystemAsOf) &&
-			(request.PublishedAtTo == nil || !version.PublishedAt.After(*request.PublishedAtTo))
+			!version.PublishedAt.After(effectiveEvidenceCutoff(request))
 	}
 	if version.PublishedDate == "" {
 		return false
