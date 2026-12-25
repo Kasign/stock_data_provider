@@ -183,9 +183,15 @@ func interpretSimpleDailyBarsQuestion(text string) (QuestionInterpretation, bool
 	if securityQuery == "" || utf8.RuneCountInString(securityQuery) > 64 {
 		return QuestionInterpretation{}, false
 	}
+	// 统一常见的一周说法，后续时间解析仍按近 7 个北京时间自然日处理。
+	timeExpression := match[2]
+	if timeExpression == "近一周" || timeExpression == "过去一周" ||
+		timeExpression == "近7天" || timeExpression == "最近7天" {
+		timeExpression = "最近一周"
+	}
 	return QuestionInterpretation{
 		Status: InterpretationReady, Intent: IntentDailyBars,
-		SecurityQuery: securityQuery, TimeExpression: match[2],
+		SecurityQuery: securityQuery, TimeExpression: timeExpression,
 	}, true
 }
 
