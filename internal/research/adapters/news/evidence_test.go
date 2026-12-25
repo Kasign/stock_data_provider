@@ -290,12 +290,16 @@ func TestImporterAcceptsDateOnlyNewsAfterShanghaiDayEnds(t *testing.T) {
 	record.PublishedDate = "2026-11-11"
 	query, research := &evidenceQueryFake{record: record}, &researchPortFake{}
 	importer, err := NewImporter(query, research)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	_, err = importer.ImportEvidence(context.Background(), ImportRequest{
 		CallerRef: "service:researchflow", PurposeCode: "research_analysis",
 		RequestedContentLevel: "summary", SystemAsOf: asOf, NewsID: "news_001", VersionID: "version_001",
 	})
-	if err != nil { t.Fatalf("previous Shanghai day should be importable: %v", err) }
+	if err != nil {
+		t.Fatalf("previous Shanghai day should be importable: %v", err)
+	}
 	if research.calls != 1 || research.command.Draft.PublishedAt != nil || research.command.Draft.PublishedDate != "2026-11-11" {
 		t.Fatalf("date-only publication was not preserved: calls=%d draft=%+v", research.calls, research.command.Draft)
 	}

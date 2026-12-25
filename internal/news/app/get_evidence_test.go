@@ -364,10 +364,14 @@ func TestGetEvidenceAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 	pit.Version.PublishedAt = nil
 	pit.Version.PublishedDate = "2026-11-08"
 	usecase, err := NewGetEvidence(getEvidencePITRepositoryStub{record: pit}, &getEvidenceAuthorizerStub{})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	usecase.now = func() time.Time { return now }
 	result, err := usecase.Execute(context.Background(), request)
-	if err != nil { t.Fatalf("previous Shanghai day should be visible: %v", err) }
+	if err != nil {
+		t.Fatalf("previous Shanghai day should be visible: %v", err)
+	}
 	if result.PublishedAt != nil || result.PublishedDate != "2026-11-08" {
 		t.Fatalf("date-only publication was changed: %+v", result)
 	}
