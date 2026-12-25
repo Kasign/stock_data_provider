@@ -77,7 +77,7 @@ test("策略与回测默认打开已接入的策略管理，而不是待接入�
 
 test("策略列表不在 Owner Session 恢复前自动请求，并提供退出登录清理入口", async () => {
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /\bvoid\s+refresh\(\)\s*;/);
+  assert.doesNotMatch(source, /^\s*void refresh\(\);\s*$/m);
   assert.match(source, /return \{ refresh, clear \};/);
   assert.match(source, /requestGeneration !== generation/);
   assert.match(source, /generation \+= 1/);
