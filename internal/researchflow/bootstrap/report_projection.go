@@ -55,6 +55,7 @@ type ReportEvidenceContent struct {
 	ContentLevel           string
 	ContentExcerpt         string
 	PublishedAt            *time.Time
+	PublishedDate          string
 	SystemObservedAt       time.Time
 	SystemAsOf             time.Time
 	QualityStatus          string
@@ -220,6 +221,7 @@ func (s reportEvidence) ReadEvidenceForRun(ctx context.Context, runRef string) (
 			PublisherDomain: item.PublisherDomain, NewsContentFingerprint: item.NewsContentFingerprint,
 			ContentLevel: item.ContentLevel, ContentExcerpt: item.ContentExcerpt,
 			PublishedAt:      cloneReportEvidenceTime(item.PublishedAt),
+			PublishedDate:    item.PublishedDate,
 			SystemObservedAt: item.SystemObservedAt, SystemAsOf: item.SystemAsOf,
 			QualityStatus: item.QualityStatus,
 		})

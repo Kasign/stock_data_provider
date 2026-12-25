@@ -1490,7 +1490,7 @@ func projectNewsItems(records []researchapp.EvidenceRecord, contents []EvidenceC
 		item := resultvalidation.PersistedNewsItem{
 			EvidenceID: record.EvidenceID, SourceRef: record.SourceRef,
 			ContentLevel: record.ContentLevel, QualityStatus: record.QualityStatus,
-			PublishedAt: record.PublishedAt,
+			PublishedAt: record.PublishedAt, PublishedDate: record.PublishedDate,
 			Limitations: append([]string{}, record.Limitations...),
 		}
 		if record.SourceLocator != nil {

@@ -87,6 +87,7 @@ type PersistedNewsItem struct {
 	PublisherName   string     `json:"publisher_name"`
 	PublisherDomain string     `json:"publisher_domain"`
 	PublishedAt     *time.Time `json:"published_at"`
+	PublishedDate   string     `json:"published_date,omitempty"`
 	ContentLevel    string     `json:"content_level"`
 	ContentExcerpt  string     `json:"content_excerpt"`
 	QualityStatus   string     `json:"quality_status"`
