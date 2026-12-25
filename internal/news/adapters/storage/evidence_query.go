@@ -122,7 +122,7 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 					(newer.published_at IS NOT NULL AND v.published_at IS NOT NULL AND newer.published_at > v.published_at) OR
 					(newer.published_at IS NOT NULL AND v.published_at IS NOT NULL AND newer.published_at = v.published_at AND newer.fingerprint <> v.fingerprint) OR
 					(COALESCE(DATE(DATE_ADD(newer.published_at, INTERVAL 8 HOUR)), newer.published_date) = COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) AND newer.fingerprint = v.fingerprint AND newer.published_at IS NOT NULL AND v.published_at IS NULL) OR
-					(newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
+					(newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id AND ((newer.published_at IS NULL AND v.published_at IS NULL) OR (newer.published_at IS NOT NULL AND v.published_at IS NOT NULL)))
 				)
 		)`
 	asOf := request.SystemAsOf.UTC()
