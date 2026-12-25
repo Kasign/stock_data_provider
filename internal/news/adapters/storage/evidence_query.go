@@ -52,7 +52,7 @@ func (r *MySQLRepository) GetEvidenceVersionAt(
 
 	// 同一来源可用时刻若对应多个不同内容指纹，无法证明哪个内容版本先后生效。
 	// 相同指纹只是重复记录，可按稳定 ID 去重；不同指纹必须返回歧义。
-	query += " ORDER BY COALESCE(DATE(v.published_at), v.published_date) DESC, v.published_at DESC, v.version_id ASC"
+	query += " ORDER BY COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) DESC, v.published_at DESC, v.version_id ASC"
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return app.EvidencePITRecord{}, err
@@ -117,8 +117,8 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 				AND newer.payload_purged_at IS NULL
 				AND ((newer.published_at IS NOT NULL AND newer.published_at <= ?) OR (newer.published_at IS NULL AND newer.published_date IS NOT NULL AND newer.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))
 				AND (
-					COALESCE(DATE(newer.published_at), newer.published_date) > COALESCE(DATE(v.published_at), v.published_date) OR
-					(COALESCE(DATE(newer.published_at), newer.published_date) = COALESCE(DATE(v.published_at), v.published_date) AND (newer.published_at IS NULL OR v.published_at IS NULL) AND newer.fingerprint <> v.fingerprint) OR
+					COALESCE(DATE(DATE_ADD(newer.published_at, INTERVAL 8 HOUR)), newer.published_date) > COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) OR
+					(COALESCE(DATE(DATE_ADD(newer.published_at, INTERVAL 8 HOUR)), newer.published_date) = COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date) AND (newer.published_at IS NULL OR v.published_at IS NULL) AND newer.fingerprint <> v.fingerprint) OR
 					(newer.published_at IS NOT NULL AND v.published_at IS NOT NULL AND newer.published_at > v.published_at) OR
 					(newer.published_at IS NOT NULL AND v.published_at IS NOT NULL AND newer.published_at = v.published_at AND newer.fingerprint <> v.fingerprint) OR
 					(newer.fingerprint = v.fingerprint AND newer.version_id < v.version_id)
@@ -199,7 +199,7 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 				AND other.fingerprint <> v.fingerprint
 				AND other.payload_purged_at IS NULL
 				AND ((other.published_at IS NOT NULL AND other.published_at <= ?) OR (other.published_at IS NULL AND other.published_date IS NOT NULL AND other.published_date < DATE(DATE_ADD(?, INTERVAL 8 HOUR))))
-				AND COALESCE(DATE(other.published_at), other.published_date) = COALESCE(DATE(v.published_at), v.published_date)
+				AND COALESCE(DATE(DATE_ADD(other.published_at, INTERVAL 8 HOUR)), other.published_date) = COALESCE(DATE(DATE_ADD(v.published_at, INTERVAL 8 HOUR)), v.published_date)
 				AND (other.published_at IS NULL OR v.published_at IS NULL OR other.published_at = v.published_at)
 		)`
 	args := []any{request.SystemAsOf.UTC(), request.SystemAsOf.UTC(), request.SystemAsOf.UTC(), request.SystemAsOf.UTC()}
