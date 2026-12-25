@@ -152,7 +152,7 @@ func TestLLMQuestionInterpreterAllowsBroadGeneralQuestions(t *testing.T) {
 
 func TestLLMQuestionInterpreterClearsIncidentalFieldsForGeneralQuestions(t *testing.T) {
 	provider := &questionInterpreterTestProvider{response: llm.ModelResponse{
-		Status: llm.ResponseCompleted,
+		Status:     llm.ResponseCompleted,
 		OutputText: `{"status":"ready","intent":"general","security_query":"贵州茅台","time_expression":"近20天","daily_bars_limit":20}`,
 	}}
 	interpreter, err := NewLLMQuestionInterpreter(provider, "test-provider", "test-model", time.Second)
