@@ -350,7 +350,7 @@ test("日期级新闻发布时间在报告中按原始精度展示", () => {
     }]
   });
   const view = projectReportView(validEnvelope({ report }));
-  assert.equal(view.newsItems[0].publishedAt, null);
+  assert.equal(view.newsItems[0].published_at, null);
   assert.equal(view.newsItems[0].published_date, "2026-12-03");
   const document = new FakeDocument();
   renderRunReportView({ document, view, runStatusLabel: "已完成" });
