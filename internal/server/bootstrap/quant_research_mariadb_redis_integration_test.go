@@ -705,7 +705,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		select {
 		case workerErr := <-child.waitDone:
 			child.finished = true
-			t.Fatalf("Worker OS process exited during quant.backtest L3 acceptance: %v\\n%s", workerErr, child.output.String())
+			t.Fatalf("Worker OS process exited during quant.backtest L3 acceptance: %v\n%s", workerErr, child.output.String())
 		default:
 		}
 		completedBacktestRun, err = owner.getRun.GetRun(principalCtx, backtestRun.Run.RunRef)
@@ -716,13 +716,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			break
 		}
 		if time.Now().After(backtestDeadline) {
-			t.Fatalf("quant.backtest Run %s did not finish; status=%s\\n%s",
+			t.Fatalf("quant.backtest Run %s did not finish; status=%s\n%s",
 				backtestRun.Run.RunRef, completedBacktestRun.Run.Status, child.output.String())
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 	if completedBacktestRun.Run.Status != string(researchflowdomain.RunSucceeded) || len(completedBacktestRun.Stages) != 1 {
-		t.Fatalf("quant.backtest Run status=%s stages=%+v\\n%s",
+		t.Fatalf("quant.backtest Run status=%s stages=%+v\n%s",
 			completedBacktestRun.Run.Status, completedBacktestRun.Stages, child.output.String())
 	}
 	backtestStage := completedBacktestRun.Stages[0]
