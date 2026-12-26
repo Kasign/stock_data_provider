@@ -4,7 +4,7 @@ import "context"
 
 const (
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
-	DailyBarsBacktestPayloadSchemaVersion = "1.0.0"
+	DailyBarsBacktestPayloadSchemaVersion = "2.0.0"
 )
 
 // DailyBarsBacktestDecimalEvidence 是跨模块传递的精确十进制来源证据。
