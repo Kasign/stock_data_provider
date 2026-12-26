@@ -167,8 +167,8 @@ func BuildModuleWorkflowSet(
 		if !ok || len(providerCodes) == 0 {
 			return nil, errors.New("Quant Stages are declared without a configured DailyBars Provider inventory")
 		}
-		quantEntries := make(map[string]stageport.OutputEntry, 5)
-		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 5)
+		quantEntries := make(map[string]stageport.OutputEntry, 6)
+		quantDescriptors := make(map[string]stageport.OutputRegistryDescriptor, 6)
 		for _, descriptor := range quantDeclaration.OutputRegistries {
 			for _, entry := range descriptor.Entries {
 				quantEntries[entry.StageCode] = entry
@@ -217,6 +217,11 @@ func BuildModuleWorkflowSet(
 		}
 		if err := buildQuantTemplate(quantstagecontract.RiskStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantRiskWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
+		}); err != nil {
+			return nil, err
+		}
+		if err := buildQuantTemplate(quantstagecontract.DailyBacktestStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return buildQuantBacktestWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
 			return nil, err
 		}
