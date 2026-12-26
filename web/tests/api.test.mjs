@@ -1416,7 +1416,7 @@ test("Quant 策略列表支持不透明游标并走 Owner Session GET", async ()
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
-    return jsonResponse({ schema_version: "1.0.0", items: [], next_cursor: null });
+    return jsonResponse({ schema_version: "2.0.0", items: [], next_cursor: null });
   };
   try {
     const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30, cursor: "cursor value" });
@@ -1450,9 +1450,12 @@ test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求
     const definition = {
       name: "均线策略",
       description: "",
-      rule_set_version: "rules.v1",
-      algorithm_version: "strategy-evaluator.v1",
-      rules: { combination: "all", rules: [] },
+      rule_set_version: "rules.v2",
+      algorithm_version: "strategy-evaluator.v2",
+      rules: {
+        entry: { combination: "all", rules: [{ rule_id: "entry", metric_code: "sma", schema_version: "1.0.0", algorithm_version: "sma20-decimal-exact-v1", operator: "gt", threshold: "10" }] },
+        exit: { combination: "all", rules: [{ rule_id: "exit", metric_code: "sma", schema_version: "1.0.0", algorithm_version: "sma20-decimal-exact-v1", operator: "lt", threshold: "8" }] }
+      },
       parameter_schema: { type: "object" },
       default_parameters: {}
     };
@@ -1462,12 +1465,12 @@ test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求
     assert.equal(requests[1].url, "/api/v1/owner/quant/strategies");
     assert.equal(requests[1].method, "POST");
     assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
-    assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "1.0.0", definition });
+    assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "2.0.0", definition });
     assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test/versions");
     assert.equal(requests[2].method, "POST");
     assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[2].body), {
-      schema_version: "1.0.0", expected_version: 1, definition
+      schema_version: "2.0.0", expected_version: 1, definition
     });
     assert.ok(requests.every(request => request.headers.Authorization === undefined));
   } finally {
