@@ -72,24 +72,33 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 	if owner.researchflow.getRun != nil && owner.researchflow.execution != nil &&
 		owner.researchflow.execution.quantCapabilities != nil &&
 		owner.researchflow.execution.stageOutputReader != nil {
-		strategyStageConfigured := false
+		configuredStages := make(map[string]bool)
 		for _, stage := range owner.researchflow.execution.quantCapabilities.Declaration().Stages {
-			if stage.Registration.StageCode == quantbootstrap.QuantStrategyEvaluationStageCode {
-				strategyStageConfigured = true
-				break
-			}
+			configuredStages[stage.Registration.StageCode] = true
 		}
-		if strategyStageConfigured {
-			descriptor := quantbootstrap.StrategyEvaluationOutputDescriptor()
-			if len(descriptor.Entries) == 1 {
-				readPort, readErr := newResearchflowRunStageOutputReadService(
-					owner.researchflow.getRun, owner.researchflow.execution.stageOutputReader, descriptor.Entries[0],
-				)
-				if readErr != nil {
-					return nil, fmt.Errorf("create Researchflow strategy Stage Output reader: %w", readErr)
-				}
-				stageOutputRead = readPort
+		descriptors := []stageport.OutputRegistryDescriptor{
+			quantbootstrap.StrategyEvaluationOutputDescriptor(),
+			quantbootstrap.DailyBacktestOutputDescriptor(),
+		}
+		readers := make(map[string]researchflowStageOutputReadPort, len(descriptors))
+		for _, descriptor := range descriptors {
+			if len(descriptor.Entries) != 1 {
+				continue
 			}
+			entry := descriptor.Entries[0]
+			if !configuredStages[entry.StageCode] {
+				continue
+			}
+			readPort, readErr := newResearchflowRunStageOutputReadService(
+				owner.researchflow.getRun, owner.researchflow.execution.stageOutputReader, entry,
+			)
+			if readErr != nil {
+				return nil, fmt.Errorf("create Researchflow %s Stage Output reader: %w", entry.StageCode, readErr)
+			}
+			readers[entry.StageCode] = readPort
+		}
+		if len(readers) > 0 {
+			stageOutputRead = &researchflowStageOutputReadRouter{readers: readers}
 		}
 	}
 	handler := &researchflowHTTPHandler{
