@@ -165,7 +165,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			MinimumRequiredBars: coverage.MinimumRequiredBars, CoverageBasis: coverage.CoverageBasis,
 			CoverageSufficient: coverage.CoverageSufficient, Warnings: coverageWarnings,
 		},
-		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
+		Bars:         make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 		ExcludedBars: make([]DailyBarsBacktestExcludedBar, 0),
 	}
 	if coverage.CalendarQualityStatus != QualityValid || !coverage.CoverageSufficient ||
