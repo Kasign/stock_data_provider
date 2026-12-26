@@ -290,16 +290,14 @@ components:
           minLength: 1
           x-maxBytes: 64
         algorithm_version:
-          type: string
-          minLength: 1
-          x-maxBytes: 128
+          const: strategy-evaluator.v2
         operator:
           type: string
           enum: [gt, gte, lt, lte, eq, neq]
         threshold:
           type: string
           pattern: '^-?(0|[1-9][0-9]*)(\.[0-9]+)?$'
-    RuleSet:
+    RuleGroup:
       type: object
       additionalProperties: false
       required: [combination, rules]
@@ -312,6 +310,15 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/StrategyRule'
+    RuleSet:
+      type: object
+      additionalProperties: false
+      required: [entry, exit]
+      properties:
+        entry:
+          $ref: '#/components/schemas/RuleGroup'
+        exit:
+          $ref: '#/components/schemas/RuleGroup'
     StrategyDefinition:
       type: object
       additionalProperties: false
@@ -325,9 +332,7 @@ components:
           type: string
           x-maxBytes: 2000
         rule_set_version:
-          type: string
-          minLength: 1
-          x-maxBytes: 64
+          const: rules.v2
         algorithm_version:
           type: string
           minLength: 1
