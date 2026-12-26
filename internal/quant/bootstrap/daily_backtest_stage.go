@@ -122,7 +122,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		snapshot.Payload.StartDate != parameters.StartDate || snapshot.Payload.EndDate != parameters.EndDate ||
 		snapshot.Payload.Interval != "1d" || snapshot.Payload.AdjustmentBasis != "none" ||
 		(snapshot.Payload.QualityStatus != "valid" && snapshot.Payload.QualityStatus != "degraded") ||
-		len(snapshot.Payload.Bars) == 0 {
+		len(snapshot.Payload.Bars) == 0 || len(snapshot.Sources) == 0 ||
+		strings.TrimSpace(snapshot.Payload.CoverageEvidence.CoverageBasis) == "" {
 		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
 	}
 
@@ -130,6 +131,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(snapshot.Payload.Bars))
 	historyStart := 0
 	lastExcludedDate := ""
+	hasDegradedBar := false
 	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars))
 	for _, excluded := range snapshot.Payload.ExcludedBars {
 		if excluded.TradeDate != "" {
@@ -147,6 +149,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		}
 		if bar.QualityStatus != "valid" && bar.QualityStatus != "degraded" {
 			return quantStageFailed(request, "quant_backtest_snapshot_bar_quality_invalid", fmt.Errorf("bar %s has unsupported quality %q", bar.TradeDate, bar.QualityStatus)), nil
+		}
+		if bar.QualityStatus == "degraded" {
+			hasDegradedBar = true
 		}
 		// 已知被 Data 排除的交易日会切断指标窗口，避免跨越坏 OHLC 日线拼出连续样本。
 		for _, excludedDate := range excludedDates {
@@ -185,7 +190,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	warnings = append(warnings, coverage.Warnings...)
 	excludedBars := append([]quantcontract.DailyBarsBacktestExcludedBar{}, snapshot.Payload.ExcludedBars...)
 	sources := append([]quantcontract.DailyBarsBacktestSource{}, snapshot.Sources...)
-	if !coverage.CoverageSufficient || len(excludedBars) > 0 {
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
