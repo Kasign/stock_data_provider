@@ -208,7 +208,6 @@ func TestBuildDailyBarsBacktestInputDoesNotDiscardValidBarsForInvalidAggregateSt
 	}
 }
 
-
 func TestBuildDailyBarsBacktestInputDegradesInvalidOptionalVolumeAndAmount(t *testing.T) {
 	query, snapshot := validDailyBarsBacktestFixture()
 	// OHLC 仍有完整精确证据；可选成交量/成交额证据损坏时不应丢弃整根日线。
