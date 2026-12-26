@@ -290,3 +290,57 @@ func TestDailyBacktestStageExecutorRetainsPartialCoverageAsDegradedOutput(t *tes
 		t.Fatalf("degraded quality summary failed its production validator: %v", err)
 	}
 }
+
+
+func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *testing.T) {
+	fixture, executor, request := newDailyBacktestStageFixture(t, false)
+	bars := append([]quantcontract.DailyBarsBacktestBar(nil), fixture.snapshot.Payload.Bars...)
+	for day := 10; day <= 12; day++ {
+		price := fmt.Sprintf("%d", 10+day)
+		bars = append(bars, quantcontract.DailyBarsBacktestBar{
+			TradeDate: fmt.Sprintf("2026-01-%02d", day), Open: price, High: price, Low: price, Close: price,
+			QualityStatus: "valid", QualityReasons: []string{},
+			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+		})
+	}
+	// 模拟 Data 排除 1 月 6 日的坏日线；前后两段不能拼成同一个 6 日动量窗口。
+	bars = append(bars[:5], bars[6:]...)
+	fixture.snapshot.EndDate = "2026-01-12"
+	fixture.snapshot.Payload.EndDate = "2026-01-12"
+	fixture.snapshot.Payload.Bars = bars
+	fixture.snapshot.Payload.QualityStatus = "degraded"
+	fixture.snapshot.Payload.Warnings = []string{"one daily bar was excluded"}
+	fixture.snapshot.Payload.ExcludedBars = []quantcontract.DailyBarsBacktestExcludedBar{{
+		TradeDate: "2026-01-06", SourceRef: "source_backtest_test", Reason: "invalid_ohlc",
+	}}
+	fixture.snapshot.Payload.CoverageEvidence.ExpectedTradingDays = 12
+	request.Parameters = json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-12","limit":100,"strategy_ref":"strategy_backtest_test","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}}`)
+
+	result, err := executor.ExecuteStage(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.StageStatus != stageport.StageDegraded || result.ProviderResult == nil {
+		t.Fatalf("excluded input should retain a degraded backtest output: %+v", result)
+	}
+	var output quantstage.DailyBacktestOutput
+	if err := json.Unmarshal(result.ProviderResult.Payload, &output); err != nil {
+		t.Fatal(err)
+	}
+	if output.QualityStatus != "degraded" || len(output.ExcludedBars) != 1 {
+		t.Fatalf("excluded-bar evidence was not retained: %+v", output)
+	}
+	if len(output.Result.Trades) != 0 {
+		t.Fatalf("a signal must not bridge the excluded trading day; unexpected trades: %+v", output.Result.Trades)
+	}
+	foundWarmup := false
+	for _, outcome := range output.Result.DecisionOutcomes {
+		if outcome.DecisionDate == "2026-01-11" && outcome.Status == "not_evaluable" {
+			foundWarmup = true
+			break
+		}
+	}
+	if !foundWarmup {
+		t.Fatalf("post-exclusion metric warm-up was not preserved: %+v", output.Result.DecisionOutcomes)
+	}
+}
