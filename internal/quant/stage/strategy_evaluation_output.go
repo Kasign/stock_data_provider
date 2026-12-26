@@ -121,7 +121,8 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 	case "not_matched":
-		if notMatchedCount == 0 || notEvaluableCount > 0 {
+		// 一条规则已明确不满足时，all 组合的整体结果已确定；其他规则缺失不应推翻它。
+		if notMatchedCount == 0 {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 	case "not_evaluable":

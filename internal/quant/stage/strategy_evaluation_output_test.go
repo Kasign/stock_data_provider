@@ -169,3 +169,26 @@ func TestStrategyEvaluationQualitySummaryRejectsInvalidCountAndStatus(t *testing
 		}
 	}
 }
+
+func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t *testing.T) {
+	output := strategyEvaluationOutputFixture()
+	output.Status = "not_matched"
+	output.RuleResults = []StrategyEvaluationRuleOutput{
+		{
+			RuleID: "known_false",
+			ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			ResultType: "factor",
+			Status: "not_matched",
+			Actual: "0.01",
+		},
+		{
+			RuleID: "missing_metric",
+			Status: "not_evaluable",
+			Reason: "metric_missing",
+		},
+	}
+	payload := mustMarshalStageJSON(t, output)
+	if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+		t.Fatalf("determined all-group non-match with an unrelated missing metric rejected: %v", err)
+	}
+}
