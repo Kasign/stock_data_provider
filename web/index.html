@@ -873,41 +873,26 @@
               </form>
             </section>
             <section class="panel" aria-labelledby="quant-backtest-run-title">
-              <div class="panel-heading"><div><h2 id="quant-backtest-run-title">本次回测结果</h2><p id="quant-backtest-run-status" role="status" aria-live="polite">尚未提交回测。</p></div></div>
+              <div class="panel-heading"><div><h2 id="quant-backtest-run-title">执行状态</h2><p id="quant-backtest-run-status" role="status" aria-live="polite">尚未提交回测。</p></div></div>
               <p class="field-hint" id="quant-backtest-run-ref"></p>
+              <p class="field-hint">回测 Run 和结果由服务端持久化；重新打开历史 Run 时可再次读取结果。</p>
+            </section>
+          </section>
+
+          <section class="subview-panel" id="quant-panel-result" role="tabpanel" data-subview-panel="result" aria-labelledby="quant-tab-result" hidden>
+            <section class="panel" aria-labelledby="quant-result-metrics-title">
+              <div class="panel-heading"><div><h2 id="quant-result-metrics-title">回测结果摘要</h2><p>仅展示模拟引擎实际产出的交易、权益与已实现损益；暂不计算年化、夏普或基准超额收益。</p></div><span class="availability-pill is-readonly">持久化结果</span></div>
               <div class="quant-metric-grid" id="quant-backtest-summary">
                 <article class="quant-metric"><small>交易次数</small><strong>—</strong></article>
                 <article class="quant-metric"><small>最终权益（元）</small><strong>—</strong></article>
                 <article class="quant-metric"><small>已实现净损益（元）</small><strong>—</strong></article>
                 <article class="quant-metric"><small>最终持仓（股）</small><strong>—</strong></article>
               </div>
-              <div class="table-scroll"><table><thead><tr><th>信号日期</th><th>模拟成交日期</th><th>方向</th><th>成交价</th><th>数量</th><th>手续费</th><th>印花税</th></tr></thead><tbody id="quant-backtest-trades-body"><tr><td colspan="7" class="table-empty">暂无回测交易记录。</td></tr></tbody></table></div>
               <div id="quant-backtest-limitations" class="field-hint"></div>
             </section>
-          </section>
-
-          <section class="subview-panel" id="quant-panel-result" role="tabpanel" data-subview-panel="result" aria-labelledby="quant-tab-result" hidden>
-            <section class="panel" aria-labelledby="quant-result-metrics-title">
-              <div class="panel-heading"><div><h2 id="quant-result-metrics-title">绩效概览</h2><p>所有指标来自服务端回测结果；没有结果时显示占位符，不显示 0 或示例值。</p></div><span class="availability-pill is-unavailable">待接入</span></div>
-              <div class="quant-metric-grid">
-                <article class="quant-metric"><small>累计收益率</small><strong>—</strong></article>
-                <article class="quant-metric"><small>年化收益</small><strong>—</strong></article>
-                <article class="quant-metric"><small>最大回撤</small><strong>—</strong></article>
-                <article class="quant-metric"><small>夏普比率</small><strong>—</strong></article>
-                <article class="quant-metric"><small>胜率</small><strong>—</strong></article>
-                <article class="quant-metric"><small>盈亏比</small><strong>—</strong></article>
-              </div>
-            </section>
-            <section class="panel" aria-labelledby="quant-result-curve-title">
-              <div class="panel-heading"><div><h2 id="quant-result-curve-title">资金曲线与回撤</h2><p>曲线必须能追溯到策略版本与数据版本。</p></div><span class="availability-pill is-unavailable">待接入</span></div>
-              <div class="chart-grid-2">
-                <div class="chart-slot"><div class="chart-slot-heading"><strong>资金曲线</strong><span>含基准对比</span></div><div class="chart-placeholder">回测接口接入后在此绘制。</div></div>
-                <div class="chart-slot"><div class="chart-slot-heading"><strong>回撤曲线</strong><span>相对历史高点</span></div><div class="chart-placeholder">回测接口接入后在此绘制。</div></div>
-              </div>
-            </section>
             <section class="panel" aria-labelledby="quant-result-trades-title">
-              <div class="panel-heading"><div><h2 id="quant-result-trades-title">交易明细与持仓变化</h2><p>成交价、数量、费用与信号时点均由服务端回测输出。</p></div><span class="availability-pill is-unavailable">待接入</span></div>
-              <div class="table-scroll"><table><thead><tr><th>时间</th><th>标的</th><th>方向</th><th>价格</th><th>数量</th><th>费用</th><th>信号时点</th></tr></thead><tbody><tr><td colspan="7" class="table-empty">暂无回测交易记录。</td></tr></tbody></table></div>
+              <div class="panel-heading"><div><h2 id="quant-result-trades-title">模拟交易明细</h2><p>包含信号日期、模拟成交日期、成交价格、数量与费用。</p></div></div>
+              <div class="table-scroll"><table><thead><tr><th>信号日期</th><th>模拟成交日期</th><th>方向</th><th>成交价</th><th>数量</th><th>手续费</th><th>印花税</th></tr></thead><tbody id="quant-backtest-trades-body"><tr><td colspan="7" class="table-empty">暂无回测交易记录。</td></tr></tbody></table></div>
             </section>
           </section>
         </section>
