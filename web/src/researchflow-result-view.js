@@ -228,6 +228,23 @@ export function renderDailyBacktestView({ document, view }) {
     " · Payload " + view.payloadFingerprint +
     " · 来源 " + view.sources.map(source => source.source_ref + "@" + (source.provider_interface_version || "版本未知")).join("、");
   section.append(evidence);
+  const coverage = view.coverageEvidence;
+  const coverageText = document.createElement("p");
+  coverageText.textContent = "覆盖口径 " + coverage.coverage_basis +
+    " · 预期交易日 " + displayValue(coverage.expected_trading_days) +
+    " · 请求上限 " + displayValue(coverage.requested_limit) +
+    " · 最低样本 " + displayValue(coverage.minimum_required_bars) +
+    " · 覆盖充分 " + (coverage.coverage_sufficient ? "是" : "否") +
+    " · 日历质量 " + (coverage.calendar_quality_status || "未知");
+  section.append(coverageText);
+
+  const excludedHeading = document.createElement("h4");
+  excludedHeading.textContent = "被排除的日线";
+  section.append(excludedHeading);
+  appendDataTable(document, section, ["交易日", "来源", "排除原因"],
+    view.excludedBars.map(item => [item.trade_date || "—", item.source_ref || "—", item.reason]),
+    "没有被排除的日线。"
+  );
 
   const result = view.result;
   const summary = document.createElement("div");
