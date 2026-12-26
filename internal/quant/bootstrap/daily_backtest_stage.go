@@ -142,6 +142,12 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	lastExcludedDate := ""
 	hasDegradedBar := false
 	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars))
+	metricHistory := make([]quantapplication.StrategyDailyBar, len(snapshot.Payload.Bars))
+	for index, bar := range snapshot.Payload.Bars {
+		metricHistory[index] = quantapplication.StrategyDailyBar{
+			TradeDate: bar.TradeDate, Close: bar.Close, QualityStatus: bar.QualityStatus,
+		}
+	}
 	for _, excluded := range snapshot.Payload.ExcludedBars {
 		if excluded.TradeDate != "" {
 			excludedDates = append(excludedDates, excluded.TradeDate)
@@ -170,14 +176,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			}
 		}
 		bars = append(bars, quantbacktest.Bar{TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close})
-		metricBars := make([]quantapplication.StrategyDailyBar, 0, index-historyStart+1)
-		for _, metricBar := range snapshot.Payload.Bars[historyStart : index+1] {
-			metricBars = append(metricBars, quantapplication.StrategyDailyBar{
-				TradeDate: metricBar.TradeDate, Close: metricBar.Close, QualityStatus: metricBar.QualityStatus,
-			})
-		}
 		evaluation, evalErr := executor.evaluator.EvaluateDailyBars(
-			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf, metricBars,
+			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf,
+			metricHistory[historyStart:index+1],
 		)
 		if evalErr != nil {
 			return quantStageFailed(request, "quant_backtest_strategy_evaluation_failed", evalErr), nil
