@@ -167,6 +167,134 @@ export function renderResearchflowResultsView({ document, view, runStatusLabel, 
 
 
 // 策略评估是独立的 Researchflow Stage Output，不属于 authorized_domain_results。
+
+function appendDataTable(document, parent, headers, rows, emptyText) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "table-scroll";
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  for (const label of headers) {
+    const cell = document.createElement("th");
+    cell.textContent = label;
+    headerRow.append(cell);
+  }
+  head.append(headerRow);
+  table.append(head);
+  const body = document.createElement("tbody");
+  if (!rows.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = headers.length;
+    cell.className = "table-empty";
+    cell.textContent = emptyText;
+    row.append(cell);
+    body.append(row);
+  } else {
+    for (const values of rows) {
+      const row = document.createElement("tr");
+      for (const value of values) {
+        const cell = document.createElement("td");
+        cell.textContent = displayValue(value);
+        row.append(cell);
+      }
+      body.append(row);
+    }
+  }
+  table.append(body);
+  wrapper.append(table);
+  parent.append(wrapper);
+}
+
+/** 从服务端 Stage Output 渲染可复核的日线回测结果，不推算未返回的绩效指标。 */
+export function renderDailyBacktestView({ document, view }) {
+  if (!view || typeof view !== "object" || !view.result || !Array.isArray(view.result.daily) ||
+      !Array.isArray(view.result.trades) || !Array.isArray(view.result.decision_outcomes)) {
+    throw fail("日线回测结果视图无效");
+  }
+  const root = document.querySelector("#task-result-structured");
+  if (!root) return;
+  const section = document.createElement("section");
+  section.className = "analysis-result-block daily-backtest-result";
+  const heading = document.createElement("h3");
+  heading.textContent = "日线回测结果 · " + view.symbol;
+  section.append(heading);
+  const meta = document.createElement("p");
+  meta.textContent = "策略 " + view.strategyRef + " v" + view.strategyVersion +
+    " · " + view.startDate + " 至 " + view.endDate + " · 输入质量 " + view.qualityStatus;
+  section.append(meta);
+  const evidence = document.createElement("p");
+  evidence.textContent = "快照 " + view.snapshotRef + " · Manifest " + view.manifestFingerprint +
+    " · Payload " + view.payloadFingerprint;
+  section.append(evidence);
+
+  const result = view.result;
+  const summary = document.createElement("div");
+  summary.className = "quant-metric-grid";
+  for (const [label, value] of [
+    ["交易次数", result.trades.length], ["最终权益（元）", result.final_equity],
+    ["已实现净损益（元）", result.realized_net_pnl], ["最终持仓（股）", result.final_position]
+  ]) {
+    const card = document.createElement("article");
+    card.className = "quant-metric";
+    const caption = document.createElement("small");
+    caption.textContent = label;
+    const amount = document.createElement("strong");
+    amount.textContent = displayValue(value);
+    card.append(caption, amount);
+    summary.append(card);
+  }
+  section.append(summary);
+
+  const tradesHeading = document.createElement("h4");
+  tradesHeading.textContent = "模拟成交";
+  section.append(tradesHeading);
+  appendDataTable(document, section,
+    ["信号日期", "模拟成交日期", "方向", "成交价", "数量", "手续费", "印花税"],
+    result.trades.map(trade => [
+      trade.decision_date, trade.trade_date, trade.side === "buy" ? "买入" : "卖出",
+      trade.execution_price, trade.quantity, trade.commission, trade.tax
+    ]), "本次回测没有模拟成交。"
+  );
+
+  const ledgerHeading = document.createElement("h4");
+  ledgerHeading.textContent = "每日权益账本";
+  section.append(ledgerHeading);
+  appendDataTable(document, section,
+    ["交易日", "现金", "持仓", "收盘价", "持仓市值", "总权益"],
+    result.daily.map(point => [
+      point.trade_date, point.cash, point.position, point.close, point.market_value, point.equity
+    ]), "没有可展示的每日权益记录。"
+  );
+
+  const decisionHeading = document.createElement("h4");
+  decisionHeading.textContent = "每日决策记录";
+  section.append(decisionHeading);
+  appendDataTable(document, section,
+    ["决策日期", "规则组", "动作", "状态", "模拟成交日期", "原因"],
+    result.decision_outcomes.map(item => [
+      item.decision_date, item.rule_group || "—", item.action, item.status, item.trade_date || "—", item.reason || "—"
+    ]), "没有可展示的策略决策记录。"
+  );
+
+  const notes = [
+    ...(Array.isArray(result.limitations) ? result.limitations : []),
+    ...(Array.isArray(view.warnings) ? view.warnings : [])
+  ];
+  if (notes.length) {
+    const noteHeading = document.createElement("h4");
+    noteHeading.textContent = "口径与数据限制";
+    const list = document.createElement("ul");
+    for (const note of notes) {
+      const item = document.createElement("li");
+      item.textContent = String(note);
+      list.append(item);
+    }
+    section.append(noteHeading, list);
+  }
+  root.append(section);
+}
+
 export function renderStrategyEvaluationView({ document, evaluation }) {
   if (!evaluation) return;
   const root = document.querySelector("#task-result-structured");
