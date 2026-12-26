@@ -412,7 +412,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if updated, err = repository.CompareAndSwapStage(ctx, nextStage.Version, terminalStage); err == nil || updated {
 		t.Fatalf("Stage CAS accepted ready -> succeeded; Worker result transaction must own completion")
 	}
-	persistedStage, err := restartedRepository.GetStage(ctx, stageRef)
+	persistedStage, err := repository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("reload Stage after rejected completion CAS: %v", err)
 	}
@@ -658,7 +658,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		len(attemptHistory[0].DiagnosticRefs) != 1 || attemptHistory[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt history = %+v err=%v", attemptHistory, err)
 	}
-	persistedStage, err := repository.GetStage(ctx, stageRef)
+	persistedStage, err := restartedRepository.GetStage(ctx, stageRef)
 	if err != nil || persistedStage.Status != domain.StageDegraded ||
 		persistedStage.OutputRef == nil || persistedStage.QualitySummaryRef == nil ||
 		*persistedStage.OutputRef == *persistedStage.QualitySummaryRef {
