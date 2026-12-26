@@ -201,27 +201,27 @@ func TestDecisionFromRuleGroupsUsesOnlyPositionRelevantGroup(t *testing.T) {
 		wantStatus  EvaluationStatus
 	}{
 		{
-			name: "flat position enters when entry matches",
+			name:        "flat position enters when entry matches",
 			entryStatus: EvaluationMatched, exitStatus: EvaluationNotEvaluable,
 			wantAction: ActionEntry, wantStatus: EvaluationMatched,
 		},
 		{
-			name: "flat position does not exit when entry does not match",
+			name:        "flat position does not exit when entry does not match",
 			entryStatus: EvaluationNotMatched, exitStatus: EvaluationMatched,
 			wantAction: ActionHold, wantStatus: EvaluationNotMatched,
 		},
 		{
-			name: "holding position exits when exit matches",
+			name:    "holding position exits when exit matches",
 			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationMatched,
 			wantAction: ActionExit, wantStatus: EvaluationMatched,
 		},
 		{
-			name: "holding position ignores entry match when exit does not match",
+			name:    "holding position ignores entry match when exit does not match",
 			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationNotMatched,
 			wantAction: ActionHold, wantStatus: EvaluationNotMatched,
 		},
 		{
-			name: "holding position preserves unavailable exit evidence",
+			name:    "holding position preserves unavailable exit evidence",
 			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationNotEvaluable,
 			wantAction: ActionHold, wantStatus: EvaluationNotEvaluable,
 		},
