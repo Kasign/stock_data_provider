@@ -118,6 +118,16 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		output.Result.Daily[len(output.Result.Daily)-1].TradeDate > output.EndDate {
 		return errors.New("daily backtest ledger exceeds the requested date range")
 	}
+	// Stage 会对快照中的每一条有效日线都生成一次规则组评估，因此每个交易日都必须留下决策结果。
+	// 仅检查成交对应关系会漏掉被删除的 hold/not_evaluable 记录，导致历史回测无法完整复核。
+	if len(output.Result.DecisionOutcomes) != len(output.Result.Daily) {
+		return errors.New("daily backtest decision outcomes do not cover every input trading day")
+	}
+	for index, point := range output.Result.Daily {
+		if output.Result.DecisionOutcomes[index].DecisionDate != point.TradeDate {
+			return fmt.Errorf("daily backtest decision outcome does not match trading day %s", point.TradeDate)
+		}
+	}
 	if err := validateDailyBacktestLedger(output.Config, output.Result); err != nil {
 		return fmt.Errorf("daily backtest ledger reconciliation failed: %w", err)
 	}
