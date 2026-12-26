@@ -30,7 +30,12 @@ func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *
 		RunRef: "run_test", StrategyRef: "strategy_test", StrategyVersion: 1,
 		SecurityID: "600036.SH", TradeDate: "2026-12-22", SystemAsOf: "2026-12-22T15:00:00Z",
 		Status:      quantapplication.StrategyEvaluationNotEvaluable,
-		RuleResults: []quantapplication.StrategyRuleResult{{RuleID: "r1", Status: quantapplication.StrategyRuleNotEvaluable}},
+		EntryStatus: quantapplication.StrategyEvaluationNotEvaluable,
+		ExitStatus:  quantapplication.StrategyEvaluationNotEvaluable,
+		RuleResults: []quantapplication.StrategyRuleResult{
+			{Group: "entry", RuleID: "entry_r1", Status: quantapplication.StrategyRuleNotEvaluable},
+			{Group: "exit", RuleID: "exit_r1", Status: quantapplication.StrategyRuleNotEvaluable},
+		},
 	}}
 	executor := strategyEvaluationStageExecutor{evaluator: stub}
 	parameters, _ := json.Marshal(strategyEvaluationStageParameters{StrategyRef: "strategy_test", StrategyVersion: 1})
