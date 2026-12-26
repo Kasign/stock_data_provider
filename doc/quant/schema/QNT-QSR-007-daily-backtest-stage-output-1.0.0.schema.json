@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:QNT-QSR-007-daily-backtest-stage-output:1.0.0",
+  "title": "Quant Daily Backtest Stage Output",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strategy_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strategy_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "symbol": {
+      "type": "string",
+      "pattern": "^[0-9]{6}\\.(SH|SZ|BJ)$"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "system_as_of": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "snapshot_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "manifest_fingerprint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload_fingerprint": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adjustment_basis": {
+      "const": "none"
+    },
+    "quality_status": {
+      "enum": [
+        "valid",
+        "degraded"
+      ]
+    },
+    "coverage_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calendar_quality_status": {
+          "type": "string"
+        },
+        "expected_trading_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requested_limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minimum_required_bars": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage_basis": {
+          "type": "string"
+        },
+        "coverage_sufficient": {
+          "type": "boolean"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "calendar_quality_status",
+        "expected_trading_days",
+        "requested_limit",
+        "minimum_required_bars",
+        "coverage_basis",
+        "coverage_sufficient",
+        "warnings"
+      ]
+    },
+    "excluded_bars": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "trade_date": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initial_cash": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "trade_unit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "buy_fee_rate": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "sell_fee_rate": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "sell_tax_rate": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "slippage_rate": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "minimum_fee": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        }
+      },
+      "required": [
+        "initial_cash",
+        "trade_unit",
+        "buy_fee_rate",
+        "sell_fee_rate",
+        "sell_tax_rate",
+        "slippage_rate",
+        "minimum_fee"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "execution_model": {
+          "const": "next_available_trading_day_open_plus_slippage"
+        },
+        "adjustment_basis": {
+          "const": "none_raw_price_return"
+        },
+        "initial_cash": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "final_cash": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "final_position": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "final_equity": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "realized_net_pnl": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+        },
+        "trades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "decision_date": {
+                "type": "string"
+              },
+              "trade_date": {
+                "type": "string"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "reference_open": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "execution_price": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "notional": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "commission": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "tax": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "cash_after": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "position_after": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "simulated": {
+                "const": true
+              }
+            },
+            "required": [
+              "decision_date",
+              "trade_date",
+              "side",
+              "quantity",
+              "reference_open",
+              "execution_price",
+              "notional",
+              "commission",
+              "tax",
+              "cash_after",
+              "position_after",
+              "simulated"
+            ]
+          }
+        },
+        "daily": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "trade_date": {
+                "type": "string"
+              },
+              "cash": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "position": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "close": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "market_value": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              },
+              "equity": {
+                "type": "string",
+                "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
+              }
+            },
+            "required": [
+              "trade_date",
+              "cash",
+              "position",
+              "close",
+              "market_value",
+              "equity"
+            ]
+          }
+        },
+        "decision_outcomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "decision_date": {
+                "type": "string"
+              },
+              "rule_group": {
+                "type": "string"
+              },
+              "action": {
+                "enum": [
+                  "hold",
+                  "entry",
+                  "exit"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "trade_date": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision_date",
+              "action",
+              "status"
+            ]
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "execution_model",
+        "adjustment_basis",
+        "initial_cash",
+        "final_cash",
+        "final_position",
+        "final_equity",
+        "realized_net_pnl",
+        "trades",
+        "daily",
+        "decision_outcomes",
+        "limitations"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_ref",
+    "strategy_ref",
+    "strategy_version",
+    "symbol",
+    "start_date",
+    "end_date",
+    "system_as_of",
+    "snapshot_ref",
+    "manifest_fingerprint",
+    "payload_fingerprint",
+    "adjustment_basis",
+    "quality_status",
+    "coverage_evidence",
+    "excluded_bars",
+    "warnings",
+    "config",
+    "result"
+  ]
+}
