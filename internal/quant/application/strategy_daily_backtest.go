@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/indicator"
 	"example.com/stock-analysis-flow/internal/quant/metric"
@@ -12,12 +11,19 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
+// StrategyDailyBar 是策略回测计算所需的最小日线事实，不依赖 Data/Contract 层 DTO。
+type StrategyDailyBar struct {
+	TradeDate     string
+	Close         string
+	QualityStatus string
+}
+
 // EvaluateDailyBars 使用指定交易日及其之前的日线收盘价评估固定策略版本。
 // 调用方必须只传入截至 tradeDate 的有效日线；历史回测不能把未来 K 线传入本方法。
 func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 	version strategy.Version,
 	securityID, tradeDate, systemAsOf string,
-	bars []contract.DailyBarsBacktestBar,
+	bars []StrategyDailyBar,
 ) (StrategyEvaluationResult, error) {
 	if evaluator == nil || len(bars) == 0 || securityID == "" || tradeDate == "" || systemAsOf == "" {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
