@@ -254,6 +254,11 @@ func trustedDataPrincipal(ctx context.Context) (security.Principal, string, []st
 		return security.Principal{}, "", nil, ErrDataAuthorizationDenied
 	}
 	scopes := append([]string(nil), principal.Scopes...)
+	// Owner Session 只获得读取研究数据所需的窄权限，不继承 Owner Bearer 的管理权限。
+	// Data 策略仍必须显式允许 principal:owner，且所有快照读取都重新检查当前策略。
+	if principal.Kind == security.IdentityOwner && principal.AuthMethod == security.AuthMethodOwnerSession {
+		scopes = append(scopes, security.ScopeDataRead)
+	}
 	sort.Strings(scopes)
 	for index := 1; index < len(scopes); index++ {
 		if scopes[index] == scopes[index-1] {

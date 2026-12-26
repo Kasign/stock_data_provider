@@ -122,6 +122,26 @@ func TestDataAuthorizationOwnerIssuesAndRechecksCurrentPolicy(t *testing.T) {
 	}
 }
 
+func TestDataAuthorizationOwnerAllowsOwnerSessionReadWhenPolicyAllowsOwner(t *testing.T) {
+	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
+	owner, policyStore, _ := newDataAuthorizationTestOwner(t, now)
+	policyStore.current.Policy.AllowedSubjects = []string{"principal:owner"}
+	ctx, err := security.WithPrincipal(context.Background(), security.Principal{
+		Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshotRef := "data_snapshot:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	authorizationRef, err := owner.Issue(ctx, snapshotRef, "quant_analysis")
+	if err != nil {
+		t.Fatalf("Owner Session should receive the narrow data:read capability when policy allows principal:owner: %v", err)
+	}
+	if err := owner.AuthorizeRead(ctx, authorizationRef, snapshotRef, "quant_analysis"); err != nil {
+		t.Fatalf("Owner Session authorized read failed: %v", err)
+	}
+}
+
 func TestDataAuthorizationOwnerFailsClosedWithoutPrincipalOrPolicy(t *testing.T) {
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	owner, policyStore, _ := newDataAuthorizationTestOwner(t, now)
