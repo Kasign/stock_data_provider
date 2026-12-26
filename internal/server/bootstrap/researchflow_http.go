@@ -20,6 +20,7 @@ import (
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/publicdto"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
 type researchflowHTTPHandler struct {
