@@ -45,4 +45,18 @@ func TestQuantBacktestParameterSchemaIsStrictAndDocumented(t *testing.T) {
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, golden); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant backtest applicability rejected valid strategy selection: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
+	var reversed map[string]any
+	if err := json.Unmarshal(golden, &reversed); err != nil {
+		t.Fatal(err)
+	}
+	reversed["start_date"] = "2026-12-20"
+	reversed["end_date"] = "2026-10-01"
+	reversedJSON, err := json.Marshal(reversed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, reversedJSON); err != nil ||
+		applicable || reason != "quant_backtest_parameters_invalid" {
+		t.Fatalf("reversed date range applicability = %v, %q, %v", applicable, reason, err)
+	}
 }
