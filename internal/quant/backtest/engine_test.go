@@ -457,4 +457,11 @@ func TestValidateResultLedgerReconcilesRoundTripAndRejectsUnexplainedDailyCash(t
 	if err := ValidateResultLedger(config, inconsistent); err == nil {
 		t.Fatal("cash movement without a trade must be rejected")
 	}
+
+	inconsistentTrade := result
+	inconsistentTrade.Trades = append([]Trade(nil), result.Trades...)
+	inconsistentTrade.Trades[0].Commission = "0.01"
+	if err := ValidateResultLedger(config, inconsistentTrade); err == nil {
+		t.Fatal("commission inconsistent with configured fee rate must be rejected")
+	}
 }
