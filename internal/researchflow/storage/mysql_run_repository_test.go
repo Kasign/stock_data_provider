@@ -412,7 +412,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 	if updated, err = repository.CompareAndSwapStage(ctx, nextStage.Version, terminalStage); err == nil || updated {
 		t.Fatalf("Stage CAS accepted ready -> succeeded; Worker result transaction must own completion")
 	}
-	persistedStage, err := repository.GetStage(ctx, stageRef)
+	persistedStage, err := restartedRepository.GetStage(ctx, stageRef)
 	if err != nil {
 		t.Fatalf("reload Stage after rejected completion CAS: %v", err)
 	}
@@ -628,14 +628,19 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if err := repository.CommitWorkerResult(ctx, commitInput); err != nil {
 		t.Fatalf("CommitWorkerResult after removing failure injection: %v", err)
 	}
-	persistedAttempt, err := repository.GetAttempt(ctx, attempt.Ref)
+	// 模拟 Worker/进程重启：创建全新的 Repository 实例，再从 MariaDB 恢复 Attempt、Stage 和 Output。
+	restartedRepository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
+	if err != nil {
+		t.Fatalf("recreate Researchflow repository after Worker restart: %v", err)
+	}
+	persistedAttempt, err := restartedRepository.GetAttempt(ctx, attempt.Ref)
 	if err != nil || persistedAttempt.Status != domain.AttemptDegraded ||
 		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil ||
 		len(persistedAttempt.ReasonCodes) != 1 || persistedAttempt.ReasonCodes[0] != "test_quality_degraded" ||
 		len(persistedAttempt.DiagnosticRefs) != 1 || persistedAttempt.DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt = %+v err=%v", persistedAttempt, err)
 	}
-	attemptHistory, err := repository.ListAttemptsForRun(ctx, runRef)
+	attemptHistory, err := restartedRepository.ListAttemptsForRun(ctx, runRef)
 	if err != nil || len(attemptHistory) != 1 || len(attemptHistory[0].ReasonCodes) != 1 || attemptHistory[0].ReasonCodes[0] != "test_quality_degraded" ||
 		len(attemptHistory[0].DiagnosticRefs) != 1 || attemptHistory[0].DiagnosticRefs[0] != `{"source":"test","detail":"fallback used"}` {
 		t.Fatalf("persisted Attempt history = %+v err=%v", attemptHistory, err)
@@ -646,12 +651,12 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		*persistedStage.OutputRef == *persistedStage.QualitySummaryRef {
 		t.Fatalf("persisted Stage = %+v err=%v", persistedStage, err)
 	}
-	payload, err := repository.GetStageOutputResource(ctx, *persistedStage.OutputRef)
+	payload, err := restartedRepository.GetStageOutputResource(ctx, *persistedStage.OutputRef)
 	if err != nil || payload.Kind != "payload" || string(payload.Content) != `{"trend":"up"}` ||
 		payload.RegistryVersion != "1.0.0" || payload.SchemaRef != "schema://quant/trend/1.0.0" {
 		t.Fatalf("persisted Payload resource = %+v err=%v", payload, err)
 	}
-	quality, err := repository.GetStageOutputResource(ctx, *persistedStage.QualitySummaryRef)
+	quality, err := restartedRepository.GetStageOutputResource(ctx, *persistedStage.QualitySummaryRef)
 	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"degraded"}` ||
 		quality.SchemaRef != "schema://quality/trend/1.0.0" {
 		t.Fatalf("persisted QualitySummary resource = %+v err=%v", quality, err)
