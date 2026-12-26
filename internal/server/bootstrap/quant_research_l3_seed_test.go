@@ -281,8 +281,8 @@ func l3SeedPublishPolicy(
 		allowedSubjects = append(allowedSubjects, "principal:owner")
 	}
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion: authorization.DataAccessPolicySchemaVersion,
-		Status:        authorization.PolicyApproved,
+		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
+		Status:          authorization.PolicyApproved,
 		AllowedSubjects: allowedSubjects,
 		AllowedPurposes: []string{allowedPurpose},
 		RequiredScopes:  []string{security.ScopeDataRead},
