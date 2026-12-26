@@ -28,7 +28,13 @@ func (r *MySQLRunRepository) ListRuns(
 	query := `SELECT
 		r.run_ref, r.status, r.template_ref, r.template_version,
 		r.system_as_of, r.created_at, r.started_at, r.finished_at,
-		(r.result_ref IS NOT NULL OR r.result_summary_ref IS NOT NULL OR EXISTS (
+		(EXISTS (
+			SELECT 1 FROM researchflow_run_results rr
+			WHERE rr.run_ref = r.run_ref AND rr.result_ref = r.result_ref
+		) OR EXISTS (
+			SELECT 1 FROM researchflow_result_summaries rs
+			WHERE rs.run_ref = r.run_ref AND rs.result_summary_ref = r.result_summary_ref
+		) OR EXISTS (
 			SELECT 1
 			FROM researchflow_stages s
 			INNER JOIN researchflow_stage_output_resources payload
