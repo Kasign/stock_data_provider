@@ -72,6 +72,13 @@ type DailyBarsBacktestBar struct {
 }
 
 // DailyBarsBacktestPayload 是首阶段单证券、日频、未复权的完整日线输入。
+type DailyBarsBacktestExcludedBar struct {
+	TradeDate string `json:"trade_date,omitempty"`
+	SourceRef string `json:"source_ref,omitempty"`
+	Reason    string `json:"reason"`
+}
+
+// DailyBarsBacktestPayload 是单证券、日频、未复权的回测日线输入。
 type DailyBarsBacktestPayload struct {
 	SchemaVersion      string                    `json:"schema_version"`
 	PayloadKind        string                    `json:"payload_kind"`
@@ -85,6 +92,7 @@ type DailyBarsBacktestPayload struct {
 	Warnings           []string                  `json:"warnings"`
 	CoverageEvidence   DailyBarsBacktestCoverage `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar    `json:"bars"`
+	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
 }
 
 // DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
@@ -157,6 +165,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			CoverageSufficient: coverage.CoverageSufficient, Warnings: coverageWarnings,
 		},
 		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
+		ExcludedBars: make([]DailyBarsBacktestExcludedBar, 0),
 	}
 	if coverage.CalendarQualityStatus == QualityDegraded || !coverage.CoverageSufficient ||
 		snapshot.QualityStatus == QualityDegraded {
@@ -164,53 +173,71 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	}
 	previousDate := ""
 	providerInterfaceVersions := make(map[string]string)
+	excludeBar := func(bar DailyBar, reason string) {
+		// 单条日线不满足回测条件时保留排除记录，其他日期仍可用于分析。
+		payload.ExcludedBars = append(payload.ExcludedBars, DailyBarsBacktestExcludedBar{
+			TradeDate: bar.TradeDate, SourceRef: bar.Source, Reason: reason,
+		})
+		payload.QualityStatus = QualityDegraded
+	}
 	for index, bar := range snapshot.Bars {
 		if bar.IsPartial || !validCloseSeriesDate(bar.TradeDate) ||
 			bar.TradeDate < query.StartDate || bar.TradeDate > query.EndDate ||
 			(previousDate != "" && bar.TradeDate <= previousDate) {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d has a partial, invalid, out-of-range or unordered trade date", index)
+			excludeBar(bar, "partial_invalid_out_of_range_or_unordered_trade_date")
+			continue
 		}
 		previousDate = bar.TradeDate
 		if bar.Symbol != snapshot.Symbol || bar.Period != "1d" || bar.AdjustmentBasis != AdjustmentNone {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d identity or adjustment basis mismatch", index)
+			excludeBar(bar, "security_interval_or_adjustment_identity_mismatch")
+			continue
 		}
 		if bar.QualityStatus != QualityValid && bar.QualityStatus != QualityDegraded {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d quality %q is not valid", index, bar.QualityStatus)
+			excludeBar(bar, "bar_quality_invalid")
+			continue
 		}
 		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) ||
 			strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) ||
 			strings.TrimSpace(bar.NormalizationVersion) == "" {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d source or normalization version is missing", index)
+			excludeBar(bar, "source_or_normalization_version_missing")
+			continue
 		}
 		if len(query.AllowedProviderCodes) > 0 && !containsCloseSeriesProvider(query.AllowedProviderCodes, bar.Source) {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d source %q is outside the PIT provider allowlist", index, bar.Source)
+			excludeBar(bar, "source_outside_pit_provider_allowlist")
+			continue
 		}
 		if prior, ok := providerInterfaceVersions[bar.Source]; ok && prior != bar.SourceVersion {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest source %q has inconsistent provider interface versions", bar.Source)
+			excludeBar(bar, "provider_interface_version_inconsistent")
+			continue
 		}
-		providerInterfaceVersions[bar.Source] = bar.SourceVersion
 		if bar.ExactValues == nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d has no exact-value evidence", index)
+			excludeBar(bar, "exact_price_evidence_missing")
+			continue
 		}
 		exact := bar.ExactValues
 		openEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Open, exact.OpenEvidence, true)
 		if err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Open: %w", index, err)
+			excludeBar(bar, "open_price_evidence_invalid")
+			continue
 		}
 		highEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.High, exact.HighEvidence, true)
 		if err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d High: %w", index, err)
+			excludeBar(bar, "high_price_evidence_invalid")
+			continue
 		}
 		lowEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Low, exact.LowEvidence, true)
 		if err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Low: %w", index, err)
+			excludeBar(bar, "low_price_evidence_invalid")
+			continue
 		}
 		closeEvidence, err := validateBacktestDecimalEvidence(bar.Source, exact.Close, exact.CloseEvidence, true)
 		if err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d Close: %w", index, err)
+			excludeBar(bar, "close_price_evidence_invalid")
+			continue
 		}
 		if err := validateBacktestOHLC(exact.Open, exact.High, exact.Low, exact.Close); err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d OHLC: %w", index, err)
+			excludeBar(bar, "ohlc_values_inconsistent")
+			continue
 		}
 		result := DailyBarsBacktestBar{
 			TradeDate: bar.TradeDate, Open: exact.Open, High: exact.High, Low: exact.Low, Close: exact.Close,
@@ -255,14 +282,19 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		reasons, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons)
 		if err != nil {
-			return DailyBarsBacktestInput{}, fmt.Errorf("bar %d quality reasons: %w", index, err)
+			excludeBar(bar, "quality_reasons_invalid")
+			continue
 		}
 		result.QualityReasons = reasons
+		providerInterfaceVersions[bar.Source] = bar.SourceVersion
 		payload.Bars = append(payload.Bars, result)
 		// 降级日线仍保留真实价格；将质量状态传递给回测结果，不把它伪装成完整数据。
 		if bar.QualityStatus == QualityDegraded {
 			payload.QualityStatus = QualityDegraded
 		}
+	}
+	if len(payload.Bars) == 0 {
+		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest has no usable OHLC bars")
 	}
 	sources := make([]DailyBarsBacktestSource, 0, len(providerInterfaceVersions))
 	for source, version := range providerInterfaceVersions {
