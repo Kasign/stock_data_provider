@@ -162,7 +162,7 @@ export function bindQuantStrategies({ getSettings }) {
       " 策略 " + view.strategyRef + " v" + view.strategyVersion + " · " + view.symbol;
     if (ref) ref.textContent = "Run " + view.runRef + " · 快照 " + view.snapshotRef +
       " · Manifest " + view.manifestFingerprint + " · Payload " + view.payloadFingerprint +
-      " · 来源 " + view.sources.map(source => source.source_ref + "@" + source.provider_interface_version).join("、");
+      " · 来源 " + view.sources.map(source => source.source_ref + "@" + (source.provider_interface_version || "版本未知")).join("、");
     const result = view.result;
     const values = [
       ["交易次数", String(result.trades.length)],
