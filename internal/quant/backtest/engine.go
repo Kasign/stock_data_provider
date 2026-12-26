@@ -315,7 +315,7 @@ func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, c
 	pnl := new(big.Rat).Sub(proceeds, pos.costBasis)
 	trade := Trade{
 		DecisionDate: decision.TradeDate, TradeDate: bar.TradeDate, Side: "sell", Quantity: pos.quantity,
-		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
+		ReferenceOpen: bar.Open, ExecutionPrice: exactDecimal(price), Notional: money(notional),
 		Commission: money(fee), Tax: money(tax), CashAfter: money(newCash), PositionAfter: 0, Simulated: true,
 	}
 	return trade, newCash, pnl, nil

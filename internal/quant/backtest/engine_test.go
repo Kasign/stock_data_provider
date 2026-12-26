@@ -134,3 +134,23 @@ func TestRunDoesNotSellSameDayPositionAndAllowsExitNextDay(t *testing.T) {
 		t.Fatalf("T+1 exit did not execute on the next session: %+v", result.Trades)
 	}
 }
+
+func TestRunPreservesExactSellExecutionPricePrecision(t *testing.T) {
+	config := testConfig()
+	config.SlippageRate = "0"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10.123456789", Close: "10.2"},
+		{TradeDate: "2026-01-07", Open: "10.987654321", Close: "10.8"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 2 || result.Trades[1].ExecutionPrice != "10.987654321" {
+		t.Fatalf("sell execution price precision was changed: %+v", result.Trades)
+	}
+}
