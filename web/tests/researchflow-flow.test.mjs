@@ -53,7 +53,7 @@ test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数
   assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-02-30" }), /日期/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-12-21" }), /日期/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, strategyVersion: 0 }), /固定策略版本/);
-  assert.throws(() => buildQuantBacktestCommand({ ...base, config: { ...base.config, buyFeeRate: "NaN" } }), /成本/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, config: { ...base.config, buyFeeRate: "NaN" } }), /配置/ );
 });
 
 test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化结果", () => {
