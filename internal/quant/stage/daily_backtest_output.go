@@ -39,9 +39,9 @@ type DailyBacktestOutput struct {
 	QualityStatus       string                     `json:"quality_status"`
 	CoverageEvidence    DailyBacktestCoverage      `json:"coverage_evidence"`
 	ExcludedBars        []DailyBacktestExcludedBar `json:"excluded_bars"`
-	Warnings            []string                                `json:"warnings"`
-	Config              backtest.Config                         `json:"config"`
-	Result              backtest.Result                         `json:"result"`
+	Warnings            []string                   `json:"warnings"`
+	Config              backtest.Config            `json:"config"`
+	Result              backtest.Result            `json:"result"`
 }
 
 // ValidateDailyBacktestOutputJSON 校验回测输出身份、输入指纹和模拟账本的基本一致性。
