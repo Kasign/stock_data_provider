@@ -805,10 +805,10 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		Ref: recoveryStageSnapshot.StageRef, RunRef: recoveryStageSnapshot.RunRef,
 		Code: recoveryStageSnapshot.StageCode, Status: researchflowdomain.StageReady,
 		Version: recoveryStageSnapshot.Version + 1, Required: recoveryStageSnapshot.Required,
-		Dependencies: append([]string(nil), recoveryStageSnapshot.DependencyStageRefs...),
+		Dependencies:   append([]string(nil), recoveryStageSnapshot.DependencyStageRefs...),
 		RetryPolicyRef: recoveryStageSnapshot.RetryPolicyRef, AttemptNo: recoveryStageSnapshot.AttemptNo,
 		DiagnosticRefs: append([]string(nil), recoveryStageSnapshot.DiagnosticRefs...),
-		ReasonCodes: append([]string(nil), recoveryStageSnapshot.ReasonCodes...),
+		ReasonCodes:    append([]string(nil), recoveryStageSnapshot.ReasonCodes...),
 	}
 	updated, err := recoveryRepository.CompareAndSwapStage(ctx, recoveryStageSnapshot.Version, readyStage)
 	if err != nil || !updated {
