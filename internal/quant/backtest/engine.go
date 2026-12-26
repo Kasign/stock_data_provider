@@ -93,13 +93,13 @@ type RuleGroupEvaluation struct {
 
 // Config 保存本次模拟的资金、交易单位、手续费、税费和滑点假设。
 type Config struct {
-	InitialCash  string
-	TradeUnit    int64
-	BuyFeeRate   string
-	SellFeeRate  string
-	SellTaxRate  string
-	SlippageRate string
-	MinimumFee   string
+	InitialCash  string `json:"initial_cash"`
+	TradeUnit    int64  `json:"trade_unit"`
+	BuyFeeRate   string `json:"buy_fee_rate"`
+	SellFeeRate  string `json:"sell_fee_rate"`
+	SellTaxRate  string `json:"sell_tax_rate"`
+	SlippageRate string `json:"slippage_rate"`
+	MinimumFee   string `json:"minimum_fee"`
 }
 
 // Trade 是按下一条可用交易日线开盘价模拟的成交记录。
