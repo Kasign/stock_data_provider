@@ -207,3 +207,48 @@ func TestBuildDailyBarsBacktestInputDoesNotDiscardValidBarsForInvalidAggregateSt
 		t.Fatalf("snapshot with independently valid bars should verify: %v", err)
 	}
 }
+
+
+func TestBuildDailyBarsBacktestInputDegradesInvalidOptionalVolumeAndAmount(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	// OHLC 仍有完整精确证据；可选成交量/成交额证据损坏时不应丢弃整根日线。
+	snapshot.Bars[0].ExactValues.RawVolumeEvidence = nil
+	snapshot.Bars[0].RawAmountUnit = ""
+	snapshot.Bars[0].ExactValues.AmountCNYEvidence = backtestEvidence("120001.00")
+
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("invalid optional fields must not block price-only backtest input: %v", err)
+	}
+	if len(input.Payload.Bars) != 1 {
+		t.Fatalf("valid OHLC bar was discarded: %+v", input.Payload)
+	}
+	bar := input.Payload.Bars[0]
+	if bar.Open != "10.00" || bar.Close != "10.50" {
+		t.Fatalf("exact OHLC values were changed: %+v", bar)
+	}
+	if bar.RawVolume != nil || bar.RawAmount != nil || bar.AmountCNY != nil {
+		t.Fatalf("invalid optional values must be omitted: %+v", bar)
+	}
+	if bar.QualityStatus != QualityDegraded || input.Payload.QualityStatus != QualityDegraded {
+		t.Fatalf("invalid optional evidence must be disclosed as degraded: %+v", input.Payload)
+	}
+	requiredReasons := map[string]bool{
+		"optional_raw_volume_unusable": false,
+		"optional_raw_amount_unusable": false,
+		"optional_amount_cny_unusable": false,
+	}
+	for _, reason := range bar.QualityReasons {
+		if _, exists := requiredReasons[reason]; exists {
+			requiredReasons[reason] = true
+		}
+	}
+	for reason, found := range requiredReasons {
+		if !found {
+			t.Fatalf("missing optional evidence reason %q: %+v", reason, bar.QualityReasons)
+		}
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("payload with omitted optional fields should pass manifest verification: %v", err)
+	}
+}
