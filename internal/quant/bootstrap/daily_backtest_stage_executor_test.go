@@ -9,14 +9,12 @@ import (
 	"testing"
 	"time"
 
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/registry"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
-
-	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
-	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
-)
 
 // 这些未配置端口仅用于证明失败前不会触发 Data 或策略读取。
 type uncalledDailyBacktestCreator struct {
