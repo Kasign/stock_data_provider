@@ -116,8 +116,8 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	Group      string             `json:"group"`              // entry 或 exit，说明规则属于哪一组。
-	RuleID     string             `json:"rule_id"`            // 对应策略定义中的稳定规则 ID。
+	Group      string             `json:"group"`   // entry 或 exit，说明规则属于哪一组。
+	RuleID     string             `json:"rule_id"` // 对应策略定义中的稳定规则 ID。
 	ResultID   string             `json:"result_id,omitempty"`
 	ResultType string             `json:"result_type,omitempty"`
 	Status     StrategyRuleStatus `json:"status"`

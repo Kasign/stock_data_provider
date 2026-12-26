@@ -123,11 +123,17 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		counts := groupCounts[group]
 		switch status {
 		case "matched":
-			if counts["matched"] == 0 { return ErrInvalidStrategyEvaluationOutput }
+			if counts["matched"] == 0 {
+				return ErrInvalidStrategyEvaluationOutput
+			}
 		case "not_matched":
-			if counts["not_matched"] == 0 { return ErrInvalidStrategyEvaluationOutput }
+			if counts["not_matched"] == 0 {
+				return ErrInvalidStrategyEvaluationOutput
+			}
 		case "not_evaluable":
-			if counts["not_evaluable"] == 0 { return ErrInvalidStrategyEvaluationOutput }
+			if counts["not_evaluable"] == 0 {
+				return ErrInvalidStrategyEvaluationOutput
+			}
 		}
 	}
 	return nil

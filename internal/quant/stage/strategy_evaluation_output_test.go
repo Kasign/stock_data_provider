@@ -19,12 +19,12 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 		RuleResults: []StrategyEvaluationRuleOutput{
 			{
 				Group: "entry", RuleID: "momentum_20d_up",
-				ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 				ResultType: "factor", Status: "matched", Actual: "0.08",
 			},
 			{
 				Group: "exit", RuleID: "momentum_20d_down",
-				ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+				ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
 				ResultType: "factor", Status: "matched", Actual: "-0.03",
 			},
 		},
@@ -187,7 +187,7 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 	output.EntryStatus = "not_matched"
 	output.RuleResults = []StrategyEvaluationRuleOutput{
 		{
-				Group:      "entry",
+			Group:      "entry",
 			RuleID:     "known_false",
 			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			ResultType: "factor",
