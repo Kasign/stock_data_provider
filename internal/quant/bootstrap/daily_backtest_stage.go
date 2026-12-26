@@ -208,10 +208,10 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	coverageInput := snapshot.Payload.CoverageEvidence
 	coverage := quantstage.DailyBacktestCoverage{
 		CalendarQualityStatus: coverageInput.CalendarQualityStatus,
-		ExpectedTradingDays: coverageInput.ExpectedTradingDays, RequestedLimit: coverageInput.RequestedLimit,
+		ExpectedTradingDays:   coverageInput.ExpectedTradingDays, RequestedLimit: coverageInput.RequestedLimit,
 		MinimumRequiredBars: coverageInput.MinimumRequiredBars, CoverageBasis: coverageInput.CoverageBasis,
 		CoverageSufficient: coverageInput.CoverageSufficient,
-		Warnings: append([]string{}, coverageInput.Warnings...),
+		Warnings:           append([]string{}, coverageInput.Warnings...),
 	}
 	warnings = append(warnings, coverage.Warnings...)
 	excludedBars := make([]quantstage.DailyBacktestExcludedBar, 0, len(snapshot.Payload.ExcludedBars))
@@ -238,7 +238,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
 		CoverageEvidence: coverage,
-		ExcludedBars:     excludedBars, Warnings: warnings,
+		ExcludedBars:     excludedBars, Warnings:           warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
