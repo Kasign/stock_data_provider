@@ -79,7 +79,7 @@ func productionFactorEntries() []Entry {
 			QualityPolicy: QualityPolicy{
 				MinimumCoverage:       1,
 				MissingHandling:       "reject",
-				QualityStates:         []string{"valid"},
+				QualityStates:         []string{"valid", "degraded"},
 				UnavailableConditions: []string{"insufficient_data"},
 			},
 			SampleCount: SampleCountPolicy{
