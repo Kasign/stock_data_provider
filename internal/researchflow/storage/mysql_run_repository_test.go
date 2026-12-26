@@ -628,8 +628,17 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if err := repository.CommitWorkerResult(ctx, commitInput); err != nil {
 		t.Fatalf("CommitWorkerResult after removing failure injection: %v", err)
 	}
-	// 模拟 Worker/进程重启：创建全新的 Repository 实例，再从 MariaDB 恢复 Attempt、Stage 和 Output。
-	restartedRepository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
+	// 模拟 Worker/进程重启：创建新的 SQL 连接池和 Repository，再从 MariaDB 恢复 Run、Attempt、Stage 和 Output。
+	recoveryConnector, err := mysql.NewConnector(config)
+	if err != nil {
+		t.Fatalf("create recovery MariaDB connector: %v", err)
+	}
+	recoveryDB, err := platformstorage.OpenSQL(ctx, recoveryConnector, platformstorage.DefaultSQLConfig())
+	if err != nil {
+		t.Fatalf("open recovery MariaDB connection: %v", err)
+	}
+	defer recoveryDB.Close()
+	restartedRepository, err := NewMySQLRunRepository(recoveryDB, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
 	if err != nil {
 		t.Fatalf("recreate Researchflow repository after Worker restart: %v", err)
 	}
