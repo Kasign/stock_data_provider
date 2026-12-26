@@ -146,7 +146,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 	if p.SchemaVersion != DailyBarsBacktestPayloadSchemaVersion || p.PayloadKind != DailyBarsBacktestPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.Symbol) || p.Interval != "1d" || !validCloseSeriesDate(p.StartDate) ||
 		!validCloseSeriesDate(p.EndDate) || p.StartDate > p.EndDate || p.AdjustmentBasis != AdjustmentNone ||
-		!validDailyBarsCloseSeriesNonBlank(p.TradingCalendarRef) || p.QualityStatus != QualityValid {
+		!validDailyBarsCloseSeriesNonBlank(p.TradingCalendarRef) || (p.QualityStatus != QualityValid && p.QualityStatus != QualityDegraded) {
 		return errors.New("daily-bars backtest payload identity or quality is invalid")
 	}
 	c := p.CoverageEvidence
