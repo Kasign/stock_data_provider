@@ -44,10 +44,10 @@ const (
 	quantRiskParameterSchemaVersion           = "1.0.0"
 	quantRiskApplicabilityRuleRef             = "quant.risk.always"
 	quantRiskApplicabilityVersion             = "1.0.0"
-	quantBacktestParameterSchemaRef            = "doc/researchflow/schema/quant-backtest-parameters-1.0.0.schema.json"
-	quantBacktestParameterSchemaVersion        = "1.0.0"
-	quantBacktestApplicabilityRuleRef           = "quant.backtest.parameters.valid"
-	quantBacktestApplicabilityVersion           = "1.0.0"
+	quantBacktestParameterSchemaRef           = "doc/researchflow/schema/quant-backtest-parameters-1.0.0.schema.json"
+	quantBacktestParameterSchemaVersion       = "1.0.0"
+	quantBacktestApplicabilityRuleRef         = "quant.backtest.parameters.valid"
+	quantBacktestApplicabilityVersion         = "1.0.0"
 	quantStrategyApplicabilityRuleRef         = "quant.strategy.selected"
 	quantStrategyApplicabilityVersion         = "1.0.0"
 	quantResearchParameterSchemaRef           = "doc/researchflow/schema/quant-research-parameters-2.0.0.schema.json"
@@ -117,7 +117,7 @@ func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 		quantTrendParameterSchemaRef:          quantTrendParameterSchemaVersion,
 		quantRiskParameterSchemaRef:           quantRiskParameterSchemaVersion,
 		quantResearchParameterSchemaRef:       quantResearchParameterSchemaVersion,
-		quantBacktestParameterSchemaRef:      quantBacktestParameterSchemaVersion,
+		quantBacktestParameterSchemaRef:       quantBacktestParameterSchemaVersion,
 		reportResearchParameterSchemaRef:      reportResearchParameterSchemaVersion,
 	}
 	version, ok := versions[ref]
