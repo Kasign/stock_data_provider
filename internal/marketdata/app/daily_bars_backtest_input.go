@@ -71,7 +71,7 @@ type DailyBarsBacktestBar struct {
 	QualityReasons       []string      `json:"quality_reasons"`
 }
 
-// DailyBarsBacktestPayload 是首阶段单证券、日频、未复权的完整日线输入。
+// DailyBarsBacktestExcludedBar 记录未进入回测的日线及排除原因。
 type DailyBarsBacktestExcludedBar struct {
 	TradeDate string `json:"trade_date,omitempty"`
 	SourceRef string `json:"source_ref,omitempty"`
