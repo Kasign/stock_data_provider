@@ -170,7 +170,6 @@ func validateTradeLedger(
 	return nil
 }
 
-
 // validateDecisionOutcomes 确保每条决策的执行结果与真实成交一一对应。
 // 历史结果可能被重新读取或迁移，不能只检查切片非空就认为决策账本可信。
 func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint) error {
