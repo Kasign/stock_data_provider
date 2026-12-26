@@ -172,9 +172,14 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 
 	qualityStatus := snapshot.Payload.QualityStatus
-	warnings := append([]string(nil), snapshot.Payload.Warnings...)
-	warnings = append(warnings, snapshot.Payload.CoverageEvidence.Warnings...)
-	if !snapshot.Payload.CoverageEvidence.CoverageSufficient || len(snapshot.Payload.ExcludedBars) > 0 {
+	warnings := append([]string{}, snapshot.Payload.Warnings...)
+	coverage := snapshot.Payload.CoverageEvidence
+	if coverage.Warnings == nil {
+		coverage.Warnings = []string{}
+	}
+	warnings = append(warnings, coverage.Warnings...)
+	excludedBars := append([]quantcontract.DailyBarsBacktestExcludedBar{}, snapshot.Payload.ExcludedBars...)
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
@@ -184,8 +189,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
-		CoverageEvidence: snapshot.Payload.CoverageEvidence,
-		ExcludedBars: snapshot.Payload.ExcludedBars, Warnings: warnings,
+		CoverageEvidence: coverage,
+		ExcludedBars: excludedBars, Warnings: warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
@@ -194,8 +199,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	qualityJSON, err := json.Marshal(dailyBacktestQualitySummary{
 		Status: qualityStatus, TradingDays: len(result.Daily), TradeCount: len(result.Trades),
-		ExcludedBarCount: len(snapshot.Payload.ExcludedBars),
-		CoverageSufficient: snapshot.Payload.CoverageEvidence.CoverageSufficient,
+		ExcludedBarCount: len(excludedBars),
+		CoverageSufficient: coverage.CoverageSufficient,
 		Warnings: warnings,
 	})
 	if err != nil {
