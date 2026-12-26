@@ -317,8 +317,12 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 				}
 			} else {
 				// 没有该日规则组结果时明确记为不可评估，不能静默跳过这一天。
+				ruleGroup := "entry"
+				if pos.quantity > 0 {
+					ruleGroup = "exit"
+				}
 				decision = Decision{
-					TradeDate: bar.TradeDate, RuleGroup: map[bool]string{true: "exit", false: "entry"}[pos.quantity > 0],
+					TradeDate: bar.TradeDate, RuleGroup: ruleGroup,
 					Status: EvaluationNotEvaluable, Action: ActionHold, Reason: "rule_group_evaluation_missing",
 				}
 			}
@@ -344,7 +348,7 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 
 	if pending != nil {
 		result.DecisionOutcomes = append(result.DecisionOutcomes, DecisionOutcome{
-			DecisionDate: pending.TradeDate, Action: pending.Action,
+			DecisionDate: pending.TradeDate, RuleGroup: pending.RuleGroup, Action: pending.Action,
 			Status: "unexecuted", Reason: "no_next_trading_day_bar",
 		})
 	}

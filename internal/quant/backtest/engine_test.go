@@ -241,9 +241,12 @@ func TestRunWithRuleGroupsSelectsGroupFromCurrentPosition(t *testing.T) {
 		result.Trades[1].Side != "sell" || result.Trades[1].TradeDate != "2026-01-08" {
 		t.Fatalf("rule groups were not selected from the current position: %+v", result.Trades)
 	}
-	if len(result.DecisionOutcomes) != 3 || result.DecisionOutcomes[1].Status != "not_matched" ||
+	if len(result.DecisionOutcomes) != 3 ||
+		result.DecisionOutcomes[0].RuleGroup != "entry" ||
+		result.DecisionOutcomes[1].Status != "not_matched" ||
 		result.DecisionOutcomes[1].RuleGroup != "exit" ||
-		result.DecisionOutcomes[1].Reason != "exit_condition_false" {
+		result.DecisionOutcomes[1].Reason != "exit_condition_false" ||
+		result.DecisionOutcomes[2].RuleGroup != "exit" {
 		t.Fatalf("exit-group non-match was not preserved: %+v", result.DecisionOutcomes)
 	}
 }
