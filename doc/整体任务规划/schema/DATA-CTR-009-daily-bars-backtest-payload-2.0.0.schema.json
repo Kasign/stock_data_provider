@@ -77,7 +77,9 @@
         "calendar_quality_status": {
           "enum": [
             "valid",
-            "degraded"
+            "degraded",
+            "stale",
+            "unknown"
           ]
         },
         "expected_trading_days": {
@@ -330,7 +332,9 @@
         "quality_status": {
           "enum": [
             "valid",
-            "degraded"
+            "degraded",
+            "stale",
+            "unknown"
           ]
         },
         "quality_reasons": {
