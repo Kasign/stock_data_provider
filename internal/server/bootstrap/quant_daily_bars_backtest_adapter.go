@@ -102,10 +102,11 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 	for _, bar := range snapshot.Payload.Bars {
 		bars[bar.TradeDate] = dailyBarPrices{open: bar.Open, close: bar.Close}
 	}
-	for _, point := range output.Result.Daily {
-		bar, ok := bars[point.TradeDate]
-		if !ok || point.Close != bar.close {
-			return fmt.Errorf("daily backtest close on %s does not match original Data Snapshot", point.TradeDate)
+	// 每日账本必须按原快照顺序逐日一一对应；仅比较数量和日期集合会漏掉重复日期替换缺失日期的问题。
+	for index, point := range output.Result.Daily {
+		bar := snapshot.Payload.Bars[index]
+		if point.TradeDate != bar.TradeDate || point.Close != bar.Close {
+			return fmt.Errorf("daily backtest row %d does not match original Data Snapshot date or close", index)
 		}
 	}
 	for _, trade := range output.Result.Trades {
