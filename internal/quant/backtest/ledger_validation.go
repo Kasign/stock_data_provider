@@ -198,6 +198,9 @@ func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint) 
 			if !validDate(outcome.TradeDate) || outcome.TradeDate <= outcome.DecisionDate {
 				return fmt.Errorf("decision outcome execution date is invalid on %s", outcome.DecisionDate)
 			}
+			if _, exists := dailyByDate[outcome.TradeDate]; !exists {
+				return fmt.Errorf("decision outcome execution date %s is absent from daily ledger", outcome.TradeDate)
+			}
 		}
 		if _, exists := outcomesByDecision[outcome.DecisionDate]; exists {
 			return fmt.Errorf("duplicate decision outcome on %s", outcome.DecisionDate)
