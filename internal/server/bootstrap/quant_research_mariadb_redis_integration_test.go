@@ -875,6 +875,17 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	if err := quantstage.ValidateDailyBacktestOutputJSON(recoveredOutput.Content); err != nil {
 		t.Fatalf("recovered backtest Stage Output failed production validation: %v", err)
 	}
+	recoveredReadBack, err := backtestReadPort.ReadStageOutput(
+		principalCtx, recoveryRun.Run.RunRef, "quant.backtest",
+	)
+	if err != nil {
+		t.Fatalf("Owner read recovered backtest Stage Output with original Snapshot verification: %v", err)
+	}
+	if recoveredReadBack.RunRef != recoveryRun.Run.RunRef ||
+		recoveredReadBack.StageCode != "quant.backtest" ||
+		!bytes.Equal(recoveredReadBack.Payload, recoveredOutput.Content) {
+		t.Fatalf("Owner read-back differs from recovered Stage Output: %+v", recoveredReadBack)
+	}
 	recoveryChild.stop(t)
 
 	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
