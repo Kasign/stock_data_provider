@@ -186,7 +186,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		payload.ExcludedBars = append(payload.ExcludedBars, excluded)
 		payload.QualityStatus = QualityDegraded
 	}
-	for index, bar := range snapshot.Bars {
+	for _, bar := range snapshot.Bars {
 		if bar.IsPartial || !validCloseSeriesDate(bar.TradeDate) ||
 			bar.TradeDate < query.StartDate || bar.TradeDate > query.EndDate ||
 			(previousDate != "" && bar.TradeDate <= previousDate) {
@@ -254,39 +254,44 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			RecordedAt: optionalCloseSeriesTime(bar.RecordedAt), SystemObservedAt: optionalCloseSeriesTime(bar.SystemObservedAt),
 			QualityStatus: bar.QualityStatus,
 		}
+		// 成交量和成交额不是价格回测的必需输入；证据不完整时只丢弃该可选字段。
+		// 同时把原因和降级状态写入日线，避免下游误以为这些字段可用于流动性分析。
+		qualityReasons := append([]string(nil), bar.QualityReasons...)
+		markOptionalEvidenceUnavailable := func(reason string) {
+			qualityReasons = append(qualityReasons, reason)
+			result.QualityStatus = QualityDegraded
+			payload.QualityStatus = QualityDegraded
+		}
 		if exact.RawVolume != "" {
-			evidence, err := validateBacktestDecimalEvidence(bar.Source, exact.RawVolume, exact.RawVolumeEvidence, false)
-			if err != nil {
-				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume: %w", index, err)
+			evidence, evidenceErr := validateBacktestDecimalEvidence(bar.Source, exact.RawVolume, exact.RawVolumeEvidence, false)
+			if evidenceErr != nil || strings.TrimSpace(bar.RawVolumeUnit) == "" {
+				markOptionalEvidenceUnavailable("optional_raw_volume_unusable")
+			} else {
+				value := exact.RawVolume
+				result.RawVolume, result.RawVolumeEvidence = &value, &evidence
+				result.RawVolumeUnit = bar.RawVolumeUnit
 			}
-			if strings.TrimSpace(bar.RawVolumeUnit) == "" {
-				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw volume has no unit", index)
-			}
-			value := exact.RawVolume
-			result.RawVolume, result.RawVolumeEvidence = &value, &evidence
-			result.RawVolumeUnit = bar.RawVolumeUnit
 		}
 		if exact.RawAmount != nil {
-			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.RawAmount, exact.RawAmountEvidence, false)
-			if err != nil {
-				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount: %w", index, err)
+			evidence, evidenceErr := validateBacktestDecimalEvidence(bar.Source, *exact.RawAmount, exact.RawAmountEvidence, false)
+			if evidenceErr != nil || strings.TrimSpace(bar.RawAmountUnit) == "" {
+				markOptionalEvidenceUnavailable("optional_raw_amount_unusable")
+			} else {
+				value := *exact.RawAmount
+				result.RawAmount, result.RawAmountEvidence = &value, &evidence
+				result.RawAmountUnit, result.RawAmountField = bar.RawAmountUnit, bar.RawAmountField
 			}
-			if strings.TrimSpace(bar.RawAmountUnit) == "" {
-				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d raw amount has no unit", index)
-			}
-			value := *exact.RawAmount
-			result.RawAmount, result.RawAmountEvidence = &value, &evidence
-			result.RawAmountUnit, result.RawAmountField = bar.RawAmountUnit, bar.RawAmountField
 		}
 		if exact.AmountCNY != nil {
-			evidence, err := validateBacktestDecimalEvidence(bar.Source, *exact.AmountCNY, exact.AmountCNYEvidence, false)
-			if err != nil {
-				return DailyBarsBacktestInput{}, fmt.Errorf("bar %d CNY amount: %w", index, err)
+			evidence, evidenceErr := validateBacktestDecimalEvidence(bar.Source, *exact.AmountCNY, exact.AmountCNYEvidence, false)
+			if evidenceErr != nil {
+				markOptionalEvidenceUnavailable("optional_amount_cny_unusable")
+			} else {
+				value := *exact.AmountCNY
+				result.AmountCNY, result.AmountCNYEvidence = &value, &evidence
 			}
-			value := *exact.AmountCNY
-			result.AmountCNY, result.AmountCNYEvidence = &value, &evidence
 		}
-		reasons, err := canonicalDailyBarsCloseSeriesStringSet(bar.QualityReasons)
+		reasons, err := canonicalDailyBarsCloseSeriesStringSet(qualityReasons)
 		if err != nil {
 			excludeBar(bar, "quality_reasons_invalid")
 			continue
