@@ -688,9 +688,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode quant.backtest parameters: %v", err)
 	}
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion: "1.0.0",
+		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "quant.backtest", TemplateVersion: "1.0.0",
+		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.0",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
