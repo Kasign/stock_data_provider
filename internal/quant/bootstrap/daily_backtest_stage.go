@@ -55,6 +55,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		request.StageCode != QuantDailyBacktestStageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant daily backtest Stage is unavailable")
 	}
+	if err := ctx.Err(); err != nil {
+		return quantStageFailed(request, "quant_backtest_cancelled", err), nil
+	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
 	if err != nil {
 		return quantStageFailed(request, "quant_backtest_resource_policy_invalid", err), nil
