@@ -1,7 +1,7 @@
 # SRV-CTR-001 Researchflow HTTP API 契约
 
 - 契约编号：SRV-CTR-001
-- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：授权领域结果读取）；1.2.0（additive：Owner Run 历史列表）；1.3.0（additive：策略 Stage Output 读取）
+- 契约版本：1.0.0（基础 Run API）；1.1.0（additive：授权领域结果读取）；1.2.0（additive：Owner Run 历史列表）；1.3.0（历史：策略 Stage Output 读取）；1.4.0（additive：策略与日线回测 Stage Output 读取）
 - 状态：FROZEN
 - 冻结日期：2026-11-23
 - 适用分支：repair_all
