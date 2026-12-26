@@ -218,6 +218,52 @@ func TestRunBoundsShareQuantityAfterApplyingTradeUnit(t *testing.T) {
 	}
 }
 
+// 规则组模式必须按每个收盘时点的真实持仓选择入场或退出条件。
+func TestRunWithRuleGroupsSelectsGroupFromCurrentPosition(t *testing.T) {
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "11", Close: "11"},
+		{TradeDate: "2026-01-08", Open: "12", Close: "12"},
+	}
+	evaluations := []RuleGroupEvaluation{
+		{TradeDate: "2026-01-05", EntryStatus: EvaluationMatched, ExitStatus: EvaluationNotEvaluable},
+		// 第二天开盘已买入；此时应忽略仍然 matched 的入场组，读取退出组。
+		{TradeDate: "2026-01-06", EntryStatus: EvaluationMatched, ExitStatus: EvaluationNotMatched, ExitReason: "exit_condition_false"},
+		{TradeDate: "2026-01-07", EntryStatus: EvaluationMatched, ExitStatus: EvaluationMatched},
+	}
+	result, err := RunWithRuleGroups(bars, evaluations, testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 2 || result.Trades[0].Side != "buy" ||
+		result.Trades[0].TradeDate != "2026-01-06" ||
+		result.Trades[1].Side != "sell" || result.Trades[1].TradeDate != "2026-01-08" {
+		t.Fatalf("rule groups were not selected from the current position: %+v", result.Trades)
+	}
+	if len(result.DecisionOutcomes) != 3 || result.DecisionOutcomes[1].Status != "not_matched" ||
+		result.DecisionOutcomes[1].Reason != "exit_condition_false" {
+		t.Fatalf("exit-group non-match was not preserved: %+v", result.DecisionOutcomes)
+	}
+}
+
+func TestRunWithRuleGroupsRejectsDuplicateOrUnknownEvaluation(t *testing.T) {
+	bars := []Bar{{TradeDate: "2026-01-05", Open: "10", Close: "10"}}
+	duplicate := []RuleGroupEvaluation{
+		{TradeDate: "2026-01-05", EntryStatus: EvaluationMatched, ExitStatus: EvaluationMatched},
+		{TradeDate: "2026-01-05", EntryStatus: EvaluationMatched, ExitStatus: EvaluationMatched},
+	}
+	if _, err := RunWithRuleGroups(bars, duplicate, testConfig()); err == nil {
+		t.Fatal("duplicate rule-group evaluations must be rejected")
+	}
+	unknown := []RuleGroupEvaluation{{
+		TradeDate: "2026-01-05", EntryStatus: "unknown", ExitStatus: EvaluationMatched,
+	}}
+	if _, err := RunWithRuleGroups(bars, unknown, testConfig()); err == nil {
+		t.Fatal("unknown rule-group status must be rejected")
+	}
+}
+
 func TestDecisionFromRuleGroupsUsesOnlyPositionRelevantGroup(t *testing.T) {
 	tests := []struct {
 		name        string

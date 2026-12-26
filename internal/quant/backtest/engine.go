@@ -78,6 +78,16 @@ func DecisionFromRuleGroups(
 	return Decision{TradeDate: tradeDate, Status: status, Action: action, Reason: reason}, nil
 }
 
+// RuleGroupEvaluation 保存同一交易日的入场和退出规则组结果。
+// 回测引擎会根据当日持仓状态选择对应规则组，不会把两个组的结果混成一个动作。
+type RuleGroupEvaluation struct {
+	TradeDate   string
+	EntryStatus EvaluationStatus
+	ExitStatus  EvaluationStatus
+	EntryReason string
+	ExitReason  string
+}
+
 // Config 保存本次模拟的资金、交易单位、手续费、税费和滑点假设。
 type Config struct {
 	InitialCash  string
@@ -157,6 +167,16 @@ type parsedConfig struct {
 // Run 执行确定性的日线模拟：收盘决策只在下一条可用日线开盘执行。
 // 缺失日线不补造；无复权输入的结果只代表原始价格损益，不代表含分红送转的总回报。
 func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
+	return run(bars, decisions, nil, config)
+}
+
+// RunWithRuleGroups 在每个交易日收盘后根据当时持仓选择入场或退出规则组。
+// 成交仍由核心 Run 循环安排到下一条可用日线开盘，T+1 和资金约束保持同一实现。
+func RunWithRuleGroups(bars []Bar, evaluations []RuleGroupEvaluation, config Config) (Result, error) {
+	return run(bars, nil, evaluations, config)
+}
+
+func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluation, config Config) (Result, error) {
 	cfg, err := parseConfig(config)
 	if err != nil {
 		return Result{}, err
@@ -177,6 +197,21 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 			return Result{}, fmt.Errorf("%w: invalid OHLC price on %s", ErrInvalidInput, bar.TradeDate)
 		}
 		barDates[bar.TradeDate] = struct{}{}
+	}
+
+	groupEvaluationByDate := make(map[string]RuleGroupEvaluation, len(groupEvaluations))
+	for _, evaluation := range groupEvaluations {
+		if !validDate(evaluation.TradeDate) ||
+			!validEvaluationStatus(evaluation.EntryStatus) || !validEvaluationStatus(evaluation.ExitStatus) {
+			return Result{}, fmt.Errorf("%w: invalid rule-group evaluation on %s", ErrInvalidInput, evaluation.TradeDate)
+		}
+		if _, exists := barDates[evaluation.TradeDate]; !exists {
+			return Result{}, fmt.Errorf("%w: rule-group evaluation date %s has no input bar", ErrInvalidInput, evaluation.TradeDate)
+		}
+		if _, exists := groupEvaluationByDate[evaluation.TradeDate]; exists {
+			return Result{}, fmt.Errorf("%w: duplicate rule-group evaluation date %s", ErrInvalidInput, evaluation.TradeDate)
+		}
+		groupEvaluationByDate[evaluation.TradeDate] = evaluation
 	}
 
 	decisionByDate := make(map[string]Decision, len(decisions))
@@ -263,7 +298,20 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 		})
 
 		pending = nil
-		if decision, ok := decisionByDate[bar.TradeDate]; ok {
+		decision, hasDecision := decisionByDate[bar.TradeDate]
+		if evaluation, ok := groupEvaluationByDate[bar.TradeDate]; ok {
+			// 当前持仓已包含当日开盘执行的上一日决策，正是收盘制定新决策时的状态。
+			decision, err = DecisionFromRuleGroups(
+				bar.TradeDate, pos.quantity > 0,
+				evaluation.EntryStatus, evaluation.ExitStatus,
+				evaluation.EntryReason, evaluation.ExitReason,
+			)
+			if err != nil {
+				return Result{}, err
+			}
+			hasDecision = true
+		}
+		if hasDecision {
 			if decision.Status == EvaluationMatched &&
 				(decision.Action == ActionEntry || decision.Action == ActionExit) {
 				copy := decision
@@ -278,6 +326,7 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 					Status: status, Reason: decision.Reason,
 				})
 			}
+		}
 		}
 	}
 
