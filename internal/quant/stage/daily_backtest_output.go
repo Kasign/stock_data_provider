@@ -68,7 +68,9 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		strings.TrimSpace(output.ManifestFingerprint) == "" ||
 		strings.TrimSpace(output.PayloadFingerprint) == "" ||
 		output.AdjustmentBasis != "none" ||
-		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") {
+		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
+		output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
+		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	if len(output.Result.Daily) == 0 || output.Result.Trades == nil ||
