@@ -14,9 +14,9 @@ func strategyStorageDefinition(name string) strategy.Definition {
 	return strategy.Definition{
 		Name:              name,
 		Description:       "用于验证策略定义版本持久化",
-		RuleSetVersion:    "rules.v1",
-		AlgorithmVersion:  "strategy-evaluator.v1",
-		Rules:             []byte(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
+		RuleSetVersion:    "rules.v2",
+		AlgorithmVersion:  "strategy-evaluator.v2",
+		Rules:             []byte(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
 		ParameterSchema:   []byte(`{"type":"object","properties":{"threshold":{"type":"string"}}}`),
 		DefaultParameters: []byte(`{"threshold":"0.05"}`),
 	}

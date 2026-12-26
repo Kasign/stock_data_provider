@@ -86,7 +86,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
 	}
 
-	factorCodes := make([]string, 0, len(rules.Rules))
+	factorCodes := make([]string, 0, len(rules.MetricCodes()))
 	minimumFactorBars := 0
 	for _, metricCode := range rules.MetricCodes() {
 		switch metricCode {

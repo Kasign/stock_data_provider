@@ -27,14 +27,13 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 		StrategyRef: "strategy-1",
 		Number:      7,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
-			"combination":"all",
-			"rules":[
-				{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
-				{"rule_id":"r2","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
-				{"rule_id":"r3","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
-				{"rule_id":"r4","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"10"}
-			]
-		}`)},
+ "entry":{"combination":"all","rules":[
+  {"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
+  {"rule_id":"r2","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"}]},
+ "exit":{"combination":"any","rules":[
+  {"rule_id":"r3","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
+  {"rule_id":"r4","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"10"}]}
+}`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
 	if err != nil {
@@ -86,9 +85,9 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 		StrategyRef: "strategy-2",
 		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
-			"combination":"all",
-			"rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]
-		}`)},
+ "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"0"}]},
+ "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}
+}`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
 	if err != nil {
@@ -124,9 +123,9 @@ func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 		StrategyRef: "strategy-3",
 		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
-			"combination":"all",
-			"rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]
-		}`)},
+ "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},
+ "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}
+}`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
 	if err != nil {
