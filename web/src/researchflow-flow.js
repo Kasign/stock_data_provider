@@ -495,8 +495,8 @@ export function projectStrategyEvaluationView(response) {
   }
   const payload = response.payload;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      response.output_schema_version !== "1.0.0" ||
-      payload.run_ref !== response.run_ref ||
+      response.output_schema_version !== "2.0.0" ||
+      payload.schema_version !== "2.0.0" || payload.run_ref !== response.run_ref ||
       !["matched", "not_matched", "not_evaluable"].includes(payload.status) ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
