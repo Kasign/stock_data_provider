@@ -2,15 +2,83 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   QUANT_RESEARCH_TEMPLATE,
+  QUANT_BACKTEST_TEMPLATE,
   REPORT_RESEARCH_TEMPLATE,
   DEFAULT_FACTOR_CODE,
   buildQuantResearchCommand,
+  buildQuantBacktestCommand,
   buildReportResearchCommand,
   projectTemplateCatalog,
   projectRunView,
   projectResultsView,
-  projectStrategyEvaluationView
+  projectStrategyEvaluationView,
+  projectDailyBacktestView
 } from "../src/researchflow-flow.js";
+
+
+test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", () => {
+  const command = buildQuantBacktestCommand({
+    idempotencyKey: "backtest-1", symbol: "600036.SH",
+    startDate: "2026-01-01", endDate: "2026-12-20", limit: 500,
+    strategyRef: "strategy_0123456789abcdef", strategyVersion: 2,
+    config: {
+      initialCash: "100000", tradeUnit: 100, buyFeeRate: "0.0003",
+      sellFeeRate: "0.0003", sellTaxRate: "0.0005", slippageRate: "0.001",
+      minimumFee: "5"
+    }
+  });
+  assert.equal(command.schema_version, "1.1.0");
+  assert.equal(command.template_ref, QUANT_BACKTEST_TEMPLATE.ref);
+  assert.equal(command.template_version, QUANT_BACKTEST_TEMPLATE.version);
+  assert.equal(command.parameters.strategy_ref, "strategy_0123456789abcdef");
+  assert.equal(command.parameters.strategy_version, 2);
+  assert.deepEqual(command.parameters.config, {
+    initial_cash: "100000", trade_unit: 100, buy_fee_rate: "0.0003",
+    sell_fee_rate: "0.0003", sell_tax_rate: "0.0005", slippage_rate: "0.001",
+    minimum_fee: "5"
+  });
+});
+
+test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数", () => {
+  const base = {
+    idempotencyKey: "backtest-invalid", symbol: "600036.SH",
+    startDate: "2026-01-01", endDate: "2026-12-20", limit: 500,
+    strategyRef: "strategy_0123456789abcdef", strategyVersion: 2,
+    config: {
+      initialCash: "100000", tradeUnit: 100, buyFeeRate: "0.0003",
+      sellFeeRate: "0.0003", sellTaxRate: "0.0005", slippageRate: "0.001",
+      minimumFee: "5"
+    }
+  };
+  assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-02-30" }), /日期/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-12-20" }), /日期/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, strategyVersion: 0 }), /固定策略版本/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, config: { ...base.config, buyFeeRate: "NaN" } }), /成本/);
+});
+
+test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化结果", () => {
+  const payload = {
+    schema_version: "1.0.0", run_ref: "run-backtest-1",
+    strategy_ref: "strategy_0123456789abcdef", strategy_version: 2,
+    symbol: "600036.SH", start_date: "2026-01-01", end_date: "2026-12-20",
+    snapshot_ref: "snapshot-1", manifest_fingerprint: "manifest-1",
+    payload_fingerprint: "payload-1", quality_status: "valid",
+    warnings: [], result: {
+      daily: [], trades: [], decision_outcomes: [], limitations: [],
+      final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
+    }
+  };
+  const view = projectDailyBacktestView({
+    stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
+  });
+  assert.equal(view.runRef, "run-backtest-1");
+  assert.equal(view.result.final_equity, "101000.00");
+  assert.throws(() => projectDailyBacktestView({
+    stage_code: "quant.strategy.evaluate", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
+  }), /身份/);
+});
 
 // ---- buildQuantResearchCommand ----
 
