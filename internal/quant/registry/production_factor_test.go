@@ -52,6 +52,8 @@ func TestNewProductionRegistryRegistersDecimalFactors(t *testing.T) {
 				t.Fatalf("%s sample_count policy incomplete: %+v", tc.code, entry.SampleCount)
 			}
 			if entry.QualityPolicy.MinimumCoverage != 1 || entry.QualityPolicy.MissingHandling != "reject" ||
+				len(entry.QualityPolicy.QualityStates) != 2 || entry.QualityPolicy.QualityStates[0] != "valid" ||
+				entry.QualityPolicy.QualityStates[1] != "degraded" ||
 				len(entry.QualityPolicy.UnavailableConditions) != 1 || entry.QualityPolicy.UnavailableConditions[0] != "insufficient_data" {
 				t.Fatalf("%s quality policy incomplete: %+v", tc.code, entry.QualityPolicy)
 			}
