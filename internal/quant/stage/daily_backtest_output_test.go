@@ -58,6 +58,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 	}{
 		{name: "equity does not equal cash plus market value", mutate: func(value *DailyBacktestOutput) { value.Result.Daily[0].Equity = "10000.01" }},
 		{name: "market value does not match position", mutate: func(value *DailyBacktestOutput) { value.Result.Daily[0].MarketValue = "0.01" }},
+		{name: "cash changed on a day without a trade", mutate: func(value *DailyBacktestOutput) { value.Result.Daily[0].Cash = "9999.00"; value.Result.Daily[0].Equity = "9999.00" }},
 		{name: "final cash does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalCash = "9999.99" }},
 		{name: "final position does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalPosition = 100 }},
 		{name: "final equity does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalEquity = "10000.01" }},
