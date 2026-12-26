@@ -35,8 +35,9 @@ func ValidateResultLedger(config Config, result Result) error {
 	}
 
 	dailyByDate := make(map[string]DailyPoint, len(result.Daily))
+	nextTradingDate := make(map[string]string, len(result.Daily)-1)
 	previousDate := ""
-	for _, point := range result.Daily {
+	for index, point := range result.Daily {
 		if !validDate(point.TradeDate) || point.TradeDate <= previousDate || point.Position < 0 {
 			return errors.New("daily ledger dates or positions are invalid")
 		}
@@ -55,6 +56,9 @@ func ValidateResultLedger(config Config, result Result) error {
 			return fmt.Errorf("cash, position, market value and equity do not reconcile on %s", point.TradeDate)
 		}
 		dailyByDate[point.TradeDate] = point
+		if index+1 < len(result.Daily) {
+			nextTradingDate[point.TradeDate] = result.Daily[index+1].TradeDate
+		}
 		previousDate = point.TradeDate
 	}
 
@@ -64,7 +68,7 @@ func ValidateResultLedger(config Config, result Result) error {
 	if finalCash.Cmp(lastCash) != 0 || result.FinalPosition != last.Position || finalEquity.Cmp(lastEquity) != 0 {
 		return errors.New("final cash, position or equity does not match the last daily ledger row")
 	}
-	if err := validateDecisionOutcomes(result, dailyByDate); err != nil {
+	if err := validateDecisionOutcomes(result, dailyByDate, nextTradingDate); err != nil {
 		return fmt.Errorf("decision outcomes do not reconcile: %w", err)
 	}
 	return validateTradeLedger(cfg, result, dailyByDate, finalCash, realizedPnL)
@@ -172,7 +176,7 @@ func validateTradeLedger(
 
 // validateDecisionOutcomes 确保每条决策的执行结果与真实成交一一对应。
 // 历史结果可能被重新读取或迁移，不能只检查切片非空就认为决策账本可信。
-func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint) error {
+func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint, nextTradingDate map[string]string) error {
 	tradesByDecision := make(map[string]Trade, len(result.Trades))
 	for _, trade := range result.Trades {
 		if _, exists := tradesByDecision[trade.DecisionDate]; exists {
@@ -208,7 +212,8 @@ func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint) 
 		trade, hasTrade := tradesByDecision[outcome.DecisionDate]
 		switch outcome.Status {
 		case "executed":
-			if !hasTrade || outcome.TradeDate == "" || trade.TradeDate != outcome.TradeDate {
+			if !hasTrade || outcome.TradeDate == "" || trade.TradeDate != outcome.TradeDate ||
+				outcome.TradeDate != nextTradingDate[outcome.DecisionDate] {
 				return fmt.Errorf("executed decision has no matching trade on %s", outcome.DecisionDate)
 			}
 			if (outcome.Action == ActionEntry && trade.Side != "buy") ||
@@ -218,11 +223,13 @@ func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint) 
 			}
 		case "skipped":
 			if hasTrade || outcome.TradeDate == "" ||
+				outcome.TradeDate != nextTradingDate[outcome.DecisionDate] ||
 				(outcome.Action != ActionEntry && outcome.Action != ActionExit) {
 				return fmt.Errorf("skipped decision has inconsistent trade reference on %s", outcome.DecisionDate)
 			}
 		case "unexecuted":
-			if hasTrade || outcome.TradeDate != "" ||
+			// 只有最后一条输入日线之后没有下一条可执行日线，才允许保留 unexecuted。
+			if hasTrade || outcome.TradeDate != "" || nextTradingDate[outcome.DecisionDate] != "" ||
 				(outcome.Action != ActionEntry && outcome.Action != ActionExit) ||
 				outcome.Reason != "no_next_trading_day_bar" {
 				return fmt.Errorf("unexecuted decision is inconsistent on %s", outcome.DecisionDate)
