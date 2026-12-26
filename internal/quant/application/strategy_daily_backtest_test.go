@@ -4,17 +4,16 @@ import (
 	"fmt"
 	"testing"
 
-	"example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
 func TestEvaluateDailyBarsUsesOnlyBarsThroughEvaluationDate(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	bars := make([]contract.DailyBarsBacktestBar, 0, 21)
+	bars := make([]StrategyDailyBar, 0, 21)
 	for day := 1; day <= 21; day++ {
 		date := fmt.Sprintf("2026-01-%02d", day)
 		price := fmt.Sprintf("%d", day)
-		bars = append(bars, contract.DailyBarsBacktestBar{
+		bars = append(bars, StrategyDailyBar{
 			TradeDate: date, Open: price, High: price, Low: price, Close: price, QualityStatus: "valid",
 		})
 	}
