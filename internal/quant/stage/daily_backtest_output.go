@@ -75,7 +75,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
-		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
+		if strings.TrimSpace(source.SourceRef) == "" {
 			return errors.New("daily backtest source provenance is invalid")
 		}
 	}
