@@ -445,7 +445,7 @@ components:
       required: [schema_version, error]
       properties:
         schema_version:
-          const: '2.0.0'
+          const: '1.0.0'
         error:
           type: object
           required: [class, code, message, retryable]
