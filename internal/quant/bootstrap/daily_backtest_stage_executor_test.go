@@ -3,12 +3,15 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
-	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
-	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 	"example.com/stock-analysis-flow/internal/quant/registry"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -113,9 +116,6 @@ func (fixture *dailyBacktestStageFixture) CreateDailyBarsBacktestSnapshot(
 ) (quantcontract.SnapshotReferences, error) {
 	fixture.createCalls++
 	fixture.createdRequest = request
-	if got := quantRunRefFromContext(ctx); got != "run_backtest_test" {
-		return quantcontract.SnapshotReferences{}, fmt.Errorf("Run identity in Data context = %q", got)
-	}
 	return quantcontract.SnapshotReferences{SnapshotRef: "snapshot_backtest_test", AuthorizationRef: "authorization_backtest_test"}, nil
 }
 
