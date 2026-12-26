@@ -387,7 +387,7 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 // validateRunTargetSecurity prevents one Run from combining facts for different securities.
 // Stage parameters remain the source of the symbol; this check only enforces their shared target.
 func validateRunTargetSecurity(stages map[string]json.RawMessage) error {
-	stageCodes := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode}
+	stageCodes := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode, QuantDailyBacktestStageCode}
 	target, targetStage := "", ""
 	for _, stageCode := range stageCodes {
 		raw := stages[stageCode]
