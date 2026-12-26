@@ -161,6 +161,17 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 	if _, err := canonicalDailyBarsCloseSeriesStringSet(c.Warnings); err != nil {
 		return err
 	}
+	if len(p.ExcludedBars) > 0 && p.QualityStatus != QualityDegraded {
+		return errors.New("backtest payload with excluded bars must be degraded")
+	}
+	for i, excluded := range p.ExcludedBars {
+		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) {
+			return fmt.Errorf("excluded backtest bar %d has invalid date or reason", i)
+		}
+		if excluded.TradeDate != "" && (excluded.TradeDate < p.StartDate || excluded.TradeDate > p.EndDate) {
+			return fmt.Errorf("excluded backtest bar %d is outside the requested date range", i)
+		}
+	}
 	previous := ""
 	for i, b := range p.Bars {
 		if !validCloseSeriesDate(b.TradeDate) || b.TradeDate < p.StartDate || b.TradeDate > p.EndDate || (previous != "" && b.TradeDate <= previous) {
