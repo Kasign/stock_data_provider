@@ -15,11 +15,13 @@ import (
 
 const (
 	quantBacktestWorkflowTemplateRef     = "quant.backtest"
-	quantBacktestWorkflowTemplateVersion = "1.0.0"
-	quantBacktestRetryPolicyRef          = "quant.backtest.retry@1.0.0"
+	quantBacktestWorkflowTemplateVersion = "1.0.1"
+	quantBacktestRetryPolicyRef          = "quant.backtest.retry@1.0.1"
 )
 
 // buildQuantBacktestWorkflowTemplate 为单证券日线模拟创建独立模板，不强迫普通策略研究同时执行回测。
+// MaxAttempts=2 只为进程崩溃后的过期 Lease 恢复留一次机会；RetryableReasonCodes 为空，
+// 普通业务错误仍不会自动重试，避免把 Provider/参数错误重复执行。
 func buildQuantBacktestWorkflowTemplate(
 	registry *stageoutput.Registry,
 	policies *resourcepolicy.Registry,
@@ -73,7 +75,7 @@ func buildQuantBacktestWorkflowTemplate(
 				RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
-				Ref: quantBacktestRetryPolicyRef, MaxAttempts: 1,
+				Ref: quantBacktestRetryPolicyRef, MaxAttempts: 2,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
