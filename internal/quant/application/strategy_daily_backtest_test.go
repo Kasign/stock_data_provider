@@ -56,7 +56,7 @@ func TestEvaluateDailyBarsRejectsFutureOrMismatchedBars(t *testing.T) {
 
 func TestEvaluateDailyBarsKeepsWarmupAsNotEvaluable(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	bars := []contract.DailyBarsBacktestBar{
+	bars := []StrategyDailyBar{
 		{TradeDate: "2026-01-20", Close: "10", QualityStatus: "valid"},
 		{TradeDate: "2026-01-21", Close: "11", QualityStatus: "valid"},
 	}
