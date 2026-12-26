@@ -61,6 +61,12 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		{name: "final cash does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalCash = "9999.99" }},
 		{name: "final position does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalPosition = 100 }},
 		{name: "final equity does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalEquity = "10000.01" }},
+		{name: "trade cash does not reconcile", mutate: func(value *DailyBacktestOutput) { value.Result.Trades[0].CashAfter = "0.01" }},
+		{name: "trade notional does not match execution", mutate: func(value *DailyBacktestOutput) { value.Result.Trades[0].Notional = "0.01" }},
+		{name: "trade execution price does not match configured slippage", mutate: func(value *DailyBacktestOutput) { value.Result.Trades[0].ExecutionPrice = "10.00" }},
+		{name: "trade commission does not match configured rate", mutate: func(value *DailyBacktestOutput) { value.Result.Trades[0].Commission = "0.01" }},
+		{name: "buy trade must not contain sell tax", mutate: func(value *DailyBacktestOutput) { value.Result.Trades[0].Tax = "0.01" }},
+		{name: "realized pnl does not match closed trades", mutate: func(value *DailyBacktestOutput) { value.Result.RealizedNetPnL = "0.01" }},
 	}
 	for _, test := range invalidLedgers {
 		t.Run(test.name, func(t *testing.T) {
