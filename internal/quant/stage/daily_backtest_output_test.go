@@ -36,7 +36,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		Sources:         []DailyBacktestSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "1.0.0"}},
 		AdjustmentBasis: "none", QualityStatus: "valid",
 		CoverageEvidence: DailyBacktestCoverage{
-			CalendarQualityStatus: "valid", ExpectedTradingDays: 2, RequestedLimit: 100,
+			CalendarQualityStatus: "valid", ExpectedTradingDays: 3, RequestedLimit: 100,
 			MinimumRequiredBars: 1, CoverageBasis: "trading_calendar",
 			CoverageSufficient: true, Warnings: []string{},
 		},
