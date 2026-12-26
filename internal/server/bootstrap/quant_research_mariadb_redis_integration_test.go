@@ -824,10 +824,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("seed crashed Worker Attempt=%+v replayed=%v err=%v", deadAttempt, replayed, err)
 	}
 	// 这条 Lease 代表旧进程突然退出后留在数据库中的执行权；不修改 Run/Stage/Attempt 状态。
-	expiredLease := time.Now().UTC().Add(-time.Minute).Format("2006-01-02T15:04:05.000000000Z")
-	if _, err := db.ExecContext(ctx,
-		"UPDATE researchflow_attempts SET lease_expires_at = ? WHERE attempt_ref = ?",
-		expiredLease, deadAttempt.Ref,
+	if _, err := db.ExecContext(ctx, `UPDATE researchflow_attempts SET
+		lease_expires_at = DATE_FORMAT(DATE_SUB(UTC_TIMESTAMP(6), INTERVAL 1 MINUTE), '%Y-%m-%dT%H:%i:%s.%f000Z')
+		WHERE attempt_ref = ?`, deadAttempt.Ref,
 	); err != nil {
 		t.Fatalf("expire crashed Worker Lease: %v", err)
 	}
