@@ -249,7 +249,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		Status: qualityStatus, TradingDays: len(result.Daily), TradeCount: len(result.Trades),
 		ExcludedBarCount:   len(excludedBars),
 		CoverageSufficient: coverage.CoverageSufficient,
-		Warnings: warnings,
+		Warnings:           warnings,
 	})
 	if err != nil {
 		return quantStageFailed(request, "quant_backtest_quality_encoding_failed", err), nil
