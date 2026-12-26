@@ -242,6 +242,7 @@ func TestRunWithRuleGroupsSelectsGroupFromCurrentPosition(t *testing.T) {
 		t.Fatalf("rule groups were not selected from the current position: %+v", result.Trades)
 	}
 	if len(result.DecisionOutcomes) != 3 || result.DecisionOutcomes[1].Status != "not_matched" ||
+		result.DecisionOutcomes[1].RuleGroup != "exit" ||
 		result.DecisionOutcomes[1].Reason != "exit_condition_false" {
 		t.Fatalf("exit-group non-match was not preserved: %+v", result.DecisionOutcomes)
 	}

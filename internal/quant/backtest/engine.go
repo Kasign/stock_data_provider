@@ -37,6 +37,7 @@ type Bar struct {
 // Decision 是上一交易日收盘后形成的明确动作，不允许从 matched/not_matched 推导买卖。
 type Decision struct {
 	TradeDate string
+	RuleGroup string
 	Status    EvaluationStatus
 	Action    Action
 	Reason    string
@@ -57,10 +58,12 @@ func DecisionFromRuleGroups(
 
 	status := entryStatus
 	reason := entryReason
+	ruleGroup := "entry"
 	action := ActionHold
 	if holding {
 		status = exitStatus
 		reason = exitReason
+		ruleGroup = "exit"
 	}
 
 	switch status {
@@ -75,7 +78,7 @@ func DecisionFromRuleGroups(
 	default:
 		return Decision{}, ErrInvalidInput
 	}
-	return Decision{TradeDate: tradeDate, Status: status, Action: action, Reason: reason}, nil
+	return Decision{TradeDate: tradeDate, RuleGroup: ruleGroup, Status: status, Action: action, Reason: reason}, nil
 }
 
 // RuleGroupEvaluation 保存同一交易日的入场和退出规则组结果。
@@ -128,6 +131,7 @@ type DailyPoint struct {
 // DecisionOutcome 说明一个已形成的动作是否在后续日线执行。
 type DecisionOutcome struct {
 	DecisionDate string `json:"decision_date"`
+	RuleGroup    string `json:"rule_group,omitempty"`
 	Action       Action `json:"action"`
 	Status       string `json:"status"`
 	TradeDate    string `json:"trade_date,omitempty"`
@@ -253,6 +257,7 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 		if pending != nil {
 			outcome := DecisionOutcome{
 				DecisionDate: pending.TradeDate,
+				RuleGroup:    pending.RuleGroup,
 				Action:       pending.Action,
 				TradeDate:    bar.TradeDate,
 			}
@@ -313,8 +318,8 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 			} else {
 				// 没有该日规则组结果时明确记为不可评估，不能静默跳过这一天。
 				decision = Decision{
-					TradeDate: bar.TradeDate, Status: EvaluationNotEvaluable,
-					Action: ActionHold, Reason: "rule_group_evaluation_missing",
+					TradeDate: bar.TradeDate, RuleGroup: map[bool]string{true: "exit", false: "entry"}[pos.quantity > 0],
+					Status: EvaluationNotEvaluable, Action: ActionHold, Reason: "rule_group_evaluation_missing",
 				}
 			}
 			hasDecision = true
@@ -330,7 +335,7 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 					status = "hold"
 				}
 				result.DecisionOutcomes = append(result.DecisionOutcomes, DecisionOutcome{
-					DecisionDate: decision.TradeDate, Action: decision.Action,
+					DecisionDate: decision.TradeDate, RuleGroup: decision.RuleGroup, Action: decision.Action,
 					Status: status, Reason: decision.Reason,
 				})
 			}
