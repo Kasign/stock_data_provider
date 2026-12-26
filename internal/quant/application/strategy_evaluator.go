@@ -201,6 +201,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 		RuleResults:     make([]StrategyRuleResult, 0, len(ruleSet.Rules)),
 	}
 	matchedCount := 0
+	notMatchedCount := 0
 	unavailableCount := 0
 	for _, rule := range ruleSet.Rules {
 		ruleResult, evaluateErr := evaluator.evaluateRule(rule, metrics)
@@ -211,6 +212,8 @@ func (evaluator *StrategyEvaluator) Evaluate(
 		switch ruleResult.Status {
 		case StrategyRuleMatched:
 			matchedCount++
+		case StrategyRuleNotMatched:
+			notMatchedCount++
 		case StrategyRuleNotEvaluable:
 			unavailableCount++
 		}
@@ -221,12 +224,14 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	// 如果 any 没有命中且仍有缺失，才无法判断整体是否满足。
 	switch ruleSet.Combination {
 	case strategy.CombineAll:
-		if unavailableCount > 0 {
+		// all 组合中，只要已有一条规则明确不满足，整体就确定为 not_matched；
+		// 只有没有明确失败、但仍有缺失输入时，才是 not_evaluable。
+		if notMatchedCount > 0 {
+			result.Status = StrategyEvaluationNotMatched
+		} else if unavailableCount > 0 {
 			result.Status = StrategyEvaluationNotEvaluable
 		} else if matchedCount == len(ruleSet.Rules) {
 			result.Status = StrategyEvaluationMatched
-		} else {
-			result.Status = StrategyEvaluationNotMatched
 		}
 	case strategy.CombineAny:
 		if matchedCount > 0 {

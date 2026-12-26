@@ -312,3 +312,18 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 		t.Fatalf("insufficient Factor data must remain not_evaluable: %+v", result)
 	}
 }
+
+func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.Status != StrategyEvaluationNotMatched ||
+		result.RuleResults[0].Status != StrategyRuleNotMatched ||
+		result.RuleResults[1].Status != StrategyRuleNotEvaluable {
+		t.Fatalf("a known false rule determines an all group despite another missing metric: %+v", result)
+	}
+}
