@@ -150,7 +150,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		return errors.New("daily-bars backtest payload identity or quality is invalid")
 	}
 	c := p.CoverageEvidence
-	if (c.CalendarQualityStatus != QualityValid && c.CalendarQualityStatus != QualityDegraded) || c.CoverageBasis == "" ||
+	if !isBacktestQualityUsable(c.CalendarQualityStatus) || c.CoverageBasis == "" ||
 		c.ExpectedTradingDays <= 0 || c.RequestedLimit <= 0 || c.RequestedLimit > 1000 || c.MinimumRequiredBars <= 0 || c.MinimumRequiredBars > c.RequestedLimit ||
 		len(p.Bars) == 0 || len(p.Bars)+len(p.ExcludedBars) > c.RequestedLimit {
 		return errors.New("daily-bars backtest coverage is insufficient")
@@ -169,9 +169,9 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 			return fmt.Errorf("excluded backtest bar %d has invalid date or reason", i)
 		}
 	}
-	needsDegraded := !c.CoverageSufficient || c.CalendarQualityStatus == QualityDegraded || len(p.ExcludedBars) > 0
+	needsDegraded := !c.CoverageSufficient || c.CalendarQualityStatus != QualityValid || len(p.ExcludedBars) > 0
 	for _, b := range p.Bars {
-		if b.QualityStatus == QualityDegraded {
+		if b.QualityStatus != QualityValid {
 			needsDegraded = true
 		}
 	}
@@ -184,7 +184,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 			return fmt.Errorf("backtest bar %d trade date is invalid or unordered", i)
 		}
 		previous = b.TradeDate
-		if (b.QualityStatus != QualityValid && b.QualityStatus != QualityDegraded) || !validDailyBarsCloseSeriesNonBlank(b.SourceRef) ||
+		if !isBacktestQualityUsable(b.QualityStatus) || !validDailyBarsCloseSeriesNonBlank(b.SourceRef) ||
 			!validDailyBarsCloseSeriesNonBlank(b.SourceVersion) || !validDailyBarsCloseSeriesNonBlank(b.NormalizationVersion) {
 			return fmt.Errorf("backtest bar %d source or quality metadata is invalid", i)
 		}
