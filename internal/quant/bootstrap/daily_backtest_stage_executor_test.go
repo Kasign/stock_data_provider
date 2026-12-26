@@ -70,3 +70,25 @@ func TestValidQuantBacktestSymbolAcceptsSupportedAShareMarkets(t *testing.T) {
 		}
 	}
 }
+
+func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	executor := dailyBacktestStageExecutor{
+		creator:    uncalledDailyBacktestCreator{},
+		reader:     uncalledDailyBacktestReader{},
+		strategies: uncalledDailyBacktestStrategies{},
+		evaluator:  &quantapplication.StrategyEvaluator{},
+	}
+	result, err := executor.ExecuteStage(ctx, stageport.StageExecutionRequest{
+		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
+	})
+	if err != nil {
+		t.Fatalf("cancelled Stage should persist a failed result: %v", err)
+	}
+	if result.AttemptStatus != stageport.AttemptFailed || result.StageStatus != stageport.StageFailed ||
+		result.ProviderResult != nil || len(result.ReasonCodes) != 1 ||
+		result.ReasonCodes[0] != "quant_backtest_cancelled" {
+		t.Fatalf("cancelled Stage was not stopped before external reads: %+v", result)
+	}
+}
