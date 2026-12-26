@@ -39,7 +39,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 
 	inputs := make([]StrategyMetricInput, 0, 4)
 	// 所有指标都使用当前日期及之前的收盘价；不足窗口时保留显式 null，不补零。
-	if _, ok := evaluator.registry.Entry(registry.ProductionSMA20Code, registry.ProductionSMA20SchemaVersion); ok {
+	if _, err := evaluator.registry.LookupVersion(registry.ProductionSMA20Code, registry.ProductionSMA20SchemaVersion, registry.ProductionSMA20AlgorithmVersion); err == nil {
 		value, status, count, err := dailySMAMetric(closes)
 		if err != nil {
 			return StrategyEvaluationResult{}, err
@@ -58,7 +58,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 		{registry.ProductionMomentum20Code, "20d", factor.DecimalMomentum20},
 	}
 	for _, definition := range factorDefinitions {
-		if _, ok := evaluator.registry.Entry(definition.code, registry.ProductionFactorSchemaVersion); !ok {
+		if _, err := evaluator.registry.LookupVersion(definition.code, registry.ProductionFactorSchemaVersion, registry.ProductionFactorAlgorithmVersion); err != nil {
 			continue
 		}
 		result, err := definition.calculate(closes)
