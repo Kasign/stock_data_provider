@@ -236,10 +236,10 @@ export function buildQuantBacktestCommand(input = {}) {
     throw fail("必须选择一个固定策略版本");
   }
   const config = input.config;
-  const decimal = /^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/;
-  const money = /^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,2})?$/;
+  const decimal = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
+  const money = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
   if (!config || typeof config !== "object" || Array.isArray(config) ||
-      typeof config.initialCash !== "string" || !/^[1-9][0-9]*(?:\\.[0-9]{1,2})?$/.test(config.initialCash) ||
+      typeof config.initialCash !== "string" || !/^[1-9][0-9]*(?:\.[0-9]{1,2})?$/.test(config.initialCash) ||
       !Number.isSafeInteger(config.tradeUnit) || config.tradeUnit < 1 || config.tradeUnit > 1000000 ||
       !["buyFeeRate", "sellFeeRate", "sellTaxRate", "slippageRate"].every(key =>
         typeof config[key] === "string" && decimal.test(config[key])) ||
