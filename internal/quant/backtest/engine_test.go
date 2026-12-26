@@ -562,3 +562,83 @@ func TestValidateResultLedgerRejectsSkippedOutcomeOutsideDailyLedger(t *testing.
 		t.Fatal("skipped outcome pointing outside the daily ledger must be rejected")
 	}
 }
+
+// 历史账本不能把成交从下一条可用日线悄悄挪到更晚日期。
+func TestValidateResultLedgerRejectsTradeMovedPastNextTradingDay(t *testing.T) {
+	config := testConfig()
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "10", Close: "10"},
+	}
+	result, err := Run(bars, []Decision{{
+		TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry,
+	}}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateResultLedger(config, result); err != nil {
+		t.Fatalf("valid next-day trade rejected: %v", err)
+	}
+
+	inconsistent := result
+	inconsistent.Trades = append([]Trade(nil), result.Trades...)
+	inconsistent.DecisionOutcomes = append([]DecisionOutcome(nil), result.DecisionOutcomes...)
+	inconsistent.Daily = append([]DailyPoint(nil), result.Daily...)
+	inconsistent.Trades[0].TradeDate = "2026-01-07"
+	inconsistent.DecisionOutcomes[0].TradeDate = "2026-01-07"
+	// 同步移动现金和持仓变化，确保测试只验证执行日期，而不是依赖账本金额不一致触发失败。
+	inconsistent.Daily[1].Cash = result.InitialCash
+	inconsistent.Daily[1].Position = 0
+	inconsistent.Daily[1].MarketValue = "0.00"
+	inconsistent.Daily[1].Equity = result.InitialCash
+	if err := ValidateResultLedger(config, inconsistent); err == nil {
+		t.Fatal("trade moved beyond the next available daily bar must be rejected")
+	}
+}
+
+// 资金不足等原因导致的 skipped 也只能指向下一条可用日线。
+func TestValidateResultLedgerRejectsSkippedOutcomeMovedPastNextTradingDay(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "1"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "10", Close: "10"},
+	}
+	result, err := Run(bars, []Decision{{
+		TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry,
+	}}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.DecisionOutcomes) != 1 || result.DecisionOutcomes[0].Status != "skipped" {
+		t.Fatalf("expected skipped decision outcome: %+v", result.DecisionOutcomes)
+	}
+	result.DecisionOutcomes[0].TradeDate = "2026-01-07"
+	if err := ValidateResultLedger(config, result); err == nil {
+		t.Fatal("skipped outcome moved beyond the next available daily bar must be rejected")
+	}
+}
+
+// unexecuted 表示最后一个输入交易日没有下一条日线，不能出现在区间中途。
+func TestValidateResultLedgerRejectsUnexecutedOutcomeBeforeLastTradingDay(t *testing.T) {
+	config := testConfig()
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+	}
+	result, err := Run(bars, []Decision{{
+		TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionEntry,
+	}}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.DecisionOutcomes) != 1 || result.DecisionOutcomes[0].Status != "unexecuted" {
+		t.Fatalf("expected final-day unexecuted outcome: %+v", result.DecisionOutcomes)
+	}
+	result.DecisionOutcomes[0].DecisionDate = "2026-01-05"
+	if err := ValidateResultLedger(config, result); err == nil {
+		t.Fatal("unexecuted outcome before the final daily bar must be rejected")
+	}
+}
