@@ -65,7 +65,8 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     snapshot_ref: "snapshot-1", manifest_fingerprint: "manifest-1",
     payload_fingerprint: "payload-1", quality_status: "valid",
     sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
-    coverage_evidence: { coverage_sufficient: true }, config: {},
+    coverage_evidence: { calendar_quality_status: "valid", expected_trading_days: 240, requested_limit: 500, minimum_required_bars: 1, coverage_basis: "calendar", coverage_sufficient: true, warnings: [] },
+    excluded_bars: [], config: {},
     warnings: [], result: {
       daily: [{ trade_date: "2026-12-20", cash: "100000.00", position: 0, close: "10.00", market_value: "0.00", equity: "100000.00" }],
       trades: [], decision_outcomes: [], limitations: [],
