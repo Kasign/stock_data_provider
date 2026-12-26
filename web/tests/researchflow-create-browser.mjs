@@ -142,12 +142,19 @@ try {
             strategy_ref: "strategy_test", current_version: 2,
             created_at: "2026-11-20T08:00:00Z", updated_at: "2026-11-22T08:00:00Z",
             name: "20日动量策略", description: "",
-            rule_set_version: "rules.v1", algorithm_version: "strategy-evaluator.v1",
-            rules: { combination: "all", rules: [{
-              rule_id: "rule_1", metric_code: "momentum_20d",
-              schema_version: "1.0.0", algorithm_version: "1.0.0",
-              operator: "gt", threshold: "0.05"
-            }] },
+            rule_set_version: "rules.v2", algorithm_version: "strategy-evaluator.v2",
+            rules: {
+              entry: { combination: "all", rules: [{
+                rule_id: "entry_momentum", metric_code: "momentum_20d",
+                schema_version: "1.0.0", algorithm_version: "1.0.0",
+                operator: "gt", threshold: "0.05"
+              }] },
+              exit: { combination: "all", rules: [{
+                rule_id: "exit_momentum", metric_code: "momentum_20d",
+                schema_version: "1.0.0", algorithm_version: "1.0.0",
+                operator: "lt", threshold: "-0.02"
+              }] }
+            },
             parameter_schema: { type: "object" }, default_parameters: {}
           }],
           next_cursor: null
