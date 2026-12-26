@@ -12,8 +12,8 @@ import (
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
-	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -30,17 +30,17 @@ type dailyBacktestStageParameters struct {
 }
 
 type dailyBacktestStageExecutor struct {
-	creator     quantcontract.DailyBarsBacktestSnapshotCreator
-	reader      quantcontract.DailyBarsBacktestSnapshotReader
-	strategies  quantcontract.StrategyDefinitions
-	evaluator   *quantapplication.StrategyEvaluator
+	creator    quantcontract.DailyBarsBacktestSnapshotCreator
+	reader     quantcontract.DailyBarsBacktestSnapshotReader
+	strategies quantcontract.StrategyDefinitions
+	evaluator  *quantapplication.StrategyEvaluator
 }
 
 type dailyBacktestQualitySummary struct {
-	Status            string   `json:"status"`
-	TradingDays       int      `json:"trading_days"`
-	TradeCount        int      `json:"trade_count"`
-	ExcludedBarCount  int      `json:"excluded_bar_count"`
+	Status             string   `json:"status"`
+	TradingDays        int      `json:"trading_days"`
+	TradeCount         int      `json:"trade_count"`
+	ExcludedBarCount   int      `json:"excluded_bar_count"`
 	CoverageSufficient bool    `json:"coverage_sufficient"`
 	Warnings          []string `json:"warnings"`
 }
@@ -169,11 +169,11 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			return quantStageFailed(request, "quant_backtest_strategy_evaluation_failed", evalErr), nil
 		}
 		evaluations = append(evaluations, quantbacktest.RuleGroupEvaluation{
-			TradeDate: bar.TradeDate,
+			TradeDate:   bar.TradeDate,
 			EntryStatus: quantbacktest.EvaluationStatus(evaluation.EntryStatus),
-			ExitStatus: quantbacktest.EvaluationStatus(evaluation.ExitStatus),
+			ExitStatus:  quantbacktest.EvaluationStatus(evaluation.ExitStatus),
 			EntryReason: dailyBacktestGroupReason(evaluation.RuleResults, "entry"),
-			ExitReason: dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
+			ExitReason:  dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
 		})
 	}
 	result, err := quantbacktest.RunWithRuleGroups(bars, evaluations, parameters.Config)
@@ -195,13 +195,13 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	output := quantstage.DailyBacktestOutput{
 		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
-		RunRef: request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
+		RunRef:        request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
 		CoverageEvidence: coverage,
-		ExcludedBars: excludedBars, Warnings: warnings,
+		ExcludedBars:     excludedBars, Warnings: warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
@@ -218,9 +218,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_backtest_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
-		OutputType: quantstage.DailyBacktestOutputType,
+		OutputType:    quantstage.DailyBacktestOutputType,
 		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
-		Payload: payload, QualitySummary: qualityJSON,
+		Payload:       payload, QualitySummary: qualityJSON,
 	}
 	if qualityStatus == "degraded" {
 		return stageport.StageExecutionResult{
@@ -252,7 +252,6 @@ func previousBacktestDate(bars []quantcontract.DailyBarsBacktestBar, index int) 
 	}
 	return bars[index-1].TradeDate
 }
-
 
 // validQuantBacktestSymbol 校验 A 股证券代码格式，避免把任意字符串传入 Data 查询。
 func validQuantBacktestSymbol(value string) bool {
