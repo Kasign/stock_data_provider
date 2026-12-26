@@ -170,9 +170,14 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			}
 		}
 		bars = append(bars, quantbacktest.Bar{TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close})
+		metricBars := make([]quantapplication.StrategyDailyBar, 0, index-historyStart+1)
+		for _, metricBar := range snapshot.Payload.Bars[historyStart : index+1] {
+			metricBars = append(metricBars, quantapplication.StrategyDailyBar{
+				TradeDate: metricBar.TradeDate, Close: metricBar.Close, QualityStatus: metricBar.QualityStatus,
+			})
+		}
 		evaluation, evalErr := executor.evaluator.EvaluateDailyBars(
-			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf,
-			snapshot.Payload.Bars[historyStart:index+1],
+			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf, metricBars,
 		)
 		if evalErr != nil {
 			return quantStageFailed(request, "quant_backtest_strategy_evaluation_failed", evalErr), nil
