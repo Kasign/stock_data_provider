@@ -16,10 +16,12 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 	bars := []backtest.Bar{
 		{TradeDate: "2026-01-05", Open: "10", Close: "10.2"},
 		{TradeDate: "2026-01-06", Open: "10.5", Close: "10.6"},
+		{TradeDate: "2026-01-07", Open: "10.8", Close: "10.7"},
 	}
 	evaluations := []backtest.RuleGroupEvaluation{
-		{TradeDate: "2026-01-05", EntryStatus: backtest.EvaluationNotEvaluable, ExitStatus: backtest.EvaluationNotEvaluable},
-		{TradeDate: "2026-01-06", EntryStatus: backtest.EvaluationNotEvaluable, ExitStatus: backtest.EvaluationNotEvaluable},
+		{TradeDate: "2026-01-05", EntryStatus: backtest.EvaluationMatched, ExitStatus: backtest.EvaluationNotEvaluable},
+		{TradeDate: "2026-01-06", EntryStatus: backtest.EvaluationNotEvaluable, ExitStatus: backtest.EvaluationMatched},
+		{TradeDate: "2026-01-07", EntryStatus: backtest.EvaluationNotEvaluable, ExitStatus: backtest.EvaluationNotEvaluable},
 	}
 	result, err := backtest.RunWithRuleGroups(bars, evaluations, config)
 	if err != nil {
@@ -28,7 +30,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 	output := DailyBacktestOutput{
 		SchemaVersion: DailyBacktestSchemaVersion, RunRef: "run_test",
 		StrategyRef: "strategy_0123456789abcdef", StrategyVersion: 1,
-		Symbol: "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-06",
+		Symbol: "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-07",
 		SystemAsOf: "2026-01-07T00:00:00Z", SnapshotRef: "snapshot_test",
 		ManifestFingerprint: "manifest-fingerprint", PayloadFingerprint: "payload-fingerprint",
 		Sources:         []DailyBacktestSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "1.0.0"}},
@@ -64,6 +66,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		t.Run(test.name, func(t *testing.T) {
 			invalid := output
 			invalid.Result.Daily = append([]backtest.DailyPoint(nil), output.Result.Daily...)
+			invalid.Result.Trades = append([]backtest.Trade(nil), output.Result.Trades...)
 			test.mutate(&invalid)
 			invalidRaw, marshalErr := json.Marshal(invalid)
 			if marshalErr != nil {
