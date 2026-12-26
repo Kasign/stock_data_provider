@@ -18,4 +18,5 @@ const (
 	RiskOutputType              = quantstage.RiskOutputType
 	RiskSchemaVersion           = quantstage.RiskSchemaVersion
 	StrategyEvaluationStageCode = "quant.strategy.evaluate"
+	DailyBacktestStageCode      = quantstage.DailyBacktestStageCode
 )
