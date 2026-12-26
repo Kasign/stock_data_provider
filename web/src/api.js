@@ -1,4 +1,4 @@
-import { buildQuantResearchCommand, buildReportResearchCommand, projectResultsView, projectRunView, projectStrategyEvaluationView } from "./researchflow-flow.js";
+import { buildQuantResearchCommand, buildQuantBacktestCommand, buildReportResearchCommand, projectDailyBacktestView, projectResultsView, projectRunView, projectStrategyEvaluationView } from "./researchflow-flow.js";
 import { projectReportView } from "./run-report-view.js";
 import { mockResponse } from "./mock/index.js";
 
@@ -634,14 +634,23 @@ export function getResearchflowRunStageOutput(settings, runRef, stageCode, signa
   if (!value || value !== String(runRef) || value.length > 255) {
     return Promise.reject(new Error("Researchflow Run 引用无效。"));
   }
-  if (stageCode !== "quant.strategy.evaluate") {
-    return Promise.reject(new Error("策略评估 Stage Code 无效。"));
+  if (!["quant.strategy.evaluate", "quant.backtest"].includes(stageCode)) {
+    return Promise.reject(new Error("Researchflow Stage Code 无效。"));
   }
   return request(
     "/api/v1/researchflow/runs/" + encodeURIComponent(value) +
       "/stages/" + encodeURIComponent(stageCode) + "/output",
     { signal, timeoutMs: 20000 }
   );
+}
+
+export function getQuantDailyBacktestView(settings, runRef, signal) {
+  return getResearchflowRunStageOutput(settings, runRef, "quant.backtest", signal)
+    .then((response) => projectDailyBacktestView(response))
+    .catch((error) => {
+      if (error && error.status === 404) return null;
+      throw error;
+    });
 }
 
 export function getQuantResearchStrategyEvaluationView(settings, runRef, signal) {
@@ -688,6 +697,17 @@ export function createQuantResearchRun(settings, input, signalOrOptions, options
   let command;
   try {
     command = buildQuantResearchCommand(input || {});
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  return createResearchflowRun(settings, command, signalOrOptions, options);
+}
+
+// 创建单证券日线回测 Run；策略版本和成本假设由调用方明确提交。
+export function createQuantBacktestRun(settings, input, signalOrOptions, options = {}) {
+  let command;
+  try {
+    command = buildQuantBacktestCommand(input || {});
   } catch (error) {
     return Promise.reject(error);
   }
