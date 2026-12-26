@@ -1,6 +1,6 @@
 package backtest
 
-import "testing"
+import (\n\t"math/big"\n\t"testing"\n)
 
 func testConfig() Config {
 	return Config{
@@ -395,5 +395,37 @@ func TestDecisionFromRuleGroupsRejectsUnknownUnusedGroupStatus(t *testing.T) {
 		"2026-01-05", true, "unknown", EvaluationMatched, "", "",
 	); err == nil {
 		t.Fatal("unknown entry status must be rejected even while holding")
+	}
+}
+
+
+// 卖出费用超过可用现金时不能形成负现金账本；引擎应保留持仓并说明本次退出未执行。
+func TestRunSkipsSellWhenCostsWouldMakeCashNegative(t *testing.T) {
+	config := testConfig()
+	config.SellFeeRate = "2"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "10", Close: "10"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 1 || result.Trades[0].Side != "buy" ||
+		result.FinalPosition <= 0 || result.FinalCash == "" {
+		t.Fatalf("unaffordable sell costs must not create a negative-cash sale: %+v", result)
+	}
+	if len(result.DecisionOutcomes) < 2 || result.DecisionOutcomes[1].Status != "skipped" ||
+		result.DecisionOutcomes[1].Reason != "insufficient_cash_for_sell_costs" {
+		t.Fatalf("skipped sale reason was not retained: %+v", result.DecisionOutcomes)
+	}
+	for _, point := range result.Daily {
+		if cash, ok := new(big.Rat).SetString(point.Cash); !ok || cash.Sign() < 0 {
+			t.Fatalf("daily cash must remain non-negative: %+v", point)
+		}
 	}
 }
