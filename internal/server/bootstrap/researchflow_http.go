@@ -402,7 +402,7 @@ func (h *researchflowHTTPHandler) getStageOutput(w http.ResponseWriter, r *http.
 		return
 	}
 	response := researchflowStageOutputResponse{
-		SchemaVersion: "1.0.0", RunRef: record.RunRef, StageCode: record.StageCode,
+		SchemaVersion: "1.1.0", RunRef: record.RunRef, StageCode: record.StageCode,
 		OutputType: record.OutputType, OutputSchemaVersion: record.SchemaVersion, Payload: record.Payload,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
