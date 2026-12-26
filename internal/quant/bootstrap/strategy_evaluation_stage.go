@@ -129,6 +129,23 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 		},
 	})
 	c.declaration.OutputRegistries = append(c.declaration.OutputRegistries, StrategyEvaluationOutputDescriptor())
+
+	// 日线回测需要完整 OHLC 快照的创建与授权读取能力；缺少任一端口时不发布半成品 Stage。
+	if c.dailyBarsBacktestCreator != nil && c.dailyBarsBacktestReader != nil {
+		c.declaration.Stages = append(c.declaration.Stages, stageport.StageCapability{
+			Registration: stageport.Registration{
+				StageCode: QuantDailyBacktestStageCode,
+				Executor: dailyBacktestStageExecutor{
+					creator: c.dailyBarsBacktestCreator, reader: c.dailyBarsBacktestReader,
+					strategies: definitions, evaluator: evaluator,
+				},
+			},
+			ServiceIdentity: &stageport.ServiceIdentityRequirement{
+				PrincipalRef: QuantServicePrincipalRef, RequiredScopes: []string{QuantDataReadScope},
+			},
+		})
+		c.declaration.OutputRegistries = append(c.declaration.OutputRegistries, DailyBacktestOutputDescriptor())
+	}
 	c.strategyDefinitions = definitions
 	c.strategyEvaluationConfigured = true
 	return nil
