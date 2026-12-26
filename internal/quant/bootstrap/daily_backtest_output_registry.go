@@ -40,16 +40,16 @@ type dailyBacktestQualitySummaryValidation struct {
 }
 
 func validateDailyBacktestQualitySummary(raw json.RawMessage) error {
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.DisallowUnknownFields()
-		var summary dailyBacktestQualitySummaryValidation
-		if err := decoder.Decode(&summary); err != nil {
-			return err
-		}
-		var trailing any
-		if err := decoder.Decode(&trailing); err != io.EOF {
-			return errors.New("daily backtest quality summary contains trailing JSON")
-		}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	var summary dailyBacktestQualitySummaryValidation
+	if err := decoder.Decode(&summary); err != nil {
+		return err
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return errors.New("daily backtest quality summary contains trailing JSON")
+	}
 	if (summary.Status != "valid" && summary.Status != "degraded") ||
 		summary.TradingDays < 1 || summary.TradeCount < 0 || summary.ExcludedBarCount < 0 || summary.Warnings == nil {
 		return errors.New("daily backtest quality summary is invalid")
