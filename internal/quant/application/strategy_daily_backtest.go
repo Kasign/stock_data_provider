@@ -51,7 +51,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 	}
 	factorDefinitions := []struct {
 		code, period string
-		calculate func([]string) (factor.DecimalResult, error)
+		calculate    func([]string) (factor.DecimalResult, error)
 	}{
 		{registry.ProductionMADistanceCode, "20d", factor.DecimalMADistance20},
 		{registry.ProductionMomentum5Code, "5d", factor.DecimalMomentum5},
