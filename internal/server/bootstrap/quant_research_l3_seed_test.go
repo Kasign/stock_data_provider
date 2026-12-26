@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"testing"
 	"time"
 
@@ -280,6 +281,7 @@ func l3SeedPublishPolicy(
 	if policyRef == authorization.DailyBarsV2PolicyRef {
 		allowedSubjects = append(allowedSubjects, "principal:owner")
 	}
+	sort.Strings(allowedSubjects)
 	policy := authorization.DataAccessPolicy{
 		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
