@@ -58,7 +58,7 @@ type Rule struct {
 	Threshold        string             `json:"threshold"`
 }
 
-var ruleDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$`)
+var ruleDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 
 // ParseRuleSet 严格解析 entry/exit 双规则组，并拒绝未知字段和尾随 JSON。
 func ParseRuleSet(raw json.RawMessage) (RuleSet, error) {
