@@ -51,7 +51,7 @@ test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数
     }
   };
   assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-02-30" }), /日期/);
-  assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-12-20" }), /日期/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-12-21" }), /日期/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, strategyVersion: 0 }), /固定策略版本/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, config: { ...base.config, buyFeeRate: "NaN" } }), /成本/);
 });
@@ -300,7 +300,7 @@ const riskItem = {
   result_status: "rejected", authorization_ref: "auth-2", payload_schema_version: "1.0.0"
 };
 const strategyOutputResponse = (payload = {}) => ({
-  schema_version: "1.0.0", run_ref: "run-1", stage_code: "quant.strategy.evaluate",
+  schema_version: "1.1.0", run_ref: "run-1", stage_code: "quant.strategy.evaluate",
   output_type: "quant.strategy_evaluation", output_schema_version: "2.0.0",
   payload: {
     schema_version: "2.0.0", run_ref: "run-1", strategy_ref: "strategy-1", strategy_version: 2,
