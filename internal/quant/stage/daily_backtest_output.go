@@ -35,6 +35,7 @@ type DailyBacktestOutput struct {
 	SnapshotRef         string                                `json:"snapshot_ref"`
 	ManifestFingerprint string                                `json:"manifest_fingerprint"`
 	PayloadFingerprint  string                                `json:"payload_fingerprint"`
+	Sources             []contract.DailyBarsBacktestSource     `json:"sources"`
 	AdjustmentBasis     string                                `json:"adjustment_basis"`
 	QualityStatus       string                                `json:"quality_status"`
 	CoverageEvidence    contract.DailyBarsBacktestCoverage    `json:"coverage_evidence"`
@@ -69,9 +70,14 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		strings.TrimSpace(output.PayloadFingerprint) == "" ||
 		output.AdjustmentBasis != "none" ||
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
-		output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
+		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" {
 		return errors.New("daily backtest output identity or input evidence is invalid")
+	}
+	for _, source := range output.Sources {
+		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
+			return errors.New("daily backtest source provenance is invalid")
+		}
 	}
 	if len(output.Result.Daily) == 0 || output.Result.Trades == nil ||
 		output.Result.DecisionOutcomes == nil || output.Result.Limitations == nil ||
