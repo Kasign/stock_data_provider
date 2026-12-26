@@ -53,6 +53,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	runRefs := []string{"history-a-" + suffix, "history-b-" + suffix, "history-c-" + suffix}
 	// 即使断言失败，也清理本测试创建的 Run，避免污染个人研究数据库。
 	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_stage_output_resources WHERE run_ref = ?", runRefs[0])
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_attempts WHERE run_ref = ?", runRefs[0])
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_stages WHERE run_ref = ?", runRefs[0])
 		for _, runRef := range runRefs {
 			_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_run_idempotency WHERE run_ref = ?", runRef)
 			_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_runs WHERE run_ref = ?", runRef)
@@ -64,7 +67,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	defer tx.Rollback()
 	for index, runRef := range runRefs {
-		status := []string{"running", "failed", "cancelled"}[index]
+		status := []string{"partial", "failed", "cancelled"}[index]
 		var resultRef, summaryRef any
 		if index == 1 {
 			summaryRef = "summary-" + suffix
@@ -95,6 +98,37 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 			t.Fatalf("insert test Run owner: %v", err)
 		}
 	}
+	// Run 只有 Stage Output（没有 RunResult/ResultSummary）时，历史列表也必须标记结果可用。
+	stageRef := "history-stage-" + suffix
+	attemptRef := "history-attempt-" + suffix
+	outputRef := "history-output-" + suffix
+	qualityRef := "history-quality-" + suffix
+	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stages (
+		stage_ref, run_ref, stage_code, status, version, required, dependency_stage_refs,
+		retry_policy_ref, attempt_no, output_ref, quality_summary_ref, diagnostic_refs,
+		quality_status, reason_codes, created_at, started_at, finished_at
+	) VALUES (?, ?, 'quant.backtest', 'degraded', 1, 1, '[]', 'retry-v1', 1, ?, ?, '[]',
+		'degraded', '[]', ?, ?, ?)`,
+		stageRef, runRefs[0], outputRef, qualityRef, createdText, createdText, createdText); err != nil {
+		t.Fatalf("insert test Stage: %v", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_attempts (
+		attempt_ref, run_ref, stage_ref, attempt_no, status, fencing_token,
+		started_at, finished_at, output_ref, reason_codes, diagnostic_refs
+	) VALUES (?, ?, ?, 1, 'succeeded', 1, ?, ?, ?, '[]', '[]')`,
+		attemptRef, runRefs[0], stageRef, createdText, createdText, outputRef); err != nil {
+		t.Fatalf("insert test Attempt: %v", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
+		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
+		template_version, registry_version, registry_fingerprint, output_type,
+		schema_version, schema_ref, content, created_at
+	) VALUES (?, ?, ?, ?, 'payload', 'quant.backtest', '1.0.0', '1.0.0', ?, 'quant.daily_backtest',
+		'1.0.0', 'daily-backtest.schema.json', '{}', ?)`,
+		outputRef, runRefs[0], stageRef, attemptRef,
+		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", createdText); err != nil {
+		t.Fatalf("insert test Stage Output: %v", err)
+	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +144,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second) != 1 || second[0].RunRef != runRefs[0] || second[0].Status != "running" {
+	if len(second) != 1 || second[0].RunRef != runRefs[0] || second[0].Status != "partial" || !second[0].ResultAvailable {
 		t.Fatalf("second page = %#v; want remaining owner Run only", second)
 	}
 }
