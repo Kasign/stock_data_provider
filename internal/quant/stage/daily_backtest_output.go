@@ -25,19 +25,19 @@ var dailyBacktestDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[
 // DailyBacktestOutput 是一次完整日线模拟的持久化结果，不把快照输入误报成 Quant Result。
 type DailyBacktestOutput struct {
 	SchemaVersion       string                                  `json:"schema_version"`
-	RunRef              string                                `json:"run_ref"`
-	StrategyRef         string                                `json:"strategy_ref"`
-	StrategyVersion     uint64                                `json:"strategy_version"`
-	Symbol              string                                `json:"symbol"`
-	StartDate           string                                `json:"start_date"`
-	EndDate             string                                `json:"end_date"`
-	SystemAsOf          string                                `json:"system_as_of"`
-	SnapshotRef         string                                `json:"snapshot_ref"`
-	ManifestFingerprint string                                `json:"manifest_fingerprint"`
-	PayloadFingerprint  string                                `json:"payload_fingerprint"`
+	RunRef              string                                  `json:"run_ref"`
+	StrategyRef         string                                  `json:"strategy_ref"`
+	StrategyVersion     uint64                                  `json:"strategy_version"`
+	Symbol              string                                  `json:"symbol"`
+	StartDate           string                                  `json:"start_date"`
+	EndDate             string                                  `json:"end_date"`
+	SystemAsOf          string                                  `json:"system_as_of"`
+	SnapshotRef         string                                  `json:"snapshot_ref"`
+	ManifestFingerprint string                                  `json:"manifest_fingerprint"`
+	PayloadFingerprint  string                                  `json:"payload_fingerprint"`
 	Sources             []contract.DailyBarsBacktestSource      `json:"sources"`
-	AdjustmentBasis     string                                `json:"adjustment_basis"`
-	QualityStatus       string                                `json:"quality_status"`
+	AdjustmentBasis     string                                  `json:"adjustment_basis"`
+	QualityStatus       string                                  `json:"quality_status"`
 	CoverageEvidence    contract.DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	ExcludedBars        []contract.DailyBarsBacktestExcludedBar `json:"excluded_bars"`
 	Warnings            []string                                `json:"warnings"`
