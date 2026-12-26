@@ -80,18 +80,18 @@ type DailyBarsBacktestExcludedBar struct {
 
 // DailyBarsBacktestPayload 是单证券、日频、未复权的回测日线输入。
 type DailyBarsBacktestPayload struct {
-	SchemaVersion      string                    `json:"schema_version"`
-	PayloadKind        string                    `json:"payload_kind"`
-	Symbol             string                    `json:"symbol"`
-	Interval           string                    `json:"interval"`
-	StartDate          string                    `json:"start_date"`
-	EndDate            string                    `json:"end_date"`
-	AdjustmentBasis    AdjustmentBasis           `json:"adjustment_basis"`
-	TradingCalendarRef string                    `json:"trading_calendar_ref"`
-	QualityStatus      QualityStatus             `json:"quality_status"`
-	Warnings           []string                  `json:"warnings"`
-	CoverageEvidence   DailyBarsBacktestCoverage `json:"coverage_evidence"`
-	Bars               []DailyBarsBacktestBar    `json:"bars"`
+	SchemaVersion      string                         `json:"schema_version"`
+	PayloadKind        string                         `json:"payload_kind"`
+	Symbol             string                         `json:"symbol"`
+	Interval           string                         `json:"interval"`
+	StartDate          string                         `json:"start_date"`
+	EndDate            string                         `json:"end_date"`
+	AdjustmentBasis    AdjustmentBasis                `json:"adjustment_basis"`
+	TradingCalendarRef string                         `json:"trading_calendar_ref"`
+	QualityStatus      QualityStatus                  `json:"quality_status"`
+	Warnings           []string                       `json:"warnings"`
+	CoverageEvidence   DailyBarsBacktestCoverage      `json:"coverage_evidence"`
+	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
 }
 
