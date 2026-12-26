@@ -16,7 +16,7 @@ import (
 const (
 	quantBacktestWorkflowTemplateRef     = "quant.backtest"
 	quantBacktestWorkflowTemplateVersion = "1.0.0"
-	quantBacktestRetryPolicyRef           = "quant.backtest.retry@1.0.0"
+	quantBacktestRetryPolicyRef          = "quant.backtest.retry@1.0.0"
 )
 
 // buildQuantBacktestWorkflowTemplate 为单证券日线模拟创建独立模板，不强迫普通策略研究同时执行回测。
@@ -64,9 +64,9 @@ func buildQuantBacktestWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref: quantBacktestWorkflowTemplateRef, Version: quantBacktestWorkflowTemplateVersion,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef: quantBacktestParameterSchemaRef,
+		ParameterSchemaRef:    quantBacktestParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
-		ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{},
 			Applicability: template.ApplicabilityRule{
@@ -75,7 +75,7 @@ func buildQuantBacktestWorkflowTemplate(
 			Retry: template.RetryPolicy{
 				Ref: quantBacktestRetryPolicyRef, MaxAttempts: 1,
 				RetryableReasonCodes: []string{},
-				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateFail,
