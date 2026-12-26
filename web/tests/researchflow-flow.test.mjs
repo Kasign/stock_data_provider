@@ -61,9 +61,11 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     schema_version: "1.0.0", run_ref: "run-backtest-1",
     strategy_ref: "strategy_0123456789abcdef", strategy_version: 2,
     symbol: "600036.SH", start_date: "2026-01-01", end_date: "2026-12-20",
+    system_as_of: "2026-12-21T00:00:00Z", adjustment_basis: "none",
     snapshot_ref: "snapshot-1", manifest_fingerprint: "manifest-1",
     payload_fingerprint: "payload-1", quality_status: "valid",
     sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
+    coverage_evidence: { coverage_sufficient: true }, config: {},
     warnings: [], result: {
       daily: [], trades: [], decision_outcomes: [], limitations: [],
       final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
