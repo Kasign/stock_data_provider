@@ -239,7 +239,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion},
 		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion},
 		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion},
-		{quantBacktestWorkflowTemplateRef, quantBacktestWorkflowTemplateVersion, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantStrategyApplicabilityRuleRef, quantStrategyApplicabilityVersion},
+		{quantBacktestWorkflowTemplateRef, quantBacktestWorkflowTemplateVersion, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantBacktestApplicabilityRuleRef, quantBacktestApplicabilityVersion},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
