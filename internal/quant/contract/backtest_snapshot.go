@@ -59,6 +59,12 @@ type DailyBarsBacktestBar struct {
 }
 
 // DailyBarsBacktestPayload 是 Quant 的强类型消费 DTO，与 DATA-CTR-009 Schema 同步。
+type DailyBarsBacktestExcludedBar struct {
+	TradeDate string `json:"trade_date,omitempty"`
+	SourceRef string `json:"source_ref,omitempty"`
+	Reason string `json:"reason"`
+}
+
 type DailyBarsBacktestPayload struct {
 	SchemaVersion      string                    `json:"schema_version"`
 	PayloadKind        string                    `json:"payload_kind"`
@@ -72,6 +78,7 @@ type DailyBarsBacktestPayload struct {
 	Warnings           []string                  `json:"warnings"`
 	CoverageEvidence   DailyBarsBacktestCoverage `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar    `json:"bars"`
+	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
 }
 
 // DailyBarsBacktestSnapshot 是 Quant 消费的完整日线输入契约。
