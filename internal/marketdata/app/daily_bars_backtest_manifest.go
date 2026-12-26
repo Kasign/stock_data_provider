@@ -150,7 +150,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		return errors.New("daily-bars backtest payload identity or quality is invalid")
 	}
 	c := p.CoverageEvidence
-	if !isBacktestQualityUsable(c.CalendarQualityStatus) || c.CoverageBasis == "" ||
+	if !isBacktestQualityReported(c.CalendarQualityStatus) || c.CoverageBasis == "" ||
 		c.ExpectedTradingDays <= 0 || c.RequestedLimit <= 0 || c.RequestedLimit > 1000 || c.MinimumRequiredBars <= 0 || c.MinimumRequiredBars > c.RequestedLimit ||
 		len(p.Bars) == 0 || len(p.Bars)+len(p.ExcludedBars) > c.RequestedLimit {
 		return errors.New("daily-bars backtest coverage is insufficient")
