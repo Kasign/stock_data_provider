@@ -184,6 +184,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	warnings = append(warnings, coverage.Warnings...)
 	excludedBars := append([]quantcontract.DailyBarsBacktestExcludedBar{}, snapshot.Payload.ExcludedBars...)
+	sources := append([]quantcontract.DailyBarsBacktestSource{}, snapshot.Sources...)
 	if !coverage.CoverageSufficient || len(excludedBars) > 0 {
 		qualityStatus = "degraded"
 	}
@@ -193,7 +194,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
-		AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
+		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
 		CoverageEvidence: coverage,
 		ExcludedBars: excludedBars, Warnings: warnings,
 		Config: parameters.Config, Result: result,
