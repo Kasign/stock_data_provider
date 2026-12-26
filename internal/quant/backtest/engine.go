@@ -273,7 +273,9 @@ func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig
 		high = int64(^uint64(0)>>1) / cfg.tradeUnit
 	}
 	for low < high {
-		mid := low + (high-low+1)/2
+		// 用“差值的一半向上取整”计算中点，避免 high 为 MaxInt64 时 high-low+1 溢出。
+		distance := high - low
+		mid := low + distance/2 + distance%2
 		quantity := mid * cfg.tradeUnit
 		notional := roundMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(quantity)))
 		fee := commission(notional, cfg.buyFeeRate, cfg.minimumFee)
@@ -323,7 +325,7 @@ func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, c
 
 func parseConfig(config Config) (parsedConfig, error) {
 	initialCash, err := decimal(config.InitialCash)
-	if err != nil || initialCash.Sign() <= 0 || config.TradeUnit <= 0 {
+	if err != nil || initialCash.Sign() <= 0 || !isCentAmount(initialCash) || config.TradeUnit <= 0 {
 		return parsedConfig{}, ErrInvalidInput
 	}
 	values := []string{config.BuyFeeRate, config.SellFeeRate, config.SellTaxRate, config.SlippageRate, config.MinimumFee}
@@ -334,7 +336,7 @@ func parseConfig(config Config) (parsedConfig, error) {
 			return parsedConfig{}, ErrInvalidInput
 		}
 	}
-	if parsed[3].Cmp(big.NewRat(1, 1)) >= 0 {
+	if parsed[3].Cmp(big.NewRat(1, 1)) >= 0 || !isCentAmount(parsed[4]) {
 		return parsedConfig{}, ErrInvalidInput
 	}
 	return parsedConfig{
@@ -342,6 +344,12 @@ func parseConfig(config Config) (parsedConfig, error) {
 		buyFeeRate: parsed[0], sellFeeRate: parsed[1], sellTaxRate: parsed[2],
 		slippageRate: parsed[3], minimumFee: parsed[4],
 	}, nil
+}
+
+// isCentAmount 检查资金和最低佣金是否能精确表示为人民币分。
+func isCentAmount(value *big.Rat) bool {
+	scaled := new(big.Rat).Mul(value, big.NewRat(100, 1))
+	return scaled.Denom().Cmp(big.NewInt(1)) == 0
 }
 
 func validDecision(decision Decision) bool {

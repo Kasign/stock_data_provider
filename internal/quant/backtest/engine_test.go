@@ -154,3 +154,39 @@ func TestRunPreservesExactSellExecutionPricePrecision(t *testing.T) {
 		t.Fatalf("sell execution price precision was changed: %+v", result.Trades)
 	}
 }
+
+func TestRunRejectsCashConfigurationWithSubCentPrecision(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "10000.001"
+	if _, err := Run([]Bar{{TradeDate: "2026-01-05", Open: "10", Close: "10"}}, nil, config); err == nil {
+		t.Fatal("initial cash with sub-cent precision must be rejected")
+	}
+
+	config = testConfig()
+	config.MinimumFee = "5.001"
+	if _, err := Run([]Bar{{TradeDate: "2026-01-05", Open: "10", Close: "10"}}, nil, config); err == nil {
+		t.Fatal("minimum commission with sub-cent precision must be rejected")
+	}
+}
+
+func TestRunHandlesMaximumShareBoundWithoutIntegerOverflow(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"
+	config.TradeUnit = 1
+	config.BuyFeeRate = "0"
+	config.MinimumFee = "0"
+	config.SlippageRate = "0"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "0.0000000000000000000000000000000000001", Close: "0.0000000000000000000000000000000000001"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 1 || result.Trades[0].Quantity <= 0 {
+		t.Fatalf("large but valid cash should be bounded without overflow: %+v", result.Trades)
+	}
+}
