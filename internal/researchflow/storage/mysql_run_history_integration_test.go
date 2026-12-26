@@ -73,6 +73,10 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		if index == 1 {
 			summaryRef = "summary-" + suffix
 		}
+		if index == 2 {
+			// 非当前 Owner 的 Run 故意保留一个不存在的结果引用，不能据此标记结果可用。
+			resultRef = "missing-result-" + suffix
+		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
 			run_ref, schema_version, status, version, system_as_of, deadline_at,
 			template_ref, template_version, template_fingerprint, input_snapshot_refs,
@@ -163,5 +167,25 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	if len(second) != 1 || second[0].RunRef != runRefs[0] || second[0].Status != "partial" || !second[0].ResultAvailable {
 		t.Fatalf("second page = %#v; want remaining owner Run only", second)
+	}
+
+	otherRuns, err := repository.ListRuns(ctx, other, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(otherRuns) != 1 || otherRuns[0].RunRef != runRefs[2] || otherRuns[0].ResultAvailable {
+		t.Fatalf("Run with an unresolved result reference = %#v; want result_available=false", otherRuns)
+	}
+
+	// Stage 与 Attempt 状态不一致时，资源即使都存在也不能显示为可恢复结果。
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_attempts SET status = 'succeeded' WHERE attempt_ref = ?", attemptRef); err != nil {
+		t.Fatalf("mutate Stage Attempt status: %v", err)
+	}
+	mismatched, err := repository.ListRuns(ctx, owner, &application.RunHistoryCursor{CreatedAt: created, RunRef: runRefs[1]}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mismatched) != 1 || mismatched[0].RunRef != runRefs[0] || mismatched[0].ResultAvailable {
+		t.Fatalf("Stage/Attempt status mismatch = %#v; want result_available=false", mismatched)
 	}
 }
