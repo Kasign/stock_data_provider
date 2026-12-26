@@ -672,6 +672,88 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			seenFactorResultIDs, seenRuleIDs)
 	}
 
+	// 使用同一真实 Worker 再执行独立 quant.backtest 模板，覆盖 Data 授权快照、
+	// 逐日策略评估、模拟账本以及 Stage Output 在 MariaDB 中的持久化回读。
+	backtestParameters, err := json.Marshal(map[string]any{
+		"symbol": l3SeedSymbol, "start_date": l3SeedStart, "end_date": l3SeedEnd,
+		"limit": l3SeedBarsCount, "strategy_ref": strategyVersion.StrategyRef,
+		"strategy_version": strategyVersion.Number,
+		"config": map[string]any{
+			"initial_cash": "100000", "trade_unit": 100,
+			"buy_fee_rate": "0.0003", "sell_fee_rate": "0.0003",
+			"sell_tax_rate": "0.0005", "slippage_rate": "0.001", "minimum_fee": "5",
+		},
+	})
+	if err != nil {
+		t.Fatalf("encode quant.backtest parameters: %v", err)
+	}
+	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0",
+		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "quant.backtest", TemplateVersion: "1.0.0",
+		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
+	})
+	if err != nil {
+		t.Fatalf("create quant.backtest Run: %v", err)
+	}
+	if len(backtestRun.Stages) != 1 || backtestRun.Stages[0].StageCode != "quant.backtest" {
+		t.Fatalf("quant.backtest Run stages = %+v, want one quant.backtest Stage", backtestRun.Stages)
+	}
+	backtestDeadline := time.Now().Add(45 * time.Second)
+	var completedBacktestRun researchflowbootstrap.CreateRunResult
+	for {
+		select {
+		case workerErr := <-child.waitDone:
+			child.finished = true
+			t.Fatalf("Worker OS process exited during quant.backtest L3 acceptance: %v\\n%s", workerErr, child.output.String())
+		default:
+		}
+		completedBacktestRun, err = owner.getRun.GetRun(principalCtx, backtestRun.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll quant.backtest Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(completedBacktestRun.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(backtestDeadline) {
+			t.Fatalf("quant.backtest Run %s did not finish; status=%s\\n%s",
+				backtestRun.Run.RunRef, completedBacktestRun.Run.Status, child.output.String())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if completedBacktestRun.Run.Status != string(researchflowdomain.RunSucceeded) || len(completedBacktestRun.Stages) != 1 {
+		t.Fatalf("quant.backtest Run status=%s stages=%+v\\n%s",
+			completedBacktestRun.Run.Status, completedBacktestRun.Stages, child.output.String())
+	}
+	backtestStage := completedBacktestRun.Stages[0]
+	if backtestStage.StageCode != "quant.backtest" ||
+		(backtestStage.Status != string(researchflowdomain.StageSucceeded) && backtestStage.Status != string(researchflowdomain.StageDegraded)) ||
+		backtestStage.AttemptNo < 1 || backtestStage.OutputRef == nil {
+		t.Fatalf("quant.backtest Stage was not executed and persisted: %+v", backtestStage)
+	}
+	backtestOutputResource, err := stageOutputResources.GetStageOutputResource(ctx, *backtestStage.OutputRef)
+	if err != nil {
+		t.Fatalf("read persisted quant.backtest Stage Output: %v", err)
+	}
+	var backtestOutput quantstage.DailyBacktestOutput
+	if err := json.Unmarshal(backtestOutputResource.Content, &backtestOutput); err != nil {
+		t.Fatalf("decode persisted quant.backtest output: %v", err)
+	}
+	if backtestOutput.RunRef != backtestRun.Run.RunRef ||
+		backtestOutput.StrategyRef != strategyVersion.StrategyRef ||
+		backtestOutput.StrategyVersion != strategyVersion.Number ||
+		backtestOutput.Symbol != l3SeedSymbol ||
+		backtestOutput.StartDate != l3SeedStart || backtestOutput.EndDate != l3SeedEnd ||
+		backtestOutput.SystemAsOf != completedBacktestRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||
+		backtestOutput.SnapshotRef == "" || backtestOutput.ManifestFingerprint == "" ||
+		backtestOutput.PayloadFingerprint == "" || len(backtestOutput.Result.Daily) == 0 ||
+		len(backtestOutput.Result.DecisionOutcomes) != len(backtestOutput.Result.Daily) {
+		t.Fatalf("persisted quant.backtest output does not match its Run, strategy and complete daily ledger: %+v", backtestOutput)
+	}
+	if err := quantstage.ValidateDailyBacktestOutputJSON(backtestOutputResource.Content); err != nil {
+		t.Fatalf("persisted quant.backtest output failed production validation: %v", err)
+	}
+
 	// 停掉 Worker，避免它认领后续创建的探测 Run 并引入非确定性输出。
 	child.stop(t)
 
