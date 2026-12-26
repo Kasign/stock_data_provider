@@ -781,7 +781,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("Owner Stage Output read-back differs from the persisted backtest output: %+v", readBack)
 	}
 
-	// 停掉第一代 Worker，随后制造一个已过期的真实 Attempt，由全新 OS 进程恢复同一个 Run。
+	// 停掉第一代 Worker 后，用生产 ClaimAttempt 模拟旧进程崩溃留下的持久化状态，再由新 OS 进程恢复。
 	child.stop(t)
 	recoveryRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
