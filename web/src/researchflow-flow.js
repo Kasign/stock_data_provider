@@ -267,7 +267,7 @@ export function buildQuantBacktestCommand(input = {}) {
 
 export function projectDailyBacktestView(response) {
   if (!response || typeof response !== "object" || Array.isArray(response) ||
-      response.stage_code !== "quant.backtest" ||
+      response.schema_version !== "1.1.0" || response.stage_code !== "quant.backtest" ||
       response.output_type !== "quant.daily_backtest" ||
       typeof response.run_ref !== "string" || !response.run_ref.trim() ||
       response.output_schema_version !== "1.0.0") {
@@ -488,7 +488,7 @@ export function projectTemplateCatalog(response) {
 // 不把策略评估包装成 Quant Result，也不从浏览器重新计算规则。
 export function projectStrategyEvaluationView(response) {
   if (!response || typeof response !== "object" || Array.isArray(response) ||
-      response.stage_code !== "quant.strategy.evaluate" ||
+      response.schema_version !== "1.1.0" || response.stage_code !== "quant.strategy.evaluate" ||
       response.output_type !== "quant.strategy_evaluation" ||
       typeof response.run_ref !== "string" || !response.run_ref.trim()) {
     throw fail("策略评估 Stage Output 响应身份无效");
