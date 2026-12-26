@@ -57,3 +57,16 @@ func TestDailyBacktestGroupReasonDoesNotMixEntryAndExitReasons(t *testing.T) {
 		t.Fatalf("exit group reason = %q, want %q", got, want)
 	}
 }
+
+func TestValidQuantBacktestSymbolAcceptsSupportedAShareMarkets(t *testing.T) {
+	for _, symbol := range []string{"600036.SH", "000001.SZ", "430047.BJ"} {
+		if !validQuantBacktestSymbol(symbol) {
+			t.Fatalf("supported A-share symbol %q was rejected", symbol)
+		}
+	}
+	for _, symbol := range []string{"600036", "ABCDEF.SH", "600036.HK", "600036.SZ1"} {
+		if validQuantBacktestSymbol(symbol) {
+			t.Fatalf("invalid A-share symbol %q was accepted", symbol)
+		}
+	}
+}
