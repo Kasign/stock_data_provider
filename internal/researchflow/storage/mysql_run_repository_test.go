@@ -633,6 +633,10 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recreate Researchflow repository after Worker restart: %v", err)
 	}
+	recoveredRun, err := restartedRepository.GetRunDomain(ctx, runRef)
+	if err != nil || recoveredRun.Run.Ref != runRef || recoveredRun.Run.Status != domain.RunRunning {
+		t.Fatalf("Run was not recoverable after Worker restart: run=%+v err=%v", recoveredRun.Run, err)
+	}
 	persistedAttempt, err := restartedRepository.GetAttempt(ctx, attempt.Ref)
 	if err != nil || persistedAttempt.Status != domain.AttemptDegraded ||
 		persistedAttempt.LeaseOwner != "" || persistedAttempt.LeaseExpiresAt != nil ||
