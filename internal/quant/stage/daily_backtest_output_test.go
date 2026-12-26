@@ -48,6 +48,31 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 	if err := ValidateDailyBacktestOutputJSON(raw); err != nil {
 		t.Fatalf("valid backtest output rejected: %v", err)
 	}
+
+	// 覆盖不足或存在被排除日线时，输出不能仍标记为 valid。
+	output.CoverageEvidence.CoverageSufficient = false
+	raw, err = json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
+		t.Fatal("valid quality status must be rejected when coverage is insufficient")
+	}
+
+	output.CoverageEvidence.CoverageSufficient = true
+	output.ExcludedBars = append(output.ExcludedBars, DailyBacktestExcludedBar{TradeDate: "2026-01-05", Reason: "invalid_ohlc"})
+	raw, err = json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
+		t.Fatal("valid quality status must be rejected when excluded bars exist")
+	}
+
+	output.QualityStatus = "degraded"
+	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
+		t.Fatal("degraded quality output with inconsistent encoded status must not pass")
+	}
 }
 
 func TestValidateDailyBacktestOutputJSONRejectsMissingSnapshotEvidence(t *testing.T) {
