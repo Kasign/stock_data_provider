@@ -466,7 +466,6 @@ func TestValidateResultLedgerReconcilesRoundTripAndRejectsUnexplainedDailyCash(t
 	}
 }
 
-
 // 已持久化的决策结果必须与成交记录保持一一对应，不能只校验资金账本。
 func TestValidateResultLedgerRejectsInconsistentDecisionOutcomes(t *testing.T) {
 	bars := []Bar{
@@ -536,7 +535,6 @@ func TestValidateResultLedgerRejectsInconsistentDecisionOutcomes(t *testing.T) {
 		})
 	}
 }
-
 
 // skipped 决策同样必须指向实际存在的下一条输入日线，不能留下账本外的执行日期。
 func TestValidateResultLedgerRejectsSkippedOutcomeOutsideDailyLedger(t *testing.T) {
