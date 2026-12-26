@@ -180,6 +180,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if err != nil {
 		return quantStageFailed(request, "quant_backtest_engine_failed", err), nil
 	}
+	// 当前日线快照只冻结 Run SystemAsOf，不能伪称已还原每个历史日的首次可见版本。
+	result.Limitations = append(result.Limitations,
+		"历史日线使用本次 Run 的统一 SystemAsOf 快照，未还原每个历史交易日的首次可见版本；事后修订可能影响历史信号。")
 
 	qualityStatus := snapshot.Payload.QualityStatus
 	warnings := append([]string{}, snapshot.Payload.Warnings...)
