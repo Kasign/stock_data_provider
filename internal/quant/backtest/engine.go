@@ -416,6 +416,9 @@ func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, c
 	tax := roundMoney(new(big.Rat).Mul(notional, cfg.sellTaxRate))
 	proceeds := new(big.Rat).Sub(notional, new(big.Rat).Add(fee, tax))
 	newCash := new(big.Rat).Add(cash, proceeds)
+	if newCash.Sign() < 0 {
+		return Trade{}, nil, nil, errors.New("insufficient_cash_for_sell_costs")
+	}
 	// 已实现净损益扣除买入成本、买卖手续费和卖出税费。
 	pnl := new(big.Rat).Sub(proceeds, pos.costBasis)
 	trade := Trade{
