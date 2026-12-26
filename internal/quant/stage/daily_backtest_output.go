@@ -139,7 +139,7 @@ func validateDailyBacktestLedger(config backtest.Config, result backtest.Result)
 		return errors.New("initial cash is invalid")
 	}
 	resultInitialCash, ok := parseDailyBacktestDecimal(result.InitialCash)
-	if !ok || resultInitialCash.Cmp(roundDailyBacktestMoney(initialCash)) != 0 {
+	if !ok || !validDailyBacktestMoney(result.InitialCash) || resultInitialCash.Cmp(roundDailyBacktestMoney(initialCash)) != 0 {
 		return errors.New("initial cash does not match the simulation config")
 	}
 	if result.FinalPosition < 0 || !validDailyBacktestMoney(result.FinalCash) ||
