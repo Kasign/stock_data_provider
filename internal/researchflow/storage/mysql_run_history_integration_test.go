@@ -122,7 +122,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_attempts (
 		attempt_ref, run_ref, stage_ref, attempt_no, status, fencing_token,
 		started_at, finished_at, output_ref, reason_codes, diagnostic_refs
-	) VALUES (?, ?, ?, 1, 'succeeded', 1, ?, ?, ?, '[]', '[]')`,
+	) VALUES (?, ?, ?, 1, 'degraded', 1, ?, ?, ?, '[]', '[]')`,
 		attemptRef, runRefs[0], stageRef, createdText, createdText, outputRef); err != nil {
 		t.Fatalf("insert test Attempt: %v", err)
 	}
