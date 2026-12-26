@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:researchflow:quant-backtest-parameters:1.0.0",
+  "title": "Quant Daily Backtest Parameters",
+  "description": "单证券日线历史模拟参数。指标仅使用目标交易日及之前的有效收盘价，成交为下一条可用日线开盘价加滑点的近似模拟。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "symbol": {
+      "type": "string",
+      "pattern": "^[0-9]{6}\\.(SH|SZ|BJ)$"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "strategy_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "strategy_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "initial_cash": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(?:\\.[0-9]{1,2})?$"
+        },
+        "trade_unit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "buy_fee_rate": {
+          "type": "string",
+          "pattern": "^(?:0|[0-9]+(?:\\.[0-9]+)?)$"
+        },
+        "sell_fee_rate": {
+          "type": "string",
+          "pattern": "^(?:0|[0-9]+(?:\\.[0-9]+)?)$"
+        },
+        "sell_tax_rate": {
+          "type": "string",
+          "pattern": "^(?:0|[0-9]+(?:\\.[0-9]+)?)$"
+        },
+        "slippage_rate": {
+          "type": "string",
+          "pattern": "^(?:0|[0-9]+(?:\\.[0-9]+)?)$"
+        },
+        "minimum_fee": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,2})?$"
+        }
+      },
+      "required": [
+        "initial_cash",
+        "trade_unit",
+        "buy_fee_rate",
+        "sell_fee_rate",
+        "sell_tax_rate",
+        "slippage_rate",
+        "minimum_fee"
+      ]
+    }
+  },
+  "required": [
+    "symbol",
+    "start_date",
+    "end_date",
+    "limit",
+    "strategy_ref",
+    "strategy_version",
+    "config"
+  ]
+}
