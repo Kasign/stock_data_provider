@@ -51,7 +51,8 @@ func validateDailyBacktestQualitySummary(raw json.RawMessage) error {
 		return errors.New("daily backtest quality summary contains trailing JSON")
 	}
 	if (summary.Status != "valid" && summary.Status != "degraded") ||
-		summary.TradingDays < 1 || summary.TradeCount < 0 || summary.ExcludedBarCount < 0 || summary.Warnings == nil {
+		summary.TradingDays < 1 || summary.TradeCount < 0 || summary.ExcludedBarCount < 0 || summary.Warnings == nil ||
+		(summary.Status == "valid" && (!summary.CoverageSufficient || summary.ExcludedBarCount > 0)) {
 		return errors.New("daily backtest quality summary is invalid")
 	}
 	return nil
