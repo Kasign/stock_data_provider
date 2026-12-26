@@ -53,6 +53,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	runRefs := []string{"history-a-" + suffix, "history-b-" + suffix, "history-c-" + suffix}
 	// 即使断言失败，也清理本测试创建的 Run，避免污染个人研究数据库。
 	defer func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_result_summaries WHERE run_ref = ?", runRefs[1])
 		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_stage_output_resources WHERE run_ref = ?", runRefs[0])
 		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_attempts WHERE run_ref = ?", runRefs[0])
 		_, _ = db.ExecContext(context.Background(), "DELETE FROM researchflow_stages WHERE run_ref = ?", runRefs[0])
@@ -97,6 +98,12 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		if err != nil {
 			t.Fatalf("insert test Run owner: %v", err)
 		}
+	}
+	// Run 级结果引用必须能解析到真实持久化记录，不能只凭非空引用报为可用。
+	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_result_summaries (
+		result_summary_ref, run_ref, schema_version, payload, created_at
+	) VALUES (?, ?, '1.0.0', '{}', ?)`, "summary-"+suffix, runRefs[1], createdText); err != nil {
+		t.Fatalf("insert test Run result summary: %v", err)
 	}
 	// Run 只有 Stage Output（没有 RunResult/ResultSummary）时，历史列表也必须标记结果可用。
 	stageRef := "history-stage-" + suffix
