@@ -36,11 +36,11 @@ func testStrategyVersion(combination strategy.RuleCombination) strategy.Version 
 		Number:      3,
 		Definition: strategy.Definition{
 			Name:              "动量策略",
-			RuleSetVersion:    "rules.v1",
+			RuleSetVersion:    "rules.v2",
 			AlgorithmVersion:  StrategyEvaluatorAlgorithmVersion,
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
-			Rules:             json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`),
+			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
 		},
 	}
 }
@@ -153,7 +153,7 @@ func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
 func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategyVersion(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.0500000000001"}]}`)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.0500000000001"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
@@ -167,7 +167,7 @@ func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) 
 func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategyVersion(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`)
 	input := testStrategyMetric("0.08")
 	input.Metric.MetricCode = "momentum_60d"
 	input.Metric.SampleCount = intPointer(61)
@@ -195,7 +195,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	makeVersion := func(combination strategy.RuleCombination) strategy.Version {
 		version := testStrategyVersion(combination)
-		version.Definition.Rules = json.RawMessage(`{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`)
 		return version
 	}
 	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
@@ -316,7 +316,7 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategyVersion(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}`)
+	version.Definition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)

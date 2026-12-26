@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseRuleSetAcceptsExplicitMetricVersions(t *testing.T) {
-	raw := json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0.050000"}]}`)
+	raw := json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0.050000"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}`)
 	set, err := ParseRuleSet(raw)
 	if err != nil {
 		t.Fatalf("ParseRuleSet() error = %v", err)
@@ -21,12 +21,12 @@ func TestParseRuleSetRejectsUnknownOrAmbiguousRules(t *testing.T) {
 		name string
 		raw  string
 	}{
-		{name: "unknown root field", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}],"script":"run"}`},
-		{name: "unknown rule field", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1","expression":"x"}]}`},
-		{name: "unsupported operator", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"contains","threshold":"0.1"}]}`},
-		{name: "duplicate rule id", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"},{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]}`},
-		{name: "scientific notation", raw: `{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"1e-3"}]}`},
-		{name: "empty rule list", raw: `{"combination":"all","rules":[]}`},
+		{name: "unknown root field", raw: `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}],"script":"run"}`},
+		{name: "unknown rule field", raw: `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1","expression":"x"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}`},
+		{name: "unsupported operator", raw: `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"contains","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}`},
+		{name: "duplicate rule id", raw: `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"},{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}`},
+		{name: "scientific notation", raw: `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"1e-3"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}`},
+		{name: "empty rule list", raw: `{"entry":{"combination":"all","rules":[]}`},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

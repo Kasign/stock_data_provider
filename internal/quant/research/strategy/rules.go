@@ -35,11 +35,16 @@ const (
 	OperatorNEQ ComparisonOperator = "neq"
 )
 
-// RuleSet 是策略规则的唯一结构。首版只做单个 Decimal Metric 与常量阈值比较，
-// 不支持脚本、表达式嵌套、指标间运算或隐式的买卖方向推导。
-type RuleSet struct {
+// RuleGroup 是一组共同用于入场或退出判断的数值规则。
+type RuleGroup struct {
 	Combination RuleCombination `json:"combination"`
 	Rules       []Rule          `json:"rules"`
+}
+
+// RuleSet 明确分开入场和退出条件；匹配状态本身不会跨组推导买卖动作。
+type RuleSet struct {
+	Entry RuleGroup `json:"entry"`
+	Exit  RuleGroup `json:"exit"`
 }
 
 // Rule 描述一条可重复执行的比较规则。
@@ -53,10 +58,9 @@ type Rule struct {
 	Threshold        string             `json:"threshold"`
 }
 
-var ruleDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
+var ruleDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$`)
 
-// ParseRuleSet 严格解析策略规则，并拒绝未知字段和尾随 JSON。
-// 规则结构在保存时和执行前都会校验，防止数据库中的损坏内容绕过写入校验。
+// ParseRuleSet 严格解析 entry/exit 双规则组，并拒绝未知字段和尾随 JSON。
 func ParseRuleSet(raw json.RawMessage) (RuleSet, error) {
 	var result RuleSet
 	if len(raw) == 0 || !utf8.Valid(raw) {
@@ -77,48 +81,58 @@ func ParseRuleSet(raw json.RawMessage) (RuleSet, error) {
 	return result, nil
 }
 
-// Validate 检查规则结构、标识唯一性和阈值格式。
-// 阈值先验证为普通十进制字符串；它是否符合对应 Metric 的精度上限由 Evaluator 再按 Registry 检查。
+// Validate 检查两组规则、标识唯一性和阈值格式。
 func (set RuleSet) Validate() error {
-	if set.Combination != CombineAll && set.Combination != CombineAny {
-		return fmt.Errorf("%w: unsupported rule combination", ErrInvalidDefinition)
+	seen := make(map[string]struct{})
+	if err := validateRuleGroup("entry", set.Entry, seen); err != nil {
+		return err
 	}
-	if len(set.Rules) == 0 {
-		return fmt.Errorf("%w: at least one rule is required", ErrInvalidDefinition)
+	if err := validateRuleGroup("exit", set.Exit, seen); err != nil {
+		return err
 	}
-	seen := make(map[string]struct{}, len(set.Rules))
-	for index, rule := range set.Rules {
+	return nil
+}
+
+func validateRuleGroup(name string, group RuleGroup, seen map[string]struct{}) error {
+	if group.Combination != CombineAll && group.Combination != CombineAny {
+		return fmt.Errorf("%w: %s rule combination is unsupported", ErrInvalidDefinition, name)
+	}
+	if len(group.Rules) == 0 {
+		return fmt.Errorf("%w: %s rule group must contain at least one rule", ErrInvalidDefinition, name)
+	}
+	for index, rule := range group.Rules {
 		if !validRuleText(rule.ID, 64) || !validRuleText(rule.MetricCode, 64) ||
 			!validRuleText(rule.SchemaVersion, 64) || !validRuleText(rule.AlgorithmVersion, 128) {
-			return fmt.Errorf("%w: rules[%d] identity is invalid", ErrInvalidDefinition, index)
+			return fmt.Errorf("%w: %s rules[%d] identity is invalid", ErrInvalidDefinition, name, index)
 		}
 		if _, exists := seen[rule.ID]; exists {
-			return fmt.Errorf("%w: duplicate rule_id %q", ErrInvalidDefinition, rule.ID)
+			return fmt.Errorf("%w: duplicate rule_id %q across rule groups", ErrInvalidDefinition, rule.ID)
 		}
 		seen[rule.ID] = struct{}{}
 		switch rule.Operator {
 		case OperatorGT, OperatorGTE, OperatorLT, OperatorLTE, OperatorEQ, OperatorNEQ:
 		default:
-			return fmt.Errorf("%w: rules[%d] operator is unsupported", ErrInvalidDefinition, index)
+			return fmt.Errorf("%w: %s rules[%d] operator is unsupported", ErrInvalidDefinition, name, index)
 		}
 		if !validDecimalThreshold(rule.Threshold) {
-			return fmt.Errorf("%w: rules[%d] threshold is not a canonical decimal string", ErrInvalidDefinition, index)
+			return fmt.Errorf("%w: %s rules[%d] threshold is not a canonical decimal string", ErrInvalidDefinition, name, index)
 		}
 	}
 	return nil
 }
 
-// MetricCodes 返回策略实际引用的指标编码集合，去重并排序。
-// Run 准备阶段可直接使用该集合安排指标生产，避免 WebUI 自行猜测策略需要哪些因子。
+// MetricCodes 返回入场和退出组共同引用的指标集合，去重并排序。
 func (set RuleSet) MetricCodes() []string {
-	seen := make(map[string]struct{}, len(set.Rules))
-	codes := make([]string, 0, len(set.Rules))
-	for _, rule := range set.Rules {
-		if _, exists := seen[rule.MetricCode]; exists {
-			continue
+	seen := make(map[string]struct{}, len(set.Entry.Rules)+len(set.Exit.Rules))
+	codes := make([]string, 0, len(seen))
+	for _, group := range []RuleGroup{set.Entry, set.Exit} {
+		for _, rule := range group.Rules {
+			if _, exists := seen[rule.MetricCode]; exists {
+				continue
+			}
+			seen[rule.MetricCode] = struct{}{}
+			codes = append(codes, rule.MetricCode)
 		}
-		seen[rule.MetricCode] = struct{}{}
-		codes = append(codes, rule.MetricCode)
 	}
 	sort.Strings(codes)
 	return codes

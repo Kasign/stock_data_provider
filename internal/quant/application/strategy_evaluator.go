@@ -17,7 +17,7 @@ import (
 var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation input")
 
 // StrategyEvaluatorAlgorithmVersion 固定当前规则解释器语义；升级时必须显式提升版本。
-const StrategyEvaluatorAlgorithmVersion = strategy.AlgorithmVersionV1
+const StrategyEvaluatorAlgorithmVersion = strategy.AlgorithmVersionV2
 
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
@@ -116,24 +116,27 @@ const (
 
 // StrategyRuleResult 保存每条规则的实际比较结果；不可评估时只给出原因，不伪造 Actual。
 type StrategyRuleResult struct {
-	RuleID     string             `json:"rule_id"`               // 对应策略定义中的稳定规则 ID。
-	ResultID   string             `json:"result_id,omitempty"`   // 本条规则实际读取的 Quant Result；缺失指标时为空。
-	ResultType string             `json:"result_type,omitempty"` // 来源结果类型，便于定位 Indicator/Factor 原始记录。
-	Status     StrategyRuleStatus `json:"status"`                // matched、not_matched 或 not_evaluable。
-	Reason     string             `json:"reason,omitempty"`      // 不可评估原因；成功比较时为空。
-	Actual     string             `json:"actual,omitempty"`      // Registry 校验通过的原始十进制值。
+	Group      string             `json:"group"`              // entry 或 exit，说明规则属于哪一组。
+	RuleID     string             `json:"rule_id"`            // 对应策略定义中的稳定规则 ID。
+	ResultID   string             `json:"result_id,omitempty"`
+	ResultType string             `json:"result_type,omitempty"`
+	Status     StrategyRuleStatus `json:"status"`
+	Reason     string             `json:"reason,omitempty"`
+	Actual     string             `json:"actual,omitempty"`
 }
 
-// StrategyEvaluationResult 是一次内存求值的结果摘要，不是 Signal，也不会自动持久化。
+// StrategyEvaluationResult 分别保存入场与退出组状态；Status 仅作整体质量摘要。
 type StrategyEvaluationResult struct {
-	RunRef          string                   `json:"run_ref,omitempty"` // 来源 Researchflow Run；纯 Evaluator 单独调用时为空。
-	StrategyRef     string                   `json:"strategy_ref"`      // 本次使用的策略身份。
-	StrategyVersion uint64                   `json:"strategy_version"`  // 精确策略版本，避免编辑后覆盖历史解释。
-	SecurityID      string                   `json:"security_id"`       // 本次评估的证券。
-	TradeDate       string                   `json:"trade_date"`        // 本次评估的交易日。
-	SystemAsOf      string                   `json:"system_as_of"`      // 本次评估的 PIT 截止时点。
-	Status          StrategyEvaluationStatus `json:"status"`            // 整体求值状态。
-	RuleResults     []StrategyRuleResult     `json:"rule_results"`      // 保留每条规则的结果和不可评估原因。
+	RunRef          string                   `json:"run_ref,omitempty"`
+	StrategyRef     string                   `json:"strategy_ref"`
+	StrategyVersion uint64                   `json:"strategy_version"`
+	SecurityID      string                   `json:"security_id"`
+	TradeDate       string                   `json:"trade_date"`
+	SystemAsOf      string                   `json:"system_as_of"`
+	Status          StrategyEvaluationStatus `json:"status"`
+	EntryStatus     StrategyEvaluationStatus `json:"entry_status"`
+	ExitStatus      StrategyEvaluationStatus `json:"exit_status"`
+	RuleResults     []StrategyRuleResult     `json:"rule_results"`
 }
 
 // StrategyEvaluator 只负责把已保存的策略规则与本次明确提供的 Quant Metric 做确定性比较。
@@ -193,22 +196,34 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	}
 
 	result := StrategyEvaluationResult{
-		StrategyRef:     version.StrategyRef,
-		StrategyVersion: version.Number,
-		SecurityID:      input.SecurityID,
-		TradeDate:       input.TradeDate,
-		SystemAsOf:      input.SystemAsOf,
-		RuleResults:     make([]StrategyRuleResult, 0, len(ruleSet.Rules)),
+		StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
+		SecurityID: input.SecurityID, TradeDate: input.TradeDate, SystemAsOf: input.SystemAsOf,
+		RuleResults: make([]StrategyRuleResult, 0, len(ruleSet.Entry.Rules)+len(ruleSet.Exit.Rules)),
 	}
-	matchedCount := 0
-	notMatchedCount := 0
-	unavailableCount := 0
-	for _, rule := range ruleSet.Rules {
-		ruleResult, evaluateErr := evaluator.evaluateRule(rule, metrics)
-		if evaluateErr != nil {
-			return StrategyEvaluationResult{}, evaluateErr
+	result.EntryStatus, result.RuleResults, err = evaluator.evaluateRuleGroup("entry", ruleSet.Entry, metrics, result.RuleResults)
+	if err != nil {
+		return StrategyEvaluationResult{}, err
+	}
+	result.ExitStatus, result.RuleResults, err = evaluator.evaluateRuleGroup("exit", ruleSet.Exit, metrics, result.RuleResults)
+	if err != nil {
+		return StrategyEvaluationResult{}, err
+	}
+	result.Status = aggregateStrategyEvaluationStatus(result.EntryStatus, result.ExitStatus)
+	return result, nil
+}
+
+func (evaluator *StrategyEvaluator) evaluateRuleGroup(
+	name string, group strategy.RuleGroup, metrics map[string]StrategyMetricInput,
+	results []StrategyRuleResult,
+) (StrategyEvaluationStatus, []StrategyRuleResult, error) {
+	matchedCount, notMatchedCount, unavailableCount := 0, 0, 0
+	for _, rule := range group.Rules {
+		ruleResult, err := evaluator.evaluateRule(rule, metrics)
+		if err != nil {
+			return "", results, err
 		}
-		result.RuleResults = append(result.RuleResults, ruleResult)
+		ruleResult.Group = name
+		results = append(results, ruleResult)
 		switch ruleResult.Status {
 		case StrategyRuleMatched:
 			matchedCount++
@@ -218,31 +233,34 @@ func (evaluator *StrategyEvaluator) Evaluate(
 			unavailableCount++
 		}
 	}
-
-	// all 必须确认每条规则都满足，因此任何缺失都会让整体不可评估。
-	// any 只需要一条规则满足；即使其他规则缺失，已命中的规则也足以确定整体结果。
-	// 如果 any 没有命中且仍有缺失，才无法判断整体是否满足。
-	switch ruleSet.Combination {
-	case strategy.CombineAll:
-		// all 组合中，只要已有一条规则明确不满足，整体就确定为 not_matched；
-		// 只有没有明确失败、但仍有缺失输入时，才是 not_evaluable。
+	// all 中已明确失败就不是命中；any 中已有一条命中即可确定命中。
+	if group.Combination == strategy.CombineAll {
 		if notMatchedCount > 0 {
-			result.Status = StrategyEvaluationNotMatched
-		} else if unavailableCount > 0 {
-			result.Status = StrategyEvaluationNotEvaluable
-		} else if matchedCount == len(ruleSet.Rules) {
-			result.Status = StrategyEvaluationMatched
+			return StrategyEvaluationNotMatched, results, nil
 		}
-	case strategy.CombineAny:
-		if matchedCount > 0 {
-			result.Status = StrategyEvaluationMatched
-		} else if unavailableCount > 0 {
-			result.Status = StrategyEvaluationNotEvaluable
-		} else {
-			result.Status = StrategyEvaluationNotMatched
+		if unavailableCount > 0 {
+			return StrategyEvaluationNotEvaluable, results, nil
 		}
+		return StrategyEvaluationMatched, results, nil
 	}
-	return result, nil
+	if matchedCount > 0 {
+		return StrategyEvaluationMatched, results, nil
+	}
+	if unavailableCount > 0 {
+		return StrategyEvaluationNotEvaluable, results, nil
+	}
+	return StrategyEvaluationNotMatched, results, nil
+}
+
+// aggregateStrategyEvaluationStatus 是 Stage 的总体质量摘要，不用于推导交易动作。
+func aggregateStrategyEvaluationStatus(entry, exit StrategyEvaluationStatus) StrategyEvaluationStatus {
+	if entry == StrategyEvaluationNotMatched || exit == StrategyEvaluationNotMatched {
+		return StrategyEvaluationNotMatched
+	}
+	if entry == StrategyEvaluationNotEvaluable || exit == StrategyEvaluationNotEvaluable {
+		return StrategyEvaluationNotEvaluable
+	}
+	return StrategyEvaluationMatched
 }
 
 func (evaluator *StrategyEvaluator) evaluateRule(
