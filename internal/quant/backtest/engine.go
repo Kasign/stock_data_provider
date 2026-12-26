@@ -1,0 +1,333 @@
+// Package backtest 提供单证券 A 股日线历史近似模拟，不代表真实交易所成交。
+package backtest
+
+import (
+	"errors"
+	"fmt"
+	"math/big"
+	"sort"
+	"strings"
+	"time"
+)
+
+var ErrInvalidInput = errors.New("invalid daily backtest input")
+
+type Action string
+
+const (
+	ActionHold  Action = "hold"
+	ActionEntry Action = "entry"
+	ActionExit  Action = "exit"
+)
+
+type EvaluationStatus string
+
+const (
+	EvaluationMatched      EvaluationStatus = "matched"
+	EvaluationNotMatched   EvaluationStatus = "not_matched"
+	EvaluationNotEvaluable EvaluationStatus = "not_evaluable"
+)
+
+// Bar 只需要执行与估值所需的开盘价、收盘价；行情证据已由 Data Snapshot 校验。
+type Bar struct {
+	TradeDate string
+	Open      string
+	Close     string
+}
+
+// Decision 是上一交易日收盘后形成的明确动作，不允许从 matched/not_matched 推导买卖。
+type Decision struct {
+	TradeDate string
+	Status    EvaluationStatus
+	Action    Action
+	Reason    string
+}
+
+// Config 保存本次模拟的资金、交易单位、手续费、税费和滑点假设。
+type Config struct {
+	InitialCash    string
+	TradeUnit      int64
+	BuyFeeRate     string
+	SellFeeRate    string
+	SellTaxRate    string
+	SlippageRate   string
+	MinimumFee     string
+}
+
+// Trade 是按下一条可用交易日线开盘价模拟的成交记录。
+type Trade struct {
+	DecisionDate   string `json:"decision_date"`
+	TradeDate      string `json:"trade_date"`
+	Side           string `json:"side"`
+	Quantity       int64  `json:"quantity"`
+	ReferenceOpen  string `json:"reference_open"`
+	ExecutionPrice string `json:"execution_price"`
+	Notional       string `json:"notional"`
+	Commission     string `json:"commission"`
+	Tax            string `json:"tax"`
+	CashAfter      string `json:"cash_after"`
+	PositionAfter  int64  `json:"position_after"`
+	Simulated      bool   `json:"simulated"`
+}
+
+// DailyPoint 是收盘后的现金、持仓和按原始收盘价估值的权益。
+type DailyPoint struct {
+	TradeDate   string `json:"trade_date"`
+	Cash        string `json:"cash"`
+	Position    int64  `json:"position"`
+	Close       string `json:"close"`
+	MarketValue string `json:"market_value"`
+	Equity      string `json:"equity"`
+}
+
+// DecisionOutcome 说明一个已形成的动作是否在后续日线执行。
+type DecisionOutcome struct {
+	DecisionDate string `json:"decision_date"`
+	Action       Action `json:"action"`
+	Status       string `json:"status"`
+	TradeDate    string `json:"trade_date,omitempty"`
+	Reason       string `json:"reason,omitempty"`
+}
+
+type Result struct {
+	ExecutionModel     string             `json:"execution_model"`
+	AdjustmentBasis    string             `json:"adjustment_basis"`
+	InitialCash        string             `json:"initial_cash"`
+	FinalCash          string             `json:"final_cash"`
+	FinalPosition      int64              `json:"final_position"`
+	FinalEquity        string             `json:"final_equity"`
+	RealizedPricePnL   string             `json:"realized_price_pnl"`
+	Trades             []Trade            `json:"trades"`
+	Daily              []DailyPoint       `json:"daily"`
+	DecisionOutcomes   []DecisionOutcome  `json:"decision_outcomes"`
+	Limitations        []string           `json:"limitations"`
+}
+
+type position struct {
+	quantity int64
+	acquired string
+}
+
+type parsedConfig struct {
+	initialCash *big.Rat
+	tradeUnit int64
+	buyFeeRate *big.Rat
+	sellFeeRate *big.Rat
+	sellTaxRate *big.Rat
+	slippageRate *big.Rat
+	minimumFee *big.Rat
+}
+
+// Run 执行确定性的日线模拟：收盘决策只在下一条可用日线开盘执行。
+// 缺失日线不补造；无复权输入的结果只代表原始价格损益，不代表含分红送转的总回报。
+func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
+	cfg, err := parseConfig(config)
+	if err != nil { return Result{}, err }
+	if len(bars) == 0 { return Result{}, fmt.Errorf("%w: bars are required", ErrInvalidInput) }
+	ordered := append([]Bar(nil), bars...)
+	sort.Slice(ordered, func(i,j int) bool { return ordered[i].TradeDate < ordered[j].TradeDate })
+	decisionByDate := make(map[string]Decision, len(decisions))
+	for _, decision := range decisions {
+		if !validDate(decision.TradeDate) { return Result{}, fmt.Errorf("%w: invalid decision date", ErrInvalidInput) }
+		if _, exists := decisionByDate[decision.TradeDate]; exists { return Result{}, fmt.Errorf("%w: duplicate decision date %s", ErrInvalidInput, decision.TradeDate) }
+		if !validDecision(decision) { return Result{}, fmt.Errorf("%w: invalid action/status on %s", ErrInvalidInput, decision.TradeDate) }
+		decisionByDate[decision.TradeDate] = decision
+	}
+	for i, bar := range ordered {
+		if !validDate(bar.TradeDate) || (i > 0 && ordered[i-1].TradeDate == bar.TradeDate) {
+			return Result{}, fmt.Errorf("%w: invalid or duplicate bar date", ErrInvalidInput)
+		}
+		open, openErr := decimal(bar.Open)
+		close, closeErr := decimal(bar.Close)
+		if openErr != nil || closeErr != nil || open.Sign() <= 0 || close.Sign() <= 0 {
+			return Result{}, fmt.Errorf("%w: invalid OHLC price on %s", ErrInvalidInput, bar.TradeDate)
+		}
+		if decision, ok := decisionByDate[bar.TradeDate]; !ok {
+			_ = decision
+		}
+	}
+	for date := range decisionByDate {
+		found := false
+		for _, bar := range ordered { if bar.TradeDate == date { found = true; break } }
+		if !found { return Result{}, fmt.Errorf("%w: decision date %s has no input bar", ErrInvalidInput, date) }
+	}
+
+	cash := clone(cfg.initialCash)
+	pos := position{}
+	result := Result{
+		ExecutionModel: "next_available_trading_day_open_plus_slippage",
+		AdjustmentBasis: "none_raw_price_return",
+		InitialCash: money(cash),
+		Trades: make([]Trade, 0),
+		Daily: make([]DailyPoint, 0, len(ordered)),
+		DecisionOutcomes: make([]DecisionOutcome, 0),
+		Limitations: []string{
+			"成交价为日线开盘价加减配置滑点的模拟值，不代表真实可成交价格或交易所成交回报",
+			"只使用未复权原始价格，未完整计入现金分红、送转、配股等公司行动，不代表总回报",
+			"未模拟涨跌停排队、停牌盘中状态、盘口深度和部分成交",
+			"输入缺失交易日不补造；信号在下一条可用输入日线上执行",
+		},
+	}
+	var pending *Decision
+	realized := new(big.Rat)
+	for _, bar := range ordered {
+		open, _ := decimal(bar.Open)
+		close, _ := decimal(bar.Close)
+		if pending != nil {
+			outcome := DecisionOutcome{DecisionDate: pending.TradeDate, Action: pending.Action, TradeDate: bar.TradeDate}
+			switch pending.Action {
+			case ActionEntry:
+				if pos.quantity > 0 {
+					outcome.Status, outcome.Reason = "skipped", "already_holding"
+				} else {
+					trade, newCash, newPosition, tradeErr := buyAtOpen(bar, *pending, open, cash, cfg)
+					if tradeErr != nil { outcome.Status, outcome.Reason = "skipped", tradeErr.Error() } else {
+						cash, pos = newCash, newPosition
+						result.Trades = append(result.Trades, trade)
+						outcome.Status = "executed"
+					}
+				}
+			case ActionExit:
+				if pos.quantity == 0 {
+					outcome.Status, outcome.Reason = "skipped", "no_position"
+				} else if pos.acquired >= bar.TradeDate {
+					outcome.Status, outcome.Reason = "skipped", "t_plus_one"
+				} else {
+					trade, newCash, pnl, tradeErr := sellAtOpen(bar, *pending, open, cash, pos, cfg)
+					if tradeErr != nil { outcome.Status, outcome.Reason = "skipped", tradeErr.Error() } else {
+						cash, pos = newCash, position{}
+						realized.Add(realized, pnl)
+						result.Trades = append(result.Trades, trade)
+						outcome.Status = "executed"
+					}
+				}
+			}
+			result.DecisionOutcomes = append(result.DecisionOutcomes, outcome)
+		}
+		marketValue := new(big.Rat).Mul(close, new(big.Rat).SetInt64(pos.quantity))
+		equity := new(big.Rat).Add(cash, marketValue)
+		result.Daily = append(result.Daily, DailyPoint{
+			TradeDate: bar.TradeDate, Cash: money(cash), Position: pos.quantity,
+			Close: bar.Close, MarketValue: money(marketValue), Equity: money(equity),
+		})
+		pending = nil
+		if decision, ok := decisionByDate[bar.TradeDate]; ok && decision.Status == EvaluationMatched &&
+			(decision.Action == ActionEntry || decision.Action == ActionExit) {
+			copy := decision
+			pending = &copy
+		}
+	}
+	if pending != nil {
+		result.DecisionOutcomes = append(result.DecisionOutcomes, DecisionOutcome{
+			DecisionDate: pending.TradeDate, Action: pending.Action,
+			Status: "unexecuted", Reason: "no_next_trading_day_bar",
+		})
+	}
+	result.FinalCash = money(cash)
+	result.FinalPosition = pos.quantity
+	lastClose, _ := decimal(ordered[len(ordered)-1].Close)
+	result.FinalEquity = money(new(big.Rat).Add(cash, new(big.Rat).Mul(lastClose, new(big.Rat).SetInt64(pos.quantity))))
+	result.RealizedPricePnL = money(realized)
+	return result, nil
+}
+
+func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig) (Trade, *big.Rat, position, error) {
+	price := new(big.Rat).Mul(open, new(big.Rat).Add(big.NewRat(1,1), cfg.slippageRate))
+	maxShares := new(big.Int).Quo(new(big.Int).Mul(cash.Num(), price.Denom()), new(big.Int).Mul(cash.Denom(), price.Num()))
+	units := new(big.Int).Quo(maxShares, big.NewInt(cfg.tradeUnit))
+	low, high := int64(0), int64(0)
+	if units.IsInt64() { high = units.Int64() } else { high = int64(^uint64(0)>>1) / cfg.tradeUnit }
+	for low < high {
+		mid := low + (high-low+1)/2
+		qty := mid * cfg.tradeUnit
+		notional := roundMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(qty)))
+		fee := commission(notional, cfg.buyFeeRate, cfg.minimumFee)
+		cost := new(big.Rat).Add(notional, fee)
+		if cost.Cmp(cash) <= 0 { low = mid } else { high = mid-1 }
+	}
+	if low == 0 { return Trade{}, nil, position{}, errors.New("insufficient_cash_for_one_trade_unit") }
+	qty := low * cfg.tradeUnit
+	notional := roundMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(qty)))
+	fee := commission(notional, cfg.buyFeeRate, cfg.minimumFee)
+	newCash := new(big.Rat).Sub(cash, new(big.Rat).Add(notional, fee))
+	trade := Trade{
+		DecisionDate: decision.TradeDate, TradeDate: bar.TradeDate, Side: "buy", Quantity: qty,
+		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
+		Commission: money(fee), Tax: "0.00", CashAfter: money(newCash), PositionAfter: qty, Simulated: true,
+	}
+	return trade, newCash, position{quantity: qty, acquired: bar.TradeDate}, nil
+}
+
+func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, cfg parsedConfig) (Trade, *big.Rat, *big.Rat, error) {
+	price := new(big.Rat).Mul(open, new(big.Rat).Sub(big.NewRat(1,1), cfg.slippageRate))
+	if price.Sign() <= 0 { return Trade{}, nil, nil, errors.New("slippage_makes_execution_price_non_positive") }
+	notional := roundMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(pos.quantity)))
+	fee := commission(notional, cfg.sellFeeRate, cfg.minimumFee)
+	tax := roundMoney(new(big.Rat).Mul(notional, cfg.sellTaxRate))
+	proceeds := new(big.Rat).Sub(notional, new(big.Rat).Add(fee, tax))
+	newCash := new(big.Rat).Add(cash, proceeds)
+	// 原始价格损益按买入成本近似核算；不把费用、公司行动混称为总回报。
+	costBasis := new(big.Rat).Mul(open, new(big.Rat).SetInt64(pos.quantity))
+	pnl := new(big.Rat).Sub(proceeds, costBasis)
+	trade := Trade{
+		DecisionDate: decision.TradeDate, TradeDate: bar.TradeDate, Side: "sell", Quantity: pos.quantity,
+		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
+		Commission: money(fee), Tax: money(tax), CashAfter: money(newCash), PositionAfter: 0, Simulated: true,
+	}
+	return trade, newCash, pnl, nil
+}
+
+func parseConfig(config Config) (parsedConfig, error) {
+	initialCash, err := decimal(config.InitialCash)
+	if err != nil || initialCash.Sign() <= 0 || config.TradeUnit <= 0 { return parsedConfig{}, ErrInvalidInput }
+	values := []string{config.BuyFeeRate, config.SellFeeRate, config.SellTaxRate, config.SlippageRate, config.MinimumFee}
+	parsed := make([]*big.Rat, len(values))
+	for i, value := range values {
+		parsed[i], err = decimal(value)
+		if err != nil || parsed[i].Sign() < 0 { return parsedConfig{}, ErrInvalidInput }
+	}
+	if parsed[3].Cmp(big.NewRat(1,1)) >= 0 { return parsedConfig{}, ErrInvalidInput }
+	return parsedConfig{initialCash, config.TradeUnit, parsed[0], parsed[1], parsed[2], parsed[3], parsed[4]}, nil
+}
+
+func validDecision(decision Decision) bool {
+	switch decision.Status {
+	case EvaluationMatched:
+		return decision.Action == ActionEntry || decision.Action == ActionExit || decision.Action == ActionHold
+	case EvaluationNotMatched, EvaluationNotEvaluable:
+		return decision.Action == ActionHold
+	default:
+		return false
+	}
+}
+
+func decimal(value string) (*big.Rat, error) {
+	if strings.TrimSpace(value) != value || value == "" || len(value) > 160 { return nil, ErrInvalidInput }
+	rat, ok := new(big.Rat).SetString(value)
+	if !ok { return nil, ErrInvalidInput }
+	return rat, nil
+}
+
+func validDate(value string) bool {
+	date, err := time.Parse("2006-01-02", value)
+	return err == nil && date.Format("2006-01-02") == value
+}
+
+func clone(value *big.Rat) *big.Rat { return new(big.Rat).Set(value) }
+
+func roundMoney(value *big.Rat) *big.Rat {
+	scaled := new(big.Rat).Mul(value, big.NewRat(100,1))
+	quotient, remainder := new(big.Int).QuoRem(scaled.Num(), scaled.Denom(), new(big.Int))
+	if new(big.Int).Abs(remainder).Mul(new(big.Int).Abs(remainder), big.NewInt(2)).Cmp(scaled.Denom()) >= 0 {
+		if scaled.Sign() >= 0 { quotient.Add(quotient, big.NewInt(1)) } else { quotient.Sub(quotient, big.NewInt(1)) }
+	}
+	return new(big.Rat).SetFrac(quotient, big.NewInt(100))
+}
+
+func commission(notional, rate, minimum *big.Rat) *big.Rat {
+	fee := roundMoney(new(big.Rat).Mul(notional, rate))
+	if fee.Cmp(minimum) < 0 { return roundMoney(minimum) }
+	return fee
+}
+
+func money(value *big.Rat) string { return roundMoney(value).FloatString(2) }
