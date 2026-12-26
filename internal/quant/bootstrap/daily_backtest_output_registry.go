@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"encoding/json"
+	"errors"
 
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
