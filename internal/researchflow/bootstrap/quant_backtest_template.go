@@ -47,7 +47,7 @@ func buildQuantBacktestWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant backtest parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
+		RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant backtest applicability: %w", err)
