@@ -28,7 +28,13 @@ func (r *MySQLRunRepository) ListRuns(
 	query := `SELECT
 		r.run_ref, r.status, r.template_ref, r.template_version,
 		r.system_as_of, r.created_at, r.started_at, r.finished_at,
-		(r.result_ref IS NOT NULL OR r.result_summary_ref IS NOT NULL),
+		(r.result_ref IS NOT NULL OR r.result_summary_ref IS NOT NULL OR EXISTS (
+			SELECT 1
+			FROM researchflow_stages s
+			INNER JOIN researchflow_stage_output_resources o
+				ON o.resource_ref = s.output_ref AND o.resource_kind = 'payload'
+			WHERE s.run_ref = r.run_ref AND s.status IN ('succeeded', 'degraded')
+		)),
 		r.termination_reason
 		FROM researchflow_runs r
 		INNER JOIN researchflow_run_idempotency i
