@@ -293,7 +293,13 @@ export function projectDailyBacktestView(response) {
       !Array.isArray(payload.warnings) || !Array.isArray(payload.sources) || payload.sources.length < 1 ||
       !payload.sources.every(source => source && typeof source.source_ref === "string" && source.source_ref &&
         (source.provider_interface_version === undefined || typeof source.provider_interface_version === "string")) ||
-      !payload.coverage_evidence || !Array.isArray(payload.excluded_bars) || !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
+      !payload.coverage_evidence || typeof payload.coverage_evidence !== "object" || Array.isArray(payload.coverage_evidence) ||
+      typeof payload.coverage_evidence.coverage_basis !== "string" ||
+      !Number.isSafeInteger(payload.coverage_evidence.expected_trading_days) ||
+      !Number.isSafeInteger(payload.coverage_evidence.requested_limit) ||
+      !Number.isSafeInteger(payload.coverage_evidence.minimum_required_bars) ||
+      typeof payload.coverage_evidence.coverage_sufficient !== "boolean" ||
+      !Array.isArray(payload.coverage_evidence.warnings) || !Array.isArray(payload.excluded_bars) || !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
       !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
       !Array.isArray(payload.result.limitations) ||
@@ -308,7 +314,8 @@ export function projectDailyBacktestView(response) {
     symbol: payload.symbol, startDate: payload.start_date, endDate: payload.end_date,
     qualityStatus: payload.quality_status, snapshotRef: payload.snapshot_ref,
     manifestFingerprint: payload.manifest_fingerprint, payloadFingerprint: payload.payload_fingerprint,
-    sources: payload.sources, result: payload.result, warnings: Array.isArray(payload.warnings) ? payload.warnings : []
+    sources: payload.sources, coverageEvidence: payload.coverage_evidence,
+    excludedBars: payload.excluded_bars, result: payload.result, warnings: payload.warnings
   };
 }
 
