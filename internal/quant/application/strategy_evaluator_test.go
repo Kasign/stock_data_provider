@@ -91,6 +91,32 @@ func TestStrategyEvaluatorUsesExactDecimalAndReturnsStrategyVersion(t *testing.T
 	}
 }
 
+func TestStrategyEvaluatorReturnsIndependentEntryAndExitStatuses(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	version := testStrategyVersion(strategy.CombineAll)
+
+	entryMatched, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entryMatched.EntryStatus != StrategyEvaluationMatched ||
+		entryMatched.ExitStatus != StrategyEvaluationMatched ||
+		entryMatched.RuleResults[0].Group != "entry" ||
+		entryMatched.RuleResults[1].Group != "exit" {
+		t.Fatalf("entry and exit group results were not kept separate: %+v", entryMatched)
+	}
+
+	entryMissed, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entryMissed.EntryStatus != StrategyEvaluationNotMatched ||
+		entryMissed.ExitStatus != StrategyEvaluationMatched ||
+		entryMissed.Status != StrategyEvaluationNotMatched {
+		t.Fatalf("entry non-match must not be confused with exit non-match: %+v", entryMissed)
+	}
+}
+
 func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	result, err := evaluator.Evaluate(testStrategyVersion(strategy.CombineAny), testStrategyInput())

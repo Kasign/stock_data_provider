@@ -16,14 +16,18 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 		Status:          "matched",
 		EntryStatus:     "matched",
 		ExitStatus:      "matched",
-		RuleResults: []StrategyEvaluationRuleOutput{{
-			Group:      "entry",
-			RuleID:     "momentum_20d_up",
-			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-			ResultType: "factor",
-			Status:     "matched",
-			Actual:     "0.08",
-		}},
+		RuleResults: []StrategyEvaluationRuleOutput{
+			{
+				Group: "entry", RuleID: "momentum_20d_up",
+				ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+				ResultType: "factor", Status: "matched", Actual: "0.08",
+			},
+			{
+				Group: "exit", RuleID: "momentum_20d_down",
+				ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+				ResultType: "factor", Status: "matched", Actual: "-0.03",
+			},
+		},
 	}
 }
 
@@ -93,7 +97,7 @@ func TestStrategyEvaluationOutputRejectsInconsistentOverallStatus(t *testing.T) 
 				v.Status = "not_matched"
 				v.EntryStatus = "not_evaluable"
 				v.RuleResults[0] = StrategyEvaluationRuleOutput{
-					RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
+					Group: "entry", RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
 				}
 			},
 		},
@@ -121,7 +125,6 @@ func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *te
 	output.Status = "not_matched"
 	output.EntryStatus = "not_matched"
 	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
-		Group:      "entry",
 		Group:      "entry",
 		RuleID:     "momentum_5d_up",
 		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
@@ -184,8 +187,7 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 	output.EntryStatus = "not_matched"
 	output.RuleResults = []StrategyEvaluationRuleOutput{
 		{
-			Group:      "entry",
-			Group:      "entry",
+				Group:      "entry",
 			RuleID:     "known_false",
 			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			ResultType: "factor",
@@ -196,6 +198,11 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 			Group: "entry", RuleID: "missing_metric",
 			Status: "not_evaluable",
 			Reason: "metric_missing",
+		},
+		{
+			Group: "exit", RuleID: "exit_matched",
+			ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+			ResultType: "factor", Status: "matched", Actual: "-0.03",
 		},
 	}
 	payload := mustMarshalStageJSON(t, output)

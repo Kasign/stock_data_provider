@@ -4,39 +4,60 @@ import { readFile } from "node:fs/promises";
 import { DEFAULT_SUBVIEW } from "../src/shell/router.js";
 import { buildQuantStrategyDefinition, readAllQuantStrategies } from "../src/quant-strategies.js";
 
-test("策略定义构造器保留多条规则、规则编号和 all/any 组合", () => {
+const rule = (ruleId, metricCode, operator, threshold) => ({ ruleId, metricCode, operator, threshold });
+
+test("策略定义分别保存入场和退出规则组", () => {
   const definition = buildQuantStrategyDefinition({
-    name: "多指标观察",
-    description: "均线与动量共同确认",
-    combination: "all",
-    rules: [
-      { ruleId: "rule_ma", metricCode: "ma20_distance", operator: "gte", threshold: "0.02" },
-      { ruleId: "rule_mom", metricCode: "momentum_5d", operator: "gt", threshold: "0" },
-      { ruleId: "rule_sma", metricCode: "sma", operator: "lt", threshold: "100" }
-    ]
+    name: "趋势策略",
+    description: "入场与退出独立判断",
+    entryCombination: "all",
+    entryRules: [
+      rule("entry_ma", "ma20_distance", "gte", "0.02"),
+      rule("entry_mom", "momentum_5d", "gt", "0")
+    ],
+    exitCombination: "any",
+    exitRules: [rule("exit_mom", "momentum_20d", "lt", "-0.02")]
   });
-  assert.equal(definition.rules.combination, "all");
-  assert.deepEqual(definition.rules.rules.map(rule => rule.rule_id), ["rule_ma", "rule_mom", "rule_sma"]);
-  assert.deepEqual(definition.rules.rules.map(rule => rule.metric_code), ["ma20_distance", "momentum_5d", "sma"]);
+  assert.equal(definition.rule_set_version, "rules.v2");
+  assert.equal(definition.algorithm_version, "strategy-evaluator.v2");
+  assert.equal(definition.rules.entry.combination, "all");
+  assert.equal(definition.rules.exit.combination, "any");
+  assert.deepEqual(definition.rules.entry.rules.map(value => value.rule_id), ["entry_ma", "entry_mom"]);
+  assert.deepEqual(definition.rules.exit.rules.map(value => value.rule_id), ["exit_mom"]);
 });
 
-test("策略定义构造器拒绝超出指标精度的阈值且不自动舍入", () => {
+test("入场和退出规则编号必须全局唯一", () => {
+  assert.throws(() => buildQuantStrategyDefinition({
+    name: "重复规则",
+    entryRules: [rule("same", "momentum_5d", "gt", "0")],
+    exitRules: [rule("same", "momentum_20d", "lt", "0")]
+  }), /规则编号重复/);
+});
+
+test("两组规则都必须存在，阈值精度不能自动舍入", () => {
+  assert.throws(() => buildQuantStrategyDefinition({
+    name: "缺少退出规则",
+    entryRules: [rule("entry", "momentum_5d", "gt", "0")],
+    exitRules: []
+  }), /退出规则至少需要一条/);
   assert.throws(() => buildQuantStrategyDefinition({
     name: "精度检查",
-    combination: "any",
-    rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0.1234567890123" }]
+    entryRules: [rule("entry", "momentum_5d", "gt", "0.1234567890123")],
+    exitRules: [rule("exit", "momentum_20d", "lt", "0")]
   }), /精度/);
 });
 
 test("策略名称和说明按服务端 UTF-8 字节上限提前校验", () => {
   assert.throws(() => buildQuantStrategyDefinition({
     name: "策".repeat(41),
-    rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0" }]
+    entryRules: [rule("entry", "momentum_5d", "gt", "0")],
+    exitRules: [rule("exit", "momentum_20d", "lt", "0")]
   }), /120 个 UTF-8 字节/);
   assert.throws(() => buildQuantStrategyDefinition({
     name: "正常名称",
     description: "描".repeat(667),
-    rules: [{ metricCode: "momentum_5d", operator: "gt", threshold: "0" }]
+    entryRules: [rule("entry", "momentum_5d", "gt", "0")],
+    exitRules: [rule("exit", "momentum_20d", "lt", "0")]
   }), /2000 个 UTF-8 字节/);
 });
 
@@ -44,18 +65,17 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
   const calls = [];
   const items = await readAllQuantStrategies(async (_settings, options) => {
     calls.push(options);
-    if (!options.cursor) {
-      return {
-        schema_version: "1.0.0",
-        items: Array.from({ length: 50 }, (_, index) => ({
-          strategy_ref: "strategy_" + index, current_version: 1, name: "策略" + index, rules: { rules: [] }
-        })),
-        next_cursor: "next-page"
-      };
-    }
+    if (!options.cursor) return {
+      schema_version: "1.0.0",
+      items: Array.from({ length: 50 }, (_, index) => ({
+        strategy_ref: "strategy_" + index, current_version: 1, name: "策略" + index,
+        rules: { entry: { combination: "all", rules: [] }, exit: { combination: "all", rules: [] } }
+      })),
+      next_cursor: "next-page"
+    };
     return {
       schema_version: "1.0.0",
-      items: [{ strategy_ref: "strategy_50", current_version: 1, name: "策略50", rules: { rules: [] } }],
+      items: [{ strategy_ref: "strategy_50", current_version: 1, name: "策略50", rules: {} }],
       next_cursor: null
     };
   }, {});
@@ -63,19 +83,30 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
   assert.equal(calls.length, 2);
   assert.equal(calls[1].cursor, "next-page");
 });
+
 test("策略分页游标不推进时明确失败，不无限循环", async () => {
   await assert.rejects(readAllQuantStrategies(async () => ({
     schema_version: "1.0.0",
-    items: [{ strategy_ref: "strategy_1", current_version: 1, name: "策略", rules: { rules: [] } }],
+    items: [{ strategy_ref: "strategy_1", current_version: 1, name: "策略", rules: {} }],
     next_cursor: "same-cursor"
   }), {}), /分页游标没有推进/);
 });
 
-test("策略与回测默认打开已接入的策略管理，而不是待接入的因子研究", () => {
+test("策略与回测默认打开策略管理", () => {
   assert.equal(DEFAULT_SUBVIEW.quant, "strategy");
 });
 
-test("策略列表不在 Owner Session 恢复前自动请求，并提供退出登录清理入口", async () => {
+test("策略页面使用入场和退出两个独立编辑器", async () => {
+  const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(source, /quant-strategy-entry-rules/);
+  assert.match(source, /quant-strategy-exit-rules/);
+  assert.match(source, /rule_set_version: "rules.v2"/);
+  assert.match(html, /id="quant-strategy-entry-combination"/);
+  assert.match(html, /id="quant-strategy-exit-combination"/);
+});
+
+test("策略列表等待 Owner Session 并提供退出登录清理入口", async () => {
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /^\s*void refresh\(\);\s*$/m);
   assert.match(source, /return \{ refresh, clear \};/);
