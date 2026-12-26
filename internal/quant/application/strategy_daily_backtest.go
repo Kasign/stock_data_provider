@@ -53,7 +53,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 		inputs = append(inputs, newDailyMetricInput(securityID, tradeDate, systemAsOf,
 			registry.ProductionSMA20Code, registry.ProductionSMA20SchemaVersion,
 			registry.ProductionSMA20Unit, "20d", registry.ProductionSMA20AlgorithmVersion,
-			value, status, count))
+			value, status, count, dailyBacktestMetricQuality(bars, count)))
 	}
 	factorDefinitions := []struct {
 		code, period string
@@ -80,7 +80,8 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 		}
 		inputs = append(inputs, newDailyMetricInput(securityID, tradeDate, systemAsOf,
 			definition.code, registry.ProductionFactorSchemaVersion, registry.ProductionFactorUnit,
-			definition.period, registry.ProductionFactorAlgorithmVersion, value, status, result.SampleCount))
+			definition.period, registry.ProductionFactorAlgorithmVersion, value, status, result.SampleCount,
+			dailyBacktestMetricQuality(bars, result.SampleCount)))
 	}
 	return evaluator.Evaluate(version, StrategyEvaluationInput{
 		SecurityID: securityID, TradeDate: tradeDate, SystemAsOf: systemAsOf, Metrics: inputs,
@@ -107,10 +108,25 @@ func dailySMAMetric(closes []string) (*string, metric.Status, int, error) {
 	return &value, metric.StatusAvailable, result.SampleCount, nil
 }
 
+// dailyBacktestMetricQuality 只检查指标实际使用的尾部样本，避免窗口外的降级日线污染当前指标质量。
+func dailyBacktestMetricQuality(bars []StrategyDailyBar, sampleCount int) metric.QualityStatus {
+	quality := metric.QualityValid
+	if sampleCount > len(bars) {
+		sampleCount = len(bars)
+	}
+	for _, bar := range bars[len(bars)-sampleCount:] {
+		if bar.QualityStatus == "degraded" {
+			quality = metric.QualityDegraded
+			break
+		}
+	}
+	return quality
+}
+
 // newDailyMetricInput 以 JSON 字符串保存精确十进制值；缺失值为 null，不转换成 0。
 func newDailyMetricInput(
 	securityID, tradeDate, systemAsOf, code, schemaVersion, unit, period, algorithmVersion string,
-	value *string, status metric.Status, sampleCount int,
+	value *string, status metric.Status, sampleCount int, qualityStatus metric.QualityStatus,
 ) StrategyMetricInput {
 	rawValue := json.RawMessage("null")
 	if value != nil {
@@ -122,7 +138,7 @@ func newDailyMetricInput(
 		SecurityID: securityID, TradeDate: tradeDate, SchemaVersion: schemaVersion,
 		Metric: metric.Metric{
 			MetricCode: code, Value: rawValue, Unit: unit, Period: period,
-			SystemAsOf: systemAsOf, QualityStatus: metric.QualityValid,
+			SystemAsOf: systemAsOf, QualityStatus: qualityStatus,
 			MetricStatus: status, CalculationVersion: algorithmVersion,
 			SampleCount: &count, LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 		},
