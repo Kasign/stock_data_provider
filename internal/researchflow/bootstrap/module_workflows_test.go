@@ -86,33 +86,35 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 	codes := []string{
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
-		quantstagecontract.StrategyEvaluationStageCode,
+		quantstagecontract.StrategyEvaluationStageCode, quantstagecontract.DailyBacktestStageCode,
 	}
 	outputTypes := []string{
 		quantstagecontract.SMA20OutputType, quantstagecontract.FactorOutputType,
 		quantstagecontract.TrendOutputType, quantstagecontract.RiskOutputType,
-		"quant.strategy_evaluation",
+		"quant.strategy_evaluation", quantstage.DailyBacktestOutputType,
 	}
 	schemaVersions := []string{
 		quantstagecontract.SMA20SchemaVersion, quantstage.FactorBatchSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
-		"1.0.0",
+		"2.0.0", quantstage.DailyBacktestSchemaVersion,
 	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
-		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json",
+		"doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json",
 	}
 	qualityRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
 		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
-		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json",
+		"doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
 	}
-	versions := []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "1.0.0"}
+	versions := []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.0.0", "1.0.0"}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
@@ -147,8 +149,8 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.templates) != 8 {
-		t.Fatalf("workflow template count = %d, want 8", len(set.templates))
+	if len(set.templates) != 9 {
+		t.Fatalf("workflow template count = %d, want 9", len(set.templates))
 	}
 	summaries := set.TemplateSummaries()
 	if len(summaries) != len(set.templates) {
@@ -176,8 +178,8 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		newsSearchWorkflowTemplateRef, newsFeedWorkflowTemplateRef,
 		quantSMA20WorkflowTemplateRef, quantFactorWorkflowTemplateRef,
 		quantTrendWorkflowTemplateRef, quantRiskWorkflowTemplateRef,
-		quantResearchWorkflowTemplateRef, reportResearchWorkflowTemplateRef,
-	} {
+		quantResearchWorkflowTemplateRef, quantBacktestWorkflowTemplateRef, reportResearchWorkflowTemplateRef,
+} {
 		if !refs[ref] {
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
@@ -237,6 +239,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion},
 		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion},
 		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion},
+		{quantBacktestWorkflowTemplateRef, quantBacktestWorkflowTemplateVersion, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantStrategyApplicabilityRuleRef, quantStrategyApplicabilityVersion},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
