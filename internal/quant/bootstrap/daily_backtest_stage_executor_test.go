@@ -7,6 +7,7 @@ import (
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -41,5 +42,19 @@ func TestDailyBacktestStageExecutorRejectsMissingResourcePolicyBeforeExternalRea
 		result.ProviderResult != nil || len(result.ReasonCodes) != 1 ||
 		result.ReasonCodes[0] != "quant_backtest_resource_policy_invalid" {
 		t.Fatalf("missing ResourcePolicy should fail closed before external reads: %+v", result)
+	}
+}
+
+func TestDailyBacktestGroupReasonDoesNotMixEntryAndExitReasons(t *testing.T) {
+	results := []quantapplication.StrategyRuleResult{
+		{Group: "entry", RuleID: "entry_r1", Reason: "close_above_sma"},
+		{Group: "exit", RuleID: "exit_r1", Reason: "momentum_reversed"},
+		{Group: "entry", RuleID: "entry_r2"},
+	}
+	if got, want := dailyBacktestGroupReason(results, "entry"), "entry_r1:close_above_sma"; got != want {
+		t.Fatalf("entry group reason = %q, want %q", got, want)
+	}
+	if got, want := dailyBacktestGroupReason(results, "exit"), "exit_r1:momentum_reversed"; got != want {
+		t.Fatalf("exit group reason = %q, want %q", got, want)
 	}
 }
