@@ -42,18 +42,28 @@ func (r *MySQLRunRepository) ListRuns(
 				AND payload.resource_kind = 'payload'
 				AND payload.run_ref = s.run_ref
 				AND payload.stage_ref = s.stage_ref
+				AND payload.stage_code = s.stage_code
+				AND payload.template_version = r.template_version
 			INNER JOIN researchflow_attempts a
 				ON a.attempt_ref = payload.attempt_ref
 				AND a.run_ref = s.run_ref
 				AND a.stage_ref = s.stage_ref
 				AND a.attempt_no = s.attempt_no
 				AND a.output_ref = payload.resource_ref
+				AND a.fencing_token > 0
 			INNER JOIN researchflow_stage_output_resources quality
 				ON quality.resource_ref = s.quality_summary_ref
 				AND quality.resource_kind = 'quality_summary'
 				AND quality.run_ref = s.run_ref
 				AND quality.stage_ref = s.stage_ref
 				AND quality.attempt_ref = payload.attempt_ref
+				AND quality.stage_code = payload.stage_code
+				AND quality.template_version = payload.template_version
+				AND quality.registry_version = payload.registry_version
+				AND quality.registry_fingerprint = payload.registry_fingerprint
+				AND quality.output_type = payload.output_type
+				AND quality.schema_version = payload.schema_version
+				AND quality.created_at = payload.created_at
 			WHERE s.run_ref = r.run_ref
 				AND ((s.status = 'succeeded' AND a.status = 'succeeded')
 					OR (s.status = 'degraded' AND a.status = 'degraded'))
