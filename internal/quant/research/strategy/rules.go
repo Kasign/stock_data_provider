@@ -124,7 +124,7 @@ func validateRuleGroup(name string, group RuleGroup, seen map[string]struct{}) e
 // MetricCodes 返回入场和退出组共同引用的指标集合，去重并排序。
 func (set RuleSet) MetricCodes() []string {
 	seen := make(map[string]struct{}, len(set.Entry.Rules)+len(set.Exit.Rules))
-	codes := make([]string, 0, len(seen))
+	codes := make([]string, 0, len(set.Entry.Rules)+len(set.Exit.Rules))
 	for _, group := range []RuleGroup{set.Entry, set.Exit} {
 		for _, rule := range group.Rules {
 			if _, exists := seen[rule.MetricCode]; exists {

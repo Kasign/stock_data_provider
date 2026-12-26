@@ -8,9 +8,9 @@
     "run_ref": { "type": "string", "minLength": 1, "maxLength": 255 },
     "stage_code": { "const": "quant.strategy.evaluate" },
     "output_type": { "const": "quant.strategy_evaluation" },
-    "output_schema_version": { "const": "1.0.0" },
+    "output_schema_version": { "const": "2.0.0" },
     "payload": {
-      "$ref": "../../../quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json"
+      "$ref": "../../../quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
     }
   },
   "required": [
