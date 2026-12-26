@@ -81,6 +81,24 @@ func TestRunRejectsInvalidDecisionAndDuplicateBars(t *testing.T) {
 	}
 }
 
+func TestRunPreservesExactExecutionPricePrecision(t *testing.T) {
+	config := testConfig()
+	config.SlippageRate = "0"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10.123456789", Close: "10.2"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 1 || result.Trades[0].ExecutionPrice != "10.123456789" {
+		t.Fatalf("execution price precision was changed: %+v", result.Trades)
+	}
+}
+
 func TestRunKeepsNotEvaluableDecisionVisibleWithoutTrading(t *testing.T) {
 	bars := []Bar{
 		{TradeDate: "2026-01-05", Open: "10", Close: "10"},

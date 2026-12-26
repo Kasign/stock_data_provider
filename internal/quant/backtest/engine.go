@@ -261,7 +261,6 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 
 func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig) (Trade, *big.Rat, position, error) {
 	price := new(big.Rat).Mul(open, new(big.Rat).Add(big.NewRat(1, 1), cfg.slippageRate))
-	price, _ = decimal(price.FloatString(8))
 	maxShares := new(big.Int).Quo(
 		new(big.Int).Mul(cash.Num(), price.Denom()),
 		new(big.Int).Mul(cash.Denom(), price.Num()),
@@ -293,7 +292,7 @@ func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig
 	newCash := new(big.Rat).Sub(cash, new(big.Rat).Add(notional, fee))
 	trade := Trade{
 		DecisionDate: decision.TradeDate, TradeDate: bar.TradeDate, Side: "buy", Quantity: quantity,
-		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
+		ReferenceOpen: bar.Open, ExecutionPrice: exactDecimal(price), Notional: money(notional),
 		Commission: money(fee), Tax: "0.00", CashAfter: money(newCash), PositionAfter: quantity, Simulated: true,
 	}
 	return trade, newCash, position{
@@ -304,7 +303,6 @@ func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig
 
 func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, cfg parsedConfig) (Trade, *big.Rat, *big.Rat, error) {
 	price := new(big.Rat).Mul(open, new(big.Rat).Sub(big.NewRat(1, 1), cfg.slippageRate))
-	price, _ = decimal(price.FloatString(8))
 	if price.Sign() <= 0 {
 		return Trade{}, nil, nil, errors.New("slippage_makes_execution_price_non_positive")
 	}
@@ -420,6 +418,28 @@ func commission(notional, rate, minimum *big.Rat) *big.Rat {
 		return roundMoney(minimum)
 	}
 	return fee
+}
+
+// exactDecimal 输出精确有限小数，避免为模拟成交价任意截断行情精度。
+func exactDecimal(value *big.Rat) string {
+	denominator := new(big.Int).Set(value.Denom())
+	two, five := 0, 0
+	for new(big.Int).Mod(denominator, big.NewInt(2)).Sign() == 0 {
+		denominator.Quo(denominator, big.NewInt(2))
+		two++
+	}
+	for new(big.Int).Mod(denominator, big.NewInt(5)).Sign() == 0 {
+		denominator.Quo(denominator, big.NewInt(5))
+		five++
+	}
+	if denominator.Cmp(big.NewInt(1)) != 0 {
+		return value.RatString()
+	}
+	scale := two
+	if five > scale {
+		scale = five
+	}
+	return value.FloatString(scale)
 }
 
 func money(value *big.Rat) string {
