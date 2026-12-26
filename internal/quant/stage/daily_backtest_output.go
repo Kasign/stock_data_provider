@@ -18,7 +18,6 @@ const (
 	DailyBacktestSchemaVersion = "1.0.0"
 )
 
-
 // DailyBacktestSource 保留回测输入的行情来源证据。
 type DailyBacktestSource struct {
 	SourceRef                string  `json:"source_ref"`
