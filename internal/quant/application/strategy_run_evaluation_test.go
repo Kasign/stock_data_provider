@@ -171,9 +171,12 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 		evaluation.StrategyVersion != version.Number || evaluation.Status != StrategyEvaluationMatched {
 		t.Fatalf("unexpected Run strategy evaluation: %+v", evaluation)
 	}
-	if len(evaluation.RuleResults) != 1 ||
+	if len(evaluation.RuleResults) != 2 ||
+		evaluation.RuleResults[0].Group != "entry" ||
 		evaluation.RuleResults[0].ResultID != resultReader.envelopes[0].ResultID ||
-		evaluation.RuleResults[0].ResultType != "factor" {
+		evaluation.RuleResults[0].ResultType != "factor" ||
+		evaluation.RuleResults[1].Group != "exit" ||
+		evaluation.RuleResults[1].ResultID != resultReader.envelopes[0].ResultID {
 		t.Fatalf("evaluation lost its source Result identity: %+v", evaluation.RuleResults)
 	}
 }
@@ -469,9 +472,12 @@ func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *te
 		evaluation.SecurityID != testStrategySecurityID ||
 		evaluation.TradeDate != testStrategyTradeDate ||
 		evaluation.SystemAsOf != testStrategySystemAsOf ||
-		len(evaluation.RuleResults) != 1 ||
+		len(evaluation.RuleResults) != 2 ||
+		evaluation.RuleResults[0].Group != "entry" ||
 		evaluation.RuleResults[0].Status != StrategyRuleNotEvaluable ||
-		evaluation.RuleResults[0].Reason != "metric_missing" {
+		evaluation.RuleResults[0].Reason != "metric_missing" ||
+		evaluation.RuleResults[1].Group != "exit" ||
+		evaluation.RuleResults[1].Status != StrategyRuleNotEvaluable {
 		t.Fatalf("strategy result did not retain identity and missing-metric reason: %+v", evaluation)
 	}
 }
