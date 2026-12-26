@@ -535,12 +535,12 @@ func (stub *researchflowHTTPStageOutputReadStub) ReadStageOutput(
 	return stub.record, stub.err
 }
 
-// 验证 HTTP 只投影策略 Stage 的已持久化 Payload，并禁止浏览器缓存历史结果。
+// 验证 HTTP 只投影已登记 Stage 的持久化 Payload，并禁止浏览器缓存历史结果。
 func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T) {
 	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_1","strategy_version":2,"security_id":"600000.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T08:00:00Z","status":"matched","rule_results":[]}`)
 	reader := &researchflowHTTPStageOutputReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
-		OutputType: "quant.strategy_evaluation", SchemaVersion: "1.0.0", Payload: payload,
+		OutputType: "quant.strategy_evaluation", SchemaVersion: "2.0.0", Payload: payload,
 	}}
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 	request := httptest.NewRequest(http.MethodGet,
@@ -565,9 +565,9 @@ func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T)
 	if reader.calls != 1 || reader.runRef != "run_strategy" || reader.stageCode != "quant.strategy.evaluate" {
 		t.Fatalf("Stage Output reader request = %+v", reader)
 	}
-	if result.SchemaVersion != "1.0.0" || result.RunRef != "run_strategy" ||
+	if result.SchemaVersion != "1.1.0" || result.RunRef != "run_strategy" ||
 		result.StageCode != "quant.strategy.evaluate" || result.OutputType != "quant.strategy_evaluation" ||
-		result.OutputSchemaVersion != "1.0.0" || string(result.Payload) != string(payload) {
+		result.OutputSchemaVersion != "2.0.0" || string(result.Payload) != string(payload) {
 		t.Fatalf("Stage Output HTTP projection = %+v", result)
 	}
 }
