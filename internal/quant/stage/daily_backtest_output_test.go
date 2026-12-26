@@ -49,6 +49,32 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		t.Fatalf("valid backtest output rejected: %v", err)
 	}
 
+	// 每日权益必须能由现金、持仓和收盘价复算，最终汇总必须与最后一日一致。
+	invalidLedgers := []struct {
+		name   string
+		mutate func(*DailyBacktestOutput)
+	}{
+		{name: "equity does not equal cash plus market value", mutate: func(value *DailyBacktestOutput) { value.Result.Daily[0].Equity = "10000.01" }},
+		{name: "market value does not match position", mutate: func(value *DailyBacktestOutput) { value.Result.Daily[0].MarketValue = "0.01" }},
+		{name: "final cash does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalCash = "9999.99" }},
+		{name: "final position does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalPosition = 100 }},
+		{name: "final equity does not match last daily row", mutate: func(value *DailyBacktestOutput) { value.Result.FinalEquity = "10000.01" }},
+	}
+	for _, test := range invalidLedgers {
+		t.Run(test.name, func(t *testing.T) {
+			invalid := output
+			invalid.Result.Daily = append([]backtest.DailyPoint(nil), output.Result.Daily...)
+			test.mutate(&invalid)
+			invalidRaw, marshalErr := json.Marshal(invalid)
+			if marshalErr != nil {
+				t.Fatal(marshalErr)
+			}
+			if err := ValidateDailyBacktestOutputJSON(invalidRaw); err == nil {
+				t.Fatal("inconsistent daily ledger must be rejected")
+			}
+		})
+	}
+
 	// 覆盖不足或存在被排除日线时，输出不能仍标记为 valid。
 	output.CoverageEvidence.CoverageSufficient = false
 	raw, err = json.Marshal(output)
