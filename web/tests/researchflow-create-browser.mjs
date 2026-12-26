@@ -180,6 +180,9 @@ try {
           stages
         });
       }
+      if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.backtest/output") {
+        return json(404, { error: "backtest stage is not part of this Run" });
+      }
       if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
         return json(200, {
           schema_version: "1.1.0",
