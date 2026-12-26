@@ -96,6 +96,16 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 			if readErr != nil {
 				return nil, fmt.Errorf("create Researchflow %s Stage Output reader: %w", entry.StageCode, readErr)
 			}
+			if entry.StageCode == "quant.backtest" {
+				if owner.researchflow.execution.dailyBarsBacktestAdapter == nil {
+					return nil, errors.New("Quant daily backtest historical Snapshot verifier is unavailable")
+				}
+				service, ok := readPort.(*researchflowRunStageOutputReadService)
+				if !ok {
+					return nil, errors.New("Quant daily backtest Stage Output reader has an unexpected implementation")
+				}
+				service.verifyPayload = owner.researchflow.execution.dailyBarsBacktestAdapter.VerifyPersistedDailyBacktestOutput
+			}
 			readers[entry.StageCode] = readPort
 		}
 		if len(readers) > 0 {

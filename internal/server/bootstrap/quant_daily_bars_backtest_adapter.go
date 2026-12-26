@@ -13,6 +13,7 @@ import (
 type quantDailyBarsBacktestDataPort interface {
 	CreateDailyBarsBacktestSnapshot(context.Context, marketdatacontract.DailyBarsQuery, string) (marketdatacontract.DailyBarsBacktestSnapshotReferences, error)
 	ReadAuthorizedDailyBarsBacktestSnapshot(context.Context, string, string, string) (marketdatacontract.DailyBarsBacktestSnapshot, error)
+	ReadDailyBarsBacktestSnapshot(context.Context, string, string) (marketdatacontract.DailyBarsBacktestSnapshot, error)
 }
 
 type quantDailyBarsBacktestAdapter struct {
@@ -41,6 +42,79 @@ func (a *quantDailyBarsBacktestAdapter) CreateDailyBarsBacktestSnapshot(ctx cont
 		return quantcontract.SnapshotReferences{}, fmt.Errorf("Data CreateDailyBarsBacktestSnapshot: %w", err)
 	}
 	return quantcontract.SnapshotReferences{SnapshotRef: refs.SnapshotRef, AuthorizationRef: refs.AuthorizationRef}, nil
+}
+
+// VerifyPersistedDailyBacktestOutput 重新读取 Data 原始快照，验证历史回测输出确实使用了对应 OHLC。
+func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx context.Context, raw json.RawMessage) error {
+	if a == nil || a.data == nil || ctx == nil {
+		return errors.New("Quant backtest historical Snapshot verifier unavailable")
+	}
+	var output struct {
+		SnapshotRef string `json:"snapshot_ref"`
+		ManifestFingerprint string `json:"manifest_fingerprint"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
+		Symbol string `json:"symbol"`
+		StartDate string `json:"start_date"`
+		EndDate string `json:"end_date"`
+		SystemAsOf string `json:"system_as_of"`
+		AdjustmentBasis string `json:"adjustment_basis"`
+		Result struct {
+			Daily []struct {
+				TradeDate string `json:"trade_date"`
+				Close string `json:"close"`
+			} `json:"daily"`
+			Trades []struct {
+				TradeDate string `json:"trade_date"`
+				ReferenceOpen string `json:"reference_open"`
+			} `json:"trades"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &output); err != nil {
+		return fmt.Errorf("decode persisted daily backtest output: %w", err)
+	}
+	if output.SnapshotRef == "" || output.ManifestFingerprint == "" || output.PayloadFingerprint == "" ||
+		output.Symbol == "" || output.StartDate == "" || output.EndDate == "" || output.SystemAsOf == "" ||
+		output.AdjustmentBasis != "none" || len(output.Result.Daily) == 0 {
+		return errors.New("persisted daily backtest snapshot evidence is incomplete")
+	}
+	snapshot, err := a.data.ReadDailyBarsBacktestSnapshot(ctx, output.SnapshotRef, "quant_analysis")
+	if err != nil {
+		return fmt.Errorf("reauthorize and read original Data Snapshot: %w", err)
+	}
+	if err := snapshot.Verify(); err != nil {
+		return fmt.Errorf("original Data Snapshot verification failed: %w", err)
+	}
+	m := snapshot.Manifest
+	if m.SnapshotRef != output.SnapshotRef || m.ManifestFingerprint != output.ManifestFingerprint ||
+		snapshot.PayloadFingerprint != output.PayloadFingerprint || m.Symbol != output.Symbol ||
+		m.StartDate != output.StartDate || m.EndDate != output.EndDate ||
+		m.SystemAsOf != output.SystemAsOf || string(m.AdjustmentBasis) != output.AdjustmentBasis {
+		return errors.New("persisted daily backtest output does not match its original Data Snapshot")
+	}
+	if len(output.Result.Daily) != len(snapshot.Payload.Bars) {
+		return errors.New("persisted daily backtest equity ledger does not cover the original Data Snapshot")
+	}
+	type dailyBarPrices struct {
+		open  string
+		close string
+	}
+	bars := make(map[string]dailyBarPrices, len(snapshot.Payload.Bars))
+	for _, bar := range snapshot.Payload.Bars {
+		bars[bar.TradeDate] = dailyBarPrices{open: bar.Open, close: bar.Close}
+	}
+	for _, point := range output.Result.Daily {
+		bar, ok := bars[point.TradeDate]
+		if !ok || point.Close != bar.close {
+			return fmt.Errorf("daily backtest close on %s does not match original Data Snapshot", point.TradeDate)
+		}
+	}
+	for _, trade := range output.Result.Trades {
+		bar, ok := bars[trade.TradeDate]
+		if !ok || trade.ReferenceOpen != bar.open {
+			return fmt.Errorf("daily backtest reference open on %s does not match original Data Snapshot", trade.TradeDate)
+		}
+	}
+	return nil
 }
 
 // ReadAuthorizedDailyBarsBacktestSnapshot 只做契约映射；数据真实性和指纹由 Data Snapshot.Verify 负责。

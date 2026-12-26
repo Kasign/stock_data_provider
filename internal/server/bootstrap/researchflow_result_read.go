@@ -151,6 +151,7 @@ type researchflowRunStageOutputReadService struct {
 	expectation   researchflowbootstrap.StageOutputExpectation
 	outputType    string
 	schemaVersion string
+	verifyPayload func(context.Context, json.RawMessage) error
 }
 
 func newResearchflowRunStageOutputReadService(
@@ -214,6 +215,11 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 	resource, err := service.reader.Read(ctx, runRef, expectation)
 	if err != nil {
 		return researchflowStageOutputReadRecord{}, err
+	}
+	if service.verifyPayload != nil {
+		if err := service.verifyPayload(ctx, resource.Content); err != nil {
+			return researchflowStageOutputReadRecord{}, fmt.Errorf("%w: %v", researchflowbootstrap.ErrStageOutputIntegrity, err)
+		}
 	}
 	return researchflowStageOutputReadRecord{
 		RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,

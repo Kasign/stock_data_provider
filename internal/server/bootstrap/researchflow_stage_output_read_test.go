@@ -91,6 +91,73 @@ func TestResearchflowStageOutputReadAuthorizesRunAndReadsPersistedStrategyOutput
 	}
 }
 
+func TestResearchflowStageOutputReadVerifiesPersistedPayloadAfterAssociationRead(t *testing.T) {
+	outputRef, qualityRef := "output_backtest", "quality_backtest"
+	runs := &stageOutputGetRunStub{result: researchflowbootstrap.CreateRunResult{
+		Run: researchflowbootstrap.RunSnapshot{RunRef: "run_backtest"},
+		Stages: []researchflowbootstrap.StageSnapshot{{
+			RunRef: "run_backtest", StageRef: "stage_backtest", StageCode: "quant.backtest",
+			Status: researchflowbootstrap.StageStatusSucceeded, OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
+		}},
+	}}
+	raw := []byte(`{"snapshot_ref":"data_snapshot:sha256:test"}`)
+	reader := &stageOutputAssociationReaderStub{resource: researchflowbootstrap.StageOutputResource{
+		Ref: outputRef, RunRef: "run_backtest", StageRef: "stage_backtest", Content: raw,
+	}}
+	verified := false
+	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
+		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
+		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		PayloadValidator: func(json.RawMessage) error { return nil },
+		QualitySummaryValidator: func(json.RawMessage) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.(*researchflowRunStageOutputReadService).verifyPayload = func(_ context.Context, got json.RawMessage) error {
+		verified = string(got) == string(raw)
+		if !verified {
+			return errors.New("unexpected payload")
+		}
+		return nil
+	}
+	if _, err := service.ReadStageOutput(context.Background(), "run_backtest", "quant.backtest"); err != nil {
+		t.Fatalf("ReadStageOutput() error = %v", err)
+	}
+	if !verified || runs.calls != 1 || reader.calls != 1 {
+		t.Fatalf("payload verification did not run after authorized read: verified=%v runs=%d reader=%d", verified, runs.calls, reader.calls)
+	}
+}
+
+func TestResearchflowStageOutputReadRejectsPersistedPayloadVerificationFailure(t *testing.T) {
+	outputRef, qualityRef := "output_backtest", "quality_backtest"
+	runs := &stageOutputGetRunStub{result: researchflowbootstrap.CreateRunResult{
+		Run: researchflowbootstrap.RunSnapshot{RunRef: "run_backtest"},
+		Stages: []researchflowbootstrap.StageSnapshot{{
+			RunRef: "run_backtest", StageRef: "stage_backtest", StageCode: "quant.backtest",
+			Status: researchflowbootstrap.StageStatusSucceeded, OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
+		}},
+	}}
+	reader := &stageOutputAssociationReaderStub{resource: researchflowbootstrap.StageOutputResource{
+		Ref: outputRef, RunRef: "run_backtest", StageRef: "stage_backtest", Content: []byte(`{}`),
+	}}
+	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
+		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
+		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		PayloadValidator: func(json.RawMessage) error { return nil },
+		QualitySummaryValidator: func(json.RawMessage) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.(*researchflowRunStageOutputReadService).verifyPayload = func(context.Context, json.RawMessage) error {
+		return errors.New("snapshot mismatch")
+	}
+	if _, err := service.ReadStageOutput(context.Background(), "run_backtest", "quant.backtest"); !errors.Is(err, researchflowbootstrap.ErrStageOutputIntegrity) {
+		t.Fatalf("ReadStageOutput() error = %v, want integrity failure", err)
+	}
+}
+
 func TestResearchflowStageOutputReadDoesNotReadBeforeOwnerRunAuthorization(t *testing.T) {
 	runs := &stageOutputGetRunStub{err: researchflowbootstrap.ErrRunAccessDenied}
 	reader := &stageOutputAssociationReaderStub{}

@@ -30,6 +30,7 @@ type researchflowComposition struct {
 	researchService    researchbootstrap.Service
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
 	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
+	dailyBarsBacktestAdapter *quantDailyBarsBacktestAdapter
 	quantResultsForRun quantResultsForRunUseCase
 	runRepository      researchflowbootstrap.RunStageReader
 	persistence        *researchflowbootstrap.Persistence
@@ -120,6 +121,7 @@ func newResearchflowCompositionWithDependencies(
 	var (
 		err              error
 		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+		dailyBarsBacktestAdapter *quantDailyBarsBacktestAdapter
 	)
 	if searchProviders == nil {
 		newsCapabilities, err = newsmodulebootstrap.NewResearchflowCapabilities(
@@ -344,7 +346,8 @@ func newResearchflowCompositionWithDependencies(
 	return &researchflowComposition{
 		newsCapabilities: newsCapabilities, quantCapabilities: quantCapabilities,
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
-		stageOutputReader: stageOutputReader, quantResultsForRun: quantResultsForRun,
+		stageOutputReader: stageOutputReader, dailyBarsBacktestAdapter: dailyBarsBacktestAdapter,
+		quantResultsForRun: quantResultsForRun,
 		runRepository: runRepository,
 		persistence:   persistence, workflowSet: workflowSet,
 		moduleCapabilities: declarations,
