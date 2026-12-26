@@ -54,7 +54,10 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		"system_as_of":         snapshot.Manifest.SystemAsOf,
 		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
 		"result": map[string]any{
-			"daily":  []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
+			"daily": []map[string]string{
+				{"trade_date": "2026-10-13", "close": "10.50"},
+				{"trade_date": "2026-10-14", "close": "10.80"},
+			},
 			"trades": []map[string]string{{"trade_date": "2026-10-13", "reference_open": "10.00"}},
 		},
 	}
@@ -70,11 +73,14 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 	}
 
 	for _, testCase := range []struct {
-		name  string
-		field string
-		value string
+		name     string
+		field    string
+		value    string
+		rowIndex int
 	}{
 		{name: "daily close tampered", field: "close", value: "10.51"},
+		{name: "daily date tampered", field: "trade_date", value: "2026-10-14"},
+		{name: "duplicate daily date replaces a snapshot day", field: "trade_date", value: "2026-10-13", rowIndex: 1},
 		{name: "trade reference open tampered", field: "reference_open", value: "10.01"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -92,7 +98,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 				key = "trades"
 			}
 			rows := result[key].([]any)
-			rows[0].(map[string]any)[testCase.field] = testCase.value
+			rows[testCase.rowIndex].(map[string]any)[testCase.field] = testCase.value
 			changed, err = json.Marshal(decoded)
 			if err != nil {
 				t.Fatal(err)
@@ -127,6 +133,13 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 			LowEvidence: evidence("9.50"), CloseEvidence: evidence("10.50"),
 		},
 	}
+	secondBar := bar
+	secondBar.TradeDate = "2026-10-14"
+	secondBar.ExactValues = &marketdataapp.DailyBarExactValues{
+		Open: "10.60", High: "11.00", Low: "10.40", Close: "10.80",
+		OpenEvidence: evidence("10.60"), HighEvidence: evidence("11.00"),
+		LowEvidence: evidence("10.40"), CloseEvidence: evidence("10.80"),
+	}
 	calendarRef := "data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	query := marketdataapp.DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-10-01", EndDate: "2026-10-30",
@@ -141,7 +154,7 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 			CalendarQualityStatus: marketdataapp.QualityValid, ExpectedTradingDays: 20,
 			MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar", CoverageSufficient: true,
 		},
-		Bars: []marketdataapp.DailyBar{bar},
+		Bars: []marketdataapp.DailyBar{bar, secondBar},
 	}
 	input, err := marketdataapp.BuildDailyBarsBacktestInput(query, read)
 	if err != nil {
