@@ -100,13 +100,12 @@ func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancell
 	}
 }
 
-
 type dailyBacktestStageFixture struct {
-	snapshot quantcontract.DailyBarsBacktestSnapshot
-	createCalls int
-	readCalls int
-	createdRequest quantcontract.SnapshotCreateRequest
-	readSnapshotRef string
+	snapshot             quantcontract.DailyBarsBacktestSnapshot
+	createCalls          int
+	readCalls            int
+	createdRequest       quantcontract.SnapshotCreateRequest
+	readSnapshotRef      string
 	readAuthorizationRef string
 }
 
@@ -131,7 +130,7 @@ func (fixture *dailyBacktestStageFixture) ReadAuthorizedDailyBarsBacktestSnapsho
 
 type dailyBacktestStrategyDefinitionsStub struct {
 	version quantcontract.StrategyVersion
-	calls int
+	calls   int
 }
 
 func (stub *dailyBacktestStrategyDefinitionsStub) Create(context.Context, quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
@@ -196,8 +195,8 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		PayloadFingerprint: strings.Repeat("b", 64),
 		Payload: quantcontract.DailyBarsBacktestPayload{
 			SchemaVersion: quantcontract.DailyBarsBacktestPayloadSchemaVersion,
-			PayloadKind: quantcontract.DailyBarsBacktestPayloadKind,
-			Symbol: "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
+			PayloadKind:   quantcontract.DailyBarsBacktestPayloadKind,
+			Symbol:        "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
 			AdjustmentBasis: "none", QualityStatus: qualityStatus, Warnings: warnings,
 			CoverageEvidence: coverage, Bars: bars,
 			ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
@@ -206,8 +205,8 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	definition := quantcontract.StrategyDefinition{
 		Name: "回测链路测试策略", RuleSetVersion: quantstrategy.RuleSetVersionV2,
 		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
-		Rules: json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-1"}]}}`),
-		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
+		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-1"}]}}`),
+		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
 	version := quantcontract.StrategyVersion{StrategyRef: "strategy_backtest_test", Number: 1, Definition: definition}
 	metricRegistry, err := registry.NewProductionRegistry()
@@ -222,7 +221,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	executor := dailyBacktestStageExecutor{
 		creator: fixture, reader: fixture,
 		strategies: &dailyBacktestStrategyDefinitionsStub{version: version},
-		evaluator: evaluator,
+		evaluator:  evaluator,
 	}
 	request := stageport.StageExecutionRequest{
 		RunRef: "run_backtest_test", StageRef: "stage_backtest_test",
@@ -230,7 +229,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-09","limit":100,"strategy_ref":"strategy_backtest_test","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}} `),
 		ResourcePolicy: stageport.ResourcePolicySnapshot{
 			PolicyRef: stageport.ReportResearchCompositeRef, PolicyFingerprint: strings.Repeat("c", 64),
-			AllowedProviderCodes: []string{"eastmoney"},
+			AllowedProviderCodes:      []string{"eastmoney"},
 			AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("d", 64)},
 		},
 	}
@@ -291,7 +290,6 @@ func TestDailyBacktestStageExecutorRetainsPartialCoverageAsDegradedOutput(t *tes
 		t.Fatalf("degraded quality summary failed its production validator: %v", err)
 	}
 }
-
 
 func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *testing.T) {
 	fixture, executor, request := newDailyBacktestStageFixture(t, false)
