@@ -401,7 +401,6 @@ func TestDecisionFromRuleGroupsRejectsUnknownUnusedGroupStatus(t *testing.T) {
 	}
 }
 
-
 // 卖出费用超过可用现金时不能形成负现金账本；引擎应保留持仓并说明本次退出未执行。
 func TestRunSkipsSellWhenCostsWouldMakeCashNegative(t *testing.T) {
 	config := testConfig()
