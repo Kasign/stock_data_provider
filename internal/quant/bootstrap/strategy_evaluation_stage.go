@@ -143,6 +143,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 			ServiceIdentity: &stageport.ServiceIdentityRequirement{
 				PrincipalRef: QuantServicePrincipalRef, RequiredScopes: []string{QuantDataReadScope},
 			},
+			ResourcePolicyRefs: []string{stageport.QuantDailyBarsProvidersRef},
 		})
 		c.declaration.OutputRegistries = append(c.declaration.OutputRegistries, DailyBacktestOutputDescriptor())
 	}
