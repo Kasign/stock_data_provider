@@ -6,10 +6,10 @@ import (
 
 	"example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/factor"
+	"example.com/stock-analysis-flow/internal/quant/indicator"
 	"example.com/stock-analysis-flow/internal/quant/metric"
 	"example.com/stock-analysis-flow/internal/quant/registry"
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
-	"example.com/stock-analysis-flow/internal/quant/indicator"
 )
 
 // EvaluateDailyBars 使用指定交易日及其之前的日线收盘价评估固定策略版本。
