@@ -201,7 +201,7 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 		},
 		{
 			Group: "exit", RuleID: "exit_matched",
-			ResultID: "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+			ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
 			ResultType: "factor", Status: "matched", Actual: "-0.03",
 		},
 	}

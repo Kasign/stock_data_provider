@@ -7,7 +7,7 @@
 
 ## 1. 职责边界
 
-该 API 只管理策略定义和不可变版本，不执行策略、不返回策略 Run 结果。策略评估由 Researchflow 的可选 `quant.strategy.evaluate` Stage 执行；结果读取遵循 SRV-CTR-001 的 Run/Stage Output 契约。
+该 API 只管理策略定义和不可变版本，不执行策略、不返回策略 Run 结果。策略评估由 Researchflow 的可选 `quant.strategy.evaluate` Stage 执行；当前 Evaluator 分别输出 entry/exit 状态，不从单个 matched 状态推导买卖。结果读取遵循 SRV-CTR-001 的 Run/Stage Output 契约。
 
 策略版本创建后不可修改或删除。修改策略必须追加新版本，并通过 `expected_version` 做并发冲突检查。Server 从固定的 `strategy_ref/strategy_version` 读取规则，不信任浏览器提交的指标集合。
 
@@ -43,20 +43,35 @@
   "definition": {
     "name": "动量策略",
     "description": "",
-    "rule_set_version": "rules.v1",
-    "algorithm_version": "strategy-evaluator.v1",
+    "rule_set_version": "rules.v2",
+    "algorithm_version": "strategy-evaluator.v2",
     "rules": {
-      "combination": "all",
-      "rules": [
-        {
-          "rule_id": "momentum_5d",
-          "metric_code": "momentum_5d",
-          "schema_version": "1.0.0",
-          "algorithm_version": "1.0.0",
-          "operator": "gt",
-          "threshold": "0.05"
-        }
-      ]
+      "entry": {
+        "combination": "all",
+        "rules": [
+          {
+            "rule_id": "momentum_5d",
+            "metric_code": "momentum_5d",
+            "schema_version": "1.0.0",
+            "algorithm_version": "1.0.0",
+            "operator": "gt",
+            "threshold": "0.05"
+          }
+        ]
+      },
+      "exit": {
+        "combination": "any",
+        "rules": [
+          {
+            "rule_id": "momentum_20d_exit",
+            "metric_code": "momentum_20d",
+            "schema_version": "1.0.0",
+            "algorithm_version": "1.0.0",
+            "operator": "lt",
+            "threshold": "-0.02"
+          }
+        ]
+      }
     },
     "parameter_schema": {},
     "default_parameters": {}
@@ -65,8 +80,8 @@
 ```
 
 - `definition.name` 必填，最多 120 字节；`description` 最多 2000 字节。
-- `rule_set_version` 当前只支持 `rules.v1`；`algorithm_version` 当前只支持 `strategy-evaluator.v1`。未知版本在保存时拒绝，不能保存后等到运行时才失败。
-- `rules` 必须是严格 RuleSet 对象：`combination` 为 `all` 或 `any`，`rules` 至少一条；每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`。
+- `rule_set_version` 当前只支持 `rules.v2`；`algorithm_version` 当前只支持 `strategy-evaluator.v2`。未知版本在保存时拒绝，不能保存后等到运行时才失败。
+- `rules` 必须是严格 RuleSet 对象，包含 `entry` 与 `exit` 两个 RuleGroup；每组独立设置 `combination`（`all` 或 `any`）和至少一条规则。每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`；两组的 `rule_id` 必须全局唯一。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
 - `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
 - 追加版本请求还必须包含正整数 `expected_version`，表示客户端读取到的当前版本。所有写请求使用 `Content-Type: application/json`；请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
