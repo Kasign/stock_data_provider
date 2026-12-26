@@ -199,13 +199,28 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if missingSourceVersion {
 		warnings = append(warnings, "source_provider_interface_version_missing")
 	}
-	coverage := snapshot.Payload.CoverageEvidence
-	if coverage.Warnings == nil {
-		coverage.Warnings = []string{}
+	coverageInput := snapshot.Payload.CoverageEvidence
+	coverage := quantstage.DailyBacktestCoverage{
+		CalendarQualityStatus: coverageInput.CalendarQualityStatus,
+		ExpectedTradingDays: coverageInput.ExpectedTradingDays, RequestedLimit: coverageInput.RequestedLimit,
+		MinimumRequiredBars: coverageInput.MinimumRequiredBars, CoverageBasis: coverageInput.CoverageBasis,
+		CoverageSufficient: coverageInput.CoverageSufficient,
+		Warnings: append([]string{}, coverageInput.Warnings...),
 	}
 	warnings = append(warnings, coverage.Warnings...)
-	excludedBars := append([]quantcontract.DailyBarsBacktestExcludedBar{}, snapshot.Payload.ExcludedBars...)
-	sources := append([]quantcontract.DailyBarsBacktestSource{}, snapshot.Sources...)
+	excludedBars := make([]quantstage.DailyBacktestExcludedBar, 0, len(snapshot.Payload.ExcludedBars))
+	for _, excluded := range snapshot.Payload.ExcludedBars {
+		excludedBars = append(excludedBars, quantstage.DailyBacktestExcludedBar{
+			TradeDate: excluded.TradeDate, SourceRef: excluded.SourceRef, Reason: excluded.Reason,
+		})
+	}
+	sources := make([]quantstage.DailyBacktestSource, 0, len(snapshot.Sources))
+	for _, source := range snapshot.Sources {
+		sources = append(sources, quantstage.DailyBacktestSource{
+			SourceRef: source.SourceRef, SourceVersion: source.SourceVersion,
+			ProviderInterfaceVersion: source.ProviderInterfaceVersion,
+		})
+	}
 	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || missingSourceVersion {
 		qualityStatus = "degraded"
 	}
