@@ -32,7 +32,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		Symbol: "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-06",
 		SystemAsOf: "2026-01-07T00:00:00Z", SnapshotRef: "snapshot_test",
 		ManifestFingerprint: "manifest-fingerprint", PayloadFingerprint: "payload-fingerprint",
-		Sources: []contract.DailyBarsBacktestSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "1.0.0"}},
+		Sources:         []contract.DailyBarsBacktestSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "1.0.0"}},
 		AdjustmentBasis: "none", QualityStatus: "valid",
 		CoverageEvidence: contract.DailyBarsBacktestCoverage{
 			CalendarQualityStatus: "valid", ExpectedTradingDays: 2, RequestedLimit: 100,
@@ -40,7 +40,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 			CoverageSufficient: true, Warnings: []string{},
 		},
 		ExcludedBars: []contract.DailyBarsBacktestExcludedBar{},
-		Warnings: []string{}, Config: config, Result: result,
+		Warnings:     []string{}, Config: config, Result: result,
 	}
 	raw, err := json.Marshal(output)
 	if err != nil {
