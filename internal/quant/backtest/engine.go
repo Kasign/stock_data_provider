@@ -303,10 +303,12 @@ func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig
 	)
 	units := new(big.Int).Quo(maxShares, big.NewInt(cfg.tradeUnit))
 	low, high := int64(0), int64(0)
-	if units.IsInt64() {
+	// 持仓数量使用 int64 保存；即使交易单位数能装入 int64，乘以交易单位后也可能溢出。
+	maxUnits := int64(^uint64(0)>>1) / cfg.tradeUnit
+	if units.IsInt64() && units.Int64() < maxUnits {
 		high = units.Int64()
 	} else {
-		high = int64(^uint64(0)>>1) / cfg.tradeUnit
+		high = maxUnits
 	}
 	for low < high {
 		// 用“差值的一半向上取整”计算中点，避免 high 为 MaxInt64 时 high-low+1 溢出。

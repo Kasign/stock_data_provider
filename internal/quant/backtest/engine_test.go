@@ -191,6 +191,33 @@ func TestRunHandlesMaximumShareBoundWithoutIntegerOverflow(t *testing.T) {
 	}
 }
 
+// 交易单位数本身可装入 int64，不代表乘以每手股数后的持仓数量也不会溢出。
+func TestRunBoundsShareQuantityAfterApplyingTradeUnit(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "922337203685477580700"
+	config.TradeUnit = 100
+	config.BuyFeeRate = "0"
+	config.MinimumFee = "0"
+	config.SlippageRate = "0"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "1", Close: "1"},
+		{TradeDate: "2026-01-06", Open: "1", Close: "1"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 1 {
+		t.Fatalf("expected one bounded buy, got %+v", result.Trades)
+	}
+	quantity := result.Trades[0].Quantity
+	if quantity <= 0 || quantity > int64(^uint64(0)>>1) || quantity%config.TradeUnit != 0 {
+		t.Fatalf("share quantity overflowed or violated trade unit: %d", quantity)
+	}
+}
+
 func TestDecisionFromRuleGroupsUsesOnlyPositionRelevantGroup(t *testing.T) {
 	tests := []struct {
 		name        string
