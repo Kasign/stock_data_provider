@@ -70,7 +70,7 @@ func buildQuantBacktestWorkflowTemplate(
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{},
 			Applicability: template.ApplicabilityRule{
-				RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
+				RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
 				Ref: quantBacktestRetryPolicyRef, MaxAttempts: 1,
