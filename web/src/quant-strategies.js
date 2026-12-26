@@ -242,7 +242,7 @@ export function bindQuantStrategies({ getSettings }) {
     if (!input || input.value) return;
     try {
       const response = await getLatestTradingDay(getSettings());
-      const date = typeof response?.trading_day === "string" ? response.trading_day : "";
+      const date = [response?.trade_date, response?.trading_day, response?.date].find(value => typeof value === "string") || "";
       if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
         input.value = date;
         input.max = date;
