@@ -273,15 +273,15 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		return result, nil
 	}
 
-	// 指标本身不可用或质量不是 valid 时，保留明确原因，不读取其 Value 参与比较。
+	// 指标没有可用数值时不能参与比较；degraded 但数值有效的指标可以参与，质量状态会在结果原因中保留。
 	if input.Metric.MetricStatus != metric.StatusAvailable {
 		result.Status = StrategyRuleNotEvaluable
 		result.Reason = "metric_not_available"
 		return result, nil
 	}
-	if input.Metric.QualityStatus != metric.QualityValid {
+	if input.Metric.QualityStatus != metric.QualityValid && input.Metric.QualityStatus != metric.QualityDegraded {
 		result.Status = StrategyRuleNotEvaluable
-		result.Reason = "metric_quality_not_valid"
+		result.Reason = "metric_quality_not_usable"
 		return result, nil
 	}
 	if !thresholdFitsPrecision(rule.Threshold, entry.Precision.MaxIntegerDigits, entry.Precision.MaxFractionDigits) {
@@ -307,6 +307,10 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		return StrategyRuleResult{}, fmt.Errorf("%w: decimal comparison failed: %v", ErrStrategyEvaluationInput, err)
 	}
 	result.Actual = actual
+	if input.Metric.QualityStatus == metric.QualityDegraded {
+		// 保留降级提示，但不把有真实数值且通过 Registry 校验的指标误判为不可评估。
+		result.Reason = "metric_quality_degraded"
+	}
 	if matched {
 		result.Status = StrategyRuleMatched
 	} else {
