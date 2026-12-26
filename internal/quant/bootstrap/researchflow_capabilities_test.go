@@ -297,7 +297,7 @@ func TestPrepareRunInputsPreparesHistoricalFactsButSkipsCurrentOrderBook(t *test
 func TestPrepareRunInputsMergesDailyBarsWindowsForOneRunTarget(t *testing.T) {
 	preparer := &quantCapabilityDailyBarsPreparer{}
 	capabilities := &ResearchflowCapabilities{dailyBarsPreparer: preparer}
-	parameters := json.RawMessage("{\"stages\":{\"quant.sma20\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-10\",\"end_date\":\"2026-12-08\",\"limit\":20},\"quant.factor\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-15\",\"end_date\":\"2026-12-08\",\"limit\":40},\"quant.trend\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-08-11\",\"end_date\":\"2026-12-08\",\"limit\":61}}}")
+	parameters := json.RawMessage("{\"stages\":{\"quant.sma20\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-10\",\"end_date\":\"2026-12-08\",\"limit\":20},\"quant.factor\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-10-15\",\"end_date\":\"2026-12-08\",\"limit\":40},\"quant.trend\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-08-11\",\"end_date\":\"2026-12-08\",\"limit\":61},\"quant.backtest\":{\"symbol\":\"600519.SH\",\"start_date\":\"2026-07-01\",\"end_date\":\"2026-12-08\",\"limit\":80}}}")
 	if err := capabilities.PrepareRunInputs(context.Background(), parameters); err != nil {
 		t.Fatalf("PrepareRunInputs() error = %v", err)
 	}
@@ -305,7 +305,7 @@ func TestPrepareRunInputsMergesDailyBarsWindowsForOneRunTarget(t *testing.T) {
 		t.Fatalf("daily-bars preparation calls = %d, want one query for the Run target", len(preparer.queries))
 	}
 	query := preparer.queries[0]
-	if query.Symbol != "600519.SH" || query.StartDate != "2026-08-11" || query.EndDate != "2026-12-08" || query.Limit != 121 {
+	if query.Symbol != "600519.SH" || query.StartDate != "2026-07-01" || query.EndDate != "2026-12-08" || query.Limit != 201 {
 		t.Fatalf("merged Run target query = %+v", query)
 	}
 	if query.AdjustmentBasis != marketdataapp.AdjustmentNone || query.SystemObservedAtCutoff != nil {
