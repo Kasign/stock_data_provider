@@ -465,3 +465,74 @@ func TestValidateResultLedgerReconcilesRoundTripAndRejectsUnexplainedDailyCash(t
 		t.Fatal("commission inconsistent with configured fee rate must be rejected")
 	}
 }
+
+
+// 已持久化的决策结果必须与成交记录保持一一对应，不能只校验资金账本。
+func TestValidateResultLedgerRejectsInconsistentDecisionOutcomes(t *testing.T) {
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10.5", Close: "10.6"},
+		{TradeDate: "2026-01-07", Open: "10.8", Close: "10.7"},
+	}
+	config := testConfig()
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateResultLedger(config, result); err != nil {
+		t.Fatalf("valid decision outcomes rejected: %v", err)
+	}
+
+	tests := []struct {
+		name   string
+		mutate func(*Result)
+	}{
+		{
+			name: "missing executed outcome",
+			mutate: func(value *Result) {
+				value.DecisionOutcomes = append([]DecisionOutcome(nil), value.DecisionOutcomes[1:]...)
+			},
+		},
+		{
+			name: "executed outcome changed to skipped",
+			mutate: func(value *Result) {
+				value.DecisionOutcomes = append([]DecisionOutcome(nil), value.DecisionOutcomes...)
+				value.DecisionOutcomes[0].Status = "skipped"
+			},
+		},
+		{
+			name: "wrong execution date",
+			mutate: func(value *Result) {
+				value.DecisionOutcomes = append([]DecisionOutcome(nil), value.DecisionOutcomes...)
+				value.DecisionOutcomes[0].TradeDate = "2026-01-07"
+			},
+		},
+		{
+			name: "wrong action",
+			mutate: func(value *Result) {
+				value.DecisionOutcomes = append([]DecisionOutcome(nil), value.DecisionOutcomes...)
+				value.DecisionOutcomes[0].Action = ActionExit
+			},
+		},
+		{
+			name: "duplicate decision date",
+			mutate: func(value *Result) {
+				value.DecisionOutcomes = append([]DecisionOutcome(nil), value.DecisionOutcomes...)
+				value.DecisionOutcomes[1].DecisionDate = value.DecisionOutcomes[0].DecisionDate
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			inconsistent := result
+			inconsistent.DecisionOutcomes = append([]DecisionOutcome(nil), result.DecisionOutcomes...)
+			test.mutate(&inconsistent)
+			if err := ValidateResultLedger(config, inconsistent); err == nil {
+				t.Fatal("inconsistent decision outcomes must be rejected")
+			}
+		})
+	}
+}
