@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
@@ -71,7 +72,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	parameters.StrategyRef = strings.TrimSpace(parameters.StrategyRef)
 	if !validPreparationDateRange(parameters.StartDate, parameters.EndDate) ||
 		parameters.Limit < 1 || parameters.Limit > 1000 ||
-		!validDailyBacktestSymbol(parameters.Symbol) ||
+		!validQuantBacktestSymbol(parameters.Symbol) ||
 		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
 		return quantStageFailed(request, "quant_backtest_invalid_parameters", errors.New("symbol, date range, limit and fixed strategy version are required")), nil
 	}
@@ -86,7 +87,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if version.StrategyRef != parameters.StrategyRef || version.Number != parameters.StrategyVersion {
 		return quantStageFailed(request, "quant_backtest_strategy_version_mismatch", errors.New("strategy repository returned another version")), nil
 	}
-	if _, err := quantstrategy.ParseRuleSet(version.Rules); err != nil {
+	if _, err := quantstrategy.ParseRuleSet(version.Definition.Rules); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
 
@@ -130,6 +131,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			excludedDates = append(excludedDates, excluded.TradeDate)
 		}
 	}
+	sort.Strings(excludedDates)
 	for index, bar := range snapshot.Payload.Bars {
 		if err := ctx.Err(); err != nil {
 			return quantStageFailed(request, "quant_backtest_cancelled", err), nil
@@ -233,4 +235,19 @@ func previousBacktestDate(bars []quantcontract.DailyBarsBacktestBar, index int) 
 		return ""
 	}
 	return bars[index-1].TradeDate
+}
+
+
+// validQuantBacktestSymbol 校验 A 股证券代码格式，避免把任意字符串传入 Data 查询。
+func validQuantBacktestSymbol(value string) bool {
+	if len(value) != 9 || value[6] != '.' {
+		return false
+	}
+	for _, digit := range value[:6] {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	suffix := value[7:]
+	return suffix == "SH" || suffix == "SZ" || suffix == "BJ"
 }
