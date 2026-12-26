@@ -19,6 +19,12 @@ export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   schemaVersion: "1.1.0"
 });
 
+export const QUANT_BACKTEST_TEMPLATE = Object.freeze({
+  ref: "quant.backtest",
+  version: "1.0.0",
+  schemaVersion: "1.1.0"
+});
+
 export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "report.research",
   version: "1.4.0",
@@ -207,6 +213,90 @@ export function buildReportResearchCommand(input = {}) {
  * 把 GetRun 聚合响应投影为页面状态视图。只含 Run/Stage 状态，
  * 不含事件/Attempt 字段，也不伪造任何执行明细。
  */
+
+/** 构造单证券日线回测 CreateRun 命令；成本假设必须显式提交，不在浏览器补默认值。 */
+export function buildQuantBacktestCommand(input = {}) {
+  const key = typeof input.idempotencyKey === "string" ? input.idempotencyKey.trim() : "";
+  if (!key || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) throw fail("幂等键长度必须为 1–128");
+  const symbol = typeof input.symbol === "string" ? input.symbol.trim().toUpperCase() : "";
+  if (!SYMBOL_PATTERN.test(symbol)) throw fail("标的格式无效，需为六位代码加 .SH/.SZ/.BJ 后缀");
+  const startDate = String(input.startDate || "");
+  const endDate = String(input.endDate || "");
+  const validDate = value => DATE_PATTERN.test(value) &&
+    new Date(value + "T00:00:00Z").toISOString().slice(0, 10) === value;
+  if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
+    throw fail("回测开始和结束日期无效");
+  }
+  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 1000) {
+    throw fail("回测日线数量必须在 1–1000 之间");
+  }
+  const strategyRef = typeof input.strategyRef === "string" ? input.strategyRef.trim() : "";
+  const strategyVersion = input.strategyVersion;
+  if (!strategyRef || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
+    throw fail("必须选择一个固定策略版本");
+  }
+  const config = input.config;
+  const decimal = /^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/;
+  const money = /^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,2})?$/;
+  if (!config || typeof config !== "object" || Array.isArray(config) ||
+      typeof config.initialCash !== "string" || !/^[1-9][0-9]*(?:\\.[0-9]{1,2})?$/.test(config.initialCash) ||
+      !Number.isSafeInteger(config.tradeUnit) || config.tradeUnit < 1 || config.tradeUnit > 1000000 ||
+      !["buyFeeRate", "sellFeeRate", "sellTaxRate", "slippageRate"].every(key =>
+        typeof config[key] === "string" && decimal.test(config[key])) ||
+      typeof config.minimumFee !== "string" || !money.test(config.minimumFee)) {
+    throw fail("资金、交易单位、手续费、税费和滑点配置无效");
+  }
+  return {
+    schema_version: QUANT_BACKTEST_TEMPLATE.schemaVersion,
+    idempotency_key: key,
+    template_ref: QUANT_BACKTEST_TEMPLATE.ref,
+    template_version: QUANT_BACKTEST_TEMPLATE.version,
+    input_snapshot_refs: [],
+    parameters: {
+      symbol, start_date: startDate, end_date: endDate, limit: input.limit,
+      strategy_ref: strategyRef, strategy_version: strategyVersion,
+      config: {
+        initial_cash: config.initialCash, trade_unit: config.tradeUnit,
+        buy_fee_rate: config.buyFeeRate, sell_fee_rate: config.sellFeeRate,
+        sell_tax_rate: config.sellTaxRate, slippage_rate: config.slippageRate,
+        minimum_fee: config.minimumFee
+      }
+    }
+  };
+}
+
+export function projectDailyBacktestView(response) {
+  if (!response || typeof response !== "object" || Array.isArray(response) ||
+      response.stage_code !== "quant.backtest" ||
+      response.output_type !== "quant.daily_backtest" ||
+      typeof response.run_ref !== "string" || !response.run_ref.trim() ||
+      response.output_schema_version !== "1.0.0") {
+    throw fail("日线回测 Stage Output 响应身份无效");
+  }
+  const payload = response.payload;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      payload.schema_version !== "1.0.0" || payload.run_ref !== response.run_ref ||
+      typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
+      !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
+      typeof payload.symbol !== "string" || !SYMBOL_PATTERN.test(payload.symbol) ||
+      typeof payload.snapshot_ref !== "string" || !payload.snapshot_ref ||
+      typeof payload.manifest_fingerprint !== "string" || !payload.manifest_fingerprint ||
+      typeof payload.payload_fingerprint !== "string" || !payload.payload_fingerprint ||
+      !["valid", "degraded"].includes(payload.quality_status) ||
+      !payload.result || !Array.isArray(payload.result.daily) ||
+      !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
+      !Array.isArray(payload.result.limitations)) {
+    throw fail("日线回测结果结构无效");
+  }
+  return {
+    runRef: payload.run_ref, strategyRef: payload.strategy_ref, strategyVersion: payload.strategy_version,
+    symbol: payload.symbol, startDate: payload.start_date, endDate: payload.end_date,
+    qualityStatus: payload.quality_status, snapshotRef: payload.snapshot_ref,
+    manifestFingerprint: payload.manifest_fingerprint, payloadFingerprint: payload.payload_fingerprint,
+    result: payload.result, warnings: Array.isArray(payload.warnings) ? payload.warnings : []
+  };
+}
+
 export function projectRunView(aggregate) {
   if (!aggregate || typeof aggregate !== "object" || Array.isArray(aggregate)) {
     throw fail("Run 聚合响应无效");
