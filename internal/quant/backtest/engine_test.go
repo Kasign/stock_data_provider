@@ -1,6 +1,9 @@
 package backtest
 
-import (\n\t"math/big"\n\t"testing"\n)
+import (
+	"math/big"
+	"testing"
+)
 
 func testConfig() Config {
 	return Config{
