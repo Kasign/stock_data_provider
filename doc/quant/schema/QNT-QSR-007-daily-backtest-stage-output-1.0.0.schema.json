@@ -382,13 +382,11 @@
             "type": "string"
           },
           "provider_interface_version": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
-          "source_ref",
-          "provider_interface_version"
+          "source_ref"
         ]
       }
     }
