@@ -25,18 +25,46 @@
       "high": "11.00",
       "low": "9.50",
       "close": "10.50",
-      "open_evidence": { "evidence_kind": "observed_token", "source_token": "10.00", "source_fraction_digits": 2 },
-      "high_evidence": { "evidence_kind": "observed_token", "source_token": "11.00", "source_fraction_digits": 2 },
-      "low_evidence": { "evidence_kind": "observed_token", "source_token": "9.50", "source_fraction_digits": 2 },
-      "close_evidence": { "evidence_kind": "observed_token", "source_token": "10.50", "source_fraction_digits": 2 },
+      "open_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "10.00",
+        "source_fraction_digits": 2
+      },
+      "high_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "11.00",
+        "source_fraction_digits": 2
+      },
+      "low_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "9.50",
+        "source_fraction_digits": 2
+      },
+      "close_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "10.50",
+        "source_fraction_digits": 2
+      },
       "raw_volume": "1000.00",
       "raw_volume_unit": "share",
-      "raw_volume_evidence": { "evidence_kind": "observed_token", "source_token": "1000.00", "source_fraction_digits": 2 },
+      "raw_volume_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "1000.00",
+        "source_fraction_digits": 2
+      },
       "raw_amount": "120000.00",
       "raw_amount_unit": "CNY",
-      "raw_amount_evidence": { "evidence_kind": "observed_token", "source_token": "120000.00", "source_fraction_digits": 2 },
+      "raw_amount_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "120000.00",
+        "source_fraction_digits": 2
+      },
       "amount_cny": "120000.00",
-      "amount_cny_evidence": { "evidence_kind": "observed_token", "source_token": "120000.00", "source_fraction_digits": 2 },
+      "amount_cny_evidence": {
+        "evidence_kind": "observed_token",
+        "source_token": "120000.00",
+        "source_fraction_digits": 2
+      },
       "volume_unit": "share",
       "amount_unit": "CNY",
       "source_ref": "eastmoney",
@@ -47,5 +75,6 @@
       "quality_status": "valid",
       "quality_reasons": []
     }
-  ]
+  ],
+  "excluded_bars": []
 }
