@@ -135,7 +135,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 // validateDailyBacktestLedger 复算每日现金、持仓市值和权益，并核对最终汇总，防止持久化账本互相矛盾。
 func validateDailyBacktestLedger(config backtest.Config, result backtest.Result) error {
 	initialCash, ok := parseDailyBacktestDecimal(config.InitialCash)
-	if !ok || initialCash.Sign() <= 0 {
+	if !ok || initialCash.Sign() <= 0 || !validDailyBacktestMoney(config.InitialCash) {
 		return errors.New("initial cash is invalid")
 	}
 	resultInitialCash, ok := parseDailyBacktestDecimal(result.InitialCash)
@@ -151,8 +151,9 @@ func validateDailyBacktestLedger(config backtest.Config, result backtest.Result)
 		closePrice, closeOK := parseDailyBacktestDecimal(point.Close)
 		marketValue, marketOK := parseDailyBacktestDecimal(point.MarketValue)
 		equity, equityOK := parseDailyBacktestDecimal(point.Equity)
-		if !cashOK || !closeOK || !marketOK || !equityOK || cash.Sign() < 0 || closePrice.Sign() <= 0 ||
-			marketValue.Sign() < 0 || equity.Sign() < 0 || point.Position < 0 {
+		if !cashOK || !closeOK || !marketOK || !equityOK || !validDailyBacktestMoney(point.Cash) ||
+			!validDailyBacktestMoney(point.MarketValue) || !validDailyBacktestMoney(point.Equity) ||
+			cash.Sign() < 0 || closePrice.Sign() <= 0 || marketValue.Sign() < 0 || equity.Sign() < 0 || point.Position < 0 {
 			return fmt.Errorf("invalid daily values on %s", point.TradeDate)
 		}
 		expectedMarketValue := roundDailyBacktestMoney(new(big.Rat).Mul(closePrice, new(big.Rat).SetInt64(point.Position)))
