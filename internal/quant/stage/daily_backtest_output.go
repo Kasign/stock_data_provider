@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/backtest"
-	"example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 const (
@@ -35,11 +34,11 @@ type DailyBacktestOutput struct {
 	SnapshotRef         string                                  `json:"snapshot_ref"`
 	ManifestFingerprint string                                  `json:"manifest_fingerprint"`
 	PayloadFingerprint  string                                  `json:"payload_fingerprint"`
-	Sources             []contract.DailyBarsBacktestSource      `json:"sources"`
+	Sources             []DailyBacktestSource      `json:"sources"`
 	AdjustmentBasis     string                                  `json:"adjustment_basis"`
 	QualityStatus       string                                  `json:"quality_status"`
-	CoverageEvidence    contract.DailyBarsBacktestCoverage      `json:"coverage_evidence"`
-	ExcludedBars        []contract.DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	CoverageEvidence    DailyBacktestCoverage      `json:"coverage_evidence"`
+	ExcludedBars        []DailyBacktestExcludedBar `json:"excluded_bars"`
 	Warnings            []string                                `json:"warnings"`
 	Config              backtest.Config                         `json:"config"`
 	Result              backtest.Result                         `json:"result"`
