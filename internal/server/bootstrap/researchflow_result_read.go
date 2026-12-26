@@ -110,6 +110,24 @@ type researchflowStageOutputReadPort interface {
 	ReadStageOutput(context.Context, string, string) (researchflowStageOutputReadRecord, error)
 }
 
+// researchflowStageOutputReadRouter 只公开组合根显式登记的 Stage Output；每个底层 Reader 仍独立执行 Run 归属授权。
+type researchflowStageOutputReadRouter struct {
+	readers map[string]researchflowStageOutputReadPort
+}
+
+func (router *researchflowStageOutputReadRouter) ReadStageOutput(
+	ctx context.Context, runRef, stageCode string,
+) (researchflowStageOutputReadRecord, error) {
+	if router == nil {
+		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputReadUnavailable
+	}
+	reader := router.readers[stageCode]
+	if reader == nil {
+		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotExposed
+	}
+	return reader.ReadStageOutput(ctx, runRef, stageCode)
+}
+
 type researchflowStageOutputReadRecord struct {
 	RunRef        string
 	StageCode     string
