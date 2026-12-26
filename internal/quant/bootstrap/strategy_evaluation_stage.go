@@ -19,7 +19,7 @@ const (
 	QuantStrategyEvaluationStageCode        = quantapplication.StrategyEvaluationStageCode
 	quantStrategyEvaluationOutputType       = quantstage.StrategyEvaluationOutputType
 	quantStrategyEvaluationSchemaVersion    = quantstage.StrategyEvaluationSchemaVersion
-	quantStrategyEvaluationRegistryVersion  = "2.0.0"
+	quantStrategyEvaluationRegistryVersion  = "2.1.0"
 	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
 	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json"
 )
