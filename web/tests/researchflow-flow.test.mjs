@@ -297,9 +297,9 @@ const riskItem = {
 };
 const strategyOutputResponse = (payload = {}) => ({
   schema_version: "1.0.0", run_ref: "run-1", stage_code: "quant.strategy.evaluate",
-  output_type: "quant.strategy_evaluation", output_schema_version: "1.0.0",
+  output_type: "quant.strategy_evaluation", output_schema_version: "2.0.0",
   payload: {
-    run_ref: "run-1", strategy_ref: "strategy-1", strategy_version: 2,
+    schema_version: "2.0.0", run_ref: "run-1", strategy_ref: "strategy-1", strategy_version: 2,
     security_id: "600519.SH", trade_date: "2026-11-27", system_as_of: "2026-11-27T15:00:00Z",
     status: "matched", rule_results: [{ rule_id: "rule-1", status: "matched", actual: "0.05" }],
     ...payload
@@ -391,7 +391,7 @@ test("projectStrategyEvaluationView 拒绝损坏的规则明细和未知输出 S
     { rule_id: "rule-1", status: "matched", reason: 7 }]) {
     assert.throws(() => projectStrategyEvaluationView(strategyOutputResponse({ rule_results: [rule] })), /规则结果结构/);
   }
-  assert.throws(() => projectStrategyEvaluationView({ ...strategyOutputResponse(), output_schema_version: "2.0.0" }), /结果结构/);
+  assert.throws(() => projectStrategyEvaluationView({ ...strategyOutputResponse(), output_schema_version: "1.0.0" }), /结果结构/);
 });
 
 // ---- projectTemplateCatalog ----
@@ -450,9 +450,9 @@ test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
   const view = projectStrategyEvaluationView({
     schema_version: "1.0.0", run_ref: "run-strategy-1",
     stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
-    output_schema_version: "1.0.0",
+    output_schema_version: "2.0.0",
     payload: {
-      run_ref: "run-strategy-1", strategy_ref: "strategy_demo", strategy_version: 2,
+      schema_version: "2.0.0", run_ref: "run-strategy-1", strategy_ref: "strategy_demo", strategy_version: 2,
       security_id: "600519.SH", trade_date: "2026-12-22",
       system_as_of: "2026-12-22T15:00:00Z", status: "not_evaluable",
       rule_results: [{ rule_id: "r1", status: "not_evaluable", reason: "metric_missing" }]
