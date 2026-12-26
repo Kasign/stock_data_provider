@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"regexp"
 	"strings"
 	"time"
@@ -125,7 +126,77 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		output.Result.Daily[len(output.Result.Daily)-1].TradeDate > output.EndDate {
 		return errors.New("daily backtest ledger exceeds the requested date range")
 	}
+	if err := validateDailyBacktestLedger(output.Config, output.Result); err != nil {
+		return fmt.Errorf("daily backtest ledger reconciliation failed: %w", err)
+	}
 	return nil
+}
+
+// validateDailyBacktestLedger 复算每日现金、持仓市值和权益，并核对最终汇总，防止持久化账本互相矛盾。
+func validateDailyBacktestLedger(config backtest.Config, result backtest.Result) error {
+	initialCash, ok := parseDailyBacktestDecimal(config.InitialCash)
+	if !ok || initialCash.Sign() <= 0 {
+		return errors.New("initial cash is invalid")
+	}
+	resultInitialCash, ok := parseDailyBacktestDecimal(result.InitialCash)
+	if !ok || resultInitialCash.Cmp(roundDailyBacktestMoney(initialCash)) != 0 {
+		return errors.New("initial cash does not match the simulation config")
+	}
+	if result.FinalPosition < 0 || !validDailyBacktestMoney(result.FinalCash) ||
+		!validDailyBacktestMoney(result.FinalEquity) || !validDailyBacktestMoney(result.RealizedNetPnL) {
+		return errors.New("final ledger values are invalid")
+	}
+	for _, point := range result.Daily {
+		cash, cashOK := parseDailyBacktestDecimal(point.Cash)
+		closePrice, closeOK := parseDailyBacktestDecimal(point.Close)
+		marketValue, marketOK := parseDailyBacktestDecimal(point.MarketValue)
+		equity, equityOK := parseDailyBacktestDecimal(point.Equity)
+		if !cashOK || !closeOK || !marketOK || !equityOK || cash.Sign() < 0 || closePrice.Sign() <= 0 ||
+			marketValue.Sign() < 0 || equity.Sign() < 0 || point.Position < 0 {
+			return fmt.Errorf("invalid daily values on %s", point.TradeDate)
+		}
+		expectedMarketValue := roundDailyBacktestMoney(new(big.Rat).Mul(closePrice, new(big.Rat).SetInt64(point.Position)))
+		expectedEquity := roundDailyBacktestMoney(new(big.Rat).Add(cash, new(big.Rat).Mul(closePrice, new(big.Rat).SetInt64(point.Position))))
+		if marketValue.Cmp(expectedMarketValue) != 0 || equity.Cmp(expectedEquity) != 0 {
+			return fmt.Errorf("cash, position, market value and equity do not reconcile on %s", point.TradeDate)
+		}
+	}
+	last := result.Daily[len(result.Daily)-1]
+	finalCash, _ := parseDailyBacktestDecimal(result.FinalCash)
+	finalEquity, _ := parseDailyBacktestDecimal(result.FinalEquity)
+	lastCash, _ := parseDailyBacktestDecimal(last.Cash)
+	lastEquity, _ := parseDailyBacktestDecimal(last.Equity)
+	if finalCash.Cmp(lastCash) != 0 || result.FinalPosition != last.Position || finalEquity.Cmp(lastEquity) != 0 {
+		return errors.New("final cash, position or equity does not match the last daily ledger row")
+	}
+	return nil
+}
+
+func validDailyBacktestMoney(value string) bool {
+	parsed, ok := parseDailyBacktestDecimal(value)
+	return ok && new(big.Rat).Mul(parsed, big.NewRat(100, 1)).Denom().Cmp(big.NewInt(1)) == 0
+}
+
+func parseDailyBacktestDecimal(value string) (*big.Rat, bool) {
+	if !dailyBacktestDecimalPattern.MatchString(value) {
+		return nil, false
+	}
+	parsed, ok := new(big.Rat).SetString(value)
+	return parsed, ok
+}
+
+// 金额统一按分四舍五入；这里复用引擎相同的精确有理数口径，不经过 float64。
+func roundDailyBacktestMoney(value *big.Rat) *big.Rat {
+	scaled := new(big.Rat).Mul(value, big.NewRat(100, 1))
+	quotient, remainder := new(big.Int).QuoRem(scaled.Num(), scaled.Denom(), new(big.Int))
+	if new(big.Int).Mul(new(big.Int).Abs(remainder), big.NewInt(2)).Cmp(scaled.Denom()) >= 0 {
+		if scaled.Sign() >= 0 {
+			quotient.Add(quotient, big.NewInt(1))
+		} else {
+			quotient.Sub(quotient, big.NewInt(1))
+		}
+	}
+	return new(big.Rat).SetFrac(quotient, big.NewInt(100))
 }
 
 func validDailyBacktestDate(value string) bool {
