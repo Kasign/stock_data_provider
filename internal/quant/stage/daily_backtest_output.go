@@ -21,6 +21,31 @@ const (
 
 var dailyBacktestDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 
+// DailyBacktestSource 保留回测输入的行情来源证据。
+type DailyBacktestSource struct {
+	SourceRef                string  `json:"source_ref"`
+	SourceVersion            *string `json:"source_version,omitempty"`
+	ProviderInterfaceVersion string  `json:"provider_interface_version"`
+}
+
+// DailyBacktestCoverage 保存回测输入的覆盖证据。
+type DailyBacktestCoverage struct {
+	CalendarQualityStatus string   `json:"calendar_quality_status"`
+	ExpectedTradingDays   int      `json:"expected_trading_days"`
+	RequestedLimit        int      `json:"requested_limit"`
+	MinimumRequiredBars   int      `json:"minimum_required_bars"`
+	CoverageBasis         string   `json:"coverage_basis"`
+	CoverageSufficient    bool     `json:"coverage_sufficient"`
+	Warnings              []string `json:"warnings"`
+}
+
+// DailyBacktestExcludedBar 记录未进入回测的日线及排除原因。
+type DailyBacktestExcludedBar struct {
+	TradeDate string `json:"trade_date,omitempty"`
+	SourceRef string `json:"source_ref,omitempty"`
+	Reason    string `json:"reason"`
+}
+
 // DailyBacktestOutput 是一次完整日线模拟的持久化结果，不把快照输入误报成 Quant Result。
 type DailyBacktestOutput struct {
 	SchemaVersion       string                     `json:"schema_version"`
