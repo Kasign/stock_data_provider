@@ -79,6 +79,7 @@
             "valid",
             "degraded",
             "stale",
+            "invalid",
             "unknown"
           ]
         },
