@@ -179,7 +179,7 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","strategy_version":2,"status":"matched","rule_results":[]}`)
 	reader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
-		OutputType: "quant.strategy_evaluation", SchemaVersion: "1.0.0", Payload: payload,
+		OutputType: "quant.strategy_evaluation", SchemaVersion: "2.0.0", Payload: payload,
 	}}
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 
@@ -212,11 +212,35 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 	if err := json.Unmarshal(response.Body.Bytes(), &responseBody); err != nil {
 		t.Fatalf("解析策略 Stage Output 响应失败: %v", err)
 	}
-	if responseBody.SchemaVersion != "1.0.0" || responseBody.RunRef != "run_strategy" ||
+	if responseBody.SchemaVersion != "1.1.0" || responseBody.RunRef != "run_strategy" ||
 		responseBody.StageCode != "quant.strategy.evaluate" ||
 		responseBody.OutputType != "quant.strategy_evaluation" ||
-		responseBody.OutputSchemaVersion != "1.0.0" ||
+		responseBody.OutputSchemaVersion != "2.0.0" ||
 		string(responseBody.Payload) != string(payload) {
 		t.Fatalf("策略 Stage Output HTTP 响应丢失持久化结果: %+v", responseBody)
+	}
+}
+
+func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStages(t *testing.T) {
+	strategyReader := &stageOutputHTTPReadStub{}
+	backtestReader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
+		RunRef: "run_backtest", StageCode: "quant.backtest",
+		OutputType: "quant.daily_backtest", SchemaVersion: "1.0.0",
+		Payload: json.RawMessage(`{"schema_version":"1.0.0"}`),
+	}}
+	router := &researchflowStageOutputReadRouter{readers: map[string]researchflowStageOutputReadPort{
+		"quant.strategy.evaluate": strategyReader,
+		"quant.backtest": backtestReader,
+	}}
+	result, err := router.ReadStageOutput(context.Background(), "run_backtest", "quant.backtest")
+	if err != nil {
+		t.Fatalf("backtest Stage Output read error = %v", err)
+	}
+	if result.StageCode != "quant.backtest" || result.OutputType != "quant.daily_backtest" ||
+		backtestReader.calls != 1 || strategyReader.calls != 0 {
+		t.Fatalf("backtest Stage Output routed incorrectly: result=%+v backtest=%+v strategy=%+v", result, backtestReader, strategyReader)
+	}
+	if _, err := router.ReadStageOutput(context.Background(), "run_backtest", "quant.risk"); !errors.Is(err, errResearchflowStageOutputNotExposed) {
+		t.Fatalf("unlisted Stage Output error = %v, want not exposed", err)
 	}
 }
