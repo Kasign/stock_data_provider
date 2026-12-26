@@ -190,3 +190,21 @@ func TestBuildDailyBarsBacktestInputKeepsExactBarsWithUnknownOrStaleMetadata(t *
 		t.Fatalf("unknown/stale quality payload should verify: %v", err)
 	}
 }
+
+func TestBuildDailyBarsBacktestInputDoesNotDiscardValidBarsForInvalidAggregateStatus(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	// 聚合状态可能因其他日期或日历证据异常而变为 invalid；本条价格证据仍需独立判断。
+	snapshot.QualityStatus = QualityInvalid
+	snapshot.CoverageEvidence.CalendarQualityStatus = QualityInvalid
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("valid individual OHLC should survive invalid aggregate quality: %v", err)
+	}
+	if input.Payload.QualityStatus != QualityDegraded || len(input.Payload.Bars) != 1 ||
+		input.Payload.Bars[0].QualityStatus != QualityValid {
+		t.Fatalf("aggregate invalidity should degrade, not discard, valid individual bars: %+v", input.Payload)
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("snapshot with independently valid bars should verify: %v", err)
+	}
+}
