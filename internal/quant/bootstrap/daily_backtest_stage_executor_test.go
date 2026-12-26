@@ -4,6 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
+
+	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	"example.com/stock-analysis-flow/internal/quant/registry"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -90,5 +95,200 @@ func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancell
 		result.ProviderResult != nil || len(result.ReasonCodes) != 1 ||
 		result.ReasonCodes[0] != "quant_backtest_cancelled" {
 		t.Fatalf("cancelled Stage was not stopped before external reads: %+v", result)
+	}
+}
+
+
+type dailyBacktestStageFixture struct {
+	snapshot quantcontract.DailyBarsBacktestSnapshot
+	createCalls int
+	readCalls int
+	createdRequest quantcontract.SnapshotCreateRequest
+	readSnapshotRef string
+	readAuthorizationRef string
+}
+
+func (fixture *dailyBacktestStageFixture) CreateDailyBarsBacktestSnapshot(
+	ctx context.Context, request quantcontract.SnapshotCreateRequest,
+) (quantcontract.SnapshotReferences, error) {
+	fixture.createCalls++
+	fixture.createdRequest = request
+	if got := quantRunRefFromContext(ctx); got != "run_backtest_test" {
+		return quantcontract.SnapshotReferences{}, fmt.Errorf("Run identity in Data context = %q", got)
+	}
+	return quantcontract.SnapshotReferences{SnapshotRef: "snapshot_backtest_test", AuthorizationRef: "authorization_backtest_test"}, nil
+}
+
+func (fixture *dailyBacktestStageFixture) ReadAuthorizedDailyBarsBacktestSnapshot(
+	_ context.Context, snapshotRef, authorizationRef, purpose string,
+) (quantcontract.DailyBarsBacktestSnapshot, error) {
+	fixture.readCalls++
+	fixture.readSnapshotRef, fixture.readAuthorizationRef = snapshotRef, authorizationRef
+	if purpose != quantcontract.QuantPurposeCode {
+		return quantcontract.DailyBarsBacktestSnapshot{}, fmt.Errorf("unexpected purpose %q", purpose)
+	}
+	return fixture.snapshot, nil
+}
+
+type dailyBacktestStrategyDefinitionsStub struct {
+	version quantcontract.StrategyVersion
+	calls int
+}
+
+func (stub *dailyBacktestStrategyDefinitionsStub) Create(context.Context, quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
+	return quantcontract.StrategyVersion{}, errors.New("unexpected Create")
+}
+func (stub *dailyBacktestStrategyDefinitionsStub) AppendVersion(context.Context, string, uint64, quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
+	return quantcontract.StrategyVersion{}, errors.New("unexpected AppendVersion")
+}
+func (stub *dailyBacktestStrategyDefinitionsStub) Get(context.Context, string) (quantcontract.StrategySummary, error) {
+	return quantcontract.StrategySummary{}, errors.New("unexpected Get")
+}
+func (stub *dailyBacktestStrategyDefinitionsStub) GetVersion(_ context.Context, ref string, number uint64) (quantcontract.StrategyVersion, error) {
+	stub.calls++
+	if ref != stub.version.StrategyRef || number != stub.version.Number {
+		return quantcontract.StrategyVersion{}, errors.New("unexpected strategy selection")
+	}
+	return stub.version, nil
+}
+func (stub *dailyBacktestStrategyDefinitionsStub) List(context.Context, *quantcontract.StrategyCursor, int) ([]quantcontract.StrategySummary, error) {
+	return nil, errors.New("unexpected List")
+}
+
+func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestStageFixture, dailyBacktestStageExecutor, stageport.StageExecutionRequest) {
+	t.Helper()
+	asOf := time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC)
+	bars := make([]quantcontract.DailyBarsBacktestBar, 0, 9)
+	for day := 1; day <= 9; day++ {
+		date := fmt.Sprintf("2026-01-%02d", day)
+		price := fmt.Sprintf("%d", 10+day)
+		quality := "valid"
+		if degraded && day == 8 {
+			quality = "degraded"
+		}
+		bars = append(bars, quantcontract.DailyBarsBacktestBar{
+			TradeDate: date, Open: price, High: price, Low: price, Close: price,
+			QualityStatus: quality, QualityReasons: []string{},
+			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+		})
+	}
+	qualityStatus := "valid"
+	coverageSufficient := true
+	warnings := []string{}
+	if degraded {
+		qualityStatus = "degraded"
+		coverageSufficient = false
+		warnings = []string{"coverage is partial"}
+	}
+	coverage := quantcontract.DailyBarsBacktestCoverage{
+		CalendarQualityStatus: "valid", ExpectedTradingDays: 9, RequestedLimit: 100,
+		MinimumRequiredBars: 5, CoverageBasis: "fixture_expected_trading_days",
+		CoverageSufficient: coverageSufficient, Warnings: []string{},
+	}
+	snapshot := quantcontract.DailyBarsBacktestSnapshot{
+		SnapshotRef: "snapshot_backtest_test", ManifestFingerprint: strings.Repeat("a", 64),
+		PurposeCode: quantcontract.QuantPurposeCode, Symbol: "600036.SH",
+		StartDate: "2026-01-01", EndDate: "2026-01-09", AdjustmentBasis: "none",
+		SystemAsOf: formatStageSystemAsOf(asOf),
+		Sources: []quantcontract.DailyBarsBacktestSource{{
+			SourceRef: "source_backtest_test", SourceVersion: stringPointer("v1"),
+			ProviderInterfaceVersion: "1.0.0",
+		}},
+		PayloadFingerprint: strings.Repeat("b", 64),
+		Payload: quantcontract.DailyBarsBacktestPayload{
+			SchemaVersion: quantcontract.DailyBarsBacktestPayloadSchemaVersion,
+			PayloadKind: quantcontract.DailyBarsBacktestPayloadKind,
+			Symbol: "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
+			AdjustmentBasis: "none", QualityStatus: qualityStatus, Warnings: warnings,
+			CoverageEvidence: coverage, Bars: bars,
+			ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
+		},
+	}
+	definition := quantcontract.StrategyDefinition{
+		Name: "回测链路测试策略", RuleSetVersion: quantstrategy.RuleSetVersionV2,
+		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
+		Rules: json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-1"}]}}`),
+		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
+	}
+	version := quantcontract.StrategyVersion{StrategyRef: "strategy_backtest_test", Number: 1, Definition: definition}
+	metricRegistry, err := registry.NewProductionRegistry()
+	if err != nil {
+		t.Fatalf("NewProductionRegistry() error = %v", err)
+	}
+	evaluator, err := quantapplication.NewStrategyEvaluator(metricRegistry)
+	if err != nil {
+		t.Fatalf("NewStrategyEvaluator() error = %v", err)
+	}
+	fixture := &dailyBacktestStageFixture{snapshot: snapshot}
+	executor := dailyBacktestStageExecutor{
+		creator: fixture, reader: fixture,
+		strategies: &dailyBacktestStrategyDefinitionsStub{version: version},
+		evaluator: evaluator,
+	}
+	request := stageport.StageExecutionRequest{
+		RunRef: "run_backtest_test", StageRef: "stage_backtest_test",
+		StageCode: QuantDailyBacktestStageCode, SystemAsOf: asOf,
+		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-09","limit":100,"strategy_ref":"strategy_backtest_test","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}} `),
+		ResourcePolicy: stageport.ResourcePolicySnapshot{
+			PolicyRef: stageport.ReportResearchCompositeRef, PolicyFingerprint: strings.Repeat("c", 64),
+			AllowedProviderCodes: []string{"eastmoney"},
+			AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("d", 64)},
+		},
+	}
+	return fixture, executor, request
+}
+
+func stringPointer(value string) *string { return &value }
+
+func TestDailyBacktestStageExecutorRunsAuthorizedSnapshotThroughPersistableOutput(t *testing.T) {
+	fixture, executor, request := newDailyBacktestStageFixture(t, false)
+	result, err := executor.ExecuteStage(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.AttemptStatus != stageport.AttemptSucceeded || result.StageStatus != stageport.StageSucceeded ||
+		result.QualityStatus != "valid" || result.ProviderResult == nil {
+		t.Fatalf("complete daily backtest did not succeed: %+v", result)
+	}
+	if fixture.createCalls != 1 || fixture.readCalls != 1 ||
+		fixture.createdRequest.Symbol != "600036.SH" ||
+		fixture.createdRequest.SystemAsOf != request.SystemAsOf ||
+		len(fixture.createdRequest.AllowedProviderCodes) != 1 ||
+		fixture.readSnapshotRef != "snapshot_backtest_test" ||
+		fixture.readAuthorizationRef != "authorization_backtest_test" {
+		t.Fatalf("Data snapshot lifecycle did not receive the selected Run inputs: %+v", fixture)
+	}
+	if err := DailyBacktestOutputDescriptor().Entries[0].PayloadValidator(result.ProviderResult.Payload); err != nil {
+		t.Fatalf("produced backtest payload failed its production validator: %v", err)
+	}
+	if err := DailyBacktestOutputDescriptor().Entries[0].QualitySummaryValidator(result.ProviderResult.QualitySummary); err != nil {
+		t.Fatalf("produced quality summary failed its production validator: %v", err)
+	}
+	var output quantstage.DailyBacktestOutput
+	if err := json.Unmarshal(result.ProviderResult.Payload, &output); err != nil {
+		t.Fatal(err)
+	}
+	if output.RunRef != request.RunRef || output.StrategyRef != "strategy_backtest_test" ||
+		output.StrategyVersion != 1 || len(output.Result.Daily) != 9 ||
+		len(output.Result.Trades) == 0 || output.SnapshotRef != fixture.snapshot.SnapshotRef {
+		t.Fatalf("persistable backtest output is incomplete: %+v", output)
+	}
+}
+
+func TestDailyBacktestStageExecutorRetainsPartialCoverageAsDegradedOutput(t *testing.T) {
+	_, executor, request := newDailyBacktestStageFixture(t, true)
+	result, err := executor.ExecuteStage(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.AttemptStatus != stageport.AttemptDegraded || result.StageStatus != stageport.StageDegraded ||
+		result.QualityStatus != "degraded" || result.ProviderResult == nil {
+		t.Fatalf("partial coverage should preserve the completed backtest as degraded: %+v", result)
+	}
+	if err := DailyBacktestOutputDescriptor().Entries[0].PayloadValidator(result.ProviderResult.Payload); err != nil {
+		t.Fatalf("degraded backtest payload failed its production validator: %v", err)
+	}
+	if err := DailyBacktestOutputDescriptor().Entries[0].QualitySummaryValidator(result.ProviderResult.QualitySummary); err != nil {
+		t.Fatalf("degraded quality summary failed its production validator: %v", err)
 	}
 }
