@@ -126,6 +126,11 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		strings.TrimSpace(snapshot.Payload.CoverageEvidence.CoverageBasis) == "" {
 		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
 	}
+	for _, source := range snapshot.Sources {
+		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
+			return quantStageBlocked(request, "quant_backtest_snapshot_source_invalid", errors.New("authorized daily-bars snapshot source evidence is incomplete")), nil
+		}
+	}
 
 	bars := make([]quantbacktest.Bar, 0, len(snapshot.Payload.Bars))
 	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(snapshot.Payload.Bars))
