@@ -277,9 +277,13 @@ func l3SeedPublishPolicy(
 	policy := authorization.DataAccessPolicy{
 		SchemaVersion: authorization.DataAccessPolicySchemaVersion,
 		Status:        authorization.PolicyApproved,
-		// The real Worker's Quant Stage executes as principal:service:quant
-		// (researchflow_runtime.go:387-391 from the "quant" credential).
-		AllowedSubjects: []string{"principal:service:quant"},
+		// Worker 使用服务主体；DailyBars 回测历史结果由 Owner 回读时，
+		// Data Policy 还必须显式允许 principal:owner，Owner 仍只持有 data:read。
+		allowedSubjects := []string{"principal:service:quant"}
+		if policyRef == authorization.DailyBarsV2PolicyRef {
+			allowedSubjects = append(allowedSubjects, "principal:owner")
+		}
+		AllowedSubjects: allowedSubjects,
 		AllowedPurposes: []string{allowedPurpose},
 		RequiredScopes:  []string{security.ScopeDataRead},
 		EffectiveAt:     effectiveAt.UTC(),
