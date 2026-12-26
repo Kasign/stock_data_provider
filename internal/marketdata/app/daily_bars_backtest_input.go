@@ -11,7 +11,7 @@ import (
 
 // DailyBarsBacktestPayloadKind 与 SMA Close Series 分开，明确这是完整日线输入。
 const (
-	DailyBarsBacktestPayloadSchemaVersion = "1.0.0"
+	DailyBarsBacktestPayloadSchemaVersion = "2.0.0"
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
 )
 
@@ -127,12 +127,12 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires the same-read trading calendar reference")
 	}
 	coverage := snapshot.CoverageEvidence
-	if coverage.CalendarQualityStatus != QualityValid || coverage.CoverageBasis != "exchange_calendar" ||
-		coverage.ExpectedTradingDays <= 0 || coverage.MinimumRequiredBars <= 0 ||
-		!coverage.CoverageSufficient || len(snapshot.Bars) < coverage.MinimumRequiredBars {
+	if (coverage.CalendarQualityStatus != QualityValid && coverage.CalendarQualityStatus != QualityDegraded) ||
+		strings.TrimSpace(coverage.CoverageBasis) == "" || coverage.ExpectedTradingDays <= 0 ||
+		coverage.MinimumRequiredBars <= 0 || len(snapshot.Bars) == 0 {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest coverage evidence is insufficient or degraded")
 	}
-	if snapshot.QualityStatus != QualityValid {
+	if snapshot.QualityStatus != QualityValid && snapshot.QualityStatus != QualityDegraded {
 		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest snapshot quality %q is not valid", snapshot.QualityStatus)
 	}
 	warnings, err := canonicalDailyBarsCloseSeriesStringSet(snapshot.Warnings)
@@ -158,6 +158,10 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		},
 		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 	}
+	if coverage.CalendarQualityStatus == QualityDegraded || !coverage.CoverageSufficient ||
+		len(snapshot.Bars) < coverage.ExpectedTradingDays || snapshot.QualityStatus == QualityDegraded {
+		payload.QualityStatus = QualityDegraded
+	}
 	previousDate := ""
 	providerInterfaceVersions := make(map[string]string)
 	for index, bar := range snapshot.Bars {
@@ -170,7 +174,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		if bar.Symbol != snapshot.Symbol || bar.Period != "1d" || bar.AdjustmentBasis != AdjustmentNone {
 			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d identity or adjustment basis mismatch", index)
 		}
-		if bar.QualityStatus != QualityValid {
+		if bar.QualityStatus != QualityValid && bar.QualityStatus != QualityDegraded {
 			return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest bar %d quality %q is not valid", index, bar.QualityStatus)
 		}
 		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) ||
@@ -255,6 +259,10 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		}
 		result.QualityReasons = reasons
 		payload.Bars = append(payload.Bars, result)
+		// 降级日线仍保留真实价格；将质量状态传递给回测结果，不把它伪装成完整数据。
+		if bar.QualityStatus == QualityDegraded {
+			payload.QualityStatus = QualityDegraded
+		}
 	}
 	sources := make([]DailyBarsBacktestSource, 0, len(providerInterfaceVersions))
 	for source, version := range providerInterfaceVersions {
