@@ -245,6 +245,13 @@ export function bindQuantStrategies({ getSettings }) {
       if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
         input.value = date;
         input.max = date;
+        const startInput = $("#quant-backtest-start-date");
+        if (startInput && !startInput.value) {
+          const start = new Date(date + "T00:00:00Z");
+          start.setUTCFullYear(start.getUTCFullYear() - 1);
+          startInput.value = start.toISOString().slice(0, 10);
+          startInput.max = date;
+        }
       }
     } catch {
       showBacktestFeedback("无法读取最近交易日，请手动选择结束日期。", true);
