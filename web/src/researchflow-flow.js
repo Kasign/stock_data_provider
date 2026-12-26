@@ -292,7 +292,7 @@ export function projectDailyBacktestView(response) {
       !["valid", "degraded"].includes(payload.quality_status) ||
       !Array.isArray(payload.warnings) || !Array.isArray(payload.sources) || payload.sources.length < 1 ||
       !payload.sources.every(source => source && typeof source.source_ref === "string" && source.source_ref &&
-        typeof source.provider_interface_version === "string" && source.provider_interface_version) ||
+        (source.provider_interface_version === undefined || typeof source.provider_interface_version === "string")) ||
       !payload.coverage_evidence || !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
       !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
