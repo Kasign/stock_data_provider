@@ -91,6 +91,7 @@ func TestStrategyEvaluationOutputRejectsInconsistentOverallStatus(t *testing.T) 
 			name: "not_matched with unevaluable rule",
 			change: func(v *StrategyEvaluationOutput) {
 				v.Status = "not_matched"
+				v.EntryStatus = "not_evaluable"
 				v.RuleResults[0] = StrategyEvaluationRuleOutput{
 					RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
 				}
@@ -118,7 +119,9 @@ func TestStrategyEvaluationOutputRejectsInconsistentOverallStatus(t *testing.T) 
 func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *testing.T) {
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_matched"
+	output.EntryStatus = "not_matched"
 	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
+		Group:      "entry",
 		Group:      "entry",
 		RuleID:     "momentum_5d_up",
 		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
@@ -151,6 +154,7 @@ func TestStrategyEvaluationOutputAcceptsRuleIDAllowedByStrategyDefinition(t *tes
 func TestStrategyEvaluationOutputPreservesMissingMetricAsNotEvaluable(t *testing.T) {
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_evaluable"
+	output.EntryStatus = "not_evaluable"
 	output.RuleResults[0] = StrategyEvaluationRuleOutput{
 		Group: "entry", RuleID: "momentum_20d_up",
 		Status: "not_evaluable",
@@ -164,8 +168,8 @@ func TestStrategyEvaluationOutputPreservesMissingMetricAsNotEvaluable(t *testing
 
 func TestStrategyEvaluationQualitySummaryRejectsInvalidCountAndStatus(t *testing.T) {
 	for _, summary := range []StrategyEvaluationQualitySummary{
-		{Status: "matched", Rules: 0},
-		{Status: "unknown", Rules: 1},
+		{Status: "matched", EntryStatus: "matched", ExitStatus: "matched", Rules: 0},
+		{Status: "unknown", EntryStatus: "matched", ExitStatus: "matched", Rules: 1},
 	} {
 		payload, _ := json.Marshal(summary)
 		if err := ValidateStrategyEvaluationQualitySummaryJSON(payload); err == nil {
@@ -177,8 +181,10 @@ func TestStrategyEvaluationQualitySummaryRejectsInvalidCountAndStatus(t *testing
 func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t *testing.T) {
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_matched"
+	output.EntryStatus = "not_matched"
 	output.RuleResults = []StrategyEvaluationRuleOutput{
 		{
+			Group:      "entry",
 			Group:      "entry",
 			RuleID:     "known_false",
 			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",

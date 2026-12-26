@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:strategy-evaluation-quality-summary:2.0.0",
+  "title": "Quant Strategy Evaluation Quality Summary",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "entry_status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "exit_status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "rules": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "status",
+    "entry_status",
+    "exit_status",
+    "rules"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:strategy-evaluation-stage-output:2.0.0",
+  "title": "Quant Strategy Evaluation Stage Output",
+  "type": "object",
+  "properties": {
+    "run_ref": {
+      "type": "string"
+    },
+    "strategy_ref": {
+      "type": "string"
+    },
+    "strategy_version": {
+      "type": "integer"
+    },
+    "security_id": {
+      "type": "string"
+    },
+    "trade_date": {
+      "type": "string"
+    },
+    "system_as_of": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "entry_status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "exit_status": {
+      "type": "string",
+      "enum": [
+        "matched",
+        "not_matched",
+        "not_evaluable"
+      ]
+    },
+    "rule_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "entry",
+              "exit"
+            ]
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "result_id": {
+            "type": "string"
+          },
+          "result_type": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "not_matched",
+              "not_evaluable"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "rule_id",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "run_ref",
+    "strategy_ref",
+    "strategy_version",
+    "security_id",
+    "trade_date",
+    "system_as_of",
+    "status",
+    "entry_status",
+    "exit_status",
+    "rule_results"
+  ],
+  "additionalProperties": false
+}
