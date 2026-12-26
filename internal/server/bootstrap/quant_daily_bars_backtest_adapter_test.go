@@ -1,0 +1,155 @@
+package bootstrap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
+	"example.com/stock-analysis-flow/internal/marketdata/application"
+)
+
+type quantDailyBarsBacktestDataStub struct {
+	snapshot marketdataapp.DailyBarsBacktestSnapshot
+	err      error
+	calls    int
+	snapshotRef string
+	purpose string
+}
+
+func (stub *quantDailyBarsBacktestDataStub) CreateDailyBarsBacktestSnapshot(context.Context, marketdatacontract.DailyBarsQuery, string) (marketdatacontract.DailyBarsBacktestSnapshotReferences, error) {
+	return application.DailyBarsBacktestSnapshotReferences{}, errors.New("not used")
+}
+
+func (stub *quantDailyBarsBacktestDataStub) ReadAuthorizedDailyBarsBacktestSnapshot(context.Context, string, string, string) (marketdataapp.DailyBarsBacktestSnapshot, error) {
+	return marketdataapp.DailyBarsBacktestSnapshot{}, errors.New("not used")
+}
+
+func (stub *quantDailyBarsBacktestDataStub) ReadDailyBarsBacktestSnapshot(_ context.Context, snapshotRef, purpose string) (marketdataapp.DailyBarsBacktestSnapshot, error) {
+	stub.calls++
+	stub.snapshotRef, stub.purpose = snapshotRef, purpose
+	if stub.err != nil {
+		return marketdataapp.DailyBarsBacktestSnapshot{}, stub.err
+	}
+	return stub.snapshot, nil
+}
+
+func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSnapshot(t *testing.T) {
+	snapshot := validQuantDailyBarsBacktestSnapshot(t)
+	stub := &quantDailyBarsBacktestDataStub{snapshot: snapshot}
+	adapter, err := newQuantDailyBarsBacktestAdapter(stub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := map[string]any{
+		"snapshot_ref": snapshot.Manifest.SnapshotRef,
+		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
+		"payload_fingerprint": snapshot.PayloadFingerprint,
+		"symbol": snapshot.Manifest.Symbol,
+		"start_date": snapshot.Manifest.StartDate,
+		"end_date": snapshot.Manifest.EndDate,
+		"system_as_of": snapshot.Manifest.SystemAsOf,
+		"adjustment_basis": string(snapshot.Manifest.AdjustmentBasis),
+		"result": map[string]any{
+			"daily": []map[string]string{{"trade_date": "2026-10-12", "close": "10.50"}},
+			"trades": []map[string]string{{"trade_date": "2026-10-13", "reference_open": "10.00"}},
+		},
+	}
+	raw, err := json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := adapter.VerifyPersistedDailyBacktestOutput(context.Background(), raw); err != nil {
+		t.Fatalf("valid historical backtest output rejected: %v", err)
+	}
+	if stub.calls != 1 || stub.snapshotRef != snapshot.Manifest.SnapshotRef || stub.purpose != "quant_analysis" {
+		t.Fatalf("historical snapshot read did not use the expected reference and purpose: %+v", stub)
+	}
+
+	for _, testCase := range []struct {
+		name string
+		field string
+		value string
+	}{
+		{name: "daily close tampered", field: "close", value: "10.51"},
+		{name: "trade reference open tampered", field: "reference_open", value: "10.01"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			changed, err := json.Marshal(output)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded map[string]any
+			if err := json.Unmarshal(changed, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			result := decoded["result"].(map[string]any)
+			key := "daily"
+			if testCase.field == "reference_open" {
+				key = "trades"
+			}
+			rows := result[key].([]any)
+			rows[0].(map[string]any)[testCase.field] = testCase.value
+			changed, err = json.Marshal(decoded)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := adapter.VerifyPersistedDailyBacktestOutput(context.Background(), changed); err == nil {
+				t.Fatal("tampered historical ledger value was accepted")
+			}
+		})
+	}
+}
+
+func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBacktestSnapshot {
+	t.Helper()
+	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
+	observed := cutoff.Add(-time.Minute)
+	digits := 2
+	evidence := func(value string) *marketdataapp.DailyBarDecimalEvidence {
+		return &marketdataapp.DailyBarDecimalEvidence{
+			EvidenceKind: "observed_token", SourceToken: value, SourceFractionDigits: &digits,
+		}
+	}
+	bar := marketdataapp.DailyBar{
+		Symbol: "600036.SH", TradeDate: "2026-10-13", Period: "1d",
+		AdjustmentBasis: marketdataapp.AdjustmentNone,
+		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
+		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: observed,
+		SystemObservedAt: &observed, NormalizationVersion: "4",
+		QualityStatus: marketdataapp.QualityValid,
+		ExactValues: &marketdataapp.DailyBarExactValues{
+			Open: "10.00", High: "11.00", Low: "9.50", Close: "10.50",
+			OpenEvidence: evidence("10.00"), HighEvidence: evidence("11.00"),
+			LowEvidence: evidence("9.50"), CloseEvidence: evidence("10.50"),
+		},
+	}
+	calendarRef := "data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	query := marketdataapp.DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-10-01", EndDate: "2026-10-30",
+		Limit: 20, AdjustmentBasis: marketdataapp.AdjustmentNone,
+		SystemObservedAtCutoff: &cutoff, AllowedProviderCodes: []string{"eastmoney"},
+	}
+	read := marketdataapp.DailyBarsV2Snapshot{
+		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentNone,
+		QualityStatus: marketdataapp.QualityValid, SystemObservedAtCutoff: &cutoff,
+		TradingCalendarRef: &calendarRef,
+		CoverageEvidence: marketdataapp.DailyBarCoverageEvidence{
+			CalendarQualityStatus: marketdataapp.QualityValid, ExpectedTradingDays: 20,
+			MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar", CoverageSufficient: true,
+		},
+		Bars: []marketdataapp.DailyBar{bar},
+	}
+	input, err := marketdataapp.BuildDailyBarsBacktestInput(query, read)
+	if err != nil {
+		t.Fatalf("BuildDailyBarsBacktestInput: %v", err)
+	}
+	snapshot, err := marketdataapp.BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis")
+	if err != nil {
+		t.Fatalf("BuildDailyBarsBacktestSnapshot: %v", err)
+	}
+	return snapshot
+}
