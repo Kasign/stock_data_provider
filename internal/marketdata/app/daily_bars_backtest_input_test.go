@@ -143,3 +143,29 @@ func TestBuildDailyBarsBacktestInputKeepsUsableDegradedBarsAndPartialCoverage(t 
 		t.Fatalf("degraded/partial payload should pass manifest verification: %v", err)
 	}
 }
+
+func TestBuildDailyBarsBacktestInputExcludesOnlyInvalidOHLCBar(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	bad := snapshot.Bars[0]
+	bad.TradeDate = "2026-10-13"
+	bad.ExactValues = &DailyBarExactValues{
+		Open: "10.00", High: "9.00", Low: "9.50", Close: "10.50",
+		OpenEvidence: backtestEvidence("10.00"), HighEvidence: backtestEvidence("9.00"),
+		LowEvidence: backtestEvidence("9.50"), CloseEvidence: backtestEvidence("10.50"),
+	}
+	snapshot.Bars = append(snapshot.Bars, bad)
+
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("one invalid bar must not reject the other usable bars: %v", err)
+	}
+	if len(input.Payload.Bars) != 1 || len(input.Payload.ExcludedBars) != 1 ||
+		input.Payload.ExcludedBars[0].TradeDate != "2026-10-13" ||
+		input.Payload.ExcludedBars[0].Reason != "ohlc_values_inconsistent" ||
+		input.Payload.QualityStatus != QualityDegraded {
+		t.Fatalf("invalid bar was not isolated with an explicit reason: %+v", input.Payload)
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("snapshot with one excluded bar should verify: %v", err)
+	}
+}
