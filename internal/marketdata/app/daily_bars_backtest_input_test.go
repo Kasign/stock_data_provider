@@ -169,3 +169,24 @@ func TestBuildDailyBarsBacktestInputExcludesOnlyInvalidOHLCBar(t *testing.T) {
 		t.Fatalf("snapshot with one excluded bar should verify: %v", err)
 	}
 }
+
+func TestBuildDailyBarsBacktestInputKeepsExactBarsWithUnknownOrStaleMetadata(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	snapshot.QualityStatus = QualityUnknown
+	snapshot.CoverageEvidence.CalendarQualityStatus = QualityStale
+	snapshot.Bars[0].QualityStatus = QualityUnknown
+	snapshot.Bars[0].QualityReasons = []string{"provider_quality_not_reported"}
+
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("exact OHLC with non-invalid metadata quality should remain usable: %v", err)
+	}
+	if input.Payload.QualityStatus != QualityDegraded ||
+		input.Payload.CoverageEvidence.CalendarQualityStatus != QualityStale ||
+		input.Payload.Bars[0].QualityStatus != QualityUnknown {
+		t.Fatalf("unknown/stale quality must be preserved and summarized as degraded: %+v", input.Payload)
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("unknown/stale quality payload should verify: %v", err)
+	}
+}
