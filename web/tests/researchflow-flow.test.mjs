@@ -69,7 +69,7 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     }
   };
   const view = projectDailyBacktestView({
-    stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
     run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
   });
   assert.equal(view.runRef, "run-backtest-1");
@@ -448,7 +448,7 @@ test("策略评估参数可选；选择时固定提交 strategy_ref 和 strategy
 
 test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
   const view = projectStrategyEvaluationView({
-    schema_version: "1.0.0", run_ref: "run-strategy-1",
+    schema_version: "1.1.0", run_ref: "run-strategy-1",
     stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
     output_schema_version: "2.0.0",
     payload: {
