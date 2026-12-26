@@ -17,7 +17,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-const QuantDailyBacktestStageCode = "quant.backtest"
+const QuantDailyBacktestStageCode = quantstage.DailyBacktestStageCode
 
 type dailyBacktestStageParameters struct {
 	Symbol          string               `json:"symbol"`
