@@ -1,8 +1,10 @@
 package bootstrap
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
@@ -38,12 +40,18 @@ type dailyBacktestQualitySummaryValidation struct {
 }
 
 func validateDailyBacktestQualitySummary(raw json.RawMessage) error {
-	var summary dailyBacktestQualitySummaryValidation
-	if err := json.Unmarshal(raw, &summary); err != nil {
-		return err
-	}
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		var summary dailyBacktestQualitySummaryValidation
+		if err := decoder.Decode(&summary); err != nil {
+			return err
+		}
+		var trailing any
+		if err := decoder.Decode(&trailing); err != io.EOF {
+			return errors.New("daily backtest quality summary contains trailing JSON")
+		}
 	if (summary.Status != "valid" && summary.Status != "degraded") ||
-		summary.TradingDays < 1 || summary.TradeCount < 0 || summary.ExcludedBarCount < 0 {
+		summary.TradingDays < 1 || summary.TradeCount < 0 || summary.ExcludedBarCount < 0 || summary.Warnings == nil {
 		return errors.New("daily backtest quality summary is invalid")
 	}
 	return nil
