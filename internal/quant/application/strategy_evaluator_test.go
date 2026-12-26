@@ -40,7 +40,7 @@ func testStrategyVersion(combination strategy.RuleCombination) strategy.Version 
 			AlgorithmVersion:  StrategyEvaluatorAlgorithmVersion,
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
-			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"entry":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`),
+			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`),
 		},
 	}
 }
@@ -195,7 +195,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	makeVersion := func(combination strategy.RuleCombination) strategy.Version {
 		version := testStrategyVersion(combination)
-		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"entry":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 		return version
 	}
 	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
