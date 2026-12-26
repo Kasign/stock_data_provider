@@ -190,3 +190,100 @@ func TestRunHandlesMaximumShareBoundWithoutIntegerOverflow(t *testing.T) {
 		t.Fatalf("large but valid cash should be bounded without overflow: %+v", result.Trades)
 	}
 }
+
+func TestDecisionFromRuleGroupsUsesOnlyPositionRelevantGroup(t *testing.T) {
+	tests := []struct {
+		name        string
+		holding     bool
+		entryStatus EvaluationStatus
+		exitStatus  EvaluationStatus
+		wantAction  Action
+		wantStatus  EvaluationStatus
+	}{
+		{
+			name: "flat position enters when entry matches",
+			entryStatus: EvaluationMatched, exitStatus: EvaluationNotEvaluable,
+			wantAction: ActionEntry, wantStatus: EvaluationMatched,
+		},
+		{
+			name: "flat position does not exit when entry does not match",
+			entryStatus: EvaluationNotMatched, exitStatus: EvaluationMatched,
+			wantAction: ActionHold, wantStatus: EvaluationNotMatched,
+		},
+		{
+			name: "holding position exits when exit matches",
+			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationMatched,
+			wantAction: ActionExit, wantStatus: EvaluationMatched,
+		},
+		{
+			name: "holding position ignores entry match when exit does not match",
+			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationNotMatched,
+			wantAction: ActionHold, wantStatus: EvaluationNotMatched,
+		},
+		{
+			name: "holding position preserves unavailable exit evidence",
+			holding: true, entryStatus: EvaluationMatched, exitStatus: EvaluationNotEvaluable,
+			wantAction: ActionHold, wantStatus: EvaluationNotEvaluable,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			decision, err := DecisionFromRuleGroups(
+				"2026-01-05", test.holding, test.entryStatus, test.exitStatus, "entry_missing", "exit_missing",
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if decision.Action != test.wantAction || decision.Status != test.wantStatus {
+				t.Fatalf("DecisionFromRuleGroups() = %+v, want action=%s status=%s", decision, test.wantAction, test.wantStatus)
+			}
+		})
+	}
+}
+
+func TestDecisionFromRuleGroupsRejectsUnknownStatus(t *testing.T) {
+	if _, err := DecisionFromRuleGroups("2026-01-05", false, "unknown", EvaluationMatched, "", ""); err == nil {
+		t.Fatal("unknown entry status must be rejected")
+	}
+	if _, err := DecisionFromRuleGroups("invalid", false, EvaluationMatched, EvaluationMatched, "", ""); err == nil {
+		t.Fatal("invalid trade date must be rejected")
+	}
+}
+
+func TestRunLedgerBalancesFeesAndNetProfit(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "10000"
+	config.BuyFeeRate = "0.001"
+	config.SellFeeRate = "0.001"
+	config.SellTaxRate = "0.001"
+	config.SlippageRate = "0"
+	config.MinimumFee = "0"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "11", Close: "11"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Trades) != 2 {
+		t.Fatalf("trade count = %d, want 2", len(result.Trades))
+	}
+	buy, sell := result.Trades[0], result.Trades[1]
+	if buy.Quantity != 900 || buy.Notional != "9000.00" || buy.Commission != "9.00" ||
+		buy.CashAfter != "991.00" {
+		t.Fatalf("unexpected buy ledger: %+v", buy)
+	}
+	if sell.Notional != "9900.00" || sell.Commission != "9.90" || sell.Tax != "9.90" ||
+		sell.CashAfter != "10871.20" || result.FinalCash != "10871.20" ||
+		result.RealizedNetPnL != "871.20" || result.FinalPosition != 0 {
+		t.Fatalf("unexpected sell ledger or realized PnL: sell=%+v result=%+v", sell, result)
+	}
+	if result.FinalEquity != result.FinalCash {
+		t.Fatalf("flat final equity must equal cash: %+v", result)
+	}
+}

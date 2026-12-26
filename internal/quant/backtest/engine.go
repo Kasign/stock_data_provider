@@ -42,6 +42,41 @@ type Decision struct {
 	Reason    string
 }
 
+// DecisionFromRuleGroups 根据明确分离的入场/退出规则组生成一个日线决策。
+// 有持仓时只看退出组；空仓时只看入场组，避免把“入场条件不满足”误当成卖出信号。
+func DecisionFromRuleGroups(
+	tradeDate string,
+	holding bool,
+	entryStatus, exitStatus EvaluationStatus,
+	entryReason, exitReason string,
+) (Decision, error) {
+	if !validDate(tradeDate) {
+		return Decision{}, ErrInvalidInput
+	}
+
+	status := entryStatus
+	reason := entryReason
+	action := ActionHold
+	if holding {
+		status = exitStatus
+		reason = exitReason
+	}
+
+	switch status {
+	case EvaluationMatched:
+		if holding {
+			action = ActionExit
+		} else {
+			action = ActionEntry
+		}
+	case EvaluationNotMatched, EvaluationNotEvaluable:
+		// 未命中或证据不足都不产生交易动作；原因保留给回测结果展示。
+	default:
+		return Decision{}, ErrInvalidInput
+	}
+	return Decision{TradeDate: tradeDate, Status: status, Action: action, Reason: reason}, nil
+}
+
 // Config 保存本次模拟的资金、交易单位、手续费、税费和滑点假设。
 type Config struct {
 	InitialCash  string
