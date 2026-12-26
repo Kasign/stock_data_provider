@@ -38,10 +38,25 @@ func (r *MySQLRunRepository) ListRuns(
 			SELECT 1
 			FROM researchflow_stages s
 			INNER JOIN researchflow_stage_output_resources payload
-				ON payload.resource_ref = s.output_ref AND payload.resource_kind = 'payload'
+				ON payload.resource_ref = s.output_ref
+				AND payload.resource_kind = 'payload'
+				AND payload.run_ref = s.run_ref
+				AND payload.stage_ref = s.stage_ref
+			INNER JOIN researchflow_attempts a
+				ON a.attempt_ref = payload.attempt_ref
+				AND a.run_ref = s.run_ref
+				AND a.stage_ref = s.stage_ref
+				AND a.attempt_no = s.attempt_no
+				AND a.output_ref = payload.resource_ref
 			INNER JOIN researchflow_stage_output_resources quality
-				ON quality.resource_ref = s.quality_summary_ref AND quality.resource_kind = 'quality_summary'
-			WHERE s.run_ref = r.run_ref AND s.status IN ('succeeded', 'degraded')
+				ON quality.resource_ref = s.quality_summary_ref
+				AND quality.resource_kind = 'quality_summary'
+				AND quality.run_ref = s.run_ref
+				AND quality.stage_ref = s.stage_ref
+				AND quality.attempt_ref = payload.attempt_ref
+			WHERE s.run_ref = r.run_ref
+				AND ((s.status = 'succeeded' AND a.status = 'succeeded')
+					OR (s.status = 'degraded' AND a.status = 'degraded'))
 		)),
 		r.termination_reason
 		FROM researchflow_runs r
