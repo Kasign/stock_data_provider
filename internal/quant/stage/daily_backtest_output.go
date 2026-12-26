@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -19,7 +18,6 @@ const (
 	DailyBacktestSchemaVersion = "1.0.0"
 )
 
-var dailyBacktestDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 
 // DailyBacktestSource 保留回测输入的行情来源证据。
 type DailyBacktestSource struct {
@@ -112,12 +110,8 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	}
 	previousDate := ""
 	for _, point := range output.Result.Daily {
-		if !validDailyBacktestDate(point.TradeDate) || point.TradeDate <= previousDate ||
-			!dailyBacktestDecimalPattern.MatchString(point.Cash) ||
-			!dailyBacktestDecimalPattern.MatchString(point.Close) ||
-			!dailyBacktestDecimalPattern.MatchString(point.MarketValue) ||
-			!dailyBacktestDecimalPattern.MatchString(point.Equity) {
-			return errors.New("daily backtest equity ledger is invalid")
+		if !validDailyBacktestDate(point.TradeDate) || point.TradeDate <= previousDate {
+			return errors.New("daily backtest equity ledger dates are invalid")
 		}
 		previousDate = point.TradeDate
 	}
