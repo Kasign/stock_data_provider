@@ -168,9 +168,15 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) {
 			return fmt.Errorf("excluded backtest bar %d has invalid date or reason", i)
 		}
-		if excluded.TradeDate != "" && (excluded.TradeDate < p.StartDate || excluded.TradeDate > p.EndDate) {
-			return fmt.Errorf("excluded backtest bar %d is outside the requested date range", i)
+	}
+	needsDegraded := !c.CoverageSufficient || c.CalendarQualityStatus == QualityDegraded || len(p.ExcludedBars) > 0
+	for _, b := range p.Bars {
+		if b.QualityStatus == QualityDegraded {
+			needsDegraded = true
 		}
+	}
+	if needsDegraded && p.QualityStatus != QualityDegraded {
+		return errors.New("backtest payload quality must reflect degraded input evidence")
 	}
 	previous := ""
 	for i, b := range p.Bars {
