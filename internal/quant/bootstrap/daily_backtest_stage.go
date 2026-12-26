@@ -126,9 +126,13 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		strings.TrimSpace(snapshot.Payload.CoverageEvidence.CoverageBasis) == "" {
 		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
 	}
+	missingSourceVersion := false
 	for _, source := range snapshot.Sources {
-		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
-			return quantStageBlocked(request, "quant_backtest_snapshot_source_invalid", errors.New("authorized daily-bars snapshot source evidence is incomplete")), nil
+		if strings.TrimSpace(source.SourceRef) == "" {
+			return quantStageBlocked(request, "quant_backtest_snapshot_source_invalid", errors.New("authorized daily-bars snapshot source reference is incomplete")), nil
+		}
+		if strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
+			missingSourceVersion = true
 		}
 	}
 
@@ -192,6 +196,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 
 	qualityStatus := snapshot.Payload.QualityStatus
 	warnings := append([]string{}, snapshot.Payload.Warnings...)
+	if missingSourceVersion {
+		warnings = append(warnings, "source_provider_interface_version_missing")
+	}
 	coverage := snapshot.Payload.CoverageEvidence
 	if coverage.Warnings == nil {
 		coverage.Warnings = []string{}
@@ -199,7 +206,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	warnings = append(warnings, coverage.Warnings...)
 	excludedBars := append([]quantcontract.DailyBarsBacktestExcludedBar{}, snapshot.Payload.ExcludedBars...)
 	sources := append([]quantcontract.DailyBarsBacktestSource{}, snapshot.Sources...)
-	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar {
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || missingSourceVersion {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
