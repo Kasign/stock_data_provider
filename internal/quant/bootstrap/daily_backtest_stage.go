@@ -201,6 +201,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	// 当前日线快照只冻结 Run SystemAsOf，不能伪称已还原每个历史日的首次可见版本。
 	result.Limitations = append(result.Limitations,
 		"历史日线使用本次 Run 的统一 SystemAsOf 快照，未还原每个历史交易日的首次可见版本；事后修订可能影响历史信号。",
+		"指标预热仅使用请求区间内的日线；区间开始时不足指标窗口的交易日会保持不可评估，不会自动补取区间之前的行情。",
 		"回测只模拟策略规则，不生成 RiskDecision 或真实交易授权；风险门槛不能被策略评分或回测收益替代。")
 
 	qualityStatus := snapshot.Payload.QualityStatus
