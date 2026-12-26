@@ -54,7 +54,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		"system_as_of": snapshot.Manifest.SystemAsOf,
 		"adjustment_basis": string(snapshot.Manifest.AdjustmentBasis),
 		"result": map[string]any{
-			"daily": []map[string]string{{"trade_date": "2026-10-12", "close": "10.50"}},
+			"daily": []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
 			"trades": []map[string]string{{"trade_date": "2026-10-13", "reference_open": "10.00"}},
 		},
 	}
