@@ -24,9 +24,9 @@ var (
 )
 
 const (
-	// RuleSetVersionV1 是当前唯一可执行的策略规则结构版本；未知版本不能按旧规则解释。
+	// RuleSetVersionV2 是当前唯一可执行的策略规则结构版本；未知版本不能按旧规则解释。
 	RuleSetVersionV2 = "rules.v2"
-	// AlgorithmVersionV1 是当前策略规则解释器的唯一可执行版本。
+	// AlgorithmVersionV2 是当前策略规则解释器的唯一可执行版本。
 	AlgorithmVersionV2 = "strategy-evaluator.v2"
 
 	maxNameBytes        = 120

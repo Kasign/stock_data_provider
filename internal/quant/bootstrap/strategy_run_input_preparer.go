@@ -86,9 +86,11 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
 	}
 
-	factorCodes := make([]string, 0, len(rules.MetricCodes()))
+	// 两组规则需要的指标合并后统一安排生产，避免退出条件依赖的指标未被计算。
+	metricCodes := rules.MetricCodes()
+	factorCodes := make([]string, 0, len(metricCodes))
 	minimumFactorBars := 0
-	for _, metricCode := range rules.MetricCodes() {
+	for _, metricCode := range metricCodes {
 		switch metricCode {
 		case quantregistry.ProductionSMA20Code:
 			// SMA20 由独立的 quant.sma20 Stage 生产，不放进 Factor Stage。
