@@ -116,6 +116,11 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		snapshot.StartDate != parameters.StartDate || snapshot.EndDate != parameters.EndDate ||
 		snapshot.SystemAsOf != formatStageSystemAsOf(request.SystemAsOf) ||
 		snapshot.AdjustmentBasis != "none" ||
+		snapshot.Payload.SchemaVersion != quantcontract.DailyBarsBacktestPayloadSchemaVersion ||
+		snapshot.Payload.PayloadKind != quantcontract.DailyBarsBacktestPayloadKind ||
+		snapshot.Payload.Symbol != parameters.Symbol ||
+		snapshot.Payload.StartDate != parameters.StartDate || snapshot.Payload.EndDate != parameters.EndDate ||
+		snapshot.Payload.Interval != "1d" || snapshot.Payload.AdjustmentBasis != "none" ||
 		(snapshot.Payload.QualityStatus != "valid" && snapshot.Payload.QualityStatus != "degraded") ||
 		len(snapshot.Payload.Bars) == 0 {
 		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
