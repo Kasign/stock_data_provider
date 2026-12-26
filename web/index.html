@@ -855,19 +855,34 @@
 
           <section class="subview-panel" id="quant-panel-backtest" role="tabpanel" data-subview-panel="backtest" aria-labelledby="quant-tab-backtest" hidden>
             <section class="panel" aria-labelledby="quant-backtest-config-title">
-              <div class="panel-heading"><div><h2 id="quant-backtest-config-title">回测配置</h2><p>配置用于复现一次回测：同一策略版本、同一股票池、同一区间与成本假设必须能还原相同请求。</p></div><span class="availability-pill is-unavailable">不可提交</span></div>
-              <div class="feature-form-grid quant-config-grid">
-                <label class="field"><span>策略版本</span><select disabled aria-disabled="true"><option>策略管理已接入；回测执行尚未接入</option></select></label>
-                <label class="field"><span>股票池</span><select disabled aria-disabled="true"><option>等待股票池接口</option></select></label>
-                <label class="field"><span>开始日期</span><input type="date" disabled aria-disabled="true" /></label>
-                <label class="field"><span>结束日期</span><input type="date" disabled aria-disabled="true" /></label>
-                <label class="field"><span>初始资金</span><input type="number" disabled aria-disabled="true" placeholder="由服务端参数范围定义" /></label>
-                <label class="field"><span>手续费（‰）</span><input type="number" disabled aria-disabled="true" placeholder="待服务端定义" /></label>
-                <label class="field"><span>滑点（‰）</span><input type="number" disabled aria-disabled="true" placeholder="待服务端定义" /></label>
-                <label class="field"><span>基准指数</span><select disabled aria-disabled="true"><option>等待基准清单</option></select></label>
+              <div class="panel-heading"><div><h2 id="quant-backtest-config-title">单证券日线回测</h2><p>使用服务端授权日线快照和固定策略版本。信号按收盘后计算，成交按下一条可用日线开盘价加减滑点模拟；不代表真实成交。</p></div><span class="availability-pill is-readonly">服务端执行</span></div>
+              <form id="quant-backtest-form" class="feature-form-grid quant-config-grid">
+                <label class="field"><span>策略版本</span><select id="quant-backtest-strategy" required><option value="">请先读取策略列表</option></select></label>
+                <label class="field"><span>证券代码</span><input id="quant-backtest-symbol" required maxlength="9" value="600036.SH" placeholder="例如 600036.SH" /></label>
+                <label class="field"><span>开始日期</span><input id="quant-backtest-start-date" type="date" required value="2026-01-01" /></label>
+                <label class="field"><span>结束日期</span><input id="quant-backtest-end-date" type="date" required /></label>
+                <label class="field"><span>最多日线根数</span><input id="quant-backtest-limit" type="number" min="1" max="1000" step="1" required value="500" /></label>
+                <label class="field"><span>初始资金（元）</span><input id="quant-backtest-initial-cash" inputmode="decimal" required value="100000" /></label>
+                <label class="field"><span>交易单位（股）</span><input id="quant-backtest-trade-unit" type="number" min="1" max="1000000" step="1" required value="100" /></label>
+                <label class="field"><span>买入手续费率</span><input id="quant-backtest-buy-fee" inputmode="decimal" required value="0.0003" /></label>
+                <label class="field"><span>卖出手续费率</span><input id="quant-backtest-sell-fee" inputmode="decimal" required value="0.0003" /></label>
+                <label class="field"><span>卖出印花税率</span><input id="quant-backtest-sell-tax" inputmode="decimal" required value="0.0005" /></label>
+                <label class="field"><span>滑点率</span><input id="quant-backtest-slippage" inputmode="decimal" required value="0.001" /></label>
+                <label class="field"><span>最低手续费（元）</span><input id="quant-backtest-minimum-fee" inputmode="decimal" required value="5" /></label>
+                <div class="feature-action-row"><span class="field-hint" id="quant-backtest-feedback" role="status" aria-live="polite">策略列表读取后可提交。所有成本假设都会随回测结果保存。</span><button class="button button-primary" id="quant-backtest-submit" type="submit">提交回测</button></div>
+              </form>
+            </section>
+            <section class="panel" aria-labelledby="quant-backtest-run-title">
+              <div class="panel-heading"><div><h2 id="quant-backtest-run-title">本次回测结果</h2><p id="quant-backtest-run-status" role="status" aria-live="polite">尚未提交回测。</p></div></div>
+              <p class="field-hint" id="quant-backtest-run-ref"></p>
+              <div class="quant-metric-grid" id="quant-backtest-summary">
+                <article class="quant-metric"><small>交易次数</small><strong>—</strong></article>
+                <article class="quant-metric"><small>最终权益（元）</small><strong>—</strong></article>
+                <article class="quant-metric"><small>已实现净损益（元）</small><strong>—</strong></article>
+                <article class="quant-metric"><small>最终持仓（股）</small><strong>—</strong></article>
               </div>
-              <div class="quant-quality-check"><div class="panel-subheading"><h3>回测前数据质量检查</h3><p>以下检查必须由服务端在回测前完成，前端只展示结果。</p></div><ul class="quant-check-list"><li>数据可用区间与缺失情况<span class="availability-pill is-unavailable">待接入</span></li><li>复权口径<span class="availability-pill is-unavailable">待接入</span></li><li>股票池历史成分<span class="availability-pill is-unavailable">待接入</span></li><li>停牌与退市处理<span class="availability-pill is-unavailable">待接入</span></li><li>涨跌停成交约束<span class="availability-pill is-unavailable">待接入</span></li></ul></div>
-              <div class="feature-action-row"><span class="field-hint">回测执行接口尚未提供，提交按钮不可用；不会用本地数据模拟回测。</span><button class="button button-primary" type="button" disabled aria-disabled="true">提交回测（待接入）</button></div>
+              <div class="table-scroll"><table><thead><tr><th>信号日期</th><th>模拟成交日期</th><th>方向</th><th>成交价</th><th>数量</th><th>手续费</th><th>印花税</th></tr></thead><tbody id="quant-backtest-trades-body"><tr><td colspan="7" class="table-empty">暂无回测交易记录。</td></tr></tbody></table></div>
+              <div id="quant-backtest-limitations" class="field-hint"></div>
             </section>
           </section>
 
