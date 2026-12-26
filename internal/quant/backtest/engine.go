@@ -106,6 +106,7 @@ type Result struct {
 type position struct {
 	quantity int64
 	acquired string
+	costBasis *big.Rat
 }
 
 type parsedConfig struct {
@@ -142,9 +143,7 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 		if openErr != nil || closeErr != nil || open.Sign() <= 0 || close.Sign() <= 0 {
 			return Result{}, fmt.Errorf("%w: invalid OHLC price on %s", ErrInvalidInput, bar.TradeDate)
 		}
-		if decision, ok := decisionByDate[bar.TradeDate]; !ok {
-			_ = decision
-		}
+		
 	}
 	for date := range decisionByDate {
 		found := false
@@ -233,6 +232,7 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 
 func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig) (Trade, *big.Rat, position, error) {
 	price := new(big.Rat).Mul(open, new(big.Rat).Add(big.NewRat(1,1), cfg.slippageRate))
+	price, _ = decimal(price.FloatString(8))
 	maxShares := new(big.Int).Quo(new(big.Int).Mul(cash.Num(), price.Denom()), new(big.Int).Mul(cash.Denom(), price.Num()))
 	units := new(big.Int).Quo(maxShares, big.NewInt(cfg.tradeUnit))
 	low, high := int64(0), int64(0)
@@ -255,11 +255,12 @@ func buyAtOpen(bar Bar, decision Decision, open, cash *big.Rat, cfg parsedConfig
 		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
 		Commission: money(fee), Tax: "0.00", CashAfter: money(newCash), PositionAfter: qty, Simulated: true,
 	}
-	return trade, newCash, position{quantity: qty, acquired: bar.TradeDate}, nil
+	return trade, newCash, position{quantity: qty, acquired: bar.TradeDate, costBasis: new(big.Rat).Add(notional, fee)}, nil
 }
 
 func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, cfg parsedConfig) (Trade, *big.Rat, *big.Rat, error) {
 	price := new(big.Rat).Mul(open, new(big.Rat).Sub(big.NewRat(1,1), cfg.slippageRate))
+	price, _ = decimal(price.FloatString(8))
 	if price.Sign() <= 0 { return Trade{}, nil, nil, errors.New("slippage_makes_execution_price_non_positive") }
 	notional := roundMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(pos.quantity)))
 	fee := commission(notional, cfg.sellFeeRate, cfg.minimumFee)
@@ -267,8 +268,7 @@ func sellAtOpen(bar Bar, decision Decision, open, cash *big.Rat, pos position, c
 	proceeds := new(big.Rat).Sub(notional, new(big.Rat).Add(fee, tax))
 	newCash := new(big.Rat).Add(cash, proceeds)
 	// 原始价格损益按买入成本近似核算；不把费用、公司行动混称为总回报。
-	costBasis := new(big.Rat).Mul(open, new(big.Rat).SetInt64(pos.quantity))
-	pnl := new(big.Rat).Sub(proceeds, costBasis)
+	pnl := new(big.Rat).Sub(proceeds, pos.costBasis)
 	trade := Trade{
 		DecisionDate: decision.TradeDate, TradeDate: bar.TradeDate, Side: "sell", Quantity: pos.quantity,
 		ReferenceOpen: bar.Open, ExecutionPrice: price.FloatString(8), Notional: money(notional),
