@@ -147,7 +147,7 @@ func newResearchflowCompositionWithDependencies(
 			if adapterErr != nil {
 				return nil, fmt.Errorf("create Quant DailyBars Snapshot bridge: %w", adapterErr)
 			}
-			dailyBarsBacktestAdapter, adapterErr := newQuantDailyBarsBacktestAdapter(dataModule)
+			dailyBarsBacktestAdapter, adapterErr = newQuantDailyBarsBacktestAdapter(dataModule)
 			if adapterErr != nil {
 				return nil, fmt.Errorf("create Quant daily-bars backtest Snapshot bridge: %w", adapterErr)
 			}

@@ -70,7 +70,6 @@ func (m *Module) CreateDailyBarsBacktestSnapshot(ctx context.Context, query mark
 	return creator.Create(ctx, query, purpose)
 }
 
-// ReadAuthorizedDailyBarsBacktestSnapshot 只通过日线数据类授权读取完整回测输入。
 // ReadDailyBarsBacktestSnapshot 在当前已认证主体下为历史快照重新签发授权，再通过既有事务读取器取回原始输入。
 // 不复用历史 AuthorizationRef，也不重新采集 Provider 数据。
 func (m *Module) ReadDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef, purpose string) (marketdatacontract.DailyBarsBacktestSnapshot, error) {
@@ -88,6 +87,7 @@ func (m *Module) ReadDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef,
 	return m.ReadAuthorizedDailyBarsBacktestSnapshot(ctx, snapshotRef, authorizationRef, purpose)
 }
 
+// ReadAuthorizedDailyBarsBacktestSnapshot 只通过日线数据类授权读取完整回测输入。
 func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, snapshotRef, authorizationRef, purpose string) (marketdatacontract.DailyBarsBacktestSnapshot, error) {
 	if m == nil || m.store == nil {
 		return app.DailyBarsBacktestSnapshot{}, errors.New("Market Data backtest Snapshot persistence is unavailable")
