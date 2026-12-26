@@ -285,11 +285,13 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 	addWindow(QuantSMA20StageCode, envelope.Stages[QuantSMA20StageCode])
 	addWindow(QuantFactorStageCode, envelope.Stages[QuantFactorStageCode])
 	addWindow(QuantTrendStageCode, envelope.Stages[QuantTrendStageCode])
+	// 回测也需要在 Run 创建前预热同一证券的历史日线，减少 Worker 执行时的重复拉取。
+	addWindow(QuantDailyBacktestStageCode, envelope.Stages[QuantDailyBacktestStageCode])
 
 	if len(windows) > 0 {
 		if c.dailyBarsPreparer == nil {
 			slog.Warn("Quant DailyBars pre-run preparation is unavailable; continuing Run creation",
-				"stage_codes", []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode})
+				"stage_codes", []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantDailyBacktestStageCode})
 		} else {
 			symbols := make([]string, 0, len(windows))
 			for symbol := range windows {
