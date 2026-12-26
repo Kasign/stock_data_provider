@@ -230,7 +230,7 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 	}}
 	router := &researchflowStageOutputReadRouter{readers: map[string]researchflowStageOutputReadPort{
 		"quant.strategy.evaluate": strategyReader,
-		"quant.backtest": backtestReader,
+		"quant.backtest":          backtestReader,
 	}}
 	result, err := router.ReadStageOutput(context.Background(), "run_backtest", "quant.backtest")
 	if err != nil {
