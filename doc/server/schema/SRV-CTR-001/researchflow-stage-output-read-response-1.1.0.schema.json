@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:researchflow-stage-output-read-response:1.1.0",
+  "title": "Researchflow Stage Output Read Response",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "run_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "stage_code": {
+      "enum": [
+        "quant.strategy.evaluate",
+        "quant.backtest"
+      ]
+    },
+    "output_type": {
+      "enum": [
+        "quant.strategy_evaluation",
+        "quant.daily_backtest"
+      ]
+    },
+    "output_schema_version": {
+      "enum": [
+        "2.0.0",
+        "1.0.0"
+      ]
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "$ref": "../../../quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
+        },
+        {
+          "$ref": "../../../quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stage_code": {
+            "const": "quant.strategy.evaluate"
+          }
+        },
+        "required": [
+          "stage_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "output_type": {
+            "const": "quant.strategy_evaluation"
+          },
+          "output_schema_version": {
+            "const": "2.0.0"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage_code": {
+            "const": "quant.backtest"
+          }
+        },
+        "required": [
+          "stage_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "output_type": {
+            "const": "quant.daily_backtest"
+          },
+          "output_schema_version": {
+            "const": "1.0.0"
+          }
+        }
+      }
+    }
+  ],
+  "required": [
+    "schema_version",
+    "run_ref",
+    "stage_code",
+    "output_type",
+    "output_schema_version",
+    "payload"
+  ],
+  "additionalProperties": false
+}
