@@ -247,6 +247,24 @@ func TestRunWithRuleGroupsSelectsGroupFromCurrentPosition(t *testing.T) {
 	}
 }
 
+func TestRunWithRuleGroupsReportsMissingDailyEvaluation(t *testing.T) {
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+	}
+	result, err := RunWithRuleGroups(bars, []RuleGroupEvaluation{{
+		TradeDate: "2026-01-05", EntryStatus: EvaluationNotMatched, ExitStatus: EvaluationNotEvaluable,
+	}}, testConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.DecisionOutcomes) != 2 ||
+		result.DecisionOutcomes[1].Status != "not_evaluable" ||
+		result.DecisionOutcomes[1].Reason != "rule_group_evaluation_missing" {
+		t.Fatalf("missing daily evaluation must remain visible: %+v", result.DecisionOutcomes)
+	}
+}
+
 func TestRunWithRuleGroupsRejectsDuplicateOrUnknownEvaluation(t *testing.T) {
 	bars := []Bar{{TradeDate: "2026-01-05", Open: "10", Close: "10"}}
 	duplicate := []RuleGroupEvaluation{

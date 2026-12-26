@@ -167,16 +167,16 @@ type parsedConfig struct {
 // Run 执行确定性的日线模拟：收盘决策只在下一条可用日线开盘执行。
 // 缺失日线不补造；无复权输入的结果只代表原始价格损益，不代表含分红送转的总回报。
 func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
-	return run(bars, decisions, nil, config)
+	return run(bars, decisions, nil, false, config)
 }
 
 // RunWithRuleGroups 在每个交易日收盘后根据当时持仓选择入场或退出规则组。
 // 成交仍由核心 Run 循环安排到下一条可用日线开盘，T+1 和资金约束保持同一实现。
 func RunWithRuleGroups(bars []Bar, evaluations []RuleGroupEvaluation, config Config) (Result, error) {
-	return run(bars, nil, evaluations, config)
+	return run(bars, nil, evaluations, true, config)
 }
 
-func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluation, config Config) (Result, error) {
+func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluation, useRuleGroups bool, config Config) (Result, error) {
 	cfg, err := parseConfig(config)
 	if err != nil {
 		return Result{}, err
@@ -299,15 +299,23 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 
 		pending = nil
 		decision, hasDecision := decisionByDate[bar.TradeDate]
-		if evaluation, ok := groupEvaluationByDate[bar.TradeDate]; ok {
-			// 当前持仓已包含当日开盘执行的上一日决策，正是收盘制定新决策时的状态。
-			decision, err = DecisionFromRuleGroups(
-				bar.TradeDate, pos.quantity > 0,
-				evaluation.EntryStatus, evaluation.ExitStatus,
-				evaluation.EntryReason, evaluation.ExitReason,
-			)
-			if err != nil {
-				return Result{}, err
+		if useRuleGroups {
+			if evaluation, ok := groupEvaluationByDate[bar.TradeDate]; ok {
+				// 当前持仓已包含当日开盘执行的上一日决策，正是收盘制定新决策时的状态。
+				decision, err = DecisionFromRuleGroups(
+					bar.TradeDate, pos.quantity > 0,
+					evaluation.EntryStatus, evaluation.ExitStatus,
+					evaluation.EntryReason, evaluation.ExitReason,
+				)
+				if err != nil {
+					return Result{}, err
+				}
+			} else {
+				// 没有该日规则组结果时明确记为不可评估，不能静默跳过这一天。
+				decision = Decision{
+					TradeDate: bar.TradeDate, Status: EvaluationNotEvaluable,
+					Action: ActionHold, Reason: "rule_group_evaluation_missing",
+				}
 			}
 			hasDecision = true
 		}
