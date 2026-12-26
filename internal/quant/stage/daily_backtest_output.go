@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	DailyBacktestStageCode      = "quant.backtest"
 	DailyBacktestOutputType    = "quant.daily_backtest"
 	DailyBacktestSchemaVersion = "1.0.0"
 )
