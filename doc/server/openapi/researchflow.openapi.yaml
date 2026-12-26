@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-001 Researchflow HTTP API
-  version: 1.3.0
-  description: Root Server API. Base Run operations remain 1.0.0; authorized domain-result read is 1.1.0; Owner Run history is additive 1.2.0; strategy Stage Output read is additive 1.3.0. Owner Session only.
+  version: 1.4.0
+  description: Root Server API. Base Run operations remain 1.0.0; authorized domain-result read is 1.1.0; Owner Run history is additive 1.2.0; strategy and daily backtest Stage Output reads are additive 1.4.0. Owner Session only.
 servers:
   - url: /
 security:
