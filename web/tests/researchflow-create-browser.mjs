@@ -123,7 +123,7 @@ try {
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
       if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
         return json(200, {
-          schema_version: "2.0.0",
+          schema_version: "1.0.0",
           items: [{
             run_ref: "run-created-1", status: "succeeded",
             template_ref: "quant.research", template_version: "1.4.0",
@@ -182,12 +182,13 @@ try {
       }
       if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
         return json(200, {
+          schema_version: "1.1.0",
           run_ref: "run-created-1",
           stage_code: "quant.strategy.evaluate",
           output_type: "quant.strategy_evaluation",
           output_schema_version: "2.0.0",
           payload: {
-            run_ref: "run-created-1",
+            schema_version: "2.0.0", run_ref: "run-created-1",
             strategy_ref: "strategy_test",
             strategy_version: 2,
             security_id: "600519.SH",
