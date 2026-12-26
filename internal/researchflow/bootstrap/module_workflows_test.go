@@ -179,7 +179,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		quantSMA20WorkflowTemplateRef, quantFactorWorkflowTemplateRef,
 		quantTrendWorkflowTemplateRef, quantRiskWorkflowTemplateRef,
 		quantResearchWorkflowTemplateRef, quantBacktestWorkflowTemplateRef, reportResearchWorkflowTemplateRef,
-} {
+	} {
 		if !refs[ref] {
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
