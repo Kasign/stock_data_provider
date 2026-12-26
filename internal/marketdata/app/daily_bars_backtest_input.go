@@ -175,9 +175,14 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	providerInterfaceVersions := make(map[string]string)
 	excludeBar := func(bar DailyBar, reason string) {
 		// 单条日线不满足回测条件时保留排除记录，其他日期仍可用于分析。
-		payload.ExcludedBars = append(payload.ExcludedBars, DailyBarsBacktestExcludedBar{
-			TradeDate: bar.TradeDate, SourceRef: bar.Source, Reason: reason,
-		})
+		excluded := DailyBarsBacktestExcludedBar{Reason: reason}
+		if validCloseSeriesDate(bar.TradeDate) {
+			excluded.TradeDate = bar.TradeDate
+		}
+		if strings.TrimSpace(bar.Source) == bar.Source {
+			excluded.SourceRef = bar.Source
+		}
+		payload.ExcludedBars = append(payload.ExcludedBars, excluded)
 		payload.QualityStatus = QualityDegraded
 	}
 	for index, bar := range snapshot.Bars {
