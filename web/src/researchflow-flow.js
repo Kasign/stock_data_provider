@@ -279,13 +279,23 @@ export function projectDailyBacktestView(response) {
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
       typeof payload.symbol !== "string" || !SYMBOL_PATTERN.test(payload.symbol) ||
+      typeof payload.start_date !== "string" || !DATE_PATTERN.test(payload.start_date) ||
+      typeof payload.end_date !== "string" || !DATE_PATTERN.test(payload.end_date) ||
+      typeof payload.system_as_of !== "string" || !Number.isFinite(Date.parse(payload.system_as_of)) ||
+      payload.adjustment_basis !== "none" ||
       typeof payload.snapshot_ref !== "string" || !payload.snapshot_ref ||
       typeof payload.manifest_fingerprint !== "string" || !payload.manifest_fingerprint ||
       typeof payload.payload_fingerprint !== "string" || !payload.payload_fingerprint ||
       !["valid", "degraded"].includes(payload.quality_status) ||
+      !Array.isArray(payload.warnings) || !payload.coverage_evidence ||
+      !payload.config || typeof payload.config !== "object" ||
       !payload.result || !Array.isArray(payload.result.daily) ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
-      !Array.isArray(payload.result.limitations)) {
+      !Array.isArray(payload.result.limitations) ||
+      typeof payload.result.final_equity !== "string" ||
+      typeof payload.result.realized_net_pnl !== "string" ||
+      !Number.isSafeInteger(payload.result.final_position) ||
+      payload.start_date > payload.end_date) {
     throw fail("日线回测结果结构无效");
   }
   return {
