@@ -137,7 +137,8 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	coverage := snapshot.CoverageEvidence
 	if (coverage.CalendarQualityStatus != QualityValid && coverage.CalendarQualityStatus != QualityDegraded) ||
 		strings.TrimSpace(coverage.CoverageBasis) == "" || coverage.ExpectedTradingDays <= 0 ||
-		coverage.MinimumRequiredBars <= 0 || len(snapshot.Bars) == 0 {
+		coverage.MinimumRequiredBars <= 0 || coverage.MinimumRequiredBars > query.Limit ||
+		len(snapshot.Bars) == 0 || len(snapshot.Bars) > query.Limit {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest coverage evidence is insufficient or degraded")
 	}
 	if snapshot.QualityStatus != QualityValid && snapshot.QualityStatus != QualityDegraded {
