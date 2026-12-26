@@ -5,12 +5,27 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"sort"
+	"regexp"
 	"strings"
 	"time"
 )
 
-var ErrInvalidInput = errors.New("invalid daily backtest input")
+var (
+	ErrInvalidInput = errors.New("invalid daily backtest input")
+	decimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?// Package backtest 提供单证券 A 股日线历史近似模拟，不代表真实交易所成交。
+package backtest
+
+import (
+	"errors"
+	"fmt"
+	"math/big"
+	"regexp"
+	"strings"
+	"time"
+)
+
+)
+)
 
 type Action string
 
@@ -96,7 +111,7 @@ type Result struct {
 	FinalCash          string             `json:"final_cash"`
 	FinalPosition      int64              `json:"final_position"`
 	FinalEquity        string             `json:"final_equity"`
-	RealizedPricePnL   string             `json:"realized_price_pnl"`
+	RealizedNetPnL     string             `json:"realized_price_pnl"`
 	Trades             []Trade            `json:"trades"`
 	Daily              []DailyPoint       `json:"daily"`
 	DecisionOutcomes   []DecisionOutcome  `json:"decision_outcomes"`
@@ -126,7 +141,6 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 	if err != nil { return Result{}, err }
 	if len(bars) == 0 { return Result{}, fmt.Errorf("%w: bars are required", ErrInvalidInput) }
 	ordered := append([]Bar(nil), bars...)
-	sort.Slice(ordered, func(i,j int) bool { return ordered[i].TradeDate < ordered[j].TradeDate })
 	decisionByDate := make(map[string]Decision, len(decisions))
 	for _, decision := range decisions {
 		if !validDate(decision.TradeDate) { return Result{}, fmt.Errorf("%w: invalid decision date", ErrInvalidInput) }
@@ -135,7 +149,7 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 		decisionByDate[decision.TradeDate] = decision
 	}
 	for i, bar := range ordered {
-		if !validDate(bar.TradeDate) || (i > 0 && ordered[i-1].TradeDate == bar.TradeDate) {
+		if !validDate(bar.TradeDate) || (i > 0 && ordered[i-1].TradeDate >= bar.TradeDate) {
 			return Result{}, fmt.Errorf("%w: invalid or duplicate bar date", ErrInvalidInput)
 		}
 		open, openErr := decimal(bar.Open)
@@ -226,7 +240,7 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 	result.FinalPosition = pos.quantity
 	lastClose, _ := decimal(ordered[len(ordered)-1].Close)
 	result.FinalEquity = money(new(big.Rat).Add(cash, new(big.Rat).Mul(lastClose, new(big.Rat).SetInt64(pos.quantity))))
-	result.RealizedPricePnL = money(realized)
+	result.RealizedNetPnL = money(realized)
 	return result, nil
 }
 
@@ -302,7 +316,7 @@ func validDecision(decision Decision) bool {
 }
 
 func decimal(value string) (*big.Rat, error) {
-	if strings.TrimSpace(value) != value || value == "" || len(value) > 160 { return nil, ErrInvalidInput }
+	if strings.TrimSpace(value) != value || value == "" || len(value) > 160 || !decimalPattern.MatchString(value) { return nil, ErrInvalidInput }
 	rat, ok := new(big.Rat).SetString(value)
 	if !ok { return nil, ErrInvalidInput }
 	return rat, nil
