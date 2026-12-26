@@ -290,9 +290,11 @@ export function projectDailyBacktestView(response) {
       typeof payload.manifest_fingerprint !== "string" || !payload.manifest_fingerprint ||
       typeof payload.payload_fingerprint !== "string" || !payload.payload_fingerprint ||
       !["valid", "degraded"].includes(payload.quality_status) ||
-      !Array.isArray(payload.warnings) || !Array.isArray(payload.sources) || payload.sources.length < 1 || !payload.coverage_evidence ||
-      !payload.config || typeof payload.config !== "object" ||
-      !payload.result || !Array.isArray(payload.result.daily) ||
+      !Array.isArray(payload.warnings) || !Array.isArray(payload.sources) || payload.sources.length < 1 ||
+      !payload.sources.every(source => source && typeof source.source_ref === "string" && source.source_ref &&
+        typeof source.provider_interface_version === "string" && source.provider_interface_version) ||
+      !payload.coverage_evidence || !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
+      !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
       !Array.isArray(payload.result.limitations) ||
       typeof payload.result.final_equity !== "string" ||
