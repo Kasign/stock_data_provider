@@ -170,6 +170,83 @@ func validateDailyBacktestLedger(config backtest.Config, result backtest.Result)
 	if finalCash.Cmp(lastCash) != 0 || result.FinalPosition != last.Position || finalEquity.Cmp(lastEquity) != 0 {
 		return errors.New("final cash, position or equity does not match the last daily ledger row")
 	}
+	if err := validateDailyBacktestTrades(config, result); err != nil {
+		return err
+	}
+	return nil
+}
+
+// validateDailyBacktestTrades 从初始资金开始逐笔复算成交后的现金和持仓，并核对已实现净损益。
+func validateDailyBacktestTrades(config backtest.Config, result backtest.Result) error {
+	cash, _ := parseDailyBacktestDecimal(config.InitialCash)
+	position := int64(0)
+	var costBasis *big.Rat
+	realized := new(big.Rat)
+	previousTradeDate := ""
+	dailyByDate := make(map[string]backtest.DailyPoint, len(result.Daily))
+	for _, point := range result.Daily {
+		dailyByDate[point.TradeDate] = point
+	}
+	for _, trade := range result.Trades {
+		if !validDailyBacktestDate(trade.DecisionDate) || !validDailyBacktestDate(trade.TradeDate) ||
+			trade.DecisionDate >= trade.TradeDate || trade.TradeDate <= previousTradeDate ||
+			trade.Quantity <= 0 || !trade.Simulated {
+			return errors.New("trade identity, order or simulated marker is invalid")
+		}
+		open, openOK := parseDailyBacktestDecimal(trade.ReferenceOpen)
+		price, priceOK := parseDailyBacktestDecimal(trade.ExecutionPrice)
+		notional, notionalOK := parseDailyBacktestDecimal(trade.Notional)
+		commission, commissionOK := parseDailyBacktestDecimal(trade.Commission)
+		tax, taxOK := parseDailyBacktestDecimal(trade.Tax)
+		cashAfter, cashAfterOK := parseDailyBacktestDecimal(trade.CashAfter)
+		if !openOK || !priceOK || !notionalOK || !commissionOK || !taxOK || !cashAfterOK ||
+			open.Sign() <= 0 || price.Sign() <= 0 || notional.Sign() <= 0 ||
+			!validDailyBacktestMoney(trade.Notional) || !validDailyBacktestMoney(trade.Commission) ||
+			!validDailyBacktestMoney(trade.Tax) || !validDailyBacktestMoney(trade.CashAfter) ||
+			commission.Sign() < 0 || tax.Sign() < 0 {
+			return fmt.Errorf("trade amounts are invalid on %s", trade.TradeDate)
+		}
+		expectedNotional := roundDailyBacktestMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(trade.Quantity)))
+		if notional.Cmp(expectedNotional) != 0 {
+			return fmt.Errorf("trade notional does not match execution price and quantity on %s", trade.TradeDate)
+		}
+		switch trade.Side {
+		case "buy":
+			if position != 0 || trade.PositionAfter != trade.Quantity || tax.Sign() != 0 {
+				return fmt.Errorf("buy position transition is invalid on %s", trade.TradeDate)
+			}
+			cash.Sub(cash, new(big.Rat).Add(notional, commission))
+			costBasis = new(big.Rat).Add(notional, commission)
+			position = trade.Quantity
+		case "sell":
+			if position <= 0 || trade.Quantity != position || trade.PositionAfter != 0 || costBasis == nil {
+				return fmt.Errorf("sell position transition is invalid on %s", trade.TradeDate)
+			}
+			proceeds := new(big.Rat).Sub(notional, new(big.Rat).Add(commission, tax))
+			cash.Add(cash, proceeds)
+			realized.Add(realized, new(big.Rat).Sub(proceeds, costBasis))
+			position = 0
+			costBasis = nil
+		default:
+			return fmt.Errorf("unknown trade side on %s", trade.TradeDate)
+		}
+		if cash.Sign() < 0 || cash.Cmp(cashAfter) != 0 {
+			return fmt.Errorf("trade cash does not reconcile on %s", trade.TradeDate)
+		}
+		point, exists := dailyByDate[trade.TradeDate]
+		if !exists || point.Position != trade.PositionAfter || point.Cash != trade.CashAfter {
+			return fmt.Errorf("trade does not reconcile with daily ledger on %s", trade.TradeDate)
+		}
+		previousTradeDate = trade.TradeDate
+	}
+	finalCash, _ := parseDailyBacktestDecimal(result.FinalCash)
+	if cash.Cmp(finalCash) != 0 || position != result.FinalPosition {
+		return errors.New("trade ledger does not reconcile with final cash or position")
+	}
+	realizedValue, _ := parseDailyBacktestDecimal(result.RealizedNetPnL)
+	if roundDailyBacktestMoney(realized).Cmp(realizedValue) != 0 {
+		return errors.New("realized net PnL does not reconcile with completed trades")
+	}
 	return nil
 }
 
