@@ -536,3 +536,31 @@ func TestValidateResultLedgerRejectsInconsistentDecisionOutcomes(t *testing.T) {
 		})
 	}
 }
+
+
+// skipped 决策同样必须指向实际存在的下一条输入日线，不能留下账本外的执行日期。
+func TestValidateResultLedgerRejectsSkippedOutcomeOutsideDailyLedger(t *testing.T) {
+	config := testConfig()
+	config.InitialCash = "1"
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+	}
+	result, err := Run(bars, []Decision{{
+		TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry,
+	}}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.DecisionOutcomes) != 1 || result.DecisionOutcomes[0].Status != "skipped" {
+		t.Fatalf("expected a skipped decision outcome: %+v", result.DecisionOutcomes)
+	}
+	if err := ValidateResultLedger(config, result); err != nil {
+		t.Fatalf("valid skipped outcome rejected: %v", err)
+	}
+
+	result.DecisionOutcomes[0].TradeDate = "2026-01-08"
+	if err := ValidateResultLedger(config, result); err == nil {
+		t.Fatal("skipped outcome pointing outside the daily ledger must be rejected")
+	}
+}
