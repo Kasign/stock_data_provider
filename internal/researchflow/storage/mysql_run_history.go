@@ -31,8 +31,10 @@ func (r *MySQLRunRepository) ListRuns(
 		(r.result_ref IS NOT NULL OR r.result_summary_ref IS NOT NULL OR EXISTS (
 			SELECT 1
 			FROM researchflow_stages s
-			INNER JOIN researchflow_stage_output_resources o
-				ON o.resource_ref = s.output_ref AND o.resource_kind = 'payload'
+			INNER JOIN researchflow_stage_output_resources payload
+				ON payload.resource_ref = s.output_ref AND payload.resource_kind = 'payload'
+			INNER JOIN researchflow_stage_output_resources quality
+				ON quality.resource_ref = s.quality_summary_ref AND quality.resource_kind = 'quality_summary'
 			WHERE s.run_ref = r.run_ref AND s.status IN ('succeeded', 'degraded')
 		)),
 		r.termination_reason
