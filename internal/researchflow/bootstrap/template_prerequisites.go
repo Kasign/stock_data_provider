@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 
 	"example.com/stock-analysis-flow/internal/researchflow/parameterschema"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
@@ -45,6 +46,8 @@ const (
 	quantRiskApplicabilityVersion             = "1.0.0"
 	quantBacktestParameterSchemaRef            = "doc/researchflow/schema/quant-backtest-parameters-1.0.0.schema.json"
 	quantBacktestParameterSchemaVersion        = "1.0.0"
+	quantBacktestApplicabilityRuleRef           = "quant.backtest.parameters.valid"
+	quantBacktestApplicabilityVersion           = "1.0.0"
 	quantStrategyApplicabilityRuleRef         = "quant.strategy.selected"
 	quantStrategyApplicabilityVersion         = "1.0.0"
 	quantResearchParameterSchemaRef           = "doc/researchflow/schema/quant-research-parameters-2.0.0.schema.json"
@@ -244,6 +247,52 @@ func (quantRiskApplicabilityEvaluator) Evaluate(
 	return true, "", nil
 }
 
+type quantBacktestApplicabilityEvaluator struct{}
+
+func (quantBacktestApplicabilityEvaluator) Evaluate(
+	ctx context.Context, rule template.ApplicabilityRule, parameters json.RawMessage,
+) (bool, string, error) {
+	if ctx == nil {
+		return false, "", errors.New("Quant backtest applicability context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return false, "", err
+	}
+	if rule.RuleRef != quantBacktestApplicabilityRuleRef || rule.RuleVersion != quantBacktestApplicabilityVersion {
+		return false, "", errors.New("unsupported Quant backtest applicability rule")
+	}
+	var value struct {
+		Symbol          string `json:"symbol"`
+		StartDate       string `json:"start_date"`
+		EndDate         string `json:"end_date"`
+		Limit           int    `json:"limit"`
+		StrategyRef     string `json:"strategy_ref"`
+		StrategyVersion uint64 `json:"strategy_version"`
+	}
+	if err := json.Unmarshal(parameters, &value); err != nil {
+		return false, "", err
+	}
+	start, startErr := time.Parse("2006-01-02", value.StartDate)
+	end, endErr := time.Parse("2006-01-02", value.EndDate)
+	validSymbol := len(value.Symbol) == 9 && value.Symbol[6] == '.' &&
+		(value.Symbol[7:] == "SH" || value.Symbol[7:] == "SZ" || value.Symbol[7:] == "BJ")
+	if validSymbol {
+		for _, digit := range value.Symbol[:6] {
+			if digit < '0' || digit > '9' {
+				validSymbol = false
+				break
+			}
+		}
+	}
+	if !validSymbol || startErr != nil || endErr != nil || start.Format("2006-01-02") != value.StartDate ||
+		end.Format("2006-01-02") != value.EndDate || value.StartDate > value.EndDate ||
+		value.Limit < 1 || value.Limit > 1000 || strings.TrimSpace(value.StrategyRef) == "" ||
+		value.StrategyVersion == 0 {
+		return false, "quant_backtest_parameters_invalid", nil
+	}
+	return true, "", nil
+}
+
 // quantStrategyApplicabilityEvaluator 仅在用户明确选择策略版本时启用策略 Stage。
 type quantStrategyApplicabilityEvaluator struct{}
 
@@ -296,6 +345,8 @@ func (researchflowApplicabilityEvaluator) Evaluate(
 		return (quantRiskApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case quantStrategyApplicabilityRuleRef:
 		return (quantStrategyApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantBacktestApplicabilityRuleRef:
+		return (quantBacktestApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case newsFeedApplicabilityRuleRef:
 		return (newsFeedApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	default:
