@@ -125,6 +125,8 @@ try {
       if (runRef === "run-partial") return json(200, makeResultsResponse({ runRef, qualityStatus: "partial", resultStatus: "partial" }));
       return json(200, makeResultsResponse({ runRef }));
     }
+    const backtestOutputMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\\.backtest\/output$/);
+    if (backtestOutputMatch) return json(404, { error: "该 Run 不包含日线回测 Stage" });
     const strategyOutputMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\.strategy\.evaluate\/output$/);
     if (strategyOutputMatch) {
       const runRef = strategyOutputMatch[1];
