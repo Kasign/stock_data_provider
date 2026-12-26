@@ -226,7 +226,7 @@ export function renderDailyBacktestView({ document, view }) {
   const evidence = document.createElement("p");
   evidence.textContent = "快照 " + view.snapshotRef + " · Manifest " + view.manifestFingerprint +
     " · Payload " + view.payloadFingerprint +
-    " · 来源 " + view.sources.map(source => source.source_ref + "@" + source.provider_interface_version).join("、");
+    " · 来源 " + view.sources.map(source => source.source_ref + "@" + (source.provider_interface_version || "版本未知")).join("、");
   section.append(evidence);
 
   const result = view.result;
