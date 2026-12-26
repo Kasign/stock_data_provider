@@ -103,7 +103,7 @@ func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
 	}
 }
 
-func TestStrategyEvaluatorRejectsNonValidMetricQualityAsNotEvaluable(t *testing.T) {
+func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	input := testStrategyMetric("0.08")
 	input.Metric.QualityStatus = metric.QualityDegraded
@@ -111,9 +111,11 @@ func TestStrategyEvaluatorRejectsNonValidMetricQualityAsNotEvaluable(t *testing.
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
-	if result.Status != StrategyEvaluationNotEvaluable ||
-		result.RuleResults[0].Reason != "metric_quality_not_valid" {
-		t.Fatalf("degraded metric must not participate in comparison: %+v", result)
+	if result.Status != StrategyEvaluationMatched ||
+		result.RuleResults[0].Status != StrategyRuleMatched ||
+		result.RuleResults[0].Actual != "0.08" ||
+		result.RuleResults[0].Reason != "metric_quality_degraded" {
+		t.Fatalf("degraded metric with a valid value must be evaluated and its quality disclosed: %+v", result)
 	}
 }
 
