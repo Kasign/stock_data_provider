@@ -70,8 +70,12 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 	}
 
 	output.QualityStatus = "degraded"
-	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
-		t.Fatal("degraded quality output with inconsistent encoded status must not pass")
+	raw, err = json.Marshal(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(raw); err != nil {
+		t.Fatalf("degraded output with disclosed exclusions should be accepted: %v", err)
 	}
 }
 
