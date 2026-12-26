@@ -19,9 +19,9 @@ const (
 	QuantStrategyEvaluationStageCode        = quantapplication.StrategyEvaluationStageCode
 	quantStrategyEvaluationOutputType       = quantstage.StrategyEvaluationOutputType
 	quantStrategyEvaluationSchemaVersion    = quantstage.StrategyEvaluationSchemaVersion
-	quantStrategyEvaluationRegistryVersion  = "1.0.0"
-	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json"
-	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json"
+	quantStrategyEvaluationRegistryVersion  = "2.0.0"
+	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
+	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json"
 )
 
 type strategyEvaluationUseCase interface {
@@ -62,10 +62,10 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 	if err != nil {
 		return quantStageFailed(request, "quant_strategy_output_encoding_failed", err), nil
 	}
-	quality, err := json.Marshal(struct {
-		Status string `json:"status"`
-		Rules  int    `json:"rules"`
-	}{Status: string(evaluation.Status), Rules: len(evaluation.RuleResults)})
+	quality, err := json.Marshal(quantstage.StrategyEvaluationQualitySummary{
+		Status: string(evaluation.Status), EntryStatus: string(evaluation.EntryStatus),
+		ExitStatus: string(evaluation.ExitStatus), Rules: len(evaluation.RuleResults),
+	})
 	if err != nil {
 		return quantStageFailed(request, "quant_strategy_quality_encoding_failed", err), nil
 	}

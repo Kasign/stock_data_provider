@@ -14,7 +14,10 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 		TradeDate:       "2026-12-22",
 		SystemAsOf:      "2026-12-22T15:00:00Z",
 		Status:          "matched",
+		EntryStatus:     "matched",
+		ExitStatus:      "matched",
 		RuleResults: []StrategyEvaluationRuleOutput{{
+			Group:      "entry",
 			RuleID:     "momentum_20d_up",
 			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			ResultType: "factor",
@@ -25,8 +28,8 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 }
 
 func TestStrategyEvaluationOutputSchemaAndValidator(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-stage-output-1.0.0.schema.json")
-	qualitySchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-quality-summary-1.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json")
+	qualitySchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json")
 
 	output := strategyEvaluationOutputFixture()
 	payload := mustMarshalStageJSON(t, output)
@@ -35,7 +38,7 @@ func TestStrategyEvaluationOutputSchemaAndValidator(t *testing.T) {
 	}
 	validateStageSchemaInstance(t, outputSchema, payload)
 
-	quality := StrategyEvaluationQualitySummary{Status: output.Status, Rules: len(output.RuleResults)}
+	quality := StrategyEvaluationQualitySummary{Status: output.Status, EntryStatus: output.EntryStatus, ExitStatus: output.ExitStatus, Rules: len(output.RuleResults)}
 	qualityPayload := mustMarshalStageJSON(t, quality)
 	if err := ValidateStrategyEvaluationQualitySummaryJSON(qualityPayload); err != nil {
 		t.Fatalf("runtime validator rejected valid quality summary: %v", err)
@@ -80,7 +83,7 @@ func TestStrategyEvaluationOutputRejectsInconsistentOverallStatus(t *testing.T) 
 			name: "matched without matched rule",
 			change: func(v *StrategyEvaluationOutput) {
 				v.RuleResults[0] = StrategyEvaluationRuleOutput{
-					RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
+					Group: "entry", RuleID: "r1", Status: "not_evaluable", Reason: "metric_missing",
 				}
 			},
 		},
@@ -116,6 +119,7 @@ func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *te
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_matched"
 	output.RuleResults = append(output.RuleResults, StrategyEvaluationRuleOutput{
+		Group:      "entry",
 		RuleID:     "momentum_5d_up",
 		ResultID:   "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
 		ResultType: "factor",
@@ -148,7 +152,7 @@ func TestStrategyEvaluationOutputPreservesMissingMetricAsNotEvaluable(t *testing
 	output := strategyEvaluationOutputFixture()
 	output.Status = "not_evaluable"
 	output.RuleResults[0] = StrategyEvaluationRuleOutput{
-		RuleID: "momentum_20d_up",
+		Group: "entry", RuleID: "momentum_20d_up",
 		Status: "not_evaluable",
 		Reason: "metric_missing",
 	}
@@ -175,6 +179,7 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 	output.Status = "not_matched"
 	output.RuleResults = []StrategyEvaluationRuleOutput{
 		{
+			Group:      "entry",
 			RuleID:     "known_false",
 			ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			ResultType: "factor",
@@ -182,7 +187,7 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 			Actual:     "0.01",
 		},
 		{
-			RuleID: "missing_metric",
+			Group: "entry", RuleID: "missing_metric",
 			Status: "not_evaluable",
 			Reason: "metric_missing",
 		},

@@ -14,8 +14,8 @@ import (
 const (
 	StrategyEvaluationStageCode            = "quant.strategy.evaluate"
 	StrategyEvaluationOutputType           = "quant.strategy_evaluation"
-	StrategyEvaluationSchemaVersion        = "1.0.0"
-	StrategyEvaluationQualitySchemaVersion = "1.0.0"
+	StrategyEvaluationSchemaVersion        = "2.0.0"
+	StrategyEvaluationQualitySchemaVersion = "2.0.0"
 )
 
 var (
@@ -34,10 +34,13 @@ type StrategyEvaluationOutput struct {
 	TradeDate       string                         `json:"trade_date"`
 	SystemAsOf      string                         `json:"system_as_of"`
 	Status          string                         `json:"status"`
+	EntryStatus     string                         `json:"entry_status"`
+	ExitStatus      string                         `json:"exit_status"`
 	RuleResults     []StrategyEvaluationRuleOutput `json:"rule_results"`
 }
 
 type StrategyEvaluationRuleOutput struct {
+	Group      string `json:"group"`
 	RuleID     string `json:"rule_id"`
 	ResultID   string `json:"result_id,omitempty"`
 	ResultType string `json:"result_type,omitempty"`
@@ -47,8 +50,10 @@ type StrategyEvaluationRuleOutput struct {
 }
 
 type StrategyEvaluationQualitySummary struct {
-	Status string `json:"status"`
-	Rules  int    `json:"rules"`
+	Status      string `json:"status"`
+	EntryStatus string `json:"entry_status"`
+	ExitStatus  string `json:"exit_status"`
+	Rules       int    `json:"rules"`
 }
 
 // ValidateStrategyEvaluationOutputJSON 校验策略结果的关键字段和规则结果关系。
@@ -69,15 +74,18 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		len(output.RuleResults) == 0 {
 		return ErrInvalidStrategyEvaluationOutput
 	}
-	switch output.Status {
-	case "matched", "not_matched", "not_evaluable":
-	default:
+	if !validStrategyEvaluationStatus(output.Status) ||
+		!validStrategyEvaluationStatus(output.EntryStatus) || !validStrategyEvaluationStatus(output.ExitStatus) ||
+		output.Status != aggregateStrategyEvaluationOutputStatus(output.EntryStatus, output.ExitStatus) {
 		return ErrInvalidStrategyEvaluationOutput
 	}
 	seen := make(map[string]struct{}, len(output.RuleResults))
-	matchedCount, notMatchedCount, notEvaluableCount := 0, 0, 0
+	groupCounts := map[string]map[string]int{
+		"entry": {"matched": 0, "not_matched": 0, "not_evaluable": 0},
+		"exit":  {"matched": 0, "not_matched": 0, "not_evaluable": 0},
+	}
 	for _, rule := range output.RuleResults {
-		if !validStrategyEvaluationRuleID(rule.RuleID) {
+		if (rule.Group != "entry" && rule.Group != "exit") || !validStrategyEvaluationRuleID(rule.RuleID) {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 		if _, exists := seen[rule.RuleID]; exists {
@@ -86,11 +94,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		seen[rule.RuleID] = struct{}{}
 		switch rule.Status {
 		case "matched", "not_matched":
-			if rule.Status == "matched" {
-				matchedCount++
-			} else {
-				notMatchedCount++
-			}
+			groupCounts[rule.Group][rule.Status]++
 			if !strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
 				!validStrategyEvaluationResultType(rule.ResultType) ||
 				!strategyEvaluationDecimalPattern.MatchString(rule.Actual) ||
@@ -98,7 +102,7 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		case "not_evaluable":
-			notEvaluableCount++
+			groupCounts[rule.Group][rule.Status]++
 			if rule.Reason == "" || rule.Actual != "" {
 				return ErrInvalidStrategyEvaluationOutput
 			}
@@ -114,20 +118,16 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 			return ErrInvalidStrategyEvaluationOutput
 		}
 	}
-	// 整体状态必须能由逐条规则支持，避免互相矛盾的结果被保存成历史结论。
-	switch output.Status {
-	case "matched":
-		if matchedCount == 0 {
-			return ErrInvalidStrategyEvaluationOutput
-		}
-	case "not_matched":
-		// 一条规则已明确不满足时，all 组合的整体结果已确定；其他规则缺失不应推翻它。
-		if notMatchedCount == 0 {
-			return ErrInvalidStrategyEvaluationOutput
-		}
-	case "not_evaluable":
-		if notEvaluableCount == 0 {
-			return ErrInvalidStrategyEvaluationOutput
+	// 两个规则组都必须有实际结果，组状态由该组规则结果支持。
+	for group, status := range map[string]string{"entry": output.EntryStatus, "exit": output.ExitStatus} {
+		counts := groupCounts[group]
+		switch status {
+		case "matched":
+			if counts["matched"] == 0 { return ErrInvalidStrategyEvaluationOutput }
+		case "not_matched":
+			if counts["not_matched"] == 0 { return ErrInvalidStrategyEvaluationOutput }
+		case "not_evaluable":
+			if counts["not_evaluable"] == 0 { return ErrInvalidStrategyEvaluationOutput }
 		}
 	}
 	return nil
@@ -141,12 +141,11 @@ func ValidateStrategyEvaluationQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidStrategyEvaluationOutput
 	}
-	switch summary.Status {
-	case "matched", "not_matched", "not_evaluable":
-	default:
-		return ErrInvalidStrategyEvaluationOutput
-	}
-	if summary.Rules <= 0 {
+	if !validStrategyEvaluationStatus(summary.Status) ||
+		!validStrategyEvaluationStatus(summary.EntryStatus) ||
+		!validStrategyEvaluationStatus(summary.ExitStatus) ||
+		summary.Status != aggregateStrategyEvaluationOutputStatus(summary.EntryStatus, summary.ExitStatus) ||
+		summary.Rules <= 0 {
 		return ErrInvalidStrategyEvaluationOutput
 	}
 	return nil
@@ -162,4 +161,19 @@ func validStrategyEvaluationRuleID(value string) bool {
 // 策略指标只允许来自当前已接入的 Indicator 或 Factor Result Payload。
 func validStrategyEvaluationResultType(value string) bool {
 	return value == "indicator" || value == "factor"
+}
+
+func validStrategyEvaluationStatus(value string) bool {
+	return value == "matched" || value == "not_matched" || value == "not_evaluable"
+}
+
+// 总体状态仅用于描述两个规则组的综合质量，不作为入场或退出动作。
+func aggregateStrategyEvaluationOutputStatus(entry, exit string) string {
+	if entry == "not_matched" || exit == "not_matched" {
+		return "not_matched"
+	}
+	if entry == "not_evaluable" || exit == "not_evaluable" {
+		return "not_evaluable"
+	}
+	return "matched"
 }

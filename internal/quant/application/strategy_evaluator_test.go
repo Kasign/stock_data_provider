@@ -86,7 +86,7 @@ func TestStrategyEvaluatorUsesExactDecimalAndReturnsStrategyVersion(t *testing.T
 		t.Fatalf("Evaluate() error = %v", err)
 	}
 	if result.Status != StrategyEvaluationMatched || result.StrategyVersion != 3 ||
-		len(result.RuleResults) != 2 || result.RuleResults[0].Status != StrategyRuleMatched {
+		len(result.RuleResults) != 2 || result.EntryStatus != StrategyEvaluationMatched || result.ExitStatus != StrategyEvaluationMatched || result.RuleResults[0].Group != "entry" || result.RuleResults[1].Group != "exit" || result.RuleResults[0].Status != StrategyRuleMatched {
 		t.Fatalf("unexpected strategy evaluation result: %+v", result)
 	}
 }
