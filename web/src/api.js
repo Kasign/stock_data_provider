@@ -627,8 +627,8 @@ export function getResearchflowRunResults(settings, runRef, signalOrOptions, opt
   });
 }
 
-// 读取策略评估 Stage Output。Stage Code 固定为 Quant 已公开的策略评估契约；
-// 404 表示该 Run 未选择策略或策略 Stage 尚无可读输出。
+// 读取显式登记的 Quant Stage Output；只允许策略评估与日线回测两个 Stage Code。
+// 404 表示该 Run 未执行对应 Stage 或 Stage 尚无可读输出。
 export function getResearchflowRunStageOutput(settings, runRef, stageCode, signal) {
   const value = String(runRef ?? "").trim();
   if (!value || value !== String(runRef) || value.length > 255) {
