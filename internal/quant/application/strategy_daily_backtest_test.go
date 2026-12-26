@@ -72,3 +72,41 @@ func TestEvaluateDailyBarsKeepsWarmupAsNotEvaluable(t *testing.T) {
 		t.Fatalf("insufficient history must remain not_evaluable: %+v", result)
 	}
 }
+
+func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	bars := make([]StrategyDailyBar, 0, 22)
+	for day := 1; day <= 22; day++ {
+		quality := "valid"
+		// 第一天已落在 20 日动量窗口之外，不应影响当前指标质量。
+		if day == 1 {
+			quality = "degraded"
+		}
+		bars = append(bars, StrategyDailyBar{
+			TradeDate: fmt.Sprintf("2026-01-%02d", day),
+			Close: fmt.Sprintf("%d", day), QualityStatus: quality,
+		})
+	}
+	result, err := evaluator.EvaluateDailyBars(
+		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		"2026-01-22", testStrategySystemAsOf, bars,
+	)
+	if err != nil {
+		t.Fatalf("EvaluateDailyBars() error = %v", err)
+	}
+	if len(result.RuleResults) == 0 || result.RuleResults[0].Reason == "metric_quality_degraded" {
+		t.Fatalf("a degraded bar outside the metric sample window must not degrade the current rule: %+v", result.RuleResults)
+	}
+
+	bars[len(bars)-1].QualityStatus = "degraded"
+	result, err = evaluator.EvaluateDailyBars(
+		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		"2026-01-22", testStrategySystemAsOf, bars,
+	)
+	if err != nil {
+		t.Fatalf("EvaluateDailyBars() with degraded sample error = %v", err)
+	}
+	if len(result.RuleResults) == 0 || result.RuleResults[0].Reason != "metric_quality_degraded" {
+		t.Fatalf("a degraded bar inside the metric sample window must be disclosed: %+v", result.RuleResults)
+	}
+}
