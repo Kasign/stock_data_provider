@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:quant:QNT-QSR-007-daily-backtest-quality-summary:1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "valid",
+        "degraded"
+      ]
+    },
+    "trading_days": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "trade_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excluded_bar_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage_sufficient": {
+      "type": "boolean"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "status",
+    "trading_days",
+    "trade_count",
+    "excluded_bar_count",
+    "coverage_sufficient",
+    "warnings"
+  ]
+}
