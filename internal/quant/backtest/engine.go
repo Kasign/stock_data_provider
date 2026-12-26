@@ -227,11 +227,21 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 		})
 
 		pending = nil
-		if decision, ok := decisionByDate[bar.TradeDate]; ok &&
-			decision.Status == EvaluationMatched &&
-			(decision.Action == ActionEntry || decision.Action == ActionExit) {
-			copy := decision
-			pending = &copy
+		if decision, ok := decisionByDate[bar.TradeDate]; ok {
+			if decision.Status == EvaluationMatched &&
+				(decision.Action == ActionEntry || decision.Action == ActionExit) {
+				copy := decision
+				pending = &copy
+			} else {
+				status := string(decision.Status)
+				if decision.Status == EvaluationMatched {
+					status = "hold"
+				}
+				result.DecisionOutcomes = append(result.DecisionOutcomes, DecisionOutcome{
+					DecisionDate: decision.TradeDate, Action: decision.Action,
+					Status: status, Reason: decision.Reason,
+				})
+			}
 		}
 	}
 
