@@ -27,7 +27,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 	for _, bar := range bars {
 		if bar.TradeDate == "" || bar.TradeDate > tradeDate ||
 			(previousDate != "" && previousDate >= bar.TradeDate) ||
-			bar.QualityStatus != "valid" {
+			(bar.QualityStatus != "valid" && bar.QualityStatus != "degraded") {
 			return StrategyEvaluationResult{}, fmt.Errorf("%w: daily backtest bars are not valid ascending PIT input", ErrStrategyEvaluationInput)
 		}
 		closes = append(closes, bar.Close)
@@ -86,7 +86,11 @@ func dailySMAMetric(closes []string) (*string, metric.Status, int, error) {
 	result, err := indicator.DecimalSMA(closes, indicator.SMAParams{Window: 20})
 	if err != nil {
 		if err == indicator.ErrNonTerminatingDecimal {
-			return nil, metric.StatusUnknown, result.SampleCount, nil
+			count := len(closes)
+			if count > 20 {
+				count = 20
+			}
+			return nil, metric.StatusUnknown, count, nil
 		}
 		return nil, "", 0, fmt.Errorf("%w: calculate SMA20: %v", ErrStrategyEvaluationInput, err)
 	}
