@@ -287,7 +287,7 @@ export function projectDailyBacktestView(response) {
       typeof payload.manifest_fingerprint !== "string" || !payload.manifest_fingerprint ||
       typeof payload.payload_fingerprint !== "string" || !payload.payload_fingerprint ||
       !["valid", "degraded"].includes(payload.quality_status) ||
-      !Array.isArray(payload.warnings) || !payload.coverage_evidence ||
+      !Array.isArray(payload.warnings) || !Array.isArray(payload.sources) || payload.sources.length < 1 || !payload.coverage_evidence ||
       !payload.config || typeof payload.config !== "object" ||
       !payload.result || !Array.isArray(payload.result.daily) ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
@@ -303,7 +303,7 @@ export function projectDailyBacktestView(response) {
     symbol: payload.symbol, startDate: payload.start_date, endDate: payload.end_date,
     qualityStatus: payload.quality_status, snapshotRef: payload.snapshot_ref,
     manifestFingerprint: payload.manifest_fingerprint, payloadFingerprint: payload.payload_fingerprint,
-    result: payload.result, warnings: Array.isArray(payload.warnings) ? payload.warnings : []
+    sources: payload.sources, result: payload.result, warnings: Array.isArray(payload.warnings) ? payload.warnings : []
   };
 }
 
