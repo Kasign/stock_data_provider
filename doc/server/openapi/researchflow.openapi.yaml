@@ -145,13 +145,13 @@ paths:
         '5XX': { $ref: '#/components/responses/PublicError' }
   /api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output:
     get:
-      operationId: getResearchflowRunStrategyEvaluation
-      summary: Read the persisted strategy evaluation output for an authorized Run
+      operationId: getResearchflowRunStageOutput
+      summary: Read an allowlisted persisted Stage Output for an authorized Run
       description: >-
-        Narrow allowlist: stage_code must be quant.strategy.evaluate. The Server
-        first authorizes the Run through Owner GetRun, then validates the persisted
-        Run/Stage/Attempt/Payload/QualitySummary association. No arbitrary Stage
-        Output or caller-supplied OutputRef is accepted.
+        Narrow allowlist: stage_code must be quant.strategy.evaluate or quant.backtest.
+        The Server first authorizes the Run through Owner GetRun, then validates the
+        persisted Run/Stage/Attempt/Payload/QualitySummary association. No arbitrary
+        Stage Output or caller-supplied OutputRef is accepted.
       parameters:
         - name: run_ref
           in: path
@@ -160,14 +160,14 @@ paths:
         - name: stage_code
           in: path
           required: true
-          schema: { type: string, const: quant.strategy.evaluate }
+          schema: { type: string, enum: [quant.strategy.evaluate, quant.backtest] }
       responses:
         '200':
-          description: Persisted strategy evaluation Stage Output
+          description: Persisted allowlisted Quant Stage Output
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/strategy-stage-output-read-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/researchflow-stage-output-read-response-1.1.0.schema.json'
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
