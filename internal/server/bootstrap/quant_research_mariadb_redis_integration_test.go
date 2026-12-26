@@ -544,7 +544,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	strategyDefinition := testQuantStrategyDefinition()
 	strategyDefinition.Name = "L3 多因子动量策略"
-	strategyDefinition.Rules = json.RawMessage(`{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"ma-distance-valid","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"momentum-20-positive","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]}`)
+	strategyDefinition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"ma-distance-valid","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"momentum-20-positive","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]},"exit":{"combination":"any","rules":[{"rule_id":"momentum-exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lte","threshold":"-1"}]}}`)
 	strategyVersion, err := owner.strategyDefinitions.Create(principalCtx, strategyDefinition)
 	if err != nil {
 		t.Fatalf("在 MariaDB 创建策略定义: %v", err)
