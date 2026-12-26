@@ -159,7 +159,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 	}
 	if coverage.CalendarQualityStatus == QualityDegraded || !coverage.CoverageSufficient ||
-		len(snapshot.Bars) < coverage.ExpectedTradingDays || snapshot.QualityStatus == QualityDegraded {
+		snapshot.QualityStatus == QualityDegraded {
 		payload.QualityStatus = QualityDegraded
 	}
 	previousDate := ""
