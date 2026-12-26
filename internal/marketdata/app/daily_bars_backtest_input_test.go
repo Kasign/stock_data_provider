@@ -117,3 +117,29 @@ func TestBuildDailyBarsBacktestInputRejectsLimitAboveSchemaMaximum(t *testing.T)
 		t.Fatal("limit above the DATA-CTR-009 maximum must be rejected")
 	}
 }
+
+
+func TestBuildDailyBarsBacktestInputKeepsUsableDegradedBarsAndPartialCoverage(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	// 覆盖不足和质量降级是结果提示，不应让整段仍有有效 OHLC 的输入失效。
+	snapshot.QualityStatus = QualityDegraded
+	snapshot.CoverageEvidence.CalendarQualityStatus = QualityDegraded
+	snapshot.CoverageEvidence.CoverageSufficient = false
+	snapshot.CoverageEvidence.Warnings = []string{"calendar_coverage_degraded"}
+	snapshot.Bars[0].QualityStatus = QualityDegraded
+	snapshot.Bars[0].QualityReasons = []string{"source_metadata_incomplete"}
+
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatalf("usable degraded daily bars should remain available: %v", err)
+	}
+	if input.Payload.QualityStatus != QualityDegraded ||
+		input.Payload.CoverageEvidence.CoverageSufficient ||
+		input.Payload.Bars[0].QualityStatus != QualityDegraded ||
+		input.Payload.Bars[0].Close != "10.50" {
+		t.Fatalf("degraded/partial evidence was not preserved: %+v", input.Payload)
+	}
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("degraded/partial payload should pass manifest verification: %v", err)
+	}
+}
