@@ -22,7 +22,7 @@ func TestRunExecutesExplicitEntryAndExitOnNextTradingDayWithTPlusOne(t *testing.
 		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
 	}
 	result, err := Run(bars, decisions, testConfig())
-	if err != nil { t.Fatal(err) }
+	if err != nil {\n\t\tt.Fatal(err)\n\t}
 	if len(result.Trades) != 2 || result.Trades[0].TradeDate != "2026-01-06" ||
 		result.Trades[1].TradeDate != "2026-01-07" || result.Trades[0].Side != "buy" ||
 		result.Trades[1].Side != "sell" || result.FinalPosition != 0 {
@@ -42,7 +42,7 @@ func TestRunNeverInfersTradeFromMatchedOrNotMatched(t *testing.T) {
 		{TradeDate: "2026-01-05", Status: EvaluationNotMatched, Action: ActionHold},
 	}, testConfig())
 	if err != nil { t.Fatal(err) }
-	if len(result.Trades) != 0 { t.Fatalf("non-match must not imply sell/buy: %+v", result.Trades) }
+	if len(result.Trades) != 0 {\n\t\tt.Fatalf("non-match must not imply sell/buy: %+v", result.Trades)\n\t}
 }
 
 func TestRunDisclosesUnexecutedLastDecisionAndDoesNotInventNextDay(t *testing.T) {
@@ -62,11 +62,11 @@ func TestRunRejectsInvalidDecisionAndDuplicateBars(t *testing.T) {
 		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
 		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
 	}
-	if _, err := Run(bars, nil, testConfig()); err == nil { t.Fatal("duplicate bars must be rejected") }
+	if _, err := Run(bars, nil, testConfig()); err == nil {\n\t\tt.Fatal("duplicate bars must be rejected")\n\t}
 	bars = bars[:1]
 	if _, err := Run(bars, []Decision{
 		{TradeDate: "2026-01-05", Status: EvaluationNotMatched, Action: ActionExit},
-	}, testConfig()); err == nil { t.Fatal("not_matched must not carry a trade action") }
+	}, testConfig()); err == nil {\n\t\tt.Fatal("not_matched must not carry a trade action")\n\t}
 }
 
 func TestRunDoesNotSellSameDayPositionAndAllowsExitNextDay(t *testing.T) {

@@ -160,11 +160,11 @@ func Run(bars []Bar, decisions []Decision, config Config) (Result, error) {
 	cash := clone(cfg.initialCash)
 	pos := position{}
 	result := Result{
-		ExecutionModel:  "next_available_trading_day_open_plus_slippage",
-		AdjustmentBasis: "none_raw_price_return",
-		InitialCash:     money(cash),
-		Trades:          make([]Trade, 0),
-		Daily:           make([]DailyPoint, 0, len(ordered)),
+		ExecutionModel:   "next_available_trading_day_open_plus_slippage",
+		AdjustmentBasis:  "none_raw_price_return",
+		InitialCash:      money(cash),
+		Trades:           make([]Trade, 0),
+		Daily:            make([]DailyPoint, 0, len(ordered)),
 		DecisionOutcomes: make([]DecisionOutcome, 0),
 		Limitations: []string{
 			"成交价为日线开盘价加减配置滑点的模拟值，不代表真实可成交价格或交易所成交回报",
