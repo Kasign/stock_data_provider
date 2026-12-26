@@ -82,6 +82,7 @@ export function filterResearchflowHistory(items = [], filters = {}) {
 
 export function researchflowTemplateLabel(templateRef) {
   if (templateRef === "quant.research") return "量化 / 策略研究";
+  if (templateRef === "quant.backtest") return "量化 / 日线回测";
   if (templateRef === "report.research") return "综合研究";
   return String(templateRef || "未知研究类型");
 }
