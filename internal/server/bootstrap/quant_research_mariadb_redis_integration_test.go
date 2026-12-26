@@ -754,6 +754,33 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("persisted quant.backtest output failed production validation: %v", err)
 	}
 
+	// 通过正式 Owner Stage Output 读取服务回读，验证 Run 归属、Attempt 关联和原始 Data Snapshot 重新授权。
+	backtestDescriptor := quantbootstrap.DailyBacktestOutputDescriptor()
+	if len(backtestDescriptor.Entries) != 1 {
+		t.Fatalf("daily backtest output descriptor entries = %d, want 1", len(backtestDescriptor.Entries))
+	}
+	backtestReadPort, err := newResearchflowRunStageOutputReadService(
+		owner.getRun, owner.execution.stageOutputReader, backtestDescriptor.Entries[0],
+	)
+	if err != nil {
+		t.Fatalf("create Owner daily backtest Stage Output reader: %v", err)
+	}
+	backtestReadService, ok := backtestReadPort.(*researchflowRunStageOutputReadService)
+	if !ok {
+		t.Fatalf("daily backtest Stage Output reader type = %T, want *researchflowRunStageOutputReadService", backtestReadPort)
+	}
+	backtestReadService.verifyPayload = owner.execution.dailyBarsBacktestAdapter.VerifyPersistedDailyBacktestOutput
+	readBack, err := backtestReadPort.ReadStageOutput(principalCtx, backtestRun.Run.RunRef, "quant.backtest")
+	if err != nil {
+		t.Fatalf("Owner read persisted quant.backtest Stage Output with original Snapshot verification: %v", err)
+	}
+	if readBack.RunRef != backtestRun.Run.RunRef || readBack.StageCode != "quant.backtest" ||
+		readBack.OutputType != backtestDescriptor.Entries[0].OutputType ||
+		readBack.SchemaVersion != backtestDescriptor.Entries[0].SchemaVersion ||
+		!bytes.Equal(readBack.Payload, backtestOutputResource.Content) {
+		t.Fatalf("Owner Stage Output read-back differs from the persisted backtest output: %+v", readBack)
+	}
+
 	// 停掉 Worker，避免它认领后续创建的探测 Run 并引入非确定性输出。
 	child.stop(t)
 
