@@ -26,7 +26,7 @@ type DailyBacktestOutput struct {
 	SchemaVersion       string                     `json:"schema_version"`
 	RunRef              string                     `json:"run_ref"`
 	StrategyRef         string                     `json:"strategy_ref"`
-	StrategyVersion     uint64                                  `json:"strategy_version"`
+	StrategyVersion     uint64                     `json:"strategy_version"`
 	Symbol              string                     `json:"symbol"`
 	StartDate           string                     `json:"start_date"`
 	EndDate             string                     `json:"end_date"`
