@@ -63,6 +63,7 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     symbol: "600036.SH", start_date: "2026-01-01", end_date: "2026-12-20",
     snapshot_ref: "snapshot-1", manifest_fingerprint: "manifest-1",
     payload_fingerprint: "payload-1", quality_status: "valid",
+    sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
     warnings: [], result: {
       daily: [], trades: [], decision_outcomes: [], limitations: [],
       final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
