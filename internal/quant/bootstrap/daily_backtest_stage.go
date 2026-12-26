@@ -203,7 +203,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	qualityStatus := snapshot.Payload.QualityStatus
 	warnings := append([]string{}, snapshot.Payload.Warnings...)
 	if missingSourceVersion {
-		warnings = append(warnings, "source_provider_interface_version_missing")
+		warnings = append(warnings, "部分行情来源未提供 Provider 接口版本，结果已降级标记。")
 	}
 	coverageInput := snapshot.Payload.CoverageEvidence
 	coverage := quantstage.DailyBacktestCoverage{
