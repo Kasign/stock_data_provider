@@ -50,7 +50,8 @@ func DecisionFromRuleGroups(
 	entryStatus, exitStatus EvaluationStatus,
 	entryReason, exitReason string,
 ) (Decision, error) {
-	if !validDate(tradeDate) {
+	if !validDate(tradeDate) ||
+		!validEvaluationStatus(entryStatus) || !validEvaluationStatus(exitStatus) {
 		return Decision{}, ErrInvalidInput
 	}
 
@@ -385,6 +386,11 @@ func parseConfig(config Config) (parsedConfig, error) {
 func isCentAmount(value *big.Rat) bool {
 	scaled := new(big.Rat).Mul(value, big.NewRat(100, 1))
 	return scaled.Denom().Cmp(big.NewInt(1)) == 0
+}
+
+// validEvaluationStatus 只接受 Evaluator 当前定义的三种状态，避免未知值被当作普通 hold。
+func validEvaluationStatus(status EvaluationStatus) bool {
+	return status == EvaluationMatched || status == EvaluationNotMatched || status == EvaluationNotEvaluable
 }
 
 func validDecision(decision Decision) bool {

@@ -287,3 +287,16 @@ func TestRunLedgerBalancesFeesAndNetProfit(t *testing.T) {
 		t.Fatalf("flat final equity must equal cash: %+v", result)
 	}
 }
+
+func TestDecisionFromRuleGroupsRejectsUnknownUnusedGroupStatus(t *testing.T) {
+	if _, err := DecisionFromRuleGroups(
+		"2026-01-05", false, EvaluationMatched, "unknown", "", "",
+	); err == nil {
+		t.Fatal("unknown exit status must be rejected even while flat")
+	}
+	if _, err := DecisionFromRuleGroups(
+		"2026-01-05", true, "unknown", EvaluationMatched, "", "",
+	); err == nil {
+		t.Fatal("unknown entry status must be rejected even while holding")
+	}
+}
