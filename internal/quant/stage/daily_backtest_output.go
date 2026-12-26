@@ -179,6 +179,17 @@ func validateDailyBacktestLedger(config backtest.Config, result backtest.Result)
 // validateDailyBacktestTrades 从初始资金开始逐笔复算成交后的现金和持仓，并核对已实现净损益。
 func validateDailyBacktestTrades(config backtest.Config, result backtest.Result) error {
 	cash, _ := parseDailyBacktestDecimal(config.InitialCash)
+	buyFeeRate, buyRateOK := parseDailyBacktestDecimal(config.BuyFeeRate)
+	sellFeeRate, sellRateOK := parseDailyBacktestDecimal(config.SellFeeRate)
+	sellTaxRate, taxRateOK := parseDailyBacktestDecimal(config.SellTaxRate)
+	slippageRate, slippageOK := parseDailyBacktestDecimal(config.SlippageRate)
+	minimumFee, minimumFeeOK := parseDailyBacktestDecimal(config.MinimumFee)
+	if config.TradeUnit <= 0 || !buyRateOK || !sellRateOK || !taxRateOK || !slippageOK || !minimumFeeOK ||
+		buyFeeRate.Sign() < 0 || sellFeeRate.Sign() < 0 || sellTaxRate.Sign() < 0 ||
+		slippageRate.Sign() < 0 || slippageRate.Cmp(big.NewRat(1, 1)) >= 0 ||
+		minimumFee.Sign() < 0 || !validDailyBacktestMoney(config.MinimumFee) {
+		return errors.New("trade cost configuration is invalid")
+	}
 	position := int64(0)
 	var costBasis *big.Rat
 	realized := new(big.Rat)
@@ -207,20 +218,33 @@ func validateDailyBacktestTrades(config backtest.Config, result backtest.Result)
 			return fmt.Errorf("trade amounts are invalid on %s", trade.TradeDate)
 		}
 		expectedNotional := roundDailyBacktestMoney(new(big.Rat).Mul(price, new(big.Rat).SetInt64(trade.Quantity)))
-		if notional.Cmp(expectedNotional) != 0 {
-			return fmt.Errorf("trade notional does not match execution price and quantity on %s", trade.TradeDate)
+		if notional.Cmp(expectedNotional) != 0 || trade.Quantity%config.TradeUnit != 0 {
+			return fmt.Errorf("trade notional or quantity does not match execution on %s", trade.TradeDate)
 		}
 		switch trade.Side {
 		case "buy":
-			if position != 0 || trade.PositionAfter != trade.Quantity || tax.Sign() != 0 {
-				return fmt.Errorf("buy position transition is invalid on %s", trade.TradeDate)
+			expectedPrice := new(big.Rat).Mul(open, new(big.Rat).Add(big.NewRat(1, 1), slippageRate))
+			expectedCommission := roundDailyBacktestMoney(new(big.Rat).Mul(notional, buyFeeRate))
+			if expectedCommission.Cmp(minimumFee) < 0 {
+				expectedCommission = new(big.Rat).Set(minimumFee)
+			}
+			if price.Cmp(expectedPrice) != 0 || commission.Cmp(expectedCommission) != 0 ||
+				position != 0 || trade.PositionAfter != trade.Quantity || tax.Sign() != 0 {
+				return fmt.Errorf("buy execution price, costs or position transition is invalid on %s", trade.TradeDate)
 			}
 			cash.Sub(cash, new(big.Rat).Add(notional, commission))
 			costBasis = new(big.Rat).Add(notional, commission)
 			position = trade.Quantity
 		case "sell":
-			if position <= 0 || trade.Quantity != position || trade.PositionAfter != 0 || costBasis == nil {
-				return fmt.Errorf("sell position transition is invalid on %s", trade.TradeDate)
+			expectedPrice := new(big.Rat).Mul(open, new(big.Rat).Sub(big.NewRat(1, 1), slippageRate))
+			expectedCommission := roundDailyBacktestMoney(new(big.Rat).Mul(notional, sellFeeRate))
+			if expectedCommission.Cmp(minimumFee) < 0 {
+				expectedCommission = new(big.Rat).Set(minimumFee)
+			}
+			expectedTax := roundDailyBacktestMoney(new(big.Rat).Mul(notional, sellTaxRate))
+			if price.Cmp(expectedPrice) != 0 || commission.Cmp(expectedCommission) != 0 || tax.Cmp(expectedTax) != 0 ||
+				position <= 0 || trade.Quantity != position || trade.PositionAfter != 0 || costBasis == nil {
+				return fmt.Errorf("sell execution price, costs or position transition is invalid on %s", trade.TradeDate)
 			}
 			proceeds := new(big.Rat).Sub(notional, new(big.Rat).Add(commission, tax))
 			cash.Add(cash, proceeds)
