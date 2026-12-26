@@ -802,7 +802,7 @@ export function createQuantStrategy(settings, definition, signal) {
   catch (error) { return Promise.reject(error); }
   return ownerRequest(settings, "/api/v1/owner/quant/strategies", {
     method: "POST",
-    body: { schema_version: "1.0.0", definition: payload },
+    body: { schema_version: "2.0.0", definition: payload },
     signal,
     csrf: true
   });
@@ -819,7 +819,7 @@ export function appendQuantStrategyVersion(settings, strategyRef, expectedVersio
   }
   return ownerRequest(settings, "/api/v1/owner/quant/strategies/" + encodeURIComponent(ref) + "/versions", {
     method: "POST",
-    body: { schema_version: "1.0.0", expected_version: expectedVersion, definition: payload },
+    body: { schema_version: "2.0.0", expected_version: expectedVersion, definition: payload },
     signal,
     csrf: true
   });

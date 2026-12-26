@@ -1,6 +1,6 @@
 # SRV-CTR-003：Quant 策略 Owner HTTP API
 
-- 契约版本：1.0.0
+- 契约版本：2.0.0
 - 状态：生效
 - OpenAPI：[`../openapi/quant-strategy.openapi.yaml`](../openapi/quant-strategy.openapi.yaml)
 - 实现：`internal/server/bootstrap/quant_strategy_http.go`
@@ -19,7 +19,7 @@
 - POST 写请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖；仓库自带 WebUI 固定使用默认 `X-CSRF-Token`，使用默认 WebUI 时不要修改该配置。`Origin` 必须与配置的 Owner Session 公共来源一致。
 - Owner 身份由 Session Principal 注入；请求体和查询参数不得指定 Owner ID、Caller Ref 或其他主体身份。
 - 响应使用 `Cache-Control: no-store` 和 `X-Content-Type-Options: nosniff`。
-- JSON 契约版本固定为 `schema_version: "1.0.0"`。
+- 策略 API 成功请求和成功响应的 JSON 契约版本固定为 `schema_version: "2.0.0"`；公共 Error Envelope 仍使用 Platform 的 1.0.0。
 
 ## 3. 路由
 
@@ -39,7 +39,7 @@
 
 ```json
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "definition": {
     "name": "动量策略",
     "description": "",

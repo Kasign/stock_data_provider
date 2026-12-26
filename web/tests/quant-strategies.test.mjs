@@ -66,7 +66,7 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
   const items = await readAllQuantStrategies(async (_settings, options) => {
     calls.push(options);
     if (!options.cursor) return {
-      schema_version: "1.0.0",
+      schema_version: "2.0.0",
       items: Array.from({ length: 50 }, (_, index) => ({
         strategy_ref: "strategy_" + index, current_version: 1, name: "策略" + index,
         rules: { entry: { combination: "all", rules: [] }, exit: { combination: "all", rules: [] } }
@@ -74,7 +74,7 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
       next_cursor: "next-page"
     };
     return {
-      schema_version: "1.0.0",
+      schema_version: "2.0.0",
       items: [{ strategy_ref: "strategy_50", current_version: 1, name: "策略50", rules: {} }],
       next_cursor: null
     };
@@ -86,7 +86,7 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
 
 test("策略分页游标不推进时明确失败，不无限循环", async () => {
   await assert.rejects(readAllQuantStrategies(async () => ({
-    schema_version: "1.0.0",
+    schema_version: "2.0.0",
     items: [{ strategy_ref: "strategy_1", current_version: 1, name: "策略", rules: {} }],
     next_cursor: "same-cursor"
   }), {}), /分页游标没有推进/);

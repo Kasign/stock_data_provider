@@ -68,7 +68,7 @@ export async function readAllQuantStrategies(listPage, settings) {
   let cursor;
   for (;;) {
     const response = await listPage(settings, { limit: 50, ...(cursor === undefined ? {} : { cursor }) });
-    if (response?.schema_version !== "1.0.0" || !Array.isArray(response.items) ||
+    if (response?.schema_version !== "2.0.0" || !Array.isArray(response.items) ||
         !(response.next_cursor === null || (typeof response.next_cursor === "string" && response.next_cursor.length > 0 && response.next_cursor.length <= 1024))) {
       throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
     }

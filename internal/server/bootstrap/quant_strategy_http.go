@@ -119,7 +119,7 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 		next = &value
 	}
 	response := quantStrategyListResponse{
-		SchemaVersion: "1.0.0", Items: make([]quantStrategyDefinitionResponse, 0, len(items)),
+		SchemaVersion: "2.0.0", Items: make([]quantStrategyDefinitionResponse, 0, len(items)),
 		NextCursor: next,
 	}
 	for _, item := range items {
@@ -141,7 +141,7 @@ func (h *quantStrategyHTTPHandler) create(w http.ResponseWriter, r *http.Request
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" {
+	if input.SchemaVersion != "2.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_request",
 			Message: "strategy definition request is invalid",
@@ -195,7 +195,7 @@ func (h *quantStrategyHTTPHandler) appendVersion(w http.ResponseWriter, r *http.
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == 0 {
+	if input.SchemaVersion != "2.0.0" || input.ExpectedVersion == 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_version_request",
 			Message: "expected_version and definition are required",
@@ -250,7 +250,7 @@ func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Req
 func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyDefinitionResponse {
 	updated := value.UpdatedAt
 	return quantStrategyDefinitionResponse{
-		SchemaVersion: "1.0.0", StrategyRef: value.Ref, CurrentVersion: value.CurrentVersion,
+		SchemaVersion: "2.0.0", StrategyRef: value.Ref, CurrentVersion: value.CurrentVersion,
 		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
 		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
@@ -262,7 +262,7 @@ func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyD
 
 func strategyVersionResponse(value quantcontract.StrategyVersion) quantStrategyDefinitionResponse {
 	return quantStrategyDefinitionResponse{
-		SchemaVersion: "1.0.0", StrategyRef: value.StrategyRef, Version: value.Number, CreatedAt: value.CreatedAt.UTC(),
+		SchemaVersion: "2.0.0", StrategyRef: value.StrategyRef, Version: value.Number, CreatedAt: value.CreatedAt.UTC(),
 		Name: value.Name, Description: value.Description,
 		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
 		Rules:             append(json.RawMessage(nil), value.Rules...),
