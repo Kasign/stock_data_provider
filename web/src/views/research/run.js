@@ -487,8 +487,8 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           reportReadError = errorMessage(reportOutcome.reason);
         }
 
-        // 三个读取入口互相独立：策略 Stage Output 不冒充 Quant Result 或完整报告；
-        // 任一结果可用时都先展示已读取内容。
+        // 四个读取入口互相独立：策略评估与日线回测 Stage Output 不冒充 Quant Result 或完整报告；
+        // 任一持久化结果可用时都先展示已读取内容。
         if (report) {
           state.runId = runId;
           persistTaskReference();
@@ -521,7 +521,7 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           }
           return;
         }
-        if (strategyEvaluation) {
+        if (strategyEvaluation || dailyBacktest) {
           state.runId = runId;
           persistTaskReference();
           renderTaskResult(null, null);
@@ -534,14 +534,17 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           error = reportOutcome.reason;
         } else if (strategyOutcome.status === "rejected" && isRetryableApiError(strategyOutcome.reason)) {
           error = strategyOutcome.reason;
+        } else if (backtestOutcome.status === "rejected" && isRetryableApiError(backtestOutcome.reason)) {
+          error = backtestOutcome.reason;
         } else if (resultOutcome.status === "rejected") {
           error = resultOutcome.reason;
         } else {
-          error = new Error(resultReadError || reportReadError || "Run 结果与完整报告均不可用");
+          error = new Error(resultReadError || reportReadError || strategyReadError || backtestReadError || "Run 结果与 Stage Output 均不可用");
         }
         if (resultReadError) error.message = resultReadError;
         if (reportReadError) error.message += "；完整报告：" + reportReadError;
         if (strategyReadError) error.message += "；策略评估：" + strategyReadError;
+        if (backtestReadError) error.message += "；日线回测：" + backtestReadError;
         throw error;
       } catch (error) {
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
