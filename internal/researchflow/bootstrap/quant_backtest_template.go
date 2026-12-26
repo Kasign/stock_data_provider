@@ -63,7 +63,7 @@ func buildQuantBacktestWorkflowTemplate(
 	}
 	value := template.WorkflowTemplate{
 		Ref: quantBacktestWorkflowTemplateRef, Version: quantBacktestWorkflowTemplateVersion,
-		RequiresHardRiskGate: false, AllowEmptyInputs: false,
+		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef: quantBacktestParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
 		ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
