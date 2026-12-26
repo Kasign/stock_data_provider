@@ -123,7 +123,7 @@ try {
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
       if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
         return json(200, {
-          schema_version: "1.0.0",
+          schema_version: "2.0.0",
           items: [{
             run_ref: "run-created-1", status: "succeeded",
             template_ref: "quant.research", template_version: "1.4.0",
@@ -137,7 +137,7 @@ try {
       if (pathname === "/api/v1/owner/quant/strategies" && method === "GET") {
         strategyListReads += 1;
         return json(200, {
-          schema_version: "1.0.0",
+          schema_version: "2.0.0",
           items: [{
             strategy_ref: "strategy_test", current_version: 2,
             created_at: "2026-11-20T08:00:00Z", updated_at: "2026-11-22T08:00:00Z",
@@ -178,6 +178,7 @@ try {
           run_ref: "run-created-1",
           stage_code: "quant.strategy.evaluate",
           output_type: "quant.strategy_evaluation",
+          output_schema_version: "2.0.0",
           payload: {
             run_ref: "run-created-1",
             strategy_ref: "strategy_test",
@@ -185,13 +186,13 @@ try {
             security_id: "600519.SH",
             trade_date: "2026-11-27",
             system_as_of: "2026-11-28T02:00:00Z",
-            status: "matched",
-            rule_results: [{
-              rule_id: "rule_1", result_id: "res-factor", result_type: "factor",
-              status: "matched", actual: "0.081"
-            }]
+            status: "matched", entry_status: "matched", exit_status: "matched",
+            rule_results: [
+              { group: "entry", rule_id: "entry_momentum", result_id: "res-factor", result_type: "factor", status: "matched", actual: "0.081" },
+              { group: "exit", rule_id: "exit_momentum", result_id: "res-factor", result_type: "factor", status: "matched", actual: "-0.03" }
+            ]
           },
-          quality_summary: { status: "valid", rules: 1 }
+          quality_summary: { status: "valid", entry_status: "matched", exit_status: "matched", rules: 2 }
         });
       }
       const runMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
