@@ -334,9 +334,7 @@ components:
         rule_set_version:
           const: rules.v2
         algorithm_version:
-          type: string
-          minLength: 1
-          x-maxBytes: 128
+          const: strategy-evaluator.v2
         rules:
           $ref: '#/components/schemas/RuleSet'
           x-maxBytes: 65536
@@ -385,9 +383,9 @@ components:
         description:
           type: string
         rule_set_version:
-          type: string
+          const: rules.v2
         algorithm_version:
-          type: string
+          const: strategy-evaluator.v2
         rules:
           $ref: '#/components/schemas/RuleSet'
         parameter_schema:
