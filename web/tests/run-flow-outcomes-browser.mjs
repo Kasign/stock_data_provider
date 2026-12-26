@@ -130,13 +130,13 @@ try {
       const runRef = strategyOutputMatch[1];
       strategyReads.push(runRef);
       return json(200, {
-        schema_version: "1.0.0", run_ref: runRef, stage_code: "quant.strategy.evaluate",
-        output_type: "quant.strategy_evaluation", output_schema_version: "1.0.0",
+        schema_version: "1.1.0", run_ref: runRef, stage_code: "quant.strategy.evaluate",
+        output_type: "quant.strategy_evaluation", output_schema_version: "2.0.0",
         payload: {
-          run_ref: runRef, strategy_ref: "strategy_momentum", strategy_version: 2,
+          schema_version: "2.0.0", run_ref: runRef, entry_status: "matched", exit_status: "not_matched", strategy_ref: "strategy_momentum", strategy_version: 2,
           security_id: "600000.SH", trade_date: "2026-10-30", system_as_of: "2026-10-30T15:59:59Z",
           status: "matched", rule_results: [{
-          rule_id: "momentum_5d", status: "matched", actual: "0.05",
+          group: "entry", rule_id: "momentum_5d", status: "matched", actual: "0.05",
           result_type: "factor", result_id: "quant_result:sha256:" + "c".repeat(64)
         }]
         }
