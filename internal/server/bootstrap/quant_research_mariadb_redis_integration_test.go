@@ -690,7 +690,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.0",
+		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.1",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
@@ -781,8 +781,102 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("Owner Stage Output read-back differs from the persisted backtest output: %+v", readBack)
 	}
 
-	// 停掉 Worker，避免它认领后续创建的探测 Run 并引入非确定性输出。
+	// 停掉第一代 Worker，随后制造一个已过期的真实 Attempt，由全新 OS 进程恢复同一个 Run。
 	child.stop(t)
+	recoveryRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "quant.backtest", TemplateVersion: "1.0.1",
+		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
+	})
+	if err != nil {
+		t.Fatalf("create Worker recovery backtest Run: %v", err)
+	}
+	if len(recoveryRun.Stages) != 1 || recoveryRun.Stages[0].StageCode != "quant.backtest" {
+		t.Fatalf("recovery backtest Run stages = %+v", recoveryRun.Stages)
+	}
+	recoveryRepository, err := researchflowstorage.NewMySQLRunRepository(db, researchflowstorage.CapacityLimits{
+		MaxQueuedRuns: 10, MaxWorkers: 1,
+	})
+	if err != nil {
+		t.Fatalf("create recovery Run Repository: %v", err)
+	}
+	recoveryStageSnapshot := recoveryRun.Stages[0]
+	readyStage := researchflowdomain.Stage{
+		Ref: recoveryStageSnapshot.StageRef, RunRef: recoveryStageSnapshot.RunRef,
+		Code: recoveryStageSnapshot.StageCode, Status: researchflowdomain.StageReady,
+		Version: recoveryStageSnapshot.Version + 1, Required: recoveryStageSnapshot.Required,
+		Dependencies: append([]string(nil), recoveryStageSnapshot.DependencyStageRefs...),
+		RetryPolicyRef: recoveryStageSnapshot.RetryPolicyRef, AttemptNo: recoveryStageSnapshot.AttemptNo,
+		DiagnosticRefs: append([]string(nil), recoveryStageSnapshot.DiagnosticRefs...),
+		ReasonCodes: append([]string(nil), recoveryStageSnapshot.ReasonCodes...),
+	}
+	updated, err := recoveryRepository.CompareAndSwapStage(ctx, recoveryStageSnapshot.Version, readyStage)
+	if err != nil || !updated {
+		t.Fatalf("promote recovery Stage to Ready updated=%v err=%v", updated, err)
+	}
+	deadWorkerID := fmt.Sprintf("crashed-quant-worker-%d", time.Now().UTC().UnixNano())
+	deadAttempt, replayed, err := recoveryRepository.ClaimAttempt(
+		ctx, recoveryRun.Run.RunRef, recoveryStageSnapshot.StageRef,
+		fmt.Sprintf("crashed-quant-attempt-%d", time.Now().UTC().UnixNano()),
+		deadWorkerID, 30*time.Second, 2, 1,
+	)
+	if err != nil || replayed || deadAttempt.Number != 1 {
+		t.Fatalf("seed crashed Worker Attempt=%+v replayed=%v err=%v", deadAttempt, replayed, err)
+	}
+	// 这条 Lease 代表旧进程突然退出后留在数据库中的执行权；不修改 Run/Stage/Attempt 状态。
+	expiredLease := time.Now().UTC().Add(-time.Minute).Format("2006-01-02T15:04:05.000000000Z")
+	if _, err := db.ExecContext(ctx,
+		"UPDATE researchflow_attempts SET lease_expires_at = ? WHERE attempt_ref = ?",
+		expiredLease, deadAttempt.Ref,
+	); err != nil {
+		t.Fatalf("expire crashed Worker Lease: %v", err)
+	}
+
+	recoveryChild := startWorkerBootstrapChild(t, values)
+	defer recoveryChild.killIfRunning()
+	recoveryChild.waitReady(t)
+	recoveryDeadline := time.Now().Add(60 * time.Second)
+	var recoveredRun researchflowbootstrap.CreateRunResult
+	for {
+		select {
+		case workerErr := <-recoveryChild.waitDone:
+			recoveryChild.finished = true
+			t.Fatalf("replacement Worker OS process exited during recovery: %v\n%s", workerErr, recoveryChild.output.String())
+		default:
+		}
+		recoveredRun, err = owner.getRun.GetRun(principalCtx, recoveryRun.Run.RunRef)
+		if err != nil {
+			t.Fatalf("poll recovered backtest Run: %v", err)
+		}
+		if researchflowdomain.RunStatus(recoveredRun.Run.Status).Terminal() {
+			break
+		}
+		if time.Now().After(recoveryDeadline) {
+			t.Fatalf("replacement Worker did not recover Run %s; status=%s\n%s",
+				recoveryRun.Run.RunRef, recoveredRun.Run.Status, recoveryChild.output.String())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if recoveredRun.Run.Status != string(researchflowdomain.RunSucceeded) ||
+		len(recoveredRun.Stages) != 1 ||
+		recoveredRun.Stages[0].Status != string(researchflowdomain.StageSucceeded) &&
+			recoveredRun.Stages[0].Status != string(researchflowdomain.StageDegraded) ||
+		recoveredRun.Stages[0].AttemptNo != 2 || recoveredRun.Stages[0].OutputRef == nil {
+		t.Fatalf("replacement Worker did not complete the recovered Run with Attempt 2: %+v", recoveredRun)
+	}
+	expiredAttempt, err := recoveryRepository.GetAttempt(ctx, deadAttempt.Ref)
+	if err != nil || expiredAttempt.Status != researchflowdomain.AttemptTimedOut ||
+		expiredAttempt.LeaseOwner != "" || expiredAttempt.LeaseExpiresAt != nil {
+		t.Fatalf("crashed Worker Attempt was not closed before recovery: %+v err=%v", expiredAttempt, err)
+	}
+	recoveredOutput, err := stageOutputResources.GetStageOutputResource(ctx, *recoveredRun.Stages[0].OutputRef)
+	if err != nil {
+		t.Fatalf("read recovered backtest Stage Output: %v", err)
+	}
+	if err := quantstage.ValidateDailyBacktestOutputJSON(recoveredOutput.Content); err != nil {
+		t.Fatalf("recovered backtest Stage Output failed production validation: %v", err)
+	}
+	recoveryChild.stop(t)
 
 	// 使用真实 MariaDB/Redis、Quant Stage、Finalizer 和 Report Projector 验证完整报告持久化。
 	// 第二项验证近期 Feed 新闻晚于 Risk 交易日、但早于 Run SystemAsOf 时仍作为事后背景进入报告。
