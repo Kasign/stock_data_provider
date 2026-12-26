@@ -67,7 +67,8 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
     coverage_evidence: { coverage_sufficient: true }, config: {},
     warnings: [], result: {
-      daily: [], trades: [], decision_outcomes: [], limitations: [],
+      daily: [{ trade_date: "2026-12-20", cash: "100000.00", position: 0, close: "10.00", market_value: "0.00", equity: "100000.00" }],
+      trades: [], decision_outcomes: [], limitations: [],
       final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
     }
   };
