@@ -29,18 +29,18 @@ type researchflowComposition struct {
 	newsEvidenceReader *researchflowNewsEvidenceReader
 	researchService    researchbootstrap.Service
 	// Stage Output 读取 Port 由 Researchflow Persistence 创建；Quant Application 负责结果发现。
-	stageOutputReader  researchflowbootstrap.StageOutputAssociationReader
+	stageOutputReader        researchflowbootstrap.StageOutputAssociationReader
 	dailyBarsBacktestAdapter *quantDailyBarsBacktestAdapter
-	quantResultsForRun quantResultsForRunUseCase
-	runRepository      researchflowbootstrap.RunStageReader
-	persistence        *researchflowbootstrap.Persistence
-	workflowSet        *researchflowbootstrap.ModuleWorkflowSet
-	moduleCapabilities []stageport.ModuleCapabilities
-	clock              researchflowbootstrap.DatabaseClock
-	ids                researchflowbootstrap.IDGenerator
-	llmProvider        llm.Provider
-	llmModel           string
-	llmCapabilities    llm.CapabilityState
+	quantResultsForRun       quantResultsForRunUseCase
+	runRepository            researchflowbootstrap.RunStageReader
+	persistence              *researchflowbootstrap.Persistence
+	workflowSet              *researchflowbootstrap.ModuleWorkflowSet
+	moduleCapabilities       []stageport.ModuleCapabilities
+	clock                    researchflowbootstrap.DatabaseClock
+	ids                      researchflowbootstrap.IDGenerator
+	llmProvider              llm.Provider
+	llmModel                 string
+	llmCapabilities          llm.CapabilityState
 	// projector is the single complete-report producer. It is nil whenever the
 	// deployment cannot serve a complete report; Run admission is then refused
 	// for output_kind=complete_report templates.
@@ -119,8 +119,8 @@ func newResearchflowCompositionWithDependencies(
 	}
 
 	var (
-		err              error
-		newsCapabilities *newsmodulebootstrap.ResearchflowCapabilities
+		err                      error
+		newsCapabilities         *newsmodulebootstrap.ResearchflowCapabilities
 		dailyBarsBacktestAdapter *quantDailyBarsBacktestAdapter
 	)
 	if searchProviders == nil {
@@ -348,8 +348,8 @@ func newResearchflowCompositionWithDependencies(
 		quantResultReader: quantResultReader, newsEvidenceReader: newsEvidenceReader,
 		stageOutputReader: stageOutputReader, dailyBarsBacktestAdapter: dailyBarsBacktestAdapter,
 		quantResultsForRun: quantResultsForRun,
-		runRepository: runRepository,
-		persistence:   persistence, workflowSet: workflowSet,
+		runRepository:      runRepository,
+		persistence:        persistence, workflowSet: workflowSet,
 		moduleCapabilities: declarations,
 		clock:              clock, ids: researchflowIDGenerator{},
 		llmProvider: llmProvider, llmModel: llmModel, llmCapabilities: llmCapabilities,

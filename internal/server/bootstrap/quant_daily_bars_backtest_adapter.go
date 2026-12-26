@@ -50,21 +50,21 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		return errors.New("Quant backtest historical Snapshot verifier unavailable")
 	}
 	var output struct {
-		SnapshotRef string `json:"snapshot_ref"`
+		SnapshotRef         string `json:"snapshot_ref"`
 		ManifestFingerprint string `json:"manifest_fingerprint"`
-		PayloadFingerprint string `json:"payload_fingerprint"`
-		Symbol string `json:"symbol"`
-		StartDate string `json:"start_date"`
-		EndDate string `json:"end_date"`
-		SystemAsOf string `json:"system_as_of"`
-		AdjustmentBasis string `json:"adjustment_basis"`
-		Result struct {
+		PayloadFingerprint  string `json:"payload_fingerprint"`
+		Symbol              string `json:"symbol"`
+		StartDate           string `json:"start_date"`
+		EndDate             string `json:"end_date"`
+		SystemAsOf          string `json:"system_as_of"`
+		AdjustmentBasis     string `json:"adjustment_basis"`
+		Result              struct {
 			Daily []struct {
 				TradeDate string `json:"trade_date"`
-				Close string `json:"close"`
+				Close     string `json:"close"`
 			} `json:"daily"`
 			Trades []struct {
-				TradeDate string `json:"trade_date"`
+				TradeDate     string `json:"trade_date"`
 				ReferenceOpen string `json:"reference_open"`
 			} `json:"trades"`
 		} `json:"result"`

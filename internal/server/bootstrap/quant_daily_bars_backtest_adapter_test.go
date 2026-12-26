@@ -8,16 +8,16 @@ import (
 	"time"
 
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
-	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	"example.com/stock-analysis-flow/internal/marketdata/application"
+	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 )
 
 type quantDailyBarsBacktestDataStub struct {
-	snapshot marketdataapp.DailyBarsBacktestSnapshot
-	err      error
-	calls    int
+	snapshot    marketdataapp.DailyBarsBacktestSnapshot
+	err         error
+	calls       int
 	snapshotRef string
-	purpose string
+	purpose     string
 }
 
 func (stub *quantDailyBarsBacktestDataStub) CreateDailyBarsBacktestSnapshot(context.Context, marketdatacontract.DailyBarsQuery, string) (marketdatacontract.DailyBarsBacktestSnapshotReferences, error) {
@@ -45,16 +45,16 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		t.Fatal(err)
 	}
 	output := map[string]any{
-		"snapshot_ref": snapshot.Manifest.SnapshotRef,
+		"snapshot_ref":         snapshot.Manifest.SnapshotRef,
 		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
-		"payload_fingerprint": snapshot.PayloadFingerprint,
-		"symbol": snapshot.Manifest.Symbol,
-		"start_date": snapshot.Manifest.StartDate,
-		"end_date": snapshot.Manifest.EndDate,
-		"system_as_of": snapshot.Manifest.SystemAsOf,
-		"adjustment_basis": string(snapshot.Manifest.AdjustmentBasis),
+		"payload_fingerprint":  snapshot.PayloadFingerprint,
+		"symbol":               snapshot.Manifest.Symbol,
+		"start_date":           snapshot.Manifest.StartDate,
+		"end_date":             snapshot.Manifest.EndDate,
+		"system_as_of":         snapshot.Manifest.SystemAsOf,
+		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
 		"result": map[string]any{
-			"daily": []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
+			"daily":  []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
 			"trades": []map[string]string{{"trade_date": "2026-10-13", "reference_open": "10.00"}},
 		},
 	}
@@ -70,7 +70,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 	}
 
 	for _, testCase := range []struct {
-		name string
+		name  string
 		field string
 		value string
 	}{
@@ -117,7 +117,7 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 	bar := marketdataapp.DailyBar{
 		Symbol: "600036.SH", TradeDate: "2026-10-13", Period: "1d",
 		AdjustmentBasis: marketdataapp.AdjustmentNone,
-		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
+		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: observed,
 		SystemObservedAt: &observed, NormalizationVersion: "4",
 		QualityStatus: marketdataapp.QualityValid,

@@ -108,7 +108,7 @@ func TestResearchflowStageOutputReadVerifiesPersistedPayloadAfterAssociationRead
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
 		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
-		PayloadValidator: func(json.RawMessage) error { return nil },
+		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
 	if err != nil {
