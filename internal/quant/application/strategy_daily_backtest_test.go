@@ -84,7 +84,7 @@ func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) 
 		}
 		bars = append(bars, StrategyDailyBar{
 			TradeDate: fmt.Sprintf("2026-01-%02d", day),
-			Close: fmt.Sprintf("%d", day), QualityStatus: quality,
+			Close:     fmt.Sprintf("%d", day), QualityStatus: quality,
 		})
 	}
 	result, err := evaluator.EvaluateDailyBars(
