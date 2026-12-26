@@ -142,7 +142,23 @@ func validateTradeLedger(
 		}
 		previousTradeDate = trade.TradeDate
 	}
-	if cash.Cmp(finalCash) != 0 || position != result.FinalPosition {
+	// 没有成交的交易日，现金和持仓必须沿用上一日；不能凭空出现资金或仓位变化。
+	expectedCash := clone(cfg.initialCash)
+	expectedPosition := int64(0)
+	tradeIndex := 0
+	for _, point := range result.Daily {
+		if tradeIndex < len(result.Trades) && result.Trades[tradeIndex].TradeDate == point.TradeDate {
+			trade := result.Trades[tradeIndex]
+			expectedCash, _ = decimal(trade.CashAfter)
+			expectedPosition = trade.PositionAfter
+			tradeIndex++
+		}
+		pointCash, _ := decimal(point.Cash)
+		if pointCash.Cmp(expectedCash) != 0 || point.Position != expectedPosition {
+			return fmt.Errorf("daily cash or position changed without a matching trade on %s", point.TradeDate)
+		}
+	}
+	if tradeIndex != len(result.Trades) || cash.Cmp(finalCash) != 0 || position != result.FinalPosition {
 		return errors.New("trade ledger does not reconcile with final cash or position")
 	}
 	if roundMoney(realized).Cmp(realizedPnL) != 0 {
