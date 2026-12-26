@@ -118,7 +118,6 @@ func TestBuildDailyBarsBacktestInputRejectsLimitAboveSchemaMaximum(t *testing.T)
 	}
 }
 
-
 func TestBuildDailyBarsBacktestInputKeepsUsableDegradedBarsAndPartialCoverage(t *testing.T) {
 	query, snapshot := validDailyBarsBacktestFixture()
 	// 覆盖不足和质量降级是结果提示，不应让整段仍有有效 OHLC 的输入失效。
