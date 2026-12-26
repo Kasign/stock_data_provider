@@ -327,7 +327,6 @@ func run(bars []Bar, decisions []Decision, groupEvaluations []RuleGroupEvaluatio
 				})
 			}
 		}
-		}
 	}
 
 	if pending != nil {
