@@ -205,7 +205,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
 		CoverageEvidence: coverage,
-		ExcludedBars:     excludedBars, Warnings:           warnings,
+		ExcludedBars:     excludedBars, Warnings: warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
