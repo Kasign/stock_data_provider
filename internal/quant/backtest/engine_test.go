@@ -431,3 +431,30 @@ func TestRunSkipsSellWhenCostsWouldMakeCashNegative(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateResultLedgerReconcilesRoundTripAndRejectsUnexplainedDailyCash(t *testing.T) {
+	config := testConfig()
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10.2"},
+		{TradeDate: "2026-01-06", Open: "10.5", Close: "10.6"},
+		{TradeDate: "2026-01-07", Open: "10.8", Close: "10.7"},
+	}
+	result, err := Run(bars, []Decision{
+		{TradeDate: "2026-01-05", Status: EvaluationMatched, Action: ActionEntry},
+		{TradeDate: "2026-01-06", Status: EvaluationMatched, Action: ActionExit},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateResultLedger(config, result); err != nil {
+		t.Fatalf("valid round-trip ledger rejected: %v", err)
+	}
+
+	inconsistent := result
+	inconsistent.Daily = append([]DailyPoint(nil), result.Daily...)
+	inconsistent.Daily[0].Cash = "9999.00"
+	inconsistent.Daily[0].Equity = "9999.00"
+	if err := ValidateResultLedger(config, inconsistent); err == nil {
+		t.Fatal("cash movement without a trade must be rejected")
+	}
+}
