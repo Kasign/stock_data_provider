@@ -12,6 +12,7 @@ import {
   getQuantResearchReportView,
   getQuantResearchResultsView,
   getQuantResearchStrategyEvaluationView,
+  getQuantDailyBacktestView,
   getQuantResearchRunView,
   getResearchflowRunAttempts
 } from "../../api.js";
@@ -23,7 +24,7 @@ import { taskEventStatusKey, taskEventStatusLabel, taskEventStatusTone } from ".
 import { renderRunStatusView, renderSelectedTaskEventView } from "../../task-event-view.js";
 import { renderTaskResultView } from "../../task-result-view.js";
 import { mapRunStatusToTaskStatus, researchSymbol, runStageToTaskEvent, summarizeRunStages } from "../../researchflow-flow-adapters.js";
-import { renderResearchflowResultsView, renderStrategyEvaluationView } from "../../researchflow-result-view.js";
+import { renderResearchflowResultsView, renderStrategyEvaluationView, renderDailyBacktestView } from "../../researchflow-result-view.js";
 import { renderRunReportView } from "../../run-report-view.js";
 
 // 结果读取失败后的重试退避，只用于 Run 结果加载。
@@ -49,6 +50,7 @@ export function createResearchRunView(ctx) {
   const { state, errorMessage, persistTaskReference, responseIdentityError, setQualityPill, refreshWatchlist, refreshHistoryAfterRunCreate, setRecentTasksFeedback } = ctx;
   // 当前 Run 的策略 Stage Output 仅在相同 RunRef 下展示，切换 Run 时不会串用旧结果。
   let currentStrategyEvaluation = null;
+  let currentDailyBacktest = null;
 
 // 完整报告是否可创建由服务端模板清单决定，不在前端猜测模板是否注册。
 const TEMPLATE_BLOCKER_TEXT = Object.freeze({
@@ -343,6 +345,9 @@ function renderTaskResult(result, report = null) {
   if (currentStrategyEvaluation?.runRef === state.runId) {
     renderStrategyEvaluationView({ document, evaluation: currentStrategyEvaluation });
   }
+  if (currentDailyBacktest?.runRef === state.runId) {
+    renderDailyBacktestView({ document, view: currentDailyBacktest });
+  }
   // Run 结果可能在用户停留自选股页面时到达，刷新卡片中的结果摘要。
   if (state.view === "watchlist") refreshWatchlist();
 }
@@ -421,10 +426,11 @@ async function loadTaskRunResult(runId, expectedTaskId) {
           state.settings.analysisBase !== runBase) return;
 
       try {
-        const [resultOutcome, reportOutcome, strategyOutcome] = await Promise.allSettled([
+        const [resultOutcome, reportOutcome, strategyOutcome, backtestOutcome] = await Promise.allSettled([
           getQuantResearchResultsView(requestSettings, runId, { signal: controller.signal }),
           getQuantResearchReportView(requestSettings, runId, { signal: controller.signal }),
-          getQuantResearchStrategyEvaluationView(requestSettings, runId, controller.signal)
+          getQuantResearchStrategyEvaluationView(requestSettings, runId, controller.signal),
+          getQuantDailyBacktestView(requestSettings, runId, controller.signal)
         ]);
         if (generation !== state.runResultGeneration || state.taskId !== expectedTaskId ||
             endpointGeneration !== state.analysisConnectionGeneration || state.runBase !== runBase ||
@@ -457,6 +463,18 @@ async function loadTaskRunResult(runId, expectedTaskId) {
         }
 
         currentStrategyEvaluation = strategyEvaluation;
+        let dailyBacktest = null;
+        let backtestReadError = "";
+        if (backtestOutcome.status === "fulfilled") {
+          if (backtestOutcome.value === null || backtestOutcome.value?.runRef === runId) {
+            dailyBacktest = backtestOutcome.value;
+          } else {
+            backtestReadError = responseIdentityError("日线回测接口返回了其他 Run 的结果，已忽略。");
+          }
+        } else {
+          backtestReadError = errorMessage(backtestOutcome.reason);
+        }
+        currentDailyBacktest = dailyBacktest;
         let report = null;
         let reportReadError = "";
         if (reportOutcome.status === "fulfilled") {
