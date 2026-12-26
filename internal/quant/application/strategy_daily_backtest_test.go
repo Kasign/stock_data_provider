@@ -14,7 +14,7 @@ func TestEvaluateDailyBarsUsesOnlyBarsThroughEvaluationDate(t *testing.T) {
 		date := fmt.Sprintf("2026-01-%02d", day)
 		price := fmt.Sprintf("%d", day)
 		bars = append(bars, StrategyDailyBar{
-			TradeDate: date, Open: price, High: price, Low: price, Close: price, QualityStatus: "valid",
+			TradeDate: date, Close: price, QualityStatus: "valid",
 		})
 	}
 	result, err := evaluator.EvaluateDailyBars(
@@ -35,7 +35,7 @@ func TestEvaluateDailyBarsUsesOnlyBarsThroughEvaluationDate(t *testing.T) {
 
 func TestEvaluateDailyBarsRejectsFutureOrMismatchedBars(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	bars := []contract.DailyBarsBacktestBar{
+	bars := []StrategyDailyBar{
 		{TradeDate: "2026-01-20", Close: "10", QualityStatus: "valid"},
 		{TradeDate: "2026-01-21", Close: "11", QualityStatus: "valid"},
 		{TradeDate: "2026-01-22", Close: "12", QualityStatus: "valid"},
