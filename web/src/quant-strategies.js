@@ -1,6 +1,6 @@
 // Quant 策略管理页面：只编辑并读取服务端保存的策略定义，不在浏览器计算指标或评估结果。
 import { $ } from "./lib/dom.js";
-import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion } from "./api.js";
+import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion, createQuantBacktestRun, getQuantResearchRunView, getQuantDailyBacktestView, getLatestTradingDay } from "./api.js";
 
 const METRICS = Object.freeze({
   sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1", maxFractionDigits: 128 },
@@ -101,6 +101,13 @@ export function bindQuantStrategies({ getSettings }) {
   const saveButton = $("#quant-strategy-save");
   const editState = $("#quant-strategy-edit-state");
   const taskSelect = $("#task-strategy");
+  const backtestForm = $("#quant-backtest-form");
+  const backtestStrategySelect = $("#quant-backtest-strategy");
+  const backtestFeedback = $("#quant-backtest-feedback");
+  const backtestSubmit = $("#quant-backtest-submit");
+  let backtestPollTimer = null;
+  let backtestGeneration = 0;
+  let activeBacktestRunRef = "";
   const entryRulesContainer = $("#quant-strategy-entry-rules");
   const exitRulesContainer = $("#quant-strategy-exit-rules");
   const addEntryRuleButton = $("#quant-strategy-add-entry-rule");
@@ -116,6 +123,132 @@ export function bindQuantStrategies({ getSettings }) {
     feedback.hidden = !message;
     feedback.textContent = message || "";
     feedback.dataset.tone = isError ? "error" : "success";
+  }
+
+  function showBacktestFeedback(message, isError = false) {
+    if (!backtestFeedback) return;
+    backtestFeedback.textContent = message || "";
+    backtestFeedback.dataset.tone = isError ? "error" : "success";
+  }
+
+  function populateBacktestStrategySelect() {
+    if (!backtestStrategySelect) return;
+    const selected = backtestStrategySelect.value;
+    backtestStrategySelect.replaceChildren();
+    const empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = strategies.length ? "请选择策略固定版本" : "暂无可用策略";
+    backtestStrategySelect.append(empty);
+    for (const item of strategies) {
+      const option = document.createElement("option");
+      option.value = item.strategy_ref + "|" + item.current_version;
+      option.textContent = item.name + "（v" + item.current_version + "）";
+      backtestStrategySelect.append(option);
+    }
+    if ([...backtestStrategySelect.options].some(option => option.value === selected)) {
+      backtestStrategySelect.value = selected;
+    }
+    if (backtestSubmit) backtestSubmit.disabled = strategies.length === 0;
+  }
+
+  function renderBacktestOutput(view) {
+    const status = $("#quant-backtest-run-status");
+    const ref = $("#quant-backtest-run-ref");
+    const summary = $("#quant-backtest-summary");
+    const body = $("#quant-backtest-trades-body");
+    const limitations = $("#quant-backtest-limitations");
+    if (!summary || !body || !view) return;
+    if (status) status.textContent = (view.qualityStatus === "degraded" ? "结果已生成，输入质量降级。" : "回测已完成。") +
+      " 策略 " + view.strategyRef + " v" + view.strategyVersion + " · " + view.symbol;
+    if (ref) ref.textContent = "Run " + view.runRef + " · 快照 " + view.snapshotRef +
+      " · Manifest " + view.manifestFingerprint + " · Payload " + view.payloadFingerprint;
+    const result = view.result;
+    const values = [
+      ["交易次数", String(result.trades.length)],
+      ["最终权益（元）", String(result.final_equity)],
+      ["已实现净损益（元）", String(result.realized_net_pnl)],
+      ["最终持仓（股）", String(result.final_position)]
+    ];
+    summary.replaceChildren();
+    for (const [label, value] of values) {
+      const card = document.createElement("article");
+      card.className = "quant-metric";
+      const caption = document.createElement("small");
+      caption.textContent = label;
+      const amount = document.createElement("strong");
+      amount.textContent = value;
+      card.append(caption, amount);
+      summary.append(card);
+    }
+    body.replaceChildren();
+    if (!result.trades.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      cell.className = "table-empty";
+      cell.textContent = "本次回测没有模拟成交；请查看每日决策状态与策略条件。";
+      row.append(cell);
+      body.append(row);
+    } else {
+      for (const trade of result.trades) {
+        const row = document.createElement("tr");
+        for (const value of [trade.decision_date, trade.trade_date, trade.side === "buy" ? "买入" : "卖出",
+          trade.execution_price, trade.quantity, trade.commission, trade.tax]) {
+          const cell = document.createElement("td");
+          cell.textContent = String(value ?? "—");
+          row.append(cell);
+        }
+        body.append(row);
+      }
+    }
+    if (limitations) {
+      limitations.textContent = [
+        ...(Array.isArray(result.limitations) ? result.limitations : []),
+        ...(Array.isArray(view.warnings) ? view.warnings : [])
+      ].join("；");
+    }
+  }
+
+  async function pollBacktestRun(runRef, generation) {
+    try {
+      const run = await getQuantResearchRunView(getSettings(), runRef);
+      if (generation !== backtestGeneration || runRef !== activeBacktestRunRef) return;
+      const status = $("#quant-backtest-run-status");
+      if (status) status.textContent = "Run 状态：" + run.status + "；正在等待回测 Stage 完成。";
+      if (run.terminal) {
+        const stage = run.stages.find(item => item.stageCode === "quant.backtest");
+        const output = await getQuantDailyBacktestView(getSettings(), runRef);
+        if (generation !== backtestGeneration) return;
+        if (output) {
+          renderBacktestOutput(output);
+        } else if (status) {
+          status.textContent = "回测未产出结果：" + (stage?.reasonCodes?.join("、") || run.status);
+        }
+        if (backtestSubmit) backtestSubmit.disabled = strategies.length === 0;
+        return;
+      }
+      backtestPollTimer = setTimeout(() => { void pollBacktestRun(runRef, generation); }, 2500);
+    } catch (error) {
+      if (generation !== backtestGeneration) return;
+      const status = $("#quant-backtest-run-status");
+      if (status) status.textContent = "读取回测状态失败：" + (error?.message || "未知错误");
+      if (backtestSubmit) backtestSubmit.disabled = strategies.length === 0;
+    }
+  }
+
+  async function loadBacktestEndDate() {
+    const input = $("#quant-backtest-end-date");
+    if (!input || input.value) return;
+    try {
+      const response = await getLatestTradingDay(getSettings());
+      const date = typeof response?.trading_day === "string" ? response.trading_day : "";
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+        input.value = date;
+        input.max = date;
+      }
+    } catch {
+      showBacktestFeedback("无法读取最近交易日，请手动选择结束日期。", true);
+    }
   }
 
   function nextRuleId() {
@@ -324,6 +457,7 @@ export function bindQuantStrategies({ getSettings }) {
       hasLoaded = true;
       renderList();
       populateTaskSelect();
+      populateBacktestStrategySelect();
       showFeedback("已读取 " + strategies.length + " 个服务端策略。");
       return true;
     } catch (error) {
@@ -332,6 +466,7 @@ export function bindQuantStrategies({ getSettings }) {
       hasLoaded = false;
       renderList();
       populateTaskSelect();
+      populateBacktestStrategySelect();
       showFeedback("读取策略失败：" + (error?.message || "未知错误") + "。请确认 Owner Session 已登录后重试。", true);
       return false;
     } finally {
@@ -369,6 +504,52 @@ export function bindQuantStrategies({ getSettings }) {
     showFeedback("");
     $("#quant-strategy-name").focus();
   }
+
+  backtestForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (loading || !backtestStrategySelect?.value) {
+      showBacktestFeedback("请先选择已保存的策略版本。", true);
+      return;
+    }
+    const [strategyRef, versionText] = backtestStrategySelect.value.split("|");
+    const strategyVersion = Number(versionText);
+    const generation = ++backtestGeneration;
+    if (backtestPollTimer) clearTimeout(backtestPollTimer);
+    backtestSubmit.disabled = true;
+    try {
+      const input = {
+        idempotencyKey: globalThis.crypto?.randomUUID?.() || ("backtest-" + Date.now() + "-" + Math.random().toString(16).slice(2)),
+        symbol: $("#quant-backtest-symbol").value,
+        startDate: $("#quant-backtest-start-date").value,
+        endDate: $("#quant-backtest-end-date").value,
+        limit: Number($("#quant-backtest-limit").value),
+        strategyRef, strategyVersion,
+        config: {
+          initialCash: $("#quant-backtest-initial-cash").value.trim(),
+          tradeUnit: Number($("#quant-backtest-trade-unit").value),
+          buyFeeRate: $("#quant-backtest-buy-fee").value.trim(),
+          sellFeeRate: $("#quant-backtest-sell-fee").value.trim(),
+          sellTaxRate: $("#quant-backtest-sell-tax").value.trim(),
+          slippageRate: $("#quant-backtest-slippage").value.trim(),
+          minimumFee: $("#quant-backtest-minimum-fee").value.trim()
+        }
+      };
+      const response = await createQuantBacktestRun(getSettings(), input);
+      const runRef = typeof response?.run_ref === "string" ? response.run_ref :
+        (typeof response?.run?.run_ref === "string" ? response.run.run_ref : "");
+      if (!runRef) throw new Error("服务端创建成功响应缺少 run_ref。");
+      activeBacktestRunRef = runRef;
+      const status = $("#quant-backtest-run-status");
+      if (status) status.textContent = "回测已提交，等待 Worker 执行。";
+      const ref = $("#quant-backtest-run-ref");
+      if (ref) ref.textContent = "Run " + runRef;
+      showBacktestFeedback("回测 Run 已创建，结果会在服务端完成后自动读取。");
+      await pollBacktestRun(runRef, generation);
+    } catch (error) {
+      showBacktestFeedback("提交回测失败：" + (error?.message || "未知错误"), true);
+      backtestSubmit.disabled = strategies.length === 0;
+    }
+  });
 
   form?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -424,16 +605,23 @@ export function bindQuantStrategies({ getSettings }) {
   // 不在模块初始化时请求受保护接口；等待 Owner Session 恢复后由主入口显式刷新。
   renderList();
   populateTaskSelect();
+  populateBacktestStrategySelect();
+  void loadBacktestEndDate();
   showFeedback("请先登录 Owner Session 后读取服务端策略列表。", true);
 
   function clear() {
     // 让退出登录前尚未完成的请求失效，防止旧会话结果在退出后重新写回页面。
     generation += 1;
+    backtestGeneration += 1;
+    if (backtestPollTimer) clearTimeout(backtestPollTimer);
+    backtestPollTimer = null;
+    activeBacktestRunRef = "";
     loading = false;
     strategies = [];
     hasLoaded = false;
     renderList();
     populateTaskSelect();
+    populateBacktestStrategySelect();
     showFeedback("请先登录 Owner Session 后读取服务端策略列表。", true);
   }
 
