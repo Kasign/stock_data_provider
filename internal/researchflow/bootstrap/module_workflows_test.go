@@ -760,7 +760,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndUniqueVersions(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "1.0.0", quantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", quantResearchCombinedOutputRegistryVersion} {
 		registry, resolveErr := set.outputRegistries.Resolve(version)
 		if resolveErr != nil {
 			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
