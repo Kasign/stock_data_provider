@@ -41,8 +41,8 @@ type dailyBacktestQualitySummary struct {
 	TradingDays        int      `json:"trading_days"`
 	TradeCount         int      `json:"trade_count"`
 	ExcludedBarCount   int      `json:"excluded_bar_count"`
-	CoverageSufficient bool    `json:"coverage_sufficient"`
-	Warnings          []string `json:"warnings"`
+	CoverageSufficient bool     `json:"coverage_sufficient"`
+	Warnings           []string `json:"warnings"`
 }
 
 // ExecuteStage 从 Data 授权快照读取真实日线，逐日重算策略，再交给纯模拟引擎。
@@ -201,7 +201,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
 		CoverageEvidence: coverage,
-		ExcludedBars:     excludedBars, Warnings: warnings,
+		ExcludedBars:     excludedBars, Warnings:           warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
@@ -210,7 +210,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	qualityJSON, err := json.Marshal(dailyBacktestQualitySummary{
 		Status: qualityStatus, TradingDays: len(result.Daily), TradeCount: len(result.Trades),
-		ExcludedBarCount: len(excludedBars),
+		ExcludedBarCount:   len(excludedBars),
 		CoverageSufficient: coverage.CoverageSufficient,
 		Warnings: warnings,
 	})
