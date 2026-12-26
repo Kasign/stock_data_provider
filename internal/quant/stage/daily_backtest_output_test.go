@@ -88,6 +88,29 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		})
 	}
 
+	// Stage 对每条有效日线都会产生决策记录；删除 hold 或 not_evaluable 记录也必须被拒绝。
+	missingDecision := output
+	missingDecision.Result.DecisionOutcomes = append([]backtest.DecisionOutcome(nil), output.Result.DecisionOutcomes...)
+	missingDecision.Result.DecisionOutcomes = missingDecision.Result.DecisionOutcomes[1:]
+	missingRaw, err := json.Marshal(missingDecision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(missingRaw); err == nil {
+		t.Fatal("missing daily decision outcome must be rejected")
+	}
+
+	wrongDecisionDate := output
+	wrongDecisionDate.Result.DecisionOutcomes = append([]backtest.DecisionOutcome(nil), output.Result.DecisionOutcomes...)
+	wrongDecisionDate.Result.DecisionOutcomes[1].DecisionDate = "2026-01-05"
+	wrongRaw, err := json.Marshal(wrongDecisionDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(wrongRaw); err == nil {
+		t.Fatal("decision outcome on another trading day must be rejected")
+	}
+
 	// 覆盖不足或存在被排除日线时，输出不能仍标记为 valid。
 	output.CoverageEvidence.CoverageSufficient = false
 	raw, err = json.Marshal(output)
