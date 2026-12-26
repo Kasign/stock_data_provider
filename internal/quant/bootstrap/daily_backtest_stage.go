@@ -1,0 +1,236 @@
+package bootstrap
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	"example.com/stock-analysis-flow/internal/researchflow/stageport"
+)
+
+const QuantDailyBacktestStageCode = "quant.backtest"
+
+type dailyBacktestStageParameters struct {
+	Symbol          string               `json:"symbol"`
+	StartDate       string               `json:"start_date"`
+	EndDate         string               `json:"end_date"`
+	Limit           int                  `json:"limit"`
+	StrategyRef     string               `json:"strategy_ref"`
+	StrategyVersion uint64               `json:"strategy_version"`
+	Config          quantbacktest.Config `json:"config"`
+}
+
+type dailyBacktestStageExecutor struct {
+	creator     quantcontract.DailyBarsBacktestSnapshotCreator
+	reader      quantcontract.DailyBarsBacktestSnapshotReader
+	strategies  quantcontract.StrategyDefinitions
+	evaluator   *quantapplication.StrategyEvaluator
+}
+
+type dailyBacktestQualitySummary struct {
+	Status            string   `json:"status"`
+	TradingDays       int      `json:"trading_days"`
+	TradeCount        int      `json:"trade_count"`
+	ExcludedBarCount  int      `json:"excluded_bar_count"`
+	CoverageSufficient bool    `json:"coverage_sufficient"`
+	Warnings          []string `json:"warnings"`
+}
+
+// ExecuteStage 从 Data 授权快照读取真实日线，逐日重算策略，再交给纯模拟引擎。
+// 不读取浏览器传入的指标数值，也不把策略 matched 状态直接当成交易动作。
+func (executor dailyBacktestStageExecutor) ExecuteStage(
+	ctx context.Context, request stageport.StageExecutionRequest,
+) (stageport.StageExecutionResult, error) {
+	if ctx == nil || executor.creator == nil || executor.reader == nil ||
+		executor.strategies == nil || executor.evaluator == nil ||
+		request.StageCode != QuantDailyBacktestStageCode {
+		return stageport.StageExecutionResult{}, errors.New("Quant daily backtest Stage is unavailable")
+	}
+	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_resource_policy_invalid", err), nil
+	}
+	var parameters dailyBacktestStageParameters
+	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&parameters); err != nil {
+		return quantStageFailed(request, "quant_backtest_invalid_parameters", err), nil
+	}
+	if err := ensureQuantJSONEOF(decoder); err != nil {
+		return quantStageFailed(request, "quant_backtest_invalid_parameters", err), nil
+	}
+	parameters.Symbol = strings.TrimSpace(parameters.Symbol)
+	parameters.StrategyRef = strings.TrimSpace(parameters.StrategyRef)
+	if !validPreparationDateRange(parameters.StartDate, parameters.EndDate) ||
+		parameters.Limit < 1 || parameters.Limit > 1000 ||
+		!validDailyBacktestSymbol(parameters.Symbol) ||
+		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
+		return quantStageFailed(request, "quant_backtest_invalid_parameters", errors.New("symbol, date range, limit and fixed strategy version are required")), nil
+	}
+	if request.SystemAsOf.IsZero() {
+		return quantStageFailed(request, "quant_backtest_run_pit_missing", errors.New("Run SystemAsOf is required")), nil
+	}
+
+	version, err := executor.strategies.GetVersion(ctx, parameters.StrategyRef, parameters.StrategyVersion)
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_strategy_read_failed", err), nil
+	}
+	if version.StrategyRef != parameters.StrategyRef || version.Number != parameters.StrategyVersion {
+		return quantStageFailed(request, "quant_backtest_strategy_version_mismatch", errors.New("strategy repository returned another version")), nil
+	}
+	if _, err := quantstrategy.ParseRuleSet(version.Rules); err != nil {
+		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
+	}
+
+	// 将 Run 身份传给 Data Adapter，授权快照只属于当前研究 Run。
+	ctx = withQuantRunRef(ctx, request.RunRef)
+	references, err := executor.creator.CreateDailyBarsBacktestSnapshot(ctx, quantcontract.SnapshotCreateRequest{
+		Symbol: parameters.Symbol, StartDate: parameters.StartDate, EndDate: parameters.EndDate,
+		Limit: parameters.Limit, SystemAsOf: request.SystemAsOf,
+		AllowedProviderCodes: providers,
+	})
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_snapshot_create_failed", err), nil
+	}
+	if references.SnapshotRef == "" || references.AuthorizationRef == "" {
+		return quantStageFailed(request, "quant_backtest_snapshot_reference_missing", errors.New("Data did not return snapshot and authorization references")), nil
+	}
+	snapshot, err := executor.reader.ReadAuthorizedDailyBarsBacktestSnapshot(
+		ctx, references.SnapshotRef, references.AuthorizationRef, quantcontract.QuantPurposeCode,
+	)
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_snapshot_read_failed", err), nil
+	}
+	if snapshot.SnapshotRef != references.SnapshotRef ||
+		snapshot.PurposeCode != quantcontract.QuantPurposeCode ||
+		snapshot.Symbol != parameters.Symbol ||
+		snapshot.StartDate != parameters.StartDate || snapshot.EndDate != parameters.EndDate ||
+		snapshot.SystemAsOf != formatStageSystemAsOf(request.SystemAsOf) ||
+		snapshot.AdjustmentBasis != "none" ||
+		(snapshot.Payload.QualityStatus != "valid" && snapshot.Payload.QualityStatus != "degraded") ||
+		len(snapshot.Payload.Bars) == 0 {
+		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
+	}
+
+	bars := make([]quantbacktest.Bar, 0, len(snapshot.Payload.Bars))
+	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(snapshot.Payload.Bars))
+	historyStart := 0
+	lastExcludedDate := ""
+	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars))
+	for _, excluded := range snapshot.Payload.ExcludedBars {
+		if excluded.TradeDate != "" {
+			excludedDates = append(excludedDates, excluded.TradeDate)
+		}
+	}
+	for index, bar := range snapshot.Payload.Bars {
+		if err := ctx.Err(); err != nil {
+			return quantStageFailed(request, "quant_backtest_cancelled", err), nil
+		}
+		if bar.TradeDate < parameters.StartDate || bar.TradeDate > parameters.EndDate ||
+			(index > 0 && snapshot.Payload.Bars[index-1].TradeDate >= bar.TradeDate) {
+			return quantStageFailed(request, "quant_backtest_snapshot_bars_invalid", errors.New("snapshot bars are outside the requested range or not ascending")), nil
+		}
+		if bar.QualityStatus != "valid" && bar.QualityStatus != "degraded" {
+			return quantStageFailed(request, "quant_backtest_snapshot_bar_quality_invalid", fmt.Errorf("bar %s has unsupported quality %q", bar.TradeDate, bar.QualityStatus)), nil
+		}
+		// 已知被 Data 排除的交易日会切断指标窗口，避免跨越坏 OHLC 日线拼出连续样本。
+		for _, excludedDate := range excludedDates {
+			if excludedDate > lastExcludedDate && excludedDate > previousBacktestDate(snapshot.Payload.Bars, index) && excludedDate < bar.TradeDate {
+				historyStart = index
+				lastExcludedDate = excludedDate
+			}
+		}
+		bars = append(bars, quantbacktest.Bar{TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close})
+		evaluation, evalErr := executor.evaluator.EvaluateDailyBars(
+			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf,
+			snapshot.Payload.Bars[historyStart:index+1],
+		)
+		if evalErr != nil {
+			return quantStageFailed(request, "quant_backtest_strategy_evaluation_failed", evalErr), nil
+		}
+		evaluations = append(evaluations, quantbacktest.RuleGroupEvaluation{
+			TradeDate: bar.TradeDate,
+			EntryStatus: quantbacktest.EvaluationStatus(evaluation.EntryStatus),
+			ExitStatus: quantbacktest.EvaluationStatus(evaluation.ExitStatus),
+			EntryReason: dailyBacktestGroupReason(evaluation.RuleResults, "entry"),
+			ExitReason: dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
+		})
+	}
+	result, err := quantbacktest.RunWithRuleGroups(bars, evaluations, parameters.Config)
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_engine_failed", err), nil
+	}
+
+	qualityStatus := snapshot.Payload.QualityStatus
+	warnings := append([]string(nil), snapshot.Payload.Warnings...)
+	warnings = append(warnings, snapshot.Payload.CoverageEvidence.Warnings...)
+	if !snapshot.Payload.CoverageEvidence.CoverageSufficient || len(snapshot.Payload.ExcludedBars) > 0 {
+		qualityStatus = "degraded"
+	}
+	output := quantstage.DailyBacktestOutput{
+		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
+		RunRef: request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
+		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
+		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
+		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
+		AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
+		CoverageEvidence: snapshot.Payload.CoverageEvidence,
+		ExcludedBars: snapshot.Payload.ExcludedBars, Warnings: warnings,
+		Config: parameters.Config, Result: result,
+	}
+	payload, err := json.Marshal(output)
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_output_encoding_failed", err), nil
+	}
+	qualityJSON, err := json.Marshal(dailyBacktestQualitySummary{
+		Status: qualityStatus, TradingDays: len(result.Daily), TradeCount: len(result.Trades),
+		ExcludedBarCount: len(snapshot.Payload.ExcludedBars),
+		CoverageSufficient: snapshot.Payload.CoverageEvidence.CoverageSufficient,
+		Warnings: warnings,
+	})
+	if err != nil {
+		return quantStageFailed(request, "quant_backtest_quality_encoding_failed", err), nil
+	}
+	providerResult := &stageport.ProviderResult{
+		OutputType: quantstage.DailyBacktestOutputType,
+		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
+		Payload: payload, QualitySummary: qualityJSON,
+	}
+	if qualityStatus == "degraded" {
+		return stageport.StageExecutionResult{
+			AttemptStatus: stageport.AttemptDegraded, StageStatus: stageport.StageDegraded,
+			ProviderResult: providerResult, QualityStatus: qualityStatus,
+			ReasonCodes: []string{"quant_backtest_input_degraded"},
+		}, nil
+	}
+	return stageport.StageExecutionResult{
+		AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded,
+		ProviderResult: providerResult, QualityStatus: qualityStatus,
+	}, nil
+}
+
+func dailyBacktestGroupReason(results []quantapplication.StrategyRuleResult, group string) string {
+	reasons := make([]string, 0, len(results))
+	for _, result := range results {
+		if result.Group != group || result.Reason == "" {
+			continue
+		}
+		reasons = append(reasons, result.RuleID+":"+result.Reason)
+	}
+	return strings.Join(reasons, ",")
+}
+
+func previousBacktestDate(bars []quantcontract.DailyBarsBacktestBar, index int) string {
+	if index == 0 {
+		return ""
+	}
+	return bars[index-1].TradeDate
+}
