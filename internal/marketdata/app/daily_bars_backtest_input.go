@@ -135,13 +135,13 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest requires the same-read trading calendar reference")
 	}
 	coverage := snapshot.CoverageEvidence
-	if (coverage.CalendarQualityStatus != QualityValid && coverage.CalendarQualityStatus != QualityDegraded) ||
+	if !isBacktestQualityUsable(coverage.CalendarQualityStatus) ||
 		strings.TrimSpace(coverage.CoverageBasis) == "" || coverage.ExpectedTradingDays <= 0 ||
 		coverage.MinimumRequiredBars <= 0 || coverage.MinimumRequiredBars > query.Limit ||
 		len(snapshot.Bars) == 0 || len(snapshot.Bars) > query.Limit {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest coverage evidence is insufficient or degraded")
 	}
-	if snapshot.QualityStatus != QualityValid && snapshot.QualityStatus != QualityDegraded {
+	if !isBacktestQualityUsable(snapshot.QualityStatus) {
 		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars backtest snapshot quality %q is not valid", snapshot.QualityStatus)
 	}
 	warnings, err := canonicalDailyBarsCloseSeriesStringSet(snapshot.Warnings)
@@ -158,7 +158,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		Symbol:        snapshot.Symbol, Interval: "1d",
 		StartDate: query.StartDate, EndDate: query.EndDate,
 		AdjustmentBasis: AdjustmentNone, TradingCalendarRef: strings.TrimSpace(*snapshot.TradingCalendarRef),
-		QualityStatus: snapshot.QualityStatus, Warnings: warnings,
+		QualityStatus: QualityValid, Warnings: warnings,
 		CoverageEvidence: DailyBarsBacktestCoverage{
 			CalendarQualityStatus: coverage.CalendarQualityStatus,
 			ExpectedTradingDays:   coverage.ExpectedTradingDays, RequestedLimit: query.Limit,
@@ -168,8 +168,8 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		Bars: make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 		ExcludedBars: make([]DailyBarsBacktestExcludedBar, 0),
 	}
-	if coverage.CalendarQualityStatus == QualityDegraded || !coverage.CoverageSufficient ||
-		snapshot.QualityStatus == QualityDegraded {
+	if coverage.CalendarQualityStatus != QualityValid || !coverage.CoverageSufficient ||
+		snapshot.QualityStatus != QualityValid {
 		payload.QualityStatus = QualityDegraded
 	}
 	previousDate := ""
@@ -198,7 +198,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			excludeBar(bar, "security_interval_or_adjustment_identity_mismatch")
 			continue
 		}
-		if bar.QualityStatus != QualityValid && bar.QualityStatus != QualityDegraded {
+		if !isBacktestQualityUsable(bar.QualityStatus) {
 			excludeBar(bar, "bar_quality_invalid")
 			continue
 		}
@@ -295,7 +295,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		providerInterfaceVersions[bar.Source] = bar.SourceVersion
 		payload.Bars = append(payload.Bars, result)
 		// 降级日线仍保留真实价格；将质量状态传递给回测结果，不把它伪装成完整数据。
-		if bar.QualityStatus == QualityDegraded {
+		if bar.QualityStatus != QualityValid {
 			payload.QualityStatus = QualityDegraded
 		}
 	}
@@ -370,6 +370,10 @@ func validateBacktestDecimalEvidence(source, value string, evidence *DailyBarDec
 		return DailyBarsBacktestDecimalEvidence{}, fmt.Errorf("unsupported decimal evidence kind %q", evidence.EvidenceKind)
 	}
 	return result, nil
+}
+
+func isBacktestQualityUsable(status QualityStatus) bool {
+	return status == QualityValid || status == QualityDegraded || status == QualityStale || status == QualityUnknown
 }
 
 func validateBacktestOHLC(open, high, low, close string) error {
