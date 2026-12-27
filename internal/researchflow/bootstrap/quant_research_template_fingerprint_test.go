@@ -58,7 +58,7 @@ func TestQuantResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
 	}
 }
 
-func TestQuantRiskTemplateVersionTracksItsOutputRegistryOnly(t *testing.T) {
+func TestQuantRiskTemplateVersionTracksRetryPolicyAndOutputRegistry(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
 	policies, err := BuildModuleResourcePolicies(declaration)
 	if err != nil {
@@ -82,14 +82,14 @@ func TestQuantRiskTemplateVersionTracksItsOutputRegistryOnly(t *testing.T) {
 		t.Fatalf("workflow set missing Risk or combined Quant template: %+v", set.TemplateSummaries())
 	}
 	if risk.Version != "2.0.2" || risk.OutputRegistryVersion != "2.0.1" {
-		t.Fatalf("Risk template identity/registry = %s/%s, want 2.0.1/2.0.1",
+		t.Fatalf("Risk template identity/registry = %s/%s, want 2.0.2/2.0.1",
 			risk.Version, risk.OutputRegistryVersion)
 	}
 	if len(risk.Stages) != 1 || risk.Stages[0].Retry.Ref != "quant.risk.retry@2.0.1" {
 		t.Fatalf("Risk RetryPolicy identity changed without a policy behavior change: %+v", risk.Stages)
 	}
 	if combined.Version != "1.4.1" || combined.OutputRegistryVersion != "1.10.0" {
-		t.Fatalf("combined Quant template was unnecessarily versioned with the single-Stage Registry: %s/%s",
+		t.Fatalf("combined Quant template identity/registry mismatch: %s/%s",
 			combined.Version, combined.OutputRegistryVersion)
 	}
 	for _, stage := range combined.Stages {
