@@ -65,7 +65,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
 		DecisionAsOf: decisionAsOf, ResearchSystemAsOf: systemAsOf,
 		FeatureAdjustmentBasis: app.AdjustmentBackward, OutcomeAdjustmentBasis: app.AdjustmentForward,
-	})
+	}, []string{"2026-12-23", "2026-12-24"}, []string{"2026-12-25"})
 	if identityCalls != 1 || len(queries) != 2 {
 		t.Fatalf("expected one identity read and two bar reads, got identity=%d bars=%d", identityCalls, len(queries))
 	}
@@ -99,7 +99,7 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 		DecisionAsOf:           time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
 		ResearchSystemAsOf:     time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
-	})
+	}, nil, nil)
 	if security.Membership.Symbol != "000001" || security.Membership.SourceRef != "explicit_symbols" {
 		t.Fatalf("explicit membership was lost when PIT identity was unavailable: %+v", security.Membership)
 	}
