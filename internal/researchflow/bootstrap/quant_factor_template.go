@@ -16,8 +16,8 @@ import (
 // Quant Factor 模板的冻结身份常量由本模块拥有。
 const (
 	quantFactorWorkflowTemplateRef     = "quant.factor"
-	quantFactorWorkflowTemplateVersion = "3.1.0"
-	quantFactorRetryPolicyRef          = "quant.factor.retry@2.0.0"
+	quantFactorWorkflowTemplateVersion = "3.1.1"
+	quantFactorRetryPolicyRef          = "quant.factor.retry@2.0.1"
 )
 
 // buildQuantFactorWorkflowTemplate 构建并校验 Quant Factor 冻结工作流模板。
@@ -88,7 +88,7 @@ func buildQuantFactorWorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantFactorRetryPolicyRef,
-				MaxAttempts:          1,
+				MaxAttempts:          2,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
