@@ -270,7 +270,6 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 		listingDate, parseErr := time.Parse("2006-01-02", record.ListingDate)
 		if parseErr == nil && listingDate.Format("2006-01-02") == record.ListingDate {
 			listedByDate = !listingDate.After(targetDate)
-
 		}
 	}
 	return app.HistoricalSecurityIdentitySnapshot{
