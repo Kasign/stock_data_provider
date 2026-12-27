@@ -22,7 +22,8 @@ type CrossSectionalResearchCreateRequest struct {
 	Symbols                []string
 	DecisionDate           string
 	HistoryStartDate       string
-	OutcomeEndDate         string
+	OutcomeEndDate         string // Create 根据 ForwardReturnTradingDays 和冻结交易日历填充。
+	ForwardReturnTradingDays int
 	DecisionAsOf           time.Time
 	ResearchSystemAsOf     time.Time
 	FeatureAdjustmentBasis app.AdjustmentBasis
@@ -84,20 +85,30 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	}
 
 	// 交易日历是独立主数据，按 ResearchSystemAsOf 读取，不借用日线覆盖率内部的 CalendarRef。
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("Asia/Shanghai timezone is unavailable")
+	}
+	calendarEndDate := request.ResearchSystemAsOf.In(shanghai).Format("2006-01-02")
 	calendar, err := c.calendarReader.GetTradingCalendarAsOf(
-		ctx, request.HistoryStartDate, request.OutcomeEndDate, request.ResearchSystemAsOf,
+		ctx, request.HistoryStartDate, calendarEndDate, request.ResearchSystemAsOf,
 	)
 	if err != nil {
 		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("read cross-sectional trading calendar: %w", err)
 	}
 	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid || !containsCrossSectionalDate(calendar.TradingDates, request.DecisionDate) ||
-		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != request.OutcomeEndDate ||
-		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, request.OutcomeEndDate) {
-		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full requested range")
+		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != calendarEndDate ||
+		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, calendarEndDate) {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full available range")
 	}
-	featureDates, outcomeDates := splitCrossSectionalTradingDates(calendar.TradingDates, request.DecisionDate)
-	if len(featureDates) == 0 || len(outcomeDates) == 0 {
-		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional trading calendar must contain feature and outcome trading dates")
+	featureDates, availableOutcomeDates := splitCrossSectionalTradingDates(calendar.TradingDates, request.DecisionDate)
+	if len(featureDates) == 0 || len(availableOutcomeDates) < request.ForwardReturnTradingDays {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("trading calendar does not contain the requested forward-return trading days")
+	}
+	outcomeDates := append([]string(nil), availableOutcomeDates[:request.ForwardReturnTradingDays]...)
+	request.OutcomeEndDate = outcomeDates[len(outcomeDates)-1]
+	if !validCrossSectionalOutcomeCutoff(request.OutcomeEndDate, request.ResearchSystemAsOf, shanghai) {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("outcome trading window is not complete at ResearchSystemAsOf")
 	}
 
 	payload := app.CrossSectionalResearchPayload{
@@ -195,6 +206,8 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 			payload.QualityStatus = app.QualityDegraded
 		}
 	}
+	normalizeCrossSectionalAdjustmentVersions(&payload)
+	pruneUnusedCrossSectionalSources(payload, sourceVersions)
 	payload.Warnings = canonicalCrossSectionalWarnings(payload.Warnings)
 	sources := make([]app.DailyBarsCloseSeriesSource, 0, len(sourceVersions))
 	for source, version := range sourceVersions {
@@ -521,6 +534,113 @@ func containsCrossSectionalDate(values []string, target string) bool {
 	return false
 }
 
+func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResearchPayload) {
+	if payload.FeatureAdjustmentBasis == app.AdjustmentNone {
+		payload.FeatureAdjustmentAlgorithmVersion = "none"
+	} else {
+		payload.FeatureAdjustmentAlgorithmVersion = firstCrossSectionalFeatureAlgorithm(payload.Securities)
+	}
+	if payload.OutcomeAdjustmentBasis == app.AdjustmentNone {
+		payload.OutcomeAdjustmentAlgorithmVersion = "none"
+	} else {
+		payload.OutcomeAdjustmentAlgorithmVersion = firstCrossSectionalOutcomeAlgorithm(payload.Securities)
+	}
+	for index := range payload.Securities {
+		security := &payload.Securities[index]
+		if payload.FeatureAdjustmentAlgorithmVersion != "" {
+			bars := security.FeatureBars[:0]
+			for _, bar := range security.FeatureBars {
+				if bar.AdjustmentAlgorithmVersion != payload.FeatureAdjustmentAlgorithmVersion {
+					security.MissingReasons = append(security.MissingReasons, "feature_adjustment_algorithm_version_conflict")
+					continue
+				}
+				bars = append(bars, bar)
+			}
+			security.FeatureBars = bars
+		}
+		if payload.OutcomeAdjustmentAlgorithmVersion != "" {
+			bars := security.OutcomeBars[:0]
+			for _, bar := range security.OutcomeBars {
+				if bar.AdjustmentAlgorithmVersion != payload.OutcomeAdjustmentAlgorithmVersion {
+					security.MissingReasons = append(security.MissingReasons, "outcome_adjustment_algorithm_version_conflict")
+					continue
+				}
+				bars = append(bars, bar)
+			}
+			security.OutcomeBars = bars
+			if security.OutcomeBaseClose != nil && security.OutcomeBaseAdjustmentAlgorithmVersion != payload.OutcomeAdjustmentAlgorithmVersion {
+				security.OutcomeBaseClose = nil
+				security.OutcomeBaseAdjustmentBasis = ""
+				security.OutcomeBaseSourceRef = ""
+				security.OutcomeBaseQualityStatus = ""
+				security.OutcomeBaseEvidence = nil
+				security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+				security.MissingReasons = append(security.MissingReasons, "outcome_base_adjustment_algorithm_version_conflict")
+			}
+		}
+		if len(security.FeatureBars) != len(payload.FeatureTradingDates) {
+			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_coverage_gap")
+		}
+		if len(security.OutcomeBars) != len(payload.OutcomeTradingDates) {
+			security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_coverage_gap")
+		}
+		if security.OutcomeBaseClose == nil {
+			security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
+		}
+		security.MissingReasons = canonicalCrossSectionalWarnings(security.MissingReasons)
+		if len(security.MissingReasons) > 0 {
+			security.QualityStatus = app.QualityDegraded
+			payload.QualityStatus = app.QualityDegraded
+		}
+	}
+}
+
+func firstCrossSectionalFeatureAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+	for _, security := range securities {
+		for _, bar := range security.FeatureBars {
+			if bar.AdjustmentAlgorithmVersion != "" {
+				return bar.AdjustmentAlgorithmVersion
+			}
+		}
+	}
+	return ""
+}
+
+func firstCrossSectionalOutcomeAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+	for _, security := range securities {
+		if security.OutcomeBaseClose != nil && security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
+			return security.OutcomeBaseAdjustmentAlgorithmVersion
+		}
+		for _, bar := range security.OutcomeBars {
+			if bar.AdjustmentAlgorithmVersion != "" {
+				return bar.AdjustmentAlgorithmVersion
+			}
+		}
+	}
+	return ""
+}
+
+func pruneUnusedCrossSectionalSources(payload app.CrossSectionalResearchPayload, sources map[string]string) {
+	used := make(map[string]struct{}, len(sources))
+	for _, security := range payload.Securities {
+		used[security.Membership.SourceRef] = struct{}{}
+		if security.OutcomeBaseClose != nil {
+			used[security.OutcomeBaseSourceRef] = struct{}{}
+		}
+		for _, bar := range security.FeatureBars {
+			used[bar.SourceRef] = struct{}{}
+		}
+		for _, bar := range security.OutcomeBars {
+			used[bar.SourceRef] = struct{}{}
+		}
+	}
+	for source := range sources {
+		if _, exists := used[source]; !exists {
+			delete(sources, source)
+		}
+	}
+}
+
 func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
 	if len(values) == 0 || len(values) > 500 {
 		return nil, errors.New("cross-sectional explicit_symbols requires between 1 and 500 symbols")
@@ -544,18 +664,24 @@ func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
 
 func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) bool {
 	if !validCrossSectionalDate(request.DecisionDate) || !validCrossSectionalDate(request.HistoryStartDate) ||
-		!validCrossSectionalDate(request.OutcomeEndDate) || request.HistoryStartDate > request.DecisionDate ||
-		request.OutcomeEndDate <= request.DecisionDate || request.DecisionAsOf.IsZero() ||
+		request.HistoryStartDate > request.DecisionDate || request.ForwardReturnTradingDays <= 0 ||
+		request.ForwardReturnTradingDays > 250 || request.DecisionAsOf.IsZero() ||
 		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
 		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" {
 		return false
 	}
-	end, err := time.Parse("2006-01-02", request.OutcomeEndDate)
-	if err != nil {
-		return false
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	return err == nil && request.DecisionAsOf.In(shanghai).Format("2006-01-02") == request.DecisionDate
+}
+
+func validCrossSectionalOutcomeCutoff(endDate string, asOf time.Time, shanghai *time.Location) bool {
+	local := asOf.In(shanghai)
+	localDate := local.Format("2006-01-02")
+	if localDate > endDate {
+		return true
 	}
-	return !request.ResearchSystemAsOf.Before(end.AddDate(0, 0, 1))
+	return localDate == endDate && (local.Hour() > 15 || local.Hour() == 15 && local.Minute() >= 0)
 }
 
 func validCrossSectionalPurpose(value string) bool {
