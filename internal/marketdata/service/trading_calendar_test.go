@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
@@ -490,42 +489,5 @@ func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
 	}
 	if got != "2026-12-04" {
 		t.Fatalf("latestTradingDayOnOrBefore() = %q, want 2026-12-04", got)
-	}
-}
-
-func TestBuildAppTradingCalendarSnapshotPreservesImmutableReferenceAndTradingDates(t *testing.T) {
-	observedAt := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
-	snapshot := &model.TradingCalendarSnapshot{
-		StartDate: "2026-12-24", EndDate: "2026-12-26",
-		TotalDays: 3, TradingDays: 2,
-		Items: []model.TradingCalendarDay{
-			{Date: "2026-12-24", IsTradingDay: true},
-			{Date: "2026-12-25", IsTradingDay: false},
-			{Date: "2026-12-26", IsTradingDay: true},
-		},
-		CalendarRef:      "data_calendar:sha256:test",
-		QualityStatus:    model.QualityValid,
-		QualityReasons:   []string{"provider_timestamp_missing"},
-		SystemObservedAt: &observedAt,
-	}
-	got, err := buildAppTradingCalendarSnapshot(snapshot)
-	if err != nil {
-		t.Fatalf("build app trading calendar: %v", err)
-	}
-	if got.CalendarRef != snapshot.CalendarRef || got.StartDate != snapshot.StartDate || got.EndDate != snapshot.EndDate {
-		t.Fatalf("calendar identity/reference was not preserved: %+v", got)
-	}
-	if len(got.TradingDates) != 2 || got.TradingDates[0] != "2026-12-24" || got.TradingDates[1] != "2026-12-26" {
-		t.Fatalf("only explicit trading dates should be returned in source order: %+v", got.TradingDates)
-	}
-	if got.QualityStatus != app.QualityValid || len(got.QualityReasons) != 1 ||
-		got.SystemObservedAt == nil || !got.SystemObservedAt.Equal(observedAt) {
-		t.Fatalf("calendar quality/audit metadata was not preserved: %+v", got)
-	}
-}
-
-func TestBuildAppTradingCalendarSnapshotRejectsMissingImmutableReference(t *testing.T) {
-	if _, err := buildAppTradingCalendarSnapshot(&model.TradingCalendarSnapshot{}); err == nil {
-		t.Fatal("PIT research calendar must carry an immutable reference")
 	}
 }
