@@ -188,7 +188,6 @@ func TestReportSeverityCountsFallbackUsesAggregatedIssueCounts(t *testing.T) {
 	}
 }
 
-
 // TestValidateDailyBarKeepsOptionalTradingFieldsAsWarnings verifies that
 // optional turnover fields cannot invalidate otherwise usable OHLC prices.
 func TestValidateDailyBarKeepsOptionalTradingFieldsAsWarnings(t *testing.T) {
