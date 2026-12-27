@@ -49,6 +49,8 @@ type ResearchflowDependencies struct {
 	RiskDecisionIDs                  quantcontract.RiskDecisionIDGenerator
 	Now                              func() time.Time
 	DailyBarsProviderCodes           []string
+	ResearchDataSnapshotCreator      quantcontract.ResearchDataSnapshotCreator
+	ResearchDataSnapshotReader       quantcontract.ResearchDataSnapshotReader
 }
 
 // ResearchflowCapabilities is the complete Quant-owned Stage capability declaration.
@@ -63,6 +65,8 @@ type ResearchflowCapabilities struct {
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
 	dailyBarsBacktestCreator     quantcontract.DailyBarsBacktestSnapshotCreator
 	dailyBarsBacktestReader      quantcontract.DailyBarsBacktestSnapshotReader
+	researchDataSnapshotCreator quantcontract.ResearchDataSnapshotCreator
+	researchDataSnapshotReader  quantcontract.ResearchDataSnapshotReader
 	strategyEvaluationConfigured bool                              // 防止同一 Quant 能力集合重复注册策略 Stage。
 	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
@@ -87,6 +91,9 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	if len(providerCodes) == 0 {
 		return nil, nil
+	}
+	if (dependencies.ResearchDataSnapshotCreator == nil) != (dependencies.ResearchDataSnapshotReader == nil) {
+		return nil, errors.New("Quant ResearchData Snapshot Creator and Reader must be supplied together")
 	}
 	if dependencies.DailyBarsSnapshotCreator == nil || dependencies.CloseSeriesSnapshotReader == nil ||
 		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||
@@ -191,7 +198,17 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		dailyBarsPreparer:        dependencies.DailyBarsPreparer,
 		dailyBarsBacktestCreator: dependencies.DailyBarsBacktestSnapshotCreator,
 		dailyBarsBacktestReader:  dependencies.DailyBarsBacktestSnapshotReader,
+		researchDataSnapshotCreator: dependencies.ResearchDataSnapshotCreator,
+		researchDataSnapshotReader: dependencies.ResearchDataSnapshotReader,
 	}, nil
+}
+
+// ResearchDataSnapshotPorts 返回 Data-owned 横截面快照的 Quant 端口。
+func (c *ResearchflowCapabilities) ResearchDataSnapshotPorts() (quantcontract.ResearchDataSnapshotCreator, quantcontract.ResearchDataSnapshotReader) {
+	if c == nil {
+		return nil, nil
+	}
+	return c.researchDataSnapshotCreator, c.researchDataSnapshotReader
 }
 
 // dailyBarsPreparationWindow 合并同一证券多个独立 Stage 的当前视图预准备区间。

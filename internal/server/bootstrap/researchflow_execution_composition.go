@@ -143,6 +143,10 @@ func newResearchflowCompositionWithDependencies(
 	if dataModule != nil {
 		providerCodes := dailyBarsProviderCodes(dataModule)
 		if len(providerCodes) > 0 {
+			researchDataAdapter, adapterErr := newQuantResearchDataSnapshotAdapter(dataModule)
+			if adapterErr != nil {
+				return nil, fmt.Errorf("create Quant Research Data Snapshot bridge: %w", adapterErr)
+			}
 			dailyBarsAdapter, adapterErr := newQuantDataSnapshotAdapter(dataModule)
 			if adapterErr != nil {
 				return nil, fmt.Errorf("create Quant DailyBars Snapshot bridge: %w", adapterErr)
@@ -165,6 +169,7 @@ func newResearchflowCompositionWithDependencies(
 			}
 			quantCapabilities, err = quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
 				DailyBarsSnapshotCreator: dailyBarsAdapter, CloseSeriesSnapshotReader: dailyBarsAdapter,
+				ResearchDataSnapshotCreator: researchDataAdapter, ResearchDataSnapshotReader: researchDataAdapter,
 				DailyBarsBacktestSnapshotCreator: dailyBarsBacktestAdapter, DailyBarsBacktestSnapshotReader: dailyBarsBacktestAdapter,
 				TradingFactsSnapshotCreator: tradingFactsAdapter, TradingFactsReader: tradingFactsAdapter,
 				TradingFactsPreparer:     tradingFactsAdapter,
