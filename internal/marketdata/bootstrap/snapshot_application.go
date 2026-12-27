@@ -101,18 +101,18 @@ func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, sn
 
 // CreateCrossSectionalResearchSnapshot 创建 explicit_symbols 横截面研究快照并签发独立策略授权。
 func (m *Module) CreateCrossSectionalResearchSnapshot(
-	ctx context.Context, request marketdataapplication.CrossSectionalResearchCreateRequest, purpose string,
-) (marketdataapplication.CrossSectionalResearchSnapshotReferences, error) {
+	ctx context.Context, request application.CrossSectionalResearchCreateRequest, purpose string,
+) (application.CrossSectionalResearchSnapshotReferences, error) {
 	if m == nil || m.store == nil || m.dailyBarsV2 == nil {
-		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
+		return application.CrossSectionalResearchSnapshotReferences{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
 	}
 	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
 	if err != nil {
-		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, err
+		return application.CrossSectionalResearchSnapshotReferences{}, err
 	}
 	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.dailyBarsV2, m.store, owner)
 	if err != nil {
-		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, err
+		return application.CrossSectionalResearchSnapshotReferences{}, err
 	}
 	return creator.Create(ctx, request, purpose)
 }
@@ -120,13 +120,13 @@ func (m *Module) CreateCrossSectionalResearchSnapshot(
 // ReadAuthorizedCrossSectionalResearchSnapshot 只在授权、撤销、当前横截面策略与 Payload 同事务检查通过后返回快照。
 func (m *Module) ReadAuthorizedCrossSectionalResearchSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,
-) (marketdataapp.CrossSectionalResearchSnapshot, error) {
+) (app.CrossSectionalResearchSnapshot, error) {
 	if m == nil || m.store == nil {
-		return marketdataapp.CrossSectionalResearchSnapshot{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
+		return app.CrossSectionalResearchSnapshot{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
 	}
 	reader, err := application.NewAuthorizedCrossSectionalResearchSnapshotReader(m.store)
 	if err != nil {
-		return marketdataapp.CrossSectionalResearchSnapshot{}, err
+		return app.CrossSectionalResearchSnapshot{}, err
 	}
 	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
 }
