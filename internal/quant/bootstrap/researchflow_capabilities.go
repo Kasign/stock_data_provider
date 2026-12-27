@@ -191,7 +191,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
 	}
 	return &ResearchflowCapabilities{
-		declaration:                 declaration, db: dependencies.DB, repository: repository, now: dependencies.Now,
+		declaration: declaration, db: dependencies.DB, repository: repository, now: dependencies.Now,
 		tradingFactsPreparer:        dependencies.TradingFactsPreparer,
 		orderBookFactsPreparer:      dependencies.OrderBookFactsPreparer,
 		limitPoolFactsPreparer:      dependencies.LimitPoolFactsPreparer,
