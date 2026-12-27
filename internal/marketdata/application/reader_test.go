@@ -117,10 +117,8 @@ func TestReaderGetTradingCalendarAsOfReturnsOnlyExchangeTradingDates(t *testing.
 			{Date: "2026-12-18", IsTradingDay: true},
 		},
 	}}
-	reader, err := NewReader(backend)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// 直接注入测试后端，避免为单个 Reader 测试构造完整 DataService。
+	reader := &Reader{backend: backend}
 	got, err := reader.GetTradingCalendarAsOf(context.Background(), "2026-12-14", "2026-12-18", asOf)
 	if err != nil {
 		t.Fatal(err)
