@@ -274,7 +274,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		}
 		sources[source] = version
 	}
-	identityUsable := identityErr == nil && identity.Symbol == symbol && strings.TrimSpace(identity.Identifier) != "" && strings.TrimSpace(identity.IdentifierKind) != ""
+	identityUsable := identityErr == nil && identity.Symbol == symbol && strings.TrimSpace(identity.Identifier) != "" && strings.TrimSpace(identity.IdentifierKind) != "" && strings.TrimSpace(identity.Source) != "" && strings.TrimSpace(identity.SourceVersion) != ""
 	if identityUsable {
 		security.Membership.SecurityID = identity.Identifier
 		security.Membership.IdentifierKind = identity.IdentifierKind
@@ -685,7 +685,7 @@ func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) boo
 		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
 		!validCrossSectionalAdjustmentBasis(request.FeatureAdjustmentBasis) || !validCrossSectionalAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
-		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") ||
+		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") || !validCrossSectionalRequiredFields(request.RequiredFields) ||
 		!validCrossSectionalStringSet(request.AllowedProviderCodes, true) {
 		return false
 	}
@@ -744,6 +744,17 @@ func applyCrossSectionalRequiredFields(bar *app.CrossSectionalResearchBar, field
 
 func validCrossSectionalAdjustmentBasis(value app.AdjustmentBasis) bool {
 	return value == app.AdjustmentNone || value == app.AdjustmentForward || value == app.AdjustmentBackward
+}
+
+func validCrossSectionalRequiredFields(fields []string) bool {
+	for _, field := range fields {
+		switch field {
+		case "open", "high", "low", "close", "volume", "amount":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func validCrossSectionalPurpose(value string) bool {
