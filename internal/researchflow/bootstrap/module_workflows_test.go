@@ -236,10 +236,10 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		applicabilityVersion string
 		maxAttempts          int
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 1},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 1},
-		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 1},
-		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 1},
+		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 2},
+		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 2},
+		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 2},
+		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 2},
 		{quantBacktestWorkflowTemplateRef, quantBacktestWorkflowTemplateVersion, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantBacktestApplicabilityRuleRef, quantBacktestApplicabilityVersion, 2},
 	}
 	for _, tc := range want {
@@ -293,6 +293,9 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 			stage.Propagation.OnTimedOut != domain.PropagatePartial ||
 			stage.Propagation.OnBlocked != domain.PropagatePartial {
 			t.Errorf("quant.research Stage %d violates frozen contract: %+v", index, stage)
+		}
+		if stage.Retry.MaxAttempts != 2 || len(stage.Retry.RetryableReasonCodes) != 0 {
+			t.Errorf("quant.research Stage %q must allow one expired-Lease recovery without business retries: %+v", stage.Code, stage.Retry)
 		}
 		if index < 4 {
 			wantSkipped := domain.PropagatePartial
@@ -410,7 +413,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		}
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
-			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 1 ||
+			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 2 ||
 			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
 		}
