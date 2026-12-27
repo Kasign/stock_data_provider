@@ -182,6 +182,7 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 
 // CrossSectionalResearchSnapshot 绑定 Payload 与内容指纹，供 Manifest 和仓储使用。
 type CrossSectionalResearchSnapshot struct {
+	Manifest CrossSectionalResearchManifest
 	Payload CrossSectionalResearchPayload
 	PayloadFingerprint string
 }
