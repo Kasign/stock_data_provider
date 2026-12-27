@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
@@ -213,6 +214,42 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	}
 	return snapshot, nil
 }
+
+
+// GetTradingCalendarAsOf 将 Data 持久化的 PIT 日历转换为横截面研究读取 DTO。
+// 这里只返回明确标记为交易日的日期；完整日历覆盖和 CalendarRef 已由 PIT 读取器校验。
+func (s *DataService) GetTradingCalendarAsOf(
+	ctx context.Context, startDate, endDate string, asOf time.Time,
+) (app.TradingCalendarSnapshot, error) {
+	snapshot, err := s.TradingCalendarAsOf(ctx, startDate, endDate, asOf)
+	if err != nil {
+		return app.TradingCalendarSnapshot{}, err
+	}
+	return buildAppTradingCalendarSnapshot(snapshot)
+}
+
+func buildAppTradingCalendarSnapshot(snapshot *model.TradingCalendarSnapshot) (app.TradingCalendarSnapshot, error) {
+	if snapshot == nil || strings.TrimSpace(snapshot.CalendarRef) == "" {
+		return app.TradingCalendarSnapshot{}, errors.New("historical trading calendar has no immutable reference")
+	}
+	tradingDates := make([]string, 0, snapshot.TradingDays)
+	for _, day := range snapshot.Items {
+		if day.IsTradingDay {
+			tradingDates = append(tradingDates, day.Date)
+		}
+	}
+	return app.TradingCalendarSnapshot{
+		CalendarRef: snapshot.CalendarRef,
+		StartDate: snapshot.StartDate,
+		EndDate: snapshot.EndDate,
+		QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+		TradingDates: tradingDates,
+		SystemObservedAt: snapshot.SystemObservedAt,
+	}, nil
+}
+
+var _ app.TradingCalendarReader = (*DataService)(nil)
 
 func tradingCalendarEvidenceScore(snapshot *model.TradingCalendarSnapshot) int {
 	if snapshot == nil {
