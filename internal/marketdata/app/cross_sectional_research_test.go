@@ -55,6 +55,7 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 				Close:           &closeValue,
 				CloseEvidence:   &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.25"},
 				AdjustmentBasis: AdjustmentNone,
+				AdjustmentAlgorithmVersion: "none",
 				TradingStatus:   "traded",
 				SourceRef:       "provider-a",
 				ProviderCode:    "provider-a",
@@ -63,7 +64,10 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 			QualityStatus: QualityValid,
 		}},
 	}
-	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []DailyBarsCloseSeriesSource{{SourceRef: "provider-a"}}, "principal:service:quant", "quant_analysis")
+	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []DailyBarsCloseSeriesSource{
+		{SourceRef: "provider-a", ProviderInterfaceVersion: "provider-interface-v1"},
+		{SourceRef: "security-status", ProviderInterfaceVersion: "identity-interface-v1"},
+	}, "principal:service:quant", "quant_analysis")
 	if err != nil {
 		t.Fatalf("BuildCrossSectionalResearchSnapshot() error = %v", err)
 	}
