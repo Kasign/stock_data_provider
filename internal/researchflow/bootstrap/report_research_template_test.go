@@ -86,11 +86,14 @@ func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 	// Risk 只对完整报告必需：Projector 强制校验 Risk Stage 与 Risk Envelope；reject 是成功的业务结论，不是 Stage 失败。
 
 	for _, stage := range value.Stages {
-		if stage.Code != newsstagecontract.PrepareEvidenceStageCode {
+		if stage.Code == newsstagecontract.PrepareEvidenceStageCode {
+			if stage.Retry.MaxAttempts != 1 || len(stage.Retry.RetryableReasonCodes) != 0 {
+				t.Fatalf("News Prepare Evidence must not retry provider collection: %+v", stage.Retry)
+			}
 			continue
 		}
-		if stage.Retry.MaxAttempts != 1 || len(stage.Retry.RetryableReasonCodes) != 0 {
-			t.Fatalf("News Prepare Evidence must not retry provider collection: %+v", stage.Retry)
+		if stage.Retry.MaxAttempts != 2 || len(stage.Retry.RetryableReasonCodes) != 0 {
+			t.Fatalf("Report Quant Stage must allow one expired-Lease recovery without business retries: %+v", stage.Retry)
 		}
 	}
 }
