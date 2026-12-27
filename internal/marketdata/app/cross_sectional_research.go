@@ -149,8 +149,19 @@ func (p CrossSectionalResearchPayload) Validate() error {
 			return fmt.Errorf("duplicate cross-sectional security id %q", m.SecurityID)
 		}
 		seenSymbols[m.Symbol], seenIDs[m.SecurityID], previous = struct{}{}, struct{}{}, m.Symbol
-		if security.QualityStatus == "" || len(security.MissingReasons) == 0 && len(security.FeatureBars) == 0 {
-			return fmt.Errorf("cross-sectional member %q has no usable feature evidence or missing reason", m.Symbol)
+		if security.QualityStatus != QualityValid && security.QualityStatus != QualityDegraded {
+			return fmt.Errorf("cross-sectional member %q has an invalid quality status", m.Symbol)
+		}
+		if _, err := canonicalDailyBarsCloseSeriesStringSet(security.MissingReasons); err != nil {
+			return fmt.Errorf("cross-sectional member %q has invalid missing reasons: %w", m.Symbol, err)
+		}
+		if len(security.MissingReasons) > 0 && security.QualityStatus != QualityDegraded {
+			return fmt.Errorf("cross-sectional member %q has missing reasons but is marked valid", m.Symbol)
+		}
+		if (len(security.FeatureBars) != len(p.FeatureTradingDates) ||
+			len(security.OutcomeBars) != len(p.OutcomeTradingDates) ||
+			security.OutcomeBaseClose == nil) && len(security.MissingReasons) == 0 {
+			return fmt.Errorf("cross-sectional member %q has incomplete feature or outcome evidence without a missing reason", m.Symbol)
 		}
 		if err := validateCrossSectionalResearchBars(security.FeatureBars, p.HistoryStartDate, p.DecisionDate, p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion, p.FeatureTradingDates); err != nil {
 			return fmt.Errorf("feature bars for %s: %w", m.Symbol, err)
@@ -201,11 +212,10 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
 		}
 		previous = bar.TradeDate
-		if bar.Close != nil && (strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.SourceToken)) {
+		if bar.Close == nil || strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil ||
+			!validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.EvidenceKind) ||
+			!validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.SourceToken) {
 			return fmt.Errorf("bar %d close lacks exact evidence", i)
-		}
-		if bar.Close == nil && bar.CloseEvidence != nil {
-			return fmt.Errorf("bar %d has close evidence without a close value", i)
 		}
 	}
 	return nil

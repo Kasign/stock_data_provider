@@ -2,6 +2,22 @@ package app
 
 import "testing"
 
+func TestCrossSectionalResearchPayloadRejectsIncompleteEvidenceWithoutReasons(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.Securities[0].OutcomeBars = nil
+	if err := payload.Validate(); err == nil {
+		t.Fatal("incomplete outcome bars without a missing reason were accepted")
+	}
+}
+
+func TestCrossSectionalResearchPayloadRejectsBarsWithoutCloseEvidence(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.Securities[0].FeatureBars[0].Close = nil
+	if err := payload.Validate(); err == nil {
+		t.Fatal("a daily bar without an exact close was accepted")
+	}
+}
+
 func TestCrossSectionalResearchPayloadRejectsUnsupportedUniverseAndMissingIdentity(t *testing.T) {
 	payload := CrossSectionalResearchPayload{
 		SchemaVersion:       CrossSectionalResearchPayloadSchemaVersion,
@@ -59,6 +75,23 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 				TradeDate:                  "2026-12-24",
 				Close:                      &closeValue,
 				CloseEvidence:              &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.25"},
+				AdjustmentBasis:            AdjustmentNone,
+				AdjustmentAlgorithmVersion: "none",
+				TradingStatus:              "traded",
+				SourceRef:                  "provider-a",
+				ProviderCode:               "provider-a",
+				QualityStatus:              QualityValid,
+			}},
+			OutcomeBaseClose:                      &baseCloseValue,
+			OutcomeBaseAdjustmentBasis:            AdjustmentNone,
+			OutcomeBaseSourceRef:                  "provider-a",
+			OutcomeBaseQualityStatus:              QualityValid,
+			OutcomeBaseEvidence:                   &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.20"},
+			OutcomeBaseAdjustmentAlgorithmVersion: "none",
+			OutcomeBars: []CrossSectionalResearchBar{{
+				TradeDate:                  "2026-12-25",
+				Close:                      &outcomeCloseValue,
+				CloseEvidence:              &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.30"},
 				AdjustmentBasis:            AdjustmentNone,
 				AdjustmentAlgorithmVersion: "none",
 				TradingStatus:              "traded",
