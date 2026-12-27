@@ -32,7 +32,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		return app.HistoricalSecurityIdentitySnapshot{
 			Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
 			TradeDate: date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
-			ListingStatusKnown: true, ListedByDate: true, QualityStatus: app.QualityValid,
+			ListingStatusKnown: true, ListedByDate: true, QualityStatus:           app.QualityValid,
 			Source: "security_master", SourceVersion: "v1",
 		}, nil
 	})
