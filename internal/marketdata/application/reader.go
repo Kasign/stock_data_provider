@@ -266,15 +266,17 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity trade date is invalid")
 	}
 	membershipStatus := "unknown"
+	membershipQuality := app.QualityDegraded
 	listedByDate := false
 	if record.ListingStatusKnown {
 		listingDate, parseErr := time.Parse("2006-01-02", record.ListingDate)
 		if parseErr == nil && listingDate.Format("2006-01-02") == record.ListingDate {
 			listedByDate = !listingDate.After(targetDate)
 			if listedByDate {
-				membershipStatus = "listed_by_listing_date_only"
+				membershipStatus = "membership_unverified_delisting"
 			} else {
 				membershipStatus = "not_yet_listed"
+				membershipQuality = app.QualityValid
 			}
 		}
 	}
@@ -283,7 +285,8 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 		TradeDate: tradeDate, SecurityName: record.SecurityName, NameEffectiveFrom: record.NameEffectiveFrom,
 		NameEffectiveTo: record.NameEffectiveTo, ListingDate: record.ListingDate,
 		ListingStatusKnown: record.ListingStatusKnown, ListedByDate: listedByDate,
-		MembershipStatus: membershipStatus, DelistingStatus: string(record.DelistingStatus),
+		MembershipStatus: membershipStatus, MembershipQualityStatus: membershipQuality,
+		DelistingStatus: string(record.DelistingStatus),
 		TradingDayKnown: record.TradingDayKnown, IsTradingDay: record.IsTradingDay,
 		QualityStatus: app.QualityStatus(record.QualityStatus), QualityReasons: cloneStrings(record.QualityReasons),
 		Source: record.Source, SourceVersion: record.SourceVersion,
