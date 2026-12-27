@@ -53,7 +53,7 @@ Quant 只在批次读取成功后，才在内存中逐日构建因子观测和 I
 - `ForwardReturnTradingDays`：本次 Snapshot 对应的单个未来收益交易日窗口；Data 按同一交易日历确定 OutcomeEndDate。第一版一个 Snapshot 只对应一个 forward horizon；多窗口研究分别创建独立 Snapshot/研究输入，避免不同终点公司行动调整基准混用。
 - `FeatureAdjustmentBasis` / `OutcomeAdjustmentBasis`：分别明确特征价格和未来标签价格口径，不允许不同证券或不同日期静默混用。OutcomeBaseClose 与 OutcomeBars 必须使用相同 OutcomeAdjustmentBasis。
 - `RequiredFields`：明确需要的 OHLCV/成交额字段，字段集合规范排序。
-- `AllowedProviderCodes`：从 Data 当前可用来源清单传入，Quant 不硬编码 Provider 名单。
+- `AllowedProviderCodes`：可选来源限制。非空时 Data 只允许从指定来源取数；为空时由 Data 按自身配置和 fallback 选择来源。Quant 不硬编码 Provider 名单；无论是否指定限制，Data 返回的每条行情都必须保留真实 ProviderCode 和 SourceRef。
 
 请求校验在 `internal/quant/researchdata` 内完成；Server Adapter 不得替 Quant 修改请求时间、股票池或数据字段。
 
