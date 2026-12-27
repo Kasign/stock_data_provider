@@ -115,7 +115,7 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 - Purpose 固定为 Quant 研究用途；
 - 返回 DTO 的 SnapshotRef、日期、时间边界、股票池范围必须与创建请求一致。
 
-Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权状态。`internal/quant/contract` 仍是现有 Application Port 的聚合别名包，不能被 `application` 反向导入；横截面研究 Snapshot 契约独立放在 `researchdata`，避免循环依赖。
+Quant 不签发 Data 授权，不绕过 Data Reader，也不自行解释授权状态。横截面研究快照使用独立策略引用 `cross-sectional-research-access`，不得复用 `dailybars-v2-access`；策略未发布或仓储不支持按该引用解析时必须拒绝创建/读取，不得回退到日线策略。`internal/quant/contract` 仍是现有 Application Port 的聚合别名包，不能被 `application` 反向导入；横截面研究 Snapshot 契约独立放在 `researchdata`，避免循环依赖。
 
 错误处理：
 
