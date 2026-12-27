@@ -16,8 +16,8 @@ import (
 // Quant Trend 模板的冻结身份常量由本模块拥有。
 const (
 	quantTrendWorkflowTemplateRef     = "quant.trend"
-	quantTrendWorkflowTemplateVersion = "2.0.0"
-	quantTrendRetryPolicyRef          = "quant.trend.retry@2.0.0"
+	quantTrendWorkflowTemplateVersion = "2.0.1"
+	quantTrendRetryPolicyRef          = "quant.trend.retry@2.0.1"
 )
 
 // buildQuantTrendWorkflowTemplate 构建并校验 Quant Trend 冻结工作流模板。
@@ -88,7 +88,7 @@ func buildQuantTrendWorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantTrendRetryPolicyRef,
-				MaxAttempts:          1,
+				MaxAttempts:          2,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
