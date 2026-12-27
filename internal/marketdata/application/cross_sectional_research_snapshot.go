@@ -90,7 +90,7 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	if err != nil {
 		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("read cross-sectional trading calendar: %w", err)
 	}
-	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid || !containsCrossSectionalTradingDate(calendar.TradingDates, request.DecisionDate) ||
+	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid || !containsCrossSectionalDate(calendar.TradingDates, request.DecisionDate) ||
 		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != request.OutcomeEndDate ||
 		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, request.OutcomeEndDate) {
 		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full requested range")
@@ -236,7 +236,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		warnings = append(warnings, "cross_sectional_feature_bars_unavailable:"+symbol)
 	} else {
 		for _, bar := range feature.Bars {
-			if bar.AdjustmentBasis != request.FeatureAdjustmentBasis || !containsCrossSectionalTradingDate(featureDates, bar.TradeDate) {
+			if bar.AdjustmentBasis != request.FeatureAdjustmentBasis || !containsCrossSectionalDate(featureDates, bar.TradeDate) {
 				security.MissingReasons = append(security.MissingReasons, "feature_bar_outside_frozen_calendar_or_adjustment")
 				continue
 			}
@@ -266,7 +266,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		warnings = append(warnings, "cross_sectional_outcome_bars_unavailable:"+symbol)
 	} else {
 		for _, bar := range outcome.Bars {
-			if bar.TradeDate != request.DecisionDate && (bar.AdjustmentBasis != request.OutcomeAdjustmentBasis || !containsCrossSectionalTradingDate(outcomeDates, bar.TradeDate)) {
+			if bar.TradeDate != request.DecisionDate && (bar.AdjustmentBasis != request.OutcomeAdjustmentBasis || !containsCrossSectionalDate(outcomeDates, bar.TradeDate)) {
 				security.MissingReasons = append(security.MissingReasons, "outcome_bar_outside_frozen_calendar_or_adjustment")
 				continue
 			}
@@ -377,6 +377,15 @@ func optionalCrossSectionalValue(value string) *string {
 	}
 	copy := value
 	return &copy
+}
+
+func containsCrossSectionalDate(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
