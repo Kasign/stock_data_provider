@@ -442,7 +442,7 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 		return nil, fmt.Errorf("read Netease CSV header: %w", err)
 	}
 	columns := neteaseCSVColumns(header)
-	for _, required := range []string{"date", "code", "open", "high", "low", "close", "volume", "amount"} {
+	for _, required := range []string{"date", "code", "open", "high", "low", "close"} {
 		if _, ok := columns[required]; !ok {
 			addProviderParseIssue(ctx, -1, required, required, "missing_column", "required CSV column", "header", strings.Join(header, ","), "Netease CSV response is missing a required column")
 			return nil, fmt.Errorf("Netease CSV missing required column %q; header=%q", required, header)
@@ -469,8 +469,8 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			continue
 		}
 		get := func(name string) string {
-			index := columns[name]
-			if index < 0 || index >= len(record) {
+			index, ok := columns[name]
+			if !ok || index < 0 || index >= len(record) {
 				return ""
 			}
 			return strings.TrimSpace(record[index])
@@ -484,8 +484,31 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 		highV, highErr := parseNeteaseNumber(highRaw)
 		lowV, lowErr := parseNeteaseNumber(lowRaw)
 		closeV, closeErr := parseNeteaseNumber(closeRaw)
-		rawVolume, volumeErr := parseNeteaseNumber(volumeRaw)
-		rawAmount, amountErr := parseNeteaseNumber(amountRaw)
+		var rawVolume, rawAmount float64
+		var volumeErr, amountErr error
+		volumePresent, amountPresent := volumeRaw != "", amountRaw != ""
+		if volumePresent {
+			rawVolume, volumeErr = parseNeteaseNumber(volumeRaw)
+		}
+		if amountPresent {
+			rawAmount, amountErr = parseNeteaseNumber(amountRaw)
+		}
+		volumeValid := volumePresent && volumeErr == nil && finiteNumber(rawVolume) && rawVolume >= 0
+		amountValid := amountPresent && amountErr == nil && finiteNumber(rawAmount) && rawAmount >= 0
+		if !volumeValid {
+			code, message := "missing_optional_value", "Netease CSV optional volume is missing and has been omitted"
+			if volumePresent {
+				code, message = "invalid_optional_number", "Netease CSV optional volume is invalid and has been omitted"
+			}
+			addProviderParseIssue(ctx, rowIndex, "volume", "成交量", code, "finite non-negative value when available", "string", volumeRaw, message)
+		}
+		if !amountValid {
+			code, message := "missing_optional_value", "Netease CSV optional amount is missing and has been omitted"
+			if amountPresent {
+				code, message = "invalid_optional_number", "Netease CSV optional amount is invalid and has been omitted"
+			}
+			addProviderParseIssue(ctx, rowIndex, "amount", "成交金额", code, "finite non-negative value when available", "string", amountRaw, message)
+		}
 		if dateErr != nil {
 			addProviderParseIssue(ctx, rowIndex, "trade_date", "日期", "invalid_date", "YYYY-MM-DD", "string", dateRaw, "Netease CSV trade date is invalid")
 		}
@@ -503,8 +526,6 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			{"high", "最高价", highRaw, highErr, highV},
 			{"low", "最低价", lowRaw, lowErr, lowV},
 			{"close", "收盘价", closeRaw, closeErr, closeV},
-			{"volume", "成交量", volumeRaw, volumeErr, rawVolume},
-			{"amount", "成交金额", amountRaw, amountErr, rawAmount},
 		}
 		for _, field := range numericFields {
 			invalid := field.err != nil || !finiteNumber(field.value)
@@ -520,10 +541,8 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 		}
 		if dateErr != nil || rowCode == "" || rowCode != symbol[:6] ||
 			openErr != nil || highErr != nil || lowErr != nil || closeErr != nil ||
-			volumeErr != nil || amountErr != nil || !finiteNumber(openV) || !finiteNumber(highV) ||
-			!finiteNumber(lowV) || !finiteNumber(closeV) || !finiteNumber(rawVolume) ||
-			!finiteNumber(rawAmount) || openV <= 0 || highV <= 0 || lowV <= 0 || closeV <= 0 ||
-			rawVolume < 0 || rawAmount < 0 {
+			!finiteNumber(openV) || !finiteNumber(highV) ||
+			!finiteNumber(lowV) || !finiteNumber(closeV) || openV <= 0 || highV <= 0 || lowV <= 0 || closeV <= 0 {
 			rejectedRows++
 			rowIndex++
 			continue
@@ -536,16 +555,21 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			rowIndex++
 			continue
 		}
+		if !volumeValid {
+			rawVolume = 0
+		}
+		if !amountValid {
+			rawAmount = 0
+		}
 		shares, volumeUnit, amount, amountUnit, quality, reasons := neteaseValidateTradingUnits(rawVolume, rawAmount, lowV, highV)
-		rawVolumeCopy, rawAmountCopy := rawVolume, rawAmount
 		bar := model.DailyBar{
 			Symbol: symbol, TradeDate: tradeDate, Period: "1d",
 			Open: openV, High: highV, Low: lowV, Close: closeV,
 			Volume: shares, Amount: amount, AdjustmentBasis: model.AdjustmentNone,
 			AdjustmentMethod: "netease_raw_ohlc_no_adjustment",
 			Source:           p.Name(), SourceVersion: neteaseVersion,
-			FetchedAt: now, NormalizedAt: now, RawVolume: &rawVolumeCopy,
-			RawVolumeUnit: volumeUnit, RawAmount: &rawAmountCopy, RawAmountUnit: amountUnit,
+			FetchedAt: now, NormalizedAt: now, RawVolume: float64PointerIfValid(rawVolume, volumeValid),
+			RawVolumeUnit: volumeUnit, RawAmount: float64PointerIfValid(rawAmount, amountValid), RawAmountUnit: amountUnit,
 			RawAmountField: "VATURNOVER", VolumeUnit: optionalVolumeUnit(shares, "shares"), AmountUnit: amountUnit,
 			QualityStatus: quality, QualityReasons: reasons,
 			NormalizationVer: normalize.Version,

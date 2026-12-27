@@ -1287,18 +1287,25 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		addProviderParseIssue(ctx, -1, "daily_bars", "timestamp", "empty_result", "at least one timestamp", "array", "0 rows", "TickFlow returned an empty daily K-line series")
 		return nil, errors.New("TickFlow returned no daily K-line rows")
 	}
-	for name, length := range map[string]int{"open": len(data.Open), "high": len(data.High), "low": len(data.Low), "close": len(data.Close), "volume": len(data.Volume)} {
+	for name, length := range map[string]int{"open": len(data.Open), "high": len(data.High), "low": len(data.Low), "close": len(data.Close)} {
 		if length != n {
 			addProviderParseIssue(ctx, -1, name, name, "array_length_mismatch", fmt.Sprintf("length %d matching timestamp", n), "array", strconv.Itoa(length), "TickFlow K-line required field array length does not match timestamp")
 			return nil, fmt.Errorf("TickFlow K-line %s length %d does not match timestamp length %d", name, length, n)
 		}
 	}
-	// 可选数组可以整体缺省，但一旦提供，必须与时间戳一一对应，避免静默错配。
+	// amount/prev_close 可整体缺省，但提供后必须与时间戳一一对应。
 	for name, length := range map[string]int{"amount": len(data.Amount), "prev_close": len(data.PrevClose)} {
 		if length > 0 && length != n {
 			addProviderParseIssue(ctx, -1, name, name, "array_length_mismatch", fmt.Sprintf("length %d or omitted", n), "array", strconv.Itoa(length), "TickFlow K-line optional field array length does not match timestamp")
 			return nil, fmt.Errorf("TickFlow K-line %s length %d does not match timestamp length %d", name, length, n)
 		}
+	}
+	volumeArrayUsable := len(data.Volume) == n
+	if !volumeArrayUsable {
+		addProviderParseIssue(ctx, -1, "volume", "volume", "optional_array_unavailable",
+			fmt.Sprintf("optional array with %d entries", n), "array",
+			fmt.Sprintf("length=%d", len(data.Volume)),
+			"TickFlow volume array is missing or misaligned; valid OHLC rows will be retained without volume")
 	}
 	fetchedAt := providerNowUTC()
 	out := make([]model.DailyBar, 0, n)
@@ -1343,7 +1350,15 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			addProviderParseIssue(ctx, i, "ohlc", "open/high/low/close", "ohlc_invariant_violation", "low <= open/close <= high", "number", "", "TickFlow K-line OHLC values violate price range")
 			return nil, fmt.Errorf("TickFlow OHLC invariant failed on %s", tradeDate)
 		}
-		rawVolume, volumeParseErr := tickflowFloat(data.Volume[i])
+		var rawVolume float64
+		var volumeRaw json.RawMessage
+		var volumeParseErr error
+		if volumeArrayUsable {
+			volumeRaw = data.Volume[i]
+			rawVolume, volumeParseErr = tickflowFloat(volumeRaw)
+		} else {
+			volumeParseErr = errors.New("TickFlow volume array is unavailable")
+		}
 		volumeErr := volumeParseErr
 		var volume *int64
 		quality := model.QualityValid
@@ -1359,7 +1374,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			// 成交量不是价格日线的核心事实；单位或数值无法确认时只舍弃成交量。
 			quality = model.QualityDegraded
 			reasons = append(reasons, "volume_missing_or_invalid")
-			addProviderParseIssue(ctx, i, "volume", "volume", "invalid_optional_value", "finite non-negative integer hands when available", providerJSONValueType(data.Volume[i]), providerJSONPreview(data.Volume[i]), "TickFlow K-line volume is invalid or cannot be converted; OHLC is retained")
+			addProviderParseIssue(ctx, i, "volume", "volume", "invalid_optional_value", "finite non-negative integer hands when available", providerJSONValueType(volumeRaw), providerJSONPreview(volumeRaw), "TickFlow K-line volume is invalid or unavailable; OHLC is retained")
 		}
 
 		var amount, rawAmount *float64
@@ -1405,11 +1420,11 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			AdjustmentMethod: "tickflow_api_" + adjust,
 			Source:           p.Name(), SourceVersion: tickflowVersion,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: "hands",
+			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: optionalVolumeUnitFromPresence(volumeArrayUsable, "hands"),
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
 			NormalizationVer: normalize.Version,
-			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], data.Volume[i], dailyBarJSONValueAt(data.Amount, i), rawAmountUnit, amountUnit),
+			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], dailyBarJSONValueAt(data.Volume, i), dailyBarJSONValueAt(data.Amount, i), rawAmountUnit, amountUnit),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].TradeDate < out[j].TradeDate })
