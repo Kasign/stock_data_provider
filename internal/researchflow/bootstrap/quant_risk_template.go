@@ -16,8 +16,8 @@ import (
 // Quant Risk 模板的冻结身份常量由本模块拥有。
 const (
 	quantRiskWorkflowTemplateRef     = "quant.risk"
-	quantRiskWorkflowTemplateVersion = "2.0.1"
-	quantRiskRetryPolicyRef          = "quant.risk.retry@2.0.0"
+	quantRiskWorkflowTemplateVersion = "2.0.2"
+	quantRiskRetryPolicyRef          = "quant.risk.retry@2.0.1"
 )
 
 // buildQuantRiskWorkflowTemplate 构建并校验 Quant Risk 冻结工作流模板。
@@ -83,7 +83,7 @@ func buildQuantRiskWorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantRiskRetryPolicyRef,
-				MaxAttempts:          1,
+				MaxAttempts:          2,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
