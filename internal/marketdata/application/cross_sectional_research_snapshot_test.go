@@ -46,7 +46,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 			}
 			return app.DailyBarsV2Snapshot{
 				Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentBackward,
-				QualityStatus: app.QualityValid, Bars: []app.DailyBar{crossSectionalTestBar("2026-12-23", app.AdjustmentBackward)},
+				QualityStatus: app.QualityValid, CoverageEvidence: app.DailyBarCoverageEvidence{CoverageSufficient: true}, Bars: []app.DailyBar{crossSectionalTestBar("2026-12-23", app.AdjustmentBackward)},
 			}, nil
 		}
 		if !cutoff.Equal(systemAsOf) || query.StartDate != "2026-12-24" || query.EndDate != "2026-12-26" || query.AdjustmentBasis != app.AdjustmentForward {
@@ -54,7 +54,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		}
 		return app.DailyBarsV2Snapshot{
 			Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
-			QualityStatus: app.QualityValid, Bars: []app.DailyBar{
+			QualityStatus: app.QualityValid, CoverageEvidence: app.DailyBarCoverageEvidence{CoverageSufficient: true}, Bars: []app.DailyBar{
 				crossSectionalTestBar("2026-12-24", app.AdjustmentForward),
 				crossSectionalTestBar("2026-12-25", app.AdjustmentForward),
 			},
