@@ -109,27 +109,25 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 		UniverseKind:                   request.Universe.Kind,
 		UniverseComplete:               true,
 		ExpectedMemberCount:            len(members),
-		QualityStatus:                  "valid",
+		QualityStatus:    "valid",
 	}
 	for _, member := range members {
 		baseClose := member.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:           &baseClose,
 			OutcomeBaseAdjustmentBasis: "none",
-			OutcomeBaseSourceRef:       "source:daily:outcome-base:" + member.symbol,
-			OutcomeBaseQualityStatus:   "valid",
+			OutcomeBaseSourceRef:        "source:daily:outcome-base:" + member.symbol,
+			OutcomeBaseQualityStatus:    "valid",
 			OutcomeBaseEvidence:        &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: baseClose},
 			Membership: researchdata.ResearchUniverseMembership{
-				SecurityID:          member.securityID,
-				Symbol:              member.symbol,
-				Name:                member.symbol,
-				ListedDate:          "2000-01-01",
-				StatusOnDecision:    "listed",
-				BusinessAvailableAt: "2000-01-01T00:00:00Z",
-				SourceRef:           "source:security-master:" + member.symbol,
-				QualityStatus:       "valid",
+				SecurityID:       member.securityID,
+				Symbol:           member.symbol,
+				Name:             member.symbol,
+				StatusOnDecision: "listed",
+				SourceRef:        "source:security-master:" + member.symbol,
+				QualityStatus:    "valid",
 			},
-			QualityStatus: "valid",
+			QualityStatus:    "valid",
 		}
 		closes := []string{"100", "100", "100", "100", "100", member.decisionClose}
 		for index, date := range featureDates {
@@ -138,9 +136,9 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 				TradeDate:       date,
 				Close:           &value,
 				AdjustmentBasis: "none",
-				SourceRef:       fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
+				SourceRef:        fmt.Sprintf("source:daily:%s:%s", member.symbol, date),
 				ProviderCode:    "baostock",
-				QualityStatus:   "valid",
+				QualityStatus:    "valid",
 				TradingStatus:   "traded",
 				CloseEvidence:   &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: value},
 			})
@@ -150,9 +148,9 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 			TradeDate:       "2026-12-14",
 			Close:           &outcome,
 			AdjustmentBasis: "none",
-			SourceRef:       "source:daily:" + member.symbol + ":2026-12-14",
+			SourceRef:        "source:daily:" + member.symbol + ":2026-12-14",
 			ProviderCode:    "baostock",
-			QualityStatus:   "valid",
+			QualityStatus:    "valid",
 			TradingStatus:   "traded",
 			CloseEvidence:   &researchdata.ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: outcome},
 		}}
