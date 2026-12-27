@@ -102,9 +102,9 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 			OutcomeBaseQualityStatus:   "valid",
 			OutcomeBaseEvidence:        evidence,
 			Membership: ResearchUniverseMembership{
-				SecurityID:          "CN-SH-600000",
-				Symbol:              "600000.SH",
-				Name:                "浦发银行",
+				SecurityID:       "CN-SH-600000",
+				Symbol:           "600000.SH",
+				Name:             "浦发银行",
 				StatusOnDecision: "listed",
 				SourceRef:        "source:security-master:decision-date-snapshot",
 				QualityStatus:    "valid",
