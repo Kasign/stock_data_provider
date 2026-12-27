@@ -496,9 +496,9 @@ func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
 func TestBuildAppTradingCalendarSnapshotPreservesImmutableReferenceAndTradingDates(t *testing.T) {
 	observedAt := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	snapshot := &model.TradingCalendarSnapshot{
-		StartDate:        "2026-12-24", EndDate: "2026-12-26",
-		TotalDays:        3, TradingDays: 2,
-		Items:            []model.TradingCalendarDay{
+		StartDate: "2026-12-24", EndDate: "2026-12-26",
+		TotalDays: 3, TradingDays: 2,
+		Items: []model.TradingCalendarDay{
 			{Date: "2026-12-24", IsTradingDay: true},
 			{Date: "2026-12-25", IsTradingDay: false},
 			{Date: "2026-12-26", IsTradingDay: true},
