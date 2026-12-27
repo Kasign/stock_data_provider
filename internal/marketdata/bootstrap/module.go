@@ -216,6 +216,23 @@ func (m *Module) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate 
 	return reader.GetTradingCalendarAsOf(ctx, startDate, endDate, asOf)
 }
 
+// GetHistoricalSecurityIdentityAsOf 通过 Data 本地 PIT 版本表读取指定日期的历史证券身份。
+func (m *Module) GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) (marketdataapp.HistoricalSecurityIdentitySnapshot, error) {
+	if m == nil || m.securityTradingStatus == nil {
+		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, errors.New("Market Data historical security-identity reader is unavailable")
+	}
+	record, err := m.securityTradingStatus.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, asOf)
+	if err != nil {
+		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	if record == nil {
+		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, errors.New("Market Data returned an empty historical security identity")
+	}
+	reader, err := application.NewHistoricalSecurityIdentityReader(m.securityTradingStatus)
+	if err != nil { return marketdataapp.HistoricalSecurityIdentitySnapshot{}, err }
+	return reader.GetHistoricalSecurityIdentityAsOf(ctx, symbol, tradeDate, asOf)
+}
+
 // SearchStocks 通过 Data 自有证券搜索 Application Port 检索名称或代码，不暴露 Provider 实现。
 func (m *Module) SearchStocks(ctx context.Context, query marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
 	if m == nil || m.securitySearch == nil {

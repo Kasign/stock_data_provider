@@ -35,6 +35,7 @@ var _ app.MarketDataReader = (*Reader)(nil)
 var _ app.DailyBarsV2Reader = (*Reader)(nil)
 var _ app.SecuritySearchReader = (*Reader)(nil)
 var _ app.TradingCalendarReader = (*Reader)(nil)
+var _ app.HistoricalSecurityIdentityReader = (*Reader)(nil)
 
 // NewReader creates an Application Port adapter over the existing DataService.
 func NewReader(svc *service.DataService) (*Reader, error) {
@@ -217,6 +218,74 @@ type dailyBarsProviderFilteredBackend interface {
 // the same coverage evaluation that determined the returned series quality.
 type tradingCalendarAsOfBackend interface {
 	TradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error)
+}
+
+// securityTradingStatusAsOfBackend 是 Reader 所需的最窄历史身份查询能力。
+type securityTradingStatusAsOfBackend interface {
+	SecurityTradingStatusAsOf(context.Context, string, string, time.Time) (*model.SecurityTradingStatusSnapshot, error)
+}
+
+// GetHistoricalSecurityIdentityAsOf 将 Data 内部 PIT 交易状态投影为 Quant 可消费的身份事实。
+func (r *Reader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, rawSymbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+	if r == nil || r.backend == nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, errReaderUnavailable
+	}
+	if ctx == nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("context must not be nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	if asOf.IsZero() {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity requires an as-of timestamp")
+	}
+	symbol, err := normalize.NormalizeSymbol(rawSymbol)
+	if err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	backend, ok := r.backend.(securityTradingStatusAsOfBackend)
+	if !ok {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("market-data backend does not expose historical security identity")
+	}
+	record, err := backend.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, asOf)
+	if err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	if record == nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity is empty")
+	}
+	if record.Symbol != symbol || record.TradeDate != tradeDate {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity does not match the requested symbol and date")
+	}
+	membershipStatus := "unknown"
+	listedByDate := false
+	if record.ListingStatusKnown {
+		listingDate, parseErr := time.Parse("2006-01-02", record.ListingDate)
+		if parseErr == nil && listingDate.Format("2006-01-02") == record.ListingDate {
+			listedByDate = !listingDate.After(mustParseResearchDate(tradeDate))
+			if listedByDate {
+				membershipStatus = "listed_by_listing_date_only"
+			} else {
+				membershipStatus = "not_yet_listed"
+			}
+		}
+	}
+	return app.HistoricalSecurityIdentitySnapshot{
+		Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+		TradeDate: tradeDate, SecurityName: record.SecurityName, NameEffectiveFrom: record.NameEffectiveFrom,
+		NameEffectiveTo: record.NameEffectiveTo, ListingDate: record.ListingDate,
+		ListingStatusKnown: record.ListingStatusKnown, ListedByDate: listedByDate,
+		MembershipStatus: membershipStatus, DelistingStatus: string(record.DelistingStatus),
+		TradingDayKnown: record.TradingDayKnown, IsTradingDay: record.IsTradingDay,
+		QualityStatus: app.QualityStatus(record.QualityStatus), QualityReasons: cloneStrings(record.QualityReasons),
+		Source: record.Source, SourceVersion: record.SourceVersion,
+		AvailableAt: clonePointer(record.AvailableAt), SystemObservedAt: clonePointer(record.SystemObservedAt),
+	}, nil
+}
+
+func mustParseResearchDate(value string) time.Time {
+	parsed, _ := time.Parse("2006-01-02", value)
+	return parsed
 }
 
 // GetTradingCalendarAsOf 暴露 Data 已持久化的历史交易日历，不触发第二套日历数据源。
@@ -628,4 +697,20 @@ func containsDailyBarsProvider(values []string, expected string) bool {
 		}
 	}
 	return false
+}
+
+// NewHistoricalSecurityIdentityReader adapts the Data-owned PIT reader without exposing its model type.
+func NewHistoricalSecurityIdentityReader(backend SecurityTradingStatusPITReader) (app.HistoricalSecurityIdentityReader, error) {
+	if backend == nil { return nil, errReaderUnavailable }
+	return &historicalSecurityIdentityReader{backend: backend}, nil
+}
+
+type SecurityTradingStatusPITReader interface {
+	SecurityTradingStatusAsOf(context.Context, string, string, time.Time) (*model.SecurityTradingStatusSnapshot, error)
+}
+
+type historicalSecurityIdentityReader struct { backend SecurityTradingStatusPITReader }
+
+func (r *historicalSecurityIdentityReader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+	return (&Reader{backend: r.backend}).GetHistoricalSecurityIdentityAsOf(ctx, symbol, tradeDate, asOf)
 }

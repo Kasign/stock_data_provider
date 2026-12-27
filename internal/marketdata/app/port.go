@@ -201,6 +201,37 @@ type DailyBarsV2Reader interface {
 	GetDailyBarsV2(ctx context.Context, query DailyBarsQuery) (DailyBarsV2Snapshot, error)
 }
 
+// HistoricalSecurityIdentitySnapshot 是显式证券池在指定交易日的历史身份事实。
+// Identifier 是由规范化交易代码派生的稳定键，不是 Provider 提供的独立证券 ID。
+// ListedByDate 只证明上市日期不晚于目标日；当前事实模型没有实际退市日期，不能据此断言目标日仍在上市。
+type HistoricalSecurityIdentitySnapshot struct {
+	Symbol                 string
+	Identifier             string
+	IdentifierKind         string
+	TradeDate              string
+	SecurityName           string
+	NameEffectiveFrom      string
+	NameEffectiveTo        string
+	ListingDate            string
+	ListingStatusKnown     bool
+	ListedByDate           bool
+	MembershipStatus       string
+	DelistingStatus        string
+	TradingDayKnown        bool
+	IsTradingDay           bool
+	QualityStatus          QualityStatus
+	QualityReasons         []string
+	Source                 string
+	SourceVersion          string
+	AvailableAt            *time.Time
+	SystemObservedAt       *time.Time
+}
+
+// HistoricalSecurityIdentityReader 只读取 Data 已持久化的历史交易状态，不回落实时 Provider。
+type HistoricalSecurityIdentityReader interface {
+	GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) (HistoricalSecurityIdentitySnapshot, error)
+}
+
 // TradingCalendarSnapshot 是 Data 在指定业务截止时点确认的交易日历。
 type TradingCalendarSnapshot struct {
 	CalendarRef      string

@@ -12,6 +12,12 @@ import (
 )
 
 type fakeDataService struct {
+	securityTradingStatus    *model.SecurityTradingStatusSnapshot
+	securityTradingStatusErr error
+	securityStatusCalls      int
+	lastSecuritySymbol       string
+	lastSecurityTradeDate    string
+	lastSecurityAsOf         time.Time
 	tradingCalendar          *model.TradingCalendarSnapshot
 	tradingCalendarErr       error
 	tradingCalendarCalls     int
@@ -43,6 +49,12 @@ type fakeDataService struct {
 	lastAsOf                 time.Time
 	lastFundamentalsAsOf     time.Time
 	lastValuationsAsOf       time.Time
+}
+
+func (f *fakeDataService) SecurityTradingStatusAsOf(_ context.Context, symbol, tradeDate string, asOf time.Time) (*model.SecurityTradingStatusSnapshot, error) {
+	f.securityStatusCalls++
+	f.lastSecuritySymbol, f.lastSecurityTradeDate, f.lastSecurityAsOf = symbol, tradeDate, asOf
+	return f.securityTradingStatus, f.securityTradingStatusErr
 }
 
 func (f *fakeDataService) TradingCalendarAsOf(_ context.Context, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
@@ -852,5 +864,51 @@ func TestReaderSearchStocksRejectsNilContext(t *testing.T) {
 	reader := &Reader{backend: &fakeDataService{}}
 	if _, err := reader.SearchStocks(nil, app.SecuritySearchQuery{Query: "贵州茅台", Limit: 10}); err == nil {
 		t.Fatal("SearchStocks() must reject nil context")
+	}
+}
+
+func TestReaderGetHistoricalSecurityIdentityAsOfUsesPITAndDoesNotClaimDelistingCompleteness(t *testing.T) {
+	asOf := time.Date(2026, 12, 27, 7, 0, 0, 0, time.UTC)
+	observed := asOf.Add(-time.Hour)
+	record := &model.SecurityTradingStatusSnapshot{
+		Symbol: "600000.SH", TradeDate: "2026-12-25", SecurityName: "浦发银行",
+		NameEffectiveFrom: "2026-01-01", ListingDate: "1999-11-10", ListingStatusKnown: true,
+		DelistingStatus: model.DelistingStatusNormal, TradingDayKnown: true, IsTradingDay: true,
+		Source: "tushare", SourceVersion: "fixture-v1", AvailableAt: &observed,
+		SystemObservedAt: &observed, QualityStatus: model.QualityValid,
+	}
+	backend := &fakeDataService{securityTradingStatus: record}
+	reader := &Reader{backend: backend}
+	got, err := reader.GetHistoricalSecurityIdentityAsOf(context.Background(), "600000", "2026-12-25", asOf)
+	if err != nil { t.Fatal(err) }
+	if backend.securityStatusCalls != 1 || backend.lastSecuritySymbol != "600000.SH" ||
+		backend.lastSecurityTradeDate != "2026-12-25" || !backend.lastSecurityAsOf.Equal(asOf) {
+		t.Fatalf("PIT identity query was not forwarded: %+v", backend)
+	}
+	if got.Identifier != "CN_SECURITY_SYMBOL:600000.SH" || got.IdentifierKind != "normalized_symbol" ||
+		!got.ListedByDate || got.MembershipStatus != "listed_by_listing_date_only" ||
+		got.DelistingStatus != string(model.DelistingStatusNormal) || got.AvailableAt == nil ||
+		!got.AvailableAt.Equal(observed) || got.Source != "tushare" {
+		t.Fatalf("historical identity facts were not mapped: %+v", got)
+	}
+	// 当前来源模型没有实际退市日期；不得把 ListingDate 已到或 DelistingStatus=normal
+	// 错当成目标日仍有效的完整成员资格证明。
+	if got.MembershipStatus == "listed" || got.MembershipStatus == "active" {
+		t.Fatalf("identity reader overclaimed historical membership: %+v", got)
+	}
+}
+
+func TestReaderGetHistoricalSecurityIdentityAsOfMarksNotYetListed(t *testing.T) {
+	asOf := time.Date(2026, 12, 27, 7, 0, 0, 0, time.UTC)
+	backend := &fakeDataService{securityTradingStatus: &model.SecurityTradingStatusSnapshot{
+		Symbol: "688001.SH", TradeDate: "2020-01-02", ListingDate: "2020-07-22",
+		ListingStatusKnown: true, Source: "tushare", SourceVersion: "fixture-v1",
+		QualityStatus: model.QualityDegraded,
+	}}
+	reader := &Reader{backend: backend}
+	got, err := reader.GetHistoricalSecurityIdentityAsOf(context.Background(), "688001.SH", "2020-01-02", asOf)
+	if err != nil { t.Fatal(err) }
+	if got.ListedByDate || got.MembershipStatus != "not_yet_listed" {
+		t.Fatalf("pre-listing security must not be treated as a valid member: %+v", got)
 	}
 }
