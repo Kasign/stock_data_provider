@@ -81,7 +81,6 @@ func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
 	}
 }
 
-
 func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
 	now := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	payload, err := json.Marshal(DataAccessPolicy{
