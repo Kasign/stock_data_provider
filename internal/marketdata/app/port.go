@@ -201,6 +201,22 @@ type DailyBarsV2Reader interface {
 	GetDailyBarsV2(ctx context.Context, query DailyBarsQuery) (DailyBarsV2Snapshot, error)
 }
 
+// TradingCalendarSnapshot 是 Data 在指定业务截止时点确认的交易日历。
+type TradingCalendarSnapshot struct {
+	CalendarRef      string
+	StartDate        string
+	EndDate          string
+	QualityStatus    QualityStatus
+	QualityReasons   []string
+	TradingDates     []string
+	SystemObservedAt *time.Time
+}
+
+// TradingCalendarReader 提供历史研究需要的完整交易日列表，不从证券成交日反推日历。
+type TradingCalendarReader interface {
+	GetTradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (TradingCalendarSnapshot, error)
+}
+
 // FundamentalsQuery 定义单证券、单报告期的财务数据读取请求。
 // SystemObservedAtCutoff 沿用既有字段名；非 nil 时表示研究业务截止时间，按分区披露/来源可用时间筛选，
 // 不按系统观察、采集或入库时间限制事后补采的历史财务事实。
