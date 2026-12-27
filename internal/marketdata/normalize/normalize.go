@@ -247,36 +247,55 @@ func ValidateAndSortBars(symbol string, bars []model.DailyBar, start, end string
 			ohlcDiagnosticCount++
 			continue
 		}
-		if b.Volume == nil || *b.Volume < 0 {
-			warnings = append(warnings, "bar_with_unknown_volume_dropped")
-			continue
+		// OHLC 是 Close-based 因子和价格回测的核心事实；成交量、成交额和涨跌幅是可选字段。
+		// 可选字段缺失或单位不可信时只清空该字段并降级，不应把整根有效价格日线丢掉。
+		degradeOptionalField := func(reason, warning string) {
+			if b.QualityStatus == "" || b.QualityStatus == model.QualityValid {
+				b.QualityStatus = model.QualityDegraded
+			}
+			b.QualityReasons = appendReasonUnique(b.QualityReasons, reason)
+			warnings = append(warnings, warning)
 		}
-		if b.VolumeUnit != "shares" {
-			warnings = append(warnings, "bar_with_nonstandard_volume_unit_dropped")
-			continue
+		if b.Volume == nil {
+			b.VolumeUnit = "unknown"
+			degradeOptionalField("volume_missing_from_provider", "bar_volume_missing_degraded")
+		} else if *b.Volume < 0 {
+			b.Volume = nil
+			b.VolumeUnit = "unknown"
+			degradeOptionalField("volume_invalid_or_negative", "bar_volume_invalid_degraded")
+		} else if b.VolumeUnit != "shares" {
+			b.Volume = nil
+			b.VolumeUnit = "unknown"
+			degradeOptionalField("volume_unit_not_shares", "bar_volume_unit_unusable_degraded")
 		}
 		if b.Amount != nil && (!finite(*b.Amount) || *b.Amount < 0) {
-			warnings = append(warnings, "bar_with_invalid_amount_dropped")
-			continue
+			b.Amount = nil
+			b.AmountUnit = "unknown"
+			degradeOptionalField("amount_invalid_or_negative", "bar_amount_invalid_degraded")
 		}
-		if b.Amount != nil && ((*b.Volume == 0 && *b.Amount > 0) || (*b.Volume > 0 && *b.Amount == 0)) {
-			warnings = append(warnings, "bar_amount_volume_zero_mismatch_dropped")
-			continue
+		if b.Amount != nil && b.Volume != nil && ((*b.Volume == 0 && *b.Amount > 0) || (*b.Volume > 0 && *b.Amount == 0)) {
+			if *b.Volume == 0 && *b.Amount > 0 {
+				b.Volume = nil
+				b.VolumeUnit = "unknown"
+				degradeOptionalField("volume_amount_zero_mismatch", "bar_volume_amount_mismatch_degraded")
+			}
+			b.Amount = nil
+			b.AmountUnit = "unknown"
+			degradeOptionalField("amount_volume_zero_mismatch", "bar_amount_volume_mismatch_degraded")
 		}
-		// Amount/volume is a traded-price cross-check only when the OHLC prices
-		// are unadjusted. On forward/backward-adjusted candles, price factors can
-		// legitimately differ from the raw traded-price basis while turnover and
-		// volume remain unadjusted; applying this test would drop valid history.
-		if b.AdjustmentBasis == model.AdjustmentNone && b.Amount != nil && *b.Amount > 0 && *b.Volume > 0 {
+		// Amount/volume 是辅助价格尺度交叉检查，只在未复权且两个可选字段均可用时执行。
+		// 不匹配时只丢弃成交额证据，保留可信 OHLC 和成交量。
+		if b.AdjustmentBasis == model.AdjustmentNone && b.Amount != nil && *b.Amount > 0 && b.Volume != nil && *b.Volume > 0 {
 			averagePrice := *b.Amount / float64(*b.Volume)
 			if averagePrice < b.Low*0.5 || averagePrice > b.High*2 {
-				warnings = append(warnings, "bar_amount_volume_scale_mismatch_dropped")
-				continue
+				b.Amount = nil
+				b.AmountUnit = "unknown"
+				degradeOptionalField("amount_volume_price_scale_mismatch", "bar_amount_volume_scale_mismatch_degraded")
 			}
 		}
 		if b.ChangePercent != nil && !finite(*b.ChangePercent) {
-			warnings = append(warnings, "bar_with_invalid_change_percent_dropped")
-			continue
+			b.ChangePercent = nil
+			degradeOptionalField("change_percent_invalid", "bar_change_percent_invalid_degraded")
 		}
 		switch b.AdjustmentBasis {
 		case model.AdjustmentNone, model.AdjustmentForward, model.AdjustmentBackward:
@@ -297,16 +316,12 @@ func ValidateAndSortBars(symbol string, bars []model.DailyBar, start, end string
 		}
 		b.Symbol = symbol
 		if b.Amount == nil {
+			b.AmountUnit = "unknown"
 			if b.QualityStatus == model.QualityValid || b.QualityStatus == "" {
 				b.QualityStatus = model.QualityDegraded
 			}
-			// AmountUnit describes the actual amount value. A provider cannot assert CNY when amount is null.
-			b.AmountUnit = "unknown"
 			b.QualityReasons = appendReasonUnique(b.QualityReasons, "amount_missing_from_provider")
 			b.QualityReasons = appendReasonUnique(b.QualityReasons, "amount_unit_unknown_because_amount_missing")
-		} else if b.AmountUnit != "CNY" {
-			warnings = append(warnings, "bar_with_nonstandard_amount_unit_dropped")
-			continue
 		}
 		if b.QualityStatus == "" {
 			b.QualityStatus = model.QualityUnknown
