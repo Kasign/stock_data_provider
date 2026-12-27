@@ -322,6 +322,8 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrSecurityTradingStatusFactsSnapshotNotFound, snapshotRef)
 		case app.OrderBookFactsPayloadKind:
 			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrOrderBookFactsSnapshotNotFound, snapshotRef)
+		case app.CrossSectionalResearchPayloadKind:
+			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrCrossSectionalResearchSnapshotNotFound, snapshotRef)
 		default:
 			return authorizedSnapshotRow{}, fmt.Errorf("%w: %s", ErrDailyBarsCloseSeriesSnapshotNotFound, snapshotRef)
 		}

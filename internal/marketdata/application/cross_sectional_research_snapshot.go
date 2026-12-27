@@ -90,7 +90,7 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	if err != nil {
 		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("read cross-sectional trading calendar: %w", err)
 	}
-	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid ||
+	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid || !containsCrossSectionalTradingDate(calendar.TradingDates, request.DecisionDate) ||
 		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != request.OutcomeEndDate ||
 		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, request.OutcomeEndDate) {
 		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full requested range")
@@ -126,6 +126,9 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 			return CrossSectionalResearchSnapshotReferences{}, err
 		}
 		member, security, sources, warnings := c.readCrossSectionalSecurity(ctx, symbol, request)
+		if err := ctx.Err(); err != nil {
+			return CrossSectionalResearchSnapshotReferences{}, err
+		}
 		payload.Securities = append(payload.Securities, security)
 		for source, version := range sources {
 			if previous, exists := sourceVersions[source]; exists && previous != version {
@@ -191,7 +194,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	}
 	sources := map[string]string{}
 	warnings := []string{}
-	identityUsable := identityErr == nil && identity.Symbol == symbol
+	identityUsable := identityErr == nil && identity.Symbol == symbol && strings.TrimSpace(identity.Identifier) != "" && strings.TrimSpace(identity.IdentifierKind) != ""
 	if identityUsable {
 		security.Membership.SecurityID = identity.Identifier
 		security.Membership.IdentifierKind = identity.IdentifierKind
@@ -273,6 +276,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 					security.OutcomeBaseQualityStatus = bar.QualityStatus
 					if security.OutcomeBaseQualityStatus == "" {
 						security.OutcomeBaseQualityStatus = app.QualityUnknown
+					}
+					if security.OutcomeBaseQualityStatus != app.QualityValid {
+						security.MissingReasons = append(security.MissingReasons, "outcome_base_close_quality_degraded")
 					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
 					algorithm := bar.AdjustmentAlgorithmVersion

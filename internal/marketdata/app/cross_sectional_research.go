@@ -156,7 +156,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 				return fmt.Errorf("outcome base close for %s lacks matching adjustment or exact source evidence", m.Symbol)
 			}
 			for _, bar := range security.OutcomeBars {
-				if bar.AdjustmentAlgorithmVersion != "" && bar.AdjustmentAlgorithmVersion != security.OutcomeBaseAdjustmentAlgorithmVersion {
+				if bar.AdjustmentAlgorithmVersion != security.OutcomeBaseAdjustmentAlgorithmVersion {
 					return fmt.Errorf("outcome base close for %s uses a different adjustment algorithm", m.Symbol)
 				}
 			}
@@ -188,7 +188,7 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 	previous := ""
 	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
-			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis ||
+			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis || !validDailyBarsCloseSeriesNonBlank(bar.AdjustmentAlgorithmVersion) ||
 			!validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.ProviderCode) ||
 			bar.QualityStatus == "" {
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
