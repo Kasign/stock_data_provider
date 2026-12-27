@@ -11,7 +11,6 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
-	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
 )
 
 var ErrCrossSectionalResearchSnapshotCreationUnavailable = errors.New("cross-sectional research snapshot creator unavailable")
@@ -277,6 +276,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 					security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis
 					security.OutcomeBaseSourceRef = bar.Source
 					security.OutcomeBaseQualityStatus = bar.QualityStatus
+					if security.OutcomeBaseQualityStatus == "" {
+						security.OutcomeBaseQualityStatus = app.QualityUnknown
+					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
 					algorithm := bar.AdjustmentAlgorithmVersion
 					if algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
