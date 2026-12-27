@@ -82,7 +82,9 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 }
 
 func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing(t *testing.T) {
+	barsCalls := 0
 	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+		barsCalls++
 		return app.DailyBarsV2Snapshot{
 			Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
 			QualityStatus: app.QualityUnknown,
@@ -102,6 +104,9 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 	}, nil, nil)
 	if security.Membership.Symbol != "000001" || security.Membership.SourceRef != "explicit_symbols" {
 		t.Fatalf("explicit membership was lost when PIT identity was unavailable: %+v", security.Membership)
+	}
+	if barsCalls != 0 || len(security.FeatureBars) != 0 || len(security.OutcomeBars) != 0 {
+		t.Fatalf("a member without PIT identity must be excluded from calculations: bars=%d security=%+v", barsCalls, security)
 	}
 	if security.QualityStatus != app.QualityDegraded || len(security.MissingReasons) == 0 || len(warnings) == 0 {
 		t.Fatalf("identity and bar gaps must degrade only this member: %+v warnings=%v", security, warnings)
