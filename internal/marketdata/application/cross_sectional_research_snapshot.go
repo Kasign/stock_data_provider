@@ -126,7 +126,9 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		HistoryStartDate:       request.HistoryStartDate,
 		OutcomeEndDate:         request.OutcomeEndDate,
 		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+		FeatureAdjustmentReferenceDate: request.DecisionDate,
 		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentReferenceDate: request.OutcomeEndDate,
 		TradingCalendarRef:     calendar.CalendarRef,
 		FeatureTradingDates:    featureDates,
 		OutcomeTradingDates:    outcomeDates,
@@ -330,6 +332,10 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				security.MissingReasons = append(security.MissingReasons, "feature_bar_outside_frozen_calendar_or_adjustment")
 				continue
 			}
+			if request.FeatureAdjustmentBasis != app.AdjustmentNone && bar.AdjustmentReferenceDate != request.DecisionDate {
+				security.MissingReasons = append(security.MissingReasons, "feature_adjustment_reference_date_mismatch")
+				continue
+			}
 			mapped, ok := mapCrossSectionalResearchBar(bar)
 			if !ok {
 				security.MissingReasons = append(security.MissingReasons, "feature_bar_exact_source_evidence_unavailable")
@@ -372,6 +378,10 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		for _, bar := range outcome.Bars {
 			if bar.TradeDate != request.DecisionDate && (bar.AdjustmentBasis != request.OutcomeAdjustmentBasis || !containsCrossSectionalDate(outcomeDates, bar.TradeDate)) {
 				security.MissingReasons = append(security.MissingReasons, "outcome_bar_outside_frozen_calendar_or_adjustment")
+				continue
+			}
+			if request.OutcomeAdjustmentBasis != app.AdjustmentNone && bar.AdjustmentReferenceDate != request.OutcomeEndDate {
+				security.MissingReasons = append(security.MissingReasons, "outcome_adjustment_reference_date_mismatch")
 				continue
 			}
 			mapped, ok := mapCrossSectionalResearchBar(bar)

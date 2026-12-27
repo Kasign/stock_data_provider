@@ -30,8 +30,10 @@ type CrossSectionalResearchPayload struct {
 	HistoryStartDate                  string                           `json:"history_start_date"`
 	OutcomeEndDate                    string                           `json:"outcome_end_date"`
 	FeatureAdjustmentBasis            AdjustmentBasis                  `json:"feature_adjustment_basis"`
+	FeatureAdjustmentReferenceDate    string                           `json:"feature_adjustment_reference_date"`
 	FeatureAdjustmentAlgorithmVersion string                           `json:"feature_adjustment_algorithm_version"`
 	OutcomeAdjustmentBasis            AdjustmentBasis                  `json:"outcome_adjustment_basis"`
+	OutcomeAdjustmentReferenceDate    string                           `json:"outcome_adjustment_reference_date"`
 	OutcomeAdjustmentAlgorithmVersion string                           `json:"outcome_adjustment_algorithm_version"`
 	TradingCalendarRef                string                           `json:"trading_calendar_ref"`
 	FeatureTradingDates               []string                         `json:"feature_trading_dates"`
@@ -123,7 +125,8 @@ func (p CrossSectionalResearchPayload) Validate() error {
 	if err != nil || systemAsOf.IsZero() || systemAsOf.Location() != time.UTC || systemAsOf.Before(decisionAsOf) {
 		return errors.New("cross-sectional research system_as_of must be UTC and not before decision_as_of")
 	}
-	if !validCrossSectionalAdjustmentAlgorithm(p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion, hasCrossSectionalFeatureBars(p.Securities)) ||
+	if p.FeatureAdjustmentReferenceDate != p.DecisionDate || p.OutcomeAdjustmentReferenceDate != p.OutcomeEndDate ||
+		!validCrossSectionalAdjustmentAlgorithm(p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion, hasCrossSectionalFeatureBars(p.Securities)) ||
 		!validCrossSectionalAdjustmentAlgorithm(p.OutcomeAdjustmentBasis, p.OutcomeAdjustmentAlgorithmVersion, hasCrossSectionalOutcomeBars(p.Securities)) ||
 		!validCrossSectionalTradingDates(p.FeatureTradingDates, p.HistoryStartDate, p.DecisionDate, true) ||
 		!validCrossSectionalTradingDates(p.OutcomeTradingDates, p.DecisionDate, p.OutcomeEndDate, false) {

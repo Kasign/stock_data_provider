@@ -131,6 +131,7 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 	return app.DailyBar{
 		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
 		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
+		AdjustmentReferenceDate: crossSectionalTestReferenceDate(basis),
 		QualityStatus: app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
 			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
@@ -138,6 +139,16 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
 		},
 	}
+}
+
+func crossSectionalTestReferenceDate(basis app.AdjustmentBasis) string {
+	if basis == app.AdjustmentBackward {
+		return "2026-12-24"
+	}
+	if basis == app.AdjustmentForward {
+		return "2026-12-26"
+	}
+	return ""
 }
 
 func stringPointer(value string) *string {
