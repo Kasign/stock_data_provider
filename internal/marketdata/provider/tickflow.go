@@ -247,7 +247,7 @@ func (p *TickFlow) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quo
 		}
 	}
 	rawVolumeCopy := *rawVolume
-	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
+	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
 	report, validationErr := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)
 	if validationErr != nil {
@@ -1398,7 +1398,6 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		} else {
 			addProviderParseIssue(ctx, i, "prev_close", "prev_close", "not_exposed_by_provider_contract", "provider previous close when exposed", "missing", "", "TickFlow K-line response does not expose previous close; change percent requires chronological-close derivation")
 		}
-		rawVolumeCopy := rawVolume
 		out = append(out, model.DailyBar{
 			Symbol: symbol, TradeDate: tradeDate, Period: "1d",
 			Open: open, High: high, Low: low, Close: closePrice, Volume: volume,
@@ -1406,9 +1405,9 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			AdjustmentMethod: "tickflow_api_" + adjust,
 			Source:           p.Name(), SourceVersion: tickflowVersion,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands",
+			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: "hands",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
-			VolumeUnit: "shares", AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
+			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
 			NormalizationVer: normalize.Version,
 			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], data.Volume[i], dailyBarJSONValueAt(data.Amount, i), rawAmountUnit, amountUnit),
 		})
