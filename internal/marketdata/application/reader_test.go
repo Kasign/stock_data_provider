@@ -909,7 +909,9 @@ func TestReaderGetHistoricalSecurityIdentityAsOfMarksNotYetListed(t *testing.T) 
 	}}
 	reader := &Reader{backend: backend}
 	got, err := reader.GetHistoricalSecurityIdentityAsOf(context.Background(), "688001.SH", "2020-01-02", asOf)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got.ListedByDate || got.MembershipStatus != "not_yet_listed" {
 		t.Fatalf("pre-listing security must not be treated as a valid member: %+v", got)
 	}
