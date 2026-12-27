@@ -28,6 +28,12 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 	if err := request.Validate(); err != nil {
 		t.Fatalf("valid request rejected: %v", err)
 	}
+	// 空名单表示来源选择交给 Data；不是缺少来源证据。
+	request.AllowedProviderCodes = nil
+	if err := request.Validate(); err != nil {
+		t.Fatalf("request without provider restriction rejected: %v", err)
+	}
+	request = validResearchSnapshotRequest()
 
 	tests := map[string]func(*ResearchDataSnapshotRequest){
 		"decision_as_of_next_shanghai_day": func(request *ResearchDataSnapshotRequest) {
@@ -44,9 +50,6 @@ func TestResearchDataSnapshotRequestValidate(t *testing.T) {
 		},
 		"unsupported_adjustment": func(request *ResearchDataSnapshotRequest) {
 			request.FeatureAdjustmentBasis = "mixed"
-		},
-		"empty_provider_allowlist": func(request *ResearchDataSnapshotRequest) {
-			request.AllowedProviderCodes = nil
 		},
 	}
 	for name, mutate := range tests {
@@ -147,6 +150,12 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 	}
 	if err := snapshot.Validate(request); err != nil {
 		t.Fatalf("valid split-cutoff snapshot rejected: %v", err)
+	}
+	// 不限制 Provider 时，仍要求每条日线携带真实来源与精确值证据。
+	unrestrictedRequest := request
+	unrestrictedRequest.AllowedProviderCodes = nil
+	if err := snapshot.Validate(unrestrictedRequest); err != nil {
+		t.Fatalf("snapshot with Data-selected providers rejected: %v", err)
 	}
 
 	indexRequest := request

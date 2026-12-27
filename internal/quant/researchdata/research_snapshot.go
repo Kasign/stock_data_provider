@@ -62,7 +62,7 @@ func (request ResearchDataSnapshotRequest) Validate() error {
 		!validResearchAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
 		!validResearchStringSet(request.RequiredFields, true) ||
 		!containsResearchString(request.RequiredFields, "close") ||
-		!validResearchStringSet(request.AllowedProviderCodes, false) {
+		!validResearchStringSet(request.AllowedProviderCodes, true) {
 		return ErrInvalidResearchDataSnapshotRequest
 	}
 	shanghai, err := time.LoadLocation("Asia/Shanghai")
@@ -420,7 +420,7 @@ func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, re
 			!validResearchAdjustmentBasis(bar.AdjustmentBasis) || bar.AdjustmentBasis != adjustmentBasis ||
 			(adjustmentBasis != "none" && (adjustmentAlgorithmVersion == "" || bar.AdjustmentAlgorithmVersion != adjustmentAlgorithmVersion)) ||
 			(adjustmentBasis == "none" && bar.AdjustmentAlgorithmVersion != "") ||
-			!containsResearchString(allowedProviderCodes, bar.ProviderCode) {
+			(len(allowedProviderCodes) > 0 && !containsResearchString(allowedProviderCodes, bar.ProviderCode)) {
 			return fmt.Errorf("invalid daily bar identity, order, or evidence")
 		}
 		if outcome && bar.TradeDate <= startDate {
