@@ -21,83 +21,83 @@ const (
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
 // 这里不能引用 Quant DTO，Server Adapter 再负责把它映射成 Quant 的研究数据结构。
 type CrossSectionalResearchPayload struct {
-	SchemaVersion string ` + "`json:"schema_version"`" + `
-	PayloadKind string ` + "`json:"payload_kind"`" + `
-	DecisionDate string ` + "`json:"decision_date"`" + `
-	DecisionAsOf string ` + "`json:"decision_as_of"`" + `
-	ResearchSystemAsOf string ` + "`json:"research_system_as_of"`" + `
-	HistoryStartDate string ` + "`json:"history_start_date"`" + `
-	OutcomeEndDate string ` + "`json:"outcome_end_date"`" + `
-	FeatureAdjustmentBasis AdjustmentBasis ` + "`json:"feature_adjustment_basis"`" + `
-	OutcomeAdjustmentBasis AdjustmentBasis ` + "`json:"outcome_adjustment_basis"`" + `
-	TradingCalendarRef string ` + "`json:"trading_calendar_ref"`" + `
-	FeatureTradingDates []string ` + "`json:"feature_trading_dates"`" + `
-	OutcomeTradingDates []string ` + "`json:"outcome_trading_dates"`" + `
-	UniverseKind string ` + "`json:"universe_kind"`" + `
-	UniverseComplete bool ` + "`json:"universe_complete"`" + `
-	ExpectedMemberCount int ` + "`json:"expected_member_count"`" + `
-	Securities []CrossSectionalResearchSecurity ` + "`json:"securities"`" + `
-	QualityStatus QualityStatus ` + "`json:"quality_status"`" + `
-	Warnings []string ` + "`json:"warnings"`" + `
+	SchemaVersion string `json:"schema_version"`
+	PayloadKind string `json:"payload_kind"`
+	DecisionDate string `json:"decision_date"`
+	DecisionAsOf string `json:"decision_as_of"`
+	ResearchSystemAsOf string `json:"research_system_as_of"`
+	HistoryStartDate string `json:"history_start_date"`
+	OutcomeEndDate string `json:"outcome_end_date"`
+	FeatureAdjustmentBasis AdjustmentBasis `json:"feature_adjustment_basis"`
+	OutcomeAdjustmentBasis AdjustmentBasis `json:"outcome_adjustment_basis"`
+	TradingCalendarRef string `json:"trading_calendar_ref"`
+	FeatureTradingDates []string `json:"feature_trading_dates"`
+	OutcomeTradingDates []string `json:"outcome_trading_dates"`
+	UniverseKind string `json:"universe_kind"`
+	UniverseComplete bool `json:"universe_complete"`
+	ExpectedMemberCount int `json:"expected_member_count"`
+	Securities []CrossSectionalResearchSecurity `json:"securities"`
+	QualityStatus QualityStatus `json:"quality_status"`
+	Warnings []string `json:"warnings"`
 }
 
 // CrossSectionalResearchSecurity 即使缺少行情，也保留显式证券池中的成员记录。
 type CrossSectionalResearchSecurity struct {
-	Membership CrossSectionalResearchMembership ` + "`json:"membership"`" + `
-	OutcomeBaseClose *string ` + "`json:"outcome_base_close,omitempty"`" + `
-	OutcomeBaseAdjustmentBasis AdjustmentBasis ` + "`json:"outcome_base_adjustment_basis,omitempty"`" + `
-	OutcomeBaseSourceRef string ` + "`json:"outcome_base_source_ref,omitempty"`" + `
-	OutcomeBaseQualityStatus QualityStatus ` + "`json:"outcome_base_quality_status,omitempty"`" + `
-	OutcomeBaseEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"outcome_base_evidence,omitempty"`" + `
-	OutcomeBaseAdjustmentAlgorithmVersion string ` + "`json:"outcome_base_adjustment_algorithm_version,omitempty"`" + `
-	FeatureBars []CrossSectionalResearchBar ` + "`json:"feature_bars"`" + `
-	OutcomeBars []CrossSectionalResearchBar ` + "`json:"outcome_bars"`" + `
-	QualityStatus QualityStatus ` + "`json:"quality_status"`" + `
-	MissingReasons []string ` + "`json:"missing_reasons"`" + `
+	Membership CrossSectionalResearchMembership `json:"membership"`
+	OutcomeBaseClose *string `json:"outcome_base_close,omitempty"`
+	OutcomeBaseAdjustmentBasis AdjustmentBasis `json:"outcome_base_adjustment_basis,omitempty"`
+	OutcomeBaseSourceRef string `json:"outcome_base_source_ref,omitempty"`
+	OutcomeBaseQualityStatus QualityStatus `json:"outcome_base_quality_status,omitempty"`
+	OutcomeBaseEvidence *CrossSectionalResearchDecimalEvidence `json:"outcome_base_evidence,omitempty"`
+	OutcomeBaseAdjustmentAlgorithmVersion string `json:"outcome_base_adjustment_algorithm_version,omitempty"`
+	FeatureBars []CrossSectionalResearchBar `json:"feature_bars"`
+	OutcomeBars []CrossSectionalResearchBar `json:"outcome_bars"`
+	QualityStatus QualityStatus `json:"quality_status"`
+	MissingReasons []string `json:"missing_reasons"`
 }
 
 // SecurityID 是规范化代码派生键时，必须明确标记其类型，不能伪称 Provider 独立 ID。
 type CrossSectionalResearchMembership struct {
-	SecurityID string ` + "`json:"security_id"`" + `
-	IdentifierKind string ` + "`json:"identifier_kind"`" + `
-	Symbol string ` + "`json:"symbol"`" + `
-	Name string ` + "`json:"name"`" + `
-	StatusOnDecision string ` + "`json:"status_on_decision"`" + `
-	SourceRef string ` + "`json:"source_ref"`" + `
-	QualityStatus QualityStatus ` + "`json:"quality_status"`" + `
+	SecurityID string `json:"security_id"`
+	IdentifierKind string `json:"identifier_kind"`
+	Symbol string `json:"symbol"`
+	Name string `json:"name"`
+	StatusOnDecision string `json:"status_on_decision"`
+	SourceRef string `json:"source_ref"`
+	QualityStatus QualityStatus `json:"quality_status"`
 }
 
 // CrossSectionalResearchBar 保存研究所需的精确值；可选字段缺失时保持 nil。
 type CrossSectionalResearchBar struct {
-	TradeDate string ` + "`json:"trade_date"`" + `
-	Open *string ` + "`json:"open,omitempty"`" + `
-	High *string ` + "`json:"high,omitempty"`" + `
-	Low *string ` + "`json:"low,omitempty"`" + `
-	Close *string ` + "`json:"close,omitempty"`" + `
-	Volume *string ` + "`json:"volume,omitempty"`" + `
-	Amount *string ` + "`json:"amount,omitempty"`" + `
-	AdjustmentBasis AdjustmentBasis ` + "`json:"adjustment_basis"`" + `
-	AdjustmentAlgorithmVersion string ` + "`json:"adjustment_algorithm_version,omitempty"`" + `
-	TradingStatus string ` + "`json:"trading_status"`" + `
-	SourceRef string ` + "`json:"source_ref"`" + `
-	ProviderCode string ` + "`json:"provider_code"`" + `
-	QualityStatus QualityStatus ` + "`json:"quality_status"`" + `
-	QualityReasons []string ` + "`json:"quality_reasons"`" + `
-	OpenEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"open_evidence,omitempty"`" + `
-	HighEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"high_evidence,omitempty"`" + `
-	LowEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"low_evidence,omitempty"`" + `
-	CloseEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"close_evidence,omitempty"`" + `
-	VolumeEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"volume_evidence,omitempty"`" + `
-	AmountEvidence *CrossSectionalResearchDecimalEvidence ` + "`json:"amount_evidence,omitempty"`" + `
+	TradeDate string `json:"trade_date"`
+	Open *string `json:"open,omitempty"`
+	High *string `json:"high,omitempty"`
+	Low *string `json:"low,omitempty"`
+	Close *string `json:"close,omitempty"`
+	Volume *string `json:"volume,omitempty"`
+	Amount *string `json:"amount,omitempty"`
+	AdjustmentBasis AdjustmentBasis `json:"adjustment_basis"`
+	AdjustmentAlgorithmVersion string `json:"adjustment_algorithm_version,omitempty"`
+	TradingStatus string `json:"trading_status"`
+	SourceRef string `json:"source_ref"`
+	ProviderCode string `json:"provider_code"`
+	QualityStatus QualityStatus `json:"quality_status"`
+	QualityReasons []string `json:"quality_reasons"`
+	OpenEvidence *CrossSectionalResearchDecimalEvidence `json:"open_evidence,omitempty"`
+	HighEvidence *CrossSectionalResearchDecimalEvidence `json:"high_evidence,omitempty"`
+	LowEvidence *CrossSectionalResearchDecimalEvidence `json:"low_evidence,omitempty"`
+	CloseEvidence *CrossSectionalResearchDecimalEvidence `json:"close_evidence,omitempty"`
+	VolumeEvidence *CrossSectionalResearchDecimalEvidence `json:"volume_evidence,omitempty"`
+	AmountEvidence *CrossSectionalResearchDecimalEvidence `json:"amount_evidence,omitempty"`
 }
 
 // CrossSectionalResearchDecimalEvidence 保留 Provider 原始数值 token 与精度证据。
 type CrossSectionalResearchDecimalEvidence struct {
-	EvidenceKind string ` + "`json:"evidence_kind"`" + `
-	SourceToken string ` + "`json:"source_token"`" + `
-	SourceFractionDigits *int ` + "`json:"source_fraction_digits,omitempty"`" + `
-	ProtocolScale *int ` + "`json:"protocol_scale,omitempty"`" + `
-	UnitConversionFactor string ` + "`json:"unit_conversion_factor,omitempty"`" + `
+	EvidenceKind string `json:"evidence_kind"`
+	SourceToken string `json:"source_token"`
+	SourceFractionDigits *int `json:"source_fraction_digits,omitempty"`
+	ProtocolScale *int `json:"protocol_scale,omitempty"`
+	UnitConversionFactor string `json:"unit_conversion_factor,omitempty"`
 }
 
 // Validate 先验证快照最重要的身份与成员完整性，单证券行情缺失通过 MissingReasons 降级。
@@ -212,25 +212,25 @@ func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]Daily
 
 // CrossSectionalResearchManifest 固定快照调用方、用途、决策时间与实际来源。
 type CrossSectionalResearchManifest struct {
-	SchemaVersion string ` + "`json:"schema_version"`" + `
-	SnapshotRef string ` + "`json:"snapshot_ref"`" + `
-	ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
-	CallerRef string ` + "`json:"caller_ref"`" + `
-	PurposeCode string ` + "`json:"purpose_code"`" + `
-	DecisionDate string ` + "`json:"decision_date"`" + `
-	DecisionAsOf string ` + "`json:"decision_as_of"`" + `
-	ResearchSystemAsOf string ` + "`json:"research_system_as_of"`" + `
-	Sources []DailyBarsCloseSeriesSource ` + "`json:"sources"`" + `
+	SchemaVersion string `json:"schema_version"`
+	SnapshotRef string `json:"snapshot_ref"`
+	ManifestFingerprint string `json:"manifest_fingerprint"`
+	CallerRef string `json:"caller_ref"`
+	PurposeCode string `json:"purpose_code"`
+	DecisionDate string `json:"decision_date"`
+	DecisionAsOf string `json:"decision_as_of"`
+	ResearchSystemAsOf string `json:"research_system_as_of"`
+	Sources []DailyBarsCloseSeriesSource `json:"sources"`
 }
 
 type crossSectionalManifestFingerprintInput struct {
-	SchemaVersion string ` + "`json:"schema_version"`" + `
-	CallerRef string ` + "`json:"caller_ref"`" + `
-	PurposeCode string ` + "`json:"purpose_code"`" + `
-	DecisionDate string ` + "`json:"decision_date"`" + `
-	DecisionAsOf string ` + "`json:"decision_as_of"`" + `
-	ResearchSystemAsOf string ` + "`json:"research_system_as_of"`" + `
-	Sources []DailyBarsCloseSeriesSource ` + "`json:"sources"`" + `
+	SchemaVersion string `json:"schema_version"`
+	CallerRef string `json:"caller_ref"`
+	PurposeCode string `json:"purpose_code"`
+	DecisionDate string `json:"decision_date"`
+	DecisionAsOf string `json:"decision_as_of"`
+	ResearchSystemAsOf string `json:"research_system_as_of"`
+	Sources []DailyBarsCloseSeriesSource `json:"sources"`
 }
 
 // BuildCrossSectionalResearchSnapshot 为 Data Payload 生成内容指纹和不可变引用。
@@ -263,8 +263,8 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 		return CrossSectionalResearchSnapshot{}, err
 	}
 	refInput, err := json.Marshal(struct {
-		ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
-		PayloadFingerprint string ` + "`json:"payload_fingerprint"`" + `
+		ManifestFingerprint string `json:"manifest_fingerprint"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return CrossSectionalResearchSnapshot{}, err
@@ -312,8 +312,8 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 		return errors.New("cross-sectional snapshot manifest fingerprint mismatch")
 	}
 	refInput, err := json.Marshal(struct {
-		ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
-		PayloadFingerprint string ` + "`json:"payload_fingerprint"`" + `
+		ManifestFingerprint string `json:"manifest_fingerprint"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return err
