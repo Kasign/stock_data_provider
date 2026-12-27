@@ -8,6 +8,29 @@ import (
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantresearchdata "example.com/stock-analysis-flow/internal/quant/researchdata"
+)
+
+// Research Data Snapshot 是 Data-owned PIT 面板的 Quant 公开契约。
+type (
+	ResearchDataSnapshotRequest         = quantresearchdata.ResearchDataSnapshotRequest
+	ResearchDataSnapshotReferences      = quantresearchdata.ResearchDataSnapshotReferences
+	ResearchDataSnapshotReadRequest     = quantresearchdata.ResearchDataSnapshotReadRequest
+	ResearchDataSnapshot                = quantresearchdata.ResearchDataSnapshot
+	ResearchDataSnapshotCreator         = quantresearchdata.ResearchDataSnapshotCreator
+	ResearchDataSnapshotReader          = quantresearchdata.ResearchDataSnapshotReader
+	ResearchUniverseKind                = quantresearchdata.ResearchUniverseKind
+	ResearchUniverseSpec                = quantresearchdata.ResearchUniverseSpec
+	ResearchUniverseMembership          = quantresearchdata.ResearchUniverseMembership
+	ResearchSecurityPanel               = quantresearchdata.ResearchSecurityPanel
+	ResearchDailyBar                    = quantresearchdata.ResearchDailyBar
+	ResearchDecimalEvidence              = quantresearchdata.ResearchDecimalEvidence
+)
+
+const (
+	ResearchDataPurposeCode                   = quantresearchdata.ResearchDataPurposeCode
+	ResearchDataSnapshotPayloadKind           = quantresearchdata.ResearchDataSnapshotPayloadKind
+	ResearchUniverseExplicitSymbols           = quantresearchdata.ResearchUniverseExplicitSymbols
 )
 
 // Data Snapshot 端口与 DTO。

@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
-	quantresearchdata "example.com/stock-analysis-flow/internal/quant/researchdata"
+	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 )
 
 // quantResearchDataSnapshotPort 是横截面研究所需的最窄 Data 边界。
@@ -33,24 +33,24 @@ func newQuantResearchDataSnapshotAdapter(data quantResearchDataSnapshotPort) (*q
 // CreateResearchDataSnapshot 将 Quant 的显式证券池请求转换为 Data-owned PIT Snapshot 请求。
 // 当前 Data 只承诺 explicit_symbols；不把当前证券目录冒充历史全市场或指数成分股。
 func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshot(
-	ctx context.Context, request quantresearchdata.ResearchDataSnapshotRequest,
-) (quantresearchdata.ResearchDataSnapshotReferences, error) {
+	ctx context.Context, request quantcontract.ResearchDataSnapshotRequest,
+) (quantcontract.ResearchDataSnapshotReferences, error) {
 	if a == nil || a.data == nil || ctx == nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, errors.New("Quant research-data Snapshot creator unavailable")
+		return quantcontract.ResearchDataSnapshotReferences{}, errors.New("Quant research-data Snapshot creator unavailable")
 	}
 	if err := request.Validate(); err != nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, err
+		return quantcontract.ResearchDataSnapshotReferences{}, err
 	}
-	if request.Universe.Kind != quantresearchdata.ResearchUniverseExplicitSymbols {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, errors.New("Data cross-sectional creator currently supports explicit_symbols only")
+	if request.Universe.Kind != quantcontract.ResearchUniverseExplicitSymbols {
+		return quantcontract.ResearchDataSnapshotReferences{}, errors.New("Data cross-sectional creator currently supports explicit_symbols only")
 	}
 	featureBasis, err := crossSectionalAdjustmentBasis(request.FeatureAdjustmentBasis)
 	if err != nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, err
+		return quantcontract.ResearchDataSnapshotReferences{}, err
 	}
 	outcomeBasis, err := crossSectionalAdjustmentBasis(request.OutcomeAdjustmentBasis)
 	if err != nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, err
+		return quantcontract.ResearchDataSnapshotReferences{}, err
 	}
 	refs, err := a.data.CreateCrossSectionalResearchSnapshot(ctx, marketdatacontract.CrossSectionalResearchCreateRequest{
 		Symbols:                  append([]string(nil), request.Universe.Symbols...),
@@ -63,42 +63,42 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshot(
 		ResearchSystemAsOf:       request.ResearchSystemAsOf.UTC(),
 		FeatureAdjustmentBasis:   featureBasis,
 		OutcomeAdjustmentBasis:   outcomeBasis,
-	}, quantresearchdata.ResearchDataPurposeCode)
+	}, quantcontract.ResearchDataPurposeCode)
 	if err != nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, fmt.Errorf("Data CreateCrossSectionalResearchSnapshot: %w", err)
+		return quantcontract.ResearchDataSnapshotReferences{}, fmt.Errorf("Data CreateCrossSectionalResearchSnapshot: %w", err)
 	}
-	result := quantresearchdata.ResearchDataSnapshotReferences{
+	result := quantcontract.ResearchDataSnapshotReferences{
 		SnapshotRef: refs.SnapshotRef, AuthorizationRef: refs.AuthorizationRef,
 	}
 	if err := result.Validate(); err != nil {
-		return quantresearchdata.ResearchDataSnapshotReferences{}, fmt.Errorf("Data returned invalid cross-sectional references: %w", err)
+		return quantcontract.ResearchDataSnapshotReferences{}, fmt.Errorf("Data returned invalid cross-sectional references: %w", err)
 	}
 	return result, nil
 }
 
 // ReadAuthorizedResearchDataSnapshot 只做 Data-to-Quant DTO 映射；授权与指纹由 Data 负责并在边界再次复核。
 func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
-	ctx context.Context, request quantresearchdata.ResearchDataSnapshotReadRequest,
-) (quantresearchdata.ResearchDataSnapshot, error) {
+	ctx context.Context, request quantcontract.ResearchDataSnapshotReadRequest,
+) (quantcontract.ResearchDataSnapshot, error) {
 	if a == nil || a.data == nil || ctx == nil {
-		return quantresearchdata.ResearchDataSnapshot{}, errors.New("Quant research-data Snapshot reader unavailable")
+		return quantcontract.ResearchDataSnapshot{}, errors.New("Quant research-data Snapshot reader unavailable")
 	}
 	if err := request.Validate(); err != nil {
-		return quantresearchdata.ResearchDataSnapshot{}, err
+		return quantcontract.ResearchDataSnapshot{}, err
 	}
 	snapshot, err := a.data.ReadAuthorizedCrossSectionalResearchSnapshot(
 		ctx, request.SnapshotRef, request.AuthorizationRef, request.PurposeCode,
 	)
 	if err != nil {
-		return quantresearchdata.ResearchDataSnapshot{}, fmt.Errorf("Data ReadAuthorizedCrossSectionalResearchSnapshot: %w", err)
+		return quantcontract.ResearchDataSnapshot{}, fmt.Errorf("Data ReadAuthorizedCrossSectionalResearchSnapshot: %w", err)
 	}
 	if err := snapshot.Verify(); err != nil {
-		return quantresearchdata.ResearchDataSnapshot{}, fmt.Errorf("Data returned invalid cross-sectional Snapshot: %w", err)
+		return quantcontract.ResearchDataSnapshot{}, fmt.Errorf("Data returned invalid cross-sectional Snapshot: %w", err)
 	}
 	manifest, payload := snapshot.Manifest, snapshot.Payload
 	if manifest.SnapshotRef != request.SnapshotRef || manifest.PurposeCode != request.PurposeCode ||
-		payload.PayloadKind != quantresearchdata.ResearchDataSnapshotPayloadKind {
-		return quantresearchdata.ResearchDataSnapshot{}, errors.New("Data cross-sectional Snapshot identity mismatch")
+		payload.PayloadKind != quantcontract.ResearchDataSnapshotPayloadKind {
+		return quantcontract.ResearchDataSnapshot{}, errors.New("Data cross-sectional Snapshot identity mismatch")
 	}
 	featureAlgorithm := payload.FeatureAdjustmentAlgorithmVersion
 	if string(payload.FeatureAdjustmentBasis) == "none" {
@@ -108,7 +108,7 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 	if string(payload.OutcomeAdjustmentBasis) == "none" {
 		outcomeAlgorithm = ""
 	}
-	result := quantresearchdata.ResearchDataSnapshot{
+	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                       manifest.SnapshotRef,
 		ManifestSchemaVersion:             manifest.SchemaVersion,
 		PayloadSchemaVersion:              payload.SchemaVersion,
@@ -129,17 +129,17 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		TradingCalendarRef:                payload.TradingCalendarRef,
 		FeatureTradingDates:               append([]string(nil), payload.FeatureTradingDates...),
 		OutcomeTradingDates:               append([]string(nil), payload.OutcomeTradingDates...),
-		UniverseKind:                      quantresearchdata.ResearchUniverseKind(payload.UniverseKind),
+		UniverseKind:                      quantcontract.ResearchUniverseKind(payload.UniverseKind),
 		UniverseComplete:                  payload.UniverseComplete,
 		ExpectedMemberCount:               payload.ExpectedMemberCount,
 		QualityStatus:                     string(payload.QualityStatus),
 		Warnings:                          append([]string(nil), payload.Warnings...),
-		Securities:                        make([]quantresearchdata.ResearchSecurityPanel, len(payload.Securities)),
+		Securities:                        make([]quantcontract.ResearchSecurityPanel, len(payload.Securities)),
 	}
 	for index, security := range payload.Securities {
 		member := security.Membership
-		panel := quantresearchdata.ResearchSecurityPanel{
-			Membership: quantresearchdata.ResearchUniverseMembership{
+		panel := quantcontract.ResearchSecurityPanel{
+			Membership: quantcontract.ResearchUniverseMembership{
 				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
 				QualityStatus: string(member.QualityStatus),
@@ -172,14 +172,14 @@ func crossSectionalAdjustmentBasis(value string) (marketdatacontract.AdjustmentB
 	}
 }
 
-func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchBar) []quantresearchdata.ResearchDailyBar {
-	result := make([]quantresearchdata.ResearchDailyBar, len(bars))
+func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchBar) []quantcontract.ResearchDailyBar {
+	result := make([]quantcontract.ResearchDailyBar, len(bars))
 	for index, bar := range bars {
 		algorithmVersion := bar.AdjustmentAlgorithmVersion
 		if string(bar.AdjustmentBasis) == "none" {
 			algorithmVersion = ""
 		}
-		result[index] = quantresearchdata.ResearchDailyBar{
+		result[index] = quantcontract.ResearchDailyBar{
 			TradeDate:                  bar.TradeDate,
 			Open:                       cloneStringPointer(bar.Open),
 			High:                       cloneStringPointer(bar.High),
@@ -205,11 +205,11 @@ func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearch
 	return result
 }
 
-func mapCrossSectionalDecimalEvidence(value *marketdatacontract.CrossSectionalResearchDecimalEvidence) *quantresearchdata.ResearchDecimalEvidence {
+func mapCrossSectionalDecimalEvidence(value *marketdatacontract.CrossSectionalResearchDecimalEvidence) *quantcontract.ResearchDecimalEvidence {
 	if value == nil {
 		return nil
 	}
-	return &quantresearchdata.ResearchDecimalEvidence{
+	return &quantcontract.ResearchDecimalEvidence{
 		EvidenceKind:         value.EvidenceKind,
 		SourceToken:          value.SourceToken,
 		SourceFractionDigits: cloneIntPointer(value.SourceFractionDigits),
@@ -226,5 +226,5 @@ func cloneIntPointer(value *int) *int {
 	return &copied
 }
 
-var _ quantresearchdata.ResearchDataSnapshotCreator = (*quantResearchDataSnapshotAdapter)(nil)
-var _ quantresearchdata.ResearchDataSnapshotReader = (*quantResearchDataSnapshotAdapter)(nil)
+var _ quantcontract.ResearchDataSnapshotCreator = (*quantResearchDataSnapshotAdapter)(nil)
+var _ quantcontract.ResearchDataSnapshotReader = (*quantResearchDataSnapshotAdapter)(nil)
