@@ -120,7 +120,8 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		QualityStatus:          app.QualityValid,
 		Warnings:               []string{},
 	}
-	sourceVersions := map[string]string{"explicit_symbols": "user-supplied-symbol-list-v1"}
+	sourceVersions := map[string]string{}
+	conflictingSources := make(map[string]struct{})
 	for _, symbol := range symbols {
 		if err := ctx.Err(); err != nil {
 			return CrossSectionalResearchSnapshotReferences{}, err
@@ -130,9 +131,13 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 			return CrossSectionalResearchSnapshotReferences{}, err
 		}
 		payload.Securities = append(payload.Securities, security)
+		if security.Membership.SourceRef == "explicit_symbols" {
+			sourceVersions["explicit_symbols"] = "user-supplied-symbol-list-v1"
+		}
 		for source, version := range sources {
 			if previous, exists := sourceVersions[source]; exists && previous != version {
 				payload.Warnings = append(payload.Warnings, "cross_sectional_source_interface_version_conflict:"+source)
+				conflictingSources[source] = struct{}{}
 				continue
 			}
 			sourceVersions[source] = version
@@ -140,6 +145,53 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		_ = member
 		payload.Warnings = append(payload.Warnings, warnings...)
 		if security.QualityStatus != app.QualityValid {
+			payload.QualityStatus = app.QualityDegraded
+		}
+	}
+	for source := range conflictingSources {
+		delete(sourceVersions, source)
+	}
+	for index := range payload.Securities {
+		security := &payload.Securities[index]
+		if _, conflict := conflictingSources[security.Membership.SourceRef]; conflict {
+			security.Membership.SourceRef = "explicit_symbols"
+			security.Membership.QualityStatus = app.QualityDegraded
+			security.MissingReasons = append(security.MissingReasons, "membership_source_version_conflict")
+			sourceVersions["explicit_symbols"] = "user-supplied-symbol-list-v1"
+		}
+		featureBars := security.FeatureBars[:0]
+		for _, bar := range security.FeatureBars {
+			if _, conflict := conflictingSources[bar.SourceRef]; conflict {
+				security.MissingReasons = append(security.MissingReasons, "feature_source_version_conflict")
+				continue
+			}
+			featureBars = append(featureBars, bar)
+		}
+		security.FeatureBars = featureBars
+		outcomeBars := security.OutcomeBars[:0]
+		for _, bar := range security.OutcomeBars {
+			if _, conflict := conflictingSources[bar.SourceRef]; conflict {
+				security.MissingReasons = append(security.MissingReasons, "outcome_source_version_conflict")
+				continue
+			}
+			outcomeBars = append(outcomeBars, bar)
+		}
+		security.OutcomeBars = outcomeBars
+		if _, conflict := conflictingSources[security.OutcomeBaseSourceRef]; conflict && security.OutcomeBaseClose != nil {
+			security.OutcomeBaseClose = nil
+			security.OutcomeBaseAdjustmentBasis = ""
+			security.OutcomeBaseSourceRef = ""
+			security.OutcomeBaseQualityStatus = ""
+			security.OutcomeBaseEvidence = nil
+			security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+			security.MissingReasons = append(security.MissingReasons, "outcome_base_source_version_conflict")
+		}
+		if len(security.FeatureBars) == 0 && len(security.MissingReasons) == 0 {
+			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_empty")
+		}
+		security.MissingReasons = canonicalCrossSectionalWarnings(security.MissingReasons)
+		if len(security.MissingReasons) > 0 {
+			security.QualityStatus = app.QualityDegraded
 			payload.QualityStatus = app.QualityDegraded
 		}
 	}

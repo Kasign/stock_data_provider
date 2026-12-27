@@ -342,6 +342,9 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	if marshalLeftErr != nil || marshalRightErr != nil || !bytes.Equal(left, right) {
 		return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
 	}
+	if err := validateCrossSectionalSourceBinding(s.Payload, m.Sources); err != nil {
+		return err
+	}
 	payloadFingerprint, err := FingerprintCrossSectionalResearchPayload(s.Payload)
 	if err != nil || payloadFingerprint != s.PayloadFingerprint {
 		return errors.New("cross-sectional snapshot payload fingerprint mismatch")
@@ -364,6 +367,45 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	refSum := sha256.Sum256(canonicalRef)
 	if m.SnapshotRef != dailyBarsCloseSeriesSnapshotRefPrefix+hex.EncodeToString(refSum[:]) {
 		return errors.New("cross-sectional snapshot reference mismatch")
+	}
+	return nil
+}
+
+func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, sources []DailyBarsCloseSeriesSource) error {
+	declared := make(map[string]struct{}, len(sources))
+	for _, source := range sources {
+		declared[source.SourceRef] = struct{}{}
+	}
+	used := make(map[string]struct{}, len(declared))
+	add := func(sourceRef string) error {
+		if _, ok := declared[sourceRef]; !ok {
+			return fmt.Errorf("cross-sectional source %q is not declared by the manifest", sourceRef)
+		}
+		used[sourceRef] = struct{}{}
+		return nil
+	}
+	for _, security := range payload.Securities {
+		if err := add(security.Membership.SourceRef); err != nil {
+			return err
+		}
+		if security.OutcomeBaseClose != nil {
+			if err := add(security.OutcomeBaseSourceRef); err != nil {
+				return err
+			}
+		}
+		for _, bar := range security.FeatureBars {
+			if err := add(bar.SourceRef); err != nil {
+				return err
+			}
+		}
+		for _, bar := range security.OutcomeBars {
+			if err := add(bar.SourceRef); err != nil {
+				return err
+			}
+		}
+	}
+	if len(used) != len(declared) {
+		return errors.New("cross-sectional manifest declares a source unused by the payload")
 	}
 	return nil
 }
