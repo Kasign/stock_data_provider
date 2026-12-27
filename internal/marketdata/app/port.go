@@ -215,7 +215,8 @@ type HistoricalSecurityIdentitySnapshot struct {
 	ListingDate        string
 	ListingStatusKnown bool
 	ListedByDate       bool
-	MembershipStatus   string
+	MembershipStatus        string
+	MembershipQualityStatus QualityStatus
 	DelistingStatus    string
 	TradingDayKnown    bool
 	IsTradingDay       bool
