@@ -299,7 +299,7 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 	}
 	refInput, err := json.Marshal(struct {
 		ManifestFingerprint string `json:"manifest_fingerprint"`
-		PayloadFingerprint string `json:"payload_fingerprint"`
+		PayloadFingerprint  string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return CrossSectionalResearchSnapshot{}, err
