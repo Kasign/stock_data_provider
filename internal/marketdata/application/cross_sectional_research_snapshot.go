@@ -11,6 +11,7 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 	"example.com/stock-analysis-flow/internal/marketdata/normalize"
+	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
 )
 
 var ErrCrossSectionalResearchSnapshotCreationUnavailable = errors.New("cross-sectional research snapshot creator unavailable")
@@ -34,18 +35,12 @@ type CrossSectionalResearchSnapshotReferences struct {
 	AuthorizationRef string
 }
 
-// CrossSectionalResearchSnapshotRepository 是横截面 Payload 在共享不可变快照表中的存储 Port。
-type CrossSectionalResearchSnapshotRepository interface {
-	SaveCrossSectionalResearchSnapshot(context.Context, app.CrossSectionalResearchSnapshot) error
-	GetCrossSectionalResearchSnapshot(context.Context, string) (app.CrossSectionalResearchSnapshot, error)
-}
-
 // CrossSectionalResearchSnapshotCreator 复用 Data 现有 PIT Reader 创建单日横截面快照。
 type CrossSectionalResearchSnapshotCreator struct {
 	identityReader app.HistoricalSecurityIdentityReader
 	calendarReader app.TradingCalendarReader
 	barsReader     app.DailyBarsV2Reader
-	repository     CrossSectionalResearchSnapshotRepository
+	repository     snapshotport.CrossSectionalResearchSnapshotRepository
 	owner          *DataAuthorizationOwner
 }
 
@@ -54,7 +49,7 @@ func NewCrossSectionalResearchSnapshotCreator(
 	identityReader app.HistoricalSecurityIdentityReader,
 	calendarReader app.TradingCalendarReader,
 	barsReader app.DailyBarsV2Reader,
-	repository CrossSectionalResearchSnapshotRepository,
+	repository snapshotport.CrossSectionalResearchSnapshotRepository,
 	owner *DataAuthorizationOwner,
 ) (*CrossSectionalResearchSnapshotCreator, error) {
 	if identityReader == nil || calendarReader == nil || barsReader == nil || repository == nil || owner == nil {
