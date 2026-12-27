@@ -672,7 +672,7 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantSMA20RetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 {
+		value.Stages[0].Retry.MaxAttempts != 2 {
 		t.Fatalf("Quant SMA20 frozen template drifted: %+v", value)
 	}
 }
@@ -690,7 +690,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantFactorRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 {
+		value.Stages[0].Retry.MaxAttempts != 2 {
 		t.Fatalf("Quant Factor frozen template drifted: %+v", value)
 	}
 }
@@ -708,7 +708,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
 		value.Stages[0].Retry.Ref != quantTrendRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 {
+		value.Stages[0].Retry.MaxAttempts != 2 {
 		t.Fatalf("Quant Trend frozen template drifted: %+v", value)
 	}
 }
@@ -726,7 +726,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode || value.Stages[0].GateType != "" ||
 		value.Stages[0].Retry.Ref != quantRiskRetryPolicyRef ||
-		value.Stages[0].Retry.MaxAttempts != 1 {
+		value.Stages[0].Retry.MaxAttempts != 2 {
 		t.Fatalf("Quant Risk frozen template drifted: %+v", value)
 	}
 }
@@ -827,7 +827,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 			stage.Propagation.OnSkipped != domain.PropagateNoImpact {
 			t.Errorf("quant.research strategy Stage dependencies/skip propagation drifted: %+v", stage)
 		}
-		if stage.Retry.MaxAttempts != 1 {
+		if stage.Retry.MaxAttempts != 2 {
 			t.Errorf("quant.research Stage %s retry policy is not bounded: %+v", stage.Code, stage)
 		}
 	}
