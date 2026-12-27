@@ -214,6 +214,55 @@ type dailyBarsProviderFilteredBackend interface {
 
 // GetDailyBarsV2 returns a versioned snapshot whose CalendarRef is captured by
 // the same coverage evaluation that determined the returned series quality.
+type tradingCalendarAsOfBackend interface {
+	TradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error)
+}
+
+// GetTradingCalendarAsOf 暴露 Data 已持久化的历史交易日历，不触发第二套日历数据源。
+func (r *Reader) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (app.TradingCalendarSnapshot, error) {
+	if r == nil || r.backend == nil {
+		return app.TradingCalendarSnapshot{}, errReaderUnavailable
+	}
+	if ctx == nil {
+		return app.TradingCalendarSnapshot{}, errors.New("context must not be nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return app.TradingCalendarSnapshot{}, err
+	}
+	backend, ok := r.backend.(tradingCalendarAsOfBackend)
+	if !ok {
+		return app.TradingCalendarSnapshot{}, errors.New("market-data backend does not expose historical trading calendar")
+	}
+	snapshot, err := backend.TradingCalendarAsOf(ctx, startDate, endDate, asOf)
+	if err != nil {
+		return app.TradingCalendarSnapshot{}, err
+	}
+	if snapshot == nil || strings.TrimSpace(snapshot.CalendarRef) == "" {
+		return app.TradingCalendarSnapshot{}, errors.New("historical trading calendar has no immutable reference")
+	}
+	result := app.TradingCalendarSnapshot{
+		CalendarRef: snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
+		QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+		SystemObservedAt: cloneTimePointer(snapshot.SystemObservedAt),
+		TradingDates: make([]string, 0, snapshot.TradingDays),
+	}
+	for _, day := range snapshot.Items {
+		if day.IsTradingDay {
+			result.TradingDates = append(result.TradingDates, day.Date)
+		}
+	}
+	return result, nil
+}
+
+func cloneTimePointer(value *time.Time) *time.Time {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
+
 func (r *Reader) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
 	if r == nil || r.backend == nil {
 		return app.DailyBarsV2Snapshot{}, errReaderUnavailable
