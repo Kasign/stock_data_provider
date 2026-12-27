@@ -490,7 +490,7 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		Low:                        optionalCrossSectionalValueWithEvidence(bar.ExactValues.Low, bar.ExactValues.LowEvidence),
 		Close:                      optionalCrossSectionalValue(bar.ExactValues.Close),
 		Volume:                     optionalCrossSectionalValueWithEvidence(bar.ExactValues.RawVolume, bar.ExactValues.RawVolumeEvidence),
-		Amount:                     optionalCrossSectionalValueWithEvidence(bar.ExactValues.AmountCNY, bar.ExactValues.AmountCNYEvidence),
+		Amount:                     optionalCrossSectionalValueWithEvidence(crossSectionalOptionalString(bar.ExactValues.AmountCNY), bar.ExactValues.AmountCNYEvidence),
 		AdjustmentBasis:            bar.AdjustmentBasis,
 		AdjustmentAlgorithmVersion: algorithm,
 		TradingStatus:              "traded",
@@ -518,6 +518,13 @@ func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSec
 		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
 		UnitConversionFactor: value.UnitConversionFactor,
 	}
+}
+
+func crossSectionalOptionalString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }
 
 func optionalCrossSectionalValueWithEvidence(value string, evidence *app.DailyBarDecimalEvidence) *string {
