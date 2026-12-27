@@ -30,7 +30,9 @@ type CrossSectionalResearchPayload struct {
 	HistoryStartDate       string                           `json:"history_start_date"`
 	OutcomeEndDate         string                           `json:"outcome_end_date"`
 	FeatureAdjustmentBasis AdjustmentBasis                  `json:"feature_adjustment_basis"`
+	FeatureAdjustmentAlgorithmVersion string                `json:"feature_adjustment_algorithm_version"`
 	OutcomeAdjustmentBasis AdjustmentBasis                  `json:"outcome_adjustment_basis"`
+	OutcomeAdjustmentAlgorithmVersion string                `json:"outcome_adjustment_algorithm_version"`
 	TradingCalendarRef     string                           `json:"trading_calendar_ref"`
 	FeatureTradingDates    []string                         `json:"feature_trading_dates"`
 	OutcomeTradingDates    []string                         `json:"outcome_trading_dates"`
@@ -120,7 +122,8 @@ func (p CrossSectionalResearchPayload) Validate() error {
 	if err != nil || systemAsOf.IsZero() || systemAsOf.Location() != time.UTC || systemAsOf.Before(decisionAsOf) {
 		return errors.New("cross-sectional research system_as_of must be UTC and not before decision_as_of")
 	}
-	if p.FeatureAdjustmentBasis == "" || p.OutcomeAdjustmentBasis == "" ||
+	if !validCrossSectionalAdjustmentAlgorithm(p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion) ||
+		!validCrossSectionalAdjustmentAlgorithm(p.OutcomeAdjustmentBasis, p.OutcomeAdjustmentAlgorithmVersion) ||
 		!validCrossSectionalTradingDates(p.FeatureTradingDates, p.HistoryStartDate, p.DecisionDate, true) ||
 		!validCrossSectionalTradingDates(p.OutcomeTradingDates, p.DecisionDate, p.OutcomeEndDate, false) {
 		return errors.New("cross-sectional research trading dates or adjustment basis are invalid")
@@ -145,14 +148,14 @@ func (p CrossSectionalResearchPayload) Validate() error {
 		if security.QualityStatus == "" || len(security.MissingReasons) == 0 && len(security.FeatureBars) == 0 {
 			return fmt.Errorf("cross-sectional member %q has no usable feature evidence or missing reason", m.Symbol)
 		}
-		if err := validateCrossSectionalResearchBars(security.FeatureBars, p.HistoryStartDate, p.DecisionDate, p.FeatureAdjustmentBasis, p.FeatureTradingDates); err != nil {
+		if err := validateCrossSectionalResearchBars(security.FeatureBars, p.HistoryStartDate, p.DecisionDate, p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion, p.FeatureTradingDates); err != nil {
 			return fmt.Errorf("feature bars for %s: %w", m.Symbol, err)
 		}
-		if err := validateCrossSectionalResearchBars(security.OutcomeBars, p.DecisionDate, p.OutcomeEndDate, p.OutcomeAdjustmentBasis, p.OutcomeTradingDates); err != nil {
+		if err := validateCrossSectionalResearchBars(security.OutcomeBars, p.DecisionDate, p.OutcomeEndDate, p.OutcomeAdjustmentBasis, p.OutcomeAdjustmentAlgorithmVersion, p.OutcomeTradingDates); err != nil {
 			return fmt.Errorf("outcome bars for %s: %w", m.Symbol, err)
 		}
 		if security.OutcomeBaseClose != nil {
-			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) {
+			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || security.OutcomeBaseAdjustmentAlgorithmVersion != p.OutcomeAdjustmentAlgorithmVersion || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) {
 				return fmt.Errorf("outcome base close for %s lacks matching adjustment or exact source evidence", m.Symbol)
 			}
 			for _, bar := range security.OutcomeBars {
@@ -184,11 +187,11 @@ func validCrossSectionalTradingDates(dates []string, start, end string, includeS
 	return true
 }
 
-func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis, tradingDates []string) error {
+func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis, algorithmVersion string, tradingDates []string) error {
 	previous := ""
 	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
-			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis || !validDailyBarsCloseSeriesNonBlank(bar.AdjustmentAlgorithmVersion) ||
+			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis || bar.AdjustmentAlgorithmVersion != algorithmVersion ||
 			!validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.ProviderCode) ||
 			bar.QualityStatus == "" {
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
@@ -202,6 +205,13 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 		}
 	}
 	return nil
+}
+
+func validCrossSectionalAdjustmentAlgorithm(basis AdjustmentBasis, version string) bool {
+	if basis == AdjustmentNone {
+		return version == "none"
+	}
+	return validDailyBarsCloseSeriesNonBlank(version)
 }
 
 func containsCrossSectionalTradingDate(dates []string, target string) bool {
