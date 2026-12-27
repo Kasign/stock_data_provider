@@ -914,7 +914,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:       "quant.research",
-		TemplateVersion:   "1.4.0",
+		TemplateVersion:   "1.4.1",
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
