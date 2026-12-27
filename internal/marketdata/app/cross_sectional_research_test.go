@@ -38,9 +38,11 @@ func TestCrossSectionalResearchPayloadFingerprintRequiresValidPayload(t *testing
 	}
 }
 
-func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T) {
+func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 	closeValue := "10.25"
-	payload := CrossSectionalResearchPayload{
+	baseCloseValue := "10.20"
+	outcomeCloseValue := "10.30"
+	return CrossSectionalResearchPayload{
 		SchemaVersion:                     CrossSectionalResearchPayloadSchemaVersion,
 		PayloadKind:                       CrossSectionalResearchPayloadKind,
 		DecisionDate:                      "2026-12-24",
@@ -102,6 +104,12 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 			QualityStatus: QualityValid,
 		}},
 	}
+}
+
+func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T) {
+	closeValue := "10.25"
+	payload := validCrossSectionalResearchPayload()
+
 	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []CrossSectionalResearchSource{
 		{SourceRef: "explicit_symbols", SourceKind: "user_input", SourceVersion: "user-supplied-symbol-list-v1"},
 		{SourceRef: "provider-a", SourceKind: "provider", ProviderInterfaceVersion: "provider-interface-v1"},
