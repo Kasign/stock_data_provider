@@ -62,7 +62,7 @@ func (request ResearchDataSnapshotRequest) Validate() error {
 		!validResearchAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
 		!validResearchStringSet(request.RequiredFields, true) ||
 		!containsResearchString(request.RequiredFields, "close") ||
-		!validResearchStringSet(request.AllowedProviderCodes, false) {
+		!validResearchStringSet(request.AllowedProviderCodes, true) {
 		return ErrInvalidResearchDataSnapshotRequest
 	}
 	shanghai, err := time.LoadLocation("Asia/Shanghai")
