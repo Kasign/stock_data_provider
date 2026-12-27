@@ -207,3 +207,145 @@ func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]Daily
 	}
 	return out, nil
 }
+
+
+// CrossSectionalResearchManifest 固定快照调用方、用途、决策时间与实际来源。
+type CrossSectionalResearchManifest struct {
+	SchemaVersion string ` + "`json:"schema_version"`" + `
+	SnapshotRef string ` + "`json:"snapshot_ref"`" + `
+	ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
+	CallerRef string ` + "`json:"caller_ref"`" + `
+	PurposeCode string ` + "`json:"purpose_code"`" + `
+	DecisionDate string ` + "`json:"decision_date"`" + `
+	DecisionAsOf string ` + "`json:"decision_as_of"`" + `
+	ResearchSystemAsOf string ` + "`json:"research_system_as_of"`" + `
+	Sources []DailyBarsCloseSeriesSource ` + "`json:"sources"`" + `
+}
+
+type crossSectionalManifestFingerprintInput struct {
+	SchemaVersion string ` + "`json:"schema_version"`" + `
+	CallerRef string ` + "`json:"caller_ref"`" + `
+	PurposeCode string ` + "`json:"purpose_code"`" + `
+	DecisionDate string ` + "`json:"decision_date"`" + `
+	DecisionAsOf string ` + "`json:"decision_as_of"`" + `
+	ResearchSystemAsOf string ` + "`json:"research_system_as_of"`" + `
+	Sources []DailyBarsCloseSeriesSource ` + "`json:"sources"`" + `
+}
+
+// BuildCrossSectionalResearchSnapshot 为 Data Payload 生成内容指纹和不可变引用。
+func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, sources []DailyBarsCloseSeriesSource, callerRef, purpose string) (CrossSectionalResearchSnapshot, error) {
+	if err := payload.Validate(); err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	if !validDailyBarsCloseSeriesNonBlank(callerRef) || !validDailyBarsCloseSeriesPurpose(purpose) {
+		return CrossSectionalResearchSnapshot{}, errors.New("cross-sectional snapshot caller or purpose is invalid")
+	}
+	canonicalSources, err := validCrossSectionalSourceSet(sources)
+	if err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	payloadFingerprint, err := FingerprintCrossSectionalResearchPayload(payload)
+	if err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	manifest := CrossSectionalResearchManifest{
+		SchemaVersion: "1.0.0",
+		CallerRef: callerRef,
+		PurposeCode: purpose,
+		DecisionDate: payload.DecisionDate,
+		DecisionAsOf: payload.DecisionAsOf,
+		ResearchSystemAsOf: payload.ResearchSystemAsOf,
+		Sources: canonicalSources,
+	}
+	manifestFingerprint, err := fingerprintCrossSectionalManifest(manifest)
+	if err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	refInput, err := json.Marshal(struct {
+		ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
+		PayloadFingerprint string ` + "`json:"payload_fingerprint"`" + `
+	}{manifestFingerprint, payloadFingerprint})
+	if err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	canonicalRef, err := jcs.Transform(refInput)
+	if err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	refSum := sha256.Sum256(canonicalRef)
+	manifest.ManifestFingerprint = manifestFingerprint
+	manifest.SnapshotRef = dataSnapshotRefPrefix + hex.EncodeToString(refSum[:])
+	snapshot := CrossSectionalResearchSnapshot{Manifest: manifest, Payload: payload, PayloadFingerprint: payloadFingerprint}
+	if err := snapshot.Verify(); err != nil {
+		return CrossSectionalResearchSnapshot{}, err
+	}
+	return snapshot, nil
+}
+
+// Verify 重新计算 Payload、Manifest 和 SnapshotRef 指纹，防止快照内容被替换。
+func (s CrossSectionalResearchSnapshot) Verify() error {
+	if err := s.Payload.Validate(); err != nil {
+		return err
+	}
+	m := s.Manifest
+	if m.SchemaVersion != "1.0.0" || !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
+		!validDailyBarsCloseSeriesPurpose(m.PurposeCode) || m.DecisionDate != s.Payload.DecisionDate ||
+		m.DecisionAsOf != s.Payload.DecisionAsOf || m.ResearchSystemAsOf != s.Payload.ResearchSystemAsOf {
+		return errors.New("cross-sectional snapshot manifest binding is invalid")
+	}
+	sources, err := validCrossSectionalSourceSet(m.Sources)
+	if err != nil || len(sources) != len(m.Sources) {
+		return errors.New("cross-sectional snapshot manifest sources are invalid")
+	}
+	for i := range sources {
+		if sources[i] != m.Sources[i] {
+			return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
+		}
+	}
+	payloadFingerprint, err := FingerprintCrossSectionalResearchPayload(s.Payload)
+	if err != nil || payloadFingerprint != s.PayloadFingerprint {
+		return errors.New("cross-sectional snapshot payload fingerprint mismatch")
+	}
+	manifestFingerprint, err := fingerprintCrossSectionalManifest(m)
+	if err != nil || manifestFingerprint != m.ManifestFingerprint {
+		return errors.New("cross-sectional snapshot manifest fingerprint mismatch")
+	}
+	refInput, err := json.Marshal(struct {
+		ManifestFingerprint string ` + "`json:"manifest_fingerprint"`" + `
+		PayloadFingerprint string ` + "`json:"payload_fingerprint"`" + `
+	}{manifestFingerprint, payloadFingerprint})
+	if err != nil {
+		return err
+	}
+	canonicalRef, err := jcs.Transform(refInput)
+	if err != nil {
+		return err
+	}
+	refSum := sha256.Sum256(canonicalRef)
+	if m.SnapshotRef != dataSnapshotRefPrefix+hex.EncodeToString(refSum[:]) {
+		return errors.New("cross-sectional snapshot reference mismatch")
+	}
+	return nil
+}
+
+func fingerprintCrossSectionalManifest(m CrossSectionalResearchManifest) (string, error) {
+	input := crossSectionalManifestFingerprintInput{
+		SchemaVersion: m.SchemaVersion,
+		CallerRef: m.CallerRef,
+		PurposeCode: m.PurposeCode,
+		DecisionDate: m.DecisionDate,
+		DecisionAsOf: m.DecisionAsOf,
+		ResearchSystemAsOf: m.ResearchSystemAsOf,
+		Sources: m.Sources,
+	}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		return "", err
+	}
+	canonical, err := jcs.Transform(raw)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(canonical)
+	return hex.EncodeToString(sum[:]), nil
+}
