@@ -1,0 +1,461 @@
+package application
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/marketdata/app"
+	"example.com/stock-analysis-flow/internal/marketdata/authorization"
+	"example.com/stock-analysis-flow/internal/marketdata/normalize"
+	"example.com/stock-analysis-flow/internal/marketdata/snapshotport"
+)
+
+var ErrCrossSectionalResearchSnapshotCreationUnavailable = errors.New("cross-sectional research snapshot creator unavailable")
+
+// CrossSectionalResearchCreateRequest 是单次横截面研究快照的显式输入。
+// 只接受调用方给出的证券代码，不把当前证券目录伪装成历史全市场成分股。
+type CrossSectionalResearchCreateRequest struct {
+	Symbols                 []string
+	DecisionDate            string
+	HistoryStartDate        string
+	OutcomeEndDate          string
+	DecisionAsOf            time.Time
+	ResearchSystemAsOf      time.Time
+	FeatureAdjustmentBasis  app.AdjustmentBasis
+	OutcomeAdjustmentBasis  app.AdjustmentBasis
+}
+
+// CrossSectionalResearchSnapshotReferences 只返回引用；实际 Payload 必须通过授权读取入口获取。
+type CrossSectionalResearchSnapshotReferences struct {
+	SnapshotRef      string
+	AuthorizationRef string
+}
+
+// CrossSectionalResearchSnapshotRepository 是横截面 Payload 在共享不可变快照表中的存储 Port。
+type CrossSectionalResearchSnapshotRepository interface {
+	SaveCrossSectionalResearchSnapshot(context.Context, app.CrossSectionalResearchSnapshot) error
+	GetCrossSectionalResearchSnapshot(context.Context, string) (app.CrossSectionalResearchSnapshot, error)
+}
+
+// CrossSectionalResearchSnapshotCreator 复用 Data 现有 PIT Reader 创建单日横截面快照。
+type CrossSectionalResearchSnapshotCreator struct {
+	identityReader app.HistoricalSecurityIdentityReader
+	calendarReader app.TradingCalendarReader
+	barsReader     app.DailyBarsV2Reader
+	repository     CrossSectionalResearchSnapshotRepository
+	owner          *DataAuthorizationOwner
+}
+
+// NewCrossSectionalResearchSnapshotCreator 只接受现有 Reader、快照仓储和 Data 授权 Owner。
+func NewCrossSectionalResearchSnapshotCreator(
+	identityReader app.HistoricalSecurityIdentityReader,
+	calendarReader app.TradingCalendarReader,
+	barsReader app.DailyBarsV2Reader,
+	repository CrossSectionalResearchSnapshotRepository,
+	owner *DataAuthorizationOwner,
+) (*CrossSectionalResearchSnapshotCreator, error) {
+	if identityReader == nil || calendarReader == nil || barsReader == nil || repository == nil || owner == nil {
+		return nil, ErrCrossSectionalResearchSnapshotCreationUnavailable
+	}
+	return &CrossSectionalResearchSnapshotCreator{
+		identityReader: identityReader, calendarReader: calendarReader,
+		barsReader: barsReader, repository: repository, owner: owner,
+	}, nil
+}
+
+// Create 创建 explicit_symbols 横截面快照。每证券只读取一次 Feature 和一次 Outcome 日线。
+func (c *CrossSectionalResearchSnapshotCreator) Create(
+	ctx context.Context,
+	request CrossSectionalResearchCreateRequest,
+	purpose string,
+) (CrossSectionalResearchSnapshotReferences, error) {
+	if c == nil || ctx == nil || c.identityReader == nil || c.calendarReader == nil ||
+		c.barsReader == nil || c.repository == nil || c.owner == nil {
+		return CrossSectionalResearchSnapshotReferences{}, ErrCrossSectionalResearchSnapshotCreationUnavailable
+	}
+	symbols, err := canonicalCrossSectionalSymbols(request.Symbols)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, err
+	}
+	if !validCrossSectionalRequest(request) || !validCrossSectionalPurpose(purpose) {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research request dates, cutoffs, adjustment basis or purpose are invalid")
+	}
+	_, callerRef, _, err := trustedDataPrincipal(ctx)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, err
+	}
+
+	// 交易日历是独立主数据，按 ResearchSystemAsOf 读取，不借用日线覆盖率内部的 CalendarRef。
+	calendar, err := c.calendarReader.GetTradingCalendarAsOf(
+		ctx, request.HistoryStartDate, request.OutcomeEndDate, request.ResearchSystemAsOf,
+	)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("read cross-sectional trading calendar: %w", err)
+	}
+	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid ||
+		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != request.OutcomeEndDate ||
+		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, request.OutcomeEndDate) {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full requested range")
+	}
+	featureDates, outcomeDates := splitCrossSectionalTradingDates(calendar.TradingDates, request.DecisionDate)
+	if len(featureDates) == 0 || len(outcomeDates) == 0 {
+		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional trading calendar must contain feature and outcome trading dates")
+	}
+
+	payload := app.CrossSectionalResearchPayload{
+		SchemaVersion: app.CrossSectionalResearchPayloadSchemaVersion,
+		PayloadKind: app.CrossSectionalResearchPayloadKind,
+		DecisionDate: request.DecisionDate,
+		DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
+		HistoryStartDate: request.HistoryStartDate,
+		OutcomeEndDate: request.OutcomeEndDate,
+		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		TradingCalendarRef: calendar.CalendarRef,
+		FeatureTradingDates: featureDates,
+		OutcomeTradingDates: outcomeDates,
+		UniverseKind: "explicit_symbols",
+		UniverseComplete: true,
+		ExpectedMemberCount: len(symbols),
+		Securities: make([]app.CrossSectionalResearchSecurity, 0, len(symbols)),
+		QualityStatus: app.QualityValid,
+		Warnings: []string{},
+	}
+	sourceVersions := map[string]string{"explicit_symbols": "user-supplied-symbol-list-v1"}
+	for _, symbol := range symbols {
+		if err := ctx.Err(); err != nil {
+			return CrossSectionalResearchSnapshotReferences{}, err
+		}
+		member, security, sources, warnings := c.readCrossSectionalSecurity(ctx, symbol, request)
+		payload.Securities = append(payload.Securities, security)
+		for source, version := range sources {
+			if previous, exists := sourceVersions[source]; exists && previous != version {
+				payload.Warnings = append(payload.Warnings, "cross_sectional_source_interface_version_conflict:"+source)
+				continue
+			}
+			sourceVersions[source] = version
+		}
+		_ = member
+		payload.Warnings = append(payload.Warnings, warnings...)
+		if security.QualityStatus != app.QualityValid {
+			payload.QualityStatus = app.QualityDegraded
+		}
+	}
+	payload.Warnings = canonicalCrossSectionalWarnings(payload.Warnings)
+	sources := make([]app.DailyBarsCloseSeriesSource, 0, len(sourceVersions))
+	for source, version := range sourceVersions {
+		versionCopy := version
+		sources = append(sources, app.DailyBarsCloseSeriesSource{
+			SourceRef: source, ProviderInterfaceVersion: version, SourceVersion: &versionCopy,
+		})
+	}
+	// Provider data version 不作为可用的接口版本证据；清空该字段，与现有快照 Manifest 语义一致。
+	for i := range sources {
+		sources[i].SourceVersion = nil
+	}
+	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
+
+	snapshot, err := app.BuildCrossSectionalResearchSnapshot(payload, sources, callerRef, purpose)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("build cross-sectional research snapshot: %w", err)
+	}
+	if err := c.repository.SaveCrossSectionalResearchSnapshot(ctx, snapshot); err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("persist cross-sectional research snapshot: %w", err)
+	}
+	authorizationRef, err := c.owner.IssueFor(ctx, snapshot.Manifest.SnapshotRef, purpose, authorization.CrossSectionalResearchPolicyRef)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("cross-sectional snapshot persisted but authorization was not issued: %w", err)
+	}
+	return CrossSectionalResearchSnapshotReferences{
+		SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authorizationRef,
+	}, nil
+}
+
+func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
+	ctx context.Context, symbol string, request CrossSectionalResearchCreateRequest,
+) (app.HistoricalSecurityIdentitySnapshot, app.CrossSectionalResearchSecurity, map[string]string, []string) {
+	identity, identityErr := c.identityReader.GetHistoricalSecurityIdentityAsOf(
+		ctx, symbol, request.DecisionDate, request.DecisionAsOf,
+	)
+	membership := app.CrossSectionalResearchMembership{
+		SecurityID: "CN_SECURITY_SYMBOL:" + symbol,
+		IdentifierKind: "normalized_symbol",
+		Symbol: symbol,
+		StatusOnDecision: "identity_unknown",
+		SourceRef: "explicit_symbols",
+		QualityStatus: app.QualityDegraded,
+	}
+	security := app.CrossSectionalResearchSecurity{
+		Membership: membership, FeatureBars: []app.CrossSectionalResearchBar{},
+		OutcomeBars: []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
+		MissingReasons: []string{},
+	}
+	sources := map[string]string{}
+	warnings := []string{}
+	identityUsable := identityErr == nil && identity.Symbol == symbol
+	if identityUsable {
+		security.Membership.SecurityID = identity.Identifier
+		security.Membership.IdentifierKind = identity.IdentifierKind
+		security.Membership.Name = identity.SecurityName
+		security.Membership.QualityStatus = identity.QualityStatus
+		if identity.Source != "" && identity.SourceVersion != "" {
+			security.Membership.SourceRef = identity.Source
+			sources[identity.Source] = identity.SourceVersion
+		}
+		switch {
+		case identity.ListingStatusKnown && !identity.ListedByDate:
+			security.Membership.StatusOnDecision = "not_yet_listed"
+			security.MissingReasons = append(security.MissingReasons, "security_not_listed_on_decision_date")
+			return identity, security, sources, warnings
+		case identity.ListingStatusKnown && identity.ListedByDate:
+			security.Membership.StatusOnDecision = "listed_by_decision_date"
+		default:
+			security.Membership.StatusOnDecision = "listing_identity_unknown"
+			security.MissingReasons = append(security.MissingReasons, "historical_listing_identity_unknown")
+		}
+		if identity.QualityStatus != app.QualityValid {
+			security.MissingReasons = append(security.MissingReasons, "historical_identity_quality_degraded")
+		}
+	} else {
+		security.MissingReasons = append(security.MissingReasons, "historical_security_identity_unavailable")
+		warnings = append(warnings, "cross_sectional_identity_unavailable:"+symbol)
+	}
+
+	featureCutoff := request.DecisionAsOf.UTC()
+	feature, featureErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
+		Symbol: symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
+		Limit: 1000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+	})
+	if featureErr != nil {
+		if ctx.Err() != nil {
+			return identity, security, sources, warnings
+		}
+		security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_unavailable")
+		warnings = append(warnings, "cross_sectional_feature_bars_unavailable:"+symbol)
+	} else {
+		for _, bar := range feature.Bars {
+			mapped, ok := mapCrossSectionalResearchBar(bar)
+			if !ok {
+				security.MissingReasons = append(security.MissingReasons, "feature_bar_exact_source_evidence_unavailable")
+				continue
+			}
+			security.FeatureBars = append(security.FeatureBars, mapped)
+			sources[bar.Source] = bar.SourceVersion
+		}
+		if feature.QualityStatus != app.QualityValid {
+			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_quality_degraded")
+		}
+	}
+
+	outcomeCutoff := request.ResearchSystemAsOf.UTC()
+	outcome, outcomeErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
+		Symbol: symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
+		Limit: 1000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+	})
+	if outcomeErr != nil {
+		if ctx.Err() != nil {
+			return identity, security, sources, warnings
+		}
+		security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_unavailable")
+		warnings = append(warnings, "cross_sectional_outcome_bars_unavailable:"+symbol)
+	} else {
+		for _, bar := range outcome.Bars {
+			mapped, ok := mapCrossSectionalResearchBar(bar)
+			if !ok {
+				security.MissingReasons = append(security.MissingReasons, "outcome_bar_exact_source_evidence_unavailable")
+				continue
+			}
+			if bar.TradeDate == request.DecisionDate {
+				if bar.ExactValues != nil && bar.ExactValues.Close != "" && bar.ExactValues.CloseEvidence != nil {
+					value := bar.ExactValues.Close
+					security.OutcomeBaseClose = &value
+					security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis
+					security.OutcomeBaseSourceRef = bar.Source
+					security.OutcomeBaseQualityStatus = bar.QualityStatus
+					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
+					algorithm := bar.AdjustmentAlgorithmVersion
+					if algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
+						algorithm = "none"
+					}
+					security.OutcomeBaseAdjustmentAlgorithmVersion = algorithm
+				} else {
+					security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
+				}
+				continue
+			}
+			security.OutcomeBars = append(security.OutcomeBars, mapped)
+			sources[bar.Source] = bar.SourceVersion
+		}
+		if security.OutcomeBaseClose == nil {
+			security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
+		}
+		if outcome.QualityStatus != app.QualityValid {
+			security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_quality_degraded")
+		}
+	}
+	security.MissingReasons = canonicalCrossSectionalWarnings(security.MissingReasons)
+	if len(security.MissingReasons) == 0 && len(security.FeatureBars) > 0 {
+		security.QualityStatus = app.QualityValid
+	} else {
+		security.QualityStatus = app.QualityDegraded
+	}
+	return identity, security, sources, warnings
+}
+
+func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchBar, bool) {
+	if bar.TradeDate == "" || strings.TrimSpace(bar.Source) == "" || strings.TrimSpace(bar.SourceVersion) == "" ||
+		bar.ExactValues == nil || bar.ExactValues.Close == "" || bar.ExactValues.CloseEvidence == nil {
+		return app.CrossSectionalResearchBar{}, false
+	}
+	quality := bar.QualityStatus
+	if quality == "" {
+		quality = app.QualityUnknown
+	}
+	algorithm := bar.AdjustmentAlgorithmVersion
+	if algorithm == "" && bar.AdjustmentBasis == app.AdjustmentNone {
+		algorithm = "none"
+	}
+	return app.CrossSectionalResearchBar{
+		TradeDate: bar.TradeDate,
+		Open: optionalCrossSectionalValue(bar.ExactValues.Open),
+		High: optionalCrossSectionalValue(bar.ExactValues.High),
+		Low: optionalCrossSectionalValue(bar.ExactValues.Low),
+		Close: optionalCrossSectionalValue(bar.ExactValues.Close),
+		Volume: optionalCrossSectionalValue(bar.ExactValues.RawVolume),
+		Amount: optionalCrossSectionalValue(bar.ExactValues.AmountCNY),
+		AdjustmentBasis: bar.AdjustmentBasis,
+		AdjustmentAlgorithmVersion: algorithm,
+		TradingStatus: "traded",
+		SourceRef: bar.Source, ProviderCode: bar.Source,
+		QualityStatus: quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
+		OpenEvidence: mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
+		HighEvidence: mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
+		LowEvidence: mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
+		CloseEvidence: mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
+		VolumeEvidence: mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
+		AmountEvidence: mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
+	}, true
+}
+
+func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSectionalResearchDecimalEvidence {
+	if value == nil {
+		return nil
+	}
+	return &app.CrossSectionalResearchDecimalEvidence{
+		EvidenceKind: value.EvidenceKind, SourceToken: value.SourceToken,
+		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
+		UnitConversionFactor: value.UnitConversionFactor,
+	}
+}
+
+func optionalCrossSectionalValue(value string) *string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	copy := value
+	return &copy
+}
+
+func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
+	if len(values) == 0 || len(values) > 500 {
+		return nil, errors.New("cross-sectional explicit_symbols requires between 1 and 500 symbols")
+	}
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, raw := range values {
+		symbol, err := normalize.NormalizeSymbol(raw)
+		if err != nil {
+			return nil, fmt.Errorf("invalid explicit cross-sectional symbol %q: %w", raw, err)
+		}
+		if _, exists := seen[symbol]; exists {
+			return nil, fmt.Errorf("duplicate explicit cross-sectional symbol %q", symbol)
+		}
+		seen[symbol] = struct{}{}
+		result = append(result, symbol)
+	}
+	sort.Strings(result)
+	return result, nil
+}
+
+func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) bool {
+	if !validCrossSectionalDate(request.DecisionDate) || !validCrossSectionalDate(request.HistoryStartDate) ||
+		!validCrossSectionalDate(request.OutcomeEndDate) || request.HistoryStartDate > request.DecisionDate ||
+		request.OutcomeEndDate <= request.DecisionDate || request.DecisionAsOf.IsZero() ||
+		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
+		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
+		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" {
+		return false
+	}
+	end, err := time.Parse("2006-01-02", request.OutcomeEndDate)
+	if err != nil {
+		return false
+	}
+	return !request.ResearchSystemAsOf.Before(end.AddDate(0, 0, 1))
+}
+
+func validCrossSectionalPurpose(value string) bool {
+	return value == "quant_analysis" || value == "research_analysis" || value == "risk_review"
+}
+
+func validCrossSectionalDate(value string) bool {
+	parsed, err := time.Parse("2006-01-02", value)
+	return err == nil && parsed.Format("2006-01-02") == value
+}
+
+func validCrossSectionalDates(values []string, start, end string) bool {
+	if len(values) == 0 {
+		return false
+	}
+	previous := ""
+	for _, value := range values {
+		if !validCrossSectionalDate(value) || value < start || value > end || previous != "" && value <= previous {
+			return false
+		}
+		previous = value
+	}
+	return true
+}
+
+func splitCrossSectionalTradingDates(values []string, decisionDate string) ([]string, []string) {
+	feature := make([]string, 0, len(values))
+	outcome := make([]string, 0, len(values))
+	for _, value := range values {
+		if value <= decisionDate {
+			feature = append(feature, value)
+		} else {
+			outcome = append(outcome, value)
+		}
+	}
+	return feature, outcome
+}
+
+func canonicalCrossSectionalWarnings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	sort.Strings(result)
+	return result
+}
+
+func cloneInt(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}
