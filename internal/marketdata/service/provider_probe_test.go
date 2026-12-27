@@ -1018,8 +1018,9 @@ func TestProviderProbeStillValidatesDailyBarsWhenAdapterOnlyReportsParseIssues(t
 		t.Fatalf("ProbeProviderCapabilitiesWithOptions() error = %v", err)
 	}
 	item, found := findProbeItem(run.Items, p.Name(), "daily_bars")
-	if !found || item.Status != "failed" || item.ValidationWarningCount != 1 || item.ValidationErrorCount == 0 {
-		t.Fatalf("parse-only report must not bypass daily-bar validation: %+v", run.Items)
+	if !found || item.Status != "returned_degraded" || item.ValidationTotalCount != 2 ||
+		item.ValidationWarningCount != 2 || item.ValidationErrorCount != 0 {
+		t.Fatalf("parse-only report must retain both parse and optional-field validation warnings: %+v", run.Items)
 	}
 	stages := map[string]bool{}
 	for _, issue := range item.ValidationIssues {

@@ -89,8 +89,10 @@ func TestLegacyPythonBridgeAndGoQualityContract(t *testing.T) {
 			QualityStatus: model.QualityValid,
 		}
 		got, warnings := ValidateAndSortBars("600519.SH", []model.DailyBar{bar}, "", "", 10)
-		if len(got) != 0 || !containsWarning(warnings, "bar_amount_volume_scale_mismatch_dropped") {
-			t.Fatalf("unadjusted amount/volume scale mismatch must be rejected: bars=%+v warnings=%v", got, warnings)
+		if len(got) != 1 || got[0].Close != 10.5 || got[0].Amount != nil ||
+			got[0].QualityStatus != model.QualityDegraded ||
+			!containsWarning(warnings, "bar_amount_volume_scale_mismatch_degraded") {
+			t.Fatalf("impossible optional amount scale must be cleared while preserving OHLC: bars=%+v warnings=%v", got, warnings)
 		}
 	})
 }

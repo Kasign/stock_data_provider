@@ -147,7 +147,7 @@ func TestAdjustedBarsDoNotCompareUnadjustedTurnoverToAdjustedOHLC(t *testing.T) 
 	}
 }
 
-func TestUnadjustedBarsStillRejectAmountVolumeScaleMismatch(t *testing.T) {
+func TestUnadjustedBarsDegradeAmountVolumeScaleMismatchWithoutDroppingOHLC(t *testing.T) {
 	volume := int64(1000)
 	amount := 100000.0
 	bars := []model.DailyBar{{
@@ -157,8 +157,11 @@ func TestUnadjustedBarsStillRejectAmountVolumeScaleMismatch(t *testing.T) {
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
 	}}
 	got, warnings := ValidateAndSortBars("600519.SH", bars, "", "2026-10-21", 10)
-	if len(got) != 0 || !containsWarning(warnings, "bar_amount_volume_scale_mismatch_dropped") {
-		t.Fatalf("unadjusted candle should fail impossible amount/volume scale: bars=%+v warnings=%v", got, warnings)
+	if len(got) != 1 || got[0].Close != 10.5 || got[0].Amount != nil ||
+		got[0].QualityStatus != model.QualityDegraded ||
+		!containsWarning(got[0].QualityReasons, "amount_volume_price_scale_mismatch") ||
+		!containsWarning(warnings, "bar_amount_volume_scale_mismatch_degraded") {
+		t.Fatalf("impossible optional amount scale must be cleared while preserving OHLC: bars=%+v warnings=%v", got, warnings)
 	}
 }
 
