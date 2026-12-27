@@ -12,12 +12,12 @@ import (
 )
 
 type fakeDataService struct {
-	tradingCalendar      *model.TradingCalendarSnapshot
-	tradingCalendarErr   error
-	tradingCalendarCalls int
-	lastCalendarStart    string
-	lastCalendarEnd      string
-	lastCalendarAsOf     time.Time
+	tradingCalendar          *model.TradingCalendarSnapshot
+	tradingCalendarErr       error
+	tradingCalendarCalls     int
+	lastCalendarStart        string
+	lastCalendarEnd          string
+	lastCalendarAsOf         time.Time
 	quote                    *model.Quote
 	quoteErr                 error
 	currentBars              []model.DailyBar
