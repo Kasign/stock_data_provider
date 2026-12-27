@@ -22,10 +22,10 @@ type Config = marketdataconfig.Config
 
 // 授权策略常量与 DTO 别名。
 const (
-	DailyBarsV2PolicyRef         = marketdataauthorization.DailyBarsV2PolicyRef
+	DailyBarsV2PolicyRef            = marketdataauthorization.DailyBarsV2PolicyRef
 	CrossSectionalResearchPolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
-	SecurityStatusFactsPolicyRef = marketdataauthorization.SecurityStatusFactsPolicyRef
-	OrderBookFactsPolicyRef      = marketdataauthorization.OrderBookFactsPolicyRef
+	SecurityStatusFactsPolicyRef    = marketdataauthorization.SecurityStatusFactsPolicyRef
+	OrderBookFactsPolicyRef         = marketdataauthorization.OrderBookFactsPolicyRef
 )
 
 type (
@@ -43,16 +43,16 @@ type DataAuthorizationPolicyManager interface {
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
 // 不直接依赖 Data Application 包。
 type (
-	DailyBarsQuery                     = marketdataapp.DailyBarsQuery
-	AdjustmentBasis                    = marketdataapp.AdjustmentBasis
-	DailyBarsCloseSeriesSnapshot       = marketdataapp.DailyBarsCloseSeriesSnapshot
-	DailyBarsBacktestSnapshot          = marketdataapp.DailyBarsBacktestSnapshot
-	SecurityTradingStatusFactsSnapshot = marketdataapp.SecurityTradingStatusFactsSnapshot
-	OrderBookFactsSnapshot             = marketdataapp.OrderBookFactsSnapshot
-	CrossSectionalResearchSnapshot     = marketdataapp.CrossSectionalResearchSnapshot
-	CrossSectionalResearchBar          = marketdataapp.CrossSectionalResearchBar
+	DailyBarsQuery                        = marketdataapp.DailyBarsQuery
+	AdjustmentBasis                       = marketdataapp.AdjustmentBasis
+	DailyBarsCloseSeriesSnapshot          = marketdataapp.DailyBarsCloseSeriesSnapshot
+	DailyBarsBacktestSnapshot             = marketdataapp.DailyBarsBacktestSnapshot
+	SecurityTradingStatusFactsSnapshot    = marketdataapp.SecurityTradingStatusFactsSnapshot
+	OrderBookFactsSnapshot                = marketdataapp.OrderBookFactsSnapshot
+	CrossSectionalResearchSnapshot        = marketdataapp.CrossSectionalResearchSnapshot
+	CrossSectionalResearchBar             = marketdataapp.CrossSectionalResearchBar
 	CrossSectionalResearchDecimalEvidence = marketdataapp.CrossSectionalResearchDecimalEvidence
-	LimitPoolFactsSnapshot             = marketdataapp.LimitPoolFactsSnapshot
+	LimitPoolFactsSnapshot                = marketdataapp.LimitPoolFactsSnapshot
 )
 
 // 快照引用 DTO 别名。
@@ -62,8 +62,8 @@ type (
 	OrderBookFactsSnapshotReferences             = marketdataapplication.OrderBookFactsSnapshotReferences
 	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
-	CrossSectionalResearchCreateRequest = marketdataapplication.CrossSectionalResearchCreateRequest
-	CrossSectionalResearchSnapshotReferences = marketdataapplication.CrossSectionalResearchSnapshotReferences
+	CrossSectionalResearchCreateRequest          = marketdataapplication.CrossSectionalResearchCreateRequest
+	CrossSectionalResearchSnapshotReferences     = marketdataapplication.CrossSectionalResearchSnapshotReferences
 )
 
 const AdjustmentNone = marketdataapp.AdjustmentNone

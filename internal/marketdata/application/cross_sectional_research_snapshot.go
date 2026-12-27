@@ -19,17 +19,17 @@ var ErrCrossSectionalResearchSnapshotCreationUnavailable = errors.New("cross-sec
 // CrossSectionalResearchCreateRequest 是单次横截面研究快照的显式输入。
 // 只接受调用方给出的证券代码，不把当前证券目录伪装成历史全市场成分股。
 type CrossSectionalResearchCreateRequest struct {
-	Symbols                []string
-	DecisionDate           string
-	HistoryStartDate       string
-	OutcomeEndDate         string // Create 根据 ForwardReturnTradingDays 和冻结交易日历填充。
+	Symbols                  []string
+	DecisionDate             string
+	HistoryStartDate         string
+	OutcomeEndDate           string // Create 根据 ForwardReturnTradingDays 和冻结交易日历填充。
 	ForwardReturnTradingDays int
-	RequiredFields []string
-	AllowedProviderCodes []string
-	DecisionAsOf           time.Time
-	ResearchSystemAsOf     time.Time
-	FeatureAdjustmentBasis app.AdjustmentBasis
-	OutcomeAdjustmentBasis app.AdjustmentBasis
+	RequiredFields           []string
+	AllowedProviderCodes     []string
+	DecisionAsOf             time.Time
+	ResearchSystemAsOf       time.Time
+	FeatureAdjustmentBasis   app.AdjustmentBasis
+	OutcomeAdjustmentBasis   app.AdjustmentBasis
 }
 
 // CrossSectionalResearchSnapshotReferences 只返回引用；实际 Payload 必须通过授权读取入口获取。
@@ -60,7 +60,7 @@ func NewCrossSectionalResearchSnapshotCreator(
 	}
 	return &CrossSectionalResearchSnapshotCreator{
 		identityReader: identityReader, calendarReader: calendarReader,
-		barsReader: barsReader, repository: repository, owner: owner,
+		barsReader:     barsReader, repository: repository, owner: owner,
 	}, nil
 }
 
@@ -136,15 +136,15 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	sourceVersions := map[string]string{}
 	conflictingSources := make(map[string]struct{})
 	for _, symbol := range symbols {
-		if err := ctx.Err(); err != nil {
+		if  err := ctx.Err(); err != nil {
 			return CrossSectionalResearchSnapshotReferences{}, err
 		}
 		member, security, sources, warnings := c.readCrossSectionalSecurity(ctx, symbol, request, featureDates, outcomeDates)
-		if err := ctx.Err(); err != nil {
+		if  err := ctx.Err(); err != nil {
 			return CrossSectionalResearchSnapshotReferences{}, err
 		}
 		payload.Securities = append(payload.Securities, security)
-		if security.Membership.SourceRef == "explicit_symbols" {
+		if  security.Membership.SourceRef == "explicit_symbols" {
 			sourceVersions["explicit_symbols"] = "user-supplied-symbol-list-v1"
 		}
 		for source, version := range sources {
@@ -155,9 +155,9 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 			}
 			sourceVersions[source] = version
 		}
-		_ = member
+		_   = member
 		payload.Warnings = append(payload.Warnings, warnings...)
-		if security.QualityStatus != app.QualityValid {
+		if  security.QualityStatus != app.QualityValid {
 			payload.QualityStatus = app.QualityDegraded
 		}
 	}
@@ -255,8 +255,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		QualityStatus:    app.QualityDegraded,
 	}
 	security := app.CrossSectionalResearchSecurity{
-		Membership: membership, FeatureBars: []app.CrossSectionalResearchBar{},
-		OutcomeBars: []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
+		Membership:     membership, FeatureBars: []app.CrossSectionalResearchBar{},
+		OutcomeBars:    []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
 		MissingReasons: []string{},
 	}
 	sources := map[string]string{}
@@ -301,8 +301,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 
 	featureCutoff := request.DecisionAsOf.UTC()
 	feature, featureErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
-		Symbol: symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
-		Limit: 10000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+		Symbol:               symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
+		Limit:                10000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if featureErr != nil {
@@ -345,8 +345,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 
 	outcomeCutoff := request.ResearchSystemAsOf.UTC()
 	outcome, outcomeErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
-		Symbol: symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
-		Limit: 10000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+		Symbol:               symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
+		Limit:                10000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if outcomeErr != nil {
@@ -378,20 +378,20 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 			applyCrossSectionalRequiredFields(&mapped, request.RequiredFields, &security.MissingReasons)
 			if bar.TradeDate == request.DecisionDate {
 				if bar.AdjustmentBasis == request.OutcomeAdjustmentBasis && bar.ExactValues != nil && bar.ExactValues.Close != "" && bar.ExactValues.CloseEvidence != nil {
-					value := bar.ExactValues.Close
+					value     := bar.ExactValues.Close
 					security.OutcomeBaseClose = &value
 					security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis
 					security.OutcomeBaseSourceRef = bar.Source
 					security.OutcomeBaseQualityStatus = bar.QualityStatus
-					if security.OutcomeBaseQualityStatus == "" {
+					if        security.OutcomeBaseQualityStatus == "" {
 						security.OutcomeBaseQualityStatus = app.QualityUnknown
 					}
-					if security.OutcomeBaseQualityStatus != app.QualityValid {
+					if        security.OutcomeBaseQualityStatus != app.QualityValid {
 						security.MissingReasons = append(security.MissingReasons, "outcome_base_close_quality_degraded")
 					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
 					algorithm := bar.AdjustmentAlgorithmVersion
-					if algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
+					if        algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
 						algorithm = "none"
 					}
 					security.OutcomeBaseAdjustmentAlgorithmVersion = algorithm
@@ -491,13 +491,13 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		AdjustmentAlgorithmVersion: algorithm,
 		TradingStatus:              "traded",
 		SourceRef:                  bar.Source, ProviderCode: bar.Source,
-		QualityStatus: quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
-		OpenEvidence:   mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
-		HighEvidence:   mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
-		LowEvidence:    mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
-		CloseEvidence:  mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
-		VolumeEvidence: mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
-		AmountEvidence: mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
+		QualityStatus:              quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
+		OpenEvidence:               mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
+		HighEvidence:               mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
+		LowEvidence:                mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
+		CloseEvidence:              mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
+		VolumeEvidence:             mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
+		AmountEvidence:             mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
 	}, true
 }
 
@@ -510,7 +510,7 @@ func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSec
 		return nil
 	}
 	return &app.CrossSectionalResearchDecimalEvidence{
-		EvidenceKind: value.EvidenceKind, SourceToken: value.SourceToken,
+		EvidenceKind:         value.EvidenceKind, SourceToken: value.SourceToken,
 		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
 		UnitConversionFactor: value.UnitConversionFactor,
 	}
@@ -630,7 +630,7 @@ func pruneUnusedCrossSectionalSources(payload app.CrossSectionalResearchPayload,
 	used := make(map[string]struct{}, len(sources))
 	for _, security := range payload.Securities {
 		used[security.Membership.SourceRef] = struct{}{}
-		if security.OutcomeBaseClose != nil {
+		if  security.OutcomeBaseClose != nil {
 			used[security.OutcomeBaseSourceRef] = struct{}{}
 		}
 		for _, bar := range security.FeatureBars {
@@ -655,10 +655,10 @@ func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
 	result := make([]string, 0, len(values))
 	for _, raw := range values {
 		symbol, err := normalize.NormalizeSymbol(raw)
-		if err != nil {
+		if     err != nil {
 			return nil, fmt.Errorf("invalid explicit cross-sectional symbol %q: %w", raw, err)
 		}
-		if _, exists := seen[symbol]; exists {
+		if     _, exists := seen[symbol]; exists {
 			return nil, fmt.Errorf("duplicate explicit cross-sectional symbol %q", symbol)
 		}
 		seen[symbol] = struct{}{}
@@ -770,11 +770,11 @@ func canonicalCrossSectionalWarnings(values []string) []string {
 	seen := make(map[string]struct{}, len(values))
 	result := make([]string, 0, len(values))
 	for _, value := range values {
-		value = strings.TrimSpace(value)
-		if value == "" {
+		value  = strings.TrimSpace(value)
+		if     value == "" {
 			continue
 		}
-		if _, ok := seen[value]; ok {
+		if     _, ok := seen[value]; ok {
 			continue
 		}
 		seen[value] = struct{}{}
