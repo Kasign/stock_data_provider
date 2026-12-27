@@ -80,7 +80,7 @@ func BuildRankICInput(
 		featureUnavailable := false
 		for _, date := range featureDates {
 			bar, exists := featureBars[date]
-			if !exists || bar.QualityStatus != "valid" || bar.TradingStatus != "traded" || bar.Close == nil {
+			if !exists || !researchCloseQualityUsable(bar.QualityStatus, bar.QualityReasons) || bar.TradingStatus != "traded" || bar.Close == nil {
 				featureUnavailable = true
 				break
 			}
@@ -115,7 +115,7 @@ func BuildRankICInput(
 			result.Exclusions = append(result.Exclusions, ObservationExclusion{Symbol: member.Symbol, ReasonCode: "forward_return_bar_missing"})
 			continue
 		}
-		if outcomeBar.QualityStatus != "valid" || outcomeBar.TradingStatus != "traded" || outcomeBar.Close == nil {
+		if !researchCloseQualityUsable(outcomeBar.QualityStatus, outcomeBar.QualityReasons) || outcomeBar.TradingStatus != "traded" || outcomeBar.Close == nil {
 			result.Exclusions = append(result.Exclusions, ObservationExclusion{Symbol: member.Symbol, ReasonCode: "forward_return_close_unavailable"})
 			continue
 		}
@@ -133,6 +133,35 @@ func BuildRankICInput(
 		return result.Exclusions[i].Symbol < result.Exclusions[j].Symbol
 	})
 	return result, nil
+}
+
+// researchCloseQualityUsable 只判断 Close 是否可用于计算，不让成交量/成交额等可选字段拖垮价格因子。
+func researchCloseQualityUsable(status string, reasons []string) bool {
+	if status == "valid" {
+		return true
+	}
+	if status != "degraded" || len(reasons) == 0 {
+		return false
+	}
+	optionalReasons := map[string]struct{}{
+		"volume_missing_from_provider": {},
+		"volume_invalid_or_negative": {},
+		"volume_unit_not_shares": {},
+		"volume_amount_zero_mismatch": {},
+		"amount_missing_from_provider": {},
+		"amount_unit_unknown_because_amount_missing": {},
+		"amount_invalid_or_negative": {},
+		"amount_volume_zero_mismatch": {},
+		"amount_unit_not_cny": {},
+		"amount_volume_price_scale_mismatch": {},
+		"change_percent_invalid": {},
+	}
+	for _, reason := range reasons {
+		if _, ok := optionalReasons[reason]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func researchFactorCalculator(code string) (int, func([]string) (quantfactor.DecimalResult, error), error) {

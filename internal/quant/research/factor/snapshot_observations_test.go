@@ -154,6 +154,46 @@ func TestBuildRankICInputPreservesMissingOutcomeSecuritiesAsExclusions(t *testin
 	}
 }
 
+func TestBuildRankICInputKeepsCloseWhenOptionalFieldsDegradeBarQuality(t *testing.T) {
+	request, snapshot := rankICSnapshotFixture()
+	for securityIndex := range snapshot.Securities {
+		for barIndex := range snapshot.Securities[securityIndex].FeatureBars {
+			bar := &snapshot.Securities[securityIndex].FeatureBars[barIndex]
+			bar.QualityStatus = "degraded"
+			bar.QualityReasons = []string{"amount_missing_from_provider", "amount_unit_unknown_because_amount_missing"}
+		}
+		outcome := &snapshot.Securities[securityIndex].OutcomeBars[0]
+		outcome.QualityStatus = "degraded"
+		outcome.QualityReasons = []string{"volume_missing_from_provider"}
+	}
+	built, err := BuildRankICInput(snapshot, request, "momentum_5d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(built.Request.Observations) != 4 || len(built.Exclusions) != 0 {
+		t.Fatalf("optional amount/volume gaps must not exclude close-based observations: %+v", built)
+	}
+}
+
+func TestBuildRankICInputStillExcludesCriticalOrUnexplainedDegradedBars(t *testing.T) {
+	request, snapshot := rankICSnapshotFixture()
+	snapshot.Securities[0].FeatureBars[0].QualityStatus = "degraded"
+	snapshot.Securities[0].FeatureBars[0].QualityReasons = []string{"daily_bar_source_revision_ambiguous"}
+	snapshot.Securities[1].OutcomeBars[0].QualityStatus = "degraded"
+	snapshot.Securities[1].OutcomeBars[0].QualityReasons = nil
+	built, err := BuildRankICInput(snapshot, request, "momentum_5d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(built.Request.Observations) != 2 || len(built.Exclusions) != 2 {
+		t.Fatalf("critical/unexplained degradation should exclude only affected securities: %+v", built)
+	}
+	if built.Exclusions[0].Symbol != "000001.SZ" || built.Exclusions[0].ReasonCode != "feature_window_unavailable" ||
+		built.Exclusions[1].Symbol != "000002.SZ" || built.Exclusions[1].ReasonCode != "forward_return_close_unavailable" {
+		t.Fatalf("unexpected degraded-bar exclusions: %+v", built.Exclusions)
+	}
+}
+
 func TestBuildRankICInputRejectsPITAndWindowViolations(t *testing.T) {
 	request, snapshot := rankICSnapshotFixture()
 	snapshot.Securities[0].OutcomeBars[0].TradeDate = request.DecisionDate
