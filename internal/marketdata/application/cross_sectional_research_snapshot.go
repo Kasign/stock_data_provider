@@ -249,7 +249,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	outcomeCutoff := request.ResearchSystemAsOf.UTC()
 	outcome, outcomeErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
 		Symbol: symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
-		Limit:  1000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+		Limit: 1000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
 	})
 	if outcomeErr != nil {
 		if ctx.Err() != nil {

@@ -53,7 +53,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 			t.Fatalf("outcome query did not use ResearchSystemAsOf: %+v", query)
 		}
 		return app.DailyBarsV2Snapshot{
-			Symbol:        "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
+			Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
 			QualityStatus: app.QualityValid, Bars: []app.DailyBar{
 				crossSectionalTestBar("2026-12-24", app.AdjustmentForward),
 				crossSectionalTestBar("2026-12-25", app.AdjustmentForward),
@@ -95,7 +95,7 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 		barsReader: barsReader,
 	}
 	_, security, _, warnings := creator.readCrossSectionalSecurity(context.Background(), "000001", CrossSectionalResearchCreateRequest{
-		DecisionDate:           "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
 		DecisionAsOf:           time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
 		ResearchSystemAsOf:     time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
