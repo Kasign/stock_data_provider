@@ -185,18 +185,15 @@ type ResearchSecurityPanel struct {
 	MissingReasons                        []string
 }
 
-// ResearchUniverseMembership 是证券在 DecisionDate 的历史成员资格证据。
-// 后来退市的证券，只要在 DecisionDate 属于该证券池，就必须保留。
+// ResearchUniverseMembership 记录证券是否属于本次 DecisionDate 的研究证券池。
+// 成员资格由 Data 的历史证券池快照证明；不强制额外提供上市日期或多层时间戳。
 type ResearchUniverseMembership struct {
-	SecurityID          string
-	Symbol              string
-	Name                string
-	ListedDate          string
-	DelistedDate        string
-	StatusOnDecision    string
-	BusinessAvailableAt string
-	SourceRef           string
-	QualityStatus       string
+	SecurityID       string
+	Symbol           string
+	Name             string
+	StatusOnDecision string
+	SourceRef        string
+	QualityStatus    string
 }
 
 // ResearchDailyBar 是横截面研究用日线事实。计算字段使用十进制字符串，禁止 float64 回传；TradingStatus 是交易事实状态。
@@ -323,10 +320,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 	for _, security := range snapshot.Securities {
 		member := security.Membership
 		if member.SecurityID == "" || member.Symbol == "" || member.SourceRef == "" || member.StatusOnDecision == "" || member.QualityStatus == "" || security.QualityStatus == "" ||
-			(previousSymbol != "" && member.Symbol <= previousSymbol) ||
-			!validResearchDate(member.ListedDate) || member.ListedDate > request.DecisionDate ||
-			(member.DelistedDate != "" && (!validResearchDate(member.DelistedDate) || member.DelistedDate < request.DecisionDate)) ||
-			!validResearchUTC(member.BusinessAvailableAt) {
+			(previousSymbol != "" && member.Symbol <= previousSymbol) {
 			return fmt.Errorf("invalid historical universe membership for %q", member.Symbol)
 		}
 		if _, exists := seen[member.Symbol]; exists {
@@ -340,10 +334,6 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		previousSymbol = member.Symbol
 		if request.Universe.Kind == ResearchUniverseExplicitSymbols && !containsResearchString(request.Universe.Symbols, member.Symbol) {
 			return fmt.Errorf("unexpected research universe symbol %q", member.Symbol)
-		}
-		membershipAvailableAt, _ := time.Parse(time.RFC3339Nano, member.BusinessAvailableAt)
-		if membershipAvailableAt.After(request.DecisionAsOf) {
-			return fmt.Errorf("membership for %q was not business-available at DecisionAsOf", member.Symbol)
 		}
 		if security.OutcomeBaseClose == nil {
 			if security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" ||

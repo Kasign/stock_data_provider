@@ -105,11 +105,9 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 				SecurityID:          "CN-SH-600000",
 				Symbol:              "600000.SH",
 				Name:                "浦发银行",
-				ListedDate:          "1999-11-10",
-				StatusOnDecision:    "listed",
-				BusinessAvailableAt: "1999-11-10T00:00:00Z",
-				SourceRef:           "source:security-master:1",
-				QualityStatus:       "valid",
+				StatusOnDecision: "listed",
+				SourceRef:        "source:security-master:decision-date-snapshot",
+				QualityStatus:    "valid",
 			},
 			FeatureBars: []ResearchDailyBar{
 				{
