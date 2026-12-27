@@ -296,6 +296,15 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_unavailable")
 		warnings = append(warnings, "cross_sectional_feature_bars_unavailable:"+symbol)
 	} else {
+		for _, warning := range feature.Warnings {
+			warnings = append(warnings, "feature:"+symbol+":"+warning)
+		}
+		for _, warning := range feature.CoverageEvidence.Warnings {
+			warnings = append(warnings, "feature_coverage:"+symbol+":"+warning)
+		}
+		if !feature.CoverageEvidence.CoverageSufficient {
+			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_coverage_insufficient")
+		}
 		for _, bar := range feature.Bars {
 			if bar.AdjustmentBasis != request.FeatureAdjustmentBasis || !containsCrossSectionalDate(featureDates, bar.TradeDate) {
 				security.MissingReasons = append(security.MissingReasons, "feature_bar_outside_frozen_calendar_or_adjustment")
@@ -312,6 +321,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		if feature.QualityStatus != app.QualityValid {
 			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_quality_degraded")
 		}
+		if len(security.FeatureBars) == 0 {
+			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_empty")
+		}
 	}
 
 	outcomeCutoff := request.ResearchSystemAsOf.UTC()
@@ -326,6 +338,15 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_unavailable")
 		warnings = append(warnings, "cross_sectional_outcome_bars_unavailable:"+symbol)
 	} else {
+		for _, warning := range outcome.Warnings {
+			warnings = append(warnings, "outcome:"+symbol+":"+warning)
+		}
+		for _, warning := range outcome.CoverageEvidence.Warnings {
+			warnings = append(warnings, "outcome_coverage:"+symbol+":"+warning)
+		}
+		if !outcome.CoverageEvidence.CoverageSufficient {
+			security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_coverage_insufficient")
+		}
 		for _, bar := range outcome.Bars {
 			if bar.TradeDate != request.DecisionDate && (bar.AdjustmentBasis != request.OutcomeAdjustmentBasis || !containsCrossSectionalDate(outcomeDates, bar.TradeDate)) {
 				security.MissingReasons = append(security.MissingReasons, "outcome_bar_outside_frozen_calendar_or_adjustment")
@@ -368,6 +389,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		}
 		if outcome.QualityStatus != app.QualityValid {
 			security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_quality_degraded")
+		}
+		if len(security.OutcomeBars) == 0 {
+			security.MissingReasons = append(security.MissingReasons, "outcome_forward_bars_empty")
 		}
 	}
 	for source := range sourceVersionConflicts {
@@ -438,12 +462,12 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 	}
 	return app.CrossSectionalResearchBar{
 		TradeDate:                  bar.TradeDate,
-		Open:                       optionalCrossSectionalValue(bar.ExactValues.Open),
-		High:                       optionalCrossSectionalValue(bar.ExactValues.High),
-		Low:                        optionalCrossSectionalValue(bar.ExactValues.Low),
+		Open:                       optionalCrossSectionalValueWithEvidence(bar.ExactValues.Open, bar.ExactValues.OpenEvidence),
+		High:                       optionalCrossSectionalValueWithEvidence(bar.ExactValues.High, bar.ExactValues.HighEvidence),
+		Low:                        optionalCrossSectionalValueWithEvidence(bar.ExactValues.Low, bar.ExactValues.LowEvidence),
 		Close:                      optionalCrossSectionalValue(bar.ExactValues.Close),
-		Volume:                     optionalCrossSectionalValue(bar.ExactValues.RawVolume),
-		Amount:                     optionalCrossSectionalValue(bar.ExactValues.AmountCNY),
+		Volume:                     optionalCrossSectionalValueWithEvidence(bar.ExactValues.RawVolume, bar.ExactValues.RawVolumeEvidence),
+		Amount:                     optionalCrossSectionalValueWithEvidence(bar.ExactValues.AmountCNY, bar.ExactValues.AmountCNYEvidence),
 		AdjustmentBasis:            bar.AdjustmentBasis,
 		AdjustmentAlgorithmVersion: algorithm,
 		TradingStatus:              "traded",
@@ -471,6 +495,13 @@ func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSec
 		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
 		UnitConversionFactor: value.UnitConversionFactor,
 	}
+}
+
+func optionalCrossSectionalValueWithEvidence(value string, evidence *app.DailyBarDecimalEvidence) *string {
+	if !validCrossSectionalEvidence(evidence) {
+		return nil
+	}
+	return optionalCrossSectionalValue(value)
 }
 
 func optionalCrossSectionalValue(value string) *string {
