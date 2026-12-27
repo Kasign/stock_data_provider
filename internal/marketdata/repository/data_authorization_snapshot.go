@@ -334,7 +334,6 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return row, nil
 }
 
-
 // ReadDataAuthorizedCrossSectionalResearchSnapshot 将横截面授权决策、撤销状态、当前策略和 Payload
 // 固定在同一个 MariaDB 一致性读事务中，且强制使用独立横截面策略引用与 payload_kind。
 func (s *Store) ReadDataAuthorizedCrossSectionalResearchSnapshot(

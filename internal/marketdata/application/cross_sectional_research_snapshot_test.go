@@ -124,12 +124,12 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
 	}
 	return app.DailyBar{
-		Symbol:                     "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
+		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
 		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
-		QualityStatus:              app.QualityValid,
-		ExactValues:                &app.DailyBarExactValues{
-			Open:         "10.20", High: "10.30", Low: "10.10", Close: "10.25",
-			RawVolume:    "1000", AmountCNY: stringPointer("10250"),
+		QualityStatus: app.QualityValid,
+		ExactValues: &app.DailyBarExactValues{
+			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
+			RawVolume: "1000", AmountCNY: stringPointer("10250"),
 			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
 		},
 	}

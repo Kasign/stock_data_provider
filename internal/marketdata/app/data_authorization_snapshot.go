@@ -45,7 +45,7 @@ type DataAuthorizedLimitPoolRepository interface {
 	) (DataAuthorizationDecision, LimitPoolFactsSnapshot, authorization.CurrentPolicy, error)
 }
 
- 
+
 // DataAuthorizedCrossSectionalResearchRepository 在同一只读事务中读取授权、撤销、当前横截面策略和 Payload。
 type DataAuthorizedCrossSectionalResearchRepository interface {
 	ReadDataAuthorizedCrossSectionalResearchSnapshot(

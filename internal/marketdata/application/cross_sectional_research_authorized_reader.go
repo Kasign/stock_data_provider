@@ -13,7 +13,7 @@ import (
 // AuthorizedCrossSectionalResearchSnapshotReader 在同一仓储事务后复核主体、用途、有效期和当前策略。
 type AuthorizedCrossSectionalResearchSnapshotReader struct {
 	repository app.DataAuthorizedCrossSectionalResearchRepository
-	now func() time.Time
+	now        func() time.Time
 }
 
 var ErrAuthorizedCrossSectionalResearchSnapshotUnavailable = errors.New("authorized cross-sectional research snapshot reader unavailable")

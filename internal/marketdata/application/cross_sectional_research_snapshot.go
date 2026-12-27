@@ -188,8 +188,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		QualityStatus:    app.QualityDegraded,
 	}
 	security := app.CrossSectionalResearchSecurity{
-		Membership:     membership, FeatureBars: []app.CrossSectionalResearchBar{},
-		OutcomeBars:    []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
+		Membership: membership, FeatureBars: []app.CrossSectionalResearchBar{},
+		OutcomeBars: []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
 		MissingReasons: []string{},
 	}
 	sources := map[string]string{}
