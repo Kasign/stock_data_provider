@@ -12,6 +12,12 @@ import (
 )
 
 type fakeDataService struct {
+	tradingCalendar      *model.TradingCalendarSnapshot
+	tradingCalendarErr   error
+	tradingCalendarCalls int
+	lastCalendarStart    string
+	lastCalendarEnd      string
+	lastCalendarAsOf     time.Time
 	quote                    *model.Quote
 	quoteErr                 error
 	currentBars              []model.DailyBar
@@ -37,6 +43,12 @@ type fakeDataService struct {
 	lastAsOf                 time.Time
 	lastFundamentalsAsOf     time.Time
 	lastValuationsAsOf       time.Time
+}
+
+func (f *fakeDataService) TradingCalendarAsOf(_ context.Context, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error) {
+	f.tradingCalendarCalls++
+	f.lastCalendarStart, f.lastCalendarEnd, f.lastCalendarAsOf = startDate, endDate, asOf
+	return f.tradingCalendar, f.tradingCalendarErr
 }
 
 func (f *fakeDataService) Quote(context.Context, string) (*model.Quote, bool, error) {
@@ -88,6 +100,41 @@ func (f *fakeDataService) ValuationsAsOf(_ context.Context, _ []string, asOf tim
 	f.pitValuationsCalls++
 	f.lastValuationsAsOf = asOf
 	return f.valuations, f.valuationsErr
+}
+
+func TestReaderGetTradingCalendarAsOfReturnsOnlyExchangeTradingDates(t *testing.T) {
+	asOf := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+	observed := asOf.Add(time.Hour)
+	backend := &fakeDataService{tradingCalendar: &model.TradingCalendarSnapshot{
+		CalendarRef: "calendar:sha256:test", StartDate: "2026-12-14", EndDate: "2026-12-18",
+		TradingDays: 4, QualityStatus: model.QualityValid, QualityReasons: []string{"provider_calendar_confirmed"},
+		SystemObservedAt: &observed,
+		Items: []model.TradingCalendarDay{
+			{Date: "2026-12-14", IsTradingDay: true},
+			{Date: "2026-12-15", IsTradingDay: true},
+			{Date: "2026-12-16", IsTradingDay: false},
+			{Date: "2026-12-17", IsTradingDay: true},
+			{Date: "2026-12-18", IsTradingDay: true},
+		},
+	}}
+	reader, err := NewReader(backend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reader.GetTradingCalendarAsOf(context.Background(), "2026-12-14", "2026-12-18", asOf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backend.tradingCalendarCalls != 1 || backend.lastCalendarStart != "2026-12-14" ||
+		backend.lastCalendarEnd != "2026-12-18" || !backend.lastCalendarAsOf.Equal(asOf) {
+		t.Fatalf("historical calendar query was not forwarded exactly: %+v", backend)
+	}
+	if got.CalendarRef != "calendar:sha256:test" || got.QualityStatus != app.QualityValid ||
+		len(got.TradingDates) != 4 || got.TradingDates[0] != "2026-12-14" ||
+		got.TradingDates[2] != "2026-12-17" || got.SystemObservedAt == nil ||
+		!got.SystemObservedAt.Equal(observed) {
+		t.Fatalf("historical trading calendar was mapped incorrectly: %+v", got)
+	}
 }
 
 func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
