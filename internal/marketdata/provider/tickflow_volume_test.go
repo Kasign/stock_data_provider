@@ -180,6 +180,37 @@ func TestTickFlowDailyBarsRejectsMismatchedOptionalArrays(t *testing.T) {
 	}
 }
 
+func TestTickFlowMissingOptionalArraysRetainsOHLC(t *testing.T) {
+	location, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := time.Now().In(location).AddDate(0, 0, -1)
+	dateISO := date.Format("2006-01-02")
+	timestamp := time.Date(date.Year(), date.Month(), date.Day(), 12, 0, 0, 0, location).UnixMilli()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{
+			"timestamp": []int64{timestamp},
+			"open": []float64{100}, "high": []float64{102}, "low": []float64{99}, "close": []float64{101},
+		}})
+	}))
+	defer server.Close()
+
+	provider := NewTickFlowConfigured(2*time.Second, server.URL, "", "test-api-key")
+	reporter := validation.NewReporter(validation.DefaultMaxIssues)
+	ctx := validation.WithReporter(context.Background(), reporter)
+	bars, err := provider.FetchDailyBars(ctx, "600519.SH", dateISO, dateISO, 8, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("missing optional arrays must not reject OHLC: %v", err)
+	}
+	if len(bars) != 1 || bars[0].Volume != nil || bars[0].Amount != nil || bars[0].QualityStatus != model.QualityDegraded {
+		t.Fatalf("expected retained OHLC with missing optional fields: %+v", bars)
+	}
+	if reporter.Snapshot().ErrorCount != 0 {
+		t.Fatalf("missing optional arrays must only produce warnings: %+v", reporter.Snapshot())
+	}
+}
+
 func TestTickFlowFetchDailyBarsDegradesInconsistentOptionalAmount(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {

@@ -1293,19 +1293,26 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			return nil, fmt.Errorf("TickFlow K-line %s length %d does not match timestamp length %d", name, length, n)
 		}
 	}
-	// amount/prev_close 可整体缺省，但提供后必须与时间戳一一对应。
-	for name, length := range map[string]int{"amount": len(data.Amount), "prev_close": len(data.PrevClose)} {
-		if length > 0 && length != n {
-			addProviderParseIssue(ctx, -1, name, name, "array_length_mismatch", fmt.Sprintf("length %d or omitted", n), "array", strconv.Itoa(length), "TickFlow K-line optional field array length does not match timestamp")
-			return nil, fmt.Errorf("TickFlow K-line %s length %d does not match timestamp length %d", name, length, n)
-		}
-	}
 	volumeArrayUsable := len(data.Volume) == n
 	if !volumeArrayUsable {
 		addProviderParseIssue(ctx, -1, "volume", "volume", "optional_array_unavailable",
 			fmt.Sprintf("optional array with %d entries", n), "array",
 			fmt.Sprintf("length=%d", len(data.Volume)),
 			"TickFlow volume array is missing or misaligned; valid OHLC rows will be retained without volume")
+	}
+	amountArrayUsable := len(data.Amount) == n
+	if !amountArrayUsable && len(data.Amount) > 0 {
+		addProviderParseIssue(ctx, -1, "amount", "amount", "optional_array_unavailable",
+			fmt.Sprintf("optional array with %d entries", n), "array",
+			fmt.Sprintf("length=%d", len(data.Amount)),
+			"TickFlow amount array is misaligned; valid OHLC rows will be retained without amount")
+	}
+	prevCloseArrayUsable := len(data.PrevClose) == n
+	if !prevCloseArrayUsable && len(data.PrevClose) > 0 {
+		addProviderParseIssue(ctx, -1, "prev_close", "prev_close", "optional_array_unavailable",
+			fmt.Sprintf("optional array with %d entries", n), "array",
+			fmt.Sprintf("length=%d", len(data.PrevClose)),
+			"TickFlow previous-close array is misaligned; change percent will be omitted or derived chronologically")
 	}
 	fetchedAt := providerNowUTC()
 	out := make([]model.DailyBar, 0, n)
@@ -1379,7 +1386,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 
 		var amount, rawAmount *float64
 		amountUnit, rawAmountUnit, rawAmountField := "unknown", "", ""
-		if i < len(data.Amount) && len(bytesTrim(data.Amount[i])) > 0 && string(bytesTrim(data.Amount[i])) != "null" {
+		if amountArrayUsable && len(bytesTrim(data.Amount[i])) > 0 && string(bytesTrim(data.Amount[i])) != "null" {
 			value, parseErr := tickflowFloat(data.Amount[i])
 			if parseErr != nil || value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
 				quality = model.QualityDegraded
@@ -1395,7 +1402,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			addProviderParseIssue(ctx, i, "amount", "amount", "missing_optional_value", "optional finite non-negative CNY amount when exposed", "missing", "", "TickFlow K-line amount is not exposed for this row")
 		}
 		var pct *float64
-		if len(data.PrevClose) > 0 {
+		if prevCloseArrayUsable {
 			prev, parseErr := tickflowFloat(data.PrevClose[i])
 			if parseErr == nil && tickflowPositiveFinite(prev) {
 				value := (closePrice - prev) / prev * 100
@@ -1411,7 +1418,9 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 				reasons = append(reasons, "provider_change_percent_missing_or_invalid")
 			}
 		} else {
-			addProviderParseIssue(ctx, i, "prev_close", "prev_close", "not_exposed_by_provider_contract", "provider previous close when exposed", "missing", "", "TickFlow K-line response does not expose previous close; change percent requires chronological-close derivation")
+			quality = model.QualityDegraded
+			reasons = append(reasons, "provider_change_percent_missing_or_invalid")
+			addProviderParseIssue(ctx, i, "prev_close", "prev_close", "not_exposed_by_provider_contract", "provider previous close when exposed", "missing", "", "TickFlow K-line response does not expose a usable previous close; change percent requires chronological-close derivation")
 		}
 		out = append(out, model.DailyBar{
 			Symbol: symbol, TradeDate: tradeDate, Period: "1d",

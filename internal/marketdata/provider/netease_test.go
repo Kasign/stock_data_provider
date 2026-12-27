@@ -105,6 +105,25 @@ func TestNeteaseAmbiguousVolumeUnitDoesNotProduceNormalizedShares(t *testing.T) 
 	}
 }
 
+func TestNeteaseMissingOptionalColumnsRetainsOHLC(t *testing.T) {
+	payload := "日期,股票代码,名称,收盘价,最高价,最低价,开盘价\n" +
+		"2026-10-21,'600036,招商银行,42.28,42.60,42.00,42.60\n"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	p := NewNetease(2*time.Second, server.URL)
+	bars, err := p.FetchDailyBars(context.Background(), "600036.SH", "2026-10-21", "2026-10-21", 1, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("missing optional CSV columns must not reject OHLC: %v", err)
+	}
+	if len(bars) != 1 || bars[0].Volume != nil || bars[0].Amount != nil || bars[0].QualityStatus != model.QualityDegraded {
+		t.Fatalf("expected retained OHLC with missing optional fields: %+v", bars)
+	}
+}
+
 func TestNeteaseDateRangeRejectsFutureEndDate(t *testing.T) {
 	now := time.Now()
 	loc, err := time.LoadLocation("Asia/Shanghai")
