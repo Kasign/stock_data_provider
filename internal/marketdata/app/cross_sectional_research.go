@@ -61,14 +61,14 @@ type CrossSectionalResearchSecurity struct {
 
 // SecurityID 是规范化代码派生键时，必须明确标记其类型，不能伪称 Provider 独立 ID。
 type CrossSectionalResearchMembership struct {
-	SecurityID       string        `json:"security_id"`
-	IdentifierKind   string        `json:"identifier_kind"`
-	Symbol           string        `json:"symbol"`
-	Name             string        `json:"name"`
-	StatusOnDecision string        `json:"status_on_decision"`
+	SecurityID        string        `json:"security_id"`
+	IdentifierKind    string        `json:"identifier_kind"`
+	Symbol            string        `json:"symbol"`
+	Name              string        `json:"name"`
+	StatusOnDecision  string        `json:"status_on_decision"`
 	SourceRef         string        `json:"source_ref"`
 	IdentitySourceRef string        `json:"identity_source_ref,omitempty"`
-	QualityStatus    QualityStatus `json:"quality_status"`
+	QualityStatus     QualityStatus `json:"quality_status"`
 }
 
 // CrossSectionalResearchBar 保存研究所需的精确值；可选字段缺失时保持 nil。

@@ -45,13 +45,13 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 		QualityStatus:                     QualityValid,
 		Securities: []CrossSectionalResearchSecurity{{
 			Membership: CrossSectionalResearchMembership{
-				SecurityID:       "CN_SECURITY_SYMBOL:600000",
-				IdentifierKind:   "normalized_symbol",
-				Symbol:           "600000",
-				StatusOnDecision: "listing_date_on_or_before_decision_date",
-				SourceRef:        "explicit_symbols",
+				SecurityID:        "CN_SECURITY_SYMBOL:600000",
+				IdentifierKind:    "normalized_symbol",
+				Symbol:            "600000",
+				StatusOnDecision:  "listing_date_on_or_before_decision_date",
+				SourceRef:         "explicit_symbols",
 				IdentitySourceRef: "security-status",
-				QualityStatus:    QualityValid,
+				QualityStatus:     QualityValid,
 			},
 			FeatureBars: []CrossSectionalResearchBar{{
 				TradeDate:                  "2026-12-24",
