@@ -172,12 +172,58 @@ func crossSectionalAdjustmentBasis(value string) (marketdatacontract.AdjustmentB
 	}
 }
 
-func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchSnapshot) []quantresearchdata.ResearchDailyBar {
-	return nil
+func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchBar) []quantresearchdata.ResearchDailyBar {
+	result := make([]quantresearchdata.ResearchDailyBar, len(bars))
+	for index, bar := range bars {
+		algorithmVersion := bar.AdjustmentAlgorithmVersion
+		if string(bar.AdjustmentBasis) == "none" {
+			algorithmVersion = ""
+		}
+		result[index] = quantresearchdata.ResearchDailyBar{
+			TradeDate: bar.TradeDate,
+			Open: cloneStringPointer(bar.Open),
+			High: cloneStringPointer(bar.High),
+			Low: cloneStringPointer(bar.Low),
+			Close: cloneStringPointer(bar.Close),
+			Volume: cloneStringPointer(bar.Volume),
+			Amount: cloneStringPointer(bar.Amount),
+			AdjustmentBasis: string(bar.AdjustmentBasis),
+			AdjustmentAlgorithmVersion: algorithmVersion,
+			TradingStatus: bar.TradingStatus,
+			SourceRef: bar.SourceRef,
+			ProviderCode: bar.ProviderCode,
+			QualityStatus: string(bar.QualityStatus),
+			QualityReasons: append([]string(nil), bar.QualityReasons...),
+			OpenEvidence: mapCrossSectionalDecimalEvidence(bar.OpenEvidence),
+			HighEvidence: mapCrossSectionalDecimalEvidence(bar.HighEvidence),
+			LowEvidence: mapCrossSectionalDecimalEvidence(bar.LowEvidence),
+			CloseEvidence: mapCrossSectionalDecimalEvidence(bar.CloseEvidence),
+			VolumeEvidence: mapCrossSectionalDecimalEvidence(bar.VolumeEvidence),
+			AmountEvidence: mapCrossSectionalDecimalEvidence(bar.AmountEvidence),
+		}
+	}
+	return result
 }
 
-func mapCrossSectionalDecimalEvidence(value *marketdatacontract.CrossSectionalResearchSnapshot) *quantresearchdata.ResearchDecimalEvidence {
-	return nil
+func mapCrossSectionalDecimalEvidence(value *marketdatacontract.CrossSectionalResearchDecimalEvidence) *quantresearchdata.ResearchDecimalEvidence {
+	if value == nil {
+		return nil
+	}
+	return &quantresearchdata.ResearchDecimalEvidence{
+		EvidenceKind: value.EvidenceKind,
+		SourceToken: value.SourceToken,
+		SourceFractionDigits: cloneIntPointer(value.SourceFractionDigits),
+		ProtocolScale: cloneIntPointer(value.ProtocolScale),
+		UnitConversionFactor: value.UnitConversionFactor,
+	}
+}
+
+func cloneIntPointer(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	return &copied
 }
 
 var _ quantresearchdata.ResearchDataSnapshotCreator = (*quantResearchDataSnapshotAdapter)(nil)

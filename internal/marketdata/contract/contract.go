@@ -50,6 +50,8 @@ type (
 	SecurityTradingStatusFactsSnapshot = marketdataapp.SecurityTradingStatusFactsSnapshot
 	OrderBookFactsSnapshot             = marketdataapp.OrderBookFactsSnapshot
 	CrossSectionalResearchSnapshot     = marketdataapp.CrossSectionalResearchSnapshot
+	CrossSectionalResearchBar          = marketdataapp.CrossSectionalResearchBar
+	CrossSectionalResearchDecimalEvidence = marketdataapp.CrossSectionalResearchDecimalEvidence
 	LimitPoolFactsSnapshot             = marketdataapp.LimitPoolFactsSnapshot
 )
 
