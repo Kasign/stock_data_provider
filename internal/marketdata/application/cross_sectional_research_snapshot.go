@@ -245,7 +245,16 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		MissingReasons: []string{},
 	}
 	sources := map[string]string{}
+	sourceVersionConflicts := make(map[string]struct{})
 	warnings := []string{}
+	recordSource := func(source, version string) {
+		if previous, exists := sources[source]; exists && previous != version {
+			sourceVersionConflicts[source] = struct{}{}
+			warnings = append(warnings, "cross_sectional_source_interface_version_conflict:"+source)
+			return
+		}
+		sources[source] = version
+	}
 	identityUsable := identityErr == nil && identity.Symbol == symbol && strings.TrimSpace(identity.Identifier) != "" && strings.TrimSpace(identity.IdentifierKind) != ""
 	if identityUsable {
 		security.Membership.SecurityID = identity.Identifier
@@ -254,7 +263,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		security.Membership.QualityStatus = identity.QualityStatus
 		if identity.Source != "" && identity.SourceVersion != "" {
 			security.Membership.SourceRef = identity.Source
-			sources[identity.Source] = identity.SourceVersion
+			recordSource(identity.Source, identity.SourceVersion)
 		}
 		switch {
 		case identity.ListingStatusKnown && !identity.ListedByDate:
@@ -298,7 +307,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				continue
 			}
 			security.FeatureBars = append(security.FeatureBars, mapped)
-			sources[bar.Source] = bar.SourceVersion
+			recordSource(bar.Source, bar.SourceVersion)
 		}
 		if feature.QualityStatus != app.QualityValid {
 			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_quality_degraded")
@@ -360,6 +369,47 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		if outcome.QualityStatus != app.QualityValid {
 			security.MissingReasons = append(security.MissingReasons, "outcome_daily_bars_quality_degraded")
 		}
+	}
+	for source := range sourceVersionConflicts {
+		delete(sources, source)
+	}
+	if _, conflict := sourceVersionConflicts[security.Membership.SourceRef]; conflict {
+		security.Membership.SourceRef = "explicit_symbols"
+		security.Membership.QualityStatus = app.QualityDegraded
+		security.MissingReasons = append(security.MissingReasons, "membership_source_version_conflict")
+	}
+	featureBars := security.FeatureBars[:0]
+	for _, bar := range security.FeatureBars {
+		if _, conflict := sourceVersionConflicts[bar.SourceRef]; conflict {
+			security.MissingReasons = append(security.MissingReasons, "feature_source_version_conflict")
+			continue
+		}
+		featureBars = append(featureBars, bar)
+	}
+	security.FeatureBars = featureBars
+	outcomeBars := security.OutcomeBars[:0]
+	for _, bar := range security.OutcomeBars {
+		if _, conflict := sourceVersionConflicts[bar.SourceRef]; conflict {
+			security.MissingReasons = append(security.MissingReasons, "outcome_source_version_conflict")
+			continue
+		}
+		outcomeBars = append(outcomeBars, bar)
+	}
+	security.OutcomeBars = outcomeBars
+	if _, conflict := sourceVersionConflicts[security.OutcomeBaseSourceRef]; conflict && security.OutcomeBaseClose != nil {
+		security.OutcomeBaseClose = nil
+		security.OutcomeBaseAdjustmentBasis = ""
+		security.OutcomeBaseSourceRef = ""
+		security.OutcomeBaseQualityStatus = ""
+		security.OutcomeBaseEvidence = nil
+		security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+		security.MissingReasons = append(security.MissingReasons, "outcome_base_source_version_conflict")
+	}
+	if len(security.FeatureBars) == 0 {
+		security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_empty")
+	}
+	if security.Membership.SourceRef == "explicit_symbols" {
+		sources["explicit_symbols"] = "user-supplied-symbol-list-v1"
 	}
 	security.MissingReasons = canonicalCrossSectionalWarnings(security.MissingReasons)
 	if len(security.MissingReasons) == 0 && len(security.FeatureBars) > 0 {
