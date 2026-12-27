@@ -204,6 +204,18 @@ func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBa
 	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
 }
 
+// GetTradingCalendarAsOf 通过现有 Reader 读取不可变历史交易日历。
+func (m *Module) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (marketdataapp.TradingCalendarSnapshot, error) {
+	if m == nil || m.application == nil {
+		return marketdataapp.TradingCalendarSnapshot{}, errors.New("Market Data Application is unavailable")
+	}
+	reader, ok := m.application.(marketdataapp.TradingCalendarReader)
+	if !ok {
+		return marketdataapp.TradingCalendarSnapshot{}, errors.New("Market Data historical trading-calendar reader is unavailable")
+	}
+	return reader.GetTradingCalendarAsOf(ctx, startDate, endDate, asOf)
+}
+
 // SearchStocks 通过 Data 自有证券搜索 Application Port 检索名称或代码，不暴露 Provider 实现。
 func (m *Module) SearchStocks(ctx context.Context, query marketdataapp.SecuritySearchQuery) (marketdataapp.SecuritySearchSnapshot, error) {
 	if m == nil || m.securitySearch == nil {
