@@ -15,7 +15,7 @@ import (
 
 const (
 	CrossSectionalResearchPayloadSchemaVersion = "1.0.0"
-	CrossSectionalResearchPayloadKind          = "cross_sectional_research_panel"
+	CrossSectionalResearchPayloadKind = "cross_sectional_research_panel"
 )
 
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
@@ -125,10 +125,10 @@ func (p CrossSectionalResearchPayload) Validate() error {
 		return errors.New("cross-sectional research trading dates or adjustment basis are invalid")
 	}
 	seenSymbols := make(map[string]struct{}, len(p.Securities))
-	seenIDs     := make(map[string]struct{}, len(p.Securities))
-	previous    := ""
-	for         i, security := range p.Securities {
-		m  := security.Membership
+	seenIDs := make(map[string]struct{}, len(p.Securities))
+	previous := ""
+	for i, security := range p.Securities {
+		m := security.Membership
 		if !validDailyBarsCloseSeriesNonBlank(m.Symbol) || !validDailyBarsCloseSeriesNonBlank(m.SecurityID) ||
 			!validDailyBarsCloseSeriesNonBlank(m.IdentifierKind) || !validDailyBarsCloseSeriesNonBlank(m.SourceRef) ||
 			!validDailyBarsCloseSeriesNonBlank(m.StatusOnDecision) || previous != "" && m.Symbol <= previous {
@@ -151,18 +151,18 @@ func (p CrossSectionalResearchPayload) Validate() error {
 			return fmt.Errorf("outcome bars for %s: %w", m.Symbol, err)
 		}
 	}
-	if     _, err := canonicalDailyBarsCloseSeriesStringSet(p.Warnings); err != nil {
+	if _, err := canonicalDailyBarsCloseSeriesStringSet(p.Warnings); err != nil {
 		return err
 	}
 	return nil
 }
 
 func validCrossSectionalTradingDates(dates []string, start, end string, includeStart bool) bool {
-	if   len(dates) == 0 {
+	if len(dates) == 0 {
 		return false
 	}
 	last := ""
-	for  _, date := range dates {
+	for _, date := range dates {
 		if !validCloseSeriesDate(date) || date < start || date > end || last != "" && date <= last || !includeStart && date <= start {
 			return false
 		}
@@ -173,7 +173,7 @@ func validCrossSectionalTradingDates(dates []string, start, end string, includeS
 
 func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis) error {
 	previous := ""
-	for      i, bar := range bars {
+	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
 			previous != "" && bar.TradeDate <= previous || bar.AdjustmentBasis != basis ||
 			!validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.ProviderCode) ||
@@ -181,7 +181,7 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
 		}
 		previous = bar.TradeDate
-		if       bar.Close != nil && (strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil) {
+		if bar.Close != nil && (strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil) {
 			return fmt.Errorf("bar %d close lacks exact evidence", i)
 		}
 	}
@@ -204,15 +204,15 @@ func FingerprintCrossSectionalResearchPayload(payload CrossSectionalResearchPayl
 		return "", err
 	}
 	canonical, err := jcs.Transform(raw)
-	if     err != nil {
+	if err != nil {
 		return "", err
 	}
-	sum    := sha256.Sum256(canonical)
+	sum := sha256.Sum256(canonical)
 	return hex.EncodeToString(sum[:]), nil
 }
 
 func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]DailyBarsCloseSeriesSource, error) {
-	if  len(sources) == 0 {
+	if len(sources) == 0 {
 		return nil, errors.New("cross-sectional snapshot requires source evidence")
 	}
 	out := append([]DailyBarsCloseSeriesSource(nil), sources...)
@@ -266,13 +266,13 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 		return CrossSectionalResearchSnapshot{}, err
 	}
 	manifest := CrossSectionalResearchManifest{
-		SchemaVersion      : "1.0.0",
-		CallerRef          : callerRef,
-		PurposeCode        : purpose,
-		DecisionDate       : payload.DecisionDate,
-		DecisionAsOf       : payload.DecisionAsOf,
-		ResearchSystemAsOf : payload.ResearchSystemAsOf,
-		Sources            : canonicalSources,
+		SchemaVersion:      "1.0.0",
+		CallerRef:          callerRef,
+		PurposeCode:        purpose,
+		DecisionDate:       payload.DecisionDate,
+		DecisionAsOf:       payload.DecisionAsOf,
+		ResearchSystemAsOf: payload.ResearchSystemAsOf,
+		Sources:            canonicalSources,
 	}
 	manifestFingerprint, err := fingerprintCrossSectionalManifest(manifest)
 	if err != nil {
@@ -280,7 +280,7 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 	}
 	refInput, err := json.Marshal(struct {
 		ManifestFingerprint string `json:"manifest_fingerprint"`
-		PayloadFingerprint  string `json:"payload_fingerprint"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return CrossSectionalResearchSnapshot{}, err
@@ -293,7 +293,7 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 	manifest.ManifestFingerprint = manifestFingerprint
 	manifest.SnapshotRef = dataSnapshotRefPrefix + hex.EncodeToString(refSum[:])
 	snapshot := CrossSectionalResearchSnapshot{Manifest: manifest, Payload: payload, PayloadFingerprint: payloadFingerprint}
-	if       err := snapshot.Verify(); err != nil {
+	if err := snapshot.Verify(); err != nil {
 		return CrossSectionalResearchSnapshot{}, err
 	}
 	return snapshot, nil
@@ -304,7 +304,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	if err := s.Payload.Validate(); err != nil {
 		return err
 	}
-	m  := s.Manifest
+	m := s.Manifest
 	if m.SchemaVersion != "1.0.0" || !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
 		!validDailyBarsCloseSeriesPurpose(m.PurposeCode) || m.DecisionDate != s.Payload.DecisionDate ||
 		m.DecisionAsOf != s.Payload.DecisionAsOf || m.ResearchSystemAsOf != s.Payload.ResearchSystemAsOf {
@@ -329,7 +329,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	}
 	refInput, err := json.Marshal(struct {
 		ManifestFingerprint string `json:"manifest_fingerprint"`
-		PayloadFingerprint  string `json:"payload_fingerprint"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return err
@@ -339,7 +339,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 		return err
 	}
 	refSum := sha256.Sum256(canonicalRef)
-	if     m.SnapshotRef != dataSnapshotRefPrefix+hex.EncodeToString(refSum[:]) {
+	if m.SnapshotRef != dataSnapshotRefPrefix+hex.EncodeToString(refSum[:]) {
 		return errors.New("cross-sectional snapshot reference mismatch")
 	}
 	return nil
@@ -347,13 +347,13 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 
 func fingerprintCrossSectionalManifest(m CrossSectionalResearchManifest) (string, error) {
 	input := crossSectionalManifestFingerprintInput{
-		SchemaVersion      : m.SchemaVersion,
-		CallerRef          : m.CallerRef,
-		PurposeCode        : m.PurposeCode,
-		DecisionDate       : m.DecisionDate,
-		DecisionAsOf       : m.DecisionAsOf,
-		ResearchSystemAsOf : m.ResearchSystemAsOf,
-		Sources            : m.Sources,
+		SchemaVersion:      m.SchemaVersion,
+		CallerRef:          m.CallerRef,
+		PurposeCode:        m.PurposeCode,
+		DecisionDate:       m.DecisionDate,
+		DecisionAsOf:       m.DecisionAsOf,
+		ResearchSystemAsOf: m.ResearchSystemAsOf,
+		Sources:            m.Sources,
 	}
 	raw, err := json.Marshal(input)
 	if err != nil {
@@ -363,6 +363,6 @@ func fingerprintCrossSectionalManifest(m CrossSectionalResearchManifest) (string
 	if err != nil {
 		return "", err
 	}
-	sum    := sha256.Sum256(canonical)
+	sum := sha256.Sum256(canonical)
 	return hex.EncodeToString(sum[:]), nil
 }
