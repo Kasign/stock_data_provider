@@ -198,7 +198,6 @@ func TestSecurityTradingStatusAsOfRejectsFutureTradeDate(t *testing.T) {
 	}
 }
 
-
 func TestHistoricalSecurityIdentityMapsDerivedIdentifierAndListingBoundary(t *testing.T) {
 	availableAt := time.Date(2026, 12, 11, 7, 0, 0, 0, time.UTC)
 	observedAt := availableAt.Add(24 * time.Hour)

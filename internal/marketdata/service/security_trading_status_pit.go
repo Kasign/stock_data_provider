@@ -132,7 +132,6 @@ func selectSecurityTradingStatusAsOf(
 	return nil, ErrSecurityTradingStatusAsOfNotFound
 }
 
-
 // GetHistoricalSecurityIdentityAsOf 将已持久化的交易状态 PIT 事实映射为横截面研究身份 DTO。
 // Identifier 由规范化代码派生，不冒充 Provider 独立证券 ID；没有退市日期事实时不推断目标日仍上市。
 func (s *DataService) GetHistoricalSecurityIdentityAsOf(
