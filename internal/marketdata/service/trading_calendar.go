@@ -215,7 +215,6 @@ func (s *DataService) TradingCalendarAsOf(ctx context.Context, rawStartDate, raw
 	return snapshot, nil
 }
 
-
 // GetTradingCalendarAsOf 将 Data 持久化的 PIT 日历转换为横截面研究读取 DTO。
 // 这里只返回明确标记为交易日的日期；完整日历覆盖和 CalendarRef 已由 PIT 读取器校验。
 func (s *DataService) GetTradingCalendarAsOf(
@@ -239,12 +238,12 @@ func buildAppTradingCalendarSnapshot(snapshot *model.TradingCalendarSnapshot) (a
 		}
 	}
 	return app.TradingCalendarSnapshot{
-		CalendarRef: snapshot.CalendarRef,
-		StartDate: snapshot.StartDate,
-		EndDate: snapshot.EndDate,
-		QualityStatus: app.QualityStatus(snapshot.QualityStatus),
-		QualityReasons: append([]string(nil), snapshot.QualityReasons...),
-		TradingDates: tradingDates,
+		CalendarRef:      snapshot.CalendarRef,
+		StartDate:        snapshot.StartDate,
+		EndDate:          snapshot.EndDate,
+		QualityStatus:    app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons:   append([]string(nil), snapshot.QualityReasons...),
+		TradingDates:     tradingDates,
 		SystemObservedAt: snapshot.SystemObservedAt,
 	}, nil
 }

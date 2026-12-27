@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/app"
+	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
@@ -493,20 +493,19 @@ func TestLatestTradingDayOnOrBeforeSkipsNonTradingEndDate(t *testing.T) {
 	}
 }
 
-
 func TestBuildAppTradingCalendarSnapshotPreservesImmutableReferenceAndTradingDates(t *testing.T) {
 	observedAt := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	snapshot := &model.TradingCalendarSnapshot{
-		StartDate: "2026-12-24", EndDate: "2026-12-26",
-		TotalDays: 3, TradingDays: 2,
-		Items: []model.TradingCalendarDay{
+		StartDate:        "2026-12-24", EndDate: "2026-12-26",
+		TotalDays:        3, TradingDays: 2,
+		Items:            []model.TradingCalendarDay{
 			{Date: "2026-12-24", IsTradingDay: true},
 			{Date: "2026-12-25", IsTradingDay: false},
 			{Date: "2026-12-26", IsTradingDay: true},
 		},
-		CalendarRef: "data_calendar:sha256:test",
-		QualityStatus: model.QualityValid,
-		QualityReasons: []string{"provider_timestamp_missing"},
+		CalendarRef:      "data_calendar:sha256:test",
+		QualityStatus:    model.QualityValid,
+		QualityReasons:   []string{"provider_timestamp_missing"},
 		SystemObservedAt: &observedAt,
 	}
 	got, err := buildAppTradingCalendarSnapshot(snapshot)
