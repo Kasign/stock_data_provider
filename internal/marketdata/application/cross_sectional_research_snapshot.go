@@ -57,7 +57,7 @@ func NewCrossSectionalResearchSnapshotCreator(
 	}
 	return &CrossSectionalResearchSnapshotCreator{
 		identityReader: identityReader, calendarReader: calendarReader,
-		barsReader:     barsReader, repository: repository, owner: owner,
+		barsReader: barsReader, repository: repository, owner: owner,
 	}, nil
 }
 
@@ -223,7 +223,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	featureCutoff := request.DecisionAsOf.UTC()
 	feature, featureErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
 		Symbol: symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
-		Limit:  1000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+		Limit: 1000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
 	})
 	if featureErr != nil {
 		if ctx.Err() != nil {
@@ -329,13 +329,13 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		AdjustmentAlgorithmVersion: algorithm,
 		TradingStatus:              "traded",
 		SourceRef:                  bar.Source, ProviderCode: bar.Source,
-		QualityStatus:              quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
-		OpenEvidence:               mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
-		HighEvidence:               mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
-		LowEvidence:                mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
-		CloseEvidence:              mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
-		VolumeEvidence:             mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
-		AmountEvidence:             mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
+		QualityStatus: quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
+		OpenEvidence:   mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
+		HighEvidence:   mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
+		LowEvidence:    mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
+		CloseEvidence:  mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
+		VolumeEvidence: mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
+		AmountEvidence: mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
 	}, true
 }
 
@@ -344,7 +344,7 @@ func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSec
 		return nil
 	}
 	return &app.CrossSectionalResearchDecimalEvidence{
-		EvidenceKind:         value.EvidenceKind, SourceToken: value.SourceToken,
+		EvidenceKind: value.EvidenceKind, SourceToken: value.SourceToken,
 		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
 		UnitConversionFactor: value.UnitConversionFactor,
 	}
