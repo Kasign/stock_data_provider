@@ -291,14 +291,14 @@ type CrossSectionalResearchSource struct {
 
 // CrossSectionalResearchManifest 固定快照调用方、用途、决策时间与实际来源。
 type CrossSectionalResearchManifest struct {
-	SchemaVersion       string                       `json:"schema_version"`
-	SnapshotRef         string                       `json:"snapshot_ref"`
-	ManifestFingerprint string                       `json:"manifest_fingerprint"`
-	CallerRef           string                       `json:"caller_ref"`
-	PurposeCode         string                       `json:"purpose_code"`
-	DecisionDate        string                       `json:"decision_date"`
-	DecisionAsOf        string                       `json:"decision_as_of"`
-	ResearchSystemAsOf  string                       `json:"research_system_as_of"`
+	SchemaVersion       string                         `json:"schema_version"`
+	SnapshotRef         string                         `json:"snapshot_ref"`
+	ManifestFingerprint string                         `json:"manifest_fingerprint"`
+	CallerRef           string                         `json:"caller_ref"`
+	PurposeCode         string                         `json:"purpose_code"`
+	DecisionDate        string                         `json:"decision_date"`
+	DecisionAsOf        string                         `json:"decision_as_of"`
+	ResearchSystemAsOf  string                         `json:"research_system_as_of"`
 	Sources             []CrossSectionalResearchSource `json:"sources"`
 }
 
