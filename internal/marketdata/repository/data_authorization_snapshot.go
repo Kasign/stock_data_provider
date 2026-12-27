@@ -331,3 +331,55 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	}
 	return row, nil
 }
+
+
+// ReadDataAuthorizedCrossSectionalResearchSnapshot 将横截面授权决策、撤销状态、当前策略和 Payload
+// 固定在同一个 MariaDB 一致性读事务中，且强制使用独立横截面策略引用与 payload_kind。
+func (s *Store) ReadDataAuthorizedCrossSectionalResearchSnapshot(
+	ctx context.Context, authorizationRef, snapshotRef string,
+) (app.DataAuthorizationDecision, app.CrossSectionalResearchSnapshot, authorization.CurrentPolicy, error) {
+	if s == nil || s.db == nil || ctx == nil || !validDataAuthorizationOpaque(authorizationRef) {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrDataAuthorizationDecisionInvalid
+	}
+	if _, err := parseDataSnapshotRef(snapshotRef); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: begin authorized cross-sectional read: %v", ErrDataAuthorizationDecisionUnavailable, err)
+	}
+	defer tx.Rollback()
+	decision, current, err := readAuthorizedSnapshotDecision(ctx, tx, authorizationRef, authorization.CrossSectionalResearchPolicyRef)
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	row, err := readAuthorizedSnapshotRow(ctx, tx, snapshotRef, app.CrossSectionalResearchPayloadKind)
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	var snapshot app.CrossSectionalResearchSnapshot
+	if err := json.Unmarshal(row.manifestJSON, &snapshot.Manifest); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
+	}
+	if err := json.Unmarshal(row.payloadJSON, &snapshot.Payload); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
+	}
+	snapshot.PayloadFingerprint = row.payloadFingerprint
+	if snapshot.Manifest.SnapshotRef != snapshotRef ||
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
+		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
+		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
+	}
+	if err := snapshot.Verify(); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: %v", ErrCrossSectionalResearchSnapshotConflict, err)
+	}
+	manifestJSON, payloadJSON, err := canonicalCrossSectionalResearchSnapshotJSON(snapshot)
+	if err != nil || !bytes.Equal(manifestJSON, row.manifestJSON) || !bytes.Equal(payloadJSON, row.payloadJSON) {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
+	}
+	if err := tx.Commit(); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: commit authorized cross-sectional read: %v", ErrDataAuthorizationDecisionUnavailable, err)
+	}
+	return decision, snapshot, current, nil
+}
