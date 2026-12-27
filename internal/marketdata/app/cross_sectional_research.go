@@ -340,9 +340,9 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	for i := range sources {
 		left, marshalLeftErr := json.Marshal(sources)
 	right, marshalRightErr := json.Marshal(m.Sources)
-	if marshalLeftErr != nil || marshalRightErr != nil || !bytes.Equal(left, right) {
-		return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
-	}
+		if marshalLeftErr != nil || marshalRightErr != nil || !bytes.Equal(left, right) {
+			return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
+		}
 	}
 	payloadFingerprint, err := FingerprintCrossSectionalResearchPayload(s.Payload)
 	if err != nil || payloadFingerprint != s.PayloadFingerprint {
@@ -354,7 +354,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	}
 	refInput, err := json.Marshal(struct {
 		ManifestFingerprint string `json:"manifest_fingerprint"`
-		PayloadFingerprint string `json:"payload_fingerprint"`
+		PayloadFingerprint  string `json:"payload_fingerprint"`
 	}{manifestFingerprint, payloadFingerprint})
 	if err != nil {
 		return err

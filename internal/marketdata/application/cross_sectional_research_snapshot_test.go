@@ -30,10 +30,10 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 			t.Fatalf("unexpected PIT identity query: %s %s %s", symbol, date, asOf)
 		}
 		return app.HistoricalSecurityIdentitySnapshot{
-			Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
-			TradeDate: date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
+			Symbol:             symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+			TradeDate:          date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
 			ListingStatusKnown: true, ListedByDate: true, QualityStatus: app.QualityValid,
-			Source: "security_master", SourceVersion: "v1",
+			Source:             "security_master", SourceVersion: "v1",
 		}, nil
 	})
 	var queries []app.DailyBarsQuery
@@ -45,7 +45,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 				t.Fatalf("feature query did not use DecisionAsOf: %+v", query)
 			}
 			return app.DailyBarsV2Snapshot{
-				Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentBackward,
+				Symbol:        "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentBackward,
 				QualityStatus: app.QualityValid, Bars: []app.DailyBar{crossSectionalTestBar("2026-12-23", app.AdjustmentBackward)},
 			}, nil
 		}
@@ -53,7 +53,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 			t.Fatalf("outcome query did not use ResearchSystemAsOf: %+v", query)
 		}
 		return app.DailyBarsV2Snapshot{
-			Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
+			Symbol:        "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
 			QualityStatus: app.QualityValid, Bars: []app.DailyBar{
 				crossSectionalTestBar("2026-12-24", app.AdjustmentForward),
 				crossSectionalTestBar("2026-12-25", app.AdjustmentForward),
@@ -62,8 +62,8 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 	})
 	creator := &CrossSectionalResearchSnapshotCreator{identityReader: identityReader, barsReader: barsReader}
 	_, security, _, _ := creator.readCrossSectionalSecurity(context.Background(), "600000", CrossSectionalResearchCreateRequest{
-		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
-		DecisionAsOf: decisionAsOf, ResearchSystemAsOf: systemAsOf,
+		DecisionDate:           "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionAsOf:           decisionAsOf, ResearchSystemAsOf: systemAsOf,
 		FeatureAdjustmentBasis: app.AdjustmentBackward, OutcomeAdjustmentBasis: app.AdjustmentForward,
 	})
 	if identityCalls != 1 || len(queries) != 2 {
@@ -84,7 +84,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing(t *testing.T) {
 	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
 		return app.DailyBarsV2Snapshot{
-			Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
+			Symbol:        query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
 			QualityStatus: app.QualityUnknown,
 		}, nil
 	})
@@ -95,9 +95,9 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 		barsReader: barsReader,
 	}
 	_, security, _, warnings := creator.readCrossSectionalSecurity(context.Background(), "000001", CrossSectionalResearchCreateRequest{
-		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
-		DecisionAsOf: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
-		ResearchSystemAsOf: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
+		DecisionDate:           "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionAsOf:           time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		ResearchSystemAsOf:     time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
 	})
 	if security.Membership.Symbol != "000001" || security.Membership.SourceRef != "explicit_symbols" {
@@ -124,12 +124,12 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
 	}
 	return app.DailyBar{
-		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
+		Symbol:                     "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
 		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
-		QualityStatus: app.QualityValid,
-		ExactValues: &app.DailyBarExactValues{
-			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
-			RawVolume: "1000", AmountCNY: stringPointer("10250"),
+		QualityStatus:              app.QualityValid,
+		ExactValues:                &app.DailyBarExactValues{
+			Open:         "10.20", High: "10.30", Low: "10.10", Close: "10.25",
+			RawVolume:    "1000", AmountCNY: stringPointer("10250"),
 			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
 		},
 	}
