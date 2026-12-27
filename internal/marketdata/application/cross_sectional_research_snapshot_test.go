@@ -110,7 +110,7 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 
 func TestCanonicalCrossSectionalSymbolsSortsAndRejectsDuplicates(t *testing.T) {
 	values, err := canonicalCrossSectionalSymbols([]string{"000001", "600000"})
-	if err != nil || len(values) != 2 || values[0] != "000001" || values[1] != "600000" {
+	if err != nil || len(values) != 2 || values[0] != "000001.SZ" || values[1] != "600000.SH" {
 		t.Fatalf("symbols should be normalized and sorted: %v %v", values, err)
 	}
 	if _, err := canonicalCrossSectionalSymbols([]string{"600000", "600000"}); err == nil {
