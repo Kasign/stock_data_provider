@@ -251,18 +251,26 @@ func (r *Reader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, rawSymbo
 	if err != nil {
 		return app.HistoricalSecurityIdentitySnapshot{}, err
 	}
+	return mapHistoricalSecurityIdentity(record, symbol, tradeDate)
+}
+
+func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, symbol, tradeDate string) (app.HistoricalSecurityIdentitySnapshot, error) {
 	if record == nil {
 		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity is empty")
 	}
 	if record.Symbol != symbol || record.TradeDate != tradeDate {
 		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity does not match the requested symbol and date")
 	}
+	targetDate, err := time.Parse("2006-01-02", tradeDate)
+	if err != nil || targetDate.Format("2006-01-02") != tradeDate {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity trade date is invalid")
+	}
 	membershipStatus := "unknown"
 	listedByDate := false
 	if record.ListingStatusKnown {
 		listingDate, parseErr := time.Parse("2006-01-02", record.ListingDate)
 		if parseErr == nil && listingDate.Format("2006-01-02") == record.ListingDate {
-			listedByDate = !listingDate.After(mustParseResearchDate(tradeDate))
+			listedByDate = !listingDate.After(targetDate)
 			if listedByDate {
 				membershipStatus = "listed_by_listing_date_only"
 			} else {
@@ -711,6 +719,26 @@ type SecurityTradingStatusPITReader interface {
 
 type historicalSecurityIdentityReader struct { backend SecurityTradingStatusPITReader }
 
-func (r *historicalSecurityIdentityReader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
-	return (&Reader{backend: r.backend}).GetHistoricalSecurityIdentityAsOf(ctx, symbol, tradeDate, asOf)
+func (r *historicalSecurityIdentityReader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, rawSymbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+	if r == nil || r.backend == nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, errReaderUnavailable
+	}
+	if ctx == nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("context must not be nil")
+	}
+	if err := ctx.Err(); err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	if asOf.IsZero() {
+		return app.HistoricalSecurityIdentitySnapshot{}, errors.New("historical security identity requires an as-of timestamp")
+	}
+	symbol, err := normalize.NormalizeSymbol(rawSymbol)
+	if err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	record, err := r.backend.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, asOf)
+	if err != nil {
+		return app.HistoricalSecurityIdentitySnapshot{}, err
+	}
+	return mapHistoricalSecurityIdentity(record, symbol, tradeDate)
 }
