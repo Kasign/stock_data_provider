@@ -141,7 +141,7 @@ func TestTickFlowDailyBarsDerivesChangeAfterChronologicalSort(t *testing.T) {
 	}
 }
 
-func TestTickFlowDailyBarsRejectsMismatchedOptionalArrays(t *testing.T) {
+func TestTickFlowDailyBarsDegradesMismatchedOptionalArrays(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		t.Fatal(err)
@@ -149,32 +149,32 @@ func TestTickFlowDailyBarsRejectsMismatchedOptionalArrays(t *testing.T) {
 	today := time.Now().In(location)
 	day1 := time.Date(today.Year(), today.Month(), today.Day()-3, 12, 0, 0, 0, location)
 	day2 := day1.AddDate(0, 0, 1)
-	cases := []struct {
-		name       string
-		field      string
-		wantReason string
-	}{
-		{name: "amount", field: "amount", wantReason: "amount length"},
-		{name: "prev_close", field: "prev_close", wantReason: "prev_close length"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
+	for _, field := range []string{"volume", "amount", "prev_close"} {
+		t.Run(field, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				data := map[string]any{
 					"timestamp": []int64{day1.UnixMilli(), day2.UnixMilli()},
-					"open":      []float64{100, 101}, "high": []float64{102, 103}, "low": []float64{99, 100}, "close": []float64{101, 102},
+					"open": []float64{100, 101}, "high": []float64{102, 103}, "low": []float64{99, 100}, "close": []float64{101, 102},
 					"volume": []float64{1000, 2000}, "amount": []float64{10000, 20000},
 					"prev_close": []float64{100, 101},
 				}
-				data[tc.field] = []float64{100}
+				data[field] = []float64{100}
 				_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": data})
 			}))
 			defer server.Close()
 
 			provider := NewTickFlowConfigured(2*time.Second, server.URL, "", "test-api-key")
-			_, err := provider.FetchDailyBars(context.Background(), "600519.SH", day1.Format("2006-01-02"), day2.Format("2006-01-02"), 10, model.AdjustmentNone)
-			if err == nil || !strings.Contains(err.Error(), tc.wantReason) {
-				t.Fatalf("mismatched optional %s array must be rejected, got %v", tc.field, err)
+			reporter := validation.NewReporter(validation.DefaultMaxIssues)
+			ctx := validation.WithReporter(context.Background(), reporter)
+			bars, err := provider.FetchDailyBars(ctx, "600519.SH", day1.Format("2006-01-02"), day2.Format("2006-01-02"), 10, model.AdjustmentNone)
+			if err != nil {
+				t.Fatalf("mismatched optional %s array must not reject OHLC: %v", field, err)
+			}
+			if len(bars) != 2 || bars[0].Open != 100 || bars[1].Close != 102 {
+				t.Fatalf("valid OHLC rows were not retained: %+v", bars)
+			}
+			if reporter.Snapshot().ErrorCount != 0 || reporter.Snapshot().WarningCount == 0 {
+				t.Fatalf("optional %s array mismatch must only produce warnings: %+v", field, reporter.Snapshot())
 			}
 		})
 	}
