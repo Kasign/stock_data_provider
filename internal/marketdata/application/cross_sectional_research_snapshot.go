@@ -399,6 +399,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 						algorithm = "none"
 					}
 					security.OutcomeBaseAdjustmentAlgorithmVersion = algorithm
+					recordSource(bar.Source, bar.SourceVersion)
 				} else {
 					security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
 				}
