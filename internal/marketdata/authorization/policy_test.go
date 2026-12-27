@@ -68,7 +68,7 @@ func TestValidatePolicyRejectsEmptyAllowListsAndUnsortedValues(t *testing.T) {
 }
 
 func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
-	for _, ref := range []string{DailyBarsV2PolicyRef, SecurityStatusFactsPolicyRef, OrderBookFactsPolicyRef} {
+	for _, ref := range []string{DailyBarsV2PolicyRef, SecurityStatusFactsPolicyRef, OrderBookFactsPolicyRef, CrossSectionalResearchPolicyRef} {
 		if !ValidDataPolicyRef(ref) {
 			t.Fatalf("registered data-class policy ref %q was rejected", ref)
 		}
