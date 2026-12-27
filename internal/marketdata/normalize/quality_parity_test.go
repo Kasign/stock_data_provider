@@ -11,7 +11,7 @@ import (
 // difference: legacy Python bars carry unknown unit/adjustment metadata, while
 // native Go normalization requires explicit units and a supported price basis.
 func TestLegacyPythonBridgeAndGoQualityContract(t *testing.T) {
-	t.Run("Go rejects legacy unknown metadata rather than guessing", func(t *testing.T) {
+	t.Run("unknown adjustment is excluded while unknown optional units are degraded", func(t *testing.T) {
 		volume := int64(1000)
 		bar := model.DailyBar{
 			Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d",
@@ -22,10 +22,11 @@ func TestLegacyPythonBridgeAndGoQualityContract(t *testing.T) {
 		}
 		got, warnings := ValidateAndSortBars("600519.SH", []model.DailyBar{bar}, "", "", 10)
 		if len(got) != 0 {
-			t.Fatalf("legacy row with unverified units/adjustment must not enter normalized Go series: %+v", got)
+			t.Fatalf("row with unknown adjustment basis must not enter the normalized series: %+v", got)
 		}
-		if !containsWarning(warnings, "bar_with_nonstandard_volume_unit_dropped") {
-			t.Fatalf("expected explicit unit-contract failure, warnings=%v", warnings)
+		if !containsWarning(warnings, "bar_volume_unit_unusable_degraded") ||
+			!containsWarning(warnings, "bar_with_unknown_or_unsupported_adjustment_dropped") {
+			t.Fatalf("expected optional-unit degradation and core adjustment exclusion, warnings=%v", warnings)
 		}
 	})
 
