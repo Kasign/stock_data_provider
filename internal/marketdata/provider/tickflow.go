@@ -1370,6 +1370,13 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		} else {
 			volumeParseErr = errors.New("TickFlow volume array is unavailable")
 		}
+		var volumeExactRaw, amountExactRaw json.RawMessage
+		if volumeArrayUsable {
+			volumeExactRaw = data.Volume[i]
+		}
+		if amountArrayUsable {
+			amountExactRaw = data.Amount[i]
+		}
 		volumeErr := volumeParseErr
 		var volume *int64
 		quality := model.QualityValid
@@ -1437,7 +1444,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
 			NormalizationVer: normalize.Version,
-			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], dailyBarJSONValueAt(data.Volume, i), dailyBarJSONValueAt(data.Amount, i), rawAmountUnit, amountUnit),
+			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], volumeExactRaw, amountExactRaw, rawAmountUnit, amountUnit),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].TradeDate < out[j].TradeDate })
