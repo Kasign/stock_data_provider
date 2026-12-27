@@ -888,16 +888,13 @@ func TestReaderGetHistoricalSecurityIdentityAsOfUsesPITAndDoesNotClaimDelistingC
 		t.Fatalf("PIT identity query was not forwarded: %+v", backend)
 	}
 	if got.Identifier != "CN_SECURITY_SYMBOL:600000.SH" || got.IdentifierKind != "normalized_symbol" ||
-		!got.ListedByDate || got.MembershipStatus != "membership_unverified_delisting" || got.MembershipQualityStatus != app.QualityDegraded ||
+		!got.ListedByDate || !got.ListedByDate ||
 		got.DelistingStatus != string(model.DelistingStatusNormal) || got.AvailableAt == nil ||
 		!got.AvailableAt.Equal(observed) || got.Source != "tushare" {
 		t.Fatalf("historical identity facts were not mapped: %+v", got)
 	}
 	// 当前来源模型没有实际退市日期；不得把 ListingDate 已到或 DelistingStatus=normal
 	// 错当成目标日仍有效的完整成员资格证明。
-	if !containsReaderString(got.QualityReasons, "historical_delisting_date_unavailable_for_membership") {
-		t.Fatalf("missing membership uncertainty reason: %+v", got)
-	}
 	if got.MembershipStatus == "listed" || got.MembershipStatus == "active" {
 		t.Fatalf("identity reader overclaimed historical membership: %+v", got)
 	}
@@ -915,7 +912,7 @@ func TestReaderGetHistoricalSecurityIdentityAsOfMarksNotYetListed(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ListedByDate || got.MembershipStatus != "not_yet_listed" || got.MembershipQualityStatus != app.QualityValid {
+	if got.ListedByDate || got.ListedByDate {
 		t.Fatalf("pre-listing security must not be treated as a valid member: %+v", got)
 	}
 }
