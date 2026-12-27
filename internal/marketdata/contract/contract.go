@@ -23,6 +23,7 @@ type Config = marketdataconfig.Config
 // 授权策略常量与 DTO 别名。
 const (
 	DailyBarsV2PolicyRef         = marketdataauthorization.DailyBarsV2PolicyRef
+	CrossSectionalResearchPolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
 	SecurityStatusFactsPolicyRef = marketdataauthorization.SecurityStatusFactsPolicyRef
 	OrderBookFactsPolicyRef      = marketdataauthorization.OrderBookFactsPolicyRef
 )
@@ -48,6 +49,7 @@ type (
 	DailyBarsBacktestSnapshot          = marketdataapp.DailyBarsBacktestSnapshot
 	SecurityTradingStatusFactsSnapshot = marketdataapp.SecurityTradingStatusFactsSnapshot
 	OrderBookFactsSnapshot             = marketdataapp.OrderBookFactsSnapshot
+	CrossSectionalResearchSnapshot     = marketdataapp.CrossSectionalResearchSnapshot
 	LimitPoolFactsSnapshot             = marketdataapp.LimitPoolFactsSnapshot
 )
 
@@ -58,6 +60,8 @@ type (
 	OrderBookFactsSnapshotReferences             = marketdataapplication.OrderBookFactsSnapshotReferences
 	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
+	CrossSectionalResearchCreateRequest = marketdataapplication.CrossSectionalResearchCreateRequest
+	CrossSectionalResearchSnapshotReferences = marketdataapplication.CrossSectionalResearchSnapshotReferences
 )
 
 const AdjustmentNone = marketdataapp.AdjustmentNone

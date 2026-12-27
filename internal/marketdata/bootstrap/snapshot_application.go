@@ -99,6 +99,38 @@ func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, sn
 	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
 }
 
+// CreateCrossSectionalResearchSnapshot 创建 explicit_symbols 横截面研究快照并签发独立策略授权。
+func (m *Module) CreateCrossSectionalResearchSnapshot(
+	ctx context.Context, request marketdataapplication.CrossSectionalResearchCreateRequest, purpose string,
+) (marketdataapplication.CrossSectionalResearchSnapshotReferences, error) {
+	if m == nil || m.store == nil || m.dailyBarsV2 == nil {
+		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
+	}
+	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
+	if err != nil {
+		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, err
+	}
+	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.dailyBarsV2, m.store, owner)
+	if err != nil {
+		return marketdataapplication.CrossSectionalResearchSnapshotReferences{}, err
+	}
+	return creator.Create(ctx, request, purpose)
+}
+
+// ReadAuthorizedCrossSectionalResearchSnapshot 只在授权、撤销、当前横截面策略与 Payload 同事务检查通过后返回快照。
+func (m *Module) ReadAuthorizedCrossSectionalResearchSnapshot(
+	ctx context.Context, snapshotRef, authorizationRef, purpose string,
+) (marketdataapp.CrossSectionalResearchSnapshot, error) {
+	if m == nil || m.store == nil {
+		return marketdataapp.CrossSectionalResearchSnapshot{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
+	}
+	reader, err := application.NewAuthorizedCrossSectionalResearchSnapshotReader(m.store)
+	if err != nil {
+		return marketdataapp.CrossSectionalResearchSnapshot{}, err
+	}
+	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
+}
+
 // PrepareSecurityTradingStatus 在 Researchflow 固定 Run.SystemAsOf 之前采集并持久化交易状态事实。
 // 该入口只调用 Data 自己的 Provider/Service；下游 Stage 仍只能走 PIT 读取器。
 func (m *Module) PrepareSecurityTradingStatus(ctx context.Context, symbol, tradeDate string) error {
