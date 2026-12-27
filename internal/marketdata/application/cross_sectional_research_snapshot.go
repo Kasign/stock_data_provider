@@ -91,7 +91,11 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	if err != nil {
 		return CrossSectionalResearchSnapshotReferences{}, errors.New("Asia/Shanghai timezone is unavailable")
 	}
-	calendarEndDate := request.ResearchSystemAsOf.In(shanghai).Format("2006-01-02")
+	localSystemAsOf := request.ResearchSystemAsOf.In(shanghai)
+	calendarEndDate := localSystemAsOf.Format("2006-01-02")
+	if localSystemAsOf.Hour() < 15 {
+		calendarEndDate = localSystemAsOf.AddDate(0, 0, -1).Format("2006-01-02")
+	}
 	calendar, err := c.calendarReader.GetTradingCalendarAsOf(
 		ctx, request.HistoryStartDate, calendarEndDate, request.ResearchSystemAsOf,
 	)
@@ -673,13 +677,14 @@ func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) boo
 		request.HistoryStartDate > request.DecisionDate || request.ForwardReturnTradingDays <= 0 || request.DecisionAsOf.IsZero() ||
 		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
-		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" ||
+		!validCrossSectionalAdjustmentBasis(request.FeatureAdjustmentBasis) || !validCrossSectionalAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
 		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") ||
 		!validCrossSectionalStringSet(request.AllowedProviderCodes, true) {
 		return false
 	}
 	shanghai, err := time.LoadLocation("Asia/Shanghai")
-	return err == nil && request.DecisionAsOf.In(shanghai).Format("2006-01-02") == request.DecisionDate
+	localDecisionAsOf := request.DecisionAsOf.In(shanghai)
+	return err == nil && localDecisionAsOf.Format("2006-01-02") == request.DecisionDate && localDecisionAsOf.Hour() >= 15
 }
 
 func validCrossSectionalOutcomeCutoff(endDate string, asOf time.Time, shanghai *time.Location) bool {
@@ -688,7 +693,7 @@ func validCrossSectionalOutcomeCutoff(endDate string, asOf time.Time, shanghai *
 	if localDate > endDate {
 		return true
 	}
-	return localDate == endDate && (local.Hour() > 15 || local.Hour() == 15 && local.Minute() >= 0)
+	return localDate == endDate && local.Hour() >= 15
 }
 
 func validCrossSectionalStringSet(values []string, allowEmpty bool) bool {
@@ -728,6 +733,10 @@ func applyCrossSectionalRequiredFields(bar *app.CrossSectionalResearchBar, field
 			*missingReasons = append(*missingReasons, reason)
 		}
 	}
+}
+
+func validCrossSectionalAdjustmentBasis(value app.AdjustmentBasis) bool {
+	return value == app.AdjustmentNone || value == app.AdjustmentForward || value == app.AdjustmentBackward
 }
 
 func validCrossSectionalPurpose(value string) bool {
