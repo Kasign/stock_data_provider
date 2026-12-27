@@ -55,8 +55,12 @@ func TestHithinkDailyBarsRejectsFractionalShareVolumeWithSpecificEvidence(t *tes
 	p := NewHithinkConfigured(time.Second, server.URL, "test-key")
 	reporter := validation.NewReporter(20)
 	ctx := validation.WithReporter(context.Background(), reporter)
-	if _, err := p.FetchDailyBars(ctx, "600036.SH", "2026-10-07", "2026-10-07", 10, model.AdjustmentBackward); err == nil {
-		t.Fatal("fractional volume must not be rounded into integer shares")
+	bars, err := p.FetchDailyBars(ctx, "600036.SH", "2026-10-07", "2026-10-07", 10, model.AdjustmentBackward)
+	if err != nil {
+		t.Fatalf("fractional optional volume must not reject valid OHLC: %v", err)
+	}
+	if len(bars) != 1 || bars[0].Volume != nil || bars[0].QualityStatus != model.QualityDegraded {
+		t.Fatalf("fractional volume must be omitted while retaining degraded OHLC: %+v", bars)
 	}
 	found := false
 	for _, issue := range reporter.Snapshot().Issues {

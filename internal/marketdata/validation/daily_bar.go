@@ -72,34 +72,35 @@ func ValidateDailyBar(bar model.DailyBar, ctx DailyBarContext) Report {
 	} else if bar.Low > bar.High || bar.Open < bar.Low || bar.Open > bar.High || bar.Close < bar.Low || bar.Close > bar.High {
 		add("open,high,low,close", "ohlc_relationship", "low <= open/close <= high and low <= high", "daily bar OHLC invariant failed", SeverityError)
 	}
+	// 成交量是可选字段；缺失或单位不可信时保留价格日线，只报告降级原因。
 	if bar.Volume == nil {
-		add("volume", "required", "known non-negative shares", "daily bar volume is unknown", SeverityError)
+		add("volume", "missing_optional", "optional known non-negative shares", "daily bar volume is unavailable", SeverityWarning)
 	} else if *bar.Volume < 0 {
-		add("volume", "out_of_range", "non-negative shares", "daily bar volume must not be negative", SeverityError)
+		add("volume", "out_of_range", "non-negative shares", "daily bar volume is invalid and should be omitted", SeverityWarning)
 	}
 	if bar.VolumeUnit != "shares" {
-		add("volume_unit", "unit_mismatch", "shares", "daily bar normalized volume unit must be shares", SeverityError)
+		add("volume_unit", "unit_mismatch", "shares when volume is present", "daily bar normalized volume is unavailable or its unit is not verified", SeverityWarning)
 	}
 	if bar.Amount == nil {
 		add("amount", "missing_optional", "optional CNY amount", "provider did not supply daily bar amount", SeverityWarning)
 	} else if !finite(*bar.Amount) || *bar.Amount < 0 {
-		add("amount", "out_of_range", "finite non-negative CNY amount", "daily bar amount must be finite and non-negative", SeverityError)
+		add("amount", "out_of_range", "finite non-negative CNY amount", "daily bar amount is invalid and should be omitted", SeverityWarning)
 	} else if bar.AmountUnit != "CNY" {
-		add("amount_unit", "unit_mismatch", "CNY", "daily bar amount unit must be CNY when amount is present", SeverityError)
+		add("amount_unit", "unit_mismatch", "CNY", "daily bar amount is unavailable or its unit is not verified", SeverityWarning)
 	}
 	if bar.Amount != nil && bar.Volume != nil && *bar.Amount >= 0 && *bar.Volume >= 0 {
 		if (*bar.Volume == 0 && *bar.Amount > 0) || (*bar.Volume > 0 && *bar.Amount == 0) {
-			add("amount,volume", "cross_field_consistency", "both zero or both non-zero", "daily bar amount and volume are inconsistent", SeverityError)
+			add("amount,volume", "cross_field_consistency", "both zero or both non-zero", "daily bar amount/volume consistency failed; omit the unreliable optional field", SeverityWarning)
 		} else if bar.AdjustmentBasis == model.AdjustmentNone && *bar.Amount > 0 && *bar.Volume > 0 &&
 			finite(bar.Low) && finite(bar.High) && bar.Low > 0 && bar.High >= bar.Low {
 			average := *bar.Amount / float64(*bar.Volume)
 			if average < bar.Low*0.5 || average > bar.High*2 {
-				add("amount,volume", "unit_mismatch", "implied average price within a broad OHLC range", "daily bar amount/volume implied price is inconsistent with unadjusted OHLC", SeverityError)
+				add("amount,volume", "unit_mismatch", "implied average price within a broad OHLC range", "daily bar amount/volume implied price is inconsistent; amount should be omitted", SeverityWarning)
 			}
 		}
 	}
 	if bar.ChangePercent != nil && !finite(*bar.ChangePercent) {
-		add("change_percent", "invalid_number", "finite percentage points", "daily bar change_percent must be finite when present", SeverityError)
+		add("change_percent", "invalid_number", "finite percentage points", "daily bar change_percent is invalid and should be omitted", SeverityWarning)
 	}
 	switch bar.AdjustmentBasis {
 	case model.AdjustmentNone, model.AdjustmentForward, model.AdjustmentBackward:

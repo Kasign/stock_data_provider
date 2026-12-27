@@ -187,3 +187,23 @@ func TestReportSeverityCountsFallbackUsesAggregatedIssueCounts(t *testing.T) {
 		t.Fatalf("fallback severity counts ignored FieldIssue.Count: error=%d warning=%d info=%d", errors, warnings, info)
 	}
 }
+
+
+// TestValidateDailyBarKeepsOptionalTradingFieldsAsWarnings verifies that
+// optional turnover fields cannot invalidate otherwise usable OHLC prices.
+func TestValidateDailyBarKeepsOptionalTradingFieldsAsWarnings(t *testing.T) {
+	bar := model.DailyBar{
+		Symbol: "600000.SH", TradeDate: "2026-10-30", Period: "1d",
+		Open: 10, High: 11, Low: 9, Close: 10,
+		Volume: nil, VolumeUnit: "unknown",
+		Amount: nil, AmountUnit: "unknown",
+		AdjustmentBasis: model.AdjustmentNone, Source: "test", QualityStatus: model.QualityDegraded,
+	}
+	report := ValidateDailyBar(bar, DailyBarContext{RequestedSymbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-01"})
+	if report.HasErrors() {
+		t.Fatalf("missing optional turnover fields must not reject OHLC: %+v", report)
+	}
+	if report.WarningCount < 2 {
+		t.Fatalf("expected volume and amount warnings, got %+v", report)
+	}
+}

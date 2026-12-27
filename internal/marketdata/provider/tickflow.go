@@ -247,7 +247,7 @@ func (p *TickFlow) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quo
 		}
 	}
 	rawVolumeCopy := *rawVolume
-	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
+	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
 	report, validationErr := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)
 	if validationErr != nil {
@@ -1343,29 +1343,37 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			addProviderParseIssue(ctx, i, "ohlc", "open/high/low/close", "ohlc_invariant_violation", "low <= open/close <= high", "number", "", "TickFlow K-line OHLC values violate price range")
 			return nil, fmt.Errorf("TickFlow OHLC invariant failed on %s", tradeDate)
 		}
-		rawVolume, err := tickflowFloat(data.Volume[i])
-		if err != nil || rawVolume < 0 || math.Trunc(rawVolume) != rawVolume || math.IsNaN(rawVolume) || math.IsInf(rawVolume, 0) {
-			addProviderParseIssue(ctx, i, "volume", "volume", "invalid_number", "finite non-negative integer hands", providerJSONValueType(data.Volume[i]), providerJSONPreview(data.Volume[i]), "TickFlow K-line volume is invalid")
-			return nil, fmt.Errorf("TickFlow has invalid volume on %s", tradeDate)
+		rawVolume, volumeParseErr := tickflowFloat(data.Volume[i])
+		volumeErr := volumeParseErr
+		var volume *int64
+		quality := model.QualityValid
+		var reasons []string
+		if volumeErr == nil {
+			if normalized, convertErr := normalize.HandsToShares(rawVolume); convertErr == nil {
+				volume = &normalized
+			} else {
+				volumeErr = convertErr
+			}
 		}
-		volume, err := normalize.HandsToShares(rawVolume)
-		if err != nil {
-			addProviderParseIssue(ctx, i, "volume", "volume", "normalization_error", "integer hands convertible to shares", "number", fmt.Sprintf("%.0f", rawVolume), "TickFlow daily-bar volume cannot be normalized from hands to shares")
-			return nil, fmt.Errorf("normalize TickFlow daily volume from hands on %s: %w", tradeDate, err)
+		if volumeErr != nil {
+			// 成交量不是价格日线的核心事实；单位或数值无法确认时只舍弃成交量。
+			quality = model.QualityDegraded
+			reasons = append(reasons, "volume_missing_or_invalid")
+			addProviderParseIssue(ctx, i, "volume", "volume", "invalid_optional_value", "finite non-negative integer hands when available", providerJSONValueType(data.Volume[i]), providerJSONPreview(data.Volume[i]), "TickFlow K-line volume is invalid or cannot be converted; OHLC is retained")
 		}
 
 		var amount, rawAmount *float64
 		amountUnit, rawAmountUnit, rawAmountField := "unknown", "", ""
-		quality := model.QualityValid
-		var reasons []string
 		if i < len(data.Amount) && len(bytesTrim(data.Amount[i])) > 0 && string(bytesTrim(data.Amount[i])) != "null" {
 			value, parseErr := tickflowFloat(data.Amount[i])
 			if parseErr != nil || value < 0 || math.IsNaN(value) || math.IsInf(value, 0) {
-				addProviderParseIssue(ctx, i, "amount", "amount", "invalid_optional_number", "finite non-negative CNY amount", providerJSONValueType(data.Amount[i]), providerJSONPreview(data.Amount[i]), "TickFlow K-line amount is invalid")
-				return nil, fmt.Errorf("TickFlow has invalid amount on %s", tradeDate)
+				quality = model.QualityDegraded
+				reasons = append(reasons, "amount_missing_or_invalid")
+				addProviderParseIssue(ctx, i, "amount", "amount", "invalid_optional_number", "finite non-negative CNY amount", providerJSONValueType(data.Amount[i]), providerJSONPreview(data.Amount[i]), "TickFlow K-line amount is invalid and has been omitted")
+			} else {
+				amount, rawAmount = &value, &value
+				amountUnit, rawAmountUnit, rawAmountField = "CNY", "CNY", "amount"
 			}
-			amount, rawAmount = &value, &value
-			amountUnit, rawAmountUnit, rawAmountField = "CNY", "CNY", "amount"
 		} else {
 			quality = model.QualityDegraded
 			reasons = append(reasons, "amount_missing_from_provider", "amount_unit_unknown_because_amount_missing")
@@ -1393,7 +1401,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		rawVolumeCopy := rawVolume
 		out = append(out, model.DailyBar{
 			Symbol: symbol, TradeDate: tradeDate, Period: "1d",
-			Open: open, High: high, Low: low, Close: closePrice, Volume: &volume,
+			Open: open, High: high, Low: low, Close: closePrice, Volume: volume,
 			Amount: amount, ChangePercent: pct, AdjustmentBasis: adjustment,
 			AdjustmentMethod: "tickflow_api_" + adjust,
 			Source:           p.Name(), SourceVersion: tickflowVersion,

@@ -96,8 +96,12 @@ func TestNeteaseAmbiguousVolumeUnitDoesNotProduceNormalizedShares(t *testing.T) 
 	defer server.Close()
 
 	p := NewNetease(2*time.Second, server.URL)
-	if _, err := p.FetchDailyBars(context.Background(), "600036.SH", "2026-10-21", "2026-10-21", 1, model.AdjustmentNone); err == nil || !strings.Contains(err.Error(), "no valid daily bars") {
-		t.Fatalf("ambiguous volume units must not pass as normalized shares; err=%v", err)
+	bars, err := p.FetchDailyBars(context.Background(), "600036.SH", "2026-10-21", "2026-10-21", 1, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("ambiguous optional volume units must not reject valid OHLC: %v", err)
+	}
+	if len(bars) != 1 || bars[0].Volume != nil || bars[0].Amount != nil || bars[0].QualityStatus != model.QualityDegraded {
+		t.Fatalf("ambiguous turnover fields must be omitted while retaining OHLC: %+v", bars)
 	}
 }
 

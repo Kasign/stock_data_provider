@@ -180,7 +180,7 @@ func TestTickFlowDailyBarsRejectsMismatchedOptionalArrays(t *testing.T) {
 	}
 }
 
-func TestTickFlowFetchDailyBarsReportsNormalizationRejections(t *testing.T) {
+func TestTickFlowFetchDailyBarsDegradesInconsistentOptionalAmount(t *testing.T) {
 	location, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		t.Fatal(err)
@@ -191,7 +191,7 @@ func TestTickFlowFetchDailyBarsReportsNormalizationRejections(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "data": map[string]any{
 			"timestamp": []int64{timestamp},
-			"open":      []float64{100}, "high": []float64{102}, "low": []float64{99}, "close": []float64{101},
+			"open": []float64{100}, "high": []float64{102}, "low": []float64{99}, "close": []float64{101},
 			"volume": []float64{tickflowVolumeFixture}, "amount": []float64{123456789},
 			"prev_close": []float64{100},
 		}})
@@ -201,22 +201,15 @@ func TestTickFlowFetchDailyBarsReportsNormalizationRejections(t *testing.T) {
 	provider := NewTickFlowConfigured(2*time.Second, server.URL, "", "test-api-key")
 	reporter := validation.NewReporter(validation.DefaultMaxIssues)
 	ctx := validation.WithReporter(context.Background(), reporter)
-	_, err = provider.FetchDailyBars(ctx, "600519.SH", dateISO, dateISO, 8, model.AdjustmentNone)
-	if err == nil || !strings.Contains(err.Error(), "no valid daily bars after normalization") {
-		t.Fatalf("expected all rows to be rejected by normalization, got %v", err)
+	bars, err := provider.FetchDailyBars(ctx, "600519.SH", dateISO, dateISO, 8, model.AdjustmentNone)
+	if err != nil {
+		t.Fatalf("invalid optional amount must not reject OHLC: %v", err)
+	}
+	if len(bars) != 1 || bars[0].Amount != nil || bars[0].Volume == nil || bars[0].QualityStatus != model.QualityDegraded {
+		t.Fatalf("expected OHLC and usable volume with omitted inconsistent amount: %+v", bars)
 	}
 	report := reporter.Snapshot()
-	if report.ErrorCount == 0 || report.TotalCount == 0 {
-		t.Fatalf("normalization rejection must reach request reporter, got %+v", report)
-	}
-	found := false
-	for _, issue := range report.Issues {
-		if issue.Field == "amount,volume" && issue.Code == "unit_mismatch" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Fatalf("expected amount/volume unit mismatch diagnostic, got %+v", report.Issues)
+	if report.ErrorCount != 0 || report.WarningCount == 0 {
+		t.Fatalf("optional amount mismatch must be a warning, got %+v", report)
 	}
 }
