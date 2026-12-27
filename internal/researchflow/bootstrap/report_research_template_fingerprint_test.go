@@ -6,7 +6,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-// reportResearchWorkflowTemplateFingerprint 冻结 report.research@1.4.0 当前正式版本的定义摘要。
+// reportResearchWorkflowTemplateFingerprint 冻结 report.research@1.4.1 当前正式版本的定义摘要。
 // 同一 Ref+Version 不允许发布不同 Fingerprint；修改报告模板执行语义时必须升级正式版本并更新本常量。
 const reportResearchWorkflowTemplateFingerprint = "275111993d4d12367b839d674d9259f757426612f68093c521ca296a66bdd0a0"
 
