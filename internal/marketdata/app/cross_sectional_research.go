@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -238,7 +239,10 @@ func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]Daily
 	out := append([]DailyBarsCloseSeriesSource(nil), sources...)
 	sort.Slice(out, func(i, j int) bool { return out[i].SourceRef < out[j].SourceRef })
 	for i, source := range out {
-		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) || i > 0 && out[i-1].SourceRef == source.SourceRef {
+		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
+			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) ||
+			source.SourceVersion != nil ||
+			i > 0 && out[i-1].SourceRef == source.SourceRef {
 			return nil, errors.New("cross-sectional source references must be non-empty and unique")
 		}
 	}
@@ -334,9 +338,11 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 		return errors.New("cross-sectional snapshot manifest sources are invalid")
 	}
 	for i := range sources {
-		if sources[i] != m.Sources[i] {
-			return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
-		}
+		left, marshalLeftErr := json.Marshal(sources)
+	right, marshalRightErr := json.Marshal(m.Sources)
+	if marshalLeftErr != nil || marshalRightErr != nil || !bytes.Equal(left, right) {
+		return errors.New("cross-sectional snapshot manifest sources are not canonically ordered")
+	}
 	}
 	payloadFingerprint, err := FingerprintCrossSectionalResearchPayload(s.Payload)
 	if err != nil || payloadFingerprint != s.PayloadFingerprint {
