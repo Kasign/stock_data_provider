@@ -16,8 +16,8 @@ import (
 // Quant SMA20 模板的冻结身份常量由本模块拥有。
 const (
 	quantSMA20WorkflowTemplateRef     = "quant.sma20"
-	quantSMA20WorkflowTemplateVersion = "2.0.0"
-	quantSMA20RetryPolicyRef          = "quant.sma20.retry@2.0.0"
+	quantSMA20WorkflowTemplateVersion = "2.0.1"
+	quantSMA20RetryPolicyRef          = "quant.sma20.retry@2.0.1"
 )
 
 // buildQuantSMA20WorkflowTemplate 构建并校验 Quant SMA20 冻结工作流模板。
@@ -88,7 +88,7 @@ func buildQuantSMA20WorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantSMA20RetryPolicyRef,
-				MaxAttempts:          1,
+				MaxAttempts:          2,
 				RetryableReasonCodes: []string{},
 				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
