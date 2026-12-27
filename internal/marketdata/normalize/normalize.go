@@ -273,6 +273,11 @@ func ValidateAndSortBars(symbol string, bars []model.DailyBar, start, end string
 			b.AmountUnit = "unknown"
 			degradeOptionalField("amount_invalid_or_negative", "bar_amount_invalid_degraded")
 		}
+		if b.Amount != nil && b.AmountUnit != "CNY" {
+			b.Amount = nil
+			b.AmountUnit = "unknown"
+			degradeOptionalField("amount_unit_not_cny", "bar_amount_unit_unusable_degraded")
+		}
 		if b.Amount != nil && b.Volume != nil && ((*b.Volume == 0 && *b.Amount > 0) || (*b.Volume > 0 && *b.Amount == 0)) {
 			if *b.Volume == 0 && *b.Amount > 0 {
 				b.Volume = nil

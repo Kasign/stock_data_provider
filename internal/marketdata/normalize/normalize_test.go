@@ -234,84 +234,69 @@ func TestValidateQuoteRejectsNonFiniteOptionalValues(t *testing.T) {
 	}
 }
 
-func TestValidateAndSortBarsRejectsNonFiniteChangePercentAndDegradesMissingAmount(t *testing.T) {
+func TestValidateAndSortBarsKeepsOHLCWhenOptionalFieldsAreMissing(t *testing.T) {
 	volume := int64(1000)
 	nan := math.NaN()
 	bars := []model.DailyBar{
-		{Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: nil, ChangePercent: nil, AdjustmentBasis: model.AdjustmentForward, Source: "tencent", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid},
+		{Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: nil, Amount: nil, AdjustmentBasis: model.AdjustmentForward, Source: "tencent", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid},
 		{Symbol: "600519.SH", TradeDate: "2026-10-19", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: ptrFloat(10000), ChangePercent: &nan, AdjustmentBasis: model.AdjustmentForward, Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid},
 	}
 	got, warnings := ValidateAndSortBars("600519.SH", bars, "", "", 10)
-	if len(got) != 1 || got[0].TradeDate != "2026-10-20" {
-		t.Fatalf("unexpected normalized bars: %+v", got)
+	if len(got) != 2 || got[0].TradeDate != "2026-10-19" || got[1].TradeDate != "2026-10-20" {
+		t.Fatalf("optional field gaps must not drop valid OHLC bars: %+v", got)
 	}
-	if got[0].QualityStatus != model.QualityDegraded {
-		t.Fatalf("missing amount must degrade quality, got %s", got[0].QualityStatus)
+	if got[0].QualityStatus != model.QualityDegraded || got[0].ChangePercent != nil ||
+		!containsWarning(got[0].QualityReasons, "change_percent_invalid") {
+		t.Fatalf("invalid optional change percent must be cleared and reported: %+v", got[0])
 	}
-	if got[0].Amount != nil || got[0].AmountUnit != "unknown" || !containsWarning(got[0].QualityReasons, "amount_missing_from_provider") {
-		t.Fatalf("missing amount should preserve usable OHLC/volume while marking amount unknown: %+v", got[0])
+	if got[1].QualityStatus != model.QualityDegraded || got[1].Volume != nil || got[1].Amount != nil ||
+		got[1].VolumeUnit != "unknown" || got[1].AmountUnit != "unknown" ||
+		!containsWarning(got[1].QualityReasons, "volume_missing_from_provider") ||
+		!containsWarning(got[1].QualityReasons, "amount_missing_from_provider") {
+		t.Fatalf("missing optional volume/amount must remain explicit without losing OHLC: %+v", got[1])
 	}
-	if !containsWarning(warnings, "bar_with_invalid_change_percent_dropped") {
-		t.Fatalf("missing invalid percentage warning: %v", warnings)
+	if got[0].Close != 10.5 || got[1].Close != 10.5 ||
+		!containsWarning(warnings, "bar_change_percent_invalid_degraded") ||
+		!containsWarning(warnings, "bar_volume_missing_degraded") {
+		t.Fatalf("core close or degradation diagnostics were lost: bars=%+v warnings=%v", got, warnings)
 	}
 }
 
-func TestValidateAndSortBarsRejectsVolumeAmountAndContractBoundaries(t *testing.T) {
+func TestValidateAndSortBarsDegradesInvalidOptionalVolumeAndAmount(t *testing.T) {
+	tests := []struct {
+		name        string
+		mutate      func(*model.DailyBar)
+		wantReason  string
+		wantWarning string
+	}{
+		{name: "negative volume", mutate: func(bar *model.DailyBar) { bar.Volume = ptrInt64(-1) }, wantReason: "volume_invalid_or_negative", wantWarning: "bar_volume_invalid_degraded"},
+		{name: "non share volume unit", mutate: func(bar *model.DailyBar) { bar.VolumeUnit = "hands" }, wantReason: "volume_unit_not_shares", wantWarning: "bar_volume_unit_unusable_degraded"},
+		{name: "negative amount", mutate: func(bar *model.DailyBar) { bar.Amount = ptrFloat(-1) }, wantReason: "amount_invalid_or_negative", wantWarning: "bar_amount_invalid_degraded"},
+		{name: "zero amount with nonzero volume", mutate: func(bar *model.DailyBar) { bar.Amount = ptrFloat(0) }, wantReason: "amount_volume_zero_mismatch", wantWarning: "bar_amount_volume_mismatch_degraded"},
+		{name: "nonzero amount with zero volume", mutate: func(bar *model.DailyBar) { bar.Volume = ptrInt64(0) }, wantReason: "volume_amount_zero_mismatch", wantWarning: "bar_volume_amount_mismatch_degraded"},
+		{name: "non CNY amount unit", mutate: func(bar *model.DailyBar) { bar.AmountUnit = "USD" }, wantReason: "amount_unit_not_cny", wantWarning: "bar_amount_unit_unusable_degraded"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			bar := validDailyBarForNormalizationTest()
+			tc.mutate(&bar)
+			got, warnings := ValidateAndSortBars("600519.SH", []model.DailyBar{bar}, "2026-10-20", "2026-10-20", 10)
+			if len(got) != 1 || got[0].Close != bar.Close || got[0].QualityStatus != model.QualityDegraded ||
+				!containsWarning(got[0].QualityReasons, tc.wantReason) || !containsWarning(warnings, tc.wantWarning) {
+				t.Fatalf("optional field issue must degrade but preserve OHLC: bars=%+v warnings=%v", got, warnings)
+			}
+		})
+	}
+}
+
+func TestValidateAndSortBarsStillDropsInvalidCoreContracts(t *testing.T) {
 	tests := []struct {
 		name        string
 		mutate      func(*model.DailyBar)
 		wantWarning string
 	}{
-		{
-			name:        "missing volume",
-			mutate:      func(bar *model.DailyBar) { bar.Volume = nil },
-			wantWarning: "bar_with_unknown_volume_dropped",
-		},
-		{
-			name:        "negative volume",
-			mutate:      func(bar *model.DailyBar) { bar.Volume = ptrInt64(-1) },
-			wantWarning: "bar_with_unknown_volume_dropped",
-		},
-		{
-			name:        "non share volume unit",
-			mutate:      func(bar *model.DailyBar) { bar.VolumeUnit = "hands" },
-			wantWarning: "bar_with_nonstandard_volume_unit_dropped",
-		},
-		{
-			name:        "negative amount",
-			mutate:      func(bar *model.DailyBar) { bar.Amount = ptrFloat(-1) },
-			wantWarning: "bar_with_invalid_amount_dropped",
-		},
-		{
-			name:        "zero amount with nonzero volume",
-			mutate:      func(bar *model.DailyBar) { bar.Amount = ptrFloat(0) },
-			wantWarning: "bar_amount_volume_zero_mismatch_dropped",
-		},
-		{
-			name:        "nonzero amount with zero volume",
-			mutate:      func(bar *model.DailyBar) { bar.Volume = ptrInt64(0) },
-			wantWarning: "bar_amount_volume_zero_mismatch_dropped",
-		},
-		{
-			name:        "non CNY amount unit",
-			mutate:      func(bar *model.DailyBar) { bar.AmountUnit = "USD" },
-			wantWarning: "bar_with_nonstandard_amount_unit_dropped",
-		},
-		{
-			name:        "unknown adjustment basis",
-			mutate:      func(bar *model.DailyBar) { bar.AdjustmentBasis = model.AdjustmentUnknown },
-			wantWarning: "bar_with_unknown_or_unsupported_adjustment_dropped",
-		},
-		{
-			name:        "unsupported period",
-			mutate:      func(bar *model.DailyBar) { bar.Period = "1m" },
-			wantWarning: "bar_with_unsupported_period_dropped",
-		},
-		{
-			name:        "non finite change percent",
-			mutate:      func(bar *model.DailyBar) { bar.ChangePercent = ptrFloat(math.NaN()) },
-			wantWarning: "bar_with_invalid_change_percent_dropped",
-		},
+		{name: "unknown adjustment basis", mutate: func(bar *model.DailyBar) { bar.AdjustmentBasis = model.AdjustmentUnknown }, wantWarning: "bar_with_unknown_or_unsupported_adjustment_dropped"},
+		{name: "unsupported period", mutate: func(bar *model.DailyBar) { bar.Period = "1m" }, wantWarning: "bar_with_unsupported_period_dropped"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -319,7 +304,7 @@ func TestValidateAndSortBarsRejectsVolumeAmountAndContractBoundaries(t *testing.
 			tc.mutate(&bar)
 			got, warnings := ValidateAndSortBars("600519.SH", []model.DailyBar{bar}, "2026-10-20", "2026-10-20", 10)
 			if len(got) != 0 || !containsWarning(warnings, tc.wantWarning) {
-				t.Fatalf("invalid bar must be rejected with %q: bars=%+v warnings=%v", tc.wantWarning, got, warnings)
+				t.Fatalf("invalid core bar must be rejected with %q: bars=%+v warnings=%v", tc.wantWarning, got, warnings)
 			}
 		})
 	}
