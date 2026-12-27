@@ -271,13 +271,22 @@ func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]Daily
 	sort.Slice(out, func(i, j int) bool { return out[i].SourceRef < out[j].SourceRef })
 	for i, source := range out {
 		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
-			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) ||
-			source.SourceVersion != nil ||
-			i > 0 && out[i-1].SourceRef == source.SourceRef {
+			i > 0 && out[i-1].SourceRef == source.SourceRef ||
+			(source.SourceKind == "provider" && (!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) || source.SourceVersion != "")) ||
+			(source.SourceKind == "user_input" && (!validDailyBarsCloseSeriesNonBlank(source.SourceVersion) || source.ProviderInterfaceVersion != "")) ||
+			(source.SourceKind != "provider" && source.SourceKind != "user_input") {
 			return nil, errors.New("cross-sectional source references must be non-empty and unique")
 		}
 	}
 	return out, nil
+}
+
+// CrossSectionalResearchSource 明确区分 Provider 来源与调用方显式输入来源。
+type CrossSectionalResearchSource struct {
+	SourceRef                string `json:"source_ref"`
+	SourceKind               string `json:"source_kind"`
+	SourceVersion            string `json:"source_version,omitempty"`
+	ProviderInterfaceVersion string `json:"provider_interface_version,omitempty"`
 }
 
 // CrossSectionalResearchManifest 固定快照调用方、用途、决策时间与实际来源。
@@ -290,7 +299,7 @@ type CrossSectionalResearchManifest struct {
 	DecisionDate        string                       `json:"decision_date"`
 	DecisionAsOf        string                       `json:"decision_as_of"`
 	ResearchSystemAsOf  string                       `json:"research_system_as_of"`
-	Sources             []DailyBarsCloseSeriesSource `json:"sources"`
+	Sources             []CrossSectionalResearchSource `json:"sources"`
 }
 
 type crossSectionalManifestFingerprintInput struct {
@@ -304,7 +313,7 @@ type crossSectionalManifestFingerprintInput struct {
 }
 
 // BuildCrossSectionalResearchSnapshot 为 Data Payload 生成内容指纹和不可变引用。
-func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, sources []DailyBarsCloseSeriesSource, callerRef, purpose string) (CrossSectionalResearchSnapshot, error) {
+func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, sources []CrossSectionalResearchSource, callerRef, purpose string) (CrossSectionalResearchSnapshot, error) {
 	if err := payload.Validate(); err != nil {
 		return CrossSectionalResearchSnapshot{}, err
 	}
