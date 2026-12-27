@@ -215,16 +215,17 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	normalizeCrossSectionalAdjustmentVersions(&payload)
 	pruneUnusedCrossSectionalSources(payload, sourceVersions)
 	payload.Warnings = canonicalCrossSectionalWarnings(payload.Warnings)
-	sources := make([]app.DailyBarsCloseSeriesSource, 0, len(sourceVersions))
+	sources := make([]app.CrossSectionalResearchSource, 0, len(sourceVersions))
 	for source, version := range sourceVersions {
-		versionCopy := version
-		sources = append(sources, app.DailyBarsCloseSeriesSource{
-			SourceRef: source, ProviderInterfaceVersion: version, SourceVersion: &versionCopy,
+		if source == "explicit_symbols" {
+			sources = append(sources, app.CrossSectionalResearchSource{
+				SourceRef: source, SourceKind: "user_input", SourceVersion: version,
+			})
+			continue
+		}
+		sources = append(sources, app.CrossSectionalResearchSource{
+			SourceRef: source, SourceKind: "provider", ProviderInterfaceVersion: version,
 		})
-	}
-	// Provider data version 不作为可用的接口版本证据；清空该字段，与现有快照 Manifest 语义一致。
-	for i := range sources {
-		sources[i].SourceVersion = nil
 	}
 	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })
 

@@ -66,9 +66,9 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 			QualityStatus: QualityValid,
 		}},
 	}
-	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []DailyBarsCloseSeriesSource{
-		{SourceRef: "provider-a", ProviderInterfaceVersion: "provider-interface-v1"},
-		{SourceRef: "security-status", ProviderInterfaceVersion: "identity-interface-v1"},
+	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []CrossSectionalResearchSource{
+		{SourceRef: "provider-a", SourceKind: "provider", ProviderInterfaceVersion: "provider-interface-v1"},
+		{SourceRef: "security-status", SourceKind: "provider", ProviderInterfaceVersion: "identity-interface-v1"},
 	}, "principal:service:quant", "quant_analysis")
 	if err != nil {
 		t.Fatalf("BuildCrossSectionalResearchSnapshot() error = %v", err)
