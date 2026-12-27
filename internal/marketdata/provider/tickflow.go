@@ -1437,7 +1437,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].TradeDate < out[j].TradeDate })
-	if len(data.PrevClose) == 0 {
+	if !prevCloseArrayUsable {
 		// 仅在排序后用前一个自然时间顺序的收盘价回算，避免上游倒序返回时算反涨跌幅。
 		// 这种回算无法替代供应商原始涨跌幅，所有受影响记录明确降级。
 		for i := range out {
