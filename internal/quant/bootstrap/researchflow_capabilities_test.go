@@ -17,6 +17,11 @@ type quantCapabilityDailyBarsPorts struct {
 	quantcontract.CloseSeriesSnapshotReader
 }
 
+type quantCapabilityResearchDataPorts struct {
+	quantcontract.ResearchDataSnapshotCreator
+	quantcontract.ResearchDataSnapshotReader
+}
+
 type quantCapabilityRiskPorts struct {
 	quantcontract.TradingFactsSnapshotCreator
 	quantcontract.TradingFactsReader
@@ -39,6 +44,15 @@ func (quantCapabilityRepository) GetRecord(context.Context, string) (quantresult
 
 type quantCapabilityDecisionIDs struct {
 	quantcontract.RiskDecisionIDGenerator
+}
+
+func TestNewResearchflowCapabilitiesRequiresResearchDataPortsAsPair(t *testing.T) {
+	ports := quantCapabilityResearchDataPorts{}
+	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		ResearchDataSnapshotCreator: ports,
+	}); err == nil {
+		t.Fatal("ResearchData Snapshot Creator without Reader was accepted")
+	}
 }
 
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
@@ -68,9 +82,15 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		resultRepository:            quantCapabilityRepository{},
 		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 		DailyBarsProviderCodes:      []string{"eastmoney", "pytdx"},
+		ResearchDataSnapshotCreator: quantCapabilityResearchDataPorts{},
+		ResearchDataSnapshotReader:  quantCapabilityResearchDataPorts{},
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	creator, reader := capabilities.ResearchDataSnapshotPorts()
+	if creator == nil || reader == nil {
+		t.Fatal("ResearchData Snapshot ports were not retained by Quant capabilities")
 	}
 	declaration := capabilities.Declaration()
 	if declaration.ModuleCode != "quant" || len(declaration.Stages) != 4 {

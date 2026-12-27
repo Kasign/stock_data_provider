@@ -89,11 +89,11 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		seenProviders[code] = struct{}{}
 		providerCodes = append(providerCodes, code)
 	}
-	if len(providerCodes) == 0 {
-		return nil, nil
-	}
 	if (dependencies.ResearchDataSnapshotCreator == nil) != (dependencies.ResearchDataSnapshotReader == nil) {
 		return nil, errors.New("Quant ResearchData Snapshot Creator and Reader must be supplied together")
+	}
+	if len(providerCodes) == 0 {
+		return nil, nil
 	}
 	if dependencies.DailyBarsSnapshotCreator == nil || dependencies.CloseSeriesSnapshotReader == nil ||
 		dependencies.TradingFactsSnapshotCreator == nil || dependencies.TradingFactsReader == nil ||
