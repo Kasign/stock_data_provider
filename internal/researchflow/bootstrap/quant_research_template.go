@@ -23,7 +23,7 @@ import (
 // 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
 	quantResearchWorkflowTemplateRef     = "quant.research"
-	quantResearchWorkflowTemplateVersion = "1.4.0"
+	quantResearchWorkflowTemplateVersion = "1.4.1"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的
@@ -90,11 +90,11 @@ func quantResearchPartialPropagation() template.PropagationPolicy {
 }
 
 // quantResearchRetry 为合并模板中的单个 Stage 构造一致的有界 retry 策略。
-// MaxAttempts=1 与空 retry codes 与单 Stage 模板相同；执行时只受 Run Deadline 约束。
+// MaxAttempts=2 为 Worker 进程异常退出后的过期 Lease 留一次恢复机会；空 retry codes 不会重试普通业务错误。
 func quantResearchRetry(ref string) template.RetryPolicy {
 	return template.RetryPolicy{
 		Ref:                  ref,
-		MaxAttempts:          1,
+		MaxAttempts:          2,
 		RetryableReasonCodes: []string{},
 		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 	}
@@ -187,7 +187,7 @@ func buildQuantResearchWorkflowTemplate(
 				Applicability: template.ApplicabilityRule{
 					RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
 				},
-				Retry: quantResearchRetry("quant.strategy.evaluate.retry@1.0.0"),
+				Retry: quantResearchRetry("quant.strategy.evaluate.retry@1.0.1"),
 				Propagation: template.PropagationPolicy{
 					OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateNoImpact,
 					OnFailed: domain.PropagatePartial, OnTimedOut: domain.PropagatePartial,
