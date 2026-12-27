@@ -143,21 +143,15 @@ func researchCloseQualityUsable(status string, reasons []string) bool {
 	if status != "degraded" || len(reasons) == 0 {
 		return false
 	}
-	optionalReasons := map[string]struct{}{
-		"volume_missing_from_provider": {},
-		"volume_invalid_or_negative": {},
-		"volume_unit_not_shares": {},
-		"volume_amount_zero_mismatch": {},
-		"amount_missing_from_provider": {},
-		"amount_unit_unknown_because_amount_missing": {},
-		"amount_invalid_or_negative": {},
-		"amount_volume_zero_mismatch": {},
-		"amount_unit_not_cny": {},
-		"amount_volume_price_scale_mismatch": {},
-		"change_percent_invalid": {},
-	}
 	for _, reason := range reasons {
-		if _, ok := optionalReasons[reason]; !ok {
+		switch reason {
+		case "volume_missing_from_provider", "volume_invalid_or_negative", "volume_unit_not_shares",
+			"volume_amount_zero_mismatch", "amount_missing_from_provider",
+			"amount_unit_unknown_because_amount_missing", "amount_invalid_or_negative",
+			"amount_volume_zero_mismatch", "amount_unit_not_cny",
+			"amount_volume_price_scale_mismatch", "change_percent_invalid":
+			// 这些原因只影响成交量、成交额或涨跌幅，不影响已经通过证据校验的 Close。
+		default:
 			return false
 		}
 	}
