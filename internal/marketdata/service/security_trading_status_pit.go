@@ -145,7 +145,6 @@ func (s *DataService) GetHistoricalSecurityIdentityAsOf(
 	return historicalSecurityIdentityFromStatusRecord(record, rawSymbol, rawTradeDate)
 }
 
-
 func historicalSecurityIdentityFromStatusRecord(
 	record *model.SecurityTradingStatusSnapshot, rawSymbol, rawTradeDate string,
 ) (app.HistoricalSecurityIdentitySnapshot, error) {
@@ -167,25 +166,25 @@ func historicalSecurityIdentityFromStatusRecord(
 		delistingStatus = string(model.DelistingStatusUnknown)
 	}
 	return app.HistoricalSecurityIdentitySnapshot{
-		Symbol: symbol,
-		Identifier: "CN_A_SHARE:" + symbol,
-		IdentifierKind: "derived_from_normalized_symbol",
-		TradeDate: tradeDate,
-		SecurityName: record.SecurityName,
-		NameEffectiveFrom: record.NameEffectiveFrom,
-		NameEffectiveTo: record.NameEffectiveTo,
-		ListingDate: record.ListingDate,
-		ListingStatusKnown: listingDateKnown,
-		ListedByDate: listedByDate,
-		DelistingStatus: delistingStatus,
-		TradingDayKnown: record.TradingDayKnown,
-		IsTradingDay: record.IsTradingDay,
-		QualityStatus: app.QualityStatus(record.QualityStatus),
-		QualityReasons: append([]string(nil), record.QualityReasons...),
-		Source: record.Source,
-		SourceVersion: record.SourceVersion,
-		AvailableAt: cloneSecurityIdentityTime(record.AvailableAt),
-		SystemObservedAt: cloneSecurityIdentityTime(record.SystemObservedAt),
+		Symbol:             symbol,
+		Identifier:         "CN_A_SHARE:" + symbol,
+		IdentifierKind:     "derived_from_normalized_symbol",
+		TradeDate:           tradeDate,
+		SecurityName:        record.SecurityName,
+		NameEffectiveFrom:   record.NameEffectiveFrom,
+		NameEffectiveTo:     record.NameEffectiveTo,
+		ListingDate:         record.ListingDate,
+		ListingStatusKnown:  listingDateKnown,
+		ListedByDate:        listedByDate,
+		DelistingStatus:     delistingStatus,
+		TradingDayKnown:     record.TradingDayKnown,
+		IsTradingDay:        record.IsTradingDay,
+		QualityStatus:       app.QualityStatus(record.QualityStatus),
+		QualityReasons:      append([]string(nil), record.QualityReasons...),
+		Source:              record.Source,
+		SourceVersion:       record.SourceVersion,
+		AvailableAt:         cloneSecurityIdentityTime(record.AvailableAt),
+		SystemObservedAt:    cloneSecurityIdentityTime(record.SystemObservedAt),
 	}, nil
 }
 
