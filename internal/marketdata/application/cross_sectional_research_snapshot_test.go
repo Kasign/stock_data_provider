@@ -32,7 +32,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		return app.HistoricalSecurityIdentitySnapshot{
 			Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
 			TradeDate: date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
-			ListingStatusKnown: true, ListedByDate: true, QualityStatus:           app.QualityValid,
+			ListingStatusKnown: true, ListedByDate: true, QualityStatus: app.QualityValid,
 			Source: "security_master", SourceVersion: "v1",
 		}, nil
 	})
@@ -132,7 +132,7 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
 		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
 		AdjustmentReferenceDate: crossSectionalTestReferenceDate(basis),
-		QualityStatus: app.QualityValid,
+		QualityStatus:           app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
 			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
 			RawVolume: "1000", AmountCNY: stringPointer("10250"),
