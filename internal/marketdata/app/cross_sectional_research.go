@@ -122,8 +122,8 @@ func (p CrossSectionalResearchPayload) Validate() error {
 	if err != nil || systemAsOf.IsZero() || systemAsOf.Location() != time.UTC || systemAsOf.Before(decisionAsOf) {
 		return errors.New("cross-sectional research system_as_of must be UTC and not before decision_as_of")
 	}
-	if !validCrossSectionalAdjustmentAlgorithm(p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion) ||
-		!validCrossSectionalAdjustmentAlgorithm(p.OutcomeAdjustmentBasis, p.OutcomeAdjustmentAlgorithmVersion) ||
+	if !validCrossSectionalAdjustmentAlgorithm(p.FeatureAdjustmentBasis, p.FeatureAdjustmentAlgorithmVersion, hasCrossSectionalFeatureBars(p.Securities)) ||
+		!validCrossSectionalAdjustmentAlgorithm(p.OutcomeAdjustmentBasis, p.OutcomeAdjustmentAlgorithmVersion, hasCrossSectionalOutcomeBars(p.Securities)) ||
 		!validCrossSectionalTradingDates(p.FeatureTradingDates, p.HistoryStartDate, p.DecisionDate, true) ||
 		!validCrossSectionalTradingDates(p.OutcomeTradingDates, p.DecisionDate, p.OutcomeEndDate, false) {
 		return errors.New("cross-sectional research trading dates or adjustment basis are invalid")
@@ -207,11 +207,32 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 	return nil
 }
 
-func validCrossSectionalAdjustmentAlgorithm(basis AdjustmentBasis, version string) bool {
+func validCrossSectionalAdjustmentAlgorithm(basis AdjustmentBasis, version string, hasEvidence bool) bool {
 	if basis == AdjustmentNone {
 		return version == "none"
 	}
+	if !hasEvidence {
+		return version == ""
+	}
 	return validDailyBarsCloseSeriesNonBlank(version)
+}
+
+func hasCrossSectionalFeatureBars(securities []CrossSectionalResearchSecurity) bool {
+	for _, security := range securities {
+		if len(security.FeatureBars) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func hasCrossSectionalOutcomeBars(securities []CrossSectionalResearchSecurity) bool {
+	for _, security := range securities {
+		if len(security.OutcomeBars) > 0 || security.OutcomeBaseClose != nil {
+			return true
+		}
+	}
+	return false
 }
 
 func containsCrossSectionalTradingDate(dates []string, target string) bool {
