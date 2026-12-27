@@ -880,7 +880,9 @@ func TestReaderGetHistoricalSecurityIdentityAsOfUsesPITAndDoesNotClaimDelistingC
 	backend := &fakeDataService{securityTradingStatus: record}
 	reader := &Reader{backend: backend}
 	got, err := reader.GetHistoricalSecurityIdentityAsOf(context.Background(), "600000", "2026-12-25", asOf)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if backend.securityStatusCalls != 1 || backend.lastSecuritySymbol != "600000.SH" ||
 		backend.lastSecurityTradeDate != "2026-12-25" || !backend.lastSecurityAsOf.Equal(asOf) {
 		t.Fatalf("PIT identity query was not forwarded: %+v", backend)

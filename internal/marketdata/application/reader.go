@@ -291,11 +291,6 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 	}, nil
 }
 
-func mustParseResearchDate(value string) time.Time {
-	parsed, _ := time.Parse("2006-01-02", value)
-	return parsed
-}
-
 // GetTradingCalendarAsOf 暴露 Data 已持久化的历史交易日历，不触发第二套日历数据源。
 func (r *Reader) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (app.TradingCalendarSnapshot, error) {
 	if r == nil || r.backend == nil {
@@ -709,11 +704,15 @@ func containsDailyBarsProvider(values []string, expected string) bool {
 
 // NewHistoricalSecurityIdentityReader adapts the Data-owned PIT reader without exposing its model type.
 func NewHistoricalSecurityIdentityReader(backend SecurityTradingStatusPITReader) (app.HistoricalSecurityIdentityReader, error) {
-	if backend == nil { return nil, errReaderUnavailable }
+	if backend == nil {
+		return nil, errReaderUnavailable
+	}
 	return &historicalSecurityIdentityReader{backend: backend}, nil
 }
 
-type historicalSecurityIdentityReader struct { backend SecurityTradingStatusPITReader }
+type historicalSecurityIdentityReader struct {
+	backend SecurityTradingStatusPITReader
+}
 
 func (r *historicalSecurityIdentityReader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, rawSymbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
 	if r == nil || r.backend == nil {
