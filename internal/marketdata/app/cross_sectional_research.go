@@ -22,26 +22,26 @@ const (
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
 // 这里不能引用 Quant DTO，Server Adapter 再负责把它映射成 Quant 的研究数据结构。
 type CrossSectionalResearchPayload struct {
-	SchemaVersion          string                           `json:"schema_version"`
-	PayloadKind            string                           `json:"payload_kind"`
-	DecisionDate           string                           `json:"decision_date"`
-	DecisionAsOf           string                           `json:"decision_as_of"`
-	ResearchSystemAsOf     string                           `json:"research_system_as_of"`
-	HistoryStartDate       string                           `json:"history_start_date"`
-	OutcomeEndDate         string                           `json:"outcome_end_date"`
-	FeatureAdjustmentBasis AdjustmentBasis                  `json:"feature_adjustment_basis"`
-	FeatureAdjustmentAlgorithmVersion string                `json:"feature_adjustment_algorithm_version"`
-	OutcomeAdjustmentBasis AdjustmentBasis                  `json:"outcome_adjustment_basis"`
-	OutcomeAdjustmentAlgorithmVersion string                `json:"outcome_adjustment_algorithm_version"`
-	TradingCalendarRef     string                           `json:"trading_calendar_ref"`
-	FeatureTradingDates    []string                         `json:"feature_trading_dates"`
-	OutcomeTradingDates    []string                         `json:"outcome_trading_dates"`
-	UniverseKind           string                           `json:"universe_kind"`
-	UniverseComplete       bool                             `json:"universe_complete"`
-	ExpectedMemberCount    int                              `json:"expected_member_count"`
-	Securities             []CrossSectionalResearchSecurity `json:"securities"`
-	QualityStatus          QualityStatus                    `json:"quality_status"`
-	Warnings               []string                         `json:"warnings"`
+	SchemaVersion                     string                           `json:"schema_version"`
+	PayloadKind                       string                           `json:"payload_kind"`
+	DecisionDate                      string                           `json:"decision_date"`
+	DecisionAsOf                      string                           `json:"decision_as_of"`
+	ResearchSystemAsOf                string                           `json:"research_system_as_of"`
+	HistoryStartDate                  string                           `json:"history_start_date"`
+	OutcomeEndDate                    string                           `json:"outcome_end_date"`
+	FeatureAdjustmentBasis            AdjustmentBasis                  `json:"feature_adjustment_basis"`
+	FeatureAdjustmentAlgorithmVersion string                           `json:"feature_adjustment_algorithm_version"`
+	OutcomeAdjustmentBasis            AdjustmentBasis                  `json:"outcome_adjustment_basis"`
+	OutcomeAdjustmentAlgorithmVersion string                           `json:"outcome_adjustment_algorithm_version"`
+	TradingCalendarRef                string                           `json:"trading_calendar_ref"`
+	FeatureTradingDates               []string                         `json:"feature_trading_dates"`
+	OutcomeTradingDates               []string                         `json:"outcome_trading_dates"`
+	UniverseKind                      string                           `json:"universe_kind"`
+	UniverseComplete                  bool                             `json:"universe_complete"`
+	ExpectedMemberCount               int                              `json:"expected_member_count"`
+	Securities                        []CrossSectionalResearchSecurity `json:"securities"`
+	QualityStatus                     QualityStatus                    `json:"quality_status"`
+	Warnings                          []string                         `json:"warnings"`
 }
 
 // CrossSectionalResearchSecurity 即使缺少行情，也保留显式证券池中的成员记录。
