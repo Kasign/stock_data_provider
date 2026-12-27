@@ -263,11 +263,11 @@ func FingerprintCrossSectionalResearchPayload(payload CrossSectionalResearchPayl
 	return hex.EncodeToString(sum[:]), nil
 }
 
-func validCrossSectionalSourceSet(sources []DailyBarsCloseSeriesSource) ([]DailyBarsCloseSeriesSource, error) {
+func validCrossSectionalSourceSet(sources []CrossSectionalResearchSource) ([]CrossSectionalResearchSource, error) {
 	if len(sources) == 0 {
 		return nil, errors.New("cross-sectional snapshot requires source evidence")
 	}
-	out := append([]DailyBarsCloseSeriesSource(nil), sources...)
+	out := append([]CrossSectionalResearchSource(nil), sources...)
 	sort.Slice(out, func(i, j int) bool { return out[i].SourceRef < out[j].SourceRef })
 	for i, source := range out {
 		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
@@ -309,7 +309,7 @@ type crossSectionalManifestFingerprintInput struct {
 	DecisionDate       string                       `json:"decision_date"`
 	DecisionAsOf       string                       `json:"decision_as_of"`
 	ResearchSystemAsOf string                       `json:"research_system_as_of"`
-	Sources            []DailyBarsCloseSeriesSource `json:"sources"`
+	Sources            []CrossSectionalResearchSource `json:"sources"`
 }
 
 // BuildCrossSectionalResearchSnapshot 为 Data Payload 生成内容指纹和不可变引用。
@@ -411,7 +411,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 	return nil
 }
 
-func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, sources []DailyBarsCloseSeriesSource) error {
+func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, sources []CrossSectionalResearchSource) error {
 	declared := make(map[string]struct{}, len(sources))
 	for _, source := range sources {
 		declared[source.SourceRef] = struct{}{}
