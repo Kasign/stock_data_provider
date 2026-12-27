@@ -1294,6 +1294,10 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 		}
 	}
 	volumeArrayUsable := len(data.Volume) == n
+	volumeRawUnit := "unknown"
+	if volumeArrayUsable {
+		volumeRawUnit = "hands"
+	}
 	if !volumeArrayUsable {
 		addProviderParseIssue(ctx, -1, "volume", "volume", "optional_array_unavailable",
 			fmt.Sprintf("optional array with %d entries", n), "array",
@@ -1429,7 +1433,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			AdjustmentMethod: "tickflow_api_" + adjust,
 			Source:           p.Name(), SourceVersion: tickflowVersion,
 			FetchedAt: fetchedAt, NormalizedAt: providerNowUTC(),
-			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: optionalVolumeUnitFromPresence(volumeArrayUsable, "hands"),
+			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: volumeRawUnit,
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
 			NormalizationVer: normalize.Version,
