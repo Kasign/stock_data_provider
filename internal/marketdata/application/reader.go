@@ -243,10 +243,10 @@ func (r *Reader) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate 
 	}
 	result := app.TradingCalendarSnapshot{
 		CalendarRef: snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
-		QualityStatus: app.QualityStatus(snapshot.QualityStatus),
-		QualityReasons: append([]string(nil), snapshot.QualityReasons...),
+		QualityStatus:    app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons:   append([]string(nil), snapshot.QualityReasons...),
 		SystemObservedAt: cloneResearchCalendarObservedAt(snapshot.SystemObservedAt),
-		TradingDates: make([]string, 0, snapshot.TradingDays),
+		TradingDates:     make([]string, 0, snapshot.TradingDays),
 	}
 	for _, day := range snapshot.Items {
 		if day.IsTradingDay {
