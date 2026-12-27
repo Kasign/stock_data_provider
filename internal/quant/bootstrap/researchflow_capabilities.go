@@ -65,8 +65,8 @@ type ResearchflowCapabilities struct {
 	dailyBarsPreparer            marketdataapp.DailyBarsV2Reader
 	dailyBarsBacktestCreator     quantcontract.DailyBarsBacktestSnapshotCreator
 	dailyBarsBacktestReader      quantcontract.DailyBarsBacktestSnapshotReader
-	researchDataSnapshotCreator quantcontract.ResearchDataSnapshotCreator
-	researchDataSnapshotReader  quantcontract.ResearchDataSnapshotReader
+	researchDataSnapshotCreator  quantcontract.ResearchDataSnapshotCreator
+	researchDataSnapshotReader   quantcontract.ResearchDataSnapshotReader
 	strategyEvaluationConfigured bool                              // 防止同一 Quant 能力集合重复注册策略 Stage。
 	strategyDefinitions          quantcontract.StrategyDefinitions // Server Owner API 复用同一个 Quant 策略定义服务。
 }
@@ -192,14 +192,14 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 	}
 	return &ResearchflowCapabilities{
 		declaration: declaration, db: dependencies.DB, repository: repository, now: dependencies.Now,
-		tradingFactsPreparer:     dependencies.TradingFactsPreparer,
-		orderBookFactsPreparer:   dependencies.OrderBookFactsPreparer,
-		limitPoolFactsPreparer:   dependencies.LimitPoolFactsPreparer,
-		dailyBarsPreparer:        dependencies.DailyBarsPreparer,
-		dailyBarsBacktestCreator: dependencies.DailyBarsBacktestSnapshotCreator,
-		dailyBarsBacktestReader:  dependencies.DailyBarsBacktestSnapshotReader,
+		tradingFactsPreparer:        dependencies.TradingFactsPreparer,
+		orderBookFactsPreparer:      dependencies.OrderBookFactsPreparer,
+		limitPoolFactsPreparer:      dependencies.LimitPoolFactsPreparer,
+		dailyBarsPreparer:           dependencies.DailyBarsPreparer,
+		dailyBarsBacktestCreator:    dependencies.DailyBarsBacktestSnapshotCreator,
+		dailyBarsBacktestReader:     dependencies.DailyBarsBacktestSnapshotReader,
 		researchDataSnapshotCreator: dependencies.ResearchDataSnapshotCreator,
-		researchDataSnapshotReader: dependencies.ResearchDataSnapshotReader,
+		researchDataSnapshotReader:  dependencies.ResearchDataSnapshotReader,
 	}, nil
 }
 
