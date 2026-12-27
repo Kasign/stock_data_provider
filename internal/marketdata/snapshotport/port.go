@@ -25,6 +25,12 @@ type DailyBarsCloseSeriesSnapshotRepository interface {
 	GetDailyBarsCloseSeriesSnapshot(ctx context.Context, snapshotRef string) (app.DailyBarsCloseSeriesSnapshot, error)
 }
 
+// CrossSectionalResearchSnapshotRepository 保存 Data-owned 横截面研究快照。
+type CrossSectionalResearchSnapshotRepository interface {
+	SaveCrossSectionalResearchSnapshot(context.Context, app.CrossSectionalResearchSnapshot) error
+	GetCrossSectionalResearchSnapshot(context.Context, string) (app.CrossSectionalResearchSnapshot, error)
+}
+
 // DailyBarsBacktestSnapshotRepository 保存完整 OHLC 日线回测输入，与 SMA Close Series 使用不同 payload_kind。
 type DailyBarsBacktestSnapshotRepository interface {
 	SaveDailyBarsBacktestSnapshot(ctx context.Context, snapshot app.DailyBarsBacktestSnapshot) error
