@@ -303,12 +303,12 @@ type CrossSectionalResearchManifest struct {
 }
 
 type crossSectionalManifestFingerprintInput struct {
-	SchemaVersion      string                       `json:"schema_version"`
-	CallerRef          string                       `json:"caller_ref"`
-	PurposeCode        string                       `json:"purpose_code"`
-	DecisionDate       string                       `json:"decision_date"`
-	DecisionAsOf       string                       `json:"decision_as_of"`
-	ResearchSystemAsOf string                       `json:"research_system_as_of"`
+	SchemaVersion      string                         `json:"schema_version"`
+	CallerRef          string                         `json:"caller_ref"`
+	PurposeCode        string                         `json:"purpose_code"`
+	DecisionDate       string                         `json:"decision_date"`
+	DecisionAsOf       string                         `json:"decision_as_of"`
+	ResearchSystemAsOf string                         `json:"research_system_as_of"`
 	Sources            []CrossSectionalResearchSource `json:"sources"`
 }
 
