@@ -11,12 +11,12 @@ import (
 )
 
 const (
-	DataAccessPolicyType             = "data_access"
-	DailyBarsV2PolicyRef             = "dailybars-v2-access"
-	SecurityStatusFactsPolicyRef     = "security-status-facts-access"
-	OrderBookFactsPolicyRef          = "order-book-facts-access"
-	LimitPoolFactsPolicyRef          = "limit-pool-facts-access"
-	CrossSectionalResearchPolicyRef  = "cross-sectional-research-access"
+	DataAccessPolicyType            = "data_access"
+	DailyBarsV2PolicyRef            = "dailybars-v2-access"
+	SecurityStatusFactsPolicyRef    = "security-status-facts-access"
+	OrderBookFactsPolicyRef         = "order-book-facts-access"
+	LimitPoolFactsPolicyRef         = "limit-pool-facts-access"
+	CrossSectionalResearchPolicyRef = "cross-sectional-research-access"
 	DataAccessPolicySchemaVersion   = "1.0.0"
 )
 
