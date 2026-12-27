@@ -63,23 +63,22 @@ Data 返回的 `researchdata.ResearchDataSnapshot` 将数据分为两个独立�
 
 ### FeatureBars
 
-- `TradeDate <= DecisionDate`。
-- 每条事实的 `BusinessAvailableAt <= DecisionAsOf`。
-- 使用 `FeatureAdjustmentBasis`，调整参考日固定为 DecisionDate（由 `FeatureAdjustmentReferenceDate` 回显）；只使用业务可用时间不晚于 DecisionAsOf、且有效日期不晚于 DecisionDate 的公司行动版本，不能用未来公司行动反向修饰特征历史价格。
-- 只允许进入因子计算、策略规则和决策日横截面排名。
-- 事后采集不构成拒绝理由：只要业务事实在 DecisionAsOf 前已产生/公开，后来采集、入库的数据仍可用于历史研究。
-- 采集、入库、归一化、系统观察时间只保留审计用途，不能代替 BusinessAvailableAt。
+- `TradeDate <= DecisionDate`，且只能读取到决策日已经完成的日线。
+- Feature 日线与复权因子按 `DecisionAsOf` 做 PIT 读取；调整参考日固定为 DecisionDate（由 `FeatureAdjustmentReferenceDate` 回显）。不得用 DecisionAsOf 之后才可用的公司行动修订重算特征历史价格。
+- 日线事实以交易日和收盘完成边界表达业务时间。当前 DailyBar 来源模型没有独立、可信的逐条发布时间字段，因此不伪造 `BusinessAvailableAt`，也不以 FetchedAt、RecordedAt、NormalizedAt 或 SystemObservedAt 代替业务时间。
+- 只允许进入因子计算、策略规则和决策日横截面排名。事后补采不等于事后业务事实；只要日线交易日早于决策日且该日收盘在 DecisionAsOf 前已完成，后续补采仍可用于历史研究。
+- FeatureBars 不得使用 ResearchSystemAsOf 读取，否则可能把决策之后出现的公司行动修订带入特征。
 
 ### OutcomeBars
 
-- `TradeDate > DecisionDate` 且不晚于 Data 根据交易日历计算的 `OutcomeEndDate`。
-- 每条事实的 `DecisionAsOf < BusinessAvailableAt <= ResearchSystemAsOf`。
-- 使用独立的 `OutcomeAdjustmentBasis`，调整参考日固定为 OutcomeEndDate（由 `OutcomeAdjustmentReferenceDate` 回显）；只使用有效日期不晚于 OutcomeEndDate、且业务可用时间不晚于 ResearchSystemAsOf 的公司行动版本，不把收益窗口结束后的公司行动计入该窗口。
-- Data 还必须提供 `OutcomeBaseClose`：将 DecisionDate 的基准收盘价按相同 OutcomeAdjustmentBasis 重表达后的价格，附业务可用时间、来源、质量、Decimal Evidence 和调整算法版本。
+- `TradeDate > DecisionDate` 且不晚于 Data 根据完整交易日历计算的 `OutcomeEndDate`。
+- Outcome 日线与复权因子按 `ResearchSystemAsOf` 做 PIT 读取；只有完整交易日线可进入标签。ResearchSystemAsOf 必须晚于完整收益窗口结束，否则拒绝创建快照。
+- 使用独立的 `OutcomeAdjustmentBasis`，调整参考日固定为 OutcomeEndDate（由 `OutcomeAdjustmentReferenceDate` 回显）；OutcomeBaseClose 必须是 DecisionDate 的收盘价按同一 OutcomeAdjustmentBasis、同一 OutcomeEndDate 重表达后的值，二者使用同一调整算法版本。
+- 当前日线模型没有逐条业务发布时间字段；Data 以 TradeDate、完整日线准入规则和 ResearchSystemAsOf 截止范围证明标签不晚于研究知识边界，不得虚构秒级可用时间。
 - OutcomeBars 与 OutcomeBaseClose 只允许 Quant 用于计算未来收益标签、分组收益和 Rank IC，不得进入特征值或策略决策输入。
 - 如果未来窗口尚未完整结束、价格缺失或标签尚不可用，必须明确标记标签缺失/样本不足，不得补零或向前填充。
 
-这两个集合在 DTO 层分离，防止未来数据误入特征计算。OutcomeBars 的业务可用时间还必须严格晚于 DecisionAsOf，确保未来收益标签不可能在决策时点已知。Quant 必须再次校验时间和身份绑定；Data 的筛选不能替代 Quant 的输入门禁。
+Feature 与 Outcome 在 DTO 层分离。身份 PIT 使用 DecisionAsOf；Feature 行情/复权使用 DecisionAsOf；Outcome 行情/复权使用 ResearchSystemAsOf。交易日历在 ResearchSystemAsOf 下对完整 Feature/Outcome 日期范围读取一次，用于冻结两段交易日列表。DailyBarsV2 每次读取内部返回的覆盖日历可能因 PIT 截止点不同而有不同 CalendarRef，不应错误要求这些内部覆盖引用彼此相等；Creator 应以完整范围的独立 TradingCalendarRef 作为面板日期依据，并检查每次日线覆盖证据有效、返回日期属于相应日期集合。Quant 仍须校验日期、身份和窗口边界；Data 的筛选不能替代 Quant 的输入门禁。
 
 ## 4. 历史证券池语义
 
@@ -101,10 +100,10 @@ Data 必须按 DecisionDate 返回当日有效的成员资格，而不是当前�
 - 每个存在的精确数值都应携带对应 `ResearchDecimalEvidence`，保留原始 token、来源小数位、协议精度和单位换算证据。
 - 复权口径不是 `none` 时，Snapshot 必须回显 FeatureAdjustmentAlgorithmVersion / OutcomeAdjustmentAlgorithmVersion；每条日线的 AdjustmentAlgorithmVersion 必须与对应 Snapshot 级版本一致，OutcomeBaseClose 的调整算法版本必须与 OutcomeBars 一致。复权口径为 `none` 时，算法版本必须为空。
 - 复权后的 BusinessAvailableAt 必须是原始价格事实和所使用公司行动/调整事实的最晚业务可用时间。FeatureAdjustmentReferenceDate 必须等于 DecisionDate；OutcomeAdjustmentReferenceDate 必须等于 OutcomeEndDate。
-- 每条日线包含 TradeDate、BusinessAvailableAt、SourceRef、ProviderCode、AdjustmentBasis、TradingStatus、QualityStatus 和 QualityReasons。
+- 每条日线包含 TradeDate、SourceRef、ProviderCode、AdjustmentBasis、TradingStatus、QualityStatus 和 QualityReasons。当前 DailyBar 不提供可信的逐条 BusinessAvailableAt，不能由采集/入库时间推导；PIT 业务边界由交易日及完整收盘准入规则表达。
 - FetchedAt、RecordedAt、SystemObservedAt 是可选审计字段，不能作为 PIT 过滤条件。
 - 缺失值使用 nil；不能用 0 代表未知。
-- TradingCalendarRef、FeatureTradingDates、OutcomeTradingDates 必须来自同一快照读取和同一次日历评估，不得事后补查另一版本日历。
+- TradingCalendarRef、FeatureTradingDates、OutcomeTradingDates 来自 ResearchSystemAsOf 下对完整日期范围的一次日历读取。Feature/Outcome 的 DailyBarsV2 覆盖评估因各自 PIT 截止点不同，内部 CalendarRef 可以不同；Creator 不应将这些覆盖引用误当成横截面主日历引用。
 - Data 对来源选择、Provider fallback、来源质量和快照完整性负责；Quant 对因子输入要求和算法适用性负责。因子计算只使用 TradingStatus=`traded` 且质量为 valid 的 FeatureBars。
 
 ## 6. Snapshot 身份、授权和错误语义
