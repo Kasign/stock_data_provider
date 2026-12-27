@@ -11,13 +11,13 @@ import (
 )
 
 const (
-	DataAccessPolicyType          = "data_access"
-	DailyBarsV2PolicyRef          = "dailybars-v2-access"
-	SecurityStatusFactsPolicyRef  = "security-status-facts-access"
-	OrderBookFactsPolicyRef       = "order-book-facts-access"
-	LimitPoolFactsPolicyRef       = "limit-pool-facts-access"
-	CrossSectionalResearchPolicyRef = "cross-sectional-research-access"
-	DataAccessPolicySchemaVersion = "1.0.0"
+	DataAccessPolicyType             = "data_access"
+	DailyBarsV2PolicyRef             = "dailybars-v2-access"
+	SecurityStatusFactsPolicyRef     = "security-status-facts-access"
+	OrderBookFactsPolicyRef          = "order-book-facts-access"
+	LimitPoolFactsPolicyRef          = "limit-pool-facts-access"
+	CrossSectionalResearchPolicyRef  = "cross-sectional-research-access"
+	DataAccessPolicySchemaVersion   = "1.0.0"
 )
 
 // dataPolicyRefs 是允许发布与解析的数据类策略引用闭集。
@@ -25,10 +25,10 @@ const (
 // 不同数据类必须各有独立策略引用：日线访问权限不得隐含交易状态事实访问权限。
 // 新增数据类必须在此登记，否则发布、解析与授权读取一律失败（fail-closed）。
 var dataPolicyRefs = map[string]struct{}{
-	DailyBarsV2PolicyRef:         {},
-	SecurityStatusFactsPolicyRef: {},
-	OrderBookFactsPolicyRef:      {},
-	LimitPoolFactsPolicyRef:      {},
+	DailyBarsV2PolicyRef:            {},
+	SecurityStatusFactsPolicyRef:    {},
+	OrderBookFactsPolicyRef:         {},
+	LimitPoolFactsPolicyRef:         {},
 	CrossSectionalResearchPolicyRef: {},
 }
 
