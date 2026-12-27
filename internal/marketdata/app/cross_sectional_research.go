@@ -144,11 +144,23 @@ func (p CrossSectionalResearchPayload) Validate() error {
 		if security.QualityStatus == "" || len(security.MissingReasons) == 0 && len(security.FeatureBars) == 0 {
 			return fmt.Errorf("cross-sectional member %q has no usable feature evidence or missing reason", m.Symbol)
 		}
-		if err := validateCrossSectionalResearchBars(security.FeatureBars, p.HistoryStartDate, p.DecisionDate, p.FeatureAdjustmentBasis); err != nil {
+		if err := validateCrossSectionalResearchBars(security.FeatureBars, p.HistoryStartDate, p.DecisionDate, p.FeatureAdjustmentBasis, p.FeatureTradingDates); err != nil {
 			return fmt.Errorf("feature bars for %s: %w", m.Symbol, err)
 		}
-		if err := validateCrossSectionalResearchBars(security.OutcomeBars, p.DecisionDate, p.OutcomeEndDate, p.OutcomeAdjustmentBasis); err != nil {
+		if err := validateCrossSectionalResearchBars(security.OutcomeBars, p.DecisionDate, p.OutcomeEndDate, p.OutcomeAdjustmentBasis, p.OutcomeTradingDates); err != nil {
 			return fmt.Errorf("outcome bars for %s: %w", m.Symbol, err)
+		}
+		if security.OutcomeBaseClose != nil {
+			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) {
+				return fmt.Errorf("outcome base close for %s lacks matching adjustment or exact source evidence", m.Symbol)
+			}
+			for _, bar := range security.OutcomeBars {
+				if bar.AdjustmentAlgorithmVersion != "" && bar.AdjustmentAlgorithmVersion != security.OutcomeBaseAdjustmentAlgorithmVersion {
+					return fmt.Errorf("outcome base close for %s uses a different adjustment algorithm", m.Symbol)
+				}
+			}
+		} else if security.OutcomeBaseEvidence != nil || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" || security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
+			return fmt.Errorf("outcome base close metadata for %s is incomplete", m.Symbol)
 		}
 	}
 	if _, err := canonicalDailyBarsCloseSeriesStringSet(p.Warnings); err != nil {
@@ -171,21 +183,29 @@ func validCrossSectionalTradingDates(dates []string, start, end string, includeS
 	return true
 }
 
-func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis) error {
+func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis, tradingDates []string) error {
 	previous := ""
 	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
-			previous != "" && bar.TradeDate <= previous || bar.AdjustmentBasis != basis ||
+			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis ||
 			!validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.ProviderCode) ||
 			bar.QualityStatus == "" {
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
 		}
 		previous = bar.TradeDate
-		if bar.Close != nil && (strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil) {
+		if bar.Close != nil && (strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.SourceToken)) {
 			return fmt.Errorf("bar %d close lacks exact evidence", i)
+		}
+		if bar.Close == nil && bar.CloseEvidence != nil {
+			return fmt.Errorf("bar %d has close evidence without a close value", i)
 		}
 	}
 	return nil
+}
+
+func containsCrossSectionalTradingDate(dates []string, target string) bool {
+	index := sort.SearchStrings(dates, target)
+	return index < len(dates) && dates[index] == target
 }
 
 // CrossSectionalResearchSnapshot 绑定 Payload 与内容指纹，供 Manifest 和仓储使用。
