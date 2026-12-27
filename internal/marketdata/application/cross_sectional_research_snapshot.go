@@ -60,7 +60,7 @@ func NewCrossSectionalResearchSnapshotCreator(
 	}
 	return &CrossSectionalResearchSnapshotCreator{
 		identityReader: identityReader, calendarReader: calendarReader,
-		barsReader:     barsReader, repository: repository, owner: owner,
+		barsReader: barsReader, repository: repository, owner: owner,
 	}, nil
 }
 
@@ -390,12 +390,12 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 					if security.OutcomeBaseQualityStatus == "" {
 						security.OutcomeBaseQualityStatus = app.QualityUnknown
 					}
-					if        security.OutcomeBaseQualityStatus != app.QualityValid {
+					if security.OutcomeBaseQualityStatus != app.QualityValid {
 						security.MissingReasons = append(security.MissingReasons, "outcome_base_close_quality_degraded")
 					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
 					algorithm := bar.AdjustmentAlgorithmVersion
-					if        algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
+					if algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
 						algorithm = "none"
 					}
 					security.OutcomeBaseAdjustmentAlgorithmVersion = algorithm
