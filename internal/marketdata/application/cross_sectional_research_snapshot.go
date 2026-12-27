@@ -670,13 +670,12 @@ func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
 
 func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) bool {
 	if !validCrossSectionalDate(request.DecisionDate) || !validCrossSectionalDate(request.HistoryStartDate) ||
-		request.HistoryStartDate > request.DecisionDate || request.ForwardReturnTradingDays <= 0 ||
-		request.ForwardReturnTradingDays > 250 || request.DecisionAsOf.IsZero() ||
+		request.HistoryStartDate > request.DecisionDate || request.ForwardReturnTradingDays <= 0 || request.DecisionAsOf.IsZero() ||
 		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
 		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" ||
 		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") ||
-		!validCrossSectionalStringSet(request.AllowedProviderCodes, false) {
+		!validCrossSectionalStringSet(request.AllowedProviderCodes, true) {
 		return false
 	}
 	shanghai, err := time.LoadLocation("Asia/Shanghai")
