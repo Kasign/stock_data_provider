@@ -4,12 +4,12 @@ import "testing"
 
 func TestCrossSectionalResearchPayloadRejectsUnsupportedUniverseAndMissingIdentity(t *testing.T) {
 	payload := CrossSectionalResearchPayload{
-		SchemaVersion: CrossSectionalResearchPayloadSchemaVersion,
-		PayloadKind: CrossSectionalResearchPayloadKind,
-		UniverseKind: "all_a_shares",
-		UniverseComplete: true,
-		ExpectedMemberCount: 1,
-		Securities: []CrossSectionalResearchSecurity{{Membership: CrossSectionalResearchMembership{Symbol:"600000"}}},
+		SchemaVersion       : CrossSectionalResearchPayloadSchemaVersion,
+		PayloadKind         : CrossSectionalResearchPayloadKind,
+		UniverseKind        : "all_a_shares",
+		UniverseComplete    : true,
+		ExpectedMemberCount : 1,
+		Securities          : []CrossSectionalResearchSecurity{{Membership: CrossSectionalResearchMembership{Symbol: "600000"}}},
 	}
 	if err := payload.Validate(); err == nil {
 		t.Fatal("unsupported all-A universe and incomplete identity must be rejected")
@@ -24,46 +24,46 @@ func TestCrossSectionalResearchPayloadFingerprintRequiresValidPayload(t *testing
 
 func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T) {
 	closeValue := "10.25"
-	payload := CrossSectionalResearchPayload{
-		SchemaVersion: CrossSectionalResearchPayloadSchemaVersion,
-		PayloadKind: CrossSectionalResearchPayloadKind,
-		DecisionDate: "2026-12-24",
-		DecisionAsOf: "2026-12-24T08:00:00Z",
-		ResearchSystemAsOf: "2026-12-27T08:00:00Z",
-		HistoryStartDate: "2026-12-24",
-		OutcomeEndDate: "2026-12-25",
-		FeatureAdjustmentBasis: AdjustmentNone,
-		OutcomeAdjustmentBasis: AdjustmentNone,
-		TradingCalendarRef: "calendar:2026-12",
-		FeatureTradingDates: []string{"2026-12-24"},
-		OutcomeTradingDates: []string{"2026-12-25"},
-		UniverseKind: "explicit_symbols",
-		UniverseComplete: true,
-		ExpectedMemberCount: 1,
-		QualityStatus: QualityValid,
-		Securities: []CrossSectionalResearchSecurity{{
+	payload    := CrossSectionalResearchPayload{
+		SchemaVersion          : CrossSectionalResearchPayloadSchemaVersion,
+		PayloadKind            : CrossSectionalResearchPayloadKind,
+		DecisionDate           : "2026-12-24",
+		DecisionAsOf           : "2026-12-24T08:00:00Z",
+		ResearchSystemAsOf     : "2026-12-27T08:00:00Z",
+		HistoryStartDate       : "2026-12-24",
+		OutcomeEndDate         : "2026-12-25",
+		FeatureAdjustmentBasis : AdjustmentNone,
+		OutcomeAdjustmentBasis : AdjustmentNone,
+		TradingCalendarRef     : "calendar:2026-12",
+		FeatureTradingDates    : []string{"2026-12-24"},
+		OutcomeTradingDates    : []string{"2026-12-25"},
+		UniverseKind           : "explicit_symbols",
+		UniverseComplete       : true,
+		ExpectedMemberCount    : 1,
+		QualityStatus          : QualityValid,
+		Securities             : []CrossSectionalResearchSecurity{{
 			Membership: CrossSectionalResearchMembership{
-				SecurityID: "CN_SECURITY_SYMBOL:600000",
-				IdentifierKind: "normalized_symbol",
-				Symbol: "600000",
-				StatusOnDecision: "listed",
-				SourceRef: "security-status",
-				QualityStatus: QualityValid,
+				SecurityID       : "CN_SECURITY_SYMBOL:600000",
+				IdentifierKind   : "normalized_symbol",
+				Symbol           : "600000",
+				StatusOnDecision : "listed",
+				SourceRef        : "security-status",
+				QualityStatus    : QualityValid,
 			},
 			FeatureBars: []CrossSectionalResearchBar{{
-				TradeDate: "2026-12-24",
-				Close: &closeValue,
-				CloseEvidence: &CrossSectionalResearchDecimalEvidence{EvidenceKind:"observed_token", SourceToken:"10.25"},
-				AdjustmentBasis: AdjustmentNone,
-				TradingStatus: "traded",
-				SourceRef: "provider-a",
-				ProviderCode: "provider-a",
-				QualityStatus: QualityValid,
+				TradeDate       : "2026-12-24",
+				Close           : &closeValue,
+				CloseEvidence   : &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.25"},
+				AdjustmentBasis : AdjustmentNone,
+				TradingStatus   : "traded",
+				SourceRef       : "provider-a",
+				ProviderCode    : "provider-a",
+				QualityStatus   : QualityValid,
 			}},
 			QualityStatus: QualityValid,
 		}},
 	}
-	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []DailyBarsCloseSeriesSource{{SourceRef:"provider-a"}}, "principal:service:quant", "quant_analysis")
+	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []DailyBarsCloseSeriesSource{{SourceRef: "provider-a"}}, "principal:service:quant", "quant_analysis")
 	if err != nil {
 		t.Fatalf("BuildCrossSectionalResearchSnapshot() error = %v", err)
 	}
