@@ -170,11 +170,8 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	}
 	for index := range payload.Securities {
 		security := &payload.Securities[index]
-		if _, conflict := conflictingSources[security.Membership.SourceRef]; conflict {
-			security.Membership.SourceRef = "explicit_symbols"
-			security.Membership.QualityStatus = app.QualityDegraded
-			security.MissingReasons = append(security.MissingReasons, "membership_source_version_conflict")
-			sourceVersions["explicit_symbols"] = "user-supplied-symbol-list-v1"
+		if _, conflict := conflictingSources[security.Membership.IdentitySourceRef]; conflict {
+			invalidateCrossSectionalHistoricalIdentity(security, "historical_identity_source_version_conflict")
 		}
 		featureBars := security.FeatureBars[:0]
 		for _, bar := range security.FeatureBars {
@@ -255,7 +252,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		SecurityID:       "CN_SECURITY_SYMBOL:" + symbol,
 		IdentifierKind:   "normalized_symbol",
 		Symbol:           symbol,
-		StatusOnDecision: "identity_unknown",
+		StatusOnDecision: "historical_identity_unavailable",
 		SourceRef:        "explicit_symbols",
 		QualityStatus:    app.QualityDegraded,
 	}
@@ -282,19 +279,20 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		security.Membership.Name = identity.SecurityName
 		security.Membership.QualityStatus = identity.QualityStatus
 		if identity.Source != "" && identity.SourceVersion != "" {
-			security.Membership.SourceRef = identity.Source
+			security.Membership.IdentitySourceRef = identity.Source
 			recordSource(identity.Source, identity.SourceVersion)
 		}
 		switch {
 		case identity.ListingStatusKnown && !identity.ListedByDate:
-			security.Membership.StatusOnDecision = "not_yet_listed"
+			security.Membership.StatusOnDecision = "listing_date_after_decision_date"
 			security.MissingReasons = append(security.MissingReasons, "security_not_listed_on_decision_date")
 			return identity, security, sources, warnings
 		case identity.ListingStatusKnown && identity.ListedByDate:
-			security.Membership.StatusOnDecision = "listed_by_decision_date"
+			security.Membership.StatusOnDecision = "listing_date_on_or_before_decision_date"
 		default:
-			security.Membership.StatusOnDecision = "listing_identity_unknown"
+			security.Membership.StatusOnDecision = "listing_date_unknown"
 			security.MissingReasons = append(security.MissingReasons, "historical_listing_identity_unknown")
+			return identity, security, sources, warnings
 		}
 		if identity.QualityStatus != app.QualityValid {
 			security.MissingReasons = append(security.MissingReasons, "historical_identity_quality_degraded")
@@ -302,6 +300,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	} else {
 		security.MissingReasons = append(security.MissingReasons, "historical_security_identity_unavailable")
 		warnings = append(warnings, "cross_sectional_identity_unavailable:"+symbol)
+		return identity, security, sources, warnings
 	}
 
 	featureCutoff := request.DecisionAsOf.UTC()
@@ -422,10 +421,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	for source := range sourceVersionConflicts {
 		delete(sources, source)
 	}
-	if _, conflict := sourceVersionConflicts[security.Membership.SourceRef]; conflict {
-		security.Membership.SourceRef = "explicit_symbols"
-		security.Membership.QualityStatus = app.QualityDegraded
-		security.MissingReasons = append(security.MissingReasons, "membership_source_version_conflict")
+	if _, conflict := sourceVersionConflicts[security.Membership.IdentitySourceRef]; conflict {
+		invalidateCrossSectionalHistoricalIdentity(&security, "historical_identity_source_version_conflict")
 	}
 	featureBars := security.FeatureBars[:0]
 	for _, bar := range security.FeatureBars {
@@ -551,6 +548,25 @@ func containsCrossSectionalDate(values []string, target string) bool {
 		}
 	}
 	return false
+}
+
+func invalidateCrossSectionalHistoricalIdentity(security *app.CrossSectionalResearchSecurity, reason string) {
+	security.Membership.IdentitySourceRef = ""
+	security.Membership.SecurityID = "CN_SECURITY_SYMBOL:" + security.Membership.Symbol
+	security.Membership.IdentifierKind = "normalized_symbol"
+	security.Membership.Name = ""
+	security.Membership.StatusOnDecision = "historical_identity_unavailable"
+	security.Membership.QualityStatus = app.QualityDegraded
+	security.FeatureBars = nil
+	security.OutcomeBars = nil
+	security.OutcomeBaseClose = nil
+	security.OutcomeBaseAdjustmentBasis = ""
+	security.OutcomeBaseSourceRef = ""
+	security.OutcomeBaseQualityStatus = ""
+	security.OutcomeBaseEvidence = nil
+	security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+	security.QualityStatus = app.QualityDegraded
+	security.MissingReasons = append(security.MissingReasons, reason)
 }
 
 func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResearchPayload) {

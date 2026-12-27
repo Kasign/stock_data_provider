@@ -48,8 +48,9 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 				SecurityID:       "CN_SECURITY_SYMBOL:600000",
 				IdentifierKind:   "normalized_symbol",
 				Symbol:           "600000",
-				StatusOnDecision: "listed",
-				SourceRef:        "security-status",
+				StatusOnDecision: "listing_date_on_or_before_decision_date",
+				SourceRef:        "explicit_symbols",
+				IdentitySourceRef: "security-status",
 				QualityStatus:    QualityValid,
 			},
 			FeatureBars: []CrossSectionalResearchBar{{

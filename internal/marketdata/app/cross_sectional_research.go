@@ -66,8 +66,8 @@ type CrossSectionalResearchMembership struct {
 	Symbol           string        `json:"symbol"`
 	Name             string        `json:"name"`
 	StatusOnDecision string        `json:"status_on_decision"`
-	SourceRef        string        `json:"source_ref"`
-	IdentitySourceRef string       `json:"identity_source_ref,omitempty"`
+	SourceRef         string        `json:"source_ref"`
+	IdentitySourceRef string        `json:"identity_source_ref,omitempty"`
 	QualityStatus    QualityStatus `json:"quality_status"`
 }
 
