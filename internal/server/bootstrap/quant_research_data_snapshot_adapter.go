@@ -140,9 +140,9 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		member := security.Membership
 		panel := quantresearchdata.ResearchSecurityPanel{
 			Membership: quantresearchdata.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:                      cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseAdjustmentBasis:            string(security.OutcomeBaseAdjustmentBasis),

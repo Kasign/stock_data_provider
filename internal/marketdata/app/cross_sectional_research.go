@@ -132,7 +132,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 	seenIDs := make(map[string]struct{}, len(p.Securities))
 	previous := ""
 	for i, security := range p.Securities {
-		m  := security.Membership
+		m := security.Membership
 		if !validDailyBarsCloseSeriesNonBlank(m.Symbol) || !validDailyBarsCloseSeriesNonBlank(m.SecurityID) ||
 			!validDailyBarsCloseSeriesNonBlank(m.IdentifierKind) || !validDailyBarsCloseSeriesNonBlank(m.SourceRef) ||
 			!validDailyBarsCloseSeriesNonBlank(m.StatusOnDecision) || previous != "" && m.Symbol <= previous {
@@ -409,7 +409,7 @@ func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, 
 	}
 	used := make(map[string]struct{}, len(declared))
 	add := func(sourceRef string) error {
-		if     _, ok := declared[sourceRef]; !ok {
+		if _, ok := declared[sourceRef]; !ok {
 			return fmt.Errorf("cross-sectional source %q is not declared by the manifest", sourceRef)
 		}
 		used[sourceRef] = struct{}{}

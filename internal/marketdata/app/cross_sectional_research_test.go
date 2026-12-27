@@ -43,7 +43,7 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 		UniverseComplete:                  true,
 		ExpectedMemberCount:               1,
 		QualityStatus:                     QualityValid,
-		Securities:                        []CrossSectionalResearchSecurity{{
+		Securities: []CrossSectionalResearchSecurity{{
 			Membership: CrossSectionalResearchMembership{
 				SecurityID:       "CN_SECURITY_SYMBOL:600000",
 				IdentifierKind:   "normalized_symbol",
