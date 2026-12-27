@@ -221,13 +221,6 @@ func (m *Module) GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, 
 	if m == nil || m.securityTradingStatus == nil {
 		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, errors.New("Market Data historical security-identity reader is unavailable")
 	}
-	record, err := m.securityTradingStatus.SecurityTradingStatusAsOf(ctx, symbol, tradeDate, asOf)
-	if err != nil {
-		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, err
-	}
-	if record == nil {
-		return marketdataapp.HistoricalSecurityIdentitySnapshot{}, errors.New("Market Data returned an empty historical security identity")
-	}
 	reader, err := application.NewHistoricalSecurityIdentityReader(m.securityTradingStatus)
 	if err != nil { return marketdataapp.HistoricalSecurityIdentitySnapshot{}, err }
 	return reader.GetHistoricalSecurityIdentityAsOf(ctx, symbol, tradeDate, asOf)
