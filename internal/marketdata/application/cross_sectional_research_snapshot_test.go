@@ -1,0 +1,140 @@
+package application
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/marketdata/app"
+)
+
+type crossSectionalIdentityReaderFunc func(context.Context, string, string, time.Time) (app.HistoricalSecurityIdentitySnapshot, error)
+
+func (f crossSectionalIdentityReaderFunc) GetHistoricalSecurityIdentityAsOf(ctx context.Context, symbol, date string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+	return f(ctx, symbol, date, asOf)
+}
+
+type crossSectionalBarsReaderFunc func(context.Context, app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error)
+
+func (f crossSectionalBarsReaderFunc) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+	return f(ctx, query)
+}
+
+func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testing.T) {
+	decisionAsOf := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
+	systemAsOf := time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC)
+	identityCalls := 0
+	identityReader := crossSectionalIdentityReaderFunc(func(_ context.Context, symbol, date string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+		identityCalls++
+		if symbol != "600000" || date != "2026-12-24" || !asOf.Equal(decisionAsOf) {
+			t.Fatalf("unexpected PIT identity query: %s %s %s", symbol, date, asOf)
+		}
+		return app.HistoricalSecurityIdentitySnapshot{
+			Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+			TradeDate: date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
+			ListingStatusKnown: true, ListedByDate: true, QualityStatus: app.QualityValid,
+			Source: "security_master", SourceVersion: "v1",
+		}, nil
+	})
+	var queries []app.DailyBarsQuery
+	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+		queries = append(queries, query)
+		cutoff := *query.SystemObservedAtCutoff
+		if query.StartDate == "2020-01-01" {
+			if !cutoff.Equal(decisionAsOf) || query.EndDate != "2026-12-24" || query.AdjustmentBasis != app.AdjustmentBackward {
+				t.Fatalf("feature query did not use DecisionAsOf: %+v", query)
+			}
+			return app.DailyBarsV2Snapshot{
+				Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentBackward,
+				QualityStatus: app.QualityValid, Bars: []app.DailyBar{crossSectionalTestBar("2026-12-23", app.AdjustmentBackward)},
+			}, nil
+		}
+		if !cutoff.Equal(systemAsOf) || query.StartDate != "2026-12-24" || query.EndDate != "2026-12-26" || query.AdjustmentBasis != app.AdjustmentForward {
+			t.Fatalf("outcome query did not use ResearchSystemAsOf: %+v", query)
+		}
+		return app.DailyBarsV2Snapshot{
+			Symbol: "600000", Interval: "1d", AdjustmentBasis: app.AdjustmentForward,
+			QualityStatus: app.QualityValid, Bars: []app.DailyBar{
+				crossSectionalTestBar("2026-12-24", app.AdjustmentForward),
+				crossSectionalTestBar("2026-12-25", app.AdjustmentForward),
+			},
+		}, nil
+	})
+	creator := &CrossSectionalResearchSnapshotCreator{identityReader: identityReader, barsReader: barsReader}
+	_, security, _, _ := creator.readCrossSectionalSecurity(context.Background(), "600000", CrossSectionalResearchCreateRequest{
+		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionAsOf: decisionAsOf, ResearchSystemAsOf: systemAsOf,
+		FeatureAdjustmentBasis: app.AdjustmentBackward, OutcomeAdjustmentBasis: app.AdjustmentForward,
+	})
+	if identityCalls != 1 || len(queries) != 2 {
+		t.Fatalf("expected one identity read and two bar reads, got identity=%d bars=%d", identityCalls, len(queries))
+	}
+	if len(security.FeatureBars) != 1 || len(security.OutcomeBars) != 1 ||
+		security.OutcomeBaseClose == nil || *security.OutcomeBaseClose != "10.25" {
+		t.Fatalf("unexpected feature/outcome split: %+v", security)
+	}
+	if security.OutcomeBaseAdjustmentAlgorithmVersion != "test-adjustment-v1" {
+		t.Fatalf("outcome base adjustment algorithm was not preserved: %+v", security)
+	}
+	if security.QualityStatus != app.QualityValid || len(security.MissingReasons) != 0 {
+		t.Fatalf("complete member should remain valid: %+v", security)
+	}
+}
+
+func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing(t *testing.T) {
+	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+		return app.DailyBarsV2Snapshot{
+			Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
+			QualityStatus: app.QualityUnknown,
+		}, nil
+	})
+	creator := &CrossSectionalResearchSnapshotCreator{
+		identityReader: crossSectionalIdentityReaderFunc(func(context.Context, string, string, time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
+			return app.HistoricalSecurityIdentitySnapshot{}, context.DeadlineExceeded
+		}),
+		barsReader: barsReader,
+	}
+	_, security, _, warnings := creator.readCrossSectionalSecurity(context.Background(), "000001", CrossSectionalResearchCreateRequest{
+		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionAsOf: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		ResearchSystemAsOf: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
+		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
+	})
+	if security.Membership.Symbol != "000001" || security.Membership.SourceRef != "explicit_symbols" {
+		t.Fatalf("explicit membership was lost when PIT identity was unavailable: %+v", security.Membership)
+	}
+	if security.QualityStatus != app.QualityDegraded || len(security.MissingReasons) == 0 || len(warnings) == 0 {
+		t.Fatalf("identity and bar gaps must degrade only this member: %+v warnings=%v", security, warnings)
+	}
+}
+
+func TestCanonicalCrossSectionalSymbolsSortsAndRejectsDuplicates(t *testing.T) {
+	values, err := canonicalCrossSectionalSymbols([]string{"000001", "600000"})
+	if err != nil || len(values) != 2 || values[0] != "000001" || values[1] != "600000" {
+		t.Fatalf("symbols should be normalized and sorted: %v %v", values, err)
+	}
+	if _, err := canonicalCrossSectionalSymbols([]string{"600000", "600000"}); err == nil {
+		t.Fatal("duplicate explicit symbols must be rejected")
+	}
+}
+
+func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar {
+	fractionDigits := 2
+	evidence := &app.DailyBarDecimalEvidence{
+		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
+	}
+	return app.DailyBar{
+		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
+		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
+		QualityStatus: app.QualityValid,
+		ExactValues: &app.DailyBarExactValues{
+			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
+			RawVolume: "1000", AmountCNY: stringPointer("10250"),
+			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
+		},
+	}
+}
+
+func stringPointer(value string) *string {
+	return &value
+}
