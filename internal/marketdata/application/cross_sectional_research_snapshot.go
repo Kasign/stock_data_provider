@@ -24,6 +24,8 @@ type CrossSectionalResearchCreateRequest struct {
 	HistoryStartDate       string
 	OutcomeEndDate         string // Create 根据 ForwardReturnTradingDays 和冻结交易日历填充。
 	ForwardReturnTradingDays int
+	RequiredFields []string
+	AllowedProviderCodes []string
 	DecisionAsOf           time.Time
 	ResearchSystemAsOf     time.Time
 	FeatureAdjustmentBasis app.AdjustmentBasis
@@ -300,7 +302,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	featureCutoff := request.DecisionAsOf.UTC()
 	feature, featureErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
 		Symbol: symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
-		Limit: 1000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+		Limit: 10000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if featureErr != nil {
 		if ctx.Err() != nil {
@@ -328,6 +331,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				security.MissingReasons = append(security.MissingReasons, "feature_bar_exact_source_evidence_unavailable")
 				continue
 			}
+			applyCrossSectionalRequiredFields(&mapped, request.RequiredFields, &security.MissingReasons)
 			security.FeatureBars = append(security.FeatureBars, mapped)
 			recordSource(bar.Source, bar.SourceVersion)
 		}
@@ -342,7 +346,8 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	outcomeCutoff := request.ResearchSystemAsOf.UTC()
 	outcome, outcomeErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
 		Symbol: symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
-		Limit: 1000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+		Limit: 10000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if outcomeErr != nil {
 		if ctx.Err() != nil {
@@ -370,6 +375,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				security.MissingReasons = append(security.MissingReasons, "outcome_bar_exact_source_evidence_unavailable")
 				continue
 			}
+			applyCrossSectionalRequiredFields(&mapped, request.RequiredFields, &security.MissingReasons)
 			if bar.TradeDate == request.DecisionDate {
 				if bar.AdjustmentBasis == request.OutcomeAdjustmentBasis && bar.ExactValues != nil && bar.ExactValues.Close != "" && bar.ExactValues.CloseEvidence != nil {
 					value := bar.ExactValues.Close
@@ -668,7 +674,9 @@ func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) boo
 		request.ForwardReturnTradingDays > 250 || request.DecisionAsOf.IsZero() ||
 		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
 		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
-		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" {
+		request.FeatureAdjustmentBasis == "" || request.OutcomeAdjustmentBasis == "" ||
+		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") ||
+		!validCrossSectionalStringSet(request.AllowedProviderCodes, false) {
 		return false
 	}
 	shanghai, err := time.LoadLocation("Asia/Shanghai")
@@ -682,6 +690,45 @@ func validCrossSectionalOutcomeCutoff(endDate string, asOf time.Time, shanghai *
 		return true
 	}
 	return localDate == endDate && (local.Hour() > 15 || local.Hour() == 15 && local.Minute() >= 0)
+}
+
+func validCrossSectionalStringSet(values []string, allowEmpty bool) bool {
+	if len(values) == 0 {
+		return allowEmpty
+	}
+	for index, value := range values {
+		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) ||
+			(index > 0 && values[index-1] >= value) {
+			return false
+		}
+	}
+	return true
+}
+
+func applyCrossSectionalRequiredFields(bar *app.CrossSectionalResearchBar, fields []string, missingReasons *[]string) {
+	for _, field := range fields {
+		var value *string
+		var evidence *app.CrossSectionalResearchDecimalEvidence
+		switch field {
+		case "open":
+			value, evidence = bar.Open, bar.OpenEvidence
+		case "high":
+			value, evidence = bar.High, bar.HighEvidence
+		case "low":
+			value, evidence = bar.Low, bar.LowEvidence
+		case "close":
+			value, evidence = bar.Close, bar.CloseEvidence
+		case "volume":
+			value, evidence = bar.Volume, bar.VolumeEvidence
+		case "amount":
+			value, evidence = bar.Amount, bar.AmountEvidence
+		}
+		if value == nil || evidence == nil {
+			reason := "required_field_missing:" + bar.TradeDate + ":" + field
+			bar.QualityReasons = append(bar.QualityReasons, reason)
+			*missingReasons = append(*missingReasons, reason)
+		}
+	}
 }
 
 func validCrossSectionalPurpose(value string) bool {
