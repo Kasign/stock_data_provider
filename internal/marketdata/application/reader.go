@@ -713,10 +713,6 @@ func NewHistoricalSecurityIdentityReader(backend SecurityTradingStatusPITReader)
 	return &historicalSecurityIdentityReader{backend: backend}, nil
 }
 
-type SecurityTradingStatusPITReader interface {
-	SecurityTradingStatusAsOf(context.Context, string, string, time.Time) (*model.SecurityTradingStatusSnapshot, error)
-}
-
 type historicalSecurityIdentityReader struct { backend SecurityTradingStatusPITReader }
 
 func (r *historicalSecurityIdentityReader) GetHistoricalSecurityIdentityAsOf(ctx context.Context, rawSymbol, tradeDate string, asOf time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
