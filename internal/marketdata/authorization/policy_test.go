@@ -1,6 +1,9 @@
 package authorization
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -75,5 +78,36 @@ func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
 	}
 	if ValidDataPolicyRef("unknown-access") {
 		t.Fatal("unknown data-class policy ref must stay closed")
+	}
+}
+
+
+func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
+	now := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
+	payload, err := json.Marshal(DataAccessPolicy{
+		SchemaVersion:   DataAccessPolicySchemaVersion,
+		Status:          PolicyApproved,
+		AllowedSubjects: []string{"principal:service:quant"},
+		AllowedPurposes: []string{"quant_analysis"},
+		RequiredScopes:  []string{"data:read"},
+		EffectiveAt:     now.Add(-time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(payload)
+	version := PolicyVersion{
+		PolicyType:    DataAccessPolicyType,
+		PolicyRef:     CrossSectionalResearchPolicyRef,
+		PolicyVersion: "research-v1",
+		Payload:       payload,
+		PayloadHash:   hex.EncodeToString(sum[:]),
+		CreatedAt:     now,
+	}
+	if _, err := DecodePolicyVersionFor(version, CrossSectionalResearchPolicyRef); err != nil {
+		t.Fatalf("cross-sectional policy should decode under its own ref: %v", err)
+	}
+	if _, err := DecodePolicyVersionFor(version, DailyBarsV2PolicyRef); !errors.Is(err, ErrPolicyInvalid) {
+		t.Fatalf("cross-sectional policy must not decode as daily-bars policy, got %v", err)
 	}
 }
