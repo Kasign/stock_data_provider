@@ -643,6 +643,9 @@ func pruneUnusedCrossSectionalSources(payload app.CrossSectionalResearchPayload,
 	used := make(map[string]struct{}, len(sources))
 	for _, security := range payload.Securities {
 		used[security.Membership.SourceRef] = struct{}{}
+		if security.Membership.IdentitySourceRef != "" {
+			used[security.Membership.IdentitySourceRef] = struct{}{}
+		}
 		if security.OutcomeBaseClose != nil {
 			used[security.OutcomeBaseSourceRef] = struct{}{}
 		}

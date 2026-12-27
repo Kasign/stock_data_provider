@@ -67,6 +67,7 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 		}},
 	}
 	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []CrossSectionalResearchSource{
+		{SourceRef: "explicit_symbols", SourceKind: "user_input", SourceVersion: "user-supplied-symbol-list-v1"},
 		{SourceRef: "provider-a", SourceKind: "provider", ProviderInterfaceVersion: "provider-interface-v1"},
 		{SourceRef: "security-status", SourceKind: "provider", ProviderInterfaceVersion: "identity-interface-v1"},
 	}, "principal:service:quant", "quant_analysis")

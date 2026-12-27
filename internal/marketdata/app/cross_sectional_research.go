@@ -67,6 +67,7 @@ type CrossSectionalResearchMembership struct {
 	Name             string        `json:"name"`
 	StatusOnDecision string        `json:"status_on_decision"`
 	SourceRef        string        `json:"source_ref"`
+	IdentitySourceRef string       `json:"identity_source_ref,omitempty"`
 	QualityStatus    QualityStatus `json:"quality_status"`
 }
 
@@ -427,6 +428,11 @@ func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, 
 	for _, security := range payload.Securities {
 		if err := add(security.Membership.SourceRef); err != nil {
 			return err
+		}
+		if security.Membership.IdentitySourceRef != "" {
+			if err := add(security.Membership.IdentitySourceRef); err != nil {
+				return err
+			}
 		}
 		if security.OutcomeBaseClose != nil {
 			if err := add(security.OutcomeBaseSourceRef); err != nil {
