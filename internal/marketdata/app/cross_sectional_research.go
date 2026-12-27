@@ -132,6 +132,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 		!validCrossSectionalTradingDates(p.OutcomeTradingDates, p.DecisionDate, p.OutcomeEndDate, false) {
 		return errors.New("cross-sectional research trading dates or adjustment basis are invalid")
 	}
+	hasDegradedSecurity := false
 	seenSymbols := make(map[string]struct{}, len(p.Securities))
 	seenIDs := make(map[string]struct{}, len(p.Securities))
 	previous := ""
@@ -149,6 +150,9 @@ func (p CrossSectionalResearchPayload) Validate() error {
 			return fmt.Errorf("duplicate cross-sectional security id %q", m.SecurityID)
 		}
 		seenSymbols[m.Symbol], seenIDs[m.SecurityID], previous = struct{}{}, struct{}{}, m.Symbol
+		if security.QualityStatus == QualityDegraded {
+			hasDegradedSecurity = true
+		}
 		if security.QualityStatus != QualityValid && security.QualityStatus != QualityDegraded {
 			return fmt.Errorf("cross-sectional member %q has an invalid quality status", m.Symbol)
 		}
@@ -181,6 +185,9 @@ func (p CrossSectionalResearchPayload) Validate() error {
 		} else if security.OutcomeBaseEvidence != nil || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" || security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
 			return fmt.Errorf("outcome base close metadata for %s is incomplete", m.Symbol)
 		}
+	}
+	if hasDegradedSecurity && p.QualityStatus != QualityDegraded {
+		return errors.New("cross-sectional payload quality must be degraded when any member is degraded")
 	}
 	if _, err := canonicalDailyBarsCloseSeriesStringSet(p.Warnings); err != nil {
 		return err
