@@ -13,7 +13,7 @@ import (
 
 var (
 	ErrInvalidStrategyRepository = errors.New("invalid Quant strategy repository")
-	ErrCorruptStrategyDefinition = errors.New("stored Quant strategy definition is corrupt")
+	ErrCorruptStrategyDefinition = strategy.ErrCorruptStoredDefinition
 )
 
 // MySQLStrategyRepository 只负责策略定义和不可变版本，不读取或写入 Quant 计算结果。
