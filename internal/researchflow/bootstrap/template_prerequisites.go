@@ -349,6 +349,10 @@ func (researchflowApplicabilityEvaluator) Evaluate(
 		return (quantSMA20ApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case quantFactorApplicabilityRuleRef:
 		return (quantFactorApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantFactorResearchApplicabilityRuleRef:
+		return (quantFactorResearchApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
+	case quantFactorResearchSeriesApplicabilityRuleRef:
+		return (quantFactorResearchSeriesApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case quantTrendApplicabilityRuleRef:
 		return (quantTrendApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	case quantRiskApplicabilityRuleRef:
@@ -388,24 +392,47 @@ func (newsFeedApplicabilityEvaluator) Evaluate(
 }
 
 type quantFactorResearchApplicabilityEvaluator struct{}
-func (quantFactorResearchApplicabilityEvaluator) Evaluate(ctx context.Context, rule template.ApplicabilityRule, parameters json.RawMessage) (bool, string, error) {
-	if ctx == nil { return false, "", errors.New("Quant FactorResearch applicability context is required") }
-	if err := ctx.Err(); err != nil { return false, "", err }
+
+func (quantFactorResearchApplicabilityEvaluator) Evaluate(
+	ctx context.Context,
+	rule template.ApplicabilityRule,
+	parameters json.RawMessage,
+) (bool, string, error) {
+	if ctx == nil {
+		return false, "", errors.New("Quant FactorResearch applicability context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return false, "", err
+	}
 	if rule.RuleRef != quantFactorResearchApplicabilityRuleRef || rule.RuleVersion != quantFactorResearchApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant FactorResearch applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
-	if err := json.Unmarshal(parameters, &object); err != nil || object == nil { return false, "", errors.New("Quant FactorResearch applicability requires validated object parameters") }
+	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
+		return false, "", errors.New("Quant FactorResearch applicability requires validated object parameters")
+	}
 	return true, "", nil
 }
+
 type quantFactorResearchSeriesApplicabilityEvaluator struct{}
-func (quantFactorResearchSeriesApplicabilityEvaluator) Evaluate(ctx context.Context, rule template.ApplicabilityRule, parameters json.RawMessage) (bool, string, error) {
-	if ctx == nil { return false, "", errors.New("Quant FactorResearchSeries applicability context is required") }
-	if err := ctx.Err(); err != nil { return false, "", err }
+
+func (quantFactorResearchSeriesApplicabilityEvaluator) Evaluate(
+	ctx context.Context,
+	rule template.ApplicabilityRule,
+	parameters json.RawMessage,
+) (bool, string, error) {
+	if ctx == nil {
+		return false, "", errors.New("Quant FactorResearchSeries applicability context is required")
+	}
+	if err := ctx.Err(); err != nil {
+		return false, "", err
+	}
 	if rule.RuleRef != quantFactorResearchSeriesApplicabilityRuleRef || rule.RuleVersion != quantFactorResearchSeriesApplicabilityVersion {
 		return false, "", fmt.Errorf("unsupported Quant FactorResearchSeries applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
 	}
 	var object map[string]json.RawMessage
-	if err := json.Unmarshal(parameters, &object); err != nil || object == nil { return false, "", errors.New("Quant FactorResearchSeries applicability requires validated object parameters") }
+	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
+		return false, "", errors.New("Quant FactorResearchSeries applicability requires validated object parameters")
+	}
 	return true, "", nil
 }
