@@ -220,6 +220,14 @@ func (h *quantStrategyHTTPHandler) appendVersion(w http.ResponseWriter, r *http.
 
 func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, quantcontract.ErrStrategyStoredDefinitionCorrupt):
+		slog.Default().Error("Quant 策略列表包含损坏的已存储定义",
+			"request_id", observability.FromContext(r.Context()), "method", r.Method,
+			"path", r.URL.Path, "error", err)
+		writePublicError(w, r, http.StatusInternalServerError, publicError{
+			Class: "internal", Code: "quant.strategy_stored_definition_corrupt",
+			Message: "a stored Quant strategy definition is incompatible with the current rule contract",
+		})
 	case errors.Is(err, quantcontract.ErrStrategyInvalidDefinition):
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_definition",
