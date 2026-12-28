@@ -271,7 +271,7 @@ export function bindQuantFactorResearch({ getSettings }) {
     } catch (error) {
       if (currentGeneration !== generation) return;
       showFeedback("读取因子研究 Run 失败：" + (error?.message || "未知错误"), true);
-      if (submit) submit.disabled = !templatesAvailable;
+      if (submit) submit.disabled = !(modeSelect?.value === "series" ? seriesTemplateAvailable : singleTemplateAvailable);
     }
   }
 
@@ -315,7 +315,7 @@ export function bindQuantFactorResearch({ getSettings }) {
       void pollRun(runRef, currentGeneration, mode);
     } catch (error) {
       showFeedback(error?.message || "创建因子研究失败。", true);
-      if (submit) submit.disabled = !templatesAvailable;
+      if (submit) submit.disabled = !(modeSelect?.value === "series" ? seriesTemplateAvailable : singleTemplateAvailable);
     }
   });
 
