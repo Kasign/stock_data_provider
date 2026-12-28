@@ -1,0 +1,50 @@
+package provider
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+type chipQueryEastmoneyHTTPDoer struct {
+	body string
+	url  string
+}
+
+func (d *chipQueryEastmoneyHTTPDoer) Do(request *http.Request) (*http.Response, error) {
+	d.url = request.URL.String()
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     make(http.Header),
+		Body:       io.NopCloser(strings.NewReader(d.body)),
+		Request:    request,
+	}, nil
+}
+
+func TestFetchChipDistributionUsesForwardAdjustedDailyBars(t *testing.T) {
+	doer := &chipQueryEastmoneyHTTPDoer{
+		body: `{"rc":0,"data":{"code":"600519","klines":["2026-12-25,10,11,12,9,100,1000,30,1,0.1,5"]}}`,
+	}
+	provider := NewEastmoney(time.Second, "", "https://push2his.example.test/api/kline").WithHTTPDoers(map[string]HTTPDoer{
+		"https://push2his.example.test": doer,
+	})
+
+	result, err := provider.FetchChipDistribution(context.Background(), "600519.SH")
+	if err != nil {
+		t.Fatalf("FetchChipDistribution() error = %v", err)
+	}
+	requestURL, err := http.NewRequest(http.MethodGet, doer.url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 前复权把历史价格换算到当前价格基准，避免除权除息前后的筹码成本混在不同坐标系。
+	if got := requestURL.URL.Query().Get("fqt"); got != "1" {
+		t.Fatalf("chip distribution daily bars fqt = %q, want forward-adjusted fqt=1", got)
+	}
+	if result == nil || result.SourceVersion != "eastmoney-cyq-go-v2" || result.AverageCost <= 0 {
+		t.Fatalf("expected a calculated chip snapshot, got %+v", result)
+	}
+}
