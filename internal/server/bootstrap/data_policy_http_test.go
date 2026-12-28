@@ -453,14 +453,13 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 	}
 }
 
-
 func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	current := dataPolicyHTTPTestCurrent()
 	current.Version.PolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
 	manager := &dataPolicyHTTPRefManagerFake{
 		dataPolicyHTTPManagerFake: &dataPolicyHTTPManagerFake{},
-		refCurrent: current,
+		refCurrent:                current,
 	}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 
