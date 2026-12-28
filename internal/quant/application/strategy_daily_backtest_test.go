@@ -115,8 +115,18 @@ func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) 
 	}
 }
 
-func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
+func newTestStrategyBacktester(t *testing.T) *StrategyBacktester {
+	t.Helper()
 	evaluator := newTestStrategyEvaluator(t)
+	backtester, err := NewStrategyBacktester(evaluator)
+	if err != nil {
+		t.Fatalf("NewStrategyBacktester() error = %v", err)
+	}
+	return backtester
+}
+
+func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
+	backtester := newTestStrategyBacktester(t)
 	bars := make([]StrategyDailyBar, 0, 12)
 	for day := 1; day <= 13; day++ {
 		if day == 7 {
@@ -139,7 +149,7 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
 		},
 	}
-	result, err := evaluator.RunDailyBacktest(context.Background(), input)
+	result, err := backtester.RunDailyBacktest(context.Background(), input)
 	if err != nil {
 		t.Fatalf("RunDailyBacktest() error = %v", err)
 	}
@@ -165,10 +175,10 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 }
 
 func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
-	evaluator := newTestStrategyEvaluator(t)
+	backtester := newTestStrategyBacktester(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := evaluator.RunDailyBacktest(ctx, StrategyDailyBacktestInput{
+	_, err := backtester.RunDailyBacktest(ctx, StrategyDailyBacktestInput{
 		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-01", SystemAsOf: testStrategySystemAsOf,
 		Bars: []StrategyDailyBar{{TradeDate: "2026-01-01", Open: "10", Close: "10", QualityStatus: "valid"}},
