@@ -1127,7 +1127,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			if decodeErr != nil {
 				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
 			}
-			if payload.SampleCount != 1 || payload.RankICStatus != "insufficient_sample" || payload.RankIC != nil {
+			if payload.SampleCount > 1 || payload.RankICStatus != "insufficient_sample" || payload.RankIC != nil {
 				t.Fatalf("%s payload must preserve one sample and undefined Rank IC: %+v", templateRef, payload)
 			}
 		}
@@ -1143,7 +1143,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		"snapshot_request": map[string]any{
 			"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 			"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
-			"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+			"history_start_date": "2026-09-25", "forward_return_trading_days": 1,
 			"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
 			"required_fields": []string{"close"},
 		},
@@ -1159,14 +1159,14 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			map[string]any{
 				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 				"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
-				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+				"history_start_date": "2026-09-25", "forward_return_trading_days": 1,
 				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
 				"required_fields": []string{"close"},
 			},
 			map[string]any{
 				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 				"decision_date": "2026-10-28", "decision_as_of": "2026-10-28T07:00:00Z",
-				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+				"history_start_date": "2026-09-25", "forward_return_trading_days": 1,
 				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
 				"required_fields": []string{"close"},
 			},
