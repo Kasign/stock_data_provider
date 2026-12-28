@@ -32,10 +32,10 @@ const (
 	RiskOutputType                 = quantstage.RiskOutputType
 	RiskSchemaVersion              = quantstage.RiskSchemaVersion
 
-	FactorResearchOutputRegistryVersion = "1.0.0"
+	FactorResearchOutputRegistryVersion = "1.0.1"
 	FactorResearchPayloadSchemaRef = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
 	FactorResearchQualitySchemaRef = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
-	FactorResearchSeriesOutputRegistryVersion = "1.0.1"
+	FactorResearchSeriesOutputRegistryVersion = "1.0.2"
 	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
 	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
 )
