@@ -170,6 +170,35 @@ func TestResearchDataSnapshotBatchReferencesAndReadRequestValidate(t *testing.T)
 	}
 }
 
+func TestResearchDataSnapshotBatchAllowsHistoricalAdjustmentAlgorithmEvolution(t *testing.T) {
+	request, batch := validResearchSnapshotBatch()
+	for index := range request.Requests {
+		request.Requests[index].FeatureAdjustmentBasis = "backward_adjusted"
+		request.Requests[index].OutcomeAdjustmentBasis = "backward_adjusted"
+
+		featureVersion := "feature-adjustment-v" + string(rune('1'+index))
+		outcomeVersion := "outcome-adjustment-v" + string(rune('1'+index))
+		snapshot := &batch.Snapshots[index]
+		snapshot.FeatureAdjustmentBasis = "backward_adjusted"
+		snapshot.FeatureAdjustmentAlgorithmVersion = featureVersion
+		snapshot.OutcomeAdjustmentBasis = "backward_adjusted"
+		snapshot.OutcomeAdjustmentAlgorithmVersion = outcomeVersion
+		for barIndex := range snapshot.Securities[0].FeatureBars {
+			snapshot.Securities[0].FeatureBars[barIndex].AdjustmentBasis = "backward_adjusted"
+			snapshot.Securities[0].FeatureBars[barIndex].AdjustmentAlgorithmVersion = featureVersion
+		}
+		for barIndex := range snapshot.Securities[0].OutcomeBars {
+			snapshot.Securities[0].OutcomeBars[barIndex].AdjustmentBasis = "backward_adjusted"
+			snapshot.Securities[0].OutcomeBars[barIndex].AdjustmentAlgorithmVersion = outcomeVersion
+		}
+		snapshot.Securities[0].OutcomeBaseAdjustmentBasis = "backward_adjusted"
+		snapshot.Securities[0].OutcomeBaseAdjustmentAlgorithmVersion = outcomeVersion
+	}
+	if err := batch.Validate(request); err != nil {
+		t.Fatalf("batch with independently versioned historical child snapshots rejected: %v", err)
+	}
+}
+
 func TestResearchDataSnapshotBatchValidateBindsAllDecisionDatesAndCalendar(t *testing.T) {
 	request, batch := validResearchSnapshotBatch()
 	if err := batch.Validate(request); err != nil {
