@@ -136,7 +136,8 @@ func (p *MiaoXiang) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		addMiaoXiangResponseError(ctx, "chip_distribution", "table.headName", "empty_result", "at least one chip-distribution observation", "empty", "妙想筹码分布指标表没有观测行")
 		return nil, errors.New("MX API chip response table is empty")
 	}
-	row := rows[0]
+	// 上游表格不保证按日期升序返回，必须按观测日期选择最新一行，不能默认取第一行。
+	row := latestMXObservationRow(rows)
 	addMiaoXiangWarning(ctx, -1, "publication_time", "自然语言补充接口", "not_exposed_by_provider_contract", "source publication/availability timestamp", "unavailable", "MiaoXiang natural-language response does not expose a verifiable source publication or availability timestamp")
 	avg, ok := parseNumber(row["平均成本"])
 	if !ok || avg <= 0 || !finiteNumber(avg) {
@@ -497,6 +498,30 @@ func tableRows(table mxTable) []map[string]string {
 	}
 	return rows
 }
+// latestMXObservationRow 从自然语言结果表中选择日期最新的观测行。
+//
+// 妙想返回的行顺序不稳定；只要存在可识别日期，就选择日期最大的记录。
+// 如果上游没有提供任何可识别日期，保留首行作为降级结果，避免因非关键日期缺失直接丢弃指标。
+func latestMXObservationRow(rows []map[string]string) map[string]string {
+	if len(rows) == 0 {
+		return nil
+	}
+	latest := rows[0]
+	latestDate := ""
+	for _, row := range rows {
+		date := normalizeMXDate(row["_date"])
+		parsed, err := time.Parse("2006-01-02", date)
+		if err != nil || parsed.Format("2006-01-02") != date {
+			continue
+		}
+		if date > latestDate {
+			latestDate = date
+			latest = row
+		}
+	}
+	return latest
+}
+
 func valueArray(value any) []string {
 	raw, ok := value.([]any)
 	if !ok {
