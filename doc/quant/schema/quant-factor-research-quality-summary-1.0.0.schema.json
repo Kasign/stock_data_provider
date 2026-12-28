@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quality_status",
+    "result_status",
+    "sample_count",
+    "excluded_count"
+  ],
+  "properties": {
+    "quality_status": {
+      "type": "string"
+    },
+    "result_status": {
+      "type": "string"
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excluded_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
