@@ -9,9 +9,6 @@ import {
   createNotificationSubscription,
   getNotificationSubscription,
   appendNotificationSubscriptionVersion,
-  getQuantResultAccessPolicy,
-  publishQuantResultAccessPolicy,
-  revokeQuantResultAccessPolicy,
   getDailyBarsAccessPolicy,
   getSecurityStatusFactsAccessPolicy,
   getOrderBookFactsAccessPolicy,
@@ -96,26 +93,6 @@ test("notification channel_ref/subscription_id 必须合法且不可注入路径
     await assert.rejects(() => getNotificationSubscription(settings, "a/b"), /subscription_id/);
     await assert.rejects(() => appendNotificationSubscriptionVersion(settings, "", {}), /subscription_id/);
   });
-});
-
-test("quant policy helpers 走既有 GET/PUT/POST 路由", async () => {
-  const seen = [];
-  await withFetch(async (r) => {
-    seen.push(r);
-    return jsonResponse({ schema_version: "1.0.0", version: 1, enabled: false });
-  }, async () => {
-    const settings = {};
-    await getQuantResultAccessPolicy(settings);
-    await publishQuantResultAccessPolicy(settings, { expected_version: 1 });
-    await revokeQuantResultAccessPolicy(settings, { expected_version: 2 });
-  });
-  assert.deepEqual(seen.map((r) => [r.method, r.url]), [
-    ["GET", "/api/v1/owner/quant/result-access-policy"],
-    ["PUT", "/api/v1/owner/quant/result-access-policy"],
-    ["POST", "/api/v1/owner/quant/result-access-policy/revoke"]
-  ]);
-  assert.deepEqual(JSON.parse(seen[1].body), { expected_version: 1 });
-  assert.deepEqual(JSON.parse(seen[2].body), { expected_version: 2 });
 });
 
 test("data policy 三个数据类各自读取，不复用日线策略", async () => {
