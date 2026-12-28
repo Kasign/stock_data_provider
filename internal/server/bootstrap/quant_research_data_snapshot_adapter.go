@@ -175,10 +175,7 @@ func crossSectionalAdjustmentBasis(value string) (marketdatacontract.AdjustmentB
 func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchBar) []quantcontract.ResearchDailyBar {
 	result := make([]quantcontract.ResearchDailyBar, len(bars))
 	for index, bar := range bars {
-		algorithmVersion := bar.AdjustmentAlgorithmVersion
-		if string(bar.AdjustmentBasis) == "none" {
-			algorithmVersion = ""
-		}
+		// 无复权数据在 Quant 契约中用空版本表示，Data 内部的 none 仅用于明确区分口径。
 		algorithmVersion := bar.AdjustmentAlgorithmVersion
 		if string(bar.AdjustmentBasis) == "none" {
 			algorithmVersion = ""

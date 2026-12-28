@@ -346,6 +346,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			security.OutcomeBaseSourceRef == "" || security.OutcomeBaseQualityStatus == "" ||
 			security.OutcomeBaseEvidence == nil ||
 			security.OutcomeBaseAdjustmentBasis != request.OutcomeAdjustmentBasis ||
+			(request.OutcomeAdjustmentBasis != "none" && security.OutcomeBaseAdjustmentAlgorithmVersion == "") ||
 			security.OutcomeBaseEvidence.EvidenceKind == "" || security.OutcomeBaseEvidence.SourceToken == "" ||
 			(snapshot.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != snapshot.OutcomeAdjustmentAlgorithmVersion && request.OutcomeAdjustmentBasis != "none") ||
 			(security.OutcomeBaseAdjustmentAlgorithmVersion != "" && request.OutcomeAdjustmentBasis == "none") {
