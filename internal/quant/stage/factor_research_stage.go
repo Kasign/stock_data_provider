@@ -27,7 +27,7 @@ const (
 
 var (
 	ErrInvalidFactorResearchStageRequest = errors.New("invalid Quant factor research Stage request")
-	factorResearchStageResultIDPattern  = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
+	factorResearchStageResultIDPattern   = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
 )
 
 type FactorResearchStageRequest struct {
@@ -37,8 +37,8 @@ type FactorResearchStageRequest struct {
 }
 
 type FactorResearchSeriesStageRequest struct {
-	FactorCode           string                                          `json:"factor_code"`
-	GroupCount           int                                             `json:"group_count"`
+	FactorCode           string                                        `json:"factor_code"`
+	GroupCount           int                                           `json:"group_count"`
 	SnapshotBatchRequest researchdata.ResearchDataSnapshotBatchRequest `json:"snapshot_batch_request"`
 }
 
@@ -133,7 +133,7 @@ func (a *FactorResearchAdapter) Execute(
 			GroupReturnStatus: execution.Payload.GroupReturnStatus,
 			SampleCount:       execution.Payload.SampleCount,
 			ExcludedCount:     len(execution.Payload.Exclusions),
-	}, nil
+		}, nil
 }
 
 func (a *FactorResearchSeriesAdapter) Execute(
@@ -172,7 +172,7 @@ func (a *FactorResearchSeriesAdapter) Execute(
 			ResultStatus:  execution.Manifest.ResultStatus,
 			DecisionCount: execution.Payload.DecisionCount,
 			ICSampleCount: icCount,
-	}, nil
+		}, nil
 }
 
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
