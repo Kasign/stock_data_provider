@@ -52,7 +52,7 @@ func TestDailyBacktestStageExecutorRejectsMissingResourcePolicyBeforeExternalRea
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
 		strategies: uncalledDailyBacktestStrategies{},
-		backtester:  newTestDailyBacktestApplication(t),
+		backtester: newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
@@ -88,7 +88,7 @@ func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancell
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
 		strategies: uncalledDailyBacktestStrategies{},
-		backtester:  newTestDailyBacktestApplication(t),
+		backtester: newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(ctx, stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
@@ -228,7 +228,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	executor := dailyBacktestStageExecutor{
 		creator: fixture, reader: fixture,
 		strategies: &dailyBacktestStrategyDefinitionsStub{version: version},
-		backtester:  backtester,
+		backtester: backtester,
 	}
 	request := stageport.StageExecutionRequest{
 		RunRef: "run_backtest_test", StageRef: "stage_backtest_test",
