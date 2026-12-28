@@ -35,7 +35,7 @@ const (
 	FactorResearchOutputRegistryVersion = "1.0.0"
 	FactorResearchPayloadSchemaRef = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
 	FactorResearchQualitySchemaRef = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
-	FactorResearchSeriesOutputRegistryVersion = "1.0.0"
+	FactorResearchSeriesOutputRegistryVersion = "1.0.1"
 	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
 	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
 )
