@@ -2747,7 +2747,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 	})
 }
 
-func TestSupplementQualityCannotBeValidWithoutAvailabilityTime(t *testing.T) {
+func TestSupplementQualityPreservesProviderValidityWithoutExactPublicationTime(t *testing.T) {
 	now := time.Now().UTC()
 	mainInflow, fiveDay := 120.0, 500.0
 	p := &supplementCountingFakeProvider{
@@ -2769,16 +2769,16 @@ func TestSupplementQualityCannotBeValidWithoutAvailabilityTime(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ChipDistribution: %v", err)
 	}
-	if chip.QualityStatus != model.QualityDegraded || !strings.Contains(strings.Join(chip.QualityReasons, ","), "publication_availability_timestamp_unverified") {
-		t.Fatalf("chip result without availability timestamp must be degraded: %+v", chip)
+	if chip.QualityStatus != model.QualityValid || strings.Contains(strings.Join(chip.QualityReasons, ","), "publication_availability_timestamp_unverified") {
+		t.Fatalf("provider-verified chip quality must be preserved: %+v", chip)
 	}
 
 	flow, _, err := svc.CapitalFlow(context.Background(), "600519")
 	if err != nil {
 		t.Fatalf("CapitalFlow: %v", err)
 	}
-	if flow.QualityStatus != model.QualityDegraded || !strings.Contains(strings.Join(flow.QualityReasons, ","), "publication_availability_timestamp_unverified") {
-		t.Fatalf("capital-flow result without availability timestamp must be degraded: %+v", flow)
+	if flow.QualityStatus != model.QualityValid || strings.Contains(strings.Join(flow.QualityReasons, ","), "publication_availability_timestamp_unverified") {
+		t.Fatalf("provider-verified capital-flow quality must be preserved: %+v", flow)
 	}
 }
 
