@@ -537,7 +537,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("2.3 不存在的 Run 不得读取其他 Run 的结果")
 	}
 
-
 	// ---- 横截面因子研究生产链路：单日与多日期 ----
 	// 使用同一个真实 Data Module、MariaDB/Redis Worker 和 Quant Result Repository。
 	// 仅使用一个显式证券，预期 Rank IC 样本不足；这仍必须持久化可解释的降级结果，
@@ -545,9 +544,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
 		t.Helper()
 		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-			SchemaVersion: "1.0.0",
+			SchemaVersion:  "1.0.0",
 			IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
-			TemplateRef: templateRef, TemplateVersion: "1.0.0",
+			TemplateRef:    templateRef, TemplateVersion: "1.0.0",
 			InputSnapshotRefs: []string{}, Parameters: parameters,
 		})
 		if createErr != nil {
@@ -655,7 +654,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	singleParameters, err := json.Marshal(map[string]any{
 		"factor_code": "momentum_5d", "group_count": 3,
 		"snapshot_request": map[string]any{
-			"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+			"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 			"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
 			"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
 			"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
