@@ -275,3 +275,13 @@
   font-size:9px;
   font-variant-numeric:tabular-nums
 }
+
+
+/* Keep the daily capital-flow axis readable when more observations are available. */
+.capital-flow-chart-scroll {
+  overflow-x:auto;
+  overscroll-behavior-x:contain
+}
+.capital-flow-chart-inner {
+  min-width:640px
+}
