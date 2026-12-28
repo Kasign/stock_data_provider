@@ -70,6 +70,32 @@ func TestStrategyEvaluationStageExecutorRejectsMissingStrategySelection(t *testi
 	}
 }
 
+
+func TestStrategyEvaluationStageExecutorRejectsUnknownOrTrailingParameters(t *testing.T) {
+	executor := strategyEvaluationStageExecutor{evaluator: &strategyEvaluationUseCaseStub{}}
+	cases := []struct {
+		name       string
+		parameters json.RawMessage
+	}{
+		{name: "unknown field", parameters: json.RawMessage(`{"strategy_ref":"strategy_test","strategy_version":1,"strategy_verison":1}`)},
+		{name: "trailing JSON", parameters: json.RawMessage(`{"strategy_ref":"strategy_test","strategy_version":1} {}`)},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
+				RunRef: "run_test", StageRef: "stage_test", StageCode: QuantStrategyEvaluationStageCode,
+				Parameters: testCase.parameters,
+			})
+			if err != nil {
+				t.Fatalf("ExecuteStage() error = %v", err)
+			}
+			if result.StageStatus != stageport.StageFailed || result.ProviderResult != nil {
+				t.Fatalf("malformed strategy parameters must fail before evaluation: %+v", result)
+			}
+		})
+	}
+}
+
 // TestStrategyEvaluationOutputDescriptorUsesStrongValidators 防止 Stage Output Registry 退化为仅检查 JSON 可解析。
 func TestStrategyEvaluationOutputDescriptorUsesStrongValidators(t *testing.T) {
 	descriptor := StrategyEvaluationOutputDescriptor()
