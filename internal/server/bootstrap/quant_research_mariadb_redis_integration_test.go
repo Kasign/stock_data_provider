@@ -41,7 +41,6 @@ import (
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
-
 const quantResearchL3TestEnv = "QUANT_RESEARCH_MARIADB_REDIS_L3_TEST"
 
 // seedQuantFactorResearchL3Calendar 为横截面快照提供覆盖 Run 截止日期的独立日历。
@@ -1157,14 +1156,14 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		"factor_code": "momentum_5d", "group_count": 3,
 		"snapshot_batch_request": map[string]any{"requests": []any{
 			map[string]any{
-				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+				"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 				"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
 				"history_start_date": "2026-09-25", "forward_return_trading_days": 1,
 				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
 				"required_fields": []string{"close"},
 			},
 			map[string]any{
-				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+				"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
 				"decision_date": "2026-10-28", "decision_as_of": "2026-10-28T07:00:00Z",
 				"history_start_date": "2026-09-25", "forward_return_trading_days": 1,
 				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
