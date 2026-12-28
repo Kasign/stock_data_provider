@@ -30,12 +30,29 @@ type uncalledDailyBacktestStrategies struct {
 	quantcontract.StrategyDefinitions
 }
 
+func newTestDailyBacktestApplication(t *testing.T) *quantapplication.StrategyBacktester {
+	t.Helper()
+	metricRegistry, err := registry.NewProductionRegistry()
+	if err != nil {
+		t.Fatalf("NewProductionRegistry() error = %v", err)
+	}
+	evaluator, err := quantapplication.NewStrategyEvaluator(metricRegistry)
+	if err != nil {
+		t.Fatalf("NewStrategyEvaluator() error = %v", err)
+	}
+	backtester, err := quantapplication.NewStrategyBacktester(evaluator)
+	if err != nil {
+		t.Fatalf("NewStrategyBacktester() error = %v", err)
+	}
+	return backtester
+}
+
 func TestDailyBacktestStageExecutorRejectsMissingResourcePolicyBeforeExternalReads(t *testing.T) {
 	executor := dailyBacktestStageExecutor{
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
 		strategies: uncalledDailyBacktestStrategies{},
-		evaluator:  &quantapplication.StrategyEvaluator{},
+		evaluator:  newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
@@ -203,11 +220,15 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	if err != nil {
 		t.Fatalf("NewStrategyEvaluator() error = %v", err)
 	}
+	backtester, err := quantapplication.NewStrategyBacktester(evaluator)
+	if err != nil {
+		t.Fatalf("NewStrategyBacktester() error = %v", err)
+	}
 	fixture := &dailyBacktestStageFixture{snapshot: snapshot}
 	executor := dailyBacktestStageExecutor{
 		creator: fixture, reader: fixture,
 		strategies: &dailyBacktestStrategyDefinitionsStub{version: version},
-		evaluator:  evaluator,
+		evaluator:  backtester,
 	}
 	request := stageport.StageExecutionRequest{
 		RunRef: "run_backtest_test", StageRef: "stage_backtest_test",
