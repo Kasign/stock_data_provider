@@ -164,7 +164,6 @@ func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *t
 	}
 }
 
-
 func TestCrossSectionalResearchPayloadRejectsOptionalValueWithoutEvidence(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	openValue := "10.20"
