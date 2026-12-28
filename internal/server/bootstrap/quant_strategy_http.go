@@ -105,13 +105,19 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	items, err := h.definitions.List(r.Context(), cursor, limit)
+	// 多取一条作为 lookahead，只有确实存在下一条记录时才返回 next_cursor。
+	// 若只请求 limit 条，恰好命中最后一页时会错误暴露一个空的“下一页”。
+	items, err := h.definitions.List(r.Context(), cursor, limit+1)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
 	next := (*string)(nil)
-	if len(items) == limit && len(items) > 0 {
+	if hasMore {
 		last := items[len(items)-1]
 		value := encodeQuantStrategyCursor(quantcontract.StrategyCursor{
 			CreatedAt: last.CreatedAt.UTC(), StrategyRef: last.Ref,
