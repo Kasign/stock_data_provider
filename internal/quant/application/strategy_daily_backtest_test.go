@@ -164,7 +164,7 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 	}
 
 	input.ExcludedDates = nil
-	withoutGap, err := evaluator.RunDailyBacktest(context.Background(), input)
+	withoutGap, err := backtester.RunDailyBacktest(context.Background(), input)
 	if err != nil {
 		t.Fatalf("RunDailyBacktest() without excluded date error = %v", err)
 	}
