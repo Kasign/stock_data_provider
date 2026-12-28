@@ -210,3 +210,32 @@ func TestStrategyEvaluationOutputAcceptsDeterminedNonMatchWithOtherMissingRule(t
 		t.Fatalf("determined all-group non-match with an unrelated missing metric rejected: %v", err)
 	}
 }
+
+func TestStrategyEvaluationOutputPreservesUnknownGroupInOverallStatus(t *testing.T) {
+	output := strategyEvaluationOutputFixture()
+	output.Status = "not_evaluable"
+	output.EntryStatus = "not_matched"
+	output.ExitStatus = "not_evaluable"
+	output.RuleResults[0] = StrategyEvaluationRuleOutput{
+		Group: "entry", RuleID: "momentum_20d_up",
+		ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		ResultType: "factor", Status: "not_matched", Actual: "0.01",
+	}
+	output.RuleResults[1] = StrategyEvaluationRuleOutput{
+		Group: "exit", RuleID: "momentum_20d_down",
+		Status: "not_evaluable", Reason: "metric_missing",
+	}
+	payload := mustMarshalStageJSON(t, output)
+	if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+		t.Fatalf("valid output with an unknown rule group was rejected: %v", err)
+	}
+
+	quality := StrategyEvaluationQualitySummary{
+		Status: output.Status, EntryStatus: output.EntryStatus,
+		ExitStatus: output.ExitStatus, Rules: len(output.RuleResults),
+	}
+	qualityPayload := mustMarshalStageJSON(t, quality)
+	if err := ValidateStrategyEvaluationQualitySummaryJSON(qualityPayload); err != nil {
+		t.Fatalf("quality summary hid an unknown rule group: %v", err)
+	}
+}
