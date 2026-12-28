@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"testing"
@@ -304,11 +305,16 @@ func l3SeedPublishPolicy(
 		ActorRef: "principal:owner", RequestID: "l3-seed-policy-" + policyVersion,
 		OccurredAt: effectiveAt.UTC(),
 	}
+	expectedCurrentVersion := ""
 	current, err := store.ResolveCurrentDataAuthorizationPolicyByRef(ctx, policyRef)
-	if err != nil {
-		t.Fatalf("resolve migration-provided L3 authorization policy %s: %v", policyRef, err)
+	if err == nil {
+		expectedCurrentVersion = current.Version.PolicyVersion
+	} else if !errors.Is(err, app.ErrDataAuthorizationPolicyNotPublished) {
+		t.Fatalf("resolve L3 authorization policy %s: %v", policyRef, err)
 	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, current.Version.PolicyVersion, version, audit); err != nil {
+	// 新增数据类可以从未发布状态开始；已有数据类则按当前版本做 CAS，
+	// 两种情况都通过生产 Policy Repository 发布，不伪造数据库记录。
+	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrentVersion, version, audit); err != nil {
 		t.Fatalf("seed L3 authorization policy %s: %v", policyRef, err)
 	}
 }
