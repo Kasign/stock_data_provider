@@ -96,14 +96,14 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 
 // StrategyDailyBacktestInput 是单证券日频回测的应用输入；Bars 必须来自调用方已授权读取的 Data Snapshot。
 type StrategyDailyBacktestInput struct {
-	Version        strategy.Version
-	SecurityID     string
-	StartDate      string
-	EndDate        string
-	SystemAsOf     string
-	Bars           []StrategyDailyBar
-	ExcludedDates  []string
-	Config         quantbacktest.Config
+	Version       strategy.Version
+	SecurityID    string
+	StartDate     string
+	EndDate       string
+	SystemAsOf    string
+	Bars          []StrategyDailyBar
+	ExcludedDates []string
+	Config        quantbacktest.Config
 }
 
 // StrategyBacktester 组合策略求值器与日线模拟引擎；不负责读取数据或持久化结果。
@@ -170,11 +170,11 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 			return quantbacktest.Result{}, err
 		}
 		evaluations = append(evaluations, quantbacktest.RuleGroupEvaluation{
-			TradeDate: bar.TradeDate,
+			TradeDate:   bar.TradeDate,
 			EntryStatus: quantbacktest.EvaluationStatus(evaluation.EntryStatus),
-			ExitStatus: quantbacktest.EvaluationStatus(evaluation.ExitStatus),
+			ExitStatus:  quantbacktest.EvaluationStatus(evaluation.ExitStatus),
 			EntryReason: dailyBacktestGroupReason(evaluation.RuleResults, "entry"),
-			ExitReason: dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
+			ExitReason:  dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
 		})
 		previousDate = bar.TradeDate
 	}
