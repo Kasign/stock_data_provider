@@ -390,7 +390,7 @@ export function bindStockResearch(getSettings,getSymbol){
     bar.setAttribute("aria-label",bar.title);
     bars.append(bar);
    });
-   const minPrice=Math.min(...groups.map(group=>group.price)),maxPrice=Math.max(...groups.map(group=>group.price));
+   const minPrice=Number(distribution[0].price),maxPrice=Number(distribution[distribution.length-1].price);
    const markers=[
     {key:"average",label:"加权平均成本",value:finiteNumberOrNull(data.average_cost)},
     {key:"median",label:"筹码中位成本",value:finiteNumberOrNull(data.median_cost)}
