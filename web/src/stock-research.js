@@ -354,7 +354,7 @@ export function bindStockResearch(getSettings,getSymbol){
   setText("chip-symbol",data.symbol||symbol);setQuality("chip-quality",data.quality_status);
   const root=$("#chip-distribution-content");root.replaceChildren();
   const values=[data.average_cost,data.median_cost,data.cost_90_low,data.cost_90_high,data.cost_70_low,data.cost_70_high,data.profit_ratio,data.concentration_90,data.concentration_70];
-  const distribution=Array.isArray(data.distribution)?data.distribution.filter(bucket=>finiteNumberOrNull(bucket.price)!==null&&finiteNumberOrNull(bucket.share)!==null):[];
+  const distribution=Array.isArray(data.distribution)?data.distribution.filter(bucket=>finiteNumberOrNull(bucket.price)!==null&&finiteNumberOrNull(bucket.share)!==null).sort((a,b)=>Number(a.price)-Number(b.price)):[];
   if(data.has_data===false||(!values.some(value=>finiteNumberOrNull(value)!==null)&&!distribution.length)){
    root.append(el("p","stock-research-empty",data.has_data===false?"服务端未确认可用筹码数据；该状态不代表筹码指标为 0。":"接口请求成功，但没有返回可展示的筹码指标。"));
    setText("chip-meta",buildResearchMetaText(data,{includeDataDate:true,includeProviderDate:true}));
@@ -390,6 +390,26 @@ export function bindStockResearch(getSettings,getSymbol){
     bar.setAttribute("aria-label",bar.title);
     bars.append(bar);
    });
+   const minPrice=Math.min(...groups.map(group=>group.price)),maxPrice=Math.max(...groups.map(group=>group.price));
+   const markers=[
+    {key:"average",label:"加权平均成本",value:finiteNumberOrNull(data.average_cost)},
+    {key:"median",label:"筹码中位成本",value:finiteNumberOrNull(data.median_cost)}
+   ].filter(marker=>marker.value!==null&&marker.value>=minPrice&&marker.value<=maxPrice);
+   if(markers.length){
+    const legend=el("div","chip-distribution-legend");
+    markers.forEach(marker=>{
+     const position=maxPrice===minPrice?50:(marker.value-minPrice)/(maxPrice-minPrice)*100;
+     const line=el("span","chip-distribution-marker is-"+marker.key);
+     line.style.left=position.toFixed(2)+"%";
+     line.title=marker.label+" "+formatNumber(marker.value)+" 元";
+     line.setAttribute("aria-label",line.title);
+     bars.append(line);
+     const item=el("span","chip-distribution-legend-item is-"+marker.key);
+     item.append(el("i"),el("span","",marker.label+" "+formatNumber(marker.value)+" 元"));
+     legend.append(item);
+    });
+    chart.append(legend);
+   }
    chart.append(bars);
    const axis=el("div","stock-supplement-chart-axis");
    axis.append(el("span","",formatNumber(groups[0].price)+" 元"),el("span","",formatNumber(groups[groups.length-1].price)+" 元"));
