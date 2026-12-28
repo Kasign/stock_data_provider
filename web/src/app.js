@@ -956,7 +956,6 @@ function setView(view, { updateHash = true, refreshData = true, sub = null, symb
     openSettings();
     // 授权策略、通知配置与运行配置是服务端资源；进入设置页时按当前 Owner Session 读取真实状态。
     if (state.ownerSessionAuthenticated) {
-      void adminConfig.refreshPolicies();
       void adminConfig.refreshRuntimeConfig();
     }
   }
