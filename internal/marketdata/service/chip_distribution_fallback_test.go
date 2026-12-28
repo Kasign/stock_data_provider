@@ -203,3 +203,65 @@ func TestValidateChipDistributionRejectsInvalidHistogram(t *testing.T) {
 		t.Fatal("unordered histogram buckets must be rejected")
 	}
 }
+
+
+func TestChipDistributionPrefersValidOverDegraded(t *testing.T) {
+	degraded := &chipFallbackTestProvider{name: "eastmoney", item: chipFallbackItem("eastmoney", model.QualityDegraded)}
+	validItem := chipFallbackItem("miaoxiang", model.QualityValid)
+	valid := &chipFallbackTestProvider{name: "miaoxiang", item: validItem}
+
+	got, hit, err := chipFallbackService(degraded, valid).ChipDistribution(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("ChipDistribution returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "miaoxiang" || got.QualityStatus != model.QualityValid {
+		t.Fatalf("valid fallback must win over an earlier degraded result, got %+v", got)
+	}
+	if degraded.calls != 1 || valid.calls != 1 {
+		t.Fatalf("degraded candidate must not stop fallback, calls=%d/%d", degraded.calls, valid.calls)
+	}
+}
+
+func TestChipDistributionSelectsMoreCompleteDegradedCandidate(t *testing.T) {
+	partial := chipFallbackItem("eastmoney", model.QualityDegraded)
+	full := chipFallbackItem("miaoxiang", model.QualityDegraded)
+	cost90Low, cost90High, cost70Low, cost70High := 1300.0, 1700.0, 1400.0, 1600.0
+	profit, concentration90, concentration70 := 0.82, 0.15, 0.11
+	full.Cost90Low, full.Cost90High = &cost90Low, &cost90High
+	full.Cost70Low, full.Cost70High = &cost70Low, &cost70High
+	full.ProfitRatio, full.Concentration90, full.Concentration70 = &profit, &concentration90, &concentration70
+	full.Distribution = []model.ChipDistributionBucket{{Price: 1400, Share: 0.4}, {Price: 1600, Share: 0.6}}
+	first := &chipFallbackTestProvider{name: "eastmoney", item: partial}
+	second := &chipFallbackTestProvider{name: "miaoxiang", item: full}
+
+	got, hit, err := chipFallbackService(first, second).ChipDistribution(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("ChipDistribution returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "miaoxiang" || got.Cost90Low == nil || got.ProfitRatio == nil {
+		t.Fatalf("more complete degraded candidate should win after fallback exhaustion, got %+v", got)
+	}
+	if first.calls != 1 || second.calls != 1 {
+		t.Fatalf("both degraded sources should be evaluated, calls=%d/%d", first.calls, second.calls)
+	}
+}
+
+func TestChipDistributionCacheIsScopedToProviderChain(t *testing.T) {
+	mem := newMemoryCache()
+	first := &chipFallbackTestProvider{name: "eastmoney", item: chipFallbackItem("eastmoney", model.QualityDegraded)}
+	second := &chipFallbackTestProvider{name: "miaoxiang", item: chipFallbackItem("miaoxiang", model.QualityDegraded)}
+	svc := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{first, second})
+	if _, hit, err := svc.ChipDistribution(context.Background(), "600519.SH"); err != nil || hit {
+		t.Fatalf("initial chain lookup hit=%v err=%v", hit, err)
+	}
+
+	changedChain := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	changedChain.SetChipDistributionProviders([]provider.ChipDistributionProvider{first})
+	if _, hit, err := changedChain.ChipDistribution(context.Background(), "600519.SH"); err != nil || hit {
+		t.Fatalf("changed provider chain must not reuse the previous chain cache: hit=%v err=%v", hit, err)
+	}
+	if first.calls != 2 {
+		t.Fatalf("changed provider chain should fetch again, eastmoney calls=%d", first.calls)
+	}
+}
