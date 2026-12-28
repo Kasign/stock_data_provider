@@ -214,6 +214,8 @@ export function bindQuantFactorResearch({ getSettings }) {
       showFeedback(modeSelect?.value === "series"
         ? "当前 Server 未注册多日期因子研究模板，单日研究能力不受影响。"
         : "当前 Server 未注册单日因子研究模板，多日期研究能力不受影响。", true);
+    } else if (feedback) {
+      feedback.hidden = true;
     }
   }
 
