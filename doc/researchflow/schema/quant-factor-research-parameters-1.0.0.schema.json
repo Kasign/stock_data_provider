@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "factor_code",
+    "group_count",
+    "snapshot_request"
+  ],
+  "properties": {
+    "factor_code": {
+      "type": "string",
+      "enum": [
+        "ma20_distance",
+        "momentum_5d",
+        "momentum_20d"
+      ]
+    },
+    "group_count": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 20
+    },
+    "snapshot_request": {
+      "$ref": "#/$defs/snapshot_request"
+    }
+  },
+  "$defs": {
+    "snapshot_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "universe",
+        "decision_date",
+        "decision_as_of",
+        "research_system_as_of",
+        "history_start_date",
+        "forward_return_trading_days",
+        "feature_adjustment_basis",
+        "outcome_adjustment_basis",
+        "required_fields"
+      ],
+      "properties": {
+        "universe": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "all_a_shares",
+                "index_constituents",
+                "explicit_symbols"
+              ]
+            },
+            "index_code": {
+              "type": "string"
+            },
+            "symbols": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "decision_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "decision_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "research_system_as_of": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "history_start_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "forward_return_trading_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "feature_adjustment_basis": {
+          "enum": [
+            "none",
+            "forward_adjusted",
+            "backward_adjusted",
+            "total_return_adjusted"
+          ]
+        },
+        "outcome_adjustment_basis": {
+          "enum": [
+            "none",
+            "forward_adjusted",
+            "backward_adjusted",
+            "total_return_adjusted"
+          ]
+        },
+        "required_fields": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "open",
+              "high",
+              "low",
+              "close",
+              "volume",
+              "amount"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
