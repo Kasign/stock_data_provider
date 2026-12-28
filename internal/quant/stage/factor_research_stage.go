@@ -1,10 +1,10 @@
 package stage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"bytes"
 	"io"
 	"regexp"
 
@@ -13,16 +13,16 @@ import (
 )
 
 const (
-	FactorResearchStageCode                     = "quant.factor.research"
-	FactorResearchSeriesStageCode               = "quant.factor.research.series"
-	FactorResearchOutputType                    = "quant.factor_research_result"
-	FactorResearchSeriesOutputType              = "quant.factor_research_series_result"
-	FactorResearchSchemaVersion                 = "3.0.0"
-	FactorResearchSeriesSchemaVersion           = "1.0.0"
-	FactorResearchStageOutputSchemaVersion      = "1.0.0"
+	FactorResearchStageCode                      = "quant.factor.research"
+	FactorResearchSeriesStageCode                = "quant.factor.research.series"
+	FactorResearchOutputType                     = "quant.factor_research_result"
+	FactorResearchSeriesOutputType               = "quant.factor_research_series_result"
+	FactorResearchSchemaVersion                  = "3.0.0"
+	FactorResearchSeriesSchemaVersion            = "1.0.0"
+	FactorResearchStageOutputSchemaVersion       = "1.0.0"
 	FactorResearchSeriesStageOutputSchemaVersion = "1.0.0"
-	FactorResearchQualitySchemaVersion          = "1.0.0"
-	FactorResearchSeriesQualitySchemaVersion    = "1.0.0"
+	FactorResearchQualitySchemaVersion           = "1.0.0"
+	FactorResearchSeriesQualitySchemaVersion     = "1.0.0"
 )
 
 var (
@@ -120,19 +120,19 @@ func (a *FactorResearchAdapter) Execute(
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchStageOutput{
-		SchemaVersion:        FactorResearchStageOutputSchemaVersion,
-		ResultID:             execution.Manifest.ResultID,
-		ResultType:           execution.Manifest.ResultType,
-		PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
-		SnapshotRef:          execution.Manifest.InputSnapshotRefs[0],
-	}, FactorResearchQualitySummary{
-		SchemaVersion:     FactorResearchQualitySchemaVersion,
-		QualityStatus:     execution.Manifest.QualityStatus,
-		ResultStatus:      execution.Manifest.ResultStatus,
-		RankICStatus:      execution.Payload.RankICStatus,
-		GroupReturnStatus: execution.Payload.GroupReturnStatus,
-		SampleCount:       execution.Payload.SampleCount,
-		ExcludedCount:     len(execution.Payload.Exclusions),
+			SchemaVersion:        FactorResearchStageOutputSchemaVersion,
+			ResultID:             execution.Manifest.ResultID,
+			ResultType:           execution.Manifest.ResultType,
+			PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
+			SnapshotRef:          execution.Manifest.InputSnapshotRefs[0],
+		}, FactorResearchQualitySummary{
+			SchemaVersion:     FactorResearchQualitySchemaVersion,
+			QualityStatus:     execution.Manifest.QualityStatus,
+			ResultStatus:      execution.Manifest.ResultStatus,
+			RankICStatus:      execution.Payload.RankICStatus,
+			GroupReturnStatus: execution.Payload.GroupReturnStatus,
+			SampleCount:       execution.Payload.SampleCount,
+			ExcludedCount:     len(execution.Payload.Exclusions),
 	}, nil
 }
 
@@ -161,17 +161,17 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchSeriesStageOutput{
-		SchemaVersion:        FactorResearchSeriesStageOutputSchemaVersion,
-		ResultID:             execution.Manifest.ResultID,
-		ResultType:           execution.Manifest.ResultType,
-		PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
-		BatchSnapshotRef:     execution.Manifest.InputSnapshotRefs[0],
-	}, FactorResearchSeriesQualitySummary{
-		SchemaVersion: FactorResearchSeriesQualitySchemaVersion,
-		QualityStatus: execution.Manifest.QualityStatus,
-		ResultStatus:  execution.Manifest.ResultStatus,
-		DecisionCount: execution.Payload.DecisionCount,
-		ICSampleCount: icCount,
+			SchemaVersion:        FactorResearchSeriesStageOutputSchemaVersion,
+			ResultID:             execution.Manifest.ResultID,
+			ResultType:           execution.Manifest.ResultType,
+			PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
+			BatchSnapshotRef:     execution.Manifest.InputSnapshotRefs[0],
+		}, FactorResearchSeriesQualitySummary{
+			SchemaVersion: FactorResearchSeriesQualitySchemaVersion,
+			QualityStatus: execution.Manifest.QualityStatus,
+			ResultStatus:  execution.Manifest.ResultStatus,
+			DecisionCount: execution.Payload.DecisionCount,
+			ICSampleCount: icCount,
 	}, nil
 }
 
