@@ -50,26 +50,22 @@
               "universe": {
                 "type": "object",
                 "required": [
-                  "kind"
+                  "kind",
+                  "symbols"
                 ],
                 "properties": {
                   "kind": {
-                    "enum": [
-                      "all_a_shares",
-                      "index_constituents",
-                      "explicit_symbols"
-                    ]
-                  },
-                  "index_code": {
-                    "type": "string"
+                    "const": "explicit_symbols"
                   },
                   "symbols": {
                     "type": "array",
+                    "minItems": 1,
                     "items": {
                       "type": "string"
                     }
                   }
-                }
+                },
+                "additionalProperties": false
               },
               "decision_date": {
                 "type": "string",
