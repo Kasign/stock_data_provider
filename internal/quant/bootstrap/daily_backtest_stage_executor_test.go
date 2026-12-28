@@ -88,7 +88,7 @@ func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancell
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
 		strategies: uncalledDailyBacktestStrategies{},
-		evaluator:  &quantapplication.StrategyEvaluator{},
+		evaluator:  newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(ctx, stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
