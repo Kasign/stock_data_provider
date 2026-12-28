@@ -12,17 +12,17 @@ import (
 )
 
 const (
-	FactorResearchStageCode             = "quant.factor.research"
-	FactorResearchSeriesStageCode       = "quant.factor.research.series"
-	FactorResearchOutputType            = "quant.factor_research_result"
-	FactorResearchSeriesOutputType      = "quant.factor_research_series_result"
-	FactorResearchSchemaVersion         = "3.0.0"
-	FactorResearchSeriesSchemaVersion   = "1.0.0"
+	FactorResearchStageCode           = "quant.factor.research"
+	FactorResearchSeriesStageCode     = "quant.factor.research.series"
+	FactorResearchOutputType          = "quant.factor_research_result"
+	FactorResearchSeriesOutputType    = "quant.factor_research_series_result"
+	FactorResearchSchemaVersion       = "3.0.0"
+	FactorResearchSeriesSchemaVersion = "1.0.0"
 )
 
 var (
 	ErrInvalidFactorResearchStageRequest = errors.New("invalid Quant factor research Stage request")
-	factorResearchStageResultIDPattern  = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
+	factorResearchStageResultIDPattern   = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
 )
 
 type FactorResearchStageRequest struct {
