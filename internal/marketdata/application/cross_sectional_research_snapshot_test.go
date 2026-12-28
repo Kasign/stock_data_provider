@@ -245,18 +245,17 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMi
 	}
 }
 
-
 func TestValidCrossSectionalRequestAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
 	request := CrossSectionalResearchCreateRequest{
-		Symbols: []string{"600000.SH"},
-		DecisionDate: "2026-12-24",
-		HistoryStartDate: "2026-12-01",
+		Symbols:                  []string{"600000.SH"},
+		DecisionDate:             "2026-12-24",
+		HistoryStartDate:         "2026-12-01",
 		ForwardReturnTradingDays: 5,
-		DecisionAsOf: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
-		ResearchSystemAsOf: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
-		FeatureAdjustmentBasis: app.AdjustmentNone,
-		OutcomeAdjustmentBasis: app.AdjustmentNone,
-		RequiredFields: []string{"close"},
+		DecisionAsOf:             time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		ResearchSystemAsOf:       time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
+		FeatureAdjustmentBasis:   app.AdjustmentNone,
+		OutcomeAdjustmentBasis:   app.AdjustmentNone,
+		RequiredFields:           []string{"close"},
 	}
 	zeroOffset := time.FixedZone("UTC+0", 0)
 	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
