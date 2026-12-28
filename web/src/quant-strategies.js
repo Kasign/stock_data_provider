@@ -482,9 +482,7 @@ export function bindQuantStrategies({ getSettings }) {
           ? "当前 Owner Session 没有读取策略的权限。"
           : error?.status === 404
             ? "策略读取接口不存在，请检查服务端部署版本。"
-            : error?.code === "quant.strategy_definition_corrupt"
-              ? "服务端存在不符合当前规则契约的历史策略定义，需要修复对应记录。"
-              : "请检查服务端日志与请求状态；此错误不一定与登录有关。";
+            : "请检查服务端返回的错误详情与日志；此错误不一定与登录有关。";
       showFeedback("读取策略失败：" + reason + "。" + guidance, true);
       return false;
     } finally {
