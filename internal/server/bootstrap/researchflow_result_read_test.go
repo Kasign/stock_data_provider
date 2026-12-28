@@ -102,6 +102,20 @@ func TestProjectQuantResultForReadIncludesAuthorizedFactorPayload(t *testing.T) 
 	}
 }
 
+func TestProjectQuantResultForReadIncludesFactorResearchResultTypes(t *testing.T) {
+	for _, resultType := range []string{"factor_research", "factor_research_series"} {
+		t.Run(resultType, func(t *testing.T) {
+			item, err := projectQuantResultForRead(resultReadEnvelope(resultType, nil))
+			if err != nil {
+				t.Fatalf("project %s result: %v", resultType, err)
+			}
+			if item.ResultType != resultType || item.ResultID == "" {
+				t.Fatalf("projected item = %+v", item)
+			}
+		})
+	}
+}
+
 func TestProjectQuantResultForReadRejectsUnsupportedType(t *testing.T) {
 	if _, err := projectQuantResultForRead(resultReadEnvelope("unknown_type", nil)); !errors.Is(err, errResearchflowResultTypeNotExposed) {
 		t.Fatalf("error = %v, want Server result type exposure error", err)
