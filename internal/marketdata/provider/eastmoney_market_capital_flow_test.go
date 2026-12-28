@@ -108,3 +108,18 @@ func TestFetchMarketCapitalFlowRejectsFutureEndDate(t *testing.T) {
 		t.Fatal("future end date must be rejected")
 	}
 }
+
+
+func TestFetchMarketCapitalFlowRejectsNonFiniteAmounts(t *testing.T) {
+	for _, rawAmount := range []string{"NaN", "+Inf", "-Inf"} {
+		doer := &eastmoneyMarketCapitalFlowTestDoer{
+			body: `{"rc":0,"data":{"klines":["2026-12-25,` + rawAmount + `,10,20,30,40,1,0.1,0.2,0.3,0.4,3400,1.2,11000,0.9"]}}`,
+		}
+		provider := NewEastmoney(time.Second, "", "https://push2his.example.test/api/qt/stock/kline/get").WithHTTPDoers(map[string]HTTPDoer{
+			"https://push2his.example.test": doer,
+		})
+		if _, err := provider.FetchMarketCapitalFlow(context.Background(), "2026-12-25", "2026-12-25"); err == nil {
+			t.Errorf("non-finite market-flow amount %q must be rejected", rawAmount)
+		}
+	}
+}
