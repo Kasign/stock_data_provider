@@ -218,7 +218,7 @@ func TestStrategyEvaluationOutputPreservesUnknownGroupInOverallStatus(t *testing
 	output.ExitStatus = "not_evaluable"
 	output.RuleResults[0] = StrategyEvaluationRuleOutput{
 		Group: "entry", RuleID: "momentum_20d_up",
-		ResultID: "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		ResultID:   "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		ResultType: "factor", Status: "not_matched", Actual: "0.01",
 	}
 	output.RuleResults[1] = StrategyEvaluationRuleOutput{
