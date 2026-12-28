@@ -43,7 +43,7 @@ func TestQuantResearchDataSnapshotAdapterCreatesOneDataOwnedBatch(t *testing.T) 
 	secondAsOf := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
 	stub := &quantResearchDataBatchPortStub{
 		refs: marketdatacontract.CrossSectionalResearchBatchSnapshotReferences{
-			SnapshotRef: "data_snapshot:sha256:" + strings.Repeat("a", 64),
+			SnapshotRef:      "data_snapshot:sha256:" + strings.Repeat("a", 64),
 			AuthorizationRef: "data_authorization:sha256:" + strings.Repeat("b", 64),
 		},
 	}
@@ -53,7 +53,7 @@ func TestQuantResearchDataSnapshotAdapterCreatesOneDataOwnedBatch(t *testing.T) 
 	}
 	request := quantcontract.ResearchDataSnapshotBatchRequest{Requests: []quantcontract.ResearchDataSnapshotRequest{
 		{
-			Universe: quantcontract.ResearchUniverseSpec{Kind: quantcontract.ResearchUniverseExplicitSymbols, Symbols: []string{"600000.SH", "600036.SH"}},
+			Universe:     quantcontract.ResearchUniverseSpec{Kind: quantcontract.ResearchUniverseExplicitSymbols, Symbols: []string{"600000.SH", "600036.SH"}},
 			DecisionDate: "2026-12-22", DecisionAsOf: firstAsOf, ResearchSystemAsOf: systemAsOf,
 			HistoryStartDate: "2026-12-01", ForwardReturnTradingDays: 1,
 			FeatureAdjustmentBasis: "none", OutcomeAdjustmentBasis: "none",
