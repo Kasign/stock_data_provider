@@ -130,4 +130,5 @@ test("策略读取错误不会把所有服务端异常误报为 Owner Session �
   assert.match(source, /error\?\.status === 401/);
   assert.match(source, /error\?\.status === 403/);
   assert.match(source, /error\?\.status === 404/);
+  assert.match(source, /quant\.strategy_stored_definition_corrupt/);
 });
