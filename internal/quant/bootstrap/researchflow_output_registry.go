@@ -32,12 +32,12 @@ const (
 	RiskOutputType                 = quantstage.RiskOutputType
 	RiskSchemaVersion              = quantstage.RiskSchemaVersion
 
-	FactorResearchOutputRegistryVersion = "1.0.1"
-	FactorResearchPayloadSchemaRef = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
-	FactorResearchQualitySchemaRef = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
+	FactorResearchOutputRegistryVersion       = "1.0.1"
+	FactorResearchPayloadSchemaRef            = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
+	FactorResearchQualitySchemaRef            = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
 	FactorResearchSeriesOutputRegistryVersion = "1.0.2"
-	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
-	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
+	FactorResearchSeriesPayloadSchemaRef      = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
+	FactorResearchSeriesQualitySchemaRef      = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
 )
 
 // 这些内部函数构造 Quant Stage 输出契约；统一由 NewResearchflowCapabilities 发布。
@@ -97,9 +97,9 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Version: FactorResearchOutputRegistryVersion, Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchStageCode, OutputType: quantstage.FactorResearchOutputType,
-		SchemaVersion: quantstage.FactorResearchSchemaVersion,
+		SchemaVersion:    quantstage.FactorResearchSchemaVersion,
 		PayloadSchemaRef: FactorResearchPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchQualitySchemaRef,
-		PayloadValidator: quantstage.ValidateFactorResearchStageOutputJSON,
+		PayloadValidator:        quantstage.ValidateFactorResearchStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchQualitySummaryJSON,
 	}}}
 }
@@ -107,9 +107,9 @@ func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchSeriesStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Version: FactorResearchSeriesOutputRegistryVersion, Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchSeriesStageCode, OutputType: quantstage.FactorResearchSeriesOutputType,
-		SchemaVersion: quantstage.FactorResearchSeriesSchemaVersion,
+		SchemaVersion:    quantstage.FactorResearchSeriesSchemaVersion,
 		PayloadSchemaRef: FactorResearchSeriesPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchSeriesQualitySchemaRef,
-		PayloadValidator: quantstage.ValidateFactorResearchSeriesStageOutputJSON,
+		PayloadValidator:        quantstage.ValidateFactorResearchSeriesStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchSeriesQualitySummaryJSON,
 	}}}
 }
