@@ -251,7 +251,7 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
   assert.equal(await page.locator("#chip-quality").textContent(), "质量降级");
   assert.match(await page.locator("#chip-distribution-content").textContent(), /56%/);
   assert.match(await page.locator("#chip-distribution-content").textContent(), /筹码中位成本/);
-  assert.equal(await page.locator("#chip-distribution-content .chip-distribution-bar").count(), 2);
+  assert.equal(await page.locator("#chip-distribution-content .chip-distribution-bar").count(), 6);
   assert.equal(await page.locator("#chip-distribution-content .chip-distribution-marker").count(), 2);
   assert.match(await page.locator("#chip-distribution-content .chip-distribution-legend").textContent(), /加权平均成本 12.34 元/);
   assert.match(await page.locator("#chip-distribution-content .chip-distribution-legend").textContent(), /筹码中位成本 12.5 元/);
