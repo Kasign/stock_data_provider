@@ -1,8 +1,12 @@
 package application
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"testing"
+
+	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
 
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
@@ -110,3 +114,60 @@ func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) 
 		t.Fatalf("a degraded bar inside the metric sample window must be disclosed: %+v", result.RuleResults)
 	}
 }
+
+func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	bars := make([]StrategyDailyBar, 0, 12)
+	for day := 1; day <= 13; day++ {
+		if day == 7 {
+			continue
+		}
+		price := fmt.Sprintf("%d", 10+day)
+		date := fmt.Sprintf("2026-01-%02d", day)
+		bars = append(bars, StrategyDailyBar{
+			TradeDate: date, Open: price, Close: price, QualityStatus: "valid",
+		})
+	}
+	input := StrategyDailyBacktestInput{
+		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		StartDate: "2026-01-01", EndDate: "2026-01-13", SystemAsOf: testStrategySystemAsOf,
+		Bars: bars, ExcludedDates: []string{"2026-01-07"},
+		Config: quantbacktest.Config{
+			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
+			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
+		},
+	}
+	result, err := evaluator.RunDailyBacktest(context.Background(), input)
+	if err != nil {
+		t.Fatalf("RunDailyBacktest() error = %v", err)
+	}
+	if len(result.DecisionOutcomes) != len(bars) {
+		t.Fatalf("decision outcomes = %d, want %d", len(result.DecisionOutcomes), len(bars))
+	}
+	firstAfterGap := result.DecisionOutcomes[6]
+	if firstAfterGap.DecisionDate != "2026-01-08" ||
+		firstAfterGap.Status != string(StrategyEvaluationNotEvaluable) ||
+		firstAfterGap.Action != quantbacktest.ActionHold {
+		t.Fatalf("excluded date must reset metric warmup without blocking the backtest: %+v", firstAfterGap)
+	}
+
+	input.ExcludedDates = nil
+	withoutGap, err := evaluator.RunDailyBacktest(context.Background(), input)
+	if err != nil {
+		t.Fatalf("RunDailyBacktest() without excluded date error = %v", err)
+	}
+	if withoutGap.DecisionOutcomes[6].Status != string(StrategyEvaluationMatched) {
+		t.Fatalf("ordinary available history should remain evaluable: %+v", withoutGap.DecisionOutcomes[6])
+	}
+}
+
+func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := evaluator.RunDailyBacktest(ctx, StrategyDailyBacktestInput{})
+	if !errors.Is(err, context.Canceled) && !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("cancelled or invalid input should be rejected, got %v", err)
+	}
+}
+
