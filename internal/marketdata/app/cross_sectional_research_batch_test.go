@@ -78,7 +78,7 @@ func validCrossSectionalResearchBatchChild(t *testing.T, decisionDate, outcomeDa
 	payload := validCrossSectionalResearchPayload()
 	payload.DecisionDate = decisionDate
 	payload.DecisionAsOf = decisionDate + "T08:00:00Z"
-	payload.HistoryStartDate = decisionDate
+	payload.HistoryStartDate = "2026-12-24"
 	payload.OutcomeEndDate = outcomeDate
 	payload.FeatureAdjustmentReferenceDate = decisionDate
 	payload.OutcomeAdjustmentReferenceDate = outcomeDate
