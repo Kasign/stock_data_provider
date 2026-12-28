@@ -536,6 +536,40 @@ func TestValidateResultLedgerRejectsInconsistentDecisionOutcomes(t *testing.T) {
 	}
 }
 
+// 历史规则组与动作方向必须一致，不能把退出组记录伪装成入场成交。
+func TestValidateResultLedgerRejectsRuleGroupActionMismatch(t *testing.T) {
+	config := testConfig()
+	bars := []Bar{
+		{TradeDate: "2026-01-05", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-06", Open: "10", Close: "10"},
+		{TradeDate: "2026-01-07", Open: "11", Close: "11"},
+	}
+	result, err := RunWithRuleGroups(bars, []RuleGroupEvaluation{
+		{TradeDate: "2026-01-05", EntryStatus: EvaluationMatched, ExitStatus: EvaluationNotMatched},
+		{TradeDate: "2026-01-06", EntryStatus: EvaluationNotMatched, ExitStatus: EvaluationMatched},
+	}, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateResultLedger(config, result); err != nil {
+		t.Fatalf("valid rule-group ledger rejected: %v", err)
+	}
+
+	inconsistent := result
+	inconsistent.DecisionOutcomes = append([]DecisionOutcome(nil), result.DecisionOutcomes...)
+	inconsistent.DecisionOutcomes[0].RuleGroup = "exit"
+	if err := ValidateResultLedger(config, inconsistent); err == nil {
+		t.Fatal("entry action attributed to exit rule group must be rejected")
+	}
+
+	inconsistent = result
+	inconsistent.DecisionOutcomes = append([]DecisionOutcome(nil), result.DecisionOutcomes...)
+	inconsistent.DecisionOutcomes[1].RuleGroup = "entry"
+	if err := ValidateResultLedger(config, inconsistent); err == nil {
+		t.Fatal("exit action attributed to entry rule group must be rejected")
+	}
+}
+
 // skipped 决策同样必须指向实际存在的下一条输入日线，不能留下账本外的执行日期。
 func TestValidateResultLedgerRejectsSkippedOutcomeOutsideDailyLedger(t *testing.T) {
 	config := testConfig()
