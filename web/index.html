@@ -11,11 +11,11 @@
     <link rel="stylesheet" href="/styles-02-analysis-components.css?v=3d88bd28e9" />
     <link rel="stylesheet" href="/styles-03-workspace-pages.css?v=4cb657883b" />
     <link rel="stylesheet" href="/styles-04-market-overview.css?v=5f76639753" />
-    <link rel="stylesheet" href="/styles-05-stock-research.css?v=90be89fbdd" />
+    <link rel="stylesheet" href="/styles-05-stock-research.css?v=83010daf5d" />
     <link rel="stylesheet" href="/styles-06-market-activity.css?v=cd46f2c6d6" />
     <link rel="stylesheet" href="/styles-07-provider-indicators.css?v=00d6c0a8f1" />
     <link rel="stylesheet" href="/styles-08-accessibility-layout.css?v=6b40155955" />
-    <link rel="stylesheet" href="/styles-09-workspace-extensions.css?v=accd548b80" />
+    <link rel="stylesheet" href="/styles-09-workspace-extensions.css?v=42c14f0270" />
     <link rel="stylesheet" href="/styles-10-watchlist-settings.css?v=0abb258ddc" />
     <link rel="stylesheet" href="/styles-11-webui-v3-overlay.css?v=7fd377a750" />
     <link rel="stylesheet" href="/styles-12-research-thesis.css?v=af49e1af99" />
@@ -141,6 +141,11 @@
                   <label>开始日期<input id="market-capital-flow-start" type="date"></label>
                   <label>结束日期<input id="market-capital-flow-end" type="date"></label>
                   <button class="button button-secondary" id="load-market-capital-flow" type="button">读取历史资金流</button>
+                </div>
+                <div class="market-capital-flow-chart-shell">
+                  <div class="market-capital-flow-chart-heading"><strong>市场级每日主力净流入</strong><span>人民币元</span></div>
+                  <div id="market-capital-flow-chart" class="market-capital-flow-chart" role="img" aria-label="市场级每日主力净流入正负柱状图"></div>
+                  <p class="market-capital-flow-chart-note">正值向上表示净流入，负值向下表示净流出；缺失值不按 0 处理。横向可滚动查看日期。</p>
                 </div>
                 <div class="table-scroll market-overview-table-scroll"><table><thead><tr><th>交易日</th><th>上证指数</th><th>深证成指</th><th>主力净流入</th><th>净流入比例</th></tr></thead><tbody id="market-capital-flow-body"><tr><td colspan="5" class="table-empty">选择日期范围后读取市场级资金流历史。</td></tr></tbody></table></div>
                 <p class="market-widget-meta" id="market-capital-flow-meta"></p>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultMarketCapitalFlowDateRange, describeBreadthIndexInsight, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, summarizeFlowReference, summarizeSentimentReference, validateMarketDateRange } from "../src/market-overview.js";
+import { buildMarketCapitalFlowChartModel, defaultMarketCapitalFlowDateRange, describeBreadthIndexInsight, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, summarizeFlowReference, summarizeSentimentReference, validateMarketDateRange } from "../src/market-overview.js";
 
 test("market overview keeps authentication, permission, missing-route and provider errors distinct", () => {
   const cases = [
@@ -37,6 +37,25 @@ test("market capital-flow defaults to exactly 90 China calendar dates", () => {
   });
 });
 
+
+test("market capital-flow chart sorts dates and preserves positive, negative, zero and missing values", () => {
+  const model = buildMarketCapitalFlowChartModel([
+    { trade_date: "2026-11-04", net_amount_cny: 0 },
+    { trade_date: "2026-11-03", net_amount_cny: -50 },
+    { trade_date: "2026-11-02", net_amount_cny: null },
+    { trade_date: "2026-11-01", net_amount_cny: 100 }
+  ]);
+  assert.equal(model.maxAbs, 100);
+  assert.equal(model.validCount, 3);
+  assert.deepEqual(model.points.map(point => [
+    point.tradeDate, point.amount, point.direction, point.heightRatio
+  ]), [
+    ["2026-11-01", 100, "positive", 1],
+    ["2026-11-02", null, "missing", 0],
+    ["2026-11-03", -50, "negative", 0.5],
+    ["2026-11-04", 0, "flat", 0]
+  ]);
+});
 
 test("sentiment history requests are rejected after cancellation or supersession", () => {
   const controller = new AbortController();

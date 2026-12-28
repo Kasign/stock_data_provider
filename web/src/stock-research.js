@@ -434,9 +434,10 @@ export function bindStockResearch(getSettings,getSymbol){
    ordered.forEach(item=>{
     const amount=finiteNumberOrNull(item.main_net_inflow_yuan);
     const column=el("div","capital-flow-column");
-    const bar=el("span","capital-flow-bar"+(amount===null?" is-missing":amount>=0?" is-positive":" is-negative"));
+    const direction=amount===null?"is-missing":amount>0?"is-positive":amount<0?"is-negative":"is-flat";
+    const bar=el("span","capital-flow-bar "+direction);
     const height=amount===null||maxAbs===0?0:Math.abs(amount)/maxAbs*100;
-    bar.style.height=height.toFixed(2)+"%";
+    bar.style.height=(height*0.46).toFixed(2)+"px";
     bar.title=(item.trade_date||"日期未报告")+" · "+formatYuan(amount);
     bar.setAttribute("aria-label",bar.title);
     column.append(bar,el("span","capital-flow-date",String(item.trade_date||"").slice(5)));

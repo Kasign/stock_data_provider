@@ -750,3 +750,74 @@ button:disabled {
   .environment-chip { max-width: 112px; padding: 6px 8px; overflow: hidden; }
   .environment-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+
+/* 市场级资金净流入：以零轴区分正负方向，缺失值不绘制为零。 */
+.market-capital-flow-chart-shell {
+  margin:12px 0;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:12px
+}
+.market-capital-flow-chart-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px
+}
+.market-capital-flow-chart-heading strong {font-size:13px}
+.market-capital-flow-chart-heading span,
+.market-capital-flow-chart-note {
+  color:var(--text-dim);
+  font-size:11px
+}
+.market-capital-flow-chart {overflow-x:auto;padding-bottom:3px}
+.market-capital-flow-bars {
+  position:relative;
+  display:flex;
+  align-items:stretch;
+  gap:4px;
+  height:136px;
+  min-width:640px;
+  padding:0 2px
+}
+.market-capital-flow-bars::before {
+  content:"";
+  position:absolute;
+  top:50px;
+  left:0;
+  right:0;
+  border-top:1px solid var(--border);
+  pointer-events:none
+}
+.market-capital-flow-column {
+  position:relative;
+  display:block;
+  flex:1 1 0;
+  min-width:14px;
+  height:100%
+}
+.market-capital-flow-bar {
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(70%,16px);
+  max-height:48px;
+  border-radius:3px
+}
+.market-capital-flow-bar.is-positive {bottom:86px;background:var(--positive)}
+.market-capital-flow-bar.is-negative {top:50px;background:var(--negative)}
+.market-capital-flow-bar.is-flat {top:49px;height:2px!important;background:var(--text-dim)}
+.market-capital-flow-bar.is-missing {top:50px;height:0!important;background:var(--border)}
+.market-capital-flow-date {
+  position:absolute;
+  bottom:0;
+  left:50%;
+  transform:translateX(-50%);
+  color:var(--text-dim);
+  font-size:9px;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums
+}
+.market-capital-flow-chart-note {margin:8px 0 0;line-height:1.5}
