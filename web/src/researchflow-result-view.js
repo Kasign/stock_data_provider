@@ -8,7 +8,9 @@ const RESULT_LABELS = Object.freeze({
   indicator: "指标",
   factor: "因子",
   trend: "趋势",
-  risk: "风险"
+  risk: "风险",
+  factor_research: "单日横截面因子研究",
+  factor_research_series: "多日期因子研究"
 });
 
 function fail(message) {
@@ -37,7 +39,7 @@ function validateView(view) {
     if (item.resultType === "risk") {
       if (item.hasPayload === true || item.payload !== undefined) throw fail("risk 项不得携带 payload");
     } else {
-      if (item.hasPayload !== true) throw fail("indicator/factor/trend 项缺少 payload");
+      if (item.hasPayload !== true) throw fail("因子研究结果项缺少 payload");
       if (!item.payload || typeof item.payload !== "object" || Array.isArray(item.payload)) {
         throw fail("payload 必须是对象");
       }
@@ -48,6 +50,15 @@ function validateView(view) {
 function resultSummary(item) {
   if (item.resultType === "risk") return "仅状态（无明细）";
   const payload = item.payload;
+  if (item.resultType === "factor_research") {
+    return payload.factor_code + " · Rank IC " + displayValue(payload.rank_ic) +
+      " · 样本 " + displayValue(payload.sample_count) +
+      " · 分层 " + displayValue(payload.group_return_status);
+  }
+  if (item.resultType === "factor_research_series") {
+    return payload.factor_code + " · 决策日 " + displayValue(payload.decision_count) +
+      " · 有效 IC " + displayValue(payload.ic_series?.sample_count);
+  }
   const code = payload.indicator_code ?? payload.factor_code ?? payload.direction ?? payload.result_code;
   const value = payload.value ?? payload.strength ?? payload.score ?? payload.signal;
   if (code !== undefined && value !== undefined) return code + " = " + displayValue(value);

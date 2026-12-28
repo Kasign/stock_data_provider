@@ -4,10 +4,14 @@ import {
   QUANT_RESEARCH_TEMPLATE,
   QUANT_BACKTEST_TEMPLATE,
   REPORT_RESEARCH_TEMPLATE,
+  FACTOR_RESEARCH_TEMPLATE,
+  FACTOR_RESEARCH_SERIES_TEMPLATE,
   DEFAULT_FACTOR_CODE,
   buildQuantResearchCommand,
   buildQuantBacktestCommand,
   buildReportResearchCommand,
+  buildFactorResearchCommand,
+  buildFactorResearchSeriesCommand,
   projectTemplateCatalog,
   projectRunView,
   projectResultsView,
@@ -469,4 +473,90 @@ test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
   assert.equal(view.runRef, "run-strategy-1");
   assert.equal(view.status, "not_evaluable");
   assert.equal(view.ruleResults.length, 1);
+});
+
+
+test("buildFactorResearchCommand 构造单日显式证券池并绑定 15:00 上海决策时点", () => {
+  const command = buildFactorResearchCommand({
+    idempotencyKey: "factor-single-1",
+    factorCode: "momentum_5d",
+    groupCount: 3,
+    symbols: ["600519.SH", "000001.SZ", "600000.SH"],
+    decisionDate: "2026-10-30",
+    historyStartDate: "2026-09-01",
+    forwardReturnTradingDays: 5,
+    adjustmentBasis: "backward_adjusted"
+  });
+  assert.equal(command.schema_version, "1.1.0");
+  assert.equal(command.template_ref, FACTOR_RESEARCH_TEMPLATE.ref);
+  assert.equal(command.template_version, FACTOR_RESEARCH_TEMPLATE.version);
+  assert.deepEqual(command.input_snapshot_refs, []);
+  assert.equal(command.parameters.factor_code, "momentum_5d");
+  assert.equal(command.parameters.group_count, 3);
+  assert.deepEqual(command.parameters.snapshot_request.universe, {
+    kind: "explicit_symbols", symbols: ["000001.SZ", "600000.SH", "600519.SH"]
+  });
+  assert.equal(command.parameters.snapshot_request.decision_as_of, "2026-10-30T07:00:00Z");
+  assert.equal(command.parameters.snapshot_request.research_system_as_of, undefined);
+  assert.equal(command.parameters.snapshot_request.required_fields[0], "close");
+});
+
+test("buildFactorResearchSeriesCommand 构造有序批量快照并拒绝重复日期", () => {
+  const command = buildFactorResearchSeriesCommand({
+    idempotencyKey: "factor-series-1",
+    factorCode: "momentum_20d",
+    groupCount: 5,
+    symbols: ["600519.SH", "000001.SZ"],
+    decisionDates: ["2026-10-30", "2026-10-29"],
+    historyStartDate: "2026-09-01",
+    forwardReturnTradingDays: 5,
+    adjustmentBasis: "none"
+  });
+  assert.equal(command.template_ref, FACTOR_RESEARCH_SERIES_TEMPLATE.ref);
+  assert.equal(command.template_version, FACTOR_RESEARCH_SERIES_TEMPLATE.version);
+  const requests = command.parameters.snapshot_batch_request.requests;
+  assert.deepEqual(requests.map(item => item.decision_date), ["2026-10-29", "2026-10-30"]);
+  assert.ok(requests.every(item => item.research_system_as_of === undefined));
+  assert.throws(() => buildFactorResearchSeriesCommand({
+    idempotencyKey: "factor-series-duplicate",
+    factorCode: "momentum_20d",
+    groupCount: 5,
+    symbols: ["600519.SH"],
+    decisionDates: ["2026-10-29", "2026-10-29"],
+    historyStartDate: "2026-09-01"
+  }), /重复/);
+});
+
+test("因子研究命令拒绝不支持的证券池、日期、因子和参数范围", () => {
+  const base = {
+    idempotencyKey: "factor-invalid",
+    factorCode: "momentum_5d",
+    groupCount: 3,
+    symbols: ["600519.SH"],
+    decisionDate: "2026-10-30",
+    historyStartDate: "2026-09-01"
+  };
+  assert.throws(() => buildFactorResearchCommand({ ...base, factorCode: "unknown" }), /factor_code/);
+  assert.throws(() => buildFactorResearchCommand({ ...base, symbols: ["bad-symbol"] }), /证券代码/);
+  assert.throws(() => buildFactorResearchCommand({ ...base, groupCount: 1 }), /分组数/);
+  assert.throws(() => buildFactorResearchCommand({ ...base, decisionDate: "2026-02-30" }), /决策日期/);
+  assert.throws(() => buildFactorResearchCommand({ ...base, historyStartDate: "2026-11-01" }), /历史起始日期/);
+});
+
+
+test("projectResultsView accepts authorized single-date and series factor research results", () => {
+  const view = projectResultsView({
+    resource_kind: "authorized_domain_results",
+    run_ref: "run-factor-1",
+    results: [
+      { result_type: "factor_research", result_id: "r-fr", result_status: "completed",
+        quality_status: "valid", scope: {}, system_as_of: "2026-12-01",
+        authorization_ref: "auth-fr", payload: { factor_code: "momentum_5d" } },
+      { result_type: "factor_research_series", result_id: "r-frs", result_status: "completed",
+        quality_status: "degraded", scope: {}, system_as_of: "2026-12-01",
+        authorization_ref: "auth-frs", payload: { factor_code: "momentum_5d" } }
+    ]
+  });
+  assert.deepEqual(view.items.map(item => item.resultType), ["factor_research", "factor_research_series"]);
+  assert.ok(view.items.every(item => item.hasPayload));
 });

@@ -187,3 +187,33 @@ test("策略整体 matched 不会误报为全部规则匹配", () => {
   assert.match(text, /规则已匹配/);
   assert.match(text, /规则不可评估/);
 });
+
+
+test("降级结果渲染器支持单日和多日期横截面因子研究", () => {
+  const view = sampleView({
+    items: [
+      {
+        resultType: "factor_research", resultId: "r-factor-research", resultStatus: "completed",
+        qualityStatus: "valid", scope: {}, systemAsOf: "2026-12-01", authorizationRef: "auth-fr",
+        hasPayload: true,
+        payload: { factor_code: "momentum_5d", rank_ic: 0.42, rank_ic_status: "completed",
+          sample_count: 30, group_return_status: "completed", groups: [], exclusions: [] }
+      },
+      {
+        resultType: "factor_research_series", resultId: "r-factor-series", resultStatus: "completed",
+        qualityStatus: "degraded", scope: {}, systemAsOf: "2026-12-01", authorizationRef: "auth-frs",
+        hasPayload: true,
+        payload: { factor_code: "momentum_5d", decision_count: 5, ic_series: { sample_count: 4 } }
+      }
+    ]
+  });
+  const doc = render(view);
+  const cards = descendants(doc.querySelector("#task-result-structured"))
+    .filter(node => node.className === "analysis-result-card");
+  assert.equal(cards.length, 2);
+  const content = allText(doc);
+  assert.match(content, /单日横截面因子研究/);
+  assert.match(content, /多日期因子研究/);
+  assert.match(content, /Rank IC 0.42/);
+  assert.match(content, /决策日 5/);
+});

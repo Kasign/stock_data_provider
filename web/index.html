@@ -820,16 +820,38 @@
           </div>
 
           <section class="subview-panel" id="quant-panel-factor" role="tabpanel" data-subview-panel="factor" aria-labelledby="quant-tab-factor">
-            <section class="panel" aria-labelledby="quant-factor-catalog-title">
-              <div class="panel-heading"><div><h2 id="quant-factor-catalog-title">因子目录</h2><p>因子名称、类别、参数与可用数据区间由 Server 返回；当前没有因子查询接口，列表保持空态，不预置示例因子。</p></div><span class="availability-pill is-unavailable">待接入</span></div>
-              <div class="table-scroll"><table><thead><tr><th>因子</th><th>类别</th><th>参数</th><th>可用区间</th><th>数据质量</th></tr></thead><tbody><tr><td colspan="5" class="table-empty">因子接口尚未提供，暂不展示任何因子。</td></tr></tbody></table></div>
-            </section>
-            <section class="panel" aria-labelledby="quant-factor-analysis-title">
-              <div class="panel-heading"><div><h2 id="quant-factor-analysis-title">因子分析</h2><p>IC、Rank IC、分层收益、因子相关性与稳定性都需要因子计算服务；没有结果时只保留图表容器与口径说明。</p></div><span class="availability-pill is-unavailable">待接入</span></div>
-              <div class="chart-grid-2">
-                <div class="chart-slot"><div class="chart-slot-heading"><strong>IC / Rank IC</strong><span>按日或按调仓周期</span></div><div class="chart-placeholder">因子计算接口接入后在此绘制。</div></div>
-                <div class="chart-slot"><div class="chart-slot-heading"><strong>分层收益</strong><span>按因子值分组</span></div><div class="chart-placeholder">因子计算接口接入后在此绘制。</div></div>
+            <section class="panel" aria-labelledby="quant-factor-research-title">
+              <div class="panel-heading">
+                <div><h2 id="quant-factor-research-title">横截面因子研究</h2><p>单日 Rank IC 与分层收益、多日期 IC 序列研究。证券池使用显式证券代码；研究截止时点由 Run 冻结，不由浏览器指定。</p></div>
+                <span class="availability-pill is-unavailable" id="quant-factor-capability">检查模板中</span>
               </div>
+              <form id="quant-factor-research-form" class="form-grid">
+                <div class="feature-form-grid">
+                  <label class="field"><span>研究方式</span><select id="quant-factor-mode"><option value="single">单日横截面研究</option><option value="series">多日期 IC 序列</option></select></label>
+                  <label class="field"><span>因子</span><select id="quant-factor-code"><option value="momentum_5d">5 日动量</option><option value="momentum_20d">20 日动量</option><option value="ma20_distance">20 日均线偏离</option></select></label>
+                  <label class="field"><span>分组数</span><select id="quant-factor-group-count"><option value="2">2 组</option><option value="3" selected>3 组</option><option value="5">5 组</option><option value="10">10 组</option><option value="20">20 组</option></select></label>
+                </div>
+                <label class="field"><span>证券池（显式证券代码）</span><textarea id="quant-factor-symbols" rows="3" placeholder="例如：600519.SH, 000001.SZ, 600000.SH" required></textarea><small>逗号或换行分隔。当前 Data 研究快照支持 explicit_symbols，不代表全 A 股自动覆盖。</small></label>
+                <div class="feature-form-grid">
+                  <label class="field"><span>历史起始日期</span><input id="quant-factor-history-start-date" type="date" required /></label>
+                  <label class="field"><span>未来收益窗口（交易日）</span><input id="quant-factor-forward-days" type="number" min="1" value="5" required /></label>
+                  <label class="field"><span>复权口径</span><select id="quant-factor-adjustment"><option value="backward_adjusted" selected>后复权</option><option value="forward_adjusted">前复权</option><option value="none">不复权</option><option value="total_return_adjusted">总回报复权</option></select></label>
+                </div>
+                <div id="quant-factor-single-date-fields">
+                  <label class="field"><span>决策日期</span><input id="quant-factor-decision-date" type="date" required /></label>
+                </div>
+                <div id="quant-factor-series-date-fields" hidden>
+                  <label class="field"><span>多个决策日期</span><textarea id="quant-factor-decision-dates" rows="4" placeholder="每行一个 YYYY-MM-DD 日期"></textarea><small>至少两个不同决策日；日期将按升序提交。</small></label>
+                </div>
+                <div class="feature-action-row">
+                  <span class="field-hint">样本不足、Rank IC 不可定义或部分日期缺失会保留在结果中，并显示质量状态。</span>
+                  <button class="button button-primary" id="quant-factor-submit" type="submit" disabled>创建研究 Run</button>
+                </div>
+              </form>
+              <div class="notice" id="quant-factor-feedback" role="status" aria-live="polite" hidden></div>
+              <p class="market-widget-meta" id="quant-factor-run-meta">尚未创建因子研究 Run。</p>
+              <div class="feature-card-grid" id="quant-factor-result-summary"></div>
+              <div id="quant-factor-result-tables"></div>
             </section>
           </section>
 

@@ -31,6 +31,18 @@ export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
   schemaVersion: "1.2.0"
 });
 
+export const FACTOR_RESEARCH_TEMPLATE = Object.freeze({
+  ref: "quant.factor.research",
+  version: "1.0.0",
+  schemaVersion: "1.1.0"
+});
+
+export const FACTOR_RESEARCH_SERIES_TEMPLATE = Object.freeze({
+  ref: "quant.factor.research.series",
+  version: "1.0.0",
+  schemaVersion: "1.1.0"
+});
+
 export const DEFAULT_FACTOR_CODE = "momentum_5d";
 
 const FACTOR_CODES = new Set(["ma20_distance", "momentum_5d", "momentum_20d"]);
@@ -44,9 +56,9 @@ const STAGE_STATUSES = new Set([
   "pending", "ready", "running", "retry_wait", "succeeded", "degraded",
   "skipped", "failed", "timed_out", "cancelled", "blocked"
 ]);
-const RESULT_TYPES = new Set(["indicator", "factor", "trend", "risk"]);
+const RESULT_TYPES = new Set(["indicator", "factor", "trend", "risk", "factor_research", "factor_research_series"]);
 const STRATEGY_RULE_STATUSES = new Set(["matched", "not_matched", "not_evaluable"]);
-const PAYLOAD_RESULT_TYPES = new Set(["indicator", "factor", "trend"]);
+const PAYLOAD_RESULT_TYPES = new Set(["indicator", "factor", "trend", "factor_research", "factor_research_series"]);
 const MIN_IDEMPOTENCY_KEY_LENGTH = 1;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 
@@ -197,6 +209,87 @@ function buildResearchCommand(template, input = {}, extraStages = {}) {
  */
 export function buildQuantResearchCommand(input = {}) {
   return buildResearchCommand(QUANT_RESEARCH_TEMPLATE, input);
+}
+
+/**
+ * 构造单日横截面因子研究命令。只接受 Data 当前支持的 explicit_symbols，
+ * Run.SystemAsOf 由服务端冻结，不从浏览器参数提交。
+ */
+export function buildFactorResearchCommand(input = {}) {
+  return buildFactorResearchRunCommand(FACTOR_RESEARCH_TEMPLATE, input, false);
+}
+
+/** 构造多日期横截面因子研究命令，批量决策日共享同一证券池和 Run PIT 截止点。 */
+export function buildFactorResearchSeriesCommand(input = {}) {
+  return buildFactorResearchRunCommand(FACTOR_RESEARCH_SERIES_TEMPLATE, input, true);
+}
+
+function buildFactorResearchRunCommand(template, input, series) {
+  const key = typeof input.idempotencyKey === "string" ? input.idempotencyKey.trim() : "";
+  if (!key || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) throw fail("幂等键长度必须为 1–128");
+  const factorCode = typeof input.factorCode === "string" ? input.factorCode.trim() : "";
+  if (!FACTOR_CODES.has(factorCode)) throw fail("factor_code 不受支持");
+  const groupCount = input.groupCount;
+  if (!Number.isInteger(groupCount) || groupCount < 2 || groupCount > 20) {
+    throw fail("分组数必须在 2–20 之间");
+  }
+  if (!Array.isArray(input.symbols) || input.symbols.length === 0) {
+    throw fail("至少需要一个显式证券代码");
+  }
+  const symbols = input.symbols.map(value => String(value || "").trim().toUpperCase());
+  if (symbols.some(symbol => !SYMBOL_PATTERN.test(symbol))) throw fail("证券代码格式无效");
+  symbols.sort();
+  if (new Set(symbols).size !== symbols.length) throw fail("证券池包含重复代码");
+  const historyStartDate = String(input.historyStartDate || "");
+  const validDate = value => {
+    if (!DATE_PATTERN.test(value)) return false;
+    const date = new Date(value + "T00:00:00Z");
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  if (!validDate(historyStartDate)) throw fail("历史起始日期无效");
+  const forwardReturnTradingDays = input.forwardReturnTradingDays ?? 5;
+  if (!Number.isInteger(forwardReturnTradingDays) || forwardReturnTradingDays < 1) {
+    throw fail("未来收益交易日数必须为正整数");
+  }
+  const adjustmentBasis = String(input.adjustmentBasis || "backward_adjusted");
+  if (!["none", "forward_adjusted", "backward_adjusted", "total_return_adjusted"].includes(adjustmentBasis)) {
+    throw fail("复权口径不受支持");
+  }
+  const dates = series
+    ? (Array.isArray(input.decisionDates) ? input.decisionDates : [])
+    : [input.decisionDate];
+  if (series && dates.length < 2) throw fail("多日期研究至少需要两个决策日");
+  const normalizedDates = dates.map(value => String(value || "").trim());
+  if (normalizedDates.some(value => !validDate(value))) throw fail("决策日期格式无效");
+  normalizedDates.sort();
+  if (new Set(normalizedDates).size !== normalizedDates.length) throw fail("决策日期包含重复值");
+  if (normalizedDates.some(value => value <= historyStartDate)) throw fail("历史起始日期必须早于所有决策日期");
+
+  const snapshotRequest = decisionDate => ({
+    universe: { kind: "explicit_symbols", symbols },
+    decision_date: decisionDate,
+    // 15:00 Asia/Shanghai，换算为 07:00 UTC；研究截止点由 Run.SystemAsOf 注入。
+    decision_as_of: decisionDate + "T07:00:00Z",
+    history_start_date: historyStartDate,
+    forward_return_trading_days: forwardReturnTradingDays,
+    feature_adjustment_basis: adjustmentBasis,
+    outcome_adjustment_basis: adjustmentBasis,
+    required_fields: ["close"]
+  });
+  return {
+    schema_version: template.schemaVersion,
+    idempotency_key: key,
+    template_ref: template.ref,
+    template_version: template.version,
+    input_snapshot_refs: [],
+    parameters: {
+      factor_code: factorCode,
+      group_count: groupCount,
+      ...(series
+        ? { snapshot_batch_request: { requests: normalizedDates.map(snapshotRequest) } }
+        : { snapshot_request: snapshotRequest(normalizedDates[0]) })
+    }
+  };
 }
 
 /**
@@ -453,7 +546,7 @@ export function projectResultsView(response) {
         payload: undefined
       };
     }
-    if (!hasPayload) throw fail("indicator/factor/trend 结果项缺少 payload");
+    if (!hasPayload) throw fail("因子研究结果项缺少 payload");
     return {
       resultType: item.result_type,
       resultId: item.result_id,
