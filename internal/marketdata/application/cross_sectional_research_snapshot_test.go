@@ -244,3 +244,24 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMi
 		t.Fatalf("a fully degraded member with missing bars should remain a valid snapshot: %v", err)
 	}
 }
+
+
+func TestValidCrossSectionalRequestAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
+	request := CrossSectionalResearchCreateRequest{
+		Symbols: []string{"600000.SH"},
+		DecisionDate: "2026-12-24",
+		HistoryStartDate: "2026-12-01",
+		ForwardReturnTradingDays: 5,
+		DecisionAsOf: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		ResearchSystemAsOf: time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
+		FeatureAdjustmentBasis: app.AdjustmentNone,
+		OutcomeAdjustmentBasis: app.AdjustmentNone,
+		RequiredFields: []string{"close"},
+	}
+	zeroOffset := time.FixedZone("UTC+0", 0)
+	request.DecisionAsOf = request.DecisionAsOf.In(zeroOffset)
+	request.ResearchSystemAsOf = request.ResearchSystemAsOf.In(zeroOffset)
+	if !validCrossSectionalRequest(request) {
+		t.Fatal("equivalent zero-offset timestamps must not depend on Go Location identity")
+	}
+}

@@ -216,3 +216,14 @@ func TestCrossSectionalResearchPayloadRejectsOutcomeBaseCloseFromWrongTradeDate(
 		t.Fatal("OutcomeBaseClose from a date other than DecisionDate was accepted")
 	}
 }
+
+
+func TestCrossSectionalTradingDatesMustReachWindowEnd(t *testing.T) {
+	if validCrossSectionalTradingDates([]string{"2026-12-24"}, "2026-12-23", "2026-12-25", true) {
+		t.Fatal("feature calendar that omits DecisionDate was accepted")
+	}
+	if validCrossSectionalTradingDates([]string{"2026-12-24"}, "2026-12-23", "2026-12-25", false) {
+		t.Fatal("outcome calendar that omits OutcomeEndDate was accepted")
+	}
+}
+

@@ -207,7 +207,7 @@ func validCrossSectionalTradingDates(dates []string, start, end string, includeS
 		}
 		last = date
 	}
-	return true
+	return last == end
 }
 
 func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis, algorithmVersion string, tradingDates []string) error {

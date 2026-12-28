@@ -710,11 +710,20 @@ func canonicalCrossSectionalSymbols(values []string) ([]string, error) {
 	return result, nil
 }
 
+// validCrossSectionalUTC 接受任意零时区偏移的时间位置，不依赖 Go Location 指针身份。
+func validCrossSectionalUTC(value time.Time) bool {
+	if value.IsZero() {
+		return false
+	}
+	_, offset := value.Zone()
+	return offset == 0
+}
+
 func validCrossSectionalRequest(request CrossSectionalResearchCreateRequest) bool {
 	if !validCrossSectionalDate(request.DecisionDate) || !validCrossSectionalDate(request.HistoryStartDate) ||
 		request.HistoryStartDate > request.DecisionDate || request.ForwardReturnTradingDays <= 0 || request.DecisionAsOf.IsZero() ||
-		request.ResearchSystemAsOf.IsZero() || request.DecisionAsOf.Location() != time.UTC ||
-		request.ResearchSystemAsOf.Location() != time.UTC || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
+		request.ResearchSystemAsOf.IsZero() || !validCrossSectionalUTC(request.DecisionAsOf) ||
+		!validCrossSectionalUTC(request.ResearchSystemAsOf) || request.ResearchSystemAsOf.Before(request.DecisionAsOf) ||
 		!validCrossSectionalAdjustmentBasis(request.FeatureAdjustmentBasis) || !validCrossSectionalAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
 		!validCrossSectionalStringSet(request.RequiredFields, true) || !containsCrossSectionalDate(request.RequiredFields, "close") || !validCrossSectionalRequiredFields(request.RequiredFields) ||
 		!validCrossSectionalStringSet(request.AllowedProviderCodes, true) {
