@@ -10,6 +10,7 @@ import (
 	marketdataapp "example.com/stock-analysis-flow/internal/marketdata/app"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantresult "example.com/stock-analysis-flow/internal/quant/result"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 )
 
 type quantCapabilityDailyBarsPorts struct {
