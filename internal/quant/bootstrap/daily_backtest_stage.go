@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
@@ -29,11 +28,15 @@ type dailyBacktestStageParameters struct {
 	Config          quantbacktest.Config `json:"config"`
 }
 
+type dailyBacktestApplication interface {
+	RunDailyBacktest(context.Context, quantapplication.StrategyDailyBacktestInput) (quantbacktest.Result, error)
+}
+
 type dailyBacktestStageExecutor struct {
 	creator    quantcontract.DailyBarsBacktestSnapshotCreator
 	reader     quantcontract.DailyBarsBacktestSnapshotReader
 	strategies quantcontract.StrategyDefinitions
-	evaluator  *quantapplication.StrategyEvaluator
+	evaluator  dailyBacktestApplication
 }
 
 type dailyBacktestQualitySummary struct {
@@ -45,7 +48,7 @@ type dailyBacktestQualitySummary struct {
 	Warnings           []string `json:"warnings"`
 }
 
-// ExecuteStage 从 Data 授权快照读取真实日线，逐日重算策略，再交给纯模拟引擎。
+// ExecuteStage 从 Data 授权快照读取真实日线，再调用 Quant Application 完成逐日策略求值和模拟。
 // 不读取浏览器传入的指标数值，也不把策略 matched 状态直接当成交易动作。
 func (executor dailyBacktestStageExecutor) ExecuteStage(
 	ctx context.Context, request stageport.StageExecutionRequest,
@@ -139,16 +142,15 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		}
 	}
 
-	bars := make([]quantbacktest.Bar, 0, len(snapshot.Payload.Bars))
-	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(snapshot.Payload.Bars))
-	historyStart := 0
-	lastExcludedDate := ""
 	hasDegradedBar := false
 	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars))
 	metricHistory := make([]quantapplication.StrategyDailyBar, len(snapshot.Payload.Bars))
 	for index, bar := range snapshot.Payload.Bars {
 		metricHistory[index] = quantapplication.StrategyDailyBar{
-			TradeDate: bar.TradeDate, Close: bar.Close, QualityStatus: bar.QualityStatus,
+			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close, QualityStatus: bar.QualityStatus,
+		}
+		if bar.QualityStatus == "degraded" {
+			hasDegradedBar = true
 		}
 	}
 	for _, excluded := range snapshot.Payload.ExcludedBars {
@@ -156,47 +158,14 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			excludedDates = append(excludedDates, excluded.TradeDate)
 		}
 	}
-	sort.Strings(excludedDates)
-	for index, bar := range snapshot.Payload.Bars {
-		if err := ctx.Err(); err != nil {
-			return quantStageFailed(request, "quant_backtest_cancelled", err), nil
-		}
-		if bar.TradeDate < parameters.StartDate || bar.TradeDate > parameters.EndDate ||
-			(index > 0 && snapshot.Payload.Bars[index-1].TradeDate >= bar.TradeDate) {
-			return quantStageFailed(request, "quant_backtest_snapshot_bars_invalid", errors.New("snapshot bars are outside the requested range or not ascending")), nil
-		}
-		if bar.QualityStatus != "valid" && bar.QualityStatus != "degraded" {
-			return quantStageFailed(request, "quant_backtest_snapshot_bar_quality_invalid", fmt.Errorf("bar %s has unsupported quality %q", bar.TradeDate, bar.QualityStatus)), nil
-		}
-		if bar.QualityStatus == "degraded" {
-			hasDegradedBar = true
-		}
-		// 已知被 Data 排除的交易日会切断指标窗口，避免跨越坏 OHLC 日线拼出连续样本。
-		for _, excludedDate := range excludedDates {
-			if excludedDate > lastExcludedDate && excludedDate > previousBacktestDate(snapshot.Payload.Bars, index) && excludedDate < bar.TradeDate {
-				historyStart = index
-				lastExcludedDate = excludedDate
-			}
-		}
-		bars = append(bars, quantbacktest.Bar{TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close})
-		evaluation, evalErr := executor.evaluator.EvaluateDailyBars(
-			version, parameters.Symbol, bar.TradeDate, snapshot.SystemAsOf,
-			metricHistory[historyStart:index+1],
-		)
-		if evalErr != nil {
-			return quantStageFailed(request, "quant_backtest_strategy_evaluation_failed", evalErr), nil
-		}
-		evaluations = append(evaluations, quantbacktest.RuleGroupEvaluation{
-			TradeDate:   bar.TradeDate,
-			EntryStatus: quantbacktest.EvaluationStatus(evaluation.EntryStatus),
-			ExitStatus:  quantbacktest.EvaluationStatus(evaluation.ExitStatus),
-			EntryReason: dailyBacktestGroupReason(evaluation.RuleResults, "entry"),
-			ExitReason:  dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
-		})
-	}
-	result, err := quantbacktest.RunWithRuleGroups(bars, evaluations, parameters.Config)
+	result, err := executor.evaluator.RunDailyBacktest(ctx, quantapplication.StrategyDailyBacktestInput{
+		Version: version, SecurityID: parameters.Symbol,
+		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
+		SystemAsOf: snapshot.SystemAsOf, Bars: metricHistory,
+		ExcludedDates: excludedDates, Config: parameters.Config,
+	})
 	if err != nil {
-		return quantStageFailed(request, "quant_backtest_engine_failed", err), nil
+		return quantStageFailed(request, "quant_backtest_execution_failed", err), nil
 	}
 	// 当前日线快照只冻结 Run SystemAsOf，不能伪称已还原每个历史日的首次可见版本。
 	result.Limitations = append(result.Limitations,
@@ -274,24 +243,6 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded,
 		ProviderResult: providerResult, QualityStatus: qualityStatus,
 	}, nil
-}
-
-func dailyBacktestGroupReason(results []quantapplication.StrategyRuleResult, group string) string {
-	reasons := make([]string, 0, len(results))
-	for _, result := range results {
-		if result.Group != group || result.Reason == "" {
-			continue
-		}
-		reasons = append(reasons, result.RuleID+":"+result.Reason)
-	}
-	return strings.Join(reasons, ",")
-}
-
-func previousBacktestDate(bars []quantcontract.DailyBarsBacktestBar, index int) string {
-	if index == 0 {
-		return ""
-	}
-	return bars[index-1].TradeDate
 }
 
 // validQuantBacktestSymbol 校验 A 股证券代码格式，避免把任意字符串传入 Data 查询。
