@@ -355,3 +355,22 @@ func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(
 		t.Fatalf("a known false rule determines an all group despite another missing metric: %+v", result)
 	}
 }
+
+func TestStrategyEvaluatorOverallStatusDoesNotHideUnknownRuleGroup(t *testing.T) {
+	evaluator := newTestStrategyEvaluator(t)
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_known_false","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_missing","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+
+	// 入场组已确定不匹配，但退出组缺少指标；总体质量不能把未知信息压成普通未命中。
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	if err != nil {
+		t.Fatalf("Evaluate() error = %v", err)
+	}
+	if result.EntryStatus != StrategyEvaluationNotMatched ||
+		result.ExitStatus != StrategyEvaluationNotEvaluable ||
+		result.Status != StrategyEvaluationNotEvaluable ||
+		len(result.RuleResults) != 2 ||
+		result.RuleResults[1].Reason != "metric_missing" {
+		t.Fatalf("overall status hid an unevaluable rule group: %+v", result)
+	}
+}
