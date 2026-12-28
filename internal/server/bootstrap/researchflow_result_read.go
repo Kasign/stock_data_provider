@@ -76,7 +76,7 @@ type researchflowResultReadItem struct {
 // 未登记的 result_type 一律拒绝，防止新增类型绕过投影审查。
 func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchflowResultReadItem, error) {
 	switch envelope.ResultType {
-	case "indicator", "factor", "trend":
+	case "indicator", "factor", "trend", "factor_research", "factor_research_series":
 	case "risk":
 	default:
 		return researchflowResultReadItem{}, fmt.Errorf("%w: result_type %q is not allowed for public read",
