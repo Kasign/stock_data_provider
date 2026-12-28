@@ -50,7 +50,7 @@ func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	}
 	factorResearchPayload, err := json.Marshal(quantstage.FactorResearchStageOutput{
 		SchemaVersion: quantstage.FactorResearchStageOutputSchemaVersion,
-		ResultID: resultID, ResultType: "factor_research",
+		ResultID:      resultID, ResultType: "factor_research",
 		PayloadSchemaVersion: quantstage.FactorResearchSchemaVersion, SnapshotRef: "snapshot_ref_1",
 	})
 	if err != nil {
@@ -58,7 +58,7 @@ func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	}
 	factorResearchSeriesPayload, err := json.Marshal(quantstage.FactorResearchSeriesStageOutput{
 		SchemaVersion: quantstage.FactorResearchSeriesStageOutputSchemaVersion,
-		ResultID: resultID, ResultType: "factor_research_series",
+		ResultID:      resultID, ResultType: "factor_research_series",
 		PayloadSchemaVersion: quantstage.FactorResearchSeriesSchemaVersion, BatchSnapshotRef: "batch_snapshot_ref_1",
 	})
 	if err != nil {
