@@ -95,10 +95,11 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 		switch rule.Status {
 		case "matched", "not_matched":
 			groupCounts[rule.Group][rule.Status]++
+			// degraded 指标的数值仍可参与比较；该原因只提示质量，不改变规则判断状态。
 			if !strategyEvaluationResultIDPattern.MatchString(rule.ResultID) ||
 				!validStrategyEvaluationResultType(rule.ResultType) ||
 				!strategyEvaluationDecimalPattern.MatchString(rule.Actual) ||
-				rule.Reason != "" {
+				(rule.Reason != "" && rule.Reason != "metric_quality_degraded") {
 				return ErrInvalidStrategyEvaluationOutput
 			}
 		case "not_evaluable":
