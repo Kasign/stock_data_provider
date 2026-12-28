@@ -110,10 +110,10 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		t.Fatal("ResearchData Snapshot Batch ports were not retained by Quant capabilities")
 	}
 	declaration := capabilities.Declaration()
-	if declaration.ModuleCode != "quant" || len(declaration.Stages) != 4 {
+	if declaration.ModuleCode != "quant" || len(declaration.Stages) != 6 {
 		t.Fatalf("Quant capability declaration = %+v", declaration)
 	}
-	wantStages := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode}
+	wantStages := []string{QuantSMA20StageCode, QuantFactorStageCode, QuantTrendStageCode, QuantRiskStageCode, quantstage.FactorResearchStageCode, quantstage.FactorResearchSeriesStageCode}
 	for index, capability := range declaration.Stages {
 		if capability.Registration.StageCode != wantStages[index] || capability.Registration.Executor == nil {
 			t.Fatalf("Stage capability[%d] = %+v, want %q with Executor", index, capability, wantStages[index])
@@ -128,7 +128,7 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 			t.Fatalf("Stage %q service identity requirement = %+v", wantStages[index], capability.ServiceIdentity)
 		}
 	}
-	if len(declaration.OutputRegistries) != 4 || len(declaration.ResourceInventories) != 1 ||
+	if len(declaration.OutputRegistries) != 6 || len(declaration.ResourceInventories) != 1 ||
 		declaration.ResourceInventories[0].PolicyRef != QuantDailyBarsProvidersRef ||
 		len(declaration.ResourceInventories[0].Values) != 2 ||
 		declaration.ResourceInventories[0].Values[0] != "eastmoney" ||
