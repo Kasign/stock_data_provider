@@ -47,6 +47,33 @@ func TestCrossSectionalResearchBatchRejectsMixedCalendarAndUnorderedDates(t *tes
 	}
 }
 
+
+func TestCrossSectionalResearchBatchRejectsMixedHistoryScope(t *testing.T) {
+	first := validCrossSectionalResearchBatchChild(t, "2026-12-24", "2026-12-25")
+	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
+	secondPayload := second.Payload
+	secondPayload.HistoryStartDate = "2026-12-23"
+	rebuilt, err := BuildCrossSectionalResearchSnapshot(secondPayload, []CrossSectionalResearchSource{
+		{SourceRef: "explicit_symbols", SourceKind: "user_input", SourceVersion: "user-supplied-symbol-list-v1"},
+		{SourceRef: "provider-a", SourceKind: "provider", ProviderInterfaceVersion: "provider-interface-v1"},
+		{SourceRef: "security-status", SourceKind: "provider", ProviderInterfaceVersion: "identity-interface-v1"},
+	}, "principal:service:quant", "quant_analysis")
+	if err != nil {
+		t.Fatalf("rebuild child with changed history scope: %v", err)
+	}
+	payload := CrossSectionalResearchBatchPayload{
+		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef: "principal:service:quant", PurposeCode: "quant_analysis",
+		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
+		Snapshots: []CrossSectionalResearchSnapshot{first, rebuilt},
+		QualityStatus: QualityValid, Warnings: []string{},
+	}
+	if err := payload.Validate(); err == nil {
+		t.Fatal("batch must reject children with different history start dates")
+	}
+}
+
 func validCrossSectionalResearchBatchChild(t *testing.T, decisionDate, outcomeDate string) CrossSectionalResearchSnapshot {
 	t.Helper()
 	payload := validCrossSectionalResearchPayload()
