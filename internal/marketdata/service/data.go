@@ -2529,7 +2529,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 		providerNames = append(providerNames, strings.TrimSpace(p.Name()))
 	}
 	// 缓存键包含完整 Provider 顺序，配置变化后不会复用旧来源链的选择结果。
-	key := "md:v3:chip:" + strings.Join(providerNames, ",") + ":" + symbol
+	key := "md:v4:chip:" + strings.Join(providerNames, ",") + ":" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.ChipDistribution
 		if json.Unmarshal(data, &item) == nil && validateChipDistributionSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
