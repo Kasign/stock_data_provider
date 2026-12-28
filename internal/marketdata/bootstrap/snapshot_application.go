@@ -117,6 +117,39 @@ func (m *Module) CreateCrossSectionalResearchSnapshot(
 	return creator.Create(ctx, request, purpose)
 }
 
+
+ // CreateCrossSectionalResearchBatchSnapshot 创建多决策日父级快照，并且只签发一次父级授权。
+func (m *Module) CreateCrossSectionalResearchBatchSnapshot(
+	ctx context.Context, request application.CrossSectionalResearchBatchCreateRequest, purpose string,
+) (application.CrossSectionalResearchBatchSnapshotReferences, error) {
+	if m == nil || m.store == nil || m.dailyBarsV2 == nil {
+		return application.CrossSectionalResearchBatchSnapshotReferences{}, errors.New("Market Data cross-sectional batch Snapshot persistence is unavailable")
+	}
+	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
+	if err != nil {
+		return application.CrossSectionalResearchBatchSnapshotReferences{}, err
+	}
+	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.dailyBarsV2, m.store, owner)
+	if err != nil {
+		return application.CrossSectionalResearchBatchSnapshotReferences{}, err
+	}
+	return creator.CreateBatch(ctx, request, purpose)
+}
+
+// ReadAuthorizedCrossSectionalResearchBatchSnapshot 只在授权、撤销、当前策略和父级 Payload 同事务检查通过后返回批次。
+func (m *Module) ReadAuthorizedCrossSectionalResearchBatchSnapshot(
+	ctx context.Context, snapshotRef, authorizationRef, purpose string,
+) (app.CrossSectionalResearchBatchSnapshot, error) {
+	if m == nil || m.store == nil {
+		return app.CrossSectionalResearchBatchSnapshot{}, errors.New("Market Data cross-sectional batch Snapshot persistence is unavailable")
+	}
+	reader, err := application.NewAuthorizedCrossSectionalResearchBatchSnapshotReader(m.store)
+	if err != nil {
+		return app.CrossSectionalResearchBatchSnapshot{}, err
+	}
+	return reader.Read(ctx, snapshotRef, authorizationRef, purpose)
+}
+
 // ReadAuthorizedCrossSectionalResearchSnapshot 只在授权、撤销、当前横截面策略与 Payload 同事务检查通过后返回快照。
 func (m *Module) ReadAuthorizedCrossSectionalResearchSnapshot(
 	ctx context.Context, snapshotRef, authorizationRef, purpose string,

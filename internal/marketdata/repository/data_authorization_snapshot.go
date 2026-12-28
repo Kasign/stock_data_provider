@@ -250,6 +250,53 @@ func (s *Store) ReadDataAuthorizedLimitPoolFactsSnapshot(
 	return decision, snapshot, currentPolicy, nil
 }
 
+
+ // ReadDataAuthorizedCrossSectionalResearchBatchSnapshot 在同一事务中校验批次授权并读取父级 Payload。
+func (s *Store) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
+	ctx context.Context, authorizationRef, snapshotRef string,
+) (app.DataAuthorizationDecision, app.CrossSectionalResearchBatchSnapshot, authorization.CurrentPolicy, error) {
+	if s == nil || s.db == nil || ctx == nil || !validDataAuthorizationOpaque(authorizationRef) {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrDataAuthorizationDecisionInvalid
+	}
+	if _, err := parseDataSnapshotRef(snapshotRef); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: begin authorized batch read: %v", ErrDataAuthorizationDecisionUnavailable, err)
+	}
+	defer tx.Rollback()
+	decision, currentPolicy, err := readAuthorizedSnapshotDecision(ctx, tx, authorizationRef, authorization.CrossSectionalResearchPolicyRef)
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	row, err := readAuthorizedSnapshotRow(ctx, tx, snapshotRef, app.CrossSectionalResearchBatchPayloadKind)
+	if err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, err
+	}
+	var snapshot app.CrossSectionalResearchBatchSnapshot
+	if err := json.Unmarshal(row.payloadJSON, &snapshot.Payload); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchBatchSnapshotConflict
+	}
+	snapshot.SnapshotRef = snapshotRef
+	snapshot.ManifestFingerprint = row.manifestFingerprint
+	snapshot.PayloadFingerprint = row.payloadFingerprint
+	if snapshot.Payload.SchemaVersion != row.payloadVersion || row.manifestVersion != app.CrossSectionalResearchBatchSchemaVersion {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchBatchSnapshotConflict
+	}
+	if err := snapshot.Verify(); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: %v", ErrCrossSectionalResearchBatchSnapshotConflict, err)
+	}
+	manifest, payload, err := canonicalCrossSectionalResearchBatchSnapshotJSON(snapshot)
+	if err != nil || !bytes.Equal(manifest, row.manifestJSON) || !bytes.Equal(payload, row.payloadJSON) {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchBatchSnapshotConflict
+	}
+	if err := tx.Commit(); err != nil {
+		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: commit authorized batch read: %v", ErrDataAuthorizationDecisionUnavailable, err)
+	}
+	return decision, snapshot, currentPolicy, nil
+}
+
 // readAuthorizedSnapshotDecision 校验授权决策自身、撤销状态，并按数据类解析当前策略。
 // policyRef 决定读到哪一套策略：不同数据类的策略必须分开发布、分开撤销。
 func readAuthorizedSnapshotDecision(
