@@ -416,7 +416,20 @@ try {
     await page.waitForFunction(() =>
       (document.querySelector("#quant-factor-result-summary")?.children.length || 0) >= 7,
       null, { timeout: 15000 }
-    );
+    ).catch(async (error) => {
+      const debug = await page.evaluate(() => ({
+        capability: document.querySelector("#quant-factor-capability")?.textContent || "",
+        buttonDisabled: document.querySelector("#quant-factor-submit")?.disabled,
+        feedback: document.querySelector("#quant-factor-feedback")?.textContent || "",
+        runMeta: document.querySelector("#quant-factor-run-meta")?.textContent || "",
+        summary: document.querySelector("#quant-factor-result-summary")?.textContent || "",
+        tables: document.querySelector("#quant-factor-result-tables")?.textContent || "",
+        pageHash: window.location.hash
+      }));
+      throw new Error(error.message + " factorDebug=" + JSON.stringify({
+        debug, factorCreateRequests, factorRunPolls, factorResultReads, factorCreateBodies, pageErrors
+      }));
+    });
     assert.equal(factorCreateRequests, 1, "单日因子研究必须创建一个独立 Run");
     assert.equal(factorResultReads, 1, "单日因子研究终态后必须读取授权结果");
     assert.equal(factorCsrfHeaderSeen, true, "因子研究创建必须携带 Owner Session CSRF Token");
