@@ -178,6 +178,6 @@ test("market capital-flow table exposes order-tier amounts and preserves missing
   assert.match(row.mediumNetAmount, / 元$/);
   assert.equal(row.mediumNetRate, "0.00%");
   assert.match(row.smallNetAmount, /^\+/);
-  assert.equal(row.smallNetRate, "0.03%");
+  assert.equal(row.smallNetRate, "+0.03%");
   assert.notEqual(row.netAmountRate, "—");
 });
