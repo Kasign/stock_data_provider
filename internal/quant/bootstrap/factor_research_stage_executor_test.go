@@ -37,8 +37,8 @@ func factorResearchStageExecutionRequest(stageCode string, parameters string, sy
 	return stageport.StageExecutionRequest{
 		RunRef: "run_test", StageCode: stageCode, Parameters: json.RawMessage(parameters), SystemAsOf: systemAsOf,
 		ResourcePolicy: stageport.ResourcePolicySnapshot{
-			PolicyRef: stageport.QuantDailyBarsProvidersRef,
-			PolicyFingerprint: strings.Repeat("a", 64),
+			PolicyRef:            stageport.QuantDailyBarsProvidersRef,
+			PolicyFingerprint:    strings.Repeat("a", 64),
 			AllowedProviderCodes: []string{"eastmoney"},
 		},
 	}
