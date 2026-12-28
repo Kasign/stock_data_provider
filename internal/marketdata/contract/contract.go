@@ -50,6 +50,7 @@ type (
 	SecurityTradingStatusFactsSnapshot    = marketdataapp.SecurityTradingStatusFactsSnapshot
 	OrderBookFactsSnapshot                = marketdataapp.OrderBookFactsSnapshot
 	CrossSectionalResearchSnapshot        = marketdataapp.CrossSectionalResearchSnapshot
+	CrossSectionalResearchBatchSnapshot  = marketdataapp.CrossSectionalResearchBatchSnapshot
 	CrossSectionalResearchBar             = marketdataapp.CrossSectionalResearchBar
 	CrossSectionalResearchDecimalEvidence = marketdataapp.CrossSectionalResearchDecimalEvidence
 	LimitPoolFactsSnapshot                = marketdataapp.LimitPoolFactsSnapshot
@@ -64,6 +65,9 @@ type (
 	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
 	CrossSectionalResearchCreateRequest          = marketdataapplication.CrossSectionalResearchCreateRequest
 	CrossSectionalResearchSnapshotReferences     = marketdataapplication.CrossSectionalResearchSnapshotReferences
+	CrossSectionalResearchBatchDecision          = marketdataapplication.CrossSectionalResearchBatchDecision
+	CrossSectionalResearchBatchCreateRequest     = marketdataapplication.CrossSectionalResearchBatchCreateRequest
+	CrossSectionalResearchBatchSnapshotReferences = marketdataapplication.CrossSectionalResearchBatchSnapshotReferences
 )
 
 const (
