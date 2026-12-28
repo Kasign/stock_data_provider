@@ -70,7 +70,7 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		t.Fatalf("expected one identity read and two bar reads, got identity=%d bars=%d", identityCalls, len(queries))
 	}
 	if len(security.FeatureBars) != 1 || len(security.OutcomeBars) != 1 ||
-		security.OutcomeBaseClose == nil || *security.OutcomeBaseClose != "10.25" {
+		security.OutcomeBaseClose == nil || *security.OutcomeBaseClose != "10.25" || security.OutcomeBaseTradeDate != "2026-12-24" {
 		t.Fatalf("unexpected feature/outcome split: %+v", security)
 	}
 	if security.OutcomeBaseAdjustmentAlgorithmVersion != "test-adjustment-v1" {
