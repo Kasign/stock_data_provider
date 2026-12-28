@@ -110,7 +110,6 @@ func (s *DataService) MarketCapitalFlow(ctx context.Context, startDate, endDate 
 	return nil, false, fmt.Errorf("all market-capital-flow providers failed: %s", strings.Join(failures, "; "))
 }
 
-
 func betterMarketCapitalFlowSnapshot(candidate, current *model.MarketCapitalFlowSnapshot) bool {
 	if candidate == nil {
 		return false
