@@ -20,8 +20,8 @@ func TestCalculateEastmoneyChipMetricsReturnsHistogramAndWeightedAverage(t *test
 	if math.Abs(metrics.medianCost-20) > 0.01 {
 		t.Fatalf("medianCost should retain the 50%% cumulative cost point, got %.6f", metrics.medianCost)
 	}
-	if len(metrics.distribution) != 2 {
-		t.Fatalf("expected two occupied histogram buckets after trimming empty edges, got %d", len(metrics.distribution))
+	if len(metrics.distribution) != 150 {
+		t.Fatalf("the two occupied endpoints should retain the inner empty price buckets, got %d", len(metrics.distribution))
 	}
 	totalShare := 0.0
 	nonZeroBuckets := 0

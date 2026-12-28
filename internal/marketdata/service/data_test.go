@@ -2752,12 +2752,12 @@ func TestSupplementQualityPreservesProviderValidityWithoutExactPublicationTime(t
 	mainInflow, fiveDay := 120.0, 500.0
 	p := &supplementCountingFakeProvider{
 		chip: &model.ChipDistribution{
-			Symbol: "600519.SH", AverageCost: 12.5, SourceVersion: "test",
+			Symbol: "600519.SH", AverageCost: 12.5, Source: "miaoxiang", SourceVersion: "test",
 			FetchedAt: now, QualityStatus: model.QualityValid,
 		},
 		flow: &model.CapitalFlow{
 			Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), MainNetInflow: &mainInflow, Inflow5D: &fiveDay,
-			Observations: 5, SourceVersion: "test", FetchedAt: now,
+			Observations: 5, Source: "miaoxiang", SourceVersion: "test", FetchedAt: now,
 			QualityStatus: model.QualityValid,
 		},
 	}
@@ -2782,7 +2782,7 @@ func TestSupplementQualityPreservesProviderValidityWithoutExactPublicationTime(t
 	}
 }
 
-func TestSupplementCacheRejectsOldValidQualityWithoutAvailabilityTime(t *testing.T) {
+func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 	now := time.Now().UTC()
 	t.Run("chip", func(t *testing.T) {
 		ratio := 0.8
