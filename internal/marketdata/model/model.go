@@ -696,24 +696,24 @@ type ChipDistributionBucket struct {
 }
 
 type ChipDistribution struct {
-	Symbol          string        `json:"symbol"`
-	Date            string        `json:"date,omitempty"`
-	AverageCost     float64       `json:"average_cost"`
-	MedianCost      *float64      `json:"median_cost,omitempty"`
+	Symbol          string                   `json:"symbol"`
+	Date            string                   `json:"date,omitempty"`
+	AverageCost     float64                  `json:"average_cost"`
+	MedianCost      *float64                 `json:"median_cost,omitempty"`
 	Distribution    []ChipDistributionBucket `json:"distribution,omitempty"`
-	Cost90Low       *float64      `json:"cost_90_low,omitempty"`
-	Cost90High      *float64      `json:"cost_90_high,omitempty"`
-	Cost70Low       *float64      `json:"cost_70_low,omitempty"`
-	Cost70High      *float64      `json:"cost_70_high,omitempty"`
-	SourceVersion   string        `json:"source_version,omitempty"`
-	ProfitRatio     *float64      `json:"profit_ratio,omitempty"`
-	Concentration90 *float64      `json:"concentration_90,omitempty"`
-	Concentration70 *float64      `json:"concentration_70,omitempty"`
-	Source          string        `json:"source"`
-	ProviderDate    string        `json:"provider_date,omitempty"`
-	FetchedAt       time.Time     `json:"fetched_at"`
-	QualityStatus   QualityStatus `json:"quality_status"`
-	QualityReasons  []string      `json:"quality_reasons,omitempty"`
+	Cost90Low       *float64                 `json:"cost_90_low,omitempty"`
+	Cost90High      *float64                 `json:"cost_90_high,omitempty"`
+	Cost70Low       *float64                 `json:"cost_70_low,omitempty"`
+	Cost70High      *float64                 `json:"cost_70_high,omitempty"`
+	SourceVersion   string                   `json:"source_version,omitempty"`
+	ProfitRatio     *float64                 `json:"profit_ratio,omitempty"`
+	Concentration90 *float64                 `json:"concentration_90,omitempty"`
+	Concentration70 *float64                 `json:"concentration_70,omitempty"`
+	Source          string                   `json:"source"`
+	ProviderDate    string                   `json:"provider_date,omitempty"`
+	FetchedAt       time.Time                `json:"fetched_at"`
+	QualityStatus   QualityStatus            `json:"quality_status"`
+	QualityReasons  []string                 `json:"quality_reasons,omitempty"`
 }
 
 // CapitalFlow 表示以人民币元计量的个股主力资金流摘要。ProviderDate 是最近一条观测的源端日期，不代表精确可用时间。
@@ -756,16 +756,16 @@ type CapitalFlowObservation struct {
 }
 
 type CapitalFlow struct {
-	Symbol         string        `json:"symbol"`
-	ProviderDate   string        `json:"provider_date,omitempty"`
-	SourceVersion  string        `json:"source_version,omitempty"`
-	MainNetInflow  *float64      `json:"main_net_inflow_yuan,omitempty"`
-	Inflow5D       *float64      `json:"inflow_5d_yuan,omitempty"`
-	Inflow10D      *float64      `json:"inflow_10d_yuan,omitempty"`
-	Observations   int           `json:"observations"`
+	Symbol         string                   `json:"symbol"`
+	ProviderDate   string                   `json:"provider_date,omitempty"`
+	SourceVersion  string                   `json:"source_version,omitempty"`
+	MainNetInflow  *float64                 `json:"main_net_inflow_yuan,omitempty"`
+	Inflow5D       *float64                 `json:"inflow_5d_yuan,omitempty"`
+	Inflow10D      *float64                 `json:"inflow_10d_yuan,omitempty"`
+	Observations   int                      `json:"observations"`
 	History        []CapitalFlowObservation `json:"history,omitempty"`
-	Source         string        `json:"source"`
-	FetchedAt      time.Time     `json:"fetched_at"`
-	QualityStatus  QualityStatus `json:"quality_status"`
-	QualityReasons []string      `json:"quality_reasons,omitempty"`
+	Source         string                   `json:"source"`
+	FetchedAt      time.Time                `json:"fetched_at"`
+	QualityStatus  QualityStatus            `json:"quality_status"`
+	QualityReasons []string                 `json:"quality_reasons,omitempty"`
 }

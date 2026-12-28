@@ -267,7 +267,6 @@ func TestValidateCapitalFlowAcceptsUsableHistoryWithoutSummaryAggregates(t *test
 	}
 }
 
-
 func TestCapitalFlowRetainsUsableHistoryWhenLatestSummaryIsMissing(t *testing.T) {
 	item := capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)
 	today := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")

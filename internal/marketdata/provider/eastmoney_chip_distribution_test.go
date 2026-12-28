@@ -42,7 +42,6 @@ func TestCalculateEastmoneyChipMetricsReturnsHistogramAndWeightedAverage(t *test
 	}
 }
 
-
 func TestCalculateEastmoneyChipMetricsTrimsEmptyOuterBuckets(t *testing.T) {
 	rows := []eastmoneyChipKline{
 		{date: "2026-12-26", open: 10, close: 10, high: 10, low: 10, turnoverRate: 50},

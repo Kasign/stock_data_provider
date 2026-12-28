@@ -1593,7 +1593,7 @@ func calculateEastmoneyChipMetrics(rows []eastmoneyChipKline) (eastmoneyChipMetr
 	out := eastmoneyChipMetrics{
 		averageCost:  weightedCost / total,
 		medianCost:   costFor(total * 0.5),
-			distribution: make([]model.ChipDistributionBucket, 0, factor),
+		distribution: make([]model.ChipDistributionBucket, 0, factor),
 	}
 	firstOccupied, lastOccupied := -1, -1
 	for index, value := range chips {
