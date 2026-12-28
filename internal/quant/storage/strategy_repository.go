@@ -155,7 +155,7 @@ func (repository *MySQLStrategyRepository) GetVersion(
 func (repository *MySQLStrategyRepository) List(
 	ctx context.Context, before *strategy.Cursor, limit int,
 ) ([]strategy.Strategy, error) {
-	if repository == nil || repository.db == nil || ctx == nil || limit < 1 || limit > 50 {
+	if repository == nil || repository.db == nil || ctx == nil || limit < 1 || limit > 51 {
 		return nil, ErrInvalidStrategyRepository
 	}
 	query := strategyHeadQuery
