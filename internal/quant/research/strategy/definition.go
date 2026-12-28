@@ -18,6 +18,7 @@ import (
 // ErrVersionConflict 表示编辑所依据的版本已不是当前版本。
 var (
 	ErrInvalidDefinition = errors.New("invalid Quant strategy definition")
+	ErrCorruptStoredDefinition = errors.New("stored Quant strategy definition is corrupt")
 	ErrInvalidReference  = errors.New("invalid Quant strategy reference")
 	ErrNotFound          = errors.New("Quant strategy not found")
 	ErrVersionConflict   = errors.New("Quant strategy version conflict")
