@@ -1,4 +1,4 @@
-// 设置页管理配置绑定：把后端已注册的通知渠道/订阅与授权策略查询接入 UI。
+// 设置页管理配置绑定：只接入用户可管理的通知渠道/订阅与运行配置。
 // 只渲染服务端真实返回的数据；查询失败显示错误，不回退到模拟数据。
 import {
   getNotificationChannel,
@@ -7,22 +7,14 @@ import {
   getNotificationSubscription,
   appendNotificationSubscriptionVersion,
   getRuntimeConfig,
-  probeLLMGateway,
-  getQuantResultAccessPolicy,
-  publishQuantResultAccessPolicy,
-  revokeQuantResultAccessPolicy,
-  getDailyBarsAccessPolicy,
-  getSecurityStatusFactsAccessPolicy,
-  getOrderBookFactsAccessPolicy
+  probeLLMGateway
 } from "./api.js";
 import {
   NOTIFICATION_EVENT_TYPES,
   projectNotificationChannel,
   projectNotificationSubscription,
-  projectQuantPolicy,
   projectRuntimeConfig,
-  projectLLMProbe,
-  projectDataPolicy
+  projectLLMProbe
 } from "./admin-config-view.js";
 
 function text(doc, selector, value) {
@@ -35,10 +27,6 @@ function status(doc, selector, message, ok) {
   if (!node) return;
   node.textContent = String(message ?? "");
   node.dataset.adminStatus = ok ? "ok" : "error";
-}
-
-function displayList(values) {
-  return Array.isArray(values) && values.length ? values.join("、") : "—";
 }
 
 function renderChannel(doc, view) {
@@ -62,13 +50,6 @@ function renderSubscription(doc, view) {
   text(doc, "#admin-subscription-filters", view.hasFilters ? "存在过滤器（本页不解析）" : "无过滤器");
 }
 
-function renderPolicy(doc, selector, view) {
-  text(doc, selector,
-    `${view.policyRef || "—"} · ${view.policyVersion || "—"} · ${view.status} · ` +
-    `主体 ${displayList(view.allowedSubjects)} · 目的 ${displayList(view.allowedPurposes)} · ` +
-    `范围 ${displayList(view.requiredScopes)} · 生效 ${view.effectiveAt} · 到期 ${view.expiresAt}`);
-}
-
 function fieldValue(doc, selector) {
   return String(doc.querySelector(selector)?.value ?? "").trim();
 }
@@ -78,8 +59,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   if (!doc?.querySelector) {
     return { refreshPolicies: async () => {}, refreshRuntimeConfig: async () => {}, runLLMProbe: async () => {} };
   }
-  // 乐观锁版本只来自最近一次真实 GET 响应；读取失败时保持 null，禁止写操作。
-  let quantVersion = null;
   // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
   let currentChannel = null;
   let currentSubscription = null;
@@ -347,52 +326,9 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     }
   }
 
-  async function refreshPolicies() {
-    const loaders = [
-      ["#admin-policy-daily", getDailyBarsAccessPolicy],
-      ["#admin-policy-security", getSecurityStatusFactsAccessPolicy],
-      ["#admin-policy-orderbook", getOrderBookFactsAccessPolicy]
-    ];
-    for (const [selector, load] of loaders) {
-      try {
-        const response = await load(getSettings());
-        renderPolicy(doc, selector, projectDataPolicy(response));
-      } catch (error) {
-        text(doc, selector, "读取失败：" + (error?.message || "未知错误"));
-      }
-    }
-    try {
-      const response = await getQuantResultAccessPolicy(getSettings());
-      const view = projectQuantPolicy(response);
-      quantVersion = view.version;
-      text(doc, "#admin-policy-quant",
-        `v${view.version} · ${view.enabled ? "已开启授权读取" : "已撤销授权读取"} · 快照 ${view.snapshotRef}`);
-    } catch (error) {
-      quantVersion = null;
-      text(doc, "#admin-policy-quant", "读取失败：" + (error?.message || "未知错误"));
-    }
-  }
+  // 内部数据授权策略由服务端维护，不作为普通用户设置项暴露。
+  const refreshPolicies = async () => {};
 
-  async function changeQuantPolicy(action) {
-    if (quantVersion === null) {
-      return status(doc, "#admin-policy-quant-status", "请先成功读取当前策略版本后再操作。", false);
-    }
-    const expectedVersion = quantVersion;
-    status(doc, "#admin-policy-quant-status", "正在提交…", false);
-    try {
-      const write = action === "publish" ? publishQuantResultAccessPolicy : revokeQuantResultAccessPolicy;
-      await write(getSettings(), { expected_version: expectedVersion });
-      await refreshPolicies();
-      status(doc, "#admin-policy-quant-status",
-        (action === "publish" ? "已发布" : "已撤销") + "授权读取，策略已刷新。", true);
-    } catch (error) {
-      status(doc, "#admin-policy-quant-status", "操作失败：" + (error?.message || "未知错误"), false);
-    }
-  }
-
-  doc.querySelector("#admin-policy-refresh")?.addEventListener("click", () => { void refreshPolicies(); });
-  doc.querySelector("#admin-policy-quant-publish")?.addEventListener("click", () => { void changeQuantPolicy("publish"); });
-  doc.querySelector("#admin-policy-quant-revoke")?.addEventListener("click", () => { void changeQuantPolicy("revoke"); });
   doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
   doc.querySelector("#runtime-llm-probe")?.addEventListener("click", () => { void runLLMProbe(); });
   doc.querySelector("#runtime-notification-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
