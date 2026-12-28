@@ -106,7 +106,7 @@ func (a *FactorResearchAdapter) Execute(
 			ResultStatus:  execution.Manifest.ResultStatus,
 			SampleCount:   execution.Payload.SampleCount,
 			ExcludedCount: len(execution.Payload.Exclusions),
-	}, nil
+		}, nil
 }
 
 func (a *FactorResearchSeriesAdapter) Execute(
@@ -137,7 +137,7 @@ func (a *FactorResearchSeriesAdapter) Execute(
 			ResultStatus:  execution.Manifest.ResultStatus,
 			DecisionCount: execution.Payload.DecisionCount,
 			ICSampleCount: icCount,
-	}, nil
+		}, nil
 }
 
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
