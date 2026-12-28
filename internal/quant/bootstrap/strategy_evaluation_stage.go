@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,9 +47,12 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 		return stageport.StageExecutionResult{}, errors.New("Quant strategy evaluation Stage is unavailable")
 	}
 	var parameters strategyEvaluationStageParameters
-	if err := json.Unmarshal(request.Parameters, &parameters); err != nil ||
+	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&parameters); err != nil ||
+		ensureQuantJSONEOF(decoder) != nil ||
 		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
-		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref and strategy_version are required")), nil
+		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref and strategy_version are required and unknown fields are rejected")), nil
 	}
 
 	// ExecuteForStage 会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
