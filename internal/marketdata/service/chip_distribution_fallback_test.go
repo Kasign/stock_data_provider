@@ -264,3 +264,29 @@ func TestChipDistributionCacheIsScopedToProviderChain(t *testing.T) {
 		t.Fatalf("changed provider chain should fetch again, eastmoney calls=%d", first.calls)
 	}
 }
+
+
+func TestChipDistributionPrefersUpstreamMetricsOverEstimatedEastmoney(t *testing.T) {
+	estimated := chipFallbackItem("eastmoney", model.QualityDegraded)
+	cost90Low, cost90High, cost70Low, cost70High := 1400.0, 1700.0, 1450.0, 1650.0
+	median, profit, concentration90, concentration70 := 1550.0, 0.8, 0.12, 0.09
+	estimated.Cost90Low, estimated.Cost90High = &cost90Low, &cost90High
+	estimated.Cost70Low, estimated.Cost70High = &cost70Low, &cost70High
+	estimated.MedianCost, estimated.ProfitRatio = &median, &profit
+	estimated.Concentration90, estimated.Concentration70 = &concentration90, &concentration70
+	estimated.Distribution = []model.ChipDistributionBucket{{Price: 1400, Share: 0.4}, {Price: 1700, Share: 0.6}}
+
+	upstream := chipFallbackItem("miaoxiang", model.QualityDegraded)
+	// 上游只返回平均成本及少量指标时，也不能被项目估算出的完整直方图覆盖。
+	upstream.ProfitRatio = &profit
+	first := &chipFallbackTestProvider{name: "eastmoney", item: estimated}
+	second := &chipFallbackTestProvider{name: "miaoxiang", item: upstream}
+
+	got, hit, err := chipFallbackService(first, second).ChipDistribution(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("ChipDistribution returned cacheHit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "miaoxiang" {
+		t.Fatalf("upstream chip metrics must be preferred over estimated Eastmoney metrics, got %+v", got)
+	}
+}
