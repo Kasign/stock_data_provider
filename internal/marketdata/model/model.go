@@ -689,10 +689,18 @@ type SourceStatus struct {
 }
 
 // ChipDistribution 表示妙想补充接口返回的筹码快照。上游用百分比表示的比例字段会归一化为 [0,1] 小数。
+// ChipDistributionBucket 是估算筹码成本分布中的一个价格区间，Share 为占比（0~1）。
+type ChipDistributionBucket struct {
+	Price float64 `json:"price"`
+	Share float64 `json:"share"`
+}
+
 type ChipDistribution struct {
 	Symbol          string        `json:"symbol"`
 	Date            string        `json:"date,omitempty"`
 	AverageCost     float64       `json:"average_cost"`
+	MedianCost      *float64      `json:"median_cost,omitempty"`
+	Distribution    []ChipDistributionBucket `json:"distribution,omitempty"`
 	Cost90Low       *float64      `json:"cost_90_low,omitempty"`
 	Cost90High      *float64      `json:"cost_90_high,omitempty"`
 	Cost70Low       *float64      `json:"cost_70_low,omitempty"`
@@ -741,6 +749,12 @@ type MarketCapitalFlowSnapshot struct {
 	QualityReasons []string                `json:"quality_reasons,omitempty"`
 }
 
+// CapitalFlowObservation 是个股每日主力净流入观测，金额单位为人民币元。
+type CapitalFlowObservation struct {
+	TradeDate     string   `json:"trade_date"`
+	MainNetInflow *float64 `json:"main_net_inflow_yuan,omitempty"`
+}
+
 type CapitalFlow struct {
 	Symbol         string        `json:"symbol"`
 	ProviderDate   string        `json:"provider_date,omitempty"`
@@ -749,6 +763,7 @@ type CapitalFlow struct {
 	Inflow5D       *float64      `json:"inflow_5d_yuan,omitempty"`
 	Inflow10D      *float64      `json:"inflow_10d_yuan,omitempty"`
 	Observations   int           `json:"observations"`
+	History        []CapitalFlowObservation `json:"history,omitempty"`
 	Source         string        `json:"source"`
 	FetchedAt      time.Time     `json:"fetched_at"`
 	QualityStatus  QualityStatus `json:"quality_status"`

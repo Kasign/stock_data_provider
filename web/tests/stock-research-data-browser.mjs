@@ -152,7 +152,10 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
     if (pathname.endsWith("/chip-distribution")) {
       return json(200, {
         symbol: "000001.SZ", has_data: true, quality_status: "degraded",
-        average_cost: 12.34, cost_90_low: 10, cost_90_high: 14,
+        average_cost: 12.34, median_cost: 12.5, distribution: [
+          { price: 10, share: 0.1 }, { price: 11, share: 0.15 }, { price: 12, share: 0.2 },
+          { price: 13, share: 0.25 }, { price: 14, share: 0.2 }, { price: 15, share: 0.1 }
+        ], cost_90_low: 10, cost_90_high: 14,
         cost_70_low: 11, cost_70_high: 13, profit_ratio: 0.56,
         concentration_90: 0.2, concentration_70: 0.1,
         source: "browser-fixture", date: "2026-11-02", provider_date: "2026-11-02",
@@ -167,7 +170,11 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
       return json(200, {
         symbol: "000001.SZ", has_data: true, quality_status: "degraded",
         main_net_inflow_yuan: -123456.78, inflow_5d_yuan: null, inflow_10d_yuan: 456789,
-        observations: 18, source: "browser-fixture", fetched_at: "2026-11-03T01:00:00Z",
+        observations: 18, history: [
+          { trade_date: "2026-11-02", main_net_inflow_yuan: 10000 },
+          { trade_date: "2026-11-01", main_net_inflow_yuan: -5000 },
+          { trade_date: "2026-10-30", main_net_inflow_yuan: 20000 }
+        ], source: "browser-fixture", fetched_at: "2026-11-03T01:00:00Z",
         quality_reasons: ["5 日汇总字段未返回"]
       });
     }
@@ -238,9 +245,11 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
   assert.match(await page.locator("#valuations-meta").textContent(), /供应商时间/);
 
   await page.locator("#load-chip-distribution").click();
-  await page.waitForFunction(() => document.querySelector("#chip-distribution-content")?.textContent.includes("平均持仓成本"));
+  await page.waitForFunction(() => document.querySelector("#chip-distribution-content")?.textContent.includes("加权平均成本"));
   assert.equal(await page.locator("#chip-quality").textContent(), "质量降级");
   assert.match(await page.locator("#chip-distribution-content").textContent(), /56%/);
+  assert.match(await page.locator("#chip-distribution-content").textContent(), /筹码中位成本/);
+  assert.equal(await page.locator("#chip-distribution-content .chip-distribution-bar").count(), 2);
   assert.match(await page.locator("#chip-distribution-content").textContent(), /20%/);
   assert.match(await page.locator("#chip-meta").textContent(), /数据日期/);
 
@@ -249,6 +258,8 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
   assert.equal(await page.locator("#capital-flow-quality").textContent(), "质量降级");
   assert.match(await page.locator("#capital-flow-content").textContent(), /-123,456\.78 元/);
   assert.match(await page.locator("#capital-flow-content").textContent(), /未提供/);
+  assert.match(await page.locator("#capital-flow-content").textContent(), /每日主力净流入/);
+  assert.equal(await page.locator("#capital-flow-content .capital-flow-column").count(), 3);
 
   // 重新读取失败时清空旧快照，不能把上一轮成功值留在错误状态下。
   await page.locator("#load-capital-flow").click();

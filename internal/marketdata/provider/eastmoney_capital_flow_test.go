@@ -43,8 +43,12 @@ func TestEastmoneyCapitalFlowSortsAndAggregatesLatestTenObservations(t *testing.
 	if err != nil {
 		t.Fatalf("FetchCapitalFlow returned error: %v", err)
 	}
-	if got.ProviderDate != today.Format("2006-01-02") || got.Observations != 10 {
-		t.Fatalf("unexpected date/observations: date=%s observations=%d", got.ProviderDate, got.Observations)
+	if got.ProviderDate != today.Format("2006-01-02") || got.Observations != 10 || len(got.History) != 10 {
+		t.Fatalf("unexpected date/observations/history: date=%s observations=%d history=%d", got.ProviderDate, got.Observations, len(got.History))
+	}
+	if got.History[0].TradeDate != got.ProviderDate || got.History[0].MainNetInflow == nil || *got.History[0].MainNetInflow != 10 ||
+		got.History[9].TradeDate != today.AddDate(0, 0, -9).Format("2006-01-02") {
+		t.Fatalf("unexpected capital-flow history: %+v", got.History)
 	}
 	if got.MainNetInflow == nil || *got.MainNetInflow != 10 {
 		t.Fatalf("unexpected latest main net inflow: %#v", got.MainNetInflow)

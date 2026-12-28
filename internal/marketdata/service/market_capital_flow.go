@@ -111,8 +111,8 @@ func validateMarketCapitalFlowSnapshotAt(startDate, endDate string, snapshot *mo
 	if snapshot.FetchedAt.After(now.UTC().Add(5 * time.Minute)) {
 		return errors.New("market-capital-flow fetched_at is in the future")
 	}
-	if snapshot.QualityStatus != model.QualityDegraded {
-		return errors.New("market-capital-flow must remain degraded without a verifiable provider snapshot timestamp")
+	if snapshot.QualityStatus != model.QualityValid && snapshot.QualityStatus != model.QualityDegraded {
+		return fmt.Errorf("market-capital-flow quality %q is unsupported", snapshot.QualityStatus)
 	}
 	if snapshot.Total != len(snapshot.Items) || snapshot.Total <= 0 {
 		return errors.New("market-capital-flow total does not match returned observations")

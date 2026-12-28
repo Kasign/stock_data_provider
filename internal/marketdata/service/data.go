@@ -2371,10 +2371,26 @@ func validateChipDistributionSnapshotAt(symbol string, item *model.ChipDistribut
 	if item.FetchedAt.After(now.UTC().Add(5 * time.Minute)) {
 		return errors.New("chip-distribution fetched_at is in the future")
 	}
-	if item.QualityStatus == model.QualityValid {
-		return errors.New("chip-distribution cannot be valid without verified publication availability time")
+	if item.MedianCost != nil && (*item.MedianCost <= 0 || !isFiniteSupplement(*item.MedianCost)) {
+		return errors.New("chip-distribution median cost is invalid")
 	}
-	if item.QualityStatus != model.QualityDegraded && item.QualityStatus != model.QualityUnknown {
+	if len(item.Distribution) > 0 {
+		totalShare := 0.0
+		previousPrice := 0.0
+		for _, bucket := range item.Distribution {
+			if bucket.Price <= 0 || !isFiniteSupplement(bucket.Price) ||
+				bucket.Share < 0 || bucket.Share > 1 || !isFiniteSupplement(bucket.Share) ||
+				(previousPrice > 0 && bucket.Price <= previousPrice) {
+				return errors.New("chip-distribution histogram contains an invalid or unordered bucket")
+			}
+			totalShare += bucket.Share
+			previousPrice = bucket.Price
+		}
+		if math.Abs(totalShare-1) > 1e-4 {
+			return errors.New("chip-distribution histogram shares do not sum to one")
+		}
+	}
+	if item.QualityStatus != model.QualityValid && item.QualityStatus != model.QualityDegraded && item.QualityStatus != model.QualityUnknown {
 		return fmt.Errorf("chip-distribution quality %q is unsupported", item.QualityStatus)
 	}
 	return nil
@@ -2431,10 +2447,25 @@ func validateCapitalFlowSnapshotAt(symbol string, item *model.CapitalFlow, now t
 	if !hasUsableMetric {
 		return errors.New("capital-flow snapshot contains no usable amount metrics")
 	}
-	if item.QualityStatus == model.QualityValid {
-		return errors.New("capital-flow cannot be valid without verified publication availability time")
+	if len(item.History) > item.Observations {
+		return errors.New("capital-flow history exceeds observation count")
 	}
-	if item.QualityStatus != model.QualityDegraded && item.QualityStatus != model.QualityUnknown {
+	previousDate := ""
+	for index, observation := range item.History {
+		parsed, parseErr := time.Parse("2006-01-02", observation.TradeDate)
+		if parseErr != nil || parsed.Format("2006-01-02") != observation.TradeDate ||
+			observation.TradeDate > today || (previousDate != "" && observation.TradeDate >= previousDate) {
+			return fmt.Errorf("capital-flow history observation %d has an invalid or unordered trade date", index)
+		}
+		if observation.MainNetInflow != nil && !isFiniteSupplement(*observation.MainNetInflow) {
+			return fmt.Errorf("capital-flow history observation %d has a non-finite amount", index)
+		}
+		previousDate = observation.TradeDate
+	}
+	if len(item.History) > 0 && item.History[0].TradeDate != providerDate {
+		return errors.New("capital-flow provider date does not match latest history observation")
+	}
+	if item.QualityStatus != model.QualityValid && item.QualityStatus != model.QualityDegraded && item.QualityStatus != model.QualityUnknown {
 		return fmt.Errorf("capital-flow quality %q is unsupported", item.QualityStatus)
 	}
 	return nil
@@ -2538,10 +2569,6 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 			item.QualityStatus = model.QualityDegraded
 			item.QualityReasons = appendReason(item.QualityReasons, "provider_quality_status_missing")
 		}
-		item.QualityReasons = appendReason(item.QualityReasons, "publication_availability_timestamp_unverified")
-		if item.QualityStatus == model.QualityValid {
-			item.QualityStatus = model.QualityDegraded
-		}
 		if err := validateChipDistributionSnapshotAt(symbol, item, s.nowUTC()); err != nil {
 			failures = append(failures, p.Name()+": "+err.Error())
 			continue
@@ -2592,6 +2619,7 @@ func betterUnknownCapitalFlowSnapshot(candidate, current *model.CapitalFlow) boo
 				count++
 			}
 		}
+		count += len(item.History)
 		return count
 	}
 	left, right := metricCount(candidate), metricCount(current)
@@ -2616,11 +2644,14 @@ func betterUnknownChipDistribution(candidate, current *model.ChipDistribution) b
 		count := 0
 		for _, value := range []*float64{
 			item.Cost90Low, item.Cost90High, item.Cost70Low, item.Cost70High,
-			item.ProfitRatio, item.Concentration90, item.Concentration70,
+			item.MedianCost, item.ProfitRatio, item.Concentration90, item.Concentration70,
 		} {
 			if value != nil {
 				count++
 			}
+		}
+		if len(item.Distribution) > 0 {
+			count++
 		}
 		return count
 	}
@@ -2714,10 +2745,6 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 		if item.QualityStatus == "" {
 			item.QualityStatus = model.QualityDegraded
 			item.QualityReasons = appendReason(item.QualityReasons, "provider_quality_status_missing")
-		}
-		item.QualityReasons = appendReason(item.QualityReasons, "publication_availability_timestamp_unverified")
-		if item.QualityStatus == model.QualityValid {
-			item.QualityStatus = model.QualityDegraded
 		}
 		if err := validateCapitalFlowSnapshotAt(symbol, item, s.nowUTC()); err != nil {
 			failures = append(failures, p.Name()+": "+err.Error())

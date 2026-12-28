@@ -353,14 +353,15 @@ export function bindStockResearch(getSettings,getSymbol){
  function renderChipDistribution(data,symbol){
   setText("chip-symbol",data.symbol||symbol);setQuality("chip-quality",data.quality_status);
   const root=$("#chip-distribution-content");root.replaceChildren();
-  const values=[data.average_cost,data.cost_90_low,data.cost_90_high,data.cost_70_low,data.cost_70_high,data.profit_ratio,data.concentration_90,data.concentration_70];
+  const values=[data.average_cost,data.median_cost,data.cost_90_low,data.cost_90_high,data.cost_70_low,data.cost_70_high,data.profit_ratio,data.concentration_90,data.concentration_70];
   if(data.has_data===false||!values.some(value=>finiteNumberOrNull(value)!==null)){
    root.append(el("p","stock-research-empty",data.has_data===false?"服务端未确认可用筹码数据；该状态不代表筹码指标为 0。":"接口请求成功，但没有返回可展示的筹码指标。"));
    setText("chip-meta",buildResearchMetaText(data,{includeDataDate:true,includeProviderDate:true}));
    reasons("chip-reasons",data.quality_reasons);return;
   }
   const metrics=[
-   ["平均持仓成本",data.average_cost===null||data.average_cost===undefined?"未提供":formatNumber(data.average_cost)+" 元"],
+   ["加权平均成本",data.average_cost===null||data.average_cost===undefined?"未提供":formatNumber(data.average_cost)+" 元"],
+   ["筹码中位成本",data.median_cost===null||data.median_cost===undefined?"未提供":formatNumber(data.median_cost)+" 元"],
    ["90% 成本区间",costBand(data.cost_90_low,data.cost_90_high)],
    ["70% 成本区间",costBand(data.cost_70_low,data.cost_70_high)],
    ["获利比例",fractionPercent(data.profit_ratio)],
@@ -370,7 +371,32 @@ export function bindStockResearch(getSettings,getSymbol){
   const grid=el("div","stock-supplement-metric-grid");
   metrics.forEach(([label,value])=>{const item=el("div","stock-supplement-metric");item.append(el("span","",label),el("strong","",value));grid.append(item);});
   root.append(grid);
-   setText("chip-meta",buildResearchMetaText(data,{includeDataDate:true,includeProviderDate:true}));
+  const distribution=Array.isArray(data.distribution)?data.distribution.filter(bucket=>finiteNumberOrNull(bucket.price)!==null&&finiteNumberOrNull(bucket.share)!==null):[];
+  if(distribution.length){
+   const groups=[];
+   for(let index=0;index<distribution.length;index+=3){
+    const slice=distribution.slice(index,index+3);
+    groups.push({price:(Number(slice[0].price)+Number(slice[slice.length-1].price))/2,share:slice.reduce((sum,bucket)=>sum+Number(bucket.share),0)});
+   }
+   const maxShare=Math.max(0,...groups.map(group=>group.share));
+   const chart=el("section","stock-supplement-chart");
+   chart.append(el("strong","stock-supplement-chart-title","筹码成本分布（估算）"));
+   const bars=el("div","chip-distribution-bars");
+   groups.forEach(group=>{
+    const bar=el("span","chip-distribution-bar");
+    const height=maxShare>0?group.share/maxShare*100:0;
+    bar.style.height=height.toFixed(2)+"%";
+    bar.title=formatNumber(group.price)+" 元 · "+(group.share*100).toFixed(2)+"%";
+    bar.setAttribute("aria-label",bar.title);
+    bars.append(bar);
+   });
+   chart.append(bars);
+   const axis=el("div","stock-supplement-chart-axis");
+   axis.append(el("span","",formatNumber(groups[0].price)+" 元"),el("span","",formatNumber(groups[groups.length-1].price)+" 元"));
+   chart.append(axis);
+   root.append(chart);
+  }
+  setText("chip-meta",buildResearchMetaText(data,{includeDataDate:true,includeProviderDate:true}));
   reasons("chip-reasons",data.quality_reasons);
  }
  async function loadCapitalFlow(){
@@ -383,9 +409,10 @@ export function bindStockResearch(getSettings,getSymbol){
   const root=$("#capital-flow-content");root.replaceChildren();
   const observations=finiteNumberOrNull(data.observations);
   const flowValues=[data.main_net_inflow_yuan,data.inflow_5d_yuan,data.inflow_10d_yuan];
-  if(data.has_data===false||(!flowValues.some(value=>finiteNumberOrNull(value)!==null)&&!(Number.isFinite(observations)&&observations>0))){
+  const history=Array.isArray(data.history)?data.history:[];
+  if(data.has_data===false||(!flowValues.some(value=>finiteNumberOrNull(value)!==null)&&!(Number.isFinite(observations)&&observations>0)&&!history.length)){
    root.append(el("p","stock-research-empty",data.has_data===false?"服务端未确认可用个股资金流数据；缺失值不解释为 0。":"接口请求成功，但没有返回可展示的资金流指标。"));
-    setText("capital-flow-meta",buildResearchMetaText(data));
+   setText("capital-flow-meta",buildResearchMetaText(data));
    reasons("capital-flow-reasons",data.quality_reasons);return;
   }
   const metrics=[
@@ -397,7 +424,31 @@ export function bindStockResearch(getSettings,getSymbol){
   const grid=el("div","stock-supplement-metric-grid");
   metrics.forEach(([label,value])=>{const item=el("div","stock-supplement-metric");item.append(el("span","",label),el("strong","",value));grid.append(item);});
   root.append(grid);
-    setText("capital-flow-meta",buildResearchMetaText(data));
+  if(history.length){
+   const ordered=history.slice().reverse();
+   const amounts=ordered.map(item=>finiteNumberOrNull(item.main_net_inflow_yuan)).filter(value=>value!==null);
+   const maxAbs=Math.max(0,...amounts.map(value=>Math.abs(value)));
+   const chart=el("section","stock-supplement-chart");
+   chart.append(el("strong","stock-supplement-chart-title","每日主力净流入"));
+   const bars=el("div","capital-flow-bars");
+   ordered.forEach(item=>{
+    const amount=finiteNumberOrNull(item.main_net_inflow_yuan);
+    const column=el("div","capital-flow-column");
+    const bar=el("span","capital-flow-bar"+(amount===null?" is-missing":amount>=0?" is-positive":" is-negative"));
+    const height=amount===null||maxAbs===0?0:Math.abs(amount)/maxAbs*100;
+    bar.style.height=height.toFixed(2)+"%";
+    bar.title=(item.trade_date||"日期未报告")+" · "+formatYuan(amount);
+    bar.setAttribute("aria-label",bar.title);
+    column.append(bar,el("span","capital-flow-date",String(item.trade_date||"").slice(5)));
+    bars.append(column);
+   });
+   chart.append(bars);
+   const axis=el("div","stock-supplement-chart-axis");
+   axis.append(el("span","",String(ordered[0].trade_date||"").slice(5)),el("span","",String(ordered[ordered.length-1].trade_date||"").slice(5)));
+   chart.append(axis);
+   root.append(chart);
+  }
+  setText("capital-flow-meta",buildResearchMetaText(data));
   reasons("capital-flow-reasons",data.quality_reasons);
  }
  function renderFundamentals(data,symbol){

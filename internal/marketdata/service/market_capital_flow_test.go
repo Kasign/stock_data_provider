@@ -41,7 +41,7 @@ func TestMarketCapitalFlowPreservesProviderSeriesAndCache(t *testing.T) {
 	fake := &marketCapitalFlowFake{snapshot: &model.MarketCapitalFlowSnapshot{
 		Total: 1, Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", NetAmountCNY: &netAmount}},
 		Source: "tushare", SourceVersion: "tushare-moneyflow-mkt-dc-v1",
-		FetchedAt: now, QualityStatus: model.QualityDegraded,
+		FetchedAt: now, QualityStatus: model.QualityValid,
 	}}
 	svc := NewWithCapabilities(nil, nil, nil, nil, nil, time.Minute, time.Minute, 120, 2000, ResilienceConfig{}, nil)
 	svc.SetMarketCapitalFlowProviders([]provider.MarketCapitalFlowProvider{fake})

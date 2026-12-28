@@ -192,3 +192,71 @@
   cursor:not-allowed
 }
 @media(max-width:800px){.stock-research-toolbar{align-items:stretch}.stock-research-toolbar .button{margin-left:auto}.stock-announcement-header{flex-direction:column}}
+
+.stock-supplement-chart {
+  margin-top:12px;
+  padding:11px;
+  border:1px solid var(--border-soft);
+  border-radius:8px;
+  background:var(--panel-raised)
+}
+.stock-supplement-chart-title {
+  display:block;
+  margin-bottom:10px;
+  color:var(--text-soft);
+  font-size:11px
+}
+.chip-distribution-bars {
+  display:flex;
+  align-items:flex-end;
+  gap:1px;
+  height:126px;
+  overflow:hidden
+}
+.chip-distribution-bar {
+  flex:1 1 0;
+  min-width:1px;
+  border-radius:2px 2px 0 0;
+  background:var(--accent);
+  opacity:.9
+}
+.capital-flow-bars {
+  display:flex;
+  align-items:flex-end;
+  gap:5px;
+  height:126px;
+  padding:0 2px
+}
+.capital-flow-column {
+  display:flex;
+  flex:1 1 0;
+  min-width:0;
+  height:100%;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-end;
+  gap:5px
+}
+.capital-flow-bar {
+  display:block;
+  width:min(100%,22px);
+  min-height:0;
+  border-radius:3px 3px 0 0
+}
+.capital-flow-bar.is-positive {background:var(--positive)}
+.capital-flow-bar.is-negative {background:var(--negative)}
+.capital-flow-bar.is-missing {background:var(--border)}
+.capital-flow-date {
+  color:var(--text-dim);
+  font-size:9px;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums
+}
+.stock-supplement-chart-axis {
+  display:flex;
+  justify-content:space-between;
+  margin-top:5px;
+  color:var(--text-dim);
+  font-size:9px;
+  font-variant-numeric:tabular-nums
+}

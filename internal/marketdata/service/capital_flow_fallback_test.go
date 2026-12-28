@@ -219,3 +219,37 @@ func TestValidateCapitalFlowSnapshotRejectsFutureFetchedAt(t *testing.T) {
 		t.Fatalf("future fetched_at must be rejected, got %v", err)
 	}
 }
+
+func TestCapitalFlowPreservesProviderVerifiedQualityAndHistory(t *testing.T) {
+	item := capitalFlowFallbackItemForTest("eastmoney", model.QualityValid)
+	today := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")
+	previous := time.Now().In(marketLocation()).AddDate(0, 0, -2).Format("2006-01-02")
+	latest, prior := 120.0, 90.0
+	item.ProviderDate = today
+	item.History = []model.CapitalFlowObservation{
+		{TradeDate: today, MainNetInflow: &latest},
+		{TradeDate: previous, MainNetInflow: &prior},
+	}
+	item.Observations = 10
+	provider := &capitalFlowFallbackTestProvider{name: "eastmoney", item: item}
+	got, cacheHit, err := capitalFlowServiceForFallbackTest(provider).CapitalFlow(context.Background(), "600519.SH")
+	if err != nil || cacheHit {
+		t.Fatalf("CapitalFlow returned cacheHit=%v err=%v", cacheHit, err)
+	}
+	if got == nil || got.QualityStatus != model.QualityValid || len(got.History) != 2 ||
+		got.History[0].TradeDate != today || got.History[1].TradeDate != previous {
+		t.Fatalf("verified provider quality and history must be preserved, got %+v", got)
+	}
+}
+
+func TestValidateCapitalFlowRejectsUnorderedHistory(t *testing.T) {
+	item := capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)
+	amount := 100.0
+	item.History = []model.CapitalFlowObservation{
+		{TradeDate: item.ProviderDate, MainNetInflow: &amount},
+		{TradeDate: item.ProviderDate, MainNetInflow: &amount},
+	}
+	if err := validateCapitalFlowSnapshot("600519.SH", item); err == nil {
+		t.Fatal("duplicate history dates must be rejected")
+	}
+}

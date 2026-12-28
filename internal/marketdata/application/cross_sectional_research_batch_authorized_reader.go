@@ -61,7 +61,8 @@ func (r *AuthorizedCrossSectionalResearchBatchSnapshotReader) Read(
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.CrossSectionalResearchPolicyRef ||
 		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion ||
-		snapshot.SnapshotRef != snapshotRef {
+		snapshot.SnapshotRef != snapshotRef || snapshot.Payload.CallerRef != subjectRef ||
+		snapshot.Payload.PurposeCode != purpose {
 		return app.CrossSectionalResearchBatchSnapshot{}, ErrDataAuthorizationDenied
 	}
 	now := r.now().UTC()

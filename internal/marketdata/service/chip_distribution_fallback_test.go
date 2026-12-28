@@ -174,3 +174,32 @@ func TestValidateChipDistributionRejectsFutureFetchedAt(t *testing.T) {
 		t.Fatal("future fetched_at must be rejected")
 	}
 }
+
+func TestChipDistributionPreservesProviderVerifiedQualityAndHistogram(t *testing.T) {
+	item := chipFallbackItem("eastmoney", model.QualityValid)
+	median := 20.0
+	item.MedianCost = &median
+	item.Distribution = []model.ChipDistributionBucket{{Price: 10, Share: 0.4}, {Price: 20, Share: 0.6}}
+	provider := &chipFallbackTestProvider{name: "eastmoney", item: item}
+	got, cacheHit, err := chipFallbackService(provider).ChipDistribution(context.Background(), "600519.SH")
+	if err != nil || cacheHit {
+		t.Fatalf("ChipDistribution returned cacheHit=%v err=%v", cacheHit, err)
+	}
+	if got == nil || got.QualityStatus != model.QualityValid || len(got.Distribution) != 2 ||
+		got.MedianCost == nil || *got.MedianCost != median {
+		t.Fatalf("verified provider quality and histogram must be preserved, got %+v", got)
+	}
+	for _, reason := range got.QualityReasons {
+		if reason == "publication_availability_timestamp_unverified" {
+			t.Fatalf("service must not downgrade a verified provider snapshot for missing sub-second publication time: %v", got.QualityReasons)
+		}
+	}
+}
+
+func TestValidateChipDistributionRejectsInvalidHistogram(t *testing.T) {
+	item := chipFallbackItem("eastmoney", model.QualityDegraded)
+	item.Distribution = []model.ChipDistributionBucket{{Price: 20, Share: 0.7}, {Price: 10, Share: 0.3}}
+	if err := validateChipDistributionSnapshot("600519.SH", item); err == nil {
+		t.Fatal("unordered histogram buckets must be rejected")
+	}
+}

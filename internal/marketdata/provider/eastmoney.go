@@ -1488,11 +1488,11 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 	now := providerNowUTC()
 	return &model.ChipDistribution{
 		Symbol: symbol, Date: rows[len(rows)-1].date, ProviderDate: rows[len(rows)-1].date,
-		AverageCost: metrics.averageCost, ProfitRatio: &metrics.profitRatio,
+		AverageCost: metrics.averageCost, MedianCost: &metrics.medianCost, Distribution: metrics.distribution, ProfitRatio: &metrics.profitRatio,
 		Cost90Low: &metrics.cost90Low, Cost90High: &metrics.cost90High,
 		Cost70Low: &metrics.cost70Low, Cost70High: &metrics.cost70High,
 		Concentration90: &metrics.concentration90, Concentration70: &metrics.concentration70,
-		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v1",
+		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v2",
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
 		QualityReasons: []string{"provider_chip_snapshot_timestamp_not_exposed", "chip_metrics_computed_from_latest_120_daily_bars"},
 	}, nil
@@ -1500,6 +1500,8 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 
 type eastmoneyChipMetrics struct {
 	averageCost     float64
+	medianCost      float64
+	distribution    []model.ChipDistributionBucket
 	profitRatio     float64
 	cost90Low       float64
 	cost90High      float64
@@ -1584,8 +1586,23 @@ func calculateEastmoneyChipMetrics(rows []eastmoneyChipKline) (eastmoneyChipMetr
 		}
 		return 0
 	}
-	out := eastmoneyChipMetrics{averageCost: costFor(total * 0.5)}
-	if out.averageCost <= 0 || math.IsNaN(out.averageCost) || math.IsInf(out.averageCost, 0) {
+	weightedCost := 0.0
+	for index, value := range chips {
+		weightedCost += (minPrice + float64(index)*accuracy) * value
+	}
+	out := eastmoneyChipMetrics{
+		averageCost:  weightedCost / total,
+		medianCost:   costFor(total * 0.5),
+		distribution: make([]model.ChipDistributionBucket, 0, factor),
+	}
+	for index, value := range chips {
+		out.distribution = append(out.distribution, model.ChipDistributionBucket{
+			Price: minPrice + float64(index)*accuracy,
+			Share: value / total,
+		})
+	}
+	if out.averageCost <= 0 || math.IsNaN(out.averageCost) || math.IsInf(out.averageCost, 0) ||
+		out.medianCost <= 0 || math.IsNaN(out.medianCost) || math.IsInf(out.medianCost, 0) {
 		return eastmoneyChipMetrics{}, errors.New("chip distribution could not determine average cost")
 	}
 	below := 0.0

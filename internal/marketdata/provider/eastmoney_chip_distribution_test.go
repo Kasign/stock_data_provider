@@ -1,0 +1,43 @@
+package provider
+
+import (
+	"math"
+	"testing"
+)
+
+func TestCalculateEastmoneyChipMetricsReturnsHistogramAndWeightedAverage(t *testing.T) {
+	rows := []eastmoneyChipKline{
+		{date: "2026-12-25", open: 10, close: 10, high: 10, low: 10, turnoverRate: 50},
+		{date: "2026-12-26", open: 20, close: 20, high: 20, low: 20, turnoverRate: 50},
+	}
+	metrics, err := calculateEastmoneyChipMetrics(rows)
+	if err != nil {
+		t.Fatalf("calculateEastmoneyChipMetrics() error = %v", err)
+	}
+	if math.Abs(metrics.averageCost-16.6666666667) > 0.01 {
+		t.Fatalf("averageCost should be weighted mean, got %.6f", metrics.averageCost)
+	}
+	if math.Abs(metrics.medianCost-20) > 0.01 {
+		t.Fatalf("medianCost should retain the 50%% cumulative cost point, got %.6f", metrics.medianCost)
+	}
+	if len(metrics.distribution) != 150 {
+		t.Fatalf("expected 150 fixed-width histogram buckets, got %d", len(metrics.distribution))
+	}
+	totalShare := 0.0
+	nonZeroBuckets := 0
+	for index, bucket := range metrics.distribution {
+		if bucket.Price <= 0 || bucket.Share < 0 || (index > 0 && bucket.Price <= metrics.distribution[index-1].Price) {
+			t.Fatalf("invalid histogram bucket order/value: %+v", metrics.distribution)
+		}
+		if bucket.Share > 0 {
+			nonZeroBuckets++
+		}
+		totalShare += bucket.Share
+	}
+	if nonZeroBuckets != 2 {
+		t.Fatalf("expected two occupied price buckets, got %d", nonZeroBuckets)
+	}
+	if math.Abs(totalShare-1) > 1e-8 {
+		t.Fatalf("histogram share should sum to 1, got %.12f", totalShare)
+	}
+}

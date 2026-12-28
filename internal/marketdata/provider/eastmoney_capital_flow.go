@@ -144,8 +144,12 @@ func (p *Eastmoney) FetchCapitalFlow(ctx context.Context, rawSymbol string) (*mo
 	}
 
 	now := providerNowUTC()
+	history := make([]model.CapitalFlowObservation, 0, len(observations))
+	for _, observation := range observations {
+		history = append(history, model.CapitalFlowObservation{TradeDate: observation.date, MainNetInflow: observation.amount})
+	}
 	out := &model.CapitalFlow{
-		Symbol: symbol, ProviderDate: observations[0].date,
+		Symbol: symbol, ProviderDate: observations[0].date, History: history,
 		SourceVersion: eastmoneyCapitalFlowVersion, Observations: len(observations),
 		Source: p.Name(), FetchedAt: now, QualityStatus: model.QualityDegraded,
 		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed", "eastmoney_daily_main_net_inflow_series"},
