@@ -14,7 +14,7 @@ test("普通设置页不再读取或修改服务端内部 Quant 授权策略", a
       document: { querySelector: () => null },
       settings: {}
     });
-    await binding.refreshPolicies();
+    assert.equal(binding.refreshPolicies, undefined);
     assert.equal(requests, 0);
   } finally {
     globalThis.fetch = originalFetch;
