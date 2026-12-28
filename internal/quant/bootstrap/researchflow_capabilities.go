@@ -508,9 +508,9 @@ func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]str
 	}
 }
 
-// ResearchflowAllStageResultTypes 返回 Quant 已接入 Researchflow 的完整 StageCode → ResultType 映射。
+// ResearchflowExtendedStageResultTypes 返回 Quant 已接入 Researchflow 的完整 StageCode → ResultType 映射。
 // 完整报告投影器使用更窄的 ResearchflowStageResultTypes，避免把独立研究结果误当成报告输入。
-func (c *ResearchflowCapabilities) ResearchflowAllStageResultTypes() map[string]string {
+func (c *ResearchflowCapabilities) ResearchflowExtendedStageResultTypes() map[string]string {
 	if c == nil {
 		return map[string]string{}
 	}
