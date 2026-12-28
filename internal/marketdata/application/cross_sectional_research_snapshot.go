@@ -222,7 +222,8 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 			RequiredFields:           append([]string(nil), request.RequiredFields...),
 			AllowedProviderCodes:     append([]string(nil), request.AllowedProviderCodes...),
 			DecisionAsOf:             decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
-			FeatureAdjustmentBasis: request.FeatureAdjustmentBasis, OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+			FeatureAdjustmentBasis:   request.FeatureAdjustmentBasis,
+			OutcomeAdjustmentBasis:   request.OutcomeAdjustmentBasis,
 		}
 		child, buildErr := c.buildSnapshot(ctx, childRequest, purpose, callerRef, calendar)
 		if buildErr != nil {
