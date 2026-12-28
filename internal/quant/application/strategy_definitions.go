@@ -109,7 +109,7 @@ func (service *StrategyDefinitionsService) GetVersion(
 func (service *StrategyDefinitionsService) List(
 	ctx context.Context, before *strategy.Cursor, limit int,
 ) ([]strategy.Strategy, error) {
-	if service == nil || service.repository == nil || ctx == nil || limit < 1 || limit > 50 {
+	if service == nil || service.repository == nil || ctx == nil || limit < 1 || limit > 51 {
 		return nil, ErrStrategyDefinitionsUnavailable
 	}
 	if before != nil && (before.CreatedAt.IsZero() || strategy.ValidateReference(before.StrategyRef) != nil) {
