@@ -35,11 +35,11 @@ func (f *crossSectionalBatchPolicyResolverFake) ResolveCurrentDataAuthorizationP
 var _ app.TradingCalendarReader = crossSectionalBatchCalendarReaderFunc(nil)
 
 type crossSectionalBatchSnapshotRepositoryFake struct {
-	batch            app.CrossSectionalResearchBatchSnapshot
-	batchSaveCalls   int
-	singleSaveCalls  int
-	decisionStore    *dataAuthorizationDecisionStoreFake
-	currentPolicy    authorization.CurrentPolicy
+	batch           app.CrossSectionalResearchBatchSnapshot
+	batchSaveCalls  int
+	singleSaveCalls int
+	decisionStore   *dataAuthorizationDecisionStoreFake
+	currentPolicy   authorization.CurrentPolicy
 }
 
 func (f *crossSectionalBatchSnapshotRepositoryFake) SaveCrossSectionalResearchSnapshot(context.Context, app.CrossSectionalResearchSnapshot) error {
@@ -189,7 +189,7 @@ func TestCrossSectionalResearchBatchCreatorUsesOneCalendarOneParentAndOneAuthori
 			{DecisionDate: "2026-12-23", DecisionAsOf: secondDecisionAsOf, ForwardReturnTradingDays: 1},
 		},
 		RequiredFields: []string{"close"}, AllowedProviderCodes: []string{"baostock"},
-		ResearchSystemAsOf: systemAsOf,
+		ResearchSystemAsOf:     systemAsOf,
 		FeatureAdjustmentBasis: app.AdjustmentBackward, OutcomeAdjustmentBasis: app.AdjustmentForward,
 	}, "quant_analysis")
 	if err != nil {
