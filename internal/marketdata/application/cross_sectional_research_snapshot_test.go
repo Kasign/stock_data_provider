@@ -166,7 +166,7 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 			},
 			OutcomeBaseClose: &closeValue, OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
 			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
-			OutcomeBaseEvidence: &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
+			OutcomeBaseEvidence:                   &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
 			OutcomeBaseAdjustmentAlgorithmVersion: outcomeVersion,
 			FeatureBars: []app.CrossSectionalResearchBar{{
 				TradeDate: "2026-12-24", Close: &closeValue,
@@ -182,8 +182,8 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 	payload := app.CrossSectionalResearchPayload{
 		FeatureAdjustmentBasis: app.AdjustmentBackward,
 		OutcomeAdjustmentBasis: app.AdjustmentForward,
-		FeatureTradingDates: []string{"2026-12-24"},
-		OutcomeTradingDates: []string{"2026-12-25"},
+		FeatureTradingDates:    []string{"2026-12-24"},
+		OutcomeTradingDates:    []string{"2026-12-25"},
 		Securities: []app.CrossSectionalResearchSecurity{
 			makeSecurity("600000.SH", "feature-v1", "outcome-v1"),
 			makeSecurity("600001.SH", "feature-v2", "outcome-v2"),
