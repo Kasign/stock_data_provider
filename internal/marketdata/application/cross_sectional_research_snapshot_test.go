@@ -164,7 +164,7 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 				Symbol: symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
 				SourceRef: "explicit_symbols", QualityStatus: app.QualityValid,
 			},
-			OutcomeBaseClose: &closeValue, OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
+			OutcomeBaseClose: &closeValue, OutcomeBaseTradeDate: "2026-12-24", OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
 			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
 			OutcomeBaseEvidence:                   &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
 			OutcomeBaseAdjustmentAlgorithmVersion: outcomeVersion,

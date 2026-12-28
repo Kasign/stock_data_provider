@@ -68,6 +68,7 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 		baseClose := item.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:           &baseClose,
+			OutcomeBaseTradeDate:       "2026-12-11",
 			OutcomeBaseAdjustmentBasis: "none",
 			OutcomeBaseSourceRef:       "source:daily:outcome-base:" + item.symbol,
 			OutcomeBaseQualityStatus:   "valid",

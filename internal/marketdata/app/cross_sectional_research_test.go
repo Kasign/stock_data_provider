@@ -85,6 +85,7 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 				QualityStatus:              QualityValid,
 			}},
 			OutcomeBaseClose:                      &baseCloseValue,
+			OutcomeBaseTradeDate:                  "2026-12-24",
 			OutcomeBaseAdjustmentBasis:            AdjustmentNone,
 			OutcomeBaseSourceRef:                  "provider-a",
 			OutcomeBaseQualityStatus:              QualityValid,

@@ -100,6 +100,7 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 		QualityStatus:                  "valid",
 		Securities: []ResearchSecurityPanel{{
 			OutcomeBaseClose:           &outcomeBaseClose,
+			OutcomeBaseTradeDate:       request.DecisionDate,
 			OutcomeBaseAdjustmentBasis: "none",
 			OutcomeBaseSourceRef:       "source:daily-bar:outcome-base",
 			OutcomeBaseQualityStatus:   "valid",
@@ -256,7 +257,7 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 				SecurityID: "security:600000.SH", Symbol: "600000.SH", StatusOnDecision: "listed",
 				SourceRef: "identity:test", QualityStatus: "valid",
 			},
-			OutcomeBaseClose: &baseClose, OutcomeBaseAdjustmentBasis: "forward_adjusted",
+			OutcomeBaseClose: &baseClose, OutcomeBaseTradeDate: request.DecisionDate, OutcomeBaseAdjustmentBasis: "forward_adjusted",
 			OutcomeBaseSourceRef: "outcome-base:test", OutcomeBaseQualityStatus: "valid",
 			OutcomeBaseEvidence: evidence, OutcomeBaseAdjustmentAlgorithmVersion: "out-v1",
 			FeatureBars: []ResearchDailyBar{

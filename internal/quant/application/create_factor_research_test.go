@@ -115,6 +115,7 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 		baseClose := member.decisionClose
 		panel := researchdata.ResearchSecurityPanel{
 			OutcomeBaseClose:           &baseClose,
+			OutcomeBaseTradeDate:       "2026-12-11",
 			OutcomeBaseAdjustmentBasis: "none",
 			OutcomeBaseSourceRef:       "source:daily:outcome-base:" + member.symbol,
 			OutcomeBaseQualityStatus:   "valid",
