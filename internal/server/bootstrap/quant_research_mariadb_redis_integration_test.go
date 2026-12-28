@@ -19,6 +19,7 @@ import (
 
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	marketdataconfig "example.com/stock-analysis-flow/internal/marketdata/config"
+	marketdatamodel "example.com/stock-analysis-flow/internal/marketdata/model"
 	marketdatarepository "example.com/stock-analysis-flow/internal/marketdata/repository"
 	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsapp "example.com/stock-analysis-flow/internal/news/app"
@@ -40,7 +41,63 @@ import (
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
 
+
 const quantResearchL3TestEnv = "QUANT_RESEARCH_MARIADB_REDIS_L3_TEST"
+
+// seedQuantFactorResearchL3Calendar 为横截面快照提供覆盖 Run 截止日期的独立日历。
+// 只把 L3 已写入真实历史 K 线的日期标记为交易日，避免合成不存在的行情覆盖。
+func seedQuantFactorResearchL3Calendar(
+	t *testing.T, ctx context.Context, db *sql.DB, store *marketdatarepository.Store,
+) {
+	t.Helper()
+	var databaseNow time.Time
+	if err := db.QueryRowContext(ctx, "SELECT UTC_TIMESTAMP(6)").Scan(&databaseNow); err != nil {
+		t.Fatalf("read MariaDB clock for factor-research calendar: %v", err)
+	}
+	databaseNow = databaseNow.UTC()
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		t.Fatalf("load Shanghai timezone for factor-research calendar: %v", err)
+	}
+	calendarEndDate := databaseNow.In(shanghai).Format("2006-01-02")
+	if databaseNow.In(shanghai).Hour() < 15 {
+		calendarEndDate = databaseNow.In(shanghai).AddDate(0, 0, -1).Format("2006-01-02")
+	}
+	const calendarStartDate = "2026-09-25"
+	start, err := time.Parse("2006-01-02", calendarStartDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	end, err := time.Parse("2006-01-02", calendarEndDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tradingDates := make(map[string]struct{})
+	for _, date := range l3SeedTradingDates(t, l3SeedBarsCount) {
+		if date >= calendarStartDate && date <= calendarEndDate {
+			tradingDates[date] = struct{}{}
+		}
+	}
+	items := make([]marketdatamodel.TradingCalendarDay, 0, int(end.Sub(start)/(24*time.Hour))+1)
+	tradingDays := 0
+	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
+		date := day.Format("2006-01-02")
+		_, isTradingDay := tradingDates[date]
+		items = append(items, marketdatamodel.TradingCalendarDay{Date: date, IsTradingDay: isTradingDay})
+		if isTradingDay {
+			tradingDays++
+		}
+	}
+	snapshot := &marketdatamodel.TradingCalendarSnapshot{
+		Market: "cn_a_share", StartDate: calendarStartDate, EndDate: calendarEndDate,
+		TotalDays: len(items), TradingDays: tradingDays, Items: items,
+		Source: "l3-factor-research-calendar", SourceVersion: "l3-factor-research-calendar-v1",
+		FetchedAt: databaseNow.Add(-3 * time.Hour), QualityStatus: marketdatamodel.QualityValid,
+	}
+	if ref, _, saveErr := store.SaveTradingCalendarSnapshot(ctx, snapshot, databaseNow.Add(-time.Minute)); saveErr != nil || ref == "" {
+		t.Fatalf("save cross-sectional L3 trading calendar ref=%q err=%v", ref, saveErr)
+	}
+}
 
 func containsString(values []string, target string) bool {
 	for _, value := range values {
