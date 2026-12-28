@@ -2557,24 +2557,33 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
 		}
+		providerStarted := time.Now()
+		s.logger.Debug("chip-distribution provider request started", "provider", p.Name(), "symbol", symbol)
 		item, fetchErr := p.FetchChipDistribution(ctx, symbol)
 		if fetchErr != nil {
 			failures = append(failures, p.Name()+": "+fetchErr.Error())
+			s.logger.Warn("chip-distribution provider request failed", "provider", p.Name(), "symbol", symbol, "duration_ms", time.Since(providerStarted).Milliseconds(), "stage", "fetch", "error", fetchErr)
 			continue
 		}
 		if item == nil {
-			failures = append(failures, p.Name()+": empty chip-distribution response")
+			failure := errors.New("empty chip-distribution response")
+			failures = append(failures, p.Name()+": "+failure.Error())
+			s.logger.Warn("chip-distribution provider response rejected", "provider", p.Name(), "symbol", symbol, "duration_ms", time.Since(providerStarted).Milliseconds(), "stage", "empty_response", "error", failure)
 			continue
 		}
 		itemSymbol, symbolErr := normalize.NormalizeSymbol(item.Symbol)
 		if symbolErr != nil || itemSymbol != symbol {
-			failures = append(failures, p.Name()+": chip response symbol mismatch")
+			failure := errors.New("chip response symbol mismatch")
+			failures = append(failures, p.Name()+": "+failure.Error())
+			s.logger.Warn("chip-distribution provider response rejected", "provider", p.Name(), "symbol", symbol, "duration_ms", time.Since(providerStarted).Milliseconds(), "stage", "symbol_validation", "error", failure)
 			continue
 		}
 		item.Symbol = symbol
 		providerSource := strings.TrimSpace(item.Source)
 		if providerSource != "" && providerSource != p.Name() {
-			failures = append(failures, p.Name()+": chip-distribution source does not match Provider.Name()")
+			failure := errors.New("chip-distribution source does not match Provider.Name()")
+			failures = append(failures, p.Name()+": "+failure.Error())
+			s.logger.Warn("chip-distribution provider response rejected", "provider", p.Name(), "symbol", symbol, "duration_ms", time.Since(providerStarted).Milliseconds(), "stage", "source_validation", "error", failure)
 			continue
 		}
 		if providerSource == "" {
@@ -2591,6 +2600,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 		}
 		if err := validateChipDistributionSnapshotAt(symbol, item, s.nowUTC()); err != nil {
 			failures = append(failures, p.Name()+": "+err.Error())
+			s.logger.Warn("chip-distribution provider response rejected", "provider", p.Name(), "symbol", symbol, "duration_ms", time.Since(providerStarted).Milliseconds(), "stage", "snapshot_validation", "error", err)
 			continue
 		}
 		switch item.QualityStatus {
@@ -2601,18 +2611,21 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 					s.logger.Warn("chip cache write failed", "error", cacheErr)
 				}
 			}
+			s.logger.Info("chip-distribution provider response accepted", "provider", p.Name(), "symbol", symbol, "quality", item.QualityStatus, "duration_ms", time.Since(providerStarted).Milliseconds())
 			return item, false, nil
 		case model.QualityDegraded:
 			// degraded 仍可使用，但先保留候选并继续寻找 valid 或指标更完整的来源。
 			if betterChipDistributionSnapshot(item, degradedCandidate) {
 				degradedCandidate = item
 			}
+			s.logger.Info("chip-distribution provider returned degraded candidate", "provider", p.Name(), "symbol", symbol, "estimated", chipDistributionIsEstimated(item), "duration_ms", time.Since(providerStarted).Milliseconds())
 		case model.QualityUnknown:
 			// unknown 即使带有指标也不能抢先返回，留到所有可用来源都尝试后再决定。
 			if betterChipDistributionSnapshot(item, unknownCandidate) {
 				unknownCandidate = item
 			}
 			failures = append(failures, p.Name()+": chip-distribution quality is unknown")
+			s.logger.Warn("chip-distribution provider returned unknown-quality candidate", "provider", p.Name(), "symbol", symbol, "estimated", chipDistributionIsEstimated(item), "duration_ms", time.Since(providerStarted).Milliseconds())
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -2679,6 +2692,13 @@ func betterChipDistributionSnapshot(candidate, current *model.ChipDistribution) 
 	if current == nil {
 		return true
 	}
+	// 东财结果由日 K 和换手率估算；妙想返回的是上游指标。
+	// 比较候选时先保护数据来源真实性，再比较指标数量和源端日期。
+	candidateEstimated := chipDistributionIsEstimated(candidate)
+	currentEstimated := chipDistributionIsEstimated(current)
+	if candidateEstimated != currentEstimated {
+		return !candidateEstimated
+	}
 	metricCount := func(item *model.ChipDistribution) int {
 		count := 0
 		for _, value := range []*float64{
@@ -2707,6 +2727,23 @@ func betterChipDistributionSnapshot(candidate, current *model.ChipDistribution) 
 		currentDate = current.Date
 	}
 	return candidateDate > currentDate
+}
+
+// chipDistributionIsEstimated 识别项目自行估算的筹码结果，避免字段多就覆盖上游真实指标。
+func chipDistributionIsEstimated(item *model.ChipDistribution) bool {
+	if item == nil {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(item.Source), "eastmoney") {
+		return true
+	}
+	for _, reason := range item.QualityReasons {
+		if reason == "chip_metrics_computed_from_latest_120_daily_bars" ||
+			reason == "daily_ohlc_based_turnover_estimation" {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model.CapitalFlow, bool, error) {
