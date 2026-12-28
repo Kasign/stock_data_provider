@@ -164,7 +164,16 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		ExcludedDates: excludedDates, Config: parameters.Config,
 	})
 	if err != nil {
-		return quantStageFailed(request, "quant_backtest_execution_failed", err), nil
+		reasonCode := "quant_backtest_execution_failed"
+		switch {
+		case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+			reasonCode = "quant_backtest_cancelled"
+		case errors.Is(err, quantapplication.ErrStrategyEvaluationInput):
+			reasonCode = "quant_backtest_strategy_evaluation_failed"
+		case errors.Is(err, quantbacktest.ErrInvalidInput):
+			reasonCode = "quant_backtest_engine_failed"
+		}
+		return quantStageFailed(request, reasonCode, err), nil
 	}
 	// 当前日线快照只冻结 Run SystemAsOf，不能伪称已还原每个历史日的首次可见版本。
 	result.Limitations = append(result.Limitations,
