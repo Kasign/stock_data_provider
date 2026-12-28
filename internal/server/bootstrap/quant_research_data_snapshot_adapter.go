@@ -299,7 +299,6 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 	return result, nil
 }
 
-
 // mapCrossSectionalResearchSnapshot 将已验证的 Data 子快照转换为 Quant DTO。
 func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectionalResearchSnapshot) (quantcontract.ResearchDataSnapshot, error) {
 	if err := snapshot.Verify(); err != nil {
