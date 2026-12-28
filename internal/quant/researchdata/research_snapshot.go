@@ -411,6 +411,7 @@ func validResearchTradingDates(dates []string, startDate, endDate string, includ
 
 func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, requiredFields []string, adjustmentBasis, adjustmentAlgorithmVersion string, allowedProviderCodes, missingReasons []string, outcome bool) error {
 	previousDate := ""
+	seriesAlgorithmVersion := ""
 	for _, bar := range bars {
 		// 日线以交易日作为业务时间边界；不要求 Provider 额外提供精确到秒的发布时间。
 		if !validResearchDate(bar.TradeDate) || bar.TradeDate < startDate || bar.TradeDate > endDate ||
@@ -422,6 +423,11 @@ func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, re
 			(adjustmentBasis == "none" && bar.AdjustmentAlgorithmVersion != "") ||
 			(len(allowedProviderCodes) > 0 && !containsResearchString(allowedProviderCodes, bar.ProviderCode)) {
 			return fmt.Errorf("invalid daily bar identity, order, or evidence")
+		}
+		if seriesAlgorithmVersion == "" {
+			seriesAlgorithmVersion = bar.AdjustmentAlgorithmVersion
+		} else if seriesAlgorithmVersion != bar.AdjustmentAlgorithmVersion {
+			return fmt.Errorf("daily bars mix adjustment algorithms within one security series")
 		}
 		if outcome && bar.TradeDate <= startDate {
 			return fmt.Errorf("outcome bar must be after DecisionDate")

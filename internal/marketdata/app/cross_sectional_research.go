@@ -211,6 +211,7 @@ func validCrossSectionalTradingDates(dates []string, start, end string, includeS
 
 func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start, end string, basis AdjustmentBasis, algorithmVersion string, tradingDates []string) error {
 	previous := ""
+	seriesAlgorithmVersion := ""
 	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
 			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis ||
@@ -222,6 +223,11 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
 		}
 		previous = bar.TradeDate
+		if seriesAlgorithmVersion == "" {
+			seriesAlgorithmVersion = bar.AdjustmentAlgorithmVersion
+		} else if seriesAlgorithmVersion != bar.AdjustmentAlgorithmVersion {
+			return fmt.Errorf("bar %d mixes adjustment algorithms within one security series", i)
+		}
 		if bar.TradingStatus != "traded" {
 			return fmt.Errorf("bar %d has an unsupported trading status", i)
 		}

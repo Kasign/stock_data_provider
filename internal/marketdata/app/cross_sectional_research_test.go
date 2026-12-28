@@ -191,3 +191,21 @@ func TestCrossSectionalResearchPayloadRejectsUnknownTradingStatus(t *testing.T) 
 		t.Fatal("a daily bar with an ungrounded trading status was accepted")
 	}
 }
+
+
+func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeries(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.FeatureAdjustmentBasis = AdjustmentBackward
+	payload.FeatureAdjustmentAlgorithmVersion = ""
+	payload.Securities[0].FeatureBars[0].AdjustmentBasis = AdjustmentBackward
+	payload.Securities[0].FeatureBars[0].AdjustmentAlgorithmVersion = "feature-v1"
+	second := payload.Securities[0].FeatureBars[0]
+	second.TradeDate = "2026-12-23"
+	second.AdjustmentAlgorithmVersion = "feature-v2"
+	payload.HistoryStartDate = "2026-12-23"
+	payload.FeatureTradingDates = []string{"2026-12-23", "2026-12-24"}
+	payload.Securities[0].FeatureBars = append(payload.Securities[0].FeatureBars, second)
+	if err := payload.Validate(); err == nil {
+		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
+	}
+}
