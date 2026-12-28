@@ -283,3 +283,16 @@ func TestQuantStrategyHTTPRejectsMalformedInputBeforeApplicationCall(t *testing.
 		t.Fatal("Quant contract must preserve the domain version conflict identity")
 	}
 }
+
+
+func TestQuantStrategyHTTPStoredDefinitionCorruptionIsServerError(t *testing.T) {
+	stub := &quantStrategyDefinitionsStub{listErr: errors.Join(quantcontract.ErrStrategyStoredDefinitionCorrupt, quantcontract.ErrStrategyInvalidDefinition)}
+	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
+	request.AddCookie(cookie)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusInternalServerError || !strings.Contains(response.Body.String(), "quant.strategy_stored_definition_corrupt") {
+		t.Fatalf("stored corruption status=%d body=%s; want internal server error classification", response.Code, response.Body.String())
+	}
+}
