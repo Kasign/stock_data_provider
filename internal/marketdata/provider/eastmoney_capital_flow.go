@@ -136,9 +136,6 @@ func (p *Eastmoney) FetchCapitalFlow(ctx context.Context, rawSymbol string) (*mo
 	sort.Slice(observations, func(i, j int) bool {
 		return observations[i].date > observations[j].date
 	})
-	if len(observations) > 10 {
-		observations = observations[:10]
-	}
 	if len(observations) == 0 {
 		return nil, errors.New("Eastmoney capital-flow response contains no usable observations")
 	}
