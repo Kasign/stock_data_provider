@@ -48,3 +48,12 @@ func TestFetchChipDistributionUsesForwardAdjustedDailyBars(t *testing.T) {
 		t.Fatalf("expected a calculated chip snapshot, got %+v", result)
 	}
 }
+
+
+func TestProviderMarketDateUsesAshareMarketTimezone(t *testing.T) {
+	// UTC 已进入次日，但中国市场仍按东八区日历日期请求行情。
+	utc := time.Date(2026, 1, 1, 16, 30, 0, 0, time.UTC)
+	if got := providerMarketDate(utc); got != "20260102" {
+		t.Fatalf("providerMarketDate() = %q, want A-share market date 20260102", got)
+	}
+}
