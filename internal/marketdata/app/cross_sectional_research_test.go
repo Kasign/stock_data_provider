@@ -191,7 +191,6 @@ func TestCrossSectionalResearchPayloadRejectsUnknownTradingStatus(t *testing.T) 
 	}
 }
 
-
 func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeries(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	payload.FeatureAdjustmentBasis = AdjustmentBackward
