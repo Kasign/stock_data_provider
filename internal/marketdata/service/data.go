@@ -2524,7 +2524,12 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 	if len(chipProviders) == 0 {
 		return nil, false, errors.New("no enabled chip-distribution provider")
 	}
-	key := "md:v2:chip:" + symbol
+	providerNames := make([]string, 0, len(chipProviders))
+	for _, p := range chipProviders {
+		providerNames = append(providerNames, strings.TrimSpace(p.Name()))
+	}
+	// 缓存键包含完整 Provider 顺序，配置变化后不会复用旧来源链的选择结果。
+	key := "md:v3:chip:" + strings.Join(providerNames, ",") + ":" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.ChipDistribution
 		if json.Unmarshal(data, &item) == nil && validateChipDistributionSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
@@ -2547,7 +2552,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 		s.logger.Warn("chip cache read failed", "error", cacheErr)
 	}
 	var failures []string
-	var unknownCandidate *model.ChipDistribution
+	var degradedCandidate, unknownCandidate *model.ChipDistribution
 	for _, p := range chipProviders {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
@@ -2588,23 +2593,38 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 			failures = append(failures, p.Name()+": "+err.Error())
 			continue
 		}
-		if item.QualityStatus == model.QualityUnknown {
-			// Metrics may be present while their source quality remains unknown; try another source first.
-			if betterUnknownChipDistribution(item, unknownCandidate) {
+		switch item.QualityStatus {
+		case model.QualityValid:
+			// valid 已通过完整质量门禁，优先返回，不再增加后续 Provider 请求。
+			if encoded, encodeErr := json.Marshal(item); encodeErr == nil {
+				if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
+					s.logger.Warn("chip cache write failed", "error", cacheErr)
+				}
+			}
+			return item, false, nil
+		case model.QualityDegraded:
+			// degraded 仍可使用，但先保留候选并继续寻找 valid 或指标更完整的来源。
+			if betterChipDistributionSnapshot(item, degradedCandidate) {
+				degradedCandidate = item
+			}
+		case model.QualityUnknown:
+			// unknown 即使带有指标也不能抢先返回，留到所有可用来源都尝试后再决定。
+			if betterChipDistributionSnapshot(item, unknownCandidate) {
 				unknownCandidate = item
 			}
 			failures = append(failures, p.Name()+": chip-distribution quality is unknown")
-			continue
 		}
-		if encoded, encodeErr := json.Marshal(item); encodeErr == nil {
-			if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
-				s.logger.Warn("chip cache write failed", "error", cacheErr)
-			}
-		}
-		return item, false, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
+	}
+	if degradedCandidate != nil {
+		if encoded, encodeErr := json.Marshal(degradedCandidate); encodeErr == nil {
+			if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
+				s.logger.Warn("chip degraded cache write failed", "symbol", symbol, "error", cacheErr)
+			}
+		}
+		return degradedCandidate, false, nil
 	}
 	if unknownCandidate != nil {
 		unknownCandidate.QualityStatus = model.QualityUnknown
@@ -2619,8 +2639,8 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 	return nil, false, fmt.Errorf("all chip-distribution providers failed: %s", strings.Join(failures, " | "))
 }
 
-// betterUnknownCapitalFlowSnapshot 在回退耗尽后优先保留金额指标更多的候选；同指标数时优先较新的源端日期。
-func betterUnknownCapitalFlowSnapshot(candidate, current *model.CapitalFlow) bool {
+// betterCapitalFlowSnapshot 在同一质量等级内优先保留金额指标和有效历史观测更多的候选；同指标数时优先较新的源端日期。
+func betterCapitalFlowSnapshot(candidate, current *model.CapitalFlow) bool {
 	if candidate == nil {
 		return false
 	}
@@ -2634,7 +2654,11 @@ func betterUnknownCapitalFlowSnapshot(candidate, current *model.CapitalFlow) boo
 				count++
 			}
 		}
-		count += len(item.History)
+		for _, observation := range item.History {
+			if observation.MainNetInflow != nil {
+				count++
+			}
+		}
 		return count
 	}
 	left, right := metricCount(candidate), metricCount(current)
@@ -2647,8 +2671,8 @@ func betterUnknownCapitalFlowSnapshot(candidate, current *model.CapitalFlow) boo
 	return candidate.Observations > current.Observations
 }
 
-// betterUnknownChipDistribution 在回退耗尽后优先保留成本区间、获利比例和集中度字段更多的候选。
-func betterUnknownChipDistribution(candidate, current *model.ChipDistribution) bool {
+// betterChipDistributionSnapshot 在同一质量等级内优先保留成本区间、获利比例、集中度和分布字段更多的候选。
+func betterChipDistributionSnapshot(candidate, current *model.ChipDistribution) bool {
 	if candidate == nil {
 		return false
 	}
@@ -2697,7 +2721,12 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 		return nil, false, err
 	}
 	providers := s.CapitalFlowProviders()
-	key := "md:v2:capital-flow:" + symbol
+	providerNames := make([]string, 0, len(providers))
+	for _, p := range providers {
+		providerNames = append(providerNames, strings.TrimSpace(p.Name()))
+	}
+	// 缓存键包含完整 Provider 顺序，配置变化后不会复用旧来源链的选择结果。
+	key := "md:v3:capital-flow:" + strings.Join(providerNames, ",") + ":" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.CapitalFlow
 		if json.Unmarshal(data, &item) == nil && validateCapitalFlowSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
@@ -2724,7 +2753,7 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 		return nil, false, errors.New("no enabled capital-flow provider")
 	}
 	var failures []string
-	var unknownCandidate *model.CapitalFlow
+	var degradedCandidate, unknownCandidate *model.CapitalFlow
 	for _, p := range providers {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
@@ -2765,23 +2794,38 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 			failures = append(failures, p.Name()+": "+err.Error())
 			continue
 		}
-		if item.QualityStatus == model.QualityUnknown {
+		switch item.QualityStatus {
+		case model.QualityValid:
+			// valid 已通过完整质量门禁，优先返回，不再增加后续 Provider 请求。
+			if encoded, encodeErr := json.Marshal(item); encodeErr == nil {
+				if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
+					s.logger.Warn("capital-flow cache write failed", "error", cacheErr)
+				}
+			}
+			return item, false, nil
+		case model.QualityDegraded:
+			// degraded 仍可使用，但先保留候选并继续寻找 valid 或指标更完整的来源。
+			if betterCapitalFlowSnapshot(item, degradedCandidate) {
+				degradedCandidate = item
+			}
+		case model.QualityUnknown:
 			// unknown 即使包含数值也不能抢先返回；优先给后续来源机会。
-			if betterUnknownCapitalFlowSnapshot(item, unknownCandidate) {
+			if betterCapitalFlowSnapshot(item, unknownCandidate) {
 				unknownCandidate = item
 			}
 			failures = append(failures, p.Name()+": capital-flow quality is unknown")
-			continue
 		}
-		if encoded, encodeErr := json.Marshal(item); encodeErr == nil {
-			if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
-				s.logger.Warn("capital-flow cache write failed", "error", cacheErr)
-			}
-		}
-		return item, false, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
+	}
+	if degradedCandidate != nil {
+		if encoded, encodeErr := json.Marshal(degradedCandidate); encodeErr == nil {
+			if cacheErr := s.cache.Set(ctx, key, encoded, 5*time.Minute); cacheErr != nil {
+				s.logger.Warn("capital-flow degraded cache write failed", "symbol", symbol, "error", cacheErr)
+			}
+		}
+		return degradedCandidate, false, nil
 	}
 	if unknownCandidate != nil {
 		unknownCandidate.QualityStatus = model.QualityUnknown
