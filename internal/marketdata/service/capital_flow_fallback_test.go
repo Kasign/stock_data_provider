@@ -266,3 +266,29 @@ func TestValidateCapitalFlowAcceptsUsableHistoryWithoutSummaryAggregates(t *test
 		t.Fatalf("usable daily history should remain available without summary aggregates: %v", err)
 	}
 }
+
+
+func TestCapitalFlowRetainsUsableHistoryWhenLatestSummaryIsMissing(t *testing.T) {
+	item := capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)
+	today := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")
+	previous := time.Now().In(marketLocation()).AddDate(0, 0, -2).Format("2006-01-02")
+	prior := 90.0
+	item.ProviderDate = today
+	item.MainNetInflow = nil
+	item.Inflow5D = nil
+	item.Inflow10D = nil
+	item.Observations = 2
+	item.History = []model.CapitalFlowObservation{
+		{TradeDate: today},
+		{TradeDate: previous, MainNetInflow: &prior},
+	}
+	provider := &capitalFlowFallbackTestProvider{name: "eastmoney", item: item}
+	got, cacheHit, err := capitalFlowServiceForFallbackTest(provider).CapitalFlow(context.Background(), "600519.SH")
+	if err != nil || cacheHit {
+		t.Fatalf("CapitalFlow returned cacheHit=%v err=%v", cacheHit, err)
+	}
+	if got == nil || len(got.History) != 2 || got.History[1].MainNetInflow == nil ||
+		*got.History[1].MainNetInflow != prior || got.MainNetInflow != nil {
+		t.Fatalf("usable partial history should survive a missing latest summary: %+v", got)
+	}
+}

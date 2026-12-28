@@ -41,3 +41,20 @@ func TestCalculateEastmoneyChipMetricsReturnsHistogramAndWeightedAverage(t *test
 		t.Fatalf("histogram share should sum to 1, got %.12f", totalShare)
 	}
 }
+
+
+func TestCalculateEastmoneyChipMetricsTrimsEmptyOuterBuckets(t *testing.T) {
+	rows := []eastmoneyChipKline{
+		{date: "2026-12-26", open: 10, close: 10, high: 10, low: 10, turnoverRate: 50},
+	}
+	metrics, err := calculateEastmoneyChipMetrics(rows)
+	if err != nil {
+		t.Fatalf("calculateEastmoneyChipMetrics() error = %v", err)
+	}
+	if len(metrics.distribution) != 1 {
+		t.Fatalf("flat-price sample should not expose 149 empty buckets, got %d", len(metrics.distribution))
+	}
+	if metrics.distribution[0].Price != 10 || math.Abs(metrics.distribution[0].Share-1) > 1e-8 {
+		t.Fatalf("unexpected compact histogram: %+v", metrics.distribution)
+	}
+}

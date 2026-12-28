@@ -2444,6 +2444,13 @@ func validateCapitalFlowSnapshotAt(symbol string, item *model.CapitalFlow, now t
 			hasUsableMetric = true
 		}
 	}
+	// 最新汇总值可能缺失，但历史窗口仍可能包含可用观测；不能因此丢弃整条历史曲线。
+	for _, observation := range item.History {
+		if observation.MainNetInflow != nil {
+			hasUsableMetric = true
+			break
+		}
+	}
 	if !hasUsableMetric {
 		for _, observation := range item.History {
 			if observation.MainNetInflow != nil {

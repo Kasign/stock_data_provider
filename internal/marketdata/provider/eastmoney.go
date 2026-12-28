@@ -1593,12 +1593,23 @@ func calculateEastmoneyChipMetrics(rows []eastmoneyChipKline) (eastmoneyChipMetr
 	out := eastmoneyChipMetrics{
 		averageCost:  weightedCost / total,
 		medianCost:   costFor(total * 0.5),
-		distribution: make([]model.ChipDistributionBucket, 0, factor),
+			distribution: make([]model.ChipDistributionBucket, 0, factor),
 	}
+	firstOccupied, lastOccupied := -1, -1
 	for index, value := range chips {
+		if value <= 0 {
+			continue
+		}
+		if firstOccupied < 0 {
+			firstOccupied = index
+		}
+		lastOccupied = index
+	}
+	// 只返回有筹码质量覆盖的价格区间，避免窄幅/横盘样本被空桶拉长坐标轴。
+	for index := firstOccupied; index <= lastOccupied; index++ {
 		out.distribution = append(out.distribution, model.ChipDistributionBucket{
 			Price: minPrice + float64(index)*accuracy,
-			Share: value / total,
+			Share: chips[index] / total,
 		})
 	}
 	if out.averageCost <= 0 || math.IsNaN(out.averageCost) || math.IsInf(out.averageCost, 0) ||
