@@ -10,8 +10,8 @@ import (
 
 func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 	entries := resultAssociationOutputEntries()
-	if len(entries) != 4 {
-		t.Fatalf("association output entry count = %d, want 4", len(entries))
+	if len(entries) != 6 {
+		t.Fatalf("association output entry count = %d, want 6", len(entries))
 	}
 	seen := make(map[string]struct{}, len(entries))
 	for _, entry := range entries {
@@ -29,6 +29,8 @@ func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 		quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode,
 		quantstagecontract.RiskStageCode,
+		quantstagecontract.FactorResearchStageCode,
+		quantstagecontract.FactorResearchSeriesStageCode,
 	} {
 		if _, ok := seen[code]; !ok {
 			t.Fatalf("Quant result-bearing Stage %q has no association output entry", code)
@@ -46,15 +48,38 @@ func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	factorResearchPayload, err := json.Marshal(quantstage.FactorResearchStageOutput{
+		SchemaVersion: quantstage.FactorResearchStageOutputSchemaVersion,
+		ResultID: resultID, ResultType: "factor_research",
+		PayloadSchemaVersion: quantstage.FactorResearchSchemaVersion, SnapshotRef: "snapshot_ref_1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	factorResearchSeriesPayload, err := json.Marshal(quantstage.FactorResearchSeriesStageOutput{
+		SchemaVersion: quantstage.FactorResearchSeriesStageOutputSchemaVersion,
+		ResultID: resultID, ResultType: "factor_research_series",
+		PayloadSchemaVersion: quantstage.FactorResearchSeriesSchemaVersion, BatchSnapshotRef: "batch_snapshot_ref_1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, stageCode := range []string{
 		quantstagecontract.SMA20StageCode,
 		quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode,
 		quantstagecontract.RiskStageCode,
+		quantstagecontract.FactorResearchStageCode,
+		quantstagecontract.FactorResearchSeriesStageCode,
 	} {
 		stagePayload := payload
-		if stageCode == quantstagecontract.FactorStageCode {
+		switch stageCode {
+		case quantstagecontract.FactorStageCode:
 			stagePayload = factorPayload
+		case quantstagecontract.FactorResearchStageCode:
+			stagePayload = factorResearchPayload
+		case quantstagecontract.FactorResearchSeriesStageCode:
+			stagePayload = factorResearchSeriesPayload
 		}
 		got, err := extractResultIDs(stageCode, stagePayload)
 		if err != nil {
