@@ -3,17 +3,32 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "schema_version",
     "quality_status",
     "result_status",
     "decision_count",
     "ic_sample_count"
   ],
   "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
     "quality_status": {
-      "type": "string"
+      "enum": [
+        "valid",
+        "degraded",
+        "invalid",
+        "unknown"
+      ]
     },
     "result_status": {
-      "type": "string"
+      "enum": [
+        "completed",
+        "insufficient_data",
+        "insufficient_sample",
+        "rejected",
+        "failed"
+      ]
     },
     "decision_count": {
       "type": "integer",

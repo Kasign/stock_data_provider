@@ -3,40 +3,29 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "schema_version",
     "result_id",
-    "payload"
+    "result_type",
+    "payload_schema_version",
+    "snapshot_ref"
   ],
   "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
     "result_id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^quant_result:sha256:[0-9a-f]{64}$"
     },
-    "payload": {
-      "type": "object",
-      "required": [
-        "factor_code",
-        "snapshot_ref",
-        "rank_ic_status",
-        "group_return_status",
-        "groups"
-      ],
-      "properties": {
-        "factor_code": {
-          "type": "string"
-        },
-        "snapshot_ref": {
-          "type": "string"
-        },
-        "rank_ic_status": {
-          "type": "string"
-        },
-        "group_return_status": {
-          "type": "string"
-        },
-        "groups": {
-          "type": "array"
-        }
-      }
+    "result_type": {
+      "const": "factor_research"
+    },
+    "payload_schema_version": {
+      "const": "3.0.0"
+    },
+    "snapshot_ref": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

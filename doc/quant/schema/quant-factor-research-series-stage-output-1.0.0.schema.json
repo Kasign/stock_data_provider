@@ -3,42 +3,29 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "schema_version",
     "result_id",
-    "payload"
+    "result_type",
+    "payload_schema_version",
+    "batch_snapshot_ref"
   ],
   "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
     "result_id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^quant_result:sha256:[0-9a-f]{64}$"
     },
-    "payload": {
-      "type": "object",
-      "required": [
-        "factor_code",
-        "batch_snapshot_ref",
-        "decision_count",
-        "decisions",
-        "group_return_series"
-      ],
-      "properties": {
-        "factor_code": {
-          "type": "string"
-        },
-        "batch_snapshot_ref": {
-          "type": "string"
-        },
-        "decision_count": {
-          "type": "integer",
-          "minimum": 2
-        },
-        "decisions": {
-          "type": "array",
-          "minItems": 2
-        },
-        "group_return_series": {
-          "type": "object"
-        }
-      }
+    "result_type": {
+      "const": "factor_research_series"
+    },
+    "payload_schema_version": {
+      "const": "1.0.0"
+    },
+    "batch_snapshot_ref": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }
