@@ -67,6 +67,7 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 				QualityStatus:    "valid",
 			},
 			OutcomeBaseClose:           &closeValue,
+			OutcomeBaseTradeDate:       request.DecisionDate,
 			OutcomeBaseAdjustmentBasis: "none",
 			OutcomeBaseSourceRef:       "source:outcome-base:" + request.DecisionDate,
 			OutcomeBaseQualityStatus:   "valid",

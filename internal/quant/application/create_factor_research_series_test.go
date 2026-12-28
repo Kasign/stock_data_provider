@@ -136,6 +136,7 @@ func factorResearchEarlierFixture(
 
 	for index := range snapshot.Securities {
 		panel := &snapshot.Securities[index]
+		panel.OutcomeBaseTradeDate = request.DecisionDate
 		panel.OutcomeBaseSourceRef = "source:daily:outcome-base:" + panel.Membership.Symbol + ":2026-12-10"
 		panel.FeatureBars = make([]researchdata.ResearchDailyBar, 0, len(snapshot.FeatureTradingDates))
 		closes := []string{"100", "100", "100", "100", "100", *panel.OutcomeBaseClose}
