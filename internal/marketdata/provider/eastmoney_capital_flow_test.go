@@ -13,16 +13,16 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/validation"
 )
 
-func TestEastmoneyCapitalFlowSortsAndAggregatesLatestTenObservations(t *testing.T) {
+func TestEastmoneyCapitalFlowRetainsTwentyObservationsAndAggregatesLatestTen(t *testing.T) {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		loc = time.FixedZone("CST", 8*60*60)
 	}
 	today := time.Now().In(loc)
-	rows := make([]string, 0, 10)
-	for i := 0; i < 10; i++ {
+	rows := make([]string, 0, 20)
+	for i := 0; i < 20; i++ {
 		date := today.AddDate(0, 0, -i).Format("2006-01-02")
-		rows = append(rows, fmt.Sprintf("%s,%d", date, 10-i))
+		rows = append(rows, fmt.Sprintf("%s,%d", date, 20-i))
 	}
 	encodedRows, err := json.Marshal(rows)
 	if err != nil {
@@ -30,6 +30,9 @@ func TestEastmoneyCapitalFlowSortsAndAggregatesLatestTenObservations(t *testing.
 	}
 	body := fmt.Sprintf(`{"rc":0,"data":{"code":"600519","klines":%s}}`, encodedRows)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("lmt") != "20" {
+			t.Errorf("expected 20 observations, got lmt=%s", r.URL.Query().Get("lmt"))
+		}
 		if r.URL.Query().Get("fields2") != "f51,f52" {
 			t.Errorf("unexpected fields2: %s", r.URL.Query().Get("fields2"))
 		}
@@ -43,20 +46,20 @@ func TestEastmoneyCapitalFlowSortsAndAggregatesLatestTenObservations(t *testing.
 	if err != nil {
 		t.Fatalf("FetchCapitalFlow returned error: %v", err)
 	}
-	if got.ProviderDate != today.Format("2006-01-02") || got.Observations != 10 || len(got.History) != 10 {
+	if got.ProviderDate != today.Format("2006-01-02") || got.Observations != 20 || len(got.History) != 20 {
 		t.Fatalf("unexpected date/observations/history: date=%s observations=%d history=%d", got.ProviderDate, got.Observations, len(got.History))
 	}
-	if got.History[0].TradeDate != got.ProviderDate || got.History[0].MainNetInflow == nil || *got.History[0].MainNetInflow != 10 ||
-		got.History[9].TradeDate != today.AddDate(0, 0, -9).Format("2006-01-02") {
+	if got.History[0].TradeDate != got.ProviderDate || got.History[0].MainNetInflow == nil || *got.History[0].MainNetInflow != 20 ||
+		got.History[19].TradeDate != today.AddDate(0, 0, -19).Format("2006-01-02") {
 		t.Fatalf("unexpected capital-flow history: %+v", got.History)
 	}
-	if got.MainNetInflow == nil || *got.MainNetInflow != 10 {
+	if got.MainNetInflow == nil || *got.MainNetInflow != 20 {
 		t.Fatalf("unexpected latest main net inflow: %#v", got.MainNetInflow)
 	}
-	if got.Inflow5D == nil || *got.Inflow5D != 40 {
+	if got.Inflow5D == nil || *got.Inflow5D != 90 {
 		t.Fatalf("unexpected 5-day sum: %#v", got.Inflow5D)
 	}
-	if got.Inflow10D == nil || *got.Inflow10D != 55 {
+	if got.Inflow10D == nil || *got.Inflow10D != 155 {
 		t.Fatalf("unexpected 10-day sum: %#v", got.Inflow10D)
 	}
 	if got.QualityStatus != "degraded" {
