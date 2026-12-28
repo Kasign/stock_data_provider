@@ -145,6 +145,7 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:                      cloneStringPointer(security.OutcomeBaseClose),
+			OutcomeBaseTradeDate:                  security.OutcomeBaseTradeDate,
 			OutcomeBaseAdjustmentBasis:            string(security.OutcomeBaseAdjustmentBasis),
 			OutcomeBaseSourceRef:                  security.OutcomeBaseSourceRef,
 			OutcomeBaseQualityStatus:              string(security.OutcomeBaseQualityStatus),

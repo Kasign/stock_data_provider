@@ -195,6 +195,7 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		security.OutcomeBars = outcomeBars
 		if _, conflict := conflictingSources[security.OutcomeBaseSourceRef]; conflict && security.OutcomeBaseClose != nil {
 			security.OutcomeBaseClose = nil
+			security.OutcomeBaseTradeDate = ""
 			security.OutcomeBaseAdjustmentBasis = ""
 			security.OutcomeBaseSourceRef = ""
 			security.OutcomeBaseQualityStatus = ""
@@ -394,6 +395,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				if bar.AdjustmentBasis == request.OutcomeAdjustmentBasis && bar.ExactValues != nil && bar.ExactValues.Close != "" && bar.ExactValues.CloseEvidence != nil {
 					value := bar.ExactValues.Close
 					security.OutcomeBaseClose = &value
+					security.OutcomeBaseTradeDate = bar.TradeDate
 					security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis
 					security.OutcomeBaseSourceRef = bar.Source
 					security.OutcomeBaseQualityStatus = bar.QualityStatus
@@ -454,6 +456,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	security.OutcomeBars = outcomeBars
 	if _, conflict := sourceVersionConflicts[security.OutcomeBaseSourceRef]; conflict && security.OutcomeBaseClose != nil {
 		security.OutcomeBaseClose = nil
+		security.OutcomeBaseTradeDate = ""
 		security.OutcomeBaseAdjustmentBasis = ""
 		security.OutcomeBaseSourceRef = ""
 		security.OutcomeBaseQualityStatus = ""

@@ -174,6 +174,7 @@ type ResearchDataSnapshot struct {
 type ResearchSecurityPanel struct {
 	Membership                            ResearchUniverseMembership
 	OutcomeBaseClose                      *string
+	OutcomeBaseTradeDate                  string
 	OutcomeBaseAdjustmentBasis            string
 	OutcomeBaseSourceRef                  string
 	OutcomeBaseQualityStatus              string
@@ -334,7 +335,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			return fmt.Errorf("unexpected research universe symbol %q", member.Symbol)
 		}
 		if security.OutcomeBaseClose == nil {
-			if security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" ||
+			if security.OutcomeBaseTradeDate != "" || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" ||
 				security.OutcomeBaseEvidence != nil || security.OutcomeBaseAdjustmentBasis != "" ||
 				security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
 				return fmt.Errorf("incomplete outcome base close evidence for %q", member.Symbol)
@@ -343,6 +344,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 				return fmt.Errorf("outcome base close missing for %q without an explicit reason", member.Symbol)
 			}
 		} else if strings.TrimSpace(*security.OutcomeBaseClose) == "" ||
+			security.OutcomeBaseTradeDate != snapshot.DecisionDate ||
 			security.OutcomeBaseSourceRef == "" || security.OutcomeBaseQualityStatus == "" ||
 			security.OutcomeBaseEvidence == nil ||
 			security.OutcomeBaseAdjustmentBasis != request.OutcomeAdjustmentBasis ||

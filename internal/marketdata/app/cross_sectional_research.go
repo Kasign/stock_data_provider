@@ -50,6 +50,7 @@ type CrossSectionalResearchPayload struct {
 type CrossSectionalResearchSecurity struct {
 	Membership                            CrossSectionalResearchMembership       `json:"membership"`
 	OutcomeBaseClose                      *string                                `json:"outcome_base_close,omitempty"`
+	OutcomeBaseTradeDate                  string                                 `json:"outcome_base_trade_date,omitempty"`
 	OutcomeBaseAdjustmentBasis            AdjustmentBasis                        `json:"outcome_base_adjustment_basis,omitempty"`
 	OutcomeBaseSourceRef                  string                                 `json:"outcome_base_source_ref,omitempty"`
 	OutcomeBaseQualityStatus              QualityStatus                          `json:"outcome_base_quality_status,omitempty"`
@@ -174,7 +175,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 			return fmt.Errorf("outcome bars for %s: %w", m.Symbol, err)
 		}
 		if security.OutcomeBaseClose != nil {
-			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || (p.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != p.OutcomeAdjustmentAlgorithmVersion) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) || (p.OutcomeAdjustmentBasis == AdjustmentNone && security.OutcomeBaseAdjustmentAlgorithmVersion != "none") {
+			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseTradeDate != p.DecisionDate || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || (p.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != p.OutcomeAdjustmentAlgorithmVersion) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) || (p.OutcomeAdjustmentBasis == AdjustmentNone && security.OutcomeBaseAdjustmentAlgorithmVersion != "none") {
 				return fmt.Errorf("outcome base close for %s lacks matching adjustment or exact source evidence", m.Symbol)
 			}
 			for _, bar := range security.OutcomeBars {
@@ -182,7 +183,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 					return fmt.Errorf("outcome base close for %s uses a different adjustment algorithm", m.Symbol)
 				}
 			}
-		} else if security.OutcomeBaseEvidence != nil || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" || security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
+		} else if security.OutcomeBaseTradeDate != "" || security.OutcomeBaseEvidence != nil || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" || security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
 			return fmt.Errorf("outcome base close metadata for %s is incomplete", m.Symbol)
 		}
 	}
