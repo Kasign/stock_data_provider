@@ -251,7 +251,7 @@ func TestQuantStrategyHTTPListReturnsCursorOnlyWhenLookaheadExists(t *testing.T)
 	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Items) != 1 || listed.Items[0].Ref != "strategy_newer" || listed.NextCursor == nil {
+	if len(listed.Items) != 1 || listed.Items[0].StrategyRef != "strategy_newer" || listed.NextCursor == nil {
 		t.Fatalf("non-final page must return one visible item and a next cursor: %+v", listed)
 	}
 
