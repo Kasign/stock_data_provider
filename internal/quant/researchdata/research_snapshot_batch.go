@@ -11,7 +11,7 @@ import (
 const (
 	ResearchDataSnapshotBatchPayloadKind           = "cross_sectional_research_panel_batch"
 	ResearchDataSnapshotBatchManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotBatchPayloadSchemaVersion  = "1.0.0"
+	ResearchDataSnapshotBatchPayloadSchemaVersion  = "1.1.0"
 	MaxResearchDataSnapshotBatchSize               = 500
 )
 
