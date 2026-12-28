@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMarketCapitalFlowChartModel, defaultMarketCapitalFlowDateRange, describeBreadthIndexInsight, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, summarizeFlowReference, summarizeSentimentReference, validateMarketDateRange } from "../src/market-overview.js";
+import { buildMarketCapitalFlowChartModel, buildMarketCapitalFlowRowModel, defaultMarketCapitalFlowDateRange, describeBreadthIndexInsight, describeMarketOverviewError, formatMarketSentimentCount, isCurrentSentimentHistoryRequest, marketSnapshotEvidence, summarizeFlowReference, summarizeSentimentReference, validateMarketDateRange } from "../src/market-overview.js";
 
 test("market overview keeps authentication, permission, missing-route and provider errors distinct", () => {
   const cases = [
@@ -154,4 +154,22 @@ test("market flow reference uses the latest real record and keeps missing compar
   assert.match(summary.note, /2026-12-03/);
   assert.match(summary.note, /较前一日/);
   assert.deepEqual(summarizeFlowReference([{ trade_date: "2026-12-03", net_amount_cny: null }]), { value: "—", note: "读取资金流历史后显示" });
+});
+
+
+test("market capital-flow table exposes order-tier amounts and preserves missing values", () => {
+  const row = buildMarketCapitalFlowRowModel({
+    net_amount_cny: 123456,
+    extra_large_net_inflow_cny: -25000,
+    large_net_inflow_cny: null,
+    medium_net_inflow_cny: 0,
+    small_net_inflow_cny: 1500,
+    net_amount_rate_percent: 2.5
+  });
+  assert.match(row.netAmount, /^\+/);
+  assert.match(row.extraLargeNetAmount, /^-/);
+  assert.equal(row.largeNetAmount, "—");
+  assert.match(row.mediumNetAmount, / 元$/);
+  assert.match(row.smallNetAmount, /^\+/);
+  assert.notEqual(row.netAmountRate, "—");
 });
