@@ -7,23 +7,17 @@ func TestCrossSectionalResearchBatchSnapshotBindsOrderedChildren(t *testing.T) {
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
 		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
-		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef: "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
-		Snapshots:     []CrossSectionalResearchSnapshot{first, second},
+		Snapshots: []CrossSectionalResearchSnapshot{first, second},
 		QualityStatus: QualityValid, Warnings: []string{},
 	}
 	batch, err := BuildCrossSectionalResearchBatchSnapshot(payload)
-	if err != nil {
-		t.Fatalf("BuildCrossSectionalResearchBatchSnapshot() error = %v", err)
-	}
-	if err := batch.Verify(); err != nil {
-		t.Fatalf("Verify() error = %v", err)
-	}
+	if err != nil { t.Fatalf("BuildCrossSectionalResearchBatchSnapshot() error = %v", err) }
+	if err := batch.Verify(); err != nil { t.Fatalf("Verify() error = %v", err) }
 	batch.Payload.Snapshots[1].Payload.DecisionDate = "2026-12-24"
-	if err := batch.Verify(); err == nil {
-		t.Fatal("mutated child payload must invalidate parent batch")
-	}
+	if err := batch.Verify(); err == nil { t.Fatal("mutated child payload must invalidate parent batch") }
 }
 
 func TestCrossSectionalResearchBatchRejectsMixedCalendarAndUnorderedDates(t *testing.T) {
@@ -31,20 +25,16 @@ func TestCrossSectionalResearchBatchRejectsMixedCalendarAndUnorderedDates(t *tes
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
 		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
-		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef: "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
-		Snapshots:     []CrossSectionalResearchSnapshot{first, second},
+		Snapshots: []CrossSectionalResearchSnapshot{first, second},
 		QualityStatus: QualityValid, Warnings: []string{},
 	}
 	payload.Snapshots[1].Payload.TradingCalendarRef = "calendar:other"
-	if err := payload.Validate(); err == nil {
-		t.Fatal("mixed trading calendars must be rejected")
-	}
+	if err := payload.Validate(); err == nil { t.Fatal("mixed trading calendars must be rejected") }
 	payload.Snapshots[1] = first
-	if err := payload.Validate(); err == nil {
-		t.Fatal("unordered/duplicate decision dates must be rejected")
-	}
+	if err := payload.Validate(); err == nil { t.Fatal("unordered/duplicate decision dates must be rejected") }
 }
 
 func validCrossSectionalResearchBatchChild(t *testing.T, decisionDate, outcomeDate string) CrossSectionalResearchSnapshot {
@@ -66,8 +56,6 @@ func validCrossSectionalResearchBatchChild(t *testing.T, decisionDate, outcomeDa
 		{SourceRef: "provider-a", SourceKind: "provider", ProviderInterfaceVersion: "provider-interface-v1"},
 		{SourceRef: "security-status", SourceKind: "provider", ProviderInterfaceVersion: "identity-interface-v1"},
 	}, "principal:service:quant", "quant_analysis")
-	if err != nil {
-		t.Fatalf("BuildCrossSectionalResearchSnapshot() error = %v", err)
-	}
+	if err != nil { t.Fatalf("BuildCrossSectionalResearchSnapshot() error = %v", err) }
 	return snapshot
 }

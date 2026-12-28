@@ -31,6 +31,13 @@ type CrossSectionalResearchSnapshotRepository interface {
 	GetCrossSectionalResearchSnapshot(context.Context, string) (app.CrossSectionalResearchSnapshot, error)
 }
 
+
+// CrossSectionalResearchBatchSnapshotRepository 保存一个完整的 Data-owned 批次父级快照。
+type CrossSectionalResearchBatchSnapshotRepository interface {
+	SaveCrossSectionalResearchBatchSnapshot(context.Context, app.CrossSectionalResearchBatchSnapshot) error
+	GetCrossSectionalResearchBatchSnapshot(context.Context, string) (app.CrossSectionalResearchBatchSnapshot, error)
+}
+
 // DailyBarsBacktestSnapshotRepository 保存完整 OHLC 日线回测输入，与 SMA Close Series 使用不同 payload_kind。
 type DailyBarsBacktestSnapshotRepository interface {
 	SaveDailyBarsBacktestSnapshot(ctx context.Context, snapshot app.DailyBarsBacktestSnapshot) error

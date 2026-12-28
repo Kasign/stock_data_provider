@@ -33,6 +33,29 @@ type CrossSectionalResearchCreateRequest struct {
 }
 
 // CrossSectionalResearchSnapshotReferences 只返回引用；实际 Payload 必须通过授权读取入口获取。
+
+type CrossSectionalResearchBatchDecision struct {
+	DecisionDate             string
+	DecisionAsOf             time.Time
+	ForwardReturnTradingDays int
+}
+
+type CrossSectionalResearchBatchCreateRequest struct {
+	Symbols                []string
+	HistoryStartDate       string
+	Decisions              []CrossSectionalResearchBatchDecision
+	RequiredFields         []string
+	AllowedProviderCodes   []string
+	ResearchSystemAsOf     time.Time
+	FeatureAdjustmentBasis app.AdjustmentBasis
+	OutcomeAdjustmentBasis app.AdjustmentBasis
+}
+
+type CrossSectionalResearchBatchSnapshotReferences struct {
+	SnapshotRef      string
+	AuthorizationRef string
+}
+
 type CrossSectionalResearchSnapshotReferences struct {
 	SnapshotRef      string
 	AuthorizationRef string
@@ -117,6 +140,114 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	return CrossSectionalResearchSnapshotReferences{
 		SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authorizationRef,
 	}, nil
+}
+
+
+ // CreateBatch 使用同一份冻结交易日历构建全部子快照，最后只保存和授权父级批次。
+func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
+	ctx context.Context,
+	request CrossSectionalResearchBatchCreateRequest,
+	purpose string,
+) (CrossSectionalResearchBatchSnapshotReferences, error) {
+	if c == nil || ctx == nil || c.identityReader == nil || c.calendarReader == nil ||
+		c.barsReader == nil || c.repository == nil || c.owner == nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, ErrCrossSectionalResearchSnapshotCreationUnavailable
+	}
+	batchRepository, ok := c.repository.(snapshotport.CrossSectionalResearchBatchSnapshotRepository)
+	if !ok {
+		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch snapshot repository unavailable")
+	}
+	symbols, err := canonicalCrossSectionalSymbols(request.Symbols)
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, err
+	}
+	if !validCrossSectionalDate(request.HistoryStartDate) || !validCrossSectionalPurpose(purpose) ||
+		len(request.Decisions) < 2 || len(request.Decisions) > app.MaxCrossSectionalResearchBatchSize ||
+		request.ResearchSystemAsOf.IsZero() || !validCrossSectionalUTC(request.ResearchSystemAsOf) ||
+		!validCrossSectionalAdjustmentBasis(request.FeatureAdjustmentBasis) ||
+		!validCrossSectionalAdjustmentBasis(request.OutcomeAdjustmentBasis) ||
+		!validCrossSectionalStringSet(request.RequiredFields, true) ||
+		!containsCrossSectionalDate(request.RequiredFields, "close") ||
+		!validCrossSectionalRequiredFields(request.RequiredFields) ||
+		!validCrossSectionalStringSet(request.AllowedProviderCodes, true) {
+		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch request is invalid")
+	}
+	_, callerRef, _, err := trustedDataPrincipal(ctx)
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, err
+	}
+	previousDate := ""
+	for _, decision := range request.Decisions {
+		if !validCrossSectionalDate(decision.DecisionDate) || decision.DecisionDate < request.HistoryStartDate ||
+			decision.DecisionDate <= previousDate || decision.ForwardReturnTradingDays <= 0 ||
+			decision.DecisionAsOf.IsZero() || !validCrossSectionalUTC(decision.DecisionAsOf) ||
+			request.ResearchSystemAsOf.Before(decision.DecisionAsOf) {
+			return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch decisions must be ordered and have valid PIT cutoffs")
+		}
+		previousDate = decision.DecisionDate
+	}
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("Asia/Shanghai timezone is unavailable")
+	}
+	localSystemAsOf := request.ResearchSystemAsOf.In(shanghai)
+	calendarEndDate := localSystemAsOf.Format("2006-01-02")
+	if localSystemAsOf.Hour() < 15 {
+		calendarEndDate = localSystemAsOf.AddDate(0, 0, -1).Format("2006-01-02")
+	}
+	calendar, err := c.calendarReader.GetTradingCalendarAsOf(ctx, request.HistoryStartDate, calendarEndDate, request.ResearchSystemAsOf)
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, fmt.Errorf("read cross-sectional batch trading calendar: %w", err)
+	}
+	if strings.TrimSpace(calendar.CalendarRef) == "" || calendar.QualityStatus != app.QualityValid ||
+		calendar.StartDate != request.HistoryStartDate || calendar.EndDate != calendarEndDate ||
+		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, calendarEndDate) {
+		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch requires one valid calendar covering the full range")
+	}
+	payload := app.CrossSectionalResearchBatchPayload{
+		SchemaVersion: app.CrossSectionalResearchBatchSchemaVersion,
+		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef: callerRef, PurposeCode: purpose,
+		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
+		TradingCalendarRef: calendar.CalendarRef,
+		Snapshots: make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
+		QualityStatus: app.QualityValid, Warnings: []string{},
+	}
+	for _, decision := range request.Decisions {
+		if err := ctx.Err(); err != nil {
+			return CrossSectionalResearchBatchSnapshotReferences{}, err
+		}
+		childRequest := CrossSectionalResearchCreateRequest{
+			Symbols: symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
+			ForwardReturnTradingDays: decision.ForwardReturnTradingDays,
+			RequiredFields: append([]string(nil), request.RequiredFields...),
+			AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
+			DecisionAsOf: decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
+			FeatureAdjustmentBasis: request.FeatureAdjustmentBasis, OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		}
+		child, buildErr := c.buildSnapshot(ctx, childRequest, purpose, callerRef, calendar)
+		if buildErr != nil {
+			return CrossSectionalResearchBatchSnapshotReferences{}, fmt.Errorf("build child snapshot for %s: %w", decision.DecisionDate, buildErr)
+		}
+		payload.Snapshots = append(payload.Snapshots, child)
+		if child.Payload.QualityStatus != app.QualityValid {
+			payload.QualityStatus = app.QualityDegraded
+		}
+		payload.Warnings = append(payload.Warnings, child.Payload.Warnings...)
+	}
+	payload.Warnings = canonicalCrossSectionalWarnings(payload.Warnings)
+	batch, err := app.BuildCrossSectionalResearchBatchSnapshot(payload)
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, fmt.Errorf("build cross-sectional research batch: %w", err)
+	}
+	if err := batchRepository.SaveCrossSectionalResearchBatchSnapshot(ctx, batch); err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, fmt.Errorf("persist cross-sectional research batch: %w", err)
+	}
+	authorizationRef, err := c.owner.IssueFor(ctx, batch.SnapshotRef, purpose, authorization.CrossSectionalResearchPolicyRef)
+	if err != nil {
+		return CrossSectionalResearchBatchSnapshotReferences{}, fmt.Errorf("cross-sectional batch persisted but authorization was not issued: %w", err)
+	}
+	return CrossSectionalResearchBatchSnapshotReferences{SnapshotRef: batch.SnapshotRef, AuthorizationRef: authorizationRef}, nil
 }
 
 // buildSnapshot 只负责用已冻结的交易日历构建单日 Payload，不持久化也不签发授权。
