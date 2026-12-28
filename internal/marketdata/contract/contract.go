@@ -50,7 +50,7 @@ type (
 	SecurityTradingStatusFactsSnapshot    = marketdataapp.SecurityTradingStatusFactsSnapshot
 	OrderBookFactsSnapshot                = marketdataapp.OrderBookFactsSnapshot
 	CrossSectionalResearchSnapshot        = marketdataapp.CrossSectionalResearchSnapshot
-	CrossSectionalResearchBatchSnapshot  = marketdataapp.CrossSectionalResearchBatchSnapshot
+	CrossSectionalResearchBatchSnapshot   = marketdataapp.CrossSectionalResearchBatchSnapshot
 	CrossSectionalResearchBar             = marketdataapp.CrossSectionalResearchBar
 	CrossSectionalResearchDecimalEvidence = marketdataapp.CrossSectionalResearchDecimalEvidence
 	LimitPoolFactsSnapshot                = marketdataapp.LimitPoolFactsSnapshot
@@ -58,15 +58,15 @@ type (
 
 // 快照引用 DTO 别名。
 type (
-	DailyBarsCloseSeriesSnapshotReferences       = marketdataapplication.DailyBarsCloseSeriesSnapshotReferences
-	DailyBarsBacktestSnapshotReferences          = marketdataapplication.DailyBarsBacktestSnapshotReferences
-	OrderBookFactsSnapshotReferences             = marketdataapplication.OrderBookFactsSnapshotReferences
-	LimitPoolFactsSnapshotReferences             = marketdataapplication.LimitPoolFactsSnapshotReferences
-	SecurityTradingStatusFactsSnapshotReferences = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
-	CrossSectionalResearchCreateRequest          = marketdataapplication.CrossSectionalResearchCreateRequest
-	CrossSectionalResearchSnapshotReferences     = marketdataapplication.CrossSectionalResearchSnapshotReferences
-	CrossSectionalResearchBatchDecision          = marketdataapplication.CrossSectionalResearchBatchDecision
-	CrossSectionalResearchBatchCreateRequest     = marketdataapplication.CrossSectionalResearchBatchCreateRequest
+	DailyBarsCloseSeriesSnapshotReferences        = marketdataapplication.DailyBarsCloseSeriesSnapshotReferences
+	DailyBarsBacktestSnapshotReferences           = marketdataapplication.DailyBarsBacktestSnapshotReferences
+	OrderBookFactsSnapshotReferences              = marketdataapplication.OrderBookFactsSnapshotReferences
+	LimitPoolFactsSnapshotReferences              = marketdataapplication.LimitPoolFactsSnapshotReferences
+	SecurityTradingStatusFactsSnapshotReferences  = marketdataapplication.SecurityTradingStatusFactsSnapshotReferences
+	CrossSectionalResearchCreateRequest           = marketdataapplication.CrossSectionalResearchCreateRequest
+	CrossSectionalResearchSnapshotReferences      = marketdataapplication.CrossSectionalResearchSnapshotReferences
+	CrossSectionalResearchBatchDecision           = marketdataapplication.CrossSectionalResearchBatchDecision
+	CrossSectionalResearchBatchCreateRequest      = marketdataapplication.CrossSectionalResearchBatchCreateRequest
 	CrossSectionalResearchBatchSnapshotReferences = marketdataapplication.CrossSectionalResearchBatchSnapshotReferences
 )
 
