@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
@@ -18,6 +19,7 @@ import (
 // StrategyDailyBar 是策略回测计算所需的最小日线事实，不依赖 Data/Contract 层 DTO。
 type StrategyDailyBar struct {
 	TradeDate     string
+	Open          string
 	Close         string
 	QualityStatus string
 }
@@ -145,7 +147,7 @@ func (evaluator *StrategyEvaluator) RunDailyBacktest(
 			excludedIndex++
 		}
 		bars = append(bars, quantbacktest.Bar{
-			TradeDate: bar.TradeDate, Open: "", Close: bar.Close,
+			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close,
 		})
 		evaluation, err := evaluator.EvaluateDailyBars(
 			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
@@ -162,10 +164,6 @@ func (evaluator *StrategyEvaluator) RunDailyBacktest(
 			ExitReason: dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
 		})
 		previousDate = bar.TradeDate
-	}
-	// Open 由 Data Snapshot 提供；上面的循环只负责评估窗口，成交引擎使用原始 OHLC。
-	for index := range bars {
-		bars[index].Open = input.Bars[index].Open
 	}
 	return quantbacktest.RunWithRuleGroups(bars, evaluations, input.Config)
 }
