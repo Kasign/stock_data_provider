@@ -205,15 +205,28 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 
 func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
 	payload := app.CrossSectionalResearchPayload{
+		SchemaVersion: app.CrossSectionalResearchPayloadSchemaVersion,
+		PayloadKind: app.CrossSectionalResearchPayloadKind,
+		DecisionDate: "2026-12-24",
+		DecisionAsOf: "2026-12-24T08:00:00Z",
+		ResearchSystemAsOf: "2026-12-27T08:00:00Z",
+		HistoryStartDate: "2026-12-24",
+		OutcomeEndDate: "2026-12-25",
 		FeatureAdjustmentBasis: app.AdjustmentNone,
+		FeatureAdjustmentReferenceDate: "2026-12-24",
 		OutcomeAdjustmentBasis: app.AdjustmentNone,
+		OutcomeAdjustmentReferenceDate: "2026-12-25",
+		TradingCalendarRef: "calendar:test",
 		FeatureTradingDates: []string{"2026-12-24"},
 		OutcomeTradingDates: []string{"2026-12-25"},
-		QualityStatus: app.QualityValid,
+		UniverseKind: "explicit_symbols",
+		UniverseComplete: true,
+		ExpectedMemberCount: 1,
+		QualityStatus: app.QualityDegraded,
 		Securities: []app.CrossSectionalResearchSecurity{{
 			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
-				Symbol: "600000.SH", StatusOnDecision: "listing_date_on_or_before_decision_date",
+				Symbol: "600000.SH", StatusOnDecision: "historical_identity_unavailable",
 				SourceRef: "explicit_symbols", QualityStatus: app.QualityDegraded,
 			},
 			FeatureBars: []app.CrossSectionalResearchBar{},
@@ -221,6 +234,7 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMi
 			QualityStatus: app.QualityDegraded,
 			MissingReasons: []string{"historical_security_identity_unavailable"},
 		}},
+		Warnings: []string{},
 	}
 	normalizeCrossSectionalAdjustmentVersions(&payload)
 	if payload.FeatureAdjustmentAlgorithmVersion != "none" || payload.OutcomeAdjustmentAlgorithmVersion != "none" {
