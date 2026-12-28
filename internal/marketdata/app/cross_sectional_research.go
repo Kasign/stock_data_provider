@@ -222,13 +222,45 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
 		}
 		previous = bar.TradeDate
-		if bar.Close == nil || strings.TrimSpace(*bar.Close) == "" || bar.CloseEvidence == nil ||
-			!validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.EvidenceKind) ||
-			!validDailyBarsCloseSeriesNonBlank(bar.CloseEvidence.SourceToken) {
+		if bar.TradingStatus != "traded" {
+			return fmt.Errorf("bar %d has an unsupported trading status", i)
+		}
+		if !validCrossSectionalValueEvidence(bar.Close, bar.CloseEvidence) {
 			return fmt.Errorf("bar %d close lacks exact evidence", i)
+		}
+		// 可选行情字段可以缺失，但只要保存了数值，就必须同时保存对应的原始精度证据。
+		for _, field := range []struct {
+			name     string
+			value    *string
+			evidence *CrossSectionalResearchDecimalEvidence
+		}{
+			{name: "open", value: bar.Open, evidence: bar.OpenEvidence},
+			{name: "high", value: bar.High, evidence: bar.HighEvidence},
+			{name: "low", value: bar.Low, evidence: bar.LowEvidence},
+			{name: "volume", value: bar.Volume, evidence: bar.VolumeEvidence},
+			{name: "amount", value: bar.Amount, evidence: bar.AmountEvidence},
+		} {
+			if !validCrossSectionalOptionalValueEvidence(field.value, field.evidence) {
+				return fmt.Errorf("bar %d %s value and exact evidence do not match", i, field.name)
+			}
 		}
 	}
 	return nil
+}
+
+// validCrossSectionalValueEvidence 检查必需数值及其来源证据是否同时存在。
+func validCrossSectionalValueEvidence(value *string, evidence *CrossSectionalResearchDecimalEvidence) bool {
+	return value != nil && strings.TrimSpace(*value) != "" &&
+		evidence != nil && validDailyBarsCloseSeriesNonBlank(evidence.EvidenceKind) &&
+		validDailyBarsCloseSeriesNonBlank(evidence.SourceToken)
+}
+
+// validCrossSectionalOptionalValueEvidence 允许可选字段缺失，但不允许只有数值或只有证据。
+func validCrossSectionalOptionalValueEvidence(value *string, evidence *CrossSectionalResearchDecimalEvidence) bool {
+	if value == nil {
+		return evidence == nil
+	}
+	return validCrossSectionalValueEvidence(value, evidence)
 }
 
 func validCrossSectionalAdjustmentAlgorithm(basis AdjustmentBasis, version string, hasEvidence bool) bool {

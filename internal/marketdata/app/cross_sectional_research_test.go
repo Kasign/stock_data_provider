@@ -163,3 +163,31 @@ func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *t
 		t.Fatalf("different securities may carry their own adjustment algorithm versions: %v", err)
 	}
 }
+
+
+func TestCrossSectionalResearchPayloadRejectsOptionalValueWithoutEvidence(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	openValue := "10.20"
+	payload.Securities[0].FeatureBars[0].Open = &openValue
+	if err := payload.Validate(); err == nil {
+		t.Fatal("optional OHLC value without exact source evidence was accepted")
+	}
+}
+
+func TestCrossSectionalResearchPayloadRejectsEvidenceWithoutOptionalValue(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.Securities[0].FeatureBars[0].OpenEvidence = &CrossSectionalResearchDecimalEvidence{
+		EvidenceKind: "observed_token", SourceToken: "10.20",
+	}
+	if err := payload.Validate(); err == nil {
+		t.Fatal("orphan optional-field evidence was accepted")
+	}
+}
+
+func TestCrossSectionalResearchPayloadRejectsUnknownTradingStatus(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.Securities[0].FeatureBars[0].TradingStatus = "suspended"
+	if err := payload.Validate(); err == nil {
+		t.Fatal("a daily bar with an ungrounded trading status was accepted")
+	}
+}
