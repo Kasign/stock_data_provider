@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SRV-CTR-003 Data Owner Policy Management API
   version: 1.0.0
-  description: Owner Session only management API for immutable DailyBars v2 access policy versions.
+  description: Owner Session only management API for immutable Data access policy versions across DailyBars v2, security status facts, order-book facts and cross-sectional research snapshots.
 servers:
   - url: /
 security: []
@@ -34,6 +34,168 @@ paths:
       operationId: publishDailyBarsAccessPolicyVersion
       summary: Create and publish a new immutable policy version
       description: Uses expected_current_version CAS. A successful request creates a new version; historical version IDs cannot be reused.
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+      responses:
+        '201':
+          description: New immutable policy version published.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/security-status-facts-access-policy:
+    get:
+      operationId: getSecurityStatusFactsAccessPolicy
+      summary: Read current security status facts access policy
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/OriginOptional'
+      responses:
+        '200':
+          description: Current immutable policy version.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotPublished' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/security-status-facts-access-policy/versions:
+    post:
+      operationId: publishSecurityStatusFactsAccessPolicyVersion
+      summary: Publish a new immutable security status facts policy version
+      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+      responses:
+        '201':
+          description: New immutable policy version published.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/order-book-facts-access-policy:
+    get:
+      operationId: getOrderBookFactsAccessPolicy
+      summary: Read current order-book facts access policy
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/OriginOptional'
+      responses:
+        '200':
+          description: Current immutable policy version.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotPublished' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/order-book-facts-access-policy/versions:
+    post:
+      operationId: publishOrderBookFactsAccessPolicyVersion
+      summary: Publish a new immutable order-book facts policy version
+      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/CSRFToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+      responses:
+        '201':
+          description: New immutable policy version published.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/cross-sectional-research-access-policy:
+    get:
+      operationId: getCrossSectionalResearchAccessPolicy
+      summary: Read current cross-sectional research access policy
+      security:
+        - OwnerSessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/OriginOptional'
+      responses:
+        '200':
+          description: Current immutable policy version.
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/json:
+              schema:
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotPublished' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/owner/data/cross-sectional-research-access-policy/versions:
+    post:
+      operationId: publishCrossSectionalResearchAccessPolicyVersion
+      summary: Publish a new immutable cross-sectional research policy version
+      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
