@@ -278,6 +278,13 @@
 .market-overview-table-scroll table {
   min-width:500px
 }
+.market-capital-flow-table-scroll table {
+  min-width:980px
+}
+.market-capital-flow-table-scroll th,
+.market-capital-flow-table-scroll td {
+  white-space:nowrap
+}
 .market-overview-table-scroll td {
   vertical-align:middle
 }
