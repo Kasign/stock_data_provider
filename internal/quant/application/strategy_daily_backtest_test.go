@@ -165,9 +165,17 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := evaluator.RunDailyBacktest(ctx, StrategyDailyBacktestInput{})
-	if !errors.Is(err, context.Canceled) && !errors.Is(err, ErrStrategyEvaluationInput) {
-		t.Fatalf("cancelled or invalid input should be rejected, got %v", err)
+	_, err := evaluator.RunDailyBacktest(ctx, StrategyDailyBacktestInput{
+		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		StartDate: "2026-01-01", EndDate: "2026-01-01", SystemAsOf: testStrategySystemAsOf,
+		Bars: []StrategyDailyBar{{TradeDate: "2026-01-01", Open: "10", Close: "10", QualityStatus: "valid"}},
+		Config: quantbacktest.Config{
+			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
+			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
+		},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled backtest should return context.Canceled, got %v", err)
 	}
 }
 
