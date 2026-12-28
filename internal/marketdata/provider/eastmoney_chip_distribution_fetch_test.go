@@ -44,6 +44,9 @@ func TestFetchChipDistributionUsesForwardAdjustedDailyBars(t *testing.T) {
 	if got := requestURL.URL.Query().Get("fqt"); got != "1" {
 		t.Fatalf("chip distribution daily bars fqt = %q, want forward-adjusted fqt=1", got)
 	}
+	if got, want := requestURL.URL.Query().Get("end"), providerMarketDate(providerNowUTC()); got != want {
+		t.Fatalf("chip distribution end date = %q, want A-share market date %q", got, want)
+	}
 	if result == nil || result.SourceVersion != "eastmoney-cyq-go-v3" || result.AverageCost <= 0 {
 		t.Fatalf("expected a calculated chip snapshot, got %+v", result)
 	}
