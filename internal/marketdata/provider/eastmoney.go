@@ -1492,7 +1492,7 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		Cost90Low: &metrics.cost90Low, Cost90High: &metrics.cost90High,
 		Cost70Low: &metrics.cost70Low, Cost70High: &metrics.cost70High,
 		Concentration90: &metrics.concentration90, Concentration70: &metrics.concentration70,
-		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v2",
+		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v3",
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
 		QualityReasons: []string{"provider_chip_snapshot_timestamp_not_exposed", "chip_metrics_computed_from_latest_120_daily_bars"},
 	}, nil
