@@ -100,6 +100,17 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		t.Fatal("missing daily decision outcome must be rejected")
 	}
 
+	missingRuleGroup := output
+	missingRuleGroup.Result.DecisionOutcomes = append([]backtest.DecisionOutcome(nil), output.Result.DecisionOutcomes...)
+	missingRuleGroup.Result.DecisionOutcomes[0].RuleGroup = ""
+	missingRuleGroupRaw, err := json.Marshal(missingRuleGroup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateDailyBacktestOutputJSON(missingRuleGroupRaw); err == nil {
+		t.Fatal("persisted decision without its evaluated rule group must be rejected")
+	}
+
 	wrongDecisionDate := output
 	wrongDecisionDate.Result.DecisionOutcomes = append([]backtest.DecisionOutcome(nil), output.Result.DecisionOutcomes...)
 	wrongDecisionDate.Result.DecisionOutcomes[1].DecisionDate = "2026-01-05"
