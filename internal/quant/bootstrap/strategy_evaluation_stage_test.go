@@ -70,7 +70,6 @@ func TestStrategyEvaluationStageExecutorRejectsMissingStrategySelection(t *testi
 	}
 }
 
-
 func TestStrategyEvaluationStageExecutorRejectsUnknownOrTrailingParameters(t *testing.T) {
 	executor := strategyEvaluationStageExecutor{evaluator: &strategyEvaluationUseCaseStub{}}
 	cases := []struct {
