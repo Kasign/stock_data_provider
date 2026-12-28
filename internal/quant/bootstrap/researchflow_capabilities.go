@@ -501,9 +501,9 @@ func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]str
 		return map[string]string{}
 	}
 	return map[string]string{
-		quantstage.SMA20StageCode:                "indicator",
-		quantstage.FactorStageCode:               "factor",
-		quantstage.TrendStageCode:                "trend",
+		quantstage.SMA20StageCode:  "indicator",
+		quantstage.FactorStageCode: "factor",
+		quantstage.TrendStageCode:  "trend",
 		quantstage.RiskStageCode:   "risk",
 	}
 }
