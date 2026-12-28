@@ -115,12 +115,16 @@ func (a *FactorResearchAdapter) Execute(
 	if err != nil {
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, err
 	}
+	if len(execution.Manifest.InputSnapshotRefs) != 1 ||
+		execution.Manifest.InputSnapshotRefs[0] != execution.Payload.SnapshotRef {
+		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
+	}
 	return FactorResearchStageOutput{
 		SchemaVersion:        FactorResearchStageOutputSchemaVersion,
 		ResultID:             execution.Manifest.ResultID,
-		ResultType:           "factor_research",
-		PayloadSchemaVersion: FactorResearchSchemaVersion,
-		SnapshotRef:          execution.Payload.SnapshotRef,
+		ResultType:           execution.Manifest.ResultType,
+		PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
+		SnapshotRef:          execution.Manifest.InputSnapshotRefs[0],
 	}, FactorResearchQualitySummary{
 		SchemaVersion:     FactorResearchQualitySchemaVersion,
 		QualityStatus:     execution.Manifest.QualityStatus,
@@ -152,12 +156,16 @@ func (a *FactorResearchSeriesAdapter) Execute(
 	if execution.Payload.ICSeries != nil {
 		icCount = execution.Payload.ICSeries.SampleCount
 	}
+	if len(execution.Manifest.InputSnapshotRefs) != 1 ||
+		execution.Manifest.InputSnapshotRefs[0] != execution.Payload.BatchSnapshotRef {
+		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
+	}
 	return FactorResearchSeriesStageOutput{
 		SchemaVersion:        FactorResearchSeriesStageOutputSchemaVersion,
 		ResultID:             execution.Manifest.ResultID,
-		ResultType:           "factor_research_series",
-		PayloadSchemaVersion: FactorResearchSeriesSchemaVersion,
-		BatchSnapshotRef:     execution.Payload.BatchSnapshotRef,
+		ResultType:           execution.Manifest.ResultType,
+		PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
+		BatchSnapshotRef:     execution.Manifest.InputSnapshotRefs[0],
 	}, FactorResearchSeriesQualitySummary{
 		SchemaVersion: FactorResearchSeriesQualitySchemaVersion,
 		QualityStatus: execution.Manifest.QualityStatus,
