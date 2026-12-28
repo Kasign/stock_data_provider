@@ -205,7 +205,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearch Stage executor: %w", executorErr) }
 		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
 			Registration: stageport.Registration{StageCode: quantstage.FactorResearchStageCode, Executor: executor},
-			ServiceIdentity: identity(),
+			ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity(),
 		})
 		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchStageOutputDescriptor())
 	}
@@ -218,7 +218,7 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage executor: %w", executorErr) }
 		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
 			Registration: stageport.Registration{StageCode: quantstage.FactorResearchSeriesStageCode, Executor: executor},
-			ServiceIdentity: identity(),
+			ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity(),
 		})
 		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchSeriesStageOutputDescriptor())
 	}
