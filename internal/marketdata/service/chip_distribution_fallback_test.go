@@ -265,7 +265,6 @@ func TestChipDistributionCacheIsScopedToProviderChain(t *testing.T) {
 	}
 }
 
-
 func TestChipDistributionPrefersUpstreamMetricsOverEstimatedEastmoney(t *testing.T) {
 	estimated := chipFallbackItem("eastmoney", model.QualityDegraded)
 	cost90Low, cost90High, cost70Low, cost70High := 1400.0, 1700.0, 1450.0, 1650.0
