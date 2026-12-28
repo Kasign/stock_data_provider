@@ -152,7 +152,6 @@ func TestMarketCapitalFlowRejectsFutureFetchedAt(t *testing.T) {
 	}
 }
 
-
 func marketCapitalFlowSnapshotForTest(source string, quality model.QualityStatus, complete bool) *model.MarketCapitalFlowSnapshot {
 	main, small, medium, large, extraLarge := 100.0, 10.0, 20.0, 30.0, 40.0
 	snapshot := &model.MarketCapitalFlowSnapshot{
