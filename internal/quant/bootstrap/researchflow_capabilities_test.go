@@ -20,6 +20,8 @@ type quantCapabilityDailyBarsPorts struct {
 type quantCapabilityResearchDataPorts struct {
 	quantcontract.ResearchDataSnapshotCreator
 	quantcontract.ResearchDataSnapshotReader
+	quantcontract.ResearchDataSnapshotBatchCreator
+	quantcontract.ResearchDataSnapshotBatchReader
 }
 
 type quantCapabilityRiskPorts struct {
@@ -82,8 +84,10 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 		resultRepository:            quantCapabilityRepository{},
 		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
 		DailyBarsProviderCodes:      []string{"eastmoney", "pytdx"},
-		ResearchDataSnapshotCreator: quantCapabilityResearchDataPorts{},
-		ResearchDataSnapshotReader:  quantCapabilityResearchDataPorts{},
+		ResearchDataSnapshotCreator:      quantCapabilityResearchDataPorts{},
+		ResearchDataSnapshotReader:       quantCapabilityResearchDataPorts{},
+		ResearchDataSnapshotBatchCreator: quantCapabilityResearchDataPorts{},
+		ResearchDataSnapshotBatchReader:  quantCapabilityResearchDataPorts{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -91,6 +95,10 @@ func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testi
 	creator, reader := capabilities.ResearchDataSnapshotPorts()
 	if creator == nil || reader == nil {
 		t.Fatal("ResearchData Snapshot ports were not retained by Quant capabilities")
+	}
+	batchCreator, batchReader := capabilities.ResearchDataSnapshotBatchPorts()
+	if batchCreator == nil || batchReader == nil {
+		t.Fatal("ResearchData Snapshot Batch ports were not retained by Quant capabilities")
 	}
 	declaration := capabilities.Declaration()
 	if declaration.ModuleCode != "quant" || len(declaration.Stages) != 4 {

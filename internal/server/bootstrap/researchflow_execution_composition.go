@@ -170,6 +170,7 @@ func newResearchflowCompositionWithDependencies(
 			quantCapabilities, err = quantbootstrap.NewResearchflowCapabilities(quantbootstrap.ResearchflowDependencies{
 				DailyBarsSnapshotCreator: dailyBarsAdapter, CloseSeriesSnapshotReader: dailyBarsAdapter,
 				ResearchDataSnapshotCreator: researchDataAdapter, ResearchDataSnapshotReader: researchDataAdapter,
+				ResearchDataSnapshotBatchCreator: researchDataAdapter, ResearchDataSnapshotBatchReader: researchDataAdapter,
 				DailyBarsBacktestSnapshotCreator: dailyBarsBacktestAdapter, DailyBarsBacktestSnapshotReader: dailyBarsBacktestAdapter,
 				TradingFactsSnapshotCreator: tradingFactsAdapter, TradingFactsReader: tradingFactsAdapter,
 				TradingFactsPreparer:     tradingFactsAdapter,
