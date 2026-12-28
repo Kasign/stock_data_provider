@@ -209,8 +209,8 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 		CallerRef:     callerRef, PurposeCode: purpose,
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		TradingCalendarRef: calendar.CalendarRef,
-		Snapshots: make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
-		QualityStatus: app.QualityValid, Warnings: []string{},
+		Snapshots:          make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
+		QualityStatus:      app.QualityValid, Warnings: []string{},
 	}
 	for _, decision := range request.Decisions {
 		if err := ctx.Err(); err != nil {
