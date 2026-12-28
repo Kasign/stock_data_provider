@@ -103,7 +103,9 @@ func TestFetchMarketCapitalFlowPreservesMissingValuesAsNil(t *testing.T) {
 
 func TestFetchMarketCapitalFlowRejectsFutureEndDate(t *testing.T) {
 	provider := NewEastmoney(time.Second, "", "https://push2his.example.test/api/qt/stock/kline/get")
-	_, err := provider.FetchMarketCapitalFlow(context.Background(), "2026-12-28", "2026-12-29")
+	today := providerNowUTC().In(providerMarketLocation()).Format("2006-01-02")
+	future := providerNowUTC().In(providerMarketLocation()).AddDate(0, 0, 1).Format("2006-01-02")
+	_, err := provider.FetchMarketCapitalFlow(context.Background(), today, future)
 	if err == nil {
 		t.Fatal("future end date must be rejected")
 	}
