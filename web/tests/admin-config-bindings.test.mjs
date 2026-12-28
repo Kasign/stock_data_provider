@@ -51,12 +51,10 @@ test("设置页提供管理配置查询容器", () => {
   }
 });
 
-test("app.js 接入管理配置绑定并保留兼容的设置页刷新入口", () => {
+test("app.js 接入用户可用的管理配置，不再刷新内部授权策略", () => {
   assert.match(app, /admin-config-bindings\.js/);
   assert.match(app, /bindAdminConfig\(/);
-  assert.match(app, /nextView === "settings" && previousView !== nextView[\s\S]*?adminConfig\.refreshPolicies\(\)/);
-  // 认证后才读取：单行或块结构都接受，但必须落在 ownerSessionAuthenticated 分支内。
-  assert.match(app, /if \(state\.ownerSessionAuthenticated\) \{[\s\S]{0,200}adminConfig\.refreshPolicies\(\)/);
+  assert.doesNotMatch(app, /refreshPolicies/);
 });
 
 test("管理配置分区文案不再声称 API 待接入", () => {
