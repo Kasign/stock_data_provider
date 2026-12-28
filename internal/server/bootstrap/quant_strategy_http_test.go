@@ -284,7 +284,6 @@ func TestQuantStrategyHTTPRejectsMalformedInputBeforeApplicationCall(t *testing.
 	}
 }
 
-
 func TestQuantStrategyHTTPStoredDefinitionCorruptionIsServerError(t *testing.T) {
 	stub := &quantStrategyDefinitionsStub{
 		listErr: errors.Join(quantcontract.ErrStrategyStoredDefinitionCorrupt, quantcontract.ErrStrategyInvalidDefinition),
