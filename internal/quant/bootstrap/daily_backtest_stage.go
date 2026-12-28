@@ -35,7 +35,7 @@ type dailyBacktestStageExecutor struct {
 	creator    quantcontract.DailyBarsBacktestSnapshotCreator
 	reader     quantcontract.DailyBarsBacktestSnapshotReader
 	strategies quantcontract.StrategyDefinitions
-	backtester  dailyBacktestApplication
+	backtester dailyBacktestApplication
 }
 
 type dailyBacktestQualitySummary struct {
