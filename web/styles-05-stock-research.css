@@ -2,6 +2,11 @@
 .stock-research-grid {
   align-items:start
 }
+.stock-capital-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start
+}
+@media(max-width:800px){.stock-capital-grid{grid-template-columns:minmax(0,1fr)}}
 .stock-research-empty {
   margin:0;
   padding:12px 2px;
