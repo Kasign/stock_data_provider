@@ -57,6 +57,15 @@ func TestNewResearchflowCapabilitiesRequiresResearchDataPortsAsPair(t *testing.T
 	}
 }
 
+func TestNewResearchflowCapabilitiesRequiresResearchDataBatchPortsAsPair(t *testing.T) {
+	ports := quantCapabilityResearchDataPorts{}
+	if _, err := NewResearchflowCapabilities(ResearchflowDependencies{
+		ResearchDataSnapshotBatchCreator: ports,
+	}); err == nil {
+		t.Fatal("ResearchData Snapshot Batch Creator without Reader was accepted")
+	}
+}
+
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
 	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
 		DailyBarsSnapshotCreator:         dailyBars,
