@@ -93,9 +93,9 @@ var _ StrategyDefinitions = (*quantapplication.StrategyDefinitionsService)(nil)
 var (
 	ErrStrategyInvalidDefinition       = quantstrategy.ErrInvalidDefinition
 	ErrStrategyStoredDefinitionCorrupt = quantstrategy.ErrCorruptStoredDefinition
-	ErrStrategyInvalidReference  = quantstrategy.ErrInvalidReference
-	ErrStrategyNotFound          = quantstrategy.ErrNotFound
-	ErrStrategyVersionConflict   = quantstrategy.ErrVersionConflict
+	ErrStrategyInvalidReference        = quantstrategy.ErrInvalidReference
+	ErrStrategyNotFound                = quantstrategy.ErrNotFound
+	ErrStrategyVersionConflict         = quantstrategy.ErrVersionConflict
 )
 
 // ResultEnvelope 是 Quant 结果的稳定 DTO。
