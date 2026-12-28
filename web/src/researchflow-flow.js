@@ -4,7 +4,7 @@
 // - 创建命令严格为 create-run-request 1.1.0：schema_version / idempotency_key /
 //   template_ref / template_version / input_snapshot_refs / parameters。幂等键只在 body，
 //   浏览器不持有也不发送 Idempotency-Key header。
-// - quant.research@1.4.0 是单标的研究链；quant.backtest@1.0.0 是独立日线回测链；策略评估可作为研究 Stage；日期/窗口与 factor code
+// - quant.research@1.4.1 是单标的研究链；quant.backtest@1.0.1 是独立日线回测链；策略评估可作为研究 Stage；日期/窗口与 factor code
 //   以保守默认填充，调用方可显式覆盖，但必须经过本层的范围校验。
 // - GetRun 聚合投影 Run/Stage 状态和服务端 Stage 诊断；Attempt 历史通过独立的
 //   Owner Session `/runs/{run_ref}/attempts` 端点读取，不混入聚合响应；本层不伪造执行事件。
@@ -15,13 +15,13 @@ import { shanghaiDate } from "./shanghai-date.js";
 
 export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.research",
-  version: "1.4.0",
+  version: "1.4.1",
   schemaVersion: "1.1.0"
 });
 
 export const QUANT_BACKTEST_TEMPLATE = Object.freeze({
   ref: "quant.backtest",
-  version: "1.0.0",
+  version: "1.0.1",
   schemaVersion: "1.1.0"
 });
 
