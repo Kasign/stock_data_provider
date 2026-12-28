@@ -62,10 +62,10 @@ func TestCrossSectionalResearchBatchRejectsMixedHistoryScope(t *testing.T) {
 	}
 	payload := CrossSectionalResearchBatchPayload{
 		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
-		PayloadKind:        CrossSectionalResearchBatchPayloadKind,
-		CallerRef:          "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
+		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
-		Snapshots:          []CrossSectionalResearchSnapshot{first, rebuilt},
+		Snapshots:     []CrossSectionalResearchSnapshot{first, rebuilt},
 		QualityStatus: QualityValid, Warnings: []string{},
 	}
 	if err := payload.Validate(); err == nil {
