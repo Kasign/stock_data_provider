@@ -74,10 +74,6 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		c.barsReader == nil || c.repository == nil || c.owner == nil {
 		return CrossSectionalResearchSnapshotReferences{}, ErrCrossSectionalResearchSnapshotCreationUnavailable
 	}
-	symbols, err := canonicalCrossSectionalSymbols(request.Symbols)
-	if err != nil {
-		return CrossSectionalResearchSnapshotReferences{}, err
-	}
 	if !validCrossSectionalRequest(request) || !validCrossSectionalPurpose(purpose) {
 		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research request dates, cutoffs, adjustment basis or purpose are invalid")
 	}
