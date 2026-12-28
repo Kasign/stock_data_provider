@@ -99,7 +99,7 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		quantstagecontract.SMA20SchemaVersion, quantstage.FactorBatchSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
 		"2.0.0", quantstage.DailyBacktestSchemaVersion,
-		quantstagecontract.FactorResearchSchemaVersion, quantstagecontract.FactorResearchSeriesSchemaVersion,
+		quantstagecontract.FactorResearchStageOutputSchemaVersion, quantstagecontract.FactorResearchSeriesStageOutputSchemaVersion,
 	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
