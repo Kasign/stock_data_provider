@@ -374,8 +374,9 @@ export function bindStockResearch(getSettings,getSymbol){
   root.append(grid);
   if(distribution.length){
    const groups=[];
-   for(let index=0;index<distribution.length;index+=3){
-    const slice=distribution.slice(index,index+3);
+   const groupSize=distribution.length>60?3:1;
+   for(let index=0;index<distribution.length;index+=groupSize){
+    const slice=distribution.slice(index,index+groupSize);
     groups.push({price:(Number(slice[0].price)+Number(slice[slice.length-1].price))/2,share:slice.reduce((sum,bucket)=>sum+Number(bucket.share),0)});
    }
    const maxShare=Math.max(0,...groups.map(group=>group.share));
