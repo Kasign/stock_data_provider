@@ -39,7 +39,6 @@
               "universe",
               "decision_date",
               "decision_as_of",
-              "research_system_as_of",
               "history_start_date",
               "forward_return_trading_days",
               "feature_adjustment_basis",
@@ -72,10 +71,6 @@
                 "format": "date"
               },
               "decision_as_of": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "research_system_as_of": {
                 "type": "string",
                 "format": "date-time"
               },

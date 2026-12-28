@@ -42,6 +42,7 @@ func (e quantFactorResearchStageExecutor) ExecuteStage(ctx context.Context, requ
 		return quantStageFailed(request, "quant_factor_research_invalid_parameters", err), nil
 	}
 	parameters.SnapshotRequest.AllowedProviderCodes = providers
+	parameters.SnapshotRequest.ResearchSystemAsOf = request.SystemAsOf.UTC()
 	output, quality, err := e.adapter.Execute(withQuantRunRef(ctx, request.RunRef), parameters)
 	if err != nil {
 		return quantFactorResearchError(request, err), nil
@@ -82,6 +83,7 @@ func (e quantFactorResearchSeriesStageExecutor) ExecuteStage(ctx context.Context
 	}
 	for i := range parameters.SnapshotBatchRequest.Requests {
 		parameters.SnapshotBatchRequest.Requests[i].AllowedProviderCodes = providers
+		parameters.SnapshotBatchRequest.Requests[i].ResearchSystemAsOf = request.SystemAsOf.UTC()
 	}
 	output, quality, err := e.adapter.Execute(withQuantRunRef(ctx, request.RunRef), parameters)
 	if err != nil { return quantFactorResearchError(request, err), nil }
