@@ -471,14 +471,14 @@ try {
           items: [{ trade_date: "2099-01-01", close_sh: 1, close_sz: 1, net_amount_cny: 909090, net_amount_rate_percent: 99 }],
           source: "browser-lifecycle-stale-capital-flow", fetched_at: "2026-10-30T08:00:00Z", quality_status: "valid", quality_reasons: [] })) return;
         if (capitalFlowScenario === "network") return route.abort("failed");
-        if (capitalFlowScenario === "503") return json(503, { error: { code: "provider_unavailable", message: "Tushare Provider unavailable", request_id: "req-market-flow-503" } });
+        if (capitalFlowScenario === "503") return json(503, { error: { code: "provider_unavailable", message: "Eastmoney Provider unavailable", request_id: "req-market-flow-503" } });
         return json(200, {
           start_date: "2026-10-01", end_date: "2026-10-30", total: 2,
           items: [
-            { trade_date: "2026-10-30", close_sh: 3950.2, change_percent_sh: 0.5, close_sz: 12800.5, change_percent_sz: -0.2, net_amount_cny: 1500, net_amount_rate_percent: 0.35 },
+            { trade_date: "2026-10-30", close_sh: 3950.2, change_percent_sh: 0.5, close_sz: 12800.5, change_percent_sz: -0.2, net_amount_cny: 1500, net_amount_rate_percent: 0.35, extra_large_net_inflow_cny: 700, extra_large_net_inflow_rate_percent: 0.1, large_net_inflow_cny: 500, large_net_inflow_rate_percent: 0.08, medium_net_inflow_cny: 200, medium_net_inflow_rate_percent: 0.05, small_net_inflow_cny: 100, small_net_inflow_rate_percent: 0.02 },
             { trade_date: "2026-10-29", close_sh: null, change_percent_sh: null, close_sz: null, change_percent_sz: null, net_amount_cny: null, net_amount_rate_percent: null }
           ],
-          source: "tushare", source_version: "moneyflow_mkt_dc", fetched_at: "2026-10-30T08:00:00Z",
+          source: "eastmoney", source_version: "eastmoney-market-fflow-v1", fetched_at: "2026-10-30T08:00:00Z",
           quality_status: "degraded", quality_reasons: ["源端时间精度不足"]
         });
       }
@@ -1675,10 +1675,10 @@ try {
         assert.equal(new URL(capitalFlowRequest.url).searchParams.get("end"), "2026-10-30");
         assert.equal(capitalFlowRequest.headers["x-api-key"], undefined, "Root Server session authentication must not expose a browser API Key");
         assert.equal(await page.locator("#market-capital-flow-body tr").count(), 2);
-        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /\+1500 元/);
+        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /\+1500 元/);\n        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.10%/);\n        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.08%/);
         assert.match(await page.locator("#market-capital-flow-body tr").nth(1).textContent(), /—/);
         assert.match(await page.locator("#market-capital-flow-status").getAttribute("class"), /quality-degraded/);
-        assert.match(await page.locator("#market-capital-flow-meta").textContent(), /版本 moneyflow_mkt_dc/);
+        assert.match(await page.locator("#market-capital-flow-meta").textContent(), /版本 eastmoney-market-fflow-v1/);
         assert.match(await page.locator("#market-capital-flow-reasons").textContent(), /源端时间精度不足/);
         const requestsBeforeMissing = capitalFlowRequestCount;
         await page.locator("#market-capital-flow-start").fill("");
