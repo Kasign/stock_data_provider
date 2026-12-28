@@ -1541,20 +1541,7 @@
                     <label class="field"><span>Provider 凭据管理</span><input disabled placeholder="密钥托管与脱敏 API 待接入" /><small>凭据不能写入浏览器 localStorage 或前端导出文件。</small></label>
                   </div>
                   <div class="settings-boundary-note">当前只读接口返回 Provider 注册信息与能力声明，不提供启停、排序、密钥修改或真实探测操作。</div>
-                  <div class="settings-divider"></div>
-                  <div class="settings-group-heading"><div><strong>授权策略读取</strong><p>按数据类读取当前发布的授权策略；不同数据类独立发布，不互相复用。写操作仅在成功读取当前版本后可用，采用乐观锁避免覆盖并发修改。</p></div><button class="button button-secondary" id="admin-policy-refresh" type="button">读取授权策略</button></div>
-                  <div id="admin-policy-result" class="settings-config-list">
-                    <p><span class="settings-status-label">日线数据</span><span id="admin-policy-daily" class="settings-inline-status">尚未读取。</span></p>
-                    <p><span class="settings-status-label">交易状态事实</span><span id="admin-policy-security" class="settings-inline-status">尚未读取。</span></p>
-                    <p><span class="settings-status-label">盘口事实</span><span id="admin-policy-orderbook" class="settings-inline-status">尚未读取。</span></p>
-                    <p><span class="settings-status-label">Quant 结果读取</span><span id="admin-policy-quant" class="settings-inline-status">尚未读取。</span></p>
-                  </div>
-                  <div class="research-note-actions">
-                    <button class="button button-secondary" id="admin-policy-quant-publish" type="button">发布 Quant 结果授权读取</button>
-                    <button class="button button-secondary" id="admin-policy-quant-revoke" type="button">撤销 Quant 结果授权读取</button>
-                    <span id="admin-policy-quant-status" class="settings-inline-status">请先读取当前策略。</span>
-                  </div>
-                  <p class="settings-boundary-note">发布/撤销会真实改变服务端 Quant 结果读取授权；操作以读取到的当前版本为乐观锁，若期间有并发变更，服务端会返回冲突，需重新读取后再试。数据类策略涉及主体、目的与 scope 的完整语义，本页仍只提供只读查看。</p>
+
                 </div>
               </section>
 
