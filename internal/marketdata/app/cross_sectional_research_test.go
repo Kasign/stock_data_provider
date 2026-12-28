@@ -209,7 +209,6 @@ func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeri
 	}
 }
 
-
 func TestCrossSectionalResearchPayloadRejectsOutcomeBaseCloseFromWrongTradeDate(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	payload.Securities[0].OutcomeBaseTradeDate = "2026-12-23"

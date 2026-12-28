@@ -277,7 +277,6 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 	}
 }
 
-
 func TestResearchDataSnapshotRejectsOutcomeBaseCloseFromWrongTradeDate(t *testing.T) {
 	request := validResearchSnapshotRequest()
 	request.ResearchSystemAsOf = time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
@@ -285,20 +284,20 @@ func TestResearchDataSnapshotRejectsOutcomeBaseCloseFromWrongTradeDate(t *testin
 	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
 	baseClose := "10.25"
 	snapshot := ResearchDataSnapshot{
-		SnapshotRef: "data_snapshot:research:wrong-base-date",
+		SnapshotRef:           "data_snapshot:research:wrong-base-date",
 		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion: ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind: ResearchDataSnapshotPayloadKind,
-		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
+		PayloadSchemaVersion:  ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:           ResearchDataSnapshotPayloadKind,
+		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate: request.DecisionDate, DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
-		HistoryStartDate: request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
+		HistoryStartDate:   request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
 		FeatureAdjustmentBasis: "none", FeatureAdjustmentReferenceDate: request.DecisionDate,
 		OutcomeAdjustmentBasis: "none", OutcomeAdjustmentReferenceDate: "2026-12-18",
-		TradingCalendarRef: "calendar:test",
+		TradingCalendarRef:  "calendar:test",
 		FeatureTradingDates: []string{"2026-12-10", "2026-12-11"},
 		OutcomeTradingDates: []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
-		UniverseKind: request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
+		UniverseKind:        request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
 		QualityStatus: "valid",
 		Securities: []ResearchSecurityPanel{{
 			Membership: ResearchUniverseMembership{
