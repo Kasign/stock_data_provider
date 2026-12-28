@@ -86,3 +86,11 @@ test("网关自检绑定只在 Owner 点击时发起，且不伪造通过", () =
   // 自检结果必须来自服务端 pass 字段，不得在绑定层写死通过。
   assert.doesNotMatch(binding, /pass:\s*true/);
 });
+
+
+test("内部数据授权策略不作为普通用户设置项暴露", () => {
+  for (const id of ["admin-policy-refresh", "admin-policy-result", "admin-policy-quant-publish", "admin-policy-quant-revoke"]) {
+    assert.doesNotMatch(index, new RegExp('id="' + id + '"'));
+  }
+  assert.doesNotMatch(binding, /getQuantResultAccessPolicy|publishQuantResultAccessPolicy|revokeQuantResultAccessPolicy/);
+});
