@@ -191,4 +191,3 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 		t.Fatalf("cancelled backtest should return context.Canceled, got %v", err)
 	}
 }
-
