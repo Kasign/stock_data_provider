@@ -33,7 +33,94 @@
           "minItems": 2,
           "maxItems": 500,
           "items": {
-            "$ref": "quant-factor-research-parameters-1.0.0.schema.json#/$defs/snapshot_request"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "universe",
+              "decision_date",
+              "decision_as_of",
+              "research_system_as_of",
+              "history_start_date",
+              "forward_return_trading_days",
+              "feature_adjustment_basis",
+              "outcome_adjustment_basis",
+              "required_fields"
+            ],
+            "properties": {
+              "universe": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "all_a_shares",
+                      "index_constituents",
+                      "explicit_symbols"
+                    ]
+                  },
+                  "index_code": {
+                    "type": "string"
+                  },
+                  "symbols": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "decision_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "decision_as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "research_system_as_of": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "history_start_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "forward_return_trading_days": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "feature_adjustment_basis": {
+                "enum": [
+                  "none",
+                  "forward_adjusted",
+                  "backward_adjusted",
+                  "total_return_adjusted"
+                ]
+              },
+              "outcome_adjustment_basis": {
+                "enum": [
+                  "none",
+                  "forward_adjusted",
+                  "backward_adjusted",
+                  "total_return_adjusted"
+                ]
+              },
+              "required_fields": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "open",
+                    "high",
+                    "low",
+                    "close",
+                    "volume",
+                    "amount"
+                  ]
+                }
+              }
+            }
           }
         }
       }
