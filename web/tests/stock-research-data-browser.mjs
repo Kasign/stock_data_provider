@@ -243,12 +243,18 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
   assert.match(await page.locator("#valuation-content").textContent(), /-1\.2 倍/);
   assert.match(await page.locator("#valuations-meta").textContent(), /供应商时间/);
 
+  await page.locator("#stock-tab-capital").click();
+  await page.locator("#stock-panel-capital").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#stock-panel-capital .availability-pill").textContent(), "已接入");
   await page.locator("#load-chip-distribution").click();
   await page.waitForFunction(() => document.querySelector("#chip-distribution-content")?.textContent.includes("加权平均成本"));
   assert.equal(await page.locator("#chip-quality").textContent(), "质量降级");
   assert.match(await page.locator("#chip-distribution-content").textContent(), /56%/);
   assert.match(await page.locator("#chip-distribution-content").textContent(), /筹码中位成本/);
   assert.equal(await page.locator("#chip-distribution-content .chip-distribution-bar").count(), 2);
+  assert.equal(await page.locator("#chip-distribution-content .chip-distribution-marker").count(), 2);
+  assert.match(await page.locator("#chip-distribution-content .chip-distribution-legend").textContent(), /加权平均成本 12.34 元/);
+  assert.match(await page.locator("#chip-distribution-content .chip-distribution-legend").textContent(), /筹码中位成本 12.5 元/);
   assert.match(await page.locator("#chip-distribution-content").textContent(), /20%/);
   assert.match(await page.locator("#chip-meta").textContent(), /数据日期/);
 
