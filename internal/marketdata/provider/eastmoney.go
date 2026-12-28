@@ -1420,7 +1420,7 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		// 筹码成本统一换算到当前价格基准，避免除权除息前后的历史价格混在不同坐标系。
 		"fqt": []string{"1"},
 		"beg": []string{"0"},
-		"end": []string{providerNowUTC().Format("20060102")},
+		"end": []string{providerMarketDate(providerNowUTC())},
 		"lmt": []string{"210"},
 		"ut":  []string{p.ut},
 		"_":   []string{strconv.FormatInt(providerNowUTC().UnixMilli(), 10)},
