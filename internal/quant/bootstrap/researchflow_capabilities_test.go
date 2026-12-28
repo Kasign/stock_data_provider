@@ -67,6 +67,18 @@ func TestNewResearchflowCapabilitiesRequiresResearchDataBatchPortsAsPair(t *test
 }
 
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
+	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if capabilities != nil {
+		t.Fatal("Quant capabilities must remain absent when no supported DailyBars provider is configured")
+	}
+}
+
+func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testing.T) {
+	dailyBars := quantCapabilityDailyBarsPorts{}
+	riskPorts := quantCapabilityRiskPorts{}
 	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
 		DailyBarsSnapshotCreator:         dailyBars,
 		CloseSeriesSnapshotReader:        dailyBars,
