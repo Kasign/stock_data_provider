@@ -85,8 +85,11 @@ func (f *crossSectionalBatchSnapshotRepositoryFake) ReadDataAuthorizedCrossSecti
 
 func crossSectionalBatchTestDailyBar(symbol, tradeDate string, basis app.AdjustmentBasis, referenceDate string) app.DailyBar {
 	fractionDigits := 2
-	evidence := &app.DailyBarDecimalEvidence{
-		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
+	amountFractionDigits := 0
+	evidence := func(token string, digits *int) *app.DailyBarDecimalEvidence {
+		return &app.DailyBarDecimalEvidence{
+			EvidenceKind: "observed_token", SourceToken: token, SourceFractionDigits: digits,
+		}
 	}
 	return app.DailyBar{
 		Symbol: symbol, TradeDate: tradeDate, Period: "1d", AdjustmentBasis: basis,
@@ -95,7 +98,12 @@ func crossSectionalBatchTestDailyBar(symbol, tradeDate string, basis app.Adjustm
 		ExactValues: &app.DailyBarExactValues{
 			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
 			RawVolume: "1000", AmountCNY: stringPointer("10250"),
-			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
+			OpenEvidence: evidence("10.20", &fractionDigits),
+			HighEvidence: evidence("10.30", &fractionDigits),
+			LowEvidence: evidence("10.10", &fractionDigits),
+			CloseEvidence: evidence("10.25", &fractionDigits),
+			RawVolumeEvidence: evidence("1000", &amountFractionDigits),
+			AmountCNYEvidence: evidence("10250", &amountFractionDigits),
 		},
 	}
 }
