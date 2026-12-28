@@ -1495,7 +1495,12 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		Concentration90: &metrics.concentration90, Concentration70: &metrics.concentration70,
 		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v3",
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
-		QualityReasons: []string{"provider_chip_snapshot_timestamp_not_exposed", "chip_metrics_computed_from_latest_120_daily_bars"},
+		QualityReasons: []string{
+			"provider_chip_snapshot_timestamp_not_exposed",
+			"chip_metrics_computed_from_latest_120_daily_bars",
+			"daily_ohlc_based_turnover_estimation",
+			"limited_120_trading_day_history",
+		},
 	}, nil
 }
 
