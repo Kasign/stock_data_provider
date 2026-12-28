@@ -1579,8 +1579,20 @@ func calculateEastmoneyChipMetrics(rows []eastmoneyChipKline) (eastmoneyChipMetr
 		for _, weight := range rowWeights {
 			rowTotal += weight
 		}
-		if rowTotal <= 0 || math.IsNaN(rowTotal) || math.IsInf(rowTotal, 0) {
-			return eastmoneyChipMetrics{}, errors.New("daily chip distribution has no usable price weight")
+		if math.IsNaN(rowTotal) || math.IsInf(rowTotal, 0) {
+			return eastmoneyChipMetrics{}, errors.New("daily chip distribution has an invalid total price weight")
+		}
+		if rowTotal <= 0 {
+			// 当日价格区间窄于直方图分辨率时，落到最接近平均价的桶，不丢掉这一天的换手。
+			index := int(math.Floor((averagePrice-minPrice)/accuracy + 0.5))
+			if index < 0 {
+				index = 0
+			}
+			if index >= factor {
+				index = factor - 1
+			}
+			rowWeights[index] = 1
+			rowTotal = 1
 		}
 		for i, weight := range rowWeights {
 			chips[i] += weight / rowTotal * turnover

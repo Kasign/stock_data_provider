@@ -62,6 +62,24 @@ func TestCalculateEastmoneyChipMetricsNormalizesEachTradingDayTurnover(t *testin
 	}
 }
 
+func TestCalculateEastmoneyChipMetricsKeepsNarrowCandleTurnover(t *testing.T) {
+	rows := []eastmoneyChipKline{
+		{date: "2026-12-25", open: 15, close: 15, high: 20, low: 10, turnoverRate: 10},
+		{date: "2026-12-26", open: 10.015, close: 10.015, high: 10.02, low: 10.01, turnoverRate: 10},
+	}
+	metrics, err := calculateEastmoneyChipMetrics(rows)
+	if err != nil {
+		t.Fatalf("a candle narrower than histogram resolution must still contribute turnover: %v", err)
+	}
+	totalShare := 0.0
+	for _, bucket := range metrics.distribution {
+		totalShare += bucket.Share
+	}
+	if math.Abs(totalShare-1) > 1e-8 {
+		t.Fatalf("narrow candle histogram share should remain normalized, got %.12f", totalShare)
+	}
+}
+
 func TestCalculateEastmoneyChipMetricsTrimsEmptyOuterBuckets(t *testing.T) {
 	rows := []eastmoneyChipKline{
 		{date: "2026-12-26", open: 10, close: 10, high: 10, low: 10, turnoverRate: 50},
