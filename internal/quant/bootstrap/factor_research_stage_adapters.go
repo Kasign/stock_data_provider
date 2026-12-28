@@ -18,7 +18,9 @@ func newFactorResearchStageAdapter(
 		return nil, errors.New("Quant FactorResearch Stage dependencies are incomplete")
 	}
 	service, err := application.NewCreateFactorResearchService(creator, reader, repository)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return stage.NewFactorResearchAdapter(service)
 }
 
