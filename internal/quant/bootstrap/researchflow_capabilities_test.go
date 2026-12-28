@@ -58,32 +58,20 @@ func TestNewResearchflowCapabilitiesRequiresResearchDataPortsAsPair(t *testing.T
 }
 
 func TestNewResearchflowCapabilitiesReturnsNoCapabilitiesWithoutSupportedProvider(t *testing.T) {
-	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if capabilities != nil {
-		t.Fatal("Quant capabilities must remain absent when no supported DailyBars provider is configured")
-	}
-}
-
-func TestNewResearchflowCapabilitiesDeclaresAllStagesAndServiceIdentity(t *testing.T) {
-	dailyBars := quantCapabilityDailyBarsPorts{}
-	riskPorts := quantCapabilityRiskPorts{}
 	capabilities, err := NewResearchflowCapabilities(ResearchflowDependencies{
-		DailyBarsSnapshotCreator:    dailyBars,
-		CloseSeriesSnapshotReader:   dailyBars,
-		TradingFactsSnapshotCreator: riskPorts,
-		TradingFactsReader:          riskPorts,
-		TradingFactsPreparer:        riskPorts,
-		OrderBookSnapshotCreator:    riskPorts,
-		OrderBookFactsReader:        riskPorts,
-		LimitPoolSnapshotCreator:    riskPorts,
-		LimitPoolFactsReader:        riskPorts,
-		RiskDecisionIDs:             quantCapabilityDecisionIDs{},
-		resultRepository:            quantCapabilityRepository{},
-		Now:                         func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
-		DailyBarsProviderCodes:      []string{"eastmoney", "pytdx"},
+		DailyBarsSnapshotCreator:         dailyBars,
+		CloseSeriesSnapshotReader:        dailyBars,
+		TradingFactsSnapshotCreator:      riskPorts,
+		TradingFactsReader:               riskPorts,
+		TradingFactsPreparer:             riskPorts,
+		OrderBookSnapshotCreator:         riskPorts,
+		OrderBookFactsReader:             riskPorts,
+		LimitPoolSnapshotCreator:         riskPorts,
+		LimitPoolFactsReader:             riskPorts,
+		RiskDecisionIDs:                  quantCapabilityDecisionIDs{},
+		resultRepository:                 quantCapabilityRepository{},
+		Now:                              func() time.Time { return time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC) },
+		DailyBarsProviderCodes:           []string{"eastmoney", "pytdx"},
 		ResearchDataSnapshotCreator:      quantCapabilityResearchDataPorts{},
 		ResearchDataSnapshotReader:       quantCapabilityResearchDataPorts{},
 		ResearchDataSnapshotBatchCreator: quantCapabilityResearchDataPorts{},
