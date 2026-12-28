@@ -428,8 +428,10 @@ export function bindStockResearch(getSettings,getSymbol){
    const ordered=history.slice().reverse();
    const amounts=ordered.map(item=>finiteNumberOrNull(item.main_net_inflow_yuan)).filter(value=>value!==null);
    const maxAbs=Math.max(0,...amounts.map(value=>Math.abs(value)));
-   const chart=el("section","stock-supplement-chart");
+   const chart=el("section","stock-supplement-chart capital-flow-chart");
    chart.append(el("strong","stock-supplement-chart-title","每日主力净流入"));
+   const scroll=el("div","capital-flow-chart-scroll");
+   const inner=el("div","capital-flow-chart-inner");
    const bars=el("div","capital-flow-bars");
    ordered.forEach(item=>{
     const amount=finiteNumberOrNull(item.main_net_inflow_yuan);
@@ -443,10 +445,12 @@ export function bindStockResearch(getSettings,getSymbol){
     column.append(bar,el("span","capital-flow-date",String(item.trade_date||"").slice(5)));
     bars.append(column);
    });
-   chart.append(bars);
+   inner.append(bars);
    const axis=el("div","stock-supplement-chart-axis");
    axis.append(el("span","",String(ordered[0].trade_date||"").slice(5)),el("span","",String(ordered[ordered.length-1].trade_date||"").slice(5)));
-   chart.append(axis);
+   inner.append(axis);
+   scroll.append(inner);
+   chart.append(scroll);
    root.append(chart);
   }
   setText("capital-flow-meta",buildResearchMetaText(data));
