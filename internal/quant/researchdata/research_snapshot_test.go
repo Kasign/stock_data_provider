@@ -221,7 +221,6 @@ func TestResearchDataSnapshotRequestAcceptsZeroOffsetLocation(t *testing.T) {
 	}
 }
 
-
 func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySeries(t *testing.T) {
 	request := validResearchSnapshotRequest()
 	request.FeatureAdjustmentBasis = "backward_adjusted"
@@ -231,24 +230,27 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
 	baseClose := "10.20"
 	snapshot := ResearchDataSnapshot{
-		SnapshotRef: "data_snapshot:research:mixed-algorithms",
-		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion: ResearchDataSnapshotPayloadSchemaVersion,
-		PayloadKind: ResearchDataSnapshotPayloadKind,
-		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
-		DecisionDate: request.DecisionDate,
-		DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
-		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
-		HistoryStartDate: request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
-		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
-		FeatureAdjustmentReferenceDate: request.DecisionDate,
-		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
-		OutcomeAdjustmentReferenceDate: "2026-12-18",
-		TradingCalendarRef: "calendar:test",
-		FeatureTradingDates: []string{"2026-12-10", "2026-12-11"},
-		OutcomeTradingDates: []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
-		UniverseKind: request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
-		QualityStatus: "valid",
+		SnapshotRef:                       "data_snapshot:research:mixed-algorithms",
+		ManifestSchemaVersion:             ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion:              ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind:                       ResearchDataSnapshotPayloadKind,
+		CallerRef:                         "service:quant", PurposeCode: ResearchDataPurposeCode,
+		DecisionDate:                      request.DecisionDate,
+		DecisionAsOf:                      request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf:                request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
+		HistoryStartDate:                  request.HistoryStartDate,
+		OutcomeEndDate:                    "2026-12-18",
+		FeatureAdjustmentBasis:             request.FeatureAdjustmentBasis,
+		FeatureAdjustmentReferenceDate:     request.DecisionDate,
+		OutcomeAdjustmentBasis:             request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentReferenceDate:     "2026-12-18",
+		TradingCalendarRef:                 "calendar:test",
+		FeatureTradingDates:                []string{"2026-12-10", "2026-12-11"},
+		OutcomeTradingDates:                []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
+		UniverseKind:                       request.Universe.Kind,
+		UniverseComplete:                   true,
+		ExpectedMemberCount:                1,
+		QualityStatus:                      "valid",
 		Securities: []ResearchSecurityPanel{{
 			Membership: ResearchUniverseMembership{
 				SecurityID: "security:600000.SH", Symbol: "600000.SH", StatusOnDecision: "listed",
