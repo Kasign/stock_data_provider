@@ -845,10 +845,6 @@ export function appendQuantStrategyVersion(settings, strategyRef, expectedVersio
   });
 }
 
-export function getQuantResultAccessPolicy(settings, signal) {
-  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", { signal });
-}
-
 // 运行配置状态只读：回显服务端进程真实装配的 LLM 与通知渠道事实。
 export function getRuntimeConfig(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/runtime-config", { signal });
@@ -865,24 +861,6 @@ export function probeLLMGateway(settings, signal) {
 // 模板清单只读：本进程真实注册的 Workflow Template 与完整报告可用性。
 export function getResearchflowTemplates(settings, signal) {
   return ownerRequest(settings, "/api/v1/owner/researchflow/templates", { signal });
-}
-
-export function publishQuantResultAccessPolicy(settings, body, signal) {
-  let payload;
-  try { payload = adminWriteBody(body, "Quant 策略发布请求"); }
-  catch (error) { return Promise.reject(error); }
-  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy", {
-    method: "PUT", body: payload, signal, csrf: true
-  });
-}
-
-export function revokeQuantResultAccessPolicy(settings, body, signal) {
-  let payload;
-  try { payload = adminWriteBody(body, "Quant 策略撤销请求"); }
-  catch (error) { return Promise.reject(error); }
-  return ownerRequest(settings, "/api/v1/owner/quant/result-access-policy/revoke", {
-    method: "POST", body: payload, signal, csrf: true
-  });
 }
 
 const DATA_POLICY_PATHS = Object.freeze({
