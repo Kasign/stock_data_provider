@@ -1699,9 +1699,9 @@ try {
         await page.locator("#market-capital-flow-start").fill("2026-10-01");
         await page.locator("#market-capital-flow-end").fill("2026-10-30");
         await page.locator("#load-market-capital-flow").click();
-        await page.waitForFunction(() => document.querySelector("#market-capital-flow-body")?.textContent.includes("Tushare Provider unavailable"));
+        await page.waitForFunction(() => document.querySelector("#market-capital-flow-body")?.textContent.includes("Eastmoney Provider unavailable"));
         assert.doesNotMatch(await page.locator("#market-capital-flow-body").textContent(), /2026-10-30/);
-        assert.doesNotMatch(await page.locator("#market-capital-flow-meta").textContent(), /moneyflow_mkt_dc/);
+        assert.doesNotMatch(await page.locator("#market-capital-flow-meta").textContent(), /eastmoney-market-fflow-v1/);
       }
       if (viewName === "watchlist" && viewport.width === 320) {
         const watchlistKey = "stock-provider-webui.watchlist.v1";
