@@ -99,13 +99,13 @@ func (a *FactorResearchAdapter) Execute(
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, err
 	}
 	return FactorResearchStageOutput{
-		ResultID: execution.Manifest.ResultID,
-		Payload:  execution.Payload,
-	}, FactorResearchQualitySummary{
-		QualityStatus: execution.Manifest.QualityStatus,
-		ResultStatus:  execution.Manifest.ResultStatus,
-		SampleCount:   execution.Payload.SampleCount,
-		ExcludedCount: len(execution.Payload.Exclusions),
+			ResultID: execution.Manifest.ResultID,
+			Payload:  execution.Payload,
+		}, FactorResearchQualitySummary{
+			QualityStatus: execution.Manifest.QualityStatus,
+			ResultStatus:  execution.Manifest.ResultStatus,
+			SampleCount:   execution.Payload.SampleCount,
+			ExcludedCount: len(execution.Payload.Exclusions),
 	}, nil
 }
 
@@ -130,13 +130,13 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		icCount = execution.Payload.ICSeries.SampleCount
 	}
 	return FactorResearchSeriesStageOutput{
-		ResultID: execution.Manifest.ResultID,
-		Payload:  execution.Payload,
-	}, FactorResearchSeriesQualitySummary{
-		QualityStatus: execution.Manifest.QualityStatus,
-		ResultStatus:  execution.Manifest.ResultStatus,
-		DecisionCount: execution.Payload.DecisionCount,
-		ICSampleCount: icCount,
+			ResultID: execution.Manifest.ResultID,
+			Payload:  execution.Payload,
+		}, FactorResearchSeriesQualitySummary{
+			QualityStatus: execution.Manifest.QualityStatus,
+			ResultStatus:  execution.Manifest.ResultStatus,
+			DecisionCount: execution.Payload.DecisionCount,
+			ICSampleCount: icCount,
 	}, nil
 }
 
