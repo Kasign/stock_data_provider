@@ -89,9 +89,9 @@ func (p *Eastmoney) FetchMarketCapitalFlow(ctx context.Context, startDate, endDa
 	out := &model.MarketCapitalFlowSnapshot{
 		StartDate: startDate, EndDate: endDate, Source: p.Name(),
 		SourceVersion: eastmoneyMarketCapitalFlowVersion, FetchedAt: providerNowUTC(),
-		QualityStatus: model.QualityDegraded,
+		QualityStatus:  model.QualityDegraded,
 		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
-		Items: make([]model.MarketCapitalFlowItem, 0, len(payload.Data.KLines)),
+		Items:          make([]model.MarketCapitalFlowItem, 0, len(payload.Data.KLines)),
 	}
 	seen := make(map[string]struct{}, len(payload.Data.KLines))
 	for rowIndex, line := range payload.Data.KLines {
