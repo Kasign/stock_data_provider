@@ -28,6 +28,16 @@ function parseDates(value) {
   return String(value || "").split(/[\\s,，;；]+/).map(item => item.trim()).filter(Boolean);
 }
 
+export function factorResearchTemplateAvailability(catalog) {
+  const refs = new Set((catalog?.templates || []).map(item =>
+    item.templateRef + "@" + item.templateVersion
+  ));
+  return {
+    single: refs.has(FACTOR_RESEARCH_TEMPLATE.ref + "@" + FACTOR_RESEARCH_TEMPLATE.version),
+    series: refs.has(FACTOR_RESEARCH_SERIES_TEMPLATE.ref + "@" + FACTOR_RESEARCH_SERIES_TEMPLATE.version)
+  };
+}
+
 function createIdempotencyKey() {
   if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
     return globalThis.crypto.randomUUID();
@@ -165,7 +175,8 @@ export function bindQuantFactorResearch({ getSettings }) {
   const submit = $("#quant-factor-submit");
   const feedback = $("#quant-factor-feedback");
   const capability = $("#quant-factor-capability");
-  let templatesAvailable = false;
+  let singleTemplateAvailable = false;
+  let seriesTemplateAvailable = false;
   let activeRunRef = "";
   let generation = 0;
   let pollTimer = null;
@@ -191,17 +202,31 @@ export function bindQuantFactorResearch({ getSettings }) {
     if (decisionDatesInput) decisionDatesInput.required = series;
   }
 
+  function updateCapabilityState() {
+    const selectedAvailable = modeSelect?.value === "series"
+      ? seriesTemplateAvailable
+      : singleTemplateAvailable;
+    const summary = "单日：" + (singleTemplateAvailable ? "已注册" : "未注册") +
+      " · 多日期：" + (seriesTemplateAvailable ? "已注册" : "未注册");
+    showCapability(summary, selectedAvailable);
+    if (submit) submit.disabled = !selectedAvailable;
+    if (!selectedAvailable) {
+      showFeedback(modeSelect?.value === "series"
+        ? "当前 Server 未注册多日期因子研究模板，单日研究能力不受影响。"
+        : "当前 Server 未注册单日因子研究模板，多日期研究能力不受影响。", true);
+    }
+  }
+
   async function refreshTemplates() {
     try {
       const catalog = projectTemplateCatalog(await getResearchflowTemplates(getSettings()));
-      const refs = new Set(catalog.templates.map(item => item.templateRef + "@" + item.templateVersion));
-      templatesAvailable = refs.has(FACTOR_RESEARCH_TEMPLATE.ref + "@" + FACTOR_RESEARCH_TEMPLATE.version) &&
-        refs.has(FACTOR_RESEARCH_SERIES_TEMPLATE.ref + "@" + FACTOR_RESEARCH_SERIES_TEMPLATE.version);
-      showCapability(templatesAvailable ? "单日 / 多日期 Stage 已注册" : "因子研究模板未完整注册", templatesAvailable);
-      if (!templatesAvailable) showFeedback(catalog.blocker || "当前 Server 未同时注册单日和多日期因子研究模板。", true);
-      if (submit) submit.disabled = !templatesAvailable;
+      const availability = factorResearchTemplateAvailability(catalog);
+      singleTemplateAvailable = availability.single;
+      seriesTemplateAvailable = availability.series;
+      updateCapabilityState();
     } catch (error) {
-      templatesAvailable = false;
+      singleTemplateAvailable = false;
+      seriesTemplateAvailable = false;
       showCapability("模板状态不可读取", false);
       showFeedback("读取因子研究模板清单失败：" + (error?.message || "未知错误"), true);
       if (submit) submit.disabled = true;
@@ -239,7 +264,7 @@ export function bindQuantFactorResearch({ getSettings }) {
         renderFactorResearchResult({ document, view, mode, status: run.status });
         showFeedback("因子研究 Run 已结束：" + run.status +
           (stage?.reasonCodes?.length ? " · " + stage.reasonCodes.join("、") : ""));
-        if (submit) submit.disabled = !templatesAvailable;
+        if (submit) submit.disabled = !(modeSelect?.value === "series" ? seriesTemplateAvailable : singleTemplateAvailable);
         return;
       }
       pollTimer = setTimeout(() => { void pollRun(runRef, currentGeneration, mode); }, 2500);
@@ -252,11 +277,14 @@ export function bindQuantFactorResearch({ getSettings }) {
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    if (!templatesAvailable) {
-      showFeedback("因子研究模板尚未注册，不能创建 Run。", true);
+    const mode = modeSelect?.value === "series" ? "series" : "single";
+    const modeAvailable = mode === "series" ? seriesTemplateAvailable : singleTemplateAvailable;
+    if (!modeAvailable) {
+      showFeedback(mode === "series"
+        ? "多日期因子研究模板尚未注册，不能创建 Run。"
+        : "单日因子研究模板尚未注册，不能创建 Run。", true);
       return;
     }
-    const mode = modeSelect?.value === "series" ? "series" : "single";
     try {
       const common = {
         idempotencyKey: createIdempotencyKey(),
@@ -291,7 +319,10 @@ export function bindQuantFactorResearch({ getSettings }) {
     }
   });
 
-  modeSelect?.addEventListener("change", updateMode);
+  modeSelect?.addEventListener("change", () => {
+    updateMode();
+    updateCapabilityState();
+  });
   updateMode();
   void refreshTemplates();
   void fillLatestTradingDate();
