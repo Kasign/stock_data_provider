@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/quant/application"
@@ -21,6 +22,31 @@ const (
 )
 
 var ErrInvalidFactorResearchStageRequest = errors.New("invalid Quant factor research Stage request")
+
+var factorResearchStageResultIDPattern = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}package stage
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"time"
+
+	"example.com/stock-analysis-flow/internal/quant/application"
+	"example.com/stock-analysis-flow/internal/quant/researchdata"
+	"example.com/stock-analysis-flow/internal/quant/result"
+)
+
+const (
+	FactorResearchStageCode = "quant.factor.research"
+	FactorResearchSeriesStageCode = "quant.factor.research.series"
+	FactorResearchOutputType = "quant.factor_research_result"
+	FactorResearchSeriesOutputType = "quant.factor_research_series_result"
+	FactorResearchSchemaVersion = "3.0.0"
+	FactorResearchSeriesSchemaVersion = "1.0.0"
+)
+
+)
 
 type FactorResearchStageRequest struct {
 	FactorCode string `json:"factor_code"`
@@ -98,7 +124,7 @@ func (a *FactorResearchSeriesAdapter) Execute(ctx context.Context, request Facto
 
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
 	var output FactorResearchStageOutput
-	if json.Unmarshal(raw, &output) != nil || output.ResultID == "" { return ErrInvalidFactorResearchStageRequest }
+	if json.Unmarshal(raw, &output) != nil || !factorResearchStageResultIDPattern.MatchString(output.ResultID) { return ErrInvalidFactorResearchStageRequest }
 	_, err := result.DecodeFactorResearchPayload(mustJSON(output.Payload))
 	return err
 }
@@ -110,12 +136,12 @@ func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 }
 func ValidateFactorResearchQualitySummaryJSON(raw json.RawMessage) error {
 	var q FactorResearchQualitySummary
-	if json.Unmarshal(raw, &q) != nil || q.QualityStatus == "" || q.ResultStatus == "" || q.SampleCount < 0 || q.ExcludedCount < 0 { return ErrInvalidFactorResearchStageRequest }
+	if json.Unmarshal(raw, &q) != nil || !validFactorResearchQualityStatus(q.QualityStatus) || !validFactorResearchResultStatus(q.ResultStatus) || q.SampleCount < 0 || q.ExcludedCount < 0 { return ErrInvalidFactorResearchStageRequest }
 	return nil
 }
 func ValidateFactorResearchSeriesQualitySummaryJSON(raw json.RawMessage) error {
 	var q FactorResearchSeriesQualitySummary
-	if json.Unmarshal(raw, &q) != nil || q.QualityStatus == "" || q.ResultStatus == "" || q.DecisionCount < 2 || q.ICSampleCount < 0 { return ErrInvalidFactorResearchStageRequest }
+	if json.Unmarshal(raw, &q) != nil || !validFactorResearchQualityStatus(q.QualityStatus) || !validFactorResearchResultStatus(q.ResultStatus) || q.DecisionCount < 2 || q.ICSampleCount < 0 || q.ICSampleCount > q.DecisionCount { return ErrInvalidFactorResearchStageRequest }
 	return nil
 }
 func mustJSON(value any) json.RawMessage { raw, _ := json.Marshal(value); return raw }
@@ -125,4 +151,11 @@ func ParseStageTimestamp(value string) (time.Time, error) {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	if err != nil { return time.Time{}, err }
 	return parsed.UTC(), nil
+}
+
+func validFactorResearchQualityStatus(value string) bool {
+	return value == "valid" || value == "degraded"
+}
+func validFactorResearchResultStatus(value string) bool {
+	return value == "completed" || value == "insufficient_data" || value == "insufficient_sample"
 }
