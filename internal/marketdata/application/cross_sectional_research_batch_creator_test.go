@@ -32,6 +32,8 @@ func (f *crossSectionalBatchPolicyResolverFake) ResolveCurrentDataAuthorizationP
 	return current, nil
 }
 
+var _ app.TradingCalendarReader = crossSectionalBatchCalendarReaderFunc(nil)
+
 type crossSectionalBatchSnapshotRepositoryFake struct {
 	batch            app.CrossSectionalResearchBatchSnapshot
 	batchSaveCalls   int
@@ -61,6 +63,12 @@ func (f *crossSectionalBatchSnapshotRepositoryFake) GetCrossSectionalResearchBat
 	}
 	return f.batch, nil
 }
+
+var (
+	_ snapshotport.CrossSectionalResearchSnapshotRepository      = (*crossSectionalBatchSnapshotRepositoryFake)(nil)
+	_ snapshotport.CrossSectionalResearchBatchSnapshotRepository = (*crossSectionalBatchSnapshotRepositoryFake)(nil)
+	_ app.DataAuthorizedCrossSectionalResearchBatchRepository    = (*crossSectionalBatchSnapshotRepositoryFake)(nil)
+)
 
 func (f *crossSectionalBatchSnapshotRepositoryFake) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
 	ctx context.Context, authorizationRef, snapshotRef string,
