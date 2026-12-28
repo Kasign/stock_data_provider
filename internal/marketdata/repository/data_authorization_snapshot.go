@@ -250,8 +250,7 @@ func (s *Store) ReadDataAuthorizedLimitPoolFactsSnapshot(
 	return decision, snapshot, currentPolicy, nil
 }
 
-
- // ReadDataAuthorizedCrossSectionalResearchBatchSnapshot 在同一事务中校验批次授权并读取父级 Payload。
+// ReadDataAuthorizedCrossSectionalResearchBatchSnapshot 在同一事务中校验批次授权并读取父级 Payload。
 func (s *Store) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
 	ctx context.Context, authorizationRef, snapshotRef string,
 ) (app.DataAuthorizationDecision, app.CrossSectionalResearchBatchSnapshot, authorization.CurrentPolicy, error) {

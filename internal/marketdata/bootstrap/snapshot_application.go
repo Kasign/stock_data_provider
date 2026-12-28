@@ -117,8 +117,7 @@ func (m *Module) CreateCrossSectionalResearchSnapshot(
 	return creator.Create(ctx, request, purpose)
 }
 
-
- // CreateCrossSectionalResearchBatchSnapshot 创建多决策日父级快照，并且只签发一次父级授权。
+// CreateCrossSectionalResearchBatchSnapshot 创建多决策日父级快照，并且只签发一次父级授权。
 func (m *Module) CreateCrossSectionalResearchBatchSnapshot(
 	ctx context.Context, request application.CrossSectionalResearchBatchCreateRequest, purpose string,
 ) (application.CrossSectionalResearchBatchSnapshotReferences, error) {
