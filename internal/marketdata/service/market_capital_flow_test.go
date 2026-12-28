@@ -13,6 +13,7 @@ type marketCapitalFlowFake struct {
 	name     string
 	snapshot *model.MarketCapitalFlowSnapshot
 	err      error
+	calls    int
 }
 
 func (p *marketCapitalFlowFake) Name() string {
@@ -23,6 +24,7 @@ func (p *marketCapitalFlowFake) Name() string {
 }
 
 func (p *marketCapitalFlowFake) FetchMarketCapitalFlow(_ context.Context, startDate, endDate string) (*model.MarketCapitalFlowSnapshot, error) {
+	p.calls++
 	if p.err != nil {
 		return nil, p.err
 	}
@@ -147,5 +149,58 @@ func TestMarketCapitalFlowRejectsFutureFetchedAt(t *testing.T) {
 	}
 	if err := validateMarketCapitalFlowSnapshot("2026-10-29", "2026-10-29", snapshot); err == nil {
 		t.Fatal("future fetched_at must be rejected")
+	}
+}
+
+
+func marketCapitalFlowSnapshotForTest(source string, quality model.QualityStatus, complete bool) *model.MarketCapitalFlowSnapshot {
+	main, small, medium, large, extraLarge := 100.0, 10.0, 20.0, 30.0, 40.0
+	snapshot := &model.MarketCapitalFlowSnapshot{
+		Total: 1, Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", NetAmountCNY: &main}},
+		Source: source, SourceVersion: source + "-market-flow-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: quality,
+	}
+	if complete {
+		snapshot.Items[0].SmallNetInflowCNY = &small
+		snapshot.Items[0].MediumNetInflowCNY = &medium
+		snapshot.Items[0].LargeNetInflowCNY = &large
+		snapshot.Items[0].ExtraLargeNetInflowCNY = &extraLarge
+	}
+	return snapshot
+}
+
+func TestMarketCapitalFlowPrefersValidOverEarlierDegraded(t *testing.T) {
+	degraded := &marketCapitalFlowFake{name: "eastmoney", snapshot: marketCapitalFlowSnapshotForTest("eastmoney", model.QualityDegraded, true)}
+	valid := &marketCapitalFlowFake{name: "tushare", snapshot: marketCapitalFlowSnapshotForTest("tushare", model.QualityValid, false)}
+	svc := NewWithCapabilities(nil, nil, nil, nil, nil, time.Minute, time.Minute, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetMarketCapitalFlowProviders([]provider.MarketCapitalFlowProvider{degraded, valid})
+
+	got, hit, err := svc.MarketCapitalFlow(context.Background(), "2026-10-29", "2026-10-29")
+	if err != nil || hit {
+		t.Fatalf("MarketCapitalFlow returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "tushare" || got.QualityStatus != model.QualityValid {
+		t.Fatalf("valid provider must win over an earlier degraded result, got %+v", got)
+	}
+	if degraded.calls != 1 || valid.calls != 1 {
+		t.Fatalf("degraded candidate must not stop fallback, calls=%d/%d", degraded.calls, valid.calls)
+	}
+}
+
+func TestMarketCapitalFlowSelectsMoreCompleteDegradedCandidate(t *testing.T) {
+	partial := &marketCapitalFlowFake{name: "eastmoney", snapshot: marketCapitalFlowSnapshotForTest("eastmoney", model.QualityDegraded, false)}
+	complete := &marketCapitalFlowFake{name: "tushare", snapshot: marketCapitalFlowSnapshotForTest("tushare", model.QualityDegraded, true)}
+	svc := NewWithCapabilities(nil, nil, nil, nil, nil, time.Minute, time.Minute, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetMarketCapitalFlowProviders([]provider.MarketCapitalFlowProvider{partial, complete})
+
+	got, hit, err := svc.MarketCapitalFlow(context.Background(), "2026-10-29", "2026-10-29")
+	if err != nil || hit {
+		t.Fatalf("MarketCapitalFlow returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "tushare" || got.Items[0].ExtraLargeNetInflowCNY == nil {
+		t.Fatalf("more complete degraded provider should win after fallback exhaustion, got %+v", got)
+	}
+	if partial.calls != 1 || complete.calls != 1 {
+		t.Fatalf("both degraded providers should be evaluated, calls=%d/%d", partial.calls, complete.calls)
 	}
 }
