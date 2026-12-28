@@ -20,7 +20,7 @@ var ErrInvalidResearchDataSnapshotBatchRequest = errors.New("invalid Quant resea
 // ResearchDataSnapshotBatchRequest 要求 Data 在一次原子操作中冻结多个决策日的横截面快照。
 // 每个子请求保留原有单日 PIT 语义；批次中的证券池、研究截止时间和计算口径必须一致。
 type ResearchDataSnapshotBatchRequest struct {
-	Requests []ResearchDataSnapshotRequest
+	Requests []ResearchDataSnapshotRequest `json:"requests"`
 }
 
 func (request ResearchDataSnapshotBatchRequest) Validate() error {
