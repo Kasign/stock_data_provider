@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	CrossSectionalResearchPayloadSchemaVersion = "1.0.0"
+	CrossSectionalResearchPayloadSchemaVersion = "1.1.0"
 	CrossSectionalResearchPayloadKind          = "cross_sectional_research_panel"
 )
 

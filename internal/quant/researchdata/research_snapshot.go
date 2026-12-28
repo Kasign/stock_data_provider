@@ -12,7 +12,7 @@ import (
 const (
 	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
 	ResearchDataSnapshotManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotPayloadSchemaVersion  = "1.0.0"
+	ResearchDataSnapshotPayloadSchemaVersion  = "1.1.0"
 	ResearchDataPurposeCode                   = "quant_analysis"
 )
 
