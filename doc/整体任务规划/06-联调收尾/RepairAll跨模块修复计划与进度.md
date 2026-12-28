@@ -1,3 +1,13 @@
+## 2026-12-28 当前执行顺序确认：资金流与筹码收尾后恢复策略/回测主线
+
+- 当前先完成资金流与筹码专项收尾：个股 20 日资金流历史、市场级独立资金流、四类订单金额/比例、筹码价格分布、加权平均/中位成本和独立 WebUI 分区均已实现并通过当前 HEAD 的 WebUI checks、Chromium Browser Smoke、Required Checks。
+- 该专项属于 MarketData / Stock Research，不占用 QSR 编号。Quant 规划中的 QSR-005 仍是策略定义与 Evaluator，不能再把资金流/筹码写成 QSR-005。
+- 资金流与筹码代码收尾后，恢复原主任务：逐项完成策略与回测内部 API 的缺失项，重点对照 QSR-003/QSR-004 的因子研究跨模块闭环、QSR-005 策略 API、QSR-006 回测输入、QSR-007 回测执行以及 QSR-009 Researchflow/WebUI 集成文档核验；按实际缺口推进，不重复已完成的引擎和 DTO。
+- 当前 HEAD `54e5c4bcc56580b56d65966bb18668c96a0960d5` 的 WebUI checks、Browser Smoke、Required Checks 均通过。Eastmoney 市场资金流 Live Provider Probe 已通过；NAS 真实部署与真实账户样本验收仍需单独执行。
+- 后续状态必须区分代码实现、自动化验证、真实 Provider Probe 和 NAS 真实环境验收，不以其中一项替代其他项。
+
+---
+
 ## 2026-12-25 Browser Smoke 收口与部署验收文档校正
 
 - **当前分支**：`repair_all`；本节更新前 HEAD 为 `67e881ff54d958d2537ec9357c2fb4a4be2f45d5`，未切换或修改其他分支。
