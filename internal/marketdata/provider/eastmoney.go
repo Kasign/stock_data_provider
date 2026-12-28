@@ -1416,14 +1416,14 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		"secid":   []string{secid},
 		"fields1": []string{"f1,f2,f3,f4,f5,f6"},
 		"fields2": []string{"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"},
-		"klt":     []string{"101"},
+		"klt": []string{"101"},
 		// 筹码成本统一换算到当前价格基准，避免除权除息前后的历史价格混在不同坐标系。
-		"fqt":     []string{"1"},
-		"beg":     []string{"0"},
-		"end":     []string{providerNowUTC().Format("20060102")},
-		"lmt":     []string{"210"},
-		"ut":      []string{p.ut},
-		"_":       []string{strconv.FormatInt(providerNowUTC().UnixMilli(), 10)},
+		"fqt": []string{"1"},
+		"beg": []string{"0"},
+		"end": []string{providerNowUTC().Format("20060102")},
+		"lmt": []string{"210"},
+		"ut":  []string{p.ut},
+		"_":   []string{strconv.FormatInt(providerNowUTC().UnixMilli(), 10)},
 	}
 	var payload struct {
 		RC   *int `json:"rc"`
