@@ -1104,13 +1104,21 @@ components:
         fetched_at: {type: string, format: date-time}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
+    ChipDistributionBucket:
+      type: object
+      required: [price, share]
+      properties:
+        price: {type: number, exclusiveMinimum: 0, description: Price coordinate in CNY/share}
+        share: {type: number, minimum: 0, maximum: 1, description: Estimated share of the total chip cost distribution}
     ChipDistribution:
       type: object
       required: [symbol, average_cost, source, fetched_at, quality_status]
       properties:
         symbol: {type: string, example: 600519.SH}
         date: {type: string, format: date, nullable: true, description: Normalized chip snapshot date}
-        average_cost: {type: number, exclusiveMinimum: 0, description: Average holder cost in CNY/share}
+        average_cost: {type: number, exclusiveMinimum: 0, description: Weighted mean holder cost in CNY/share}
+        median_cost: {type: number, nullable: true, exclusiveMinimum: 0, description: 50 percent cumulative chip cost in CNY/share}
+        distribution: {type: array, items: {$ref: '#/components/schemas/ChipDistributionBucket'}, description: Estimated chip share by ascending price coordinate; source is modelled from daily bars and turnover}
         cost_90_low: {type: number, nullable: true, description: Lower edge of the 90 percent cost band in CNY/share}
         cost_90_high: {type: number, nullable: true, description: Upper edge of the 90 percent cost band in CNY/share}
         cost_70_low: {type: number, nullable: true, description: Lower edge of the 70 percent cost band in CNY/share}
@@ -1124,6 +1132,12 @@ components:
         fetched_at: {type: string, format: date-time}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
         quality_reasons: {type: array, items: {type: string}}
+    CapitalFlowObservation:
+      type: object
+      required: [trade_date]
+      properties:
+        trade_date: {type: string, format: date}
+        main_net_inflow_yuan: {type: number, nullable: true, description: Daily main net inflow in CNY yuan}
     CapitalFlow:
       type: object
       required: [symbol, observations, source, fetched_at, quality_status]
@@ -1135,6 +1149,7 @@ components:
         inflow_5d_yuan: {type: number, nullable: true, description: Five-day net-inflow aggregate in CNY yuan when all required observations exist}
         inflow_10d_yuan: {type: number, nullable: true, description: Ten-day net-inflow aggregate in CNY yuan when all required observations exist}
         observations: {type: integer, minimum: 0, description: Number of observations used by the provider calculation}
+        history: {type: array, items: {$ref: '#/components/schemas/CapitalFlowObservation'}, description: Daily main net inflow observations ordered newest first}
         source: {type: string}
         fetched_at: {type: string, format: date-time}
         quality_status: {$ref: '#/components/schemas/QualityStatus'}
