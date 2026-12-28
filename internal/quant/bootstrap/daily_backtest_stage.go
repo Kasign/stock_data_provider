@@ -35,7 +35,7 @@ type dailyBacktestStageExecutor struct {
 	creator    quantcontract.DailyBarsBacktestSnapshotCreator
 	reader     quantcontract.DailyBarsBacktestSnapshotReader
 	strategies quantcontract.StrategyDefinitions
-	evaluator  dailyBacktestApplication
+	backtester  dailyBacktestApplication
 }
 
 type dailyBacktestQualitySummary struct {
@@ -157,7 +157,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			excludedDates = append(excludedDates, excluded.TradeDate)
 		}
 	}
-	result, err := executor.evaluator.RunDailyBacktest(ctx, quantapplication.StrategyDailyBacktestInput{
+	result, err := executor.backtester.RunDailyBacktest(ctx, quantapplication.StrategyDailyBacktestInput{
 		Version: version, SecurityID: parameters.Symbol,
 		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, Bars: metricHistory,
