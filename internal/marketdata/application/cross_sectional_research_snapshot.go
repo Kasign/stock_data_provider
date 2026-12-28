@@ -139,6 +139,10 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 	if !validCrossSectionalRequest(request) || !validCrossSectionalPurpose(purpose) || strings.TrimSpace(callerRef) == "" {
 		return app.CrossSectionalResearchSnapshot{}, errors.New("cross-sectional research request or caller is invalid")
 	}
+	shanghai, err := time.LoadLocation("Asia/Shanghai")
+	if err != nil {
+		return app.CrossSectionalResearchSnapshot{}, errors.New("Asia/Shanghai timezone is unavailable")
+	}
 	featureDates, availableOutcomeDates := splitCrossSectionalTradingDates(calendar.TradingDates, request.DecisionDate)
 	if len(featureDates) == 0 || len(availableOutcomeDates) < request.ForwardReturnTradingDays {
 		return app.CrossSectionalResearchSnapshot{}, errors.New("trading calendar does not contain the requested forward-return trading days")
