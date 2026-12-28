@@ -291,3 +291,60 @@ func TestCapitalFlowRetainsUsableHistoryWhenLatestSummaryIsMissing(t *testing.T)
 		t.Fatalf("usable partial history should survive a missing latest summary: %+v", got)
 	}
 }
+
+
+func TestCapitalFlowPrefersValidOverDegraded(t *testing.T) {
+	degraded := &capitalFlowFallbackTestProvider{name: "eastmoney", item: capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)}
+	valid := &capitalFlowFallbackTestProvider{name: "miaoxiang", item: capitalFlowFallbackItemForTest("miaoxiang", model.QualityValid)}
+
+	got, hit, err := capitalFlowServiceForFallbackTest(degraded, valid).CapitalFlow(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("CapitalFlow returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "miaoxiang" || got.QualityStatus != model.QualityValid {
+		t.Fatalf("valid fallback must win over an earlier degraded result, got %+v", got)
+	}
+	if degraded.calls != 1 || valid.calls != 1 {
+		t.Fatalf("degraded candidate must not stop fallback, calls=%d/%d", degraded.calls, valid.calls)
+	}
+}
+
+func TestCapitalFlowSelectsMoreCompleteDegradedCandidate(t *testing.T) {
+	partialItem := capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)
+	partialItem.Inflow5D, partialItem.Inflow10D = nil, nil
+	partialItem.Observations = 1
+	fullItem := capitalFlowFallbackItemForTest("miaoxiang", model.QualityDegraded)
+	first := &capitalFlowFallbackTestProvider{name: "eastmoney", item: partialItem}
+	second := &capitalFlowFallbackTestProvider{name: "miaoxiang", item: fullItem}
+
+	got, hit, err := capitalFlowServiceForFallbackTest(first, second).CapitalFlow(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("CapitalFlow returned hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "miaoxiang" || got.Inflow5D == nil || got.Inflow10D == nil {
+		t.Fatalf("more complete degraded candidate should win after fallback exhaustion, got %+v", got)
+	}
+	if first.calls != 1 || second.calls != 1 {
+		t.Fatalf("both degraded sources should be evaluated, calls=%d/%d", first.calls, second.calls)
+	}
+}
+
+func TestCapitalFlowCacheIsScopedToProviderChain(t *testing.T) {
+	mem := newMemoryCache()
+	first := &capitalFlowFallbackTestProvider{name: "eastmoney", item: capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)}
+	second := &capitalFlowFallbackTestProvider{name: "miaoxiang", item: capitalFlowFallbackItemForTest("miaoxiang", model.QualityDegraded)}
+	svc := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{first, second})
+	if _, hit, err := svc.CapitalFlow(context.Background(), "600519.SH"); err != nil || hit {
+		t.Fatalf("initial chain lookup hit=%v err=%v", hit, err)
+	}
+
+	changedChain := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
+	changedChain.SetCapitalFlowProviders([]provider.CapitalFlowProvider{first})
+	if _, hit, err := changedChain.CapitalFlow(context.Background(), "600519.SH"); err != nil || hit {
+		t.Fatalf("changed provider chain must not reuse the previous chain cache: hit=%v err=%v", hit, err)
+	}
+	if first.calls != 2 {
+		t.Fatalf("changed provider chain should fetch again, eastmoney calls=%d", first.calls)
+	}
+}
