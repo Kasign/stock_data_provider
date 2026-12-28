@@ -19,7 +19,6 @@ type quantResearchDataSnapshotPort interface {
 	) (marketdatacontract.CrossSectionalResearchSnapshot, error)
 }
 
-
 // quantResearchDataSnapshotBatchPort 是可选的批次扩展，不扩大单日 Data Port 的实现要求。
 type quantResearchDataSnapshotBatchPort interface {
 	CreateCrossSectionalResearchBatchSnapshot(
