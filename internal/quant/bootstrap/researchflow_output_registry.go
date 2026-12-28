@@ -97,7 +97,7 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Version: FactorResearchOutputRegistryVersion, Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchStageCode, OutputType: quantstage.FactorResearchOutputType,
-		SchemaVersion:    quantstage.FactorResearchSchemaVersion,
+		SchemaVersion:    quantstage.FactorResearchStageOutputSchemaVersion,
 		PayloadSchemaRef: FactorResearchPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateFactorResearchStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchQualitySummaryJSON,
@@ -107,7 +107,7 @@ func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchSeriesStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Version: FactorResearchSeriesOutputRegistryVersion, Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchSeriesStageCode, OutputType: quantstage.FactorResearchSeriesOutputType,
-		SchemaVersion:    quantstage.FactorResearchSeriesSchemaVersion,
+		SchemaVersion:    quantstage.FactorResearchSeriesStageOutputSchemaVersion,
 		PayloadSchemaRef: FactorResearchSeriesPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchSeriesQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateFactorResearchSeriesStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchSeriesQualitySummaryJSON,
