@@ -118,6 +118,10 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 	if err != nil {
 		return fmt.Errorf("create Quant Run strategy evaluation use case: %w", err)
 	}
+	backtester, err := quantapplication.NewStrategyBacktester(evaluator)
+	if err != nil {
+		return fmt.Errorf("create Quant daily backtest application: %w", err)
+	}
 
 	c.declaration.Stages = append(c.declaration.Stages, stageport.StageCapability{
 		Registration: stageport.Registration{
@@ -137,7 +141,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 				StageCode: QuantDailyBacktestStageCode,
 				Executor: dailyBacktestStageExecutor{
 					creator: c.dailyBarsBacktestCreator, reader: c.dailyBarsBacktestReader,
-					strategies: definitions, evaluator: evaluator,
+					strategies: definitions, evaluator: backtester,
 				},
 			},
 			ServiceIdentity: &stageport.ServiceIdentityRequirement{
