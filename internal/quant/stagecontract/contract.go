@@ -17,6 +17,12 @@ const (
 	RiskStageCode                     = quantstage.RiskStageCode
 	RiskOutputType                    = quantstage.RiskOutputType
 	RiskSchemaVersion                 = quantstage.RiskSchemaVersion
+	DailyBacktestStageCode            = quantstage.DailyBacktestStageCode
+	DailyBacktestOutputType           = quantstage.DailyBacktestOutputType
+	DailyBacktestSchemaVersion        = quantstage.DailyBacktestSchemaVersion
+	StrategyEvaluationStageCode       = quantstage.StrategyEvaluationStageCode
+	StrategyEvaluationOutputType      = quantstage.StrategyEvaluationOutputType
+	StrategyEvaluationSchemaVersion   = quantstage.StrategyEvaluationSchemaVersion
 	FactorResearchStageCode           = quantstage.FactorResearchStageCode
 	FactorResearchOutputType          = quantstage.FactorResearchOutputType
 	FactorResearchSchemaVersion       = quantstage.FactorResearchSchemaVersion
