@@ -124,8 +124,13 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		return errors.New("daily backtest decision outcomes do not cover every input trading day")
 	}
 	for index, point := range output.Result.Daily {
-		if output.Result.DecisionOutcomes[index].DecisionDate != point.TradeDate {
+		outcome := output.Result.DecisionOutcomes[index]
+		if outcome.DecisionDate != point.TradeDate {
 			return fmt.Errorf("daily backtest decision outcome does not match trading day %s", point.TradeDate)
+		}
+		// Stage 只通过规则组求值生成决策，持久化结果必须保留当日实际使用的规则组。
+		if outcome.RuleGroup != "entry" && outcome.RuleGroup != "exit" {
+			return fmt.Errorf("daily backtest decision outcome has no valid rule group on %s", point.TradeDate)
 		}
 	}
 	if err := validateDailyBacktestLedger(output.Config, output.Result); err != nil {
