@@ -208,3 +208,12 @@ func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeri
 		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
 	}
 }
+
+
+func TestCrossSectionalResearchPayloadRejectsOutcomeBaseCloseFromWrongTradeDate(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	payload.Securities[0].OutcomeBaseTradeDate = "2026-12-23"
+	if err := payload.Validate(); err == nil {
+		t.Fatal("OutcomeBaseClose from a date other than DecisionDate was accepted")
+	}
+}

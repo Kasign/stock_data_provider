@@ -276,3 +276,42 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
 	}
 }
+
+
+func TestResearchDataSnapshotRejectsOutcomeBaseCloseFromWrongTradeDate(t *testing.T) {
+	request := validResearchSnapshotRequest()
+	request.ResearchSystemAsOf = time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	closeValue := "10.25"
+	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
+	baseClose := "10.25"
+	snapshot := ResearchDataSnapshot{
+		SnapshotRef: "data_snapshot:research:wrong-base-date",
+		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion: ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind: ResearchDataSnapshotPayloadKind,
+		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
+		DecisionDate: request.DecisionDate, DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
+		HistoryStartDate: request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
+		FeatureAdjustmentBasis: "none", FeatureAdjustmentReferenceDate: request.DecisionDate,
+		OutcomeAdjustmentBasis: "none", OutcomeAdjustmentReferenceDate: "2026-12-18",
+		TradingCalendarRef: "calendar:test",
+		FeatureTradingDates: []string{"2026-12-10", "2026-12-11"},
+		OutcomeTradingDates: []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
+		UniverseKind: request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
+		QualityStatus: "valid",
+		Securities: []ResearchSecurityPanel{{
+			Membership: ResearchUniverseMembership{
+				SecurityID: "security:600000.SH", Symbol: "600000.SH", StatusOnDecision: "listed",
+				SourceRef: "identity:test", QualityStatus: "valid",
+			},
+			OutcomeBaseClose: &baseClose, OutcomeBaseTradeDate: "2026-12-10",
+			OutcomeBaseAdjustmentBasis: "none", OutcomeBaseSourceRef: "outcome-base:test",
+			OutcomeBaseQualityStatus: "valid", OutcomeBaseEvidence: evidence,
+			QualityStatus: "valid", MissingReasons: []string{"outcome_window_not_yet_complete"},
+		}},
+	}
+	if err := snapshot.Validate(request); err == nil {
+		t.Fatal("OutcomeBaseClose from a date other than DecisionDate was accepted")
+	}
+}

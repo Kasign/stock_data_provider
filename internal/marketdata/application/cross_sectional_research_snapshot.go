@@ -573,6 +573,7 @@ func invalidateCrossSectionalHistoricalIdentity(security *app.CrossSectionalRese
 	security.FeatureBars = nil
 	security.OutcomeBars = nil
 	security.OutcomeBaseClose = nil
+	security.OutcomeBaseTradeDate = ""
 	security.OutcomeBaseAdjustmentBasis = ""
 	security.OutcomeBaseSourceRef = ""
 	security.OutcomeBaseQualityStatus = ""
