@@ -244,7 +244,7 @@ try {
           quality_summary: { status: "valid", entry_status: "matched", exit_status: "matched", rules: 2 }
         });
       }
-      const factorRunMatch = pathname.match(/\\/api\\/v1\\/researchflow\\/runs\\/(factor-run-single|factor-run-series)(?:\\/(results))?$/);
+      const factorRunMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(factor-run-single|factor-run-series)(?:\/(results))?$/);
       if (factorRunMatch) {
         const series = factorRunMatch[1] === "factor-run-series";
         const runRef = factorRunMatch[1];
@@ -409,7 +409,7 @@ try {
       const button = document.querySelector("#quant-factor-submit");
       return button && !button.disabled;
     }, null, { timeout: 10000 });
-    await page.locator("#quant-factor-symbols").fill("600519.SH\\n000001.SZ");
+    await page.locator("#quant-factor-symbols").fill("600519.SH\n000001.SZ");
     await page.locator("#quant-factor-history-start-date").fill("2026-09-01");
     await page.locator("#quant-factor-decision-date").fill("2026-10-30");
     await page.locator("#quant-factor-submit").click();
@@ -428,7 +428,7 @@ try {
     assert.match(await page.locator("#quant-factor-result-summary").textContent(), /Rank IC/);
 
     await page.locator("#quant-factor-mode").selectOption("series");
-    await page.locator("#quant-factor-decision-dates").fill("2026-10-29\\n2026-10-30");
+    await page.locator("#quant-factor-decision-dates").fill("2026-10-29\n2026-10-30");
     await page.locator("#quant-factor-submit").click();
     await page.waitForFunction(() =>
       (document.querySelector("#quant-factor-result-summary")?.children.length || 0) >= 9,
