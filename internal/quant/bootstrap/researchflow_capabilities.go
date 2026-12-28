@@ -194,6 +194,34 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 			Values:    append([]string(nil), providerCodes...),
 		}},
 	}
+	// 横截面因子研究仅在对应 Data Snapshot Creator/Reader 完整装配时发布；
+	// 不影响只部署单证券 Quant Stage 的既有环境。
+	if dependencies.ResearchDataSnapshotCreator != nil {
+		adapter, adapterErr := newFactorResearchStageAdapter(
+			dependencies.ResearchDataSnapshotCreator, dependencies.ResearchDataSnapshotReader, repository,
+		)
+		if adapterErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearch Stage adapter: %w", adapterErr) }
+		executor, executorErr := newQuantFactorResearchStageExecutor(adapter)
+		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearch Stage executor: %w", executorErr) }
+		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
+			Registration: stageport.Registration{StageCode: quantstage.FactorResearchStageCode, Executor: executor},
+			ServiceIdentity: identity(),
+		})
+		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchStageOutputDescriptor())
+	}
+	if dependencies.ResearchDataSnapshotBatchCreator != nil {
+		adapter, adapterErr := newFactorResearchSeriesStageAdapter(
+			dependencies.ResearchDataSnapshotBatchCreator, dependencies.ResearchDataSnapshotBatchReader, repository,
+		)
+		if adapterErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage adapter: %w", adapterErr) }
+		executor, executorErr := newQuantFactorResearchSeriesStageExecutor(adapter)
+		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage executor: %w", executorErr) }
+		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
+			Registration: stageport.Registration{StageCode: quantstage.FactorResearchSeriesStageCode, Executor: executor},
+			ServiceIdentity: identity(),
+		})
+		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchSeriesStageOutputDescriptor())
+	}
 	if err := declaration.Validate(); err != nil {
 		return nil, fmt.Errorf("validate Quant Researchflow capabilities: %w", err)
 	}
@@ -469,6 +497,8 @@ func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]str
 		quantstage.FactorStageCode: "factor",
 		quantstage.TrendStageCode:  "trend",
 		quantstage.RiskStageCode:   "risk",
+		quantstage.FactorResearchStageCode: "factor_research",
+		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
 	}
 }
 
