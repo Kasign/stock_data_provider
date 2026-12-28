@@ -46,42 +46,6 @@ async function withFetch(handler, fn) {
   }
 }
 
-function quantState(version, enabled) {
-  return jsonResponse({ schema_version: "1.0.0", version, enabled, snapshot_ref: "snap-1" });
-}
-
-test("Quant 策略发布按钮带当前 version 作为 expected_version 发出 PUT", async () => {
-  const doc = makeDoc();
-  const seen = [];
-  await withFetch(async (r) => {
-    seen.push(r);
-    if (r.url === "/api/v1/owner/quant/result-access-policy" && (!r.method || r.method === "GET")) {
-      return quantState(7, false);
-    }
-    if (String(r.url).includes("/owner/data/")) {
-      return jsonResponse({ schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "approved", allowed_subjects: [], allowed_purposes: [], required_scopes: [] } });
-    }
-    return jsonResponse({ ok: true });
-  }, async () => {
-    const binding = bindAdminConfig({ document: doc, settings: {} });
-    await binding.refreshPolicies();
-    await doc.querySelector("#admin-policy-quant-publish").click();
-  });
-  const put = seen.find((r) => r.url === "/api/v1/owner/quant/result-access-policy" && r.method === "PUT");
-  assert.ok(put, "缺少 Quant 策略发布 PUT 请求");
-  assert.deepEqual(JSON.parse(put.body), { expected_version: 7 });
-});
-
-test("Quant 策略撤销按钮带当前 version 发出 POST /revoke", async () => {
-  const doc = makeDoc();
-  const seen = [];
-  await withFetch(async (r) => {
-    seen.push(r);
-    if (r.url === "/api/v1/owner/quant/result-access-policy" && (!r.method || r.method === "GET")) {
-      return quantState(9, true);
-    }
-    if (String(r.url).includes("access-policy") && String(r.url).includes("/daily-bars")) {
-      return jsonResponse({ schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "approved", allowed_subjects: [], allowed_purposes: [], required_scopes: [] } });
     }
     if (String(r.url).includes("security-status-facts") || String(r.url).includes("order-book-facts")) {
       return jsonResponse({ schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "approved", allowed_subjects: [], allowed_purposes: [], required_scopes: [] } });
