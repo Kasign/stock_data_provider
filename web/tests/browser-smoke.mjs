@@ -1675,7 +1675,9 @@ try {
         assert.equal(new URL(capitalFlowRequest.url).searchParams.get("end"), "2026-10-30");
         assert.equal(capitalFlowRequest.headers["x-api-key"], undefined, "Root Server session authentication must not expose a browser API Key");
         assert.equal(await page.locator("#market-capital-flow-body tr").count(), 2);
-        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /\+1500 元/);\n        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.10%/);\n        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.08%/);
+        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /\+1500 元/);
+        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.10%/);
+        assert.match(await page.locator("#market-capital-flow-body tr").nth(0).textContent(), /比例 \+0.08%/);
         assert.match(await page.locator("#market-capital-flow-body tr").nth(1).textContent(), /—/);
         assert.match(await page.locator("#market-capital-flow-status").getAttribute("class"), /quality-degraded/);
         assert.match(await page.locator("#market-capital-flow-meta").textContent(), /版本 eastmoney-market-fflow-v1/);
