@@ -278,7 +278,7 @@ export function bindQuantFactorResearch({ getSettings }) {
       $("#quant-factor-result-tables")?.replaceChildren();
       showFeedback("正在创建因子研究 Run……");
       const response = await createResearchflowRun(getSettings(), command);
-      const runRef = response?.run?.run_ref;
+      const runRef = typeof response?.run_ref === "string" ? response.run_ref : response?.run?.run_ref;
       if (typeof runRef !== "string" || !runRef) throw new Error("创建响应缺少 Run 引用。");
       activeRunRef = runRef;
       const meta = $("#quant-factor-run-meta");
