@@ -507,9 +507,15 @@ func latestMXObservationRow(rows []map[string]string) map[string]string {
 	if len(rows) == 0 {
 		return nil
 	}
-	latest := rows[0]
-	latestDate := ""
+	latestDated, latestValidDated := rows[0], map[string]string(nil)
+	latestDate, latestValidDate := "", ""
+	firstValid := map[string]string(nil)
 	for _, row := range rows {
+		avg, ok := parseNumber(row["平均成本"])
+		validAverageCost := ok && avg > 0 && finiteNumber(avg)
+		if validAverageCost && firstValid == nil {
+			firstValid = row
+		}
 		date := normalizeMXDate(row["_date"])
 		parsed, err := time.Parse("2006-01-02", date)
 		if err != nil || parsed.Format("2006-01-02") != date {
@@ -517,10 +523,23 @@ func latestMXObservationRow(rows []map[string]string) map[string]string {
 		}
 		if date > latestDate {
 			latestDate = date
-			latest = row
+			latestDated = row
+		}
+		if validAverageCost && date > latestValidDate {
+			latestValidDate = date
+			latestValidDated = row
 		}
 	}
-	return latest
+	if latestValidDated != nil {
+		return latestValidDated
+	}
+	if latestDate != "" {
+		return latestDated
+	}
+	if firstValid != nil {
+		return firstValid
+	}
+	return rows[0]
 }
 
 func valueArray(value any) []string {
