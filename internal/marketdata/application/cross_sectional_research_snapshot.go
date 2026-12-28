@@ -107,14 +107,46 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 		!validCrossSectionalDates(calendar.TradingDates, request.HistoryStartDate, calendarEndDate) {
 		return CrossSectionalResearchSnapshotReferences{}, errors.New("cross-sectional research requires a valid independent trading calendar covering the full available range")
 	}
+	snapshot, err := c.buildSnapshot(ctx, request, purpose, callerRef, calendar)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, err
+	}
+	if err := c.repository.SaveCrossSectionalResearchSnapshot(ctx, snapshot); err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("persist cross-sectional research snapshot: %w", err)
+	}
+	authorizationRef, err := c.owner.IssueFor(ctx, snapshot.Manifest.SnapshotRef, purpose, authorization.CrossSectionalResearchPolicyRef)
+	if err != nil {
+		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("cross-sectional snapshot persisted but authorization was not issued: %w", err)
+	}
+	return CrossSectionalResearchSnapshotReferences{
+		SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authorizationRef,
+	}, nil
+}
+
+
+// buildSnapshot 只负责用已冻结的交易日历构建单日 Payload，不持久化也不签发授权。
+// 单日和多日批次共用这段逻辑，避免两套 PIT 读取和数据降级规则逐渐分叉。
+func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
+	ctx context.Context,
+	request CrossSectionalResearchCreateRequest,
+	purpose, callerRef string,
+	calendar app.TradingCalendarSnapshot,
+) (app.CrossSectionalResearchSnapshot, error) {
+	symbols, err := canonicalCrossSectionalSymbols(request.Symbols)
+	if err != nil {
+		return app.CrossSectionalResearchSnapshot{}, err
+	}
+	if !validCrossSectionalRequest(request) || !validCrossSectionalPurpose(purpose) || strings.TrimSpace(callerRef) == "" {
+		return app.CrossSectionalResearchSnapshot{}, errors.New("cross-sectional research request or caller is invalid")
+	}
 	featureDates, availableOutcomeDates := splitCrossSectionalTradingDates(calendar.TradingDates, request.DecisionDate)
 	if len(featureDates) == 0 || len(availableOutcomeDates) < request.ForwardReturnTradingDays {
-		return CrossSectionalResearchSnapshotReferences{}, errors.New("trading calendar does not contain the requested forward-return trading days")
+		return app.CrossSectionalResearchSnapshot{}, errors.New("trading calendar does not contain the requested forward-return trading days")
 	}
 	outcomeDates := append([]string(nil), availableOutcomeDates[:request.ForwardReturnTradingDays]...)
 	request.OutcomeEndDate = outcomeDates[len(outcomeDates)-1]
 	if !validCrossSectionalOutcomeCutoff(request.OutcomeEndDate, request.ResearchSystemAsOf, shanghai) {
-		return CrossSectionalResearchSnapshotReferences{}, errors.New("outcome trading window is not complete at ResearchSystemAsOf")
+		return app.CrossSectionalResearchSnapshot{}, errors.New("outcome trading window is not complete at ResearchSystemAsOf")
 	}
 
 	payload := app.CrossSectionalResearchPayload{
@@ -143,11 +175,11 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	conflictingSources := make(map[string]struct{})
 	for _, symbol := range symbols {
 		if err := ctx.Err(); err != nil {
-			return CrossSectionalResearchSnapshotReferences{}, err
+			return app.CrossSectionalResearchSnapshot{}, err
 		}
 		member, security, sources, warnings := c.readCrossSectionalSecurity(ctx, symbol, request, featureDates, outcomeDates)
 		if err := ctx.Err(); err != nil {
-			return CrossSectionalResearchSnapshotReferences{}, err
+			return app.CrossSectionalResearchSnapshot{}, err
 		}
 		payload.Securities = append(payload.Securities, security)
 		if security.Membership.SourceRef == "explicit_symbols" {
@@ -231,18 +263,9 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 
 	snapshot, err := app.BuildCrossSectionalResearchSnapshot(payload, sources, callerRef, purpose)
 	if err != nil {
-		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("build cross-sectional research snapshot: %w", err)
+		return app.CrossSectionalResearchSnapshot{}, fmt.Errorf("build cross-sectional research snapshot: %w", err)
 	}
-	if err := c.repository.SaveCrossSectionalResearchSnapshot(ctx, snapshot); err != nil {
-		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("persist cross-sectional research snapshot: %w", err)
-	}
-	authorizationRef, err := c.owner.IssueFor(ctx, snapshot.Manifest.SnapshotRef, purpose, authorization.CrossSectionalResearchPolicyRef)
-	if err != nil {
-		return CrossSectionalResearchSnapshotReferences{}, fmt.Errorf("cross-sectional snapshot persisted but authorization was not issued: %w", err)
-	}
-	return CrossSectionalResearchSnapshotReferences{
-		SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authorizationRef,
-	}, nil
+	return snapshot, nil
 }
 
 func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
