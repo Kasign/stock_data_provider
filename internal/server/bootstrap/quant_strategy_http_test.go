@@ -210,15 +210,15 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusOK || stub.limit != 1 {
-		t.Fatalf("list status=%d limit=%d body=%s", response.Code, stub.limit, response.Body.String())
+	if response.Code != http.StatusOK || stub.limit != 2 {
+		t.Fatalf("list status=%d lookahead limit=%d body=%s", response.Code, stub.limit, response.Body.String())
 	}
 	var listed quantStrategyListResponse
 	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Items) != 1 || listed.Items[0].CurrentVersion != 3 {
-		t.Fatalf("unexpected strategy list response: %+v", listed)
+	if len(listed.Items) != 1 || listed.Items[0].CurrentVersion != 3 || listed.NextCursor != nil {
+		t.Fatalf("exact final page must not expose a false next cursor: %+v", listed)
 	}
 
 	stub.getErr = quantstrategy.ErrVersionConflict
@@ -228,6 +228,41 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "quant.strategy_version_conflict") {
 		t.Fatalf("version conflict mapping status=%d body=%s", response.Code, response.Body.String())
+	}
+}
+
+func TestQuantStrategyHTTPListReturnsCursorOnlyWhenLookaheadExists(t *testing.T) {
+	newer := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
+	older := newer.Add(-time.Hour)
+	stub := &quantStrategyDefinitionsStub{items: []quantcontract.StrategySummary{
+		{Ref: "strategy_newer", CurrentVersion: 2, CreatedAt: newer, UpdatedAt: newer, Definition: testQuantStrategyDefinition()},
+		{Ref: "strategy_older", CurrentVersion: 1, CreatedAt: older, UpdatedAt: older, Definition: testQuantStrategyDefinition()},
+	}}
+	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
+
+	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies?limit=1", nil)
+	request.AddCookie(cookie)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || stub.limit != 2 {
+		t.Fatalf("list status=%d lookahead limit=%d body=%s", response.Code, stub.limit, response.Body.String())
+	}
+	var listed quantStrategyListResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Items) != 1 || listed.Items[0].Ref != "strategy_newer" || listed.NextCursor == nil {
+		t.Fatalf("non-final page must return one visible item and a next cursor: %+v", listed)
+	}
+
+	request = httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies?limit=1&cursor="+*listed.NextCursor, nil)
+	request.AddCookie(cookie)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || stub.cursor == nil ||
+		!stub.cursor.CreatedAt.Equal(newer) || stub.cursor.StrategyRef != "strategy_newer" {
+		t.Fatalf("next-page cursor was not decoded from the last visible item: cursor=%+v status=%d body=%s",
+			stub.cursor, response.Code, response.Body.String())
 	}
 }
 
