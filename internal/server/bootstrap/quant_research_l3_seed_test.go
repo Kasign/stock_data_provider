@@ -542,6 +542,7 @@ func seedQuantResearchL3(t *testing.T, ctx context.Context, db *sql.DB, store *r
 	seedQuantResearchL3Bars(t, ctx, db, observedAt)
 	seedQuantResearchL3Calendar(t, ctx, store, observedAt)
 	l3SeedPublishPolicy(t, ctx, store, authorization.DailyBarsV2PolicyRef, l3SeedPolicyDaily, "quant_analysis", observedAt.Add(-24*time.Hour))
+	l3SeedPublishPolicy(t, ctx, store, authorization.CrossSectionalResearchPolicyRef, "policy-l3-cross-sectional-v1", "quant_analysis", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.SecurityStatusFactsPolicyRef, l3SeedPolicyFacts, "risk_review", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.OrderBookFactsPolicyRef, l3SeedPolicyOrderBook, "risk_review", observedAt.Add(-24*time.Hour))
 	l3SeedPublishPolicy(t, ctx, store, authorization.LimitPoolFactsPolicyRef, l3SeedPolicyLimitPool, "risk_review", observedAt.Add(-24*time.Hour))
