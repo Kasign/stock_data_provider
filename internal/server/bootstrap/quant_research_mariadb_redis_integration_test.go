@@ -1113,8 +1113,12 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		if envelope.ResultID != resultID || envelope.Payload == nil || envelope.AuthorizationRef == "" {
 			t.Fatalf("%s authorized Quant Result envelope is incomplete: %+v", templateRef, envelope)
 		}
+		payloadJSON, marshalErr := json.Marshal(envelope.Payload)
+		if marshalErr != nil {
+			t.Fatalf("marshal authorized %s payload: %v", templateRef, marshalErr)
+		}
 		if series {
-			payload, decodeErr := quantresult.DecodeFactorResearchSeriesPayload(envelope.Payload)
+			payload, decodeErr := quantresult.DecodeFactorResearchSeriesPayload(payloadJSON)
 			if decodeErr != nil {
 				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
 			}
@@ -1122,7 +1126,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 				t.Fatalf("%s payload lost per-date insufficient-sample semantics: %+v", templateRef, payload)
 			}
 		} else {
-			payload, decodeErr := quantresult.DecodeFactorResearchPayload(envelope.Payload)
+			payload, decodeErr := quantresult.DecodeFactorResearchPayload(payloadJSON)
 			if decodeErr != nil {
 				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
 			}
