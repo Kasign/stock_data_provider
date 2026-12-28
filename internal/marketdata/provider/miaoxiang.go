@@ -498,6 +498,7 @@ func tableRows(table mxTable) []map[string]string {
 	}
 	return rows
 }
+
 // latestMXObservationRow 从自然语言结果表中选择日期最新的观测行。
 //
 // 妙想返回的行顺序不稳定；只要存在可识别日期，就选择日期最大的记录。
