@@ -156,6 +156,7 @@ type liveProbeResult struct {
 	SectorRankings   *model.SectorRankingSnapshot     `json:"sector_rankings,omitempty"`
 	IndexQuotes      *model.IndexQuoteSnapshot        `json:"index_quotes,omitempty"`
 	MarketBreadth    *model.MarketBreadthSnapshot     `json:"market_breadth,omitempty"`
+	MarketCapitalFlow *model.MarketCapitalFlowSnapshot `json:"market_capital_flow,omitempty"`
 	LimitPool        *model.LimitPoolSnapshot         `json:"limit_pool,omitempty"`
 	DragonTiger      *model.DragonTigerSnapshot       `json:"dragon_tiger,omitempty"`
 	Announcements    *model.StockAnnouncementSnapshot `json:"announcements,omitempty"`
@@ -1018,6 +1019,50 @@ func TestLiveProviderProbe(t *testing.T) {
 		encoded, _ := json.Marshal(result)
 		t.Logf("LIVE_PROVIDER_RESULT %s", encoded)
 	}
+	runMarketCapitalFlow := func(eastmoney *Eastmoney, startDate, endDate string) {
+		capture := &liveProbeCapture{}
+		eastmoney.client.Transport = capture.transport()
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		started := time.Now()
+		item, callErr := eastmoney.FetchMarketCapitalFlow(ctx, startDate, endDate)
+		result := liveProbeResult{Provider: eastmoney.Name(), Capability: "market_capital_flow", ElapsedMS: time.Since(started).Milliseconds(), HTTP: capture.snapshot()}
+		switch {
+		case callErr != nil:
+			result.Status = "failed"
+			result.ErrorKind, result.Error = liveProbeErrorSummary(callErr)
+			failures = append(failures, "eastmoney market_capital_flow: "+result.ErrorKind+" ("+result.Error+")")
+		case item == nil || item.Source != "eastmoney" || item.StartDate != startDate || item.EndDate != endDate:
+			result.Status, result.Error, result.MarketCapitalFlow = "invalid", "market capital-flow source/date-range contract mismatch", item
+			failures = append(failures, "eastmoney market_capital_flow: source/date-range mismatch")
+		case item.Total != len(item.Items) || item.Total == 0 || item.QualityStatus != model.QualityDegraded:
+			result.Status, result.Error, result.MarketCapitalFlow = "invalid", "market capital-flow count or publication-quality contract mismatch", item
+			failures = append(failures, "eastmoney market_capital_flow: count/quality mismatch")
+		default:
+			hasMainFlow := false
+			for index, row := range item.Items {
+				if row.TradeDate < startDate || row.TradeDate > endDate || (index > 0 && row.TradeDate <= item.Items[index-1].TradeDate) {
+					result.Status, result.Error = "invalid", "market capital-flow rows are out of range or not strictly ascending"
+					break
+				}
+				if row.NetAmountCNY != nil && finiteNumber(*row.NetAmountCNY) {
+					hasMainFlow = true
+				}
+			}
+			if result.Status == "invalid" {
+				failures = append(failures, "eastmoney market_capital_flow: row date/order contract mismatch")
+			} else if !hasMainFlow {
+				result.Status, result.Error = "invalid", "market capital-flow has no usable main net-inflow observations"
+				failures = append(failures, "eastmoney market_capital_flow: no usable main net-inflow values")
+			} else {
+				result.Status, result.MarketCapitalFlow = "returned_degraded", item
+			}
+		}
+		report.Results = append(report.Results, result)
+		encoded, _ := json.Marshal(result)
+		t.Logf("LIVE_PROVIDER_RESULT %s", encoded)
+	}
+
 	runLimitPool := func(eastmoney *Eastmoney, poolType, tradeDate string) {
 		capture := &liveProbeCapture{}
 		eastmoney.client.Transport = capture.transport()
@@ -1374,6 +1419,7 @@ func TestLiveProviderProbe(t *testing.T) {
 		return eastmoney.FetchIndexQuotes(ctx)
 	})
 	runMarketBreadth(eastmoney)
+	runMarketCapitalFlow(eastmoney, startDate, endDate)
 	for _, poolType := range []string{"up", "down", "broken"} {
 		runLimitPool(eastmoney, poolType, now.Format("2006-01-02"))
 	}
