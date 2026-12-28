@@ -438,6 +438,10 @@ func TestPrepareRunInputsSkipsInvalidOrAbsentDailyBarsParameters(t *testing.T) {
 
 func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *testing.T) {
 	capabilities := &ResearchflowCapabilities{}
+	reportTypes := capabilities.ResearchflowStageResultTypes()
+	if len(reportTypes) != 4 || reportTypes[quantstage.FactorResearchStageCode] != "" {
+		t.Fatalf("report projector ResultType map must remain limited to four report stages: %v", reportTypes)
+	}
 	got := capabilities.ResearchflowAllStageResultTypes()
 	for stageCode, resultType := range map[string]string{
 		quantstage.FactorResearchStageCode:       "factor_research",
