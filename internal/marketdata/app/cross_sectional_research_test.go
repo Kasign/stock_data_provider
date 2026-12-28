@@ -107,7 +107,6 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 }
 
 func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T) {
-	closeValue := "10.25"
 	payload := validCrossSectionalResearchPayload()
 
 	snapshot, err := BuildCrossSectionalResearchSnapshot(payload, []CrossSectionalResearchSource{
@@ -124,5 +123,33 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 	snapshot.Payload.DecisionDate = "2026-12-23"
 	if err := snapshot.Verify(); err == nil {
 		t.Fatal("mutated payload must fail snapshot verification")
+	}
+}
+
+
+func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *testing.T) {
+	payload := validCrossSectionalResearchPayload()
+	first := payload.Securities[0]
+	second := first
+	second.Membership.Symbol = "600001.SH"
+	second.Membership.SecurityID = "CN_SECURITY_SYMBOL:600001.SH"
+	second.OutcomeBaseSourceRef = "provider-b"
+	second.OutcomeBaseAdjustmentAlgorithmVersion = "adjust-v2"
+	second.FeatureBars = append([]CrossSectionalResearchBar(nil), first.FeatureBars...)
+	second.OutcomeBars = append([]CrossSectionalResearchBar(nil), first.OutcomeBars...)
+	for i := range second.FeatureBars {
+		second.FeatureBars[i].AdjustmentAlgorithmVersion = "feature-v2"
+	}
+	for i := range second.OutcomeBars {
+		second.OutcomeBars[i].AdjustmentAlgorithmVersion = "adjust-v2"
+		second.OutcomeBars[i].SourceRef = "provider-b"
+		second.OutcomeBars[i].ProviderCode = "provider-b"
+	}
+	payload.Securities = append(payload.Securities, second)
+	payload.ExpectedMemberCount = 2
+	payload.FeatureAdjustmentAlgorithmVersion = ""
+	payload.OutcomeAdjustmentAlgorithmVersion = ""
+	if err := payload.Validate(); err != nil {
+		t.Fatalf("different securities may carry their own adjustment algorithm versions: %v", err)
 	}
 }

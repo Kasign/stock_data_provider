@@ -416,7 +416,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 				continue
 			}
 			security.OutcomeBars = append(security.OutcomeBars, mapped)
-			sources[bar.Source] = bar.SourceVersion
+			recordSource(bar.Source, bar.SourceVersion)
 		}
 		if security.OutcomeBaseClose == nil {
 			security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
@@ -580,49 +580,12 @@ func invalidateCrossSectionalHistoricalIdentity(security *app.CrossSectionalRese
 }
 
 func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResearchPayload) {
-	if payload.FeatureAdjustmentBasis == app.AdjustmentNone {
-		payload.FeatureAdjustmentAlgorithmVersion = "none"
-	} else {
-		payload.FeatureAdjustmentAlgorithmVersion = firstCrossSectionalFeatureAlgorithm(payload.Securities)
-	}
-	if payload.OutcomeAdjustmentBasis == app.AdjustmentNone {
-		payload.OutcomeAdjustmentAlgorithmVersion = "none"
-	} else {
-		payload.OutcomeAdjustmentAlgorithmVersion = firstCrossSectionalOutcomeAlgorithm(payload.Securities)
-	}
+	// 算法版本属于具体证券的数据序列，不要求整个证券池使用同一实现版本。
+	// 只有全体数据版本一致时才填写快照级摘要；版本不同时保留每根 K 线的真实版本。
+	payload.FeatureAdjustmentAlgorithmVersion = commonCrossSectionalFeatureAlgorithm(payload.Securities)
+	payload.OutcomeAdjustmentAlgorithmVersion = commonCrossSectionalOutcomeAlgorithm(payload.Securities)
 	for index := range payload.Securities {
 		security := &payload.Securities[index]
-		if payload.FeatureAdjustmentAlgorithmVersion != "" {
-			bars := security.FeatureBars[:0]
-			for _, bar := range security.FeatureBars {
-				if bar.AdjustmentAlgorithmVersion != payload.FeatureAdjustmentAlgorithmVersion {
-					security.MissingReasons = append(security.MissingReasons, "feature_adjustment_algorithm_version_conflict")
-					continue
-				}
-				bars = append(bars, bar)
-			}
-			security.FeatureBars = bars
-		}
-		if payload.OutcomeAdjustmentAlgorithmVersion != "" {
-			bars := security.OutcomeBars[:0]
-			for _, bar := range security.OutcomeBars {
-				if bar.AdjustmentAlgorithmVersion != payload.OutcomeAdjustmentAlgorithmVersion {
-					security.MissingReasons = append(security.MissingReasons, "outcome_adjustment_algorithm_version_conflict")
-					continue
-				}
-				bars = append(bars, bar)
-			}
-			security.OutcomeBars = bars
-			if security.OutcomeBaseClose != nil && security.OutcomeBaseAdjustmentAlgorithmVersion != payload.OutcomeAdjustmentAlgorithmVersion {
-				security.OutcomeBaseClose = nil
-				security.OutcomeBaseAdjustmentBasis = ""
-				security.OutcomeBaseSourceRef = ""
-				security.OutcomeBaseQualityStatus = ""
-				security.OutcomeBaseEvidence = nil
-				security.OutcomeBaseAdjustmentAlgorithmVersion = ""
-				security.MissingReasons = append(security.MissingReasons, "outcome_base_adjustment_algorithm_version_conflict")
-			}
-		}
 		if len(security.FeatureBars) != len(payload.FeatureTradingDates) {
 			security.MissingReasons = append(security.MissingReasons, "feature_daily_bars_coverage_gap")
 		}
@@ -640,29 +603,54 @@ func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResear
 	}
 }
 
-func firstCrossSectionalFeatureAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+func commonCrossSectionalFeatureAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+	if len(securities) == 0 {
+		return ""
+	}
+	version := ""
 	for _, security := range securities {
 		for _, bar := range security.FeatureBars {
-			if bar.AdjustmentAlgorithmVersion != "" {
-				return bar.AdjustmentAlgorithmVersion
+			if version == "" {
+				version = bar.AdjustmentAlgorithmVersion
+				continue
+			}
+			if version != bar.AdjustmentAlgorithmVersion {
+				return ""
 			}
 		}
 	}
-	return ""
+	if version == "" {
+		return ""
+	}
+	return version
 }
 
-func firstCrossSectionalOutcomeAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+func commonCrossSectionalOutcomeAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+	if len(securities) == 0 {
+		return ""
+	}
+	version := ""
+	observe := func(candidate string) bool {
+		if candidate == "" {
+			return false
+		}
+		if version == "" {
+			version = candidate
+			return true
+		}
+		return version == candidate
+	}
 	for _, security := range securities {
-		if security.OutcomeBaseClose != nil && security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
-			return security.OutcomeBaseAdjustmentAlgorithmVersion
+		if security.OutcomeBaseClose != nil && !observe(security.OutcomeBaseAdjustmentAlgorithmVersion) {
+			return ""
 		}
 		for _, bar := range security.OutcomeBars {
-			if bar.AdjustmentAlgorithmVersion != "" {
-				return bar.AdjustmentAlgorithmVersion
+			if !observe(bar.AdjustmentAlgorithmVersion) {
+				return ""
 			}
 		}
 	}
-	return ""
+	return version
 }
 
 func pruneUnusedCrossSectionalSources(payload app.CrossSectionalResearchPayload, sources map[string]string) {

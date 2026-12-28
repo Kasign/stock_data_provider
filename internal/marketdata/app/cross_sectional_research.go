@@ -174,7 +174,7 @@ func (p CrossSectionalResearchPayload) Validate() error {
 			return fmt.Errorf("outcome bars for %s: %w", m.Symbol, err)
 		}
 		if security.OutcomeBaseClose != nil {
-			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || security.OutcomeBaseAdjustmentAlgorithmVersion != p.OutcomeAdjustmentAlgorithmVersion || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) {
+			if strings.TrimSpace(*security.OutcomeBaseClose) == "" || security.OutcomeBaseEvidence == nil || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.EvidenceKind) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseEvidence.SourceToken) || security.OutcomeBaseAdjustmentBasis != p.OutcomeAdjustmentBasis || (p.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != p.OutcomeAdjustmentAlgorithmVersion) || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseSourceRef) || security.OutcomeBaseQualityStatus == "" || !validDailyBarsCloseSeriesNonBlank(security.OutcomeBaseAdjustmentAlgorithmVersion) || (p.OutcomeAdjustmentBasis == AdjustmentNone && security.OutcomeBaseAdjustmentAlgorithmVersion != "none") {
 				return fmt.Errorf("outcome base close for %s lacks matching adjustment or exact source evidence", m.Symbol)
 			}
 			for _, bar := range security.OutcomeBars {
@@ -213,7 +213,10 @@ func validateCrossSectionalResearchBars(bars []CrossSectionalResearchBar, start,
 	previous := ""
 	for i, bar := range bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < start || bar.TradeDate > end ||
-			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis || bar.AdjustmentAlgorithmVersion != algorithmVersion ||
+			previous != "" && bar.TradeDate <= previous || !containsCrossSectionalTradingDate(tradingDates, bar.TradeDate) || bar.AdjustmentBasis != basis ||
+			!validDailyBarsCloseSeriesNonBlank(bar.AdjustmentAlgorithmVersion) ||
+			(algorithmVersion != "" && bar.AdjustmentAlgorithmVersion != algorithmVersion) ||
+			(basis == AdjustmentNone && bar.AdjustmentAlgorithmVersion != "none") ||
 			!validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.ProviderCode) ||
 			bar.QualityStatus == "" {
 			return fmt.Errorf("bar %d identity, date, source, or quality is invalid", i)
@@ -235,7 +238,7 @@ func validCrossSectionalAdjustmentAlgorithm(basis AdjustmentBasis, version strin
 	if !hasEvidence {
 		return version == ""
 	}
-	return validDailyBarsCloseSeriesNonBlank(version)
+	return version == "" || validDailyBarsCloseSeriesNonBlank(version)
 }
 
 func hasCrossSectionalFeatureBars(securities []CrossSectionalResearchSecurity) bool {
