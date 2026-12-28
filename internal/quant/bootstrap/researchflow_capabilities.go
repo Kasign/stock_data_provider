@@ -504,10 +504,20 @@ func (c *ResearchflowCapabilities) ResearchflowStageResultTypes() map[string]str
 		quantstage.SMA20StageCode:                "indicator",
 		quantstage.FactorStageCode:               "factor",
 		quantstage.TrendStageCode:                "trend",
-		quantstage.RiskStageCode:                 "risk",
-		quantstage.FactorResearchStageCode:       "factor_research",
-		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
+		quantstage.RiskStageCode:   "risk",
 	}
+}
+
+// ResearchflowAllStageResultTypes 返回 Quant 已接入 Researchflow 的完整 StageCode → ResultType 映射。
+// 完整报告投影器使用更窄的 ResearchflowStageResultTypes，避免把独立研究结果误当成报告输入。
+func (c *ResearchflowCapabilities) ResearchflowAllStageResultTypes() map[string]string {
+	if c == nil {
+		return map[string]string{}
+	}
+	values := c.ResearchflowStageResultTypes()
+	values[quantstage.FactorResearchStageCode] = "factor_research"
+	values[quantstage.FactorResearchSeriesStageCode] = "factor_research_series"
+	return values
 }
 
 // Declaration returns a defensive copy of the module-owned capability contract.
