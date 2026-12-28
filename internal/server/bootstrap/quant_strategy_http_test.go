@@ -286,7 +286,9 @@ func TestQuantStrategyHTTPRejectsMalformedInputBeforeApplicationCall(t *testing.
 
 
 func TestQuantStrategyHTTPStoredDefinitionCorruptionIsServerError(t *testing.T) {
-	stub := &quantStrategyDefinitionsStub{listErr: errors.Join(quantcontract.ErrStrategyStoredDefinitionCorrupt, quantcontract.ErrStrategyInvalidDefinition)}
+	stub := &quantStrategyDefinitionsStub{
+		listErr: errors.Join(quantcontract.ErrStrategyStoredDefinitionCorrupt, quantcontract.ErrStrategyInvalidDefinition),
+	}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
 	request.AddCookie(cookie)
