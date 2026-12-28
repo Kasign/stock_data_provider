@@ -138,6 +138,39 @@ func TestStrategyEvaluationOutputAcceptsAllCombinationWithMixedRuleResults(t *te
 	}
 }
 
+func TestStrategyEvaluationOutputAcceptsDegradedMetricReason(t *testing.T) {
+	tests := []struct {
+		name   string
+		status string
+	}{
+		{name: "matched", status: "matched"},
+		{name: "not_matched", status: "not_matched"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			output := strategyEvaluationOutputFixture()
+			output.Status = tc.status
+			output.EntryStatus = tc.status
+			output.RuleResults[0].Status = tc.status
+			output.RuleResults[0].Actual = "0.08"
+			output.RuleResults[0].Reason = "metric_quality_degraded"
+			if tc.status == "not_matched" {
+				output.RuleResults[0].Actual = "0.01"
+			}
+			payload := mustMarshalStageJSON(t, output)
+			if err := ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+				t.Fatalf("valid degraded metric result was rejected: %v", err)
+			}
+
+			output.RuleResults[0].Reason = "unexpected_reason"
+			payload = mustMarshalStageJSON(t, output)
+			if err := ValidateStrategyEvaluationOutputJSON(payload); err == nil {
+				t.Fatal("unknown reason on a comparable rule result unexpectedly passed")
+			}
+		})
+	}
+}
+
 func TestStrategyEvaluationOutputRejectsUnknownRuleResultFields(t *testing.T) {
 	payload := `{"run_ref":"run_strategy_123","strategy_ref":"strategy_0123456789abcdef","strategy_version":2,"security_id":"600036.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T15:00:00Z","status":"matched","rule_results":[{"rule_id":"r1","result_id":"quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","result_type":"factor","status":"matched","actual":"0.08","unexpected":true}]}`
 	if err := ValidateStrategyEvaluationOutputJSON([]byte(payload)); err == nil {
