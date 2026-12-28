@@ -122,3 +122,12 @@ test("主入口在 Owner Session 恢复、登录及进入策略页时刷新策�
   assert.match(source, /refreshAuthenticatedWorkspace\(\);\s*return true;/);
   assert.match(source, /quantStrategies\.clear\(\);/);
 });
+
+
+test("策略读取错误不会把所有服务端异常误报为 Owner Session 未登录", async () => {
+  const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /请确认 Owner Session 已登录后重试/);
+  assert.match(source, /error\?\.status === 401/);
+  assert.match(source, /error\?\.status === 403/);
+  assert.match(source, /error\?\.status === 404/);
+});
