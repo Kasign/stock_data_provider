@@ -26,14 +26,14 @@ var (
 )
 
 type FactorResearchStageRequest struct {
-	FactorCode      string                                  `json:"factor_code"`
-	GroupCount      int                                     `json:"group_count"`
+	FactorCode      string                                   `json:"factor_code"`
+	GroupCount      int                                      `json:"group_count"`
 	SnapshotRequest researchdata.ResearchDataSnapshotRequest `json:"snapshot_request"`
 }
 
 type FactorResearchSeriesStageRequest struct {
-	FactorCode           string                                          `json:"factor_code"`
-	GroupCount           int                                             `json:"group_count"`
+	FactorCode           string                                        `json:"factor_code"`
+	GroupCount           int                                           `json:"group_count"`
 	SnapshotBatchRequest researchdata.ResearchDataSnapshotBatchRequest `json:"snapshot_batch_request"`
 }
 
