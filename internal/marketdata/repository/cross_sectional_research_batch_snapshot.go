@@ -93,7 +93,6 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return snapshot, nil
 }
 
-
 func crossSectionalResearchBatchManifestJSON(payload app.CrossSectionalResearchBatchPayload, payloadFingerprint string) ([]byte, error) {
 	return json.Marshal(struct {
 		SchemaVersion      string `json:"schema_version"`
