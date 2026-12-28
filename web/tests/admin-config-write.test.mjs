@@ -1,62 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bindAdminConfig } from "../src/admin-config-bindings.js";
-import { clearOwnerSessionMemory, loginOwnerSession } from "../src/api.js";
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
-
-function makeDoc() {
-  const nodes = new Map();
-  function node(id) {
-    if (!nodes.has(id)) {
-      nodes.set(id, {
-        id, value: "", textContent: "", dataset: {}, listeners: {},
-        addEventListener(type, fn) { this.listeners[type] = fn; },
-        async click() { const fn = this.listeners.click; if (!fn) throw new Error("按钮未绑定 click：" + id); await fn(); }
-      });
-    }
-    return nodes.get(id);
-  }
-  return {
-    querySelector(selector) {
-      const match = /^#(.+)$/.exec(selector);
-      return match ? node(match[1]) : null;
-    }
-  };
-}
-
-async function withFetch(handler, fn) {
+test("普通设置页不再读取或修改服务端内部 Quant 授权策略", async () => {
+  let requests = 0;
   const originalFetch = globalThis.fetch;
-  clearOwnerSessionMemory();
-  globalThis.fetch = async (url, init) => {
-    const record = { url: String(url), ...init };
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
-      return jsonResponse({ csrf_token: "admin-csrf" });
-    }
-    return handler(record);
+  globalThis.fetch = async () => {
+    requests += 1;
+    throw new Error("不应请求内部授权策略 API");
   };
   try {
-    await loginOwnerSession({}, "admin-password");
-    return await fn();
+    const binding = bindAdminConfig({
+      document: { querySelector: () => null },
+      settings: {}
+    });
+    await binding.refreshPolicies();
+    assert.equal(requests, 0);
   } finally {
-    clearOwnerSessionMemory();
     globalThis.fetch = originalFetch;
   }
-}
-
-    }
-    if (String(r.url).includes("security-status-facts") || String(r.url).includes("order-book-facts")) {
-      return jsonResponse({ schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "approved", allowed_subjects: [], allowed_purposes: [], required_scopes: [] } });
-    }
-    return jsonResponse({ ok: true });
-  }, async () => {
-    const binding = bindAdminConfig({ document: doc, settings: {} });
-    await binding.refreshPolicies();
-    await doc.querySelector("#admin-policy-quant-revoke").click();
-  });
-  const revoke = seen.find((r) => r.url === "/api/v1/owner/quant/result-access-policy/revoke" && r.method === "POST");
-  assert.ok(revoke, "缺少 Quant 策略撤销 POST 请求");
-  assert.deepEqual(JSON.parse(revoke.body), { expected_version: 9 });
 });
