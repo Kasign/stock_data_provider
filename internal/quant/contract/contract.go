@@ -13,33 +13,33 @@ import (
 
 // Research Data Snapshot 是 Data-owned PIT 面板的 Quant 公开契约。
 type (
-	ResearchDataSnapshotRequest     = quantresearchdata.ResearchDataSnapshotRequest
-	ResearchDataSnapshotReferences  = quantresearchdata.ResearchDataSnapshotReferences
-	ResearchDataSnapshotReadRequest = quantresearchdata.ResearchDataSnapshotReadRequest
-	ResearchDataSnapshot            = quantresearchdata.ResearchDataSnapshot
-	ResearchDataSnapshotCreator     = quantresearchdata.ResearchDataSnapshotCreator
-	ResearchDataSnapshotReader      = quantresearchdata.ResearchDataSnapshotReader
-	ResearchDataSnapshotBatchRequest = quantresearchdata.ResearchDataSnapshotBatchRequest
-	ResearchDataSnapshotBatchReferences = quantresearchdata.ResearchDataSnapshotBatchReferences
+	ResearchDataSnapshotRequest          = quantresearchdata.ResearchDataSnapshotRequest
+	ResearchDataSnapshotReferences       = quantresearchdata.ResearchDataSnapshotReferences
+	ResearchDataSnapshotReadRequest      = quantresearchdata.ResearchDataSnapshotReadRequest
+	ResearchDataSnapshot                 = quantresearchdata.ResearchDataSnapshot
+	ResearchDataSnapshotCreator          = quantresearchdata.ResearchDataSnapshotCreator
+	ResearchDataSnapshotReader           = quantresearchdata.ResearchDataSnapshotReader
+	ResearchDataSnapshotBatchRequest     = quantresearchdata.ResearchDataSnapshotBatchRequest
+	ResearchDataSnapshotBatchReferences  = quantresearchdata.ResearchDataSnapshotBatchReferences
 	ResearchDataSnapshotBatchReadRequest = quantresearchdata.ResearchDataSnapshotBatchReadRequest
-	ResearchDataSnapshotBatch = quantresearchdata.ResearchDataSnapshotBatch
-	ResearchDataSnapshotBatchCreator = quantresearchdata.ResearchDataSnapshotBatchCreator
-	ResearchDataSnapshotBatchReader = quantresearchdata.ResearchDataSnapshotBatchReader
-	ResearchUniverseKind            = quantresearchdata.ResearchUniverseKind
-	ResearchUniverseSpec            = quantresearchdata.ResearchUniverseSpec
-	ResearchUniverseMembership      = quantresearchdata.ResearchUniverseMembership
-	ResearchSecurityPanel           = quantresearchdata.ResearchSecurityPanel
-	ResearchDailyBar                = quantresearchdata.ResearchDailyBar
-	ResearchDecimalEvidence         = quantresearchdata.ResearchDecimalEvidence
+	ResearchDataSnapshotBatch            = quantresearchdata.ResearchDataSnapshotBatch
+	ResearchDataSnapshotBatchCreator     = quantresearchdata.ResearchDataSnapshotBatchCreator
+	ResearchDataSnapshotBatchReader      = quantresearchdata.ResearchDataSnapshotBatchReader
+	ResearchUniverseKind                 = quantresearchdata.ResearchUniverseKind
+	ResearchUniverseSpec                 = quantresearchdata.ResearchUniverseSpec
+	ResearchUniverseMembership           = quantresearchdata.ResearchUniverseMembership
+	ResearchSecurityPanel                = quantresearchdata.ResearchSecurityPanel
+	ResearchDailyBar                     = quantresearchdata.ResearchDailyBar
+	ResearchDecimalEvidence              = quantresearchdata.ResearchDecimalEvidence
 )
 
 const (
-	ResearchDataPurposeCode         = quantresearchdata.ResearchDataPurposeCode
-	ResearchDataSnapshotPayloadKind = quantresearchdata.ResearchDataSnapshotPayloadKind
-	ResearchDataSnapshotBatchPayloadKind = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
+	ResearchDataPurposeCode                        = quantresearchdata.ResearchDataPurposeCode
+	ResearchDataSnapshotPayloadKind                = quantresearchdata.ResearchDataSnapshotPayloadKind
+	ResearchDataSnapshotBatchPayloadKind           = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
 	ResearchDataSnapshotBatchManifestSchemaVersion = quantresearchdata.ResearchDataSnapshotBatchManifestSchemaVersion
-	ResearchDataSnapshotBatchPayloadSchemaVersion = quantresearchdata.ResearchDataSnapshotBatchPayloadSchemaVersion
-	ResearchUniverseExplicitSymbols = quantresearchdata.ResearchUniverseExplicitSymbols
+	ResearchDataSnapshotBatchPayloadSchemaVersion  = quantresearchdata.ResearchDataSnapshotBatchPayloadSchemaVersion
+	ResearchUniverseExplicitSymbols                = quantresearchdata.ResearchUniverseExplicitSymbols
 )
 
 // Data Snapshot 端口与 DTO。
