@@ -1,3 +1,15 @@
+## 2026-12-28 横截面因子研究生产闭环与策略/回测回归验收
+
+- **阶段 1 完成：** QSR-003 单日研究与 QSR-004 多日期研究已接通 Data Snapshot/Batch Snapshot、Quant Stage Adapter、Researchflow Template、Output Registry/Schema、Server 组合根及授权结果读取；复用既有 Rank IC、分层收益和 IC 序列 Application，不重复建设算法。
+- **阶段 2 完成：** WebUI 已支持单日与多日期研究并展示 Rank IC、分层收益、样本覆盖和质量状态。Browser Smoke 使用确定性 API fixture，后端 MariaDB/Redis Worker L3 独立验证真实持久化链路。
+- **阶段 3 已收尾：** 个股/市场资金流及筹码功能此前已完成代码和自动化验收；真实 NAS Provider 配置与持续运行仍属于部署现场验收。
+- **阶段 4 自动化回归：** 策略定义、固定版本评估、输入准备、日频回测引擎、交易/资金账本及结果读取已完成代码实现。当前回测 L3 通过真实 MariaDB/Redis Worker 验证独立 `quant.backtest` Run、Data 授权快照、模拟成交、每日账本、Stage Output 持久化及 Owner 授权读取。策略 API 的历史版本与策略 Stage 仍有 NAS 跨浏览器现场验收待办。
+- **自动化证据：** Integration CI Run `52292144424`、Go Test Suite Run `52292144431` 全部成功；最新 HEAD `3f42216` 的 Required Checks `52292801231`、WebUI Checks `52292801244`、Browser Smoke `52292801190` 全部成功。
+- **剩余工作集中到阶段 5 的真实部署验收：** 当前 GitHub 工具连接不提供 NAS Shell/部署入口，不能从 CI 推断 NAS 已部署。后续需在 NAS 上验证 Provider 配置、真实行情样本、Owner Session、策略历史读取、回测结果跨浏览器恢复和持续运行；未执行前保持 NOT_RUN。
+- QSR-008（绩效/样本外/敏感性评估）与更广泛的 QSR-009 仍按原规划 deferred，不为追求任务数量重复建设现有 Run/Stage/Result 机制。
+
+---
+
 ## 2026-12-28 当前执行顺序确认：资金流与筹码收尾后恢复策略/回测主线
 
 - 当前先完成资金流与筹码专项收尾：个股 20 日资金流历史、市场级独立资金流、四类订单金额/比例、筹码价格分布、加权平均/中位成本和独立 WebUI 分区均已实现并通过当前 HEAD 的 WebUI checks、Chromium Browser Smoke、Required Checks。
