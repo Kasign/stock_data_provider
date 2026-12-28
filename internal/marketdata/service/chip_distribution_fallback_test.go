@@ -204,7 +204,6 @@ func TestValidateChipDistributionRejectsInvalidHistogram(t *testing.T) {
 	}
 }
 
-
 func TestChipDistributionPrefersValidOverDegraded(t *testing.T) {
 	degraded := &chipFallbackTestProvider{name: "eastmoney", item: chipFallbackItem("eastmoney", model.QualityDegraded)}
 	validItem := chipFallbackItem("miaoxiang", model.QualityValid)
