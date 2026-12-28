@@ -170,11 +170,10 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
       return json(200, {
         symbol: "000001.SZ", has_data: true, quality_status: "degraded",
         main_net_inflow_yuan: -123456.78, inflow_5d_yuan: null, inflow_10d_yuan: 456789,
-        observations: 18, history: [
-          { trade_date: "2026-11-02", main_net_inflow_yuan: 10000 },
-          { trade_date: "2026-11-01", main_net_inflow_yuan: -5000 },
-          { trade_date: "2026-10-30", main_net_inflow_yuan: 20000 }
-        ], source: "browser-fixture", fetched_at: "2026-11-03T01:00:00Z",
+        observations: 20, history: Array.from({ length: 20 }, (_, index) => ({
+          trade_date: new Date(Date.UTC(2026, 10, 2 - index)).toISOString().slice(0, 10),
+          main_net_inflow_yuan: index % 2 === 0 ? (index + 1) * 10000 : -(index + 1) * 5000
+        })), source: "browser-fixture", fetched_at: "2026-11-03T01:00:00Z",
         quality_reasons: ["5 日汇总字段未返回"]
       });
     }
@@ -259,7 +258,13 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
   assert.match(await page.locator("#capital-flow-content").textContent(), /-123,456\.78 元/);
   assert.match(await page.locator("#capital-flow-content").textContent(), /未提供/);
   assert.match(await page.locator("#capital-flow-content").textContent(), /每日主力净流入/);
-  assert.equal(await page.locator("#capital-flow-content .capital-flow-column").count(), 3);
+  assert.equal(await page.locator("#capital-flow-content .capital-flow-column").count(), 20);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => {
+    const scroll = document.querySelector("#capital-flow-content .capital-flow-chart-scroll");
+    return scroll && scroll.scrollWidth > scroll.clientWidth;
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // 重新读取失败时清空旧快照，不能把上一轮成功值留在错误状态下。
   await page.locator("#load-capital-flow").click();
