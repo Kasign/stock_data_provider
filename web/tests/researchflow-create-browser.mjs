@@ -107,6 +107,11 @@ try {
     let csrfHeaderSeen = false;
     let legacyCalls = 0;
     let lastCreateBody = null;
+    let factorCreateRequests = 0;
+    let factorRunPolls = 0;
+    let factorResultReads = 0;
+    let factorCsrfHeaderSeen = false;
+    const factorCreateBodies = [];
 
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -121,6 +126,15 @@ try {
       if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
       if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
       if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/v1/owner/researchflow/templates" && method === "GET") {
+        return json(200, {
+          templates: [
+            { template_ref: "quant.factor.research", template_version: "1.0.0" },
+            { template_ref: "quant.factor.research.series", template_version: "1.0.0" }
+          ],
+          complete_report_available: false
+        });
+      }
       if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
         return json(200, {
           schema_version: "1.0.0",
@@ -165,6 +179,30 @@ try {
         return json(200, { trading_day: "2026-11-27" });
       }
       if (pathname === "/api/v1/researchflow/runs" && method === "POST") {
+        let requestBody = {};
+        try { requestBody = JSON.parse(route.request().postData() || "{}"); } catch {}
+        if (requestBody.template_ref === "quant.factor.research" ||
+            requestBody.template_ref === "quant.factor.research.series") {
+          factorCreateRequests += 1;
+          factorCsrfHeaderSeen = route.request().headers()["x-csrf-token"] === "browser-create-csrf";
+          factorCreateBodies.push(requestBody);
+          const series = requestBody.template_ref === "quant.factor.research.series";
+          const runRef = series ? "factor-run-series" : "factor-run-single";
+          return json(200, {
+            schema_version: "1.1.0",
+            run: {
+              run_ref: runRef, status: "created", version: 1,
+              system_as_of: "2026-12-28T02:00:00Z", template_ref: requestBody.template_ref,
+              template_version: "1.0.0", input_snapshot_refs: [], correlation_id: runRef,
+              created_at: "2026-12-28T02:00:00Z"
+            },
+            stages: [{
+              run_ref: runRef, stage_ref: runRef + "-stage", stage_code: requestBody.template_ref,
+              status: "succeeded", required: true, output_ref: runRef + "-output",
+              reason_codes: [], diagnostic_refs: []
+            }]
+          });
+        }
         createRequests += 1;
         csrfHeaderSeen = route.request().headers()["x-csrf-token"] === "browser-create-csrf";
         try { lastCreateBody = JSON.parse(route.request().postData() || "{}"); } catch {}
@@ -204,6 +242,63 @@ try {
             ]
           },
           quality_summary: { status: "valid", entry_status: "matched", exit_status: "matched", rules: 2 }
+        });
+      }
+      const factorRunMatch = pathname.match(/\\/api\\/v1\\/researchflow\\/runs\\/(factor-run-single|factor-run-series)(?:\\/(results))?$/);
+      if (factorRunMatch) {
+        const series = factorRunMatch[1] === "factor-run-series";
+        const runRef = factorRunMatch[1];
+        if (factorRunMatch[2] === "results") {
+          factorResultReads += 1;
+          return json(200, {
+            resource_kind: "authorized_domain_results",
+            run_ref: runRef,
+            results: [{
+              result_id: series ? "factor-series-result" : "factor-single-result",
+              result_type: series ? "factor_research_series" : "factor_research",
+              result_status: "completed", quality_status: "valid", scope: {},
+              system_as_of: "2026-12-28T02:00:00Z",
+              authorization_ref: series ? "auth-factor-series" : "auth-factor-single",
+              payload: series ? {
+                factor_code: "momentum_5d", decision_count: 2,
+                ic_series: { sample_count: 2, mean: 0.12, sample_std_dev: 0.05, icir: 2.4, positive_ratio: 1 },
+                decisions: [
+                  { decision_date: "2026-10-29", sample_count: 12, rank_ic: 0.1, rank_ic_status: "completed", group_return_status: "completed", top_bottom_spread: 0.04 },
+                  { decision_date: "2026-10-30", sample_count: 12, rank_ic: 0.14, rank_ic_status: "completed", group_return_status: "completed", top_bottom_spread: 0.05 }
+                ],
+                group_return_series: { groups: [{ group: 1, decision_count: 2, mean_return: 0.02 }] }
+              } : {
+                factor_code: "momentum_5d", rank_ic: 0.18, rank_ic_status: "completed",
+                sample_count: 12, group_return_status: "completed", top_bottom_spread: 0.05,
+                decision_date: "2026-10-30", forward_return_trading_days: 5,
+                forward_return_start_date: "2026-10-31", forward_return_end_date: "2026-11-07",
+                groups: [
+                  { group: 1, sample_count: 4, return: 0.01 },
+                  { group: 2, sample_count: 4, return: 0.02 },
+                  { group: 3, sample_count: 4, return: 0.06 }
+                ],
+                exclusions: []
+              }
+            }]
+          });
+        }
+        factorRunPolls += 1;
+        return json(200, {
+          schema_version: "1.1.0",
+          run: {
+            run_ref: runRef, status: "succeeded", version: 2,
+            system_as_of: "2026-12-28T02:00:00Z",
+            template_ref: series ? "quant.factor.research.series" : "quant.factor.research",
+            template_version: "1.0.0", input_snapshot_refs: [], correlation_id: runRef,
+            created_at: "2026-12-28T02:00:00Z", finished_at: "2026-12-28T02:01:00Z"
+          },
+          stages: [{
+            run_ref: runRef, stage_ref: runRef + "-stage",
+            stage_code: series ? "quant.factor.research.series" : "quant.factor.research",
+            status: "succeeded", required: true, output_ref: runRef + "-output",
+            reason_codes: [], diagnostic_refs: []
+          }],
+          result_summary: null
         });
       }
       const runMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
@@ -305,6 +400,52 @@ try {
     assert.deepEqual(pageErrors, [], "页面不应有未捕获异常: " + pageErrors.join(" | "));
     await page.screenshot({ path: path.join(screenshotDir, viewport.width + "x" + viewport.height + "-researchflow-create.png"), fullPage: false, animations: "disabled" });
     console.log("PASS Researchflow create flow at " + viewport.width + "px");
+
+    // 横截面因子研究浏览器验收：单日与多日期分别创建 Run，并读取授权结果。
+    await page.locator('.nav-link[data-view="quant"]').click();
+    await page.locator("#quant-view").waitFor({ state: "visible" });
+    await page.locator("#quant-tab-factor").click();
+    await page.waitForFunction(() => {
+      const button = document.querySelector("#quant-factor-submit");
+      return button && !button.disabled;
+    }, null, { timeout: 10000 });
+    await page.locator("#quant-factor-symbols").fill("600519.SH\\n000001.SZ");
+    await page.locator("#quant-factor-history-start-date").fill("2026-09-01");
+    await page.locator("#quant-factor-decision-date").fill("2026-10-30");
+    await page.locator("#quant-factor-submit").click();
+    await page.waitForFunction(() =>
+      (document.querySelector("#quant-factor-result-summary")?.children.length || 0) >= 7,
+      null, { timeout: 15000 }
+    );
+    assert.equal(factorCreateRequests, 1, "单日因子研究必须创建一个独立 Run");
+    assert.equal(factorResultReads, 1, "单日因子研究终态后必须读取授权结果");
+    assert.equal(factorCsrfHeaderSeen, true, "因子研究创建必须携带 Owner Session CSRF Token");
+    assert.equal(factorCreateBodies[0]?.template_ref, "quant.factor.research");
+    assert.deepEqual(factorCreateBodies[0]?.input_snapshot_refs, []);
+    assert.deepEqual(factorCreateBodies[0]?.parameters?.snapshot_request?.universe?.symbols, ["000001.SZ", "600519.SH"]);
+    assert.equal(factorCreateBodies[0]?.parameters?.snapshot_request?.decision_as_of, "2026-10-30T07:00:00Z");
+    assert.match(await page.locator("#quant-factor-result-tables").textContent(), /分层收益/);
+    assert.match(await page.locator("#quant-factor-result-summary").textContent(), /Rank IC/);
+
+    await page.locator("#quant-factor-mode").selectOption("series");
+    await page.locator("#quant-factor-decision-dates").fill("2026-10-29\\n2026-10-30");
+    await page.locator("#quant-factor-submit").click();
+    await page.waitForFunction(() =>
+      (document.querySelector("#quant-factor-result-summary")?.children.length || 0) >= 9,
+      null, { timeout: 15000 }
+    );
+    assert.equal(factorCreateRequests, 2, "多日期因子研究必须创建第二个独立 Run");
+    assert.equal(factorResultReads, 2, "多日期因子研究终态后必须读取授权结果");
+    assert.equal(factorRunPolls, 2, "两种研究方式都必须轮询各自的 Run");
+    assert.equal(factorCreateBodies[1]?.template_ref, "quant.factor.research.series");
+    assert.deepEqual(
+      factorCreateBodies[1]?.parameters?.snapshot_batch_request?.requests?.map(item => item.decision_date),
+      ["2026-10-29", "2026-10-30"]
+    );
+    assert.match(await page.locator("#quant-factor-result-tables").textContent(), /逐日 IC 与分层收益/);
+    assert.match(await page.locator("#quant-factor-result-summary").textContent(), /平均 Rank IC/);
+    assert.deepEqual(pageErrors, [], "因子研究页面不应有未捕获异常: " + pageErrors.join(" | "));
+    console.log("PASS cross-sectional factor research browser flow at " + viewport.width + "px");
 
     // 新浏览器上下文没有旧 localStorage；登录后仍应从服务端恢复同一条 Run 历史。
     const secondContext = await browser.newContext({ viewport, reducedMotion: "reduce" });
