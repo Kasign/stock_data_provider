@@ -204,7 +204,7 @@ func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeri
 	second.AdjustmentAlgorithmVersion = "feature-v2"
 	payload.HistoryStartDate = "2026-12-23"
 	payload.FeatureTradingDates = []string{"2026-12-23", "2026-12-24"}
-	payload.Securities[0].FeatureBars = append(payload.Securities[0].FeatureBars, second)
+	payload.Securities[0].FeatureBars = append([]CrossSectionalResearchBar{second}, payload.Securities[0].FeatureBars...)
 	if err := payload.Validate(); err == nil {
 		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
 	}
