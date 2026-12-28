@@ -87,16 +87,19 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		quantstagecontract.SMA20StageCode, quantstagecontract.FactorStageCode,
 		quantstagecontract.TrendStageCode, quantstagecontract.RiskStageCode,
 		quantstagecontract.StrategyEvaluationStageCode, quantstagecontract.DailyBacktestStageCode,
+		quantstagecontract.FactorResearchStageCode, quantstagecontract.FactorResearchSeriesStageCode,
 	}
 	outputTypes := []string{
 		quantstagecontract.SMA20OutputType, quantstagecontract.FactorOutputType,
 		quantstagecontract.TrendOutputType, quantstagecontract.RiskOutputType,
 		"quant.strategy_evaluation", quantstage.DailyBacktestOutputType,
+		quantstagecontract.FactorResearchOutputType, quantstagecontract.FactorResearchSeriesOutputType,
 	}
 	schemaVersions := []string{
 		quantstagecontract.SMA20SchemaVersion, quantstage.FactorBatchSchemaVersion,
 		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
 		"2.0.0", quantstage.DailyBacktestSchemaVersion,
+		quantstagecontract.FactorResearchSchemaVersion, quantstagecontract.FactorResearchSeriesSchemaVersion,
 	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
@@ -105,6 +108,8 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
 		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json",
 		"doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json",
+		"doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json",
+		"doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json",
 	}
 	qualityRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
@@ -113,8 +118,10 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
 		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json",
 		"doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
+		"doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json",
+		"doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json",
 	}
-	versions := []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0"}
+	versions := []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", "1.0.0", "1.0.1"}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
 	for i, code := range codes {
@@ -149,8 +156,8 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.templates) != 9 {
-		t.Fatalf("workflow template count = %d, want 9", len(set.templates))
+	if len(set.templates) != 11 {
+		t.Fatalf("workflow template count = %d, want 11", len(set.templates))
 	}
 	summaries := set.TemplateSummaries()
 	if len(summaries) != len(set.templates) {
@@ -179,12 +186,13 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 		quantSMA20WorkflowTemplateRef, quantFactorWorkflowTemplateRef,
 		quantTrendWorkflowTemplateRef, quantRiskWorkflowTemplateRef,
 		quantResearchWorkflowTemplateRef, quantBacktestWorkflowTemplateRef, reportResearchWorkflowTemplateRef,
+		quantFactorResearchWorkflowTemplateRef, quantFactorResearchSeriesWorkflowTemplateRef,
 	} {
 		if !refs[ref] {
 			t.Fatalf("module workflow set is missing template %q", ref)
 		}
 	}
-	for _, version := range []string{"4.1.0", "1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"4.1.0", "1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", "1.0.1", quantResearchCombinedOutputRegistryVersion, reportResearchCombinedOutputRegistryVersion} {
 		if _, err := set.outputRegistries.Resolve(version); err != nil {
 			t.Fatalf("Output Registry set cannot resolve version %q: %v", version, err)
 		}
