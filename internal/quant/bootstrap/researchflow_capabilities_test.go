@@ -438,7 +438,7 @@ func TestPrepareRunInputsSkipsInvalidOrAbsentDailyBarsParameters(t *testing.T) {
 
 func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *testing.T) {
 	capabilities := &ResearchflowCapabilities{}
-	got := capabilities.ResearchflowStageResultTypes()
+	got := capabilities.ResearchflowAllStageResultTypes()
 	for stageCode, resultType := range map[string]string{
 		quantstage.FactorResearchStageCode:       "factor_research",
 		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
@@ -448,7 +448,7 @@ func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *tes
 		}
 	}
 	got[quantstage.FactorResearchStageCode] = "mutated"
-	if capabilities.ResearchflowStageResultTypes()[quantstage.FactorResearchStageCode] != "factor_research" {
+	if capabilities.ResearchflowAllStageResultTypes()[quantstage.FactorResearchStageCode] != "factor_research" {
 		t.Fatal("mutating returned result type map changed Quant capability state")
 	}
 }
