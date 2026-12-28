@@ -19,6 +19,8 @@ func resultAssociationOutputEntries() []stageport.OutputEntry {
 		factorStageOutputDescriptor(),
 		trendStageOutputDescriptor(),
 		riskStageOutputDescriptor(),
+		factorResearchStageOutputDescriptor(),
+		factorResearchSeriesStageOutputDescriptor(),
 	}
 	entries := make([]stageport.OutputEntry, 0, len(descriptors))
 	for _, descriptor := range descriptors {
@@ -60,6 +62,18 @@ func extractResultIDs(stageCode string, payload json.RawMessage) ([]string, erro
 		var output quantstage.RiskOutput
 		if err := json.Unmarshal(payload, &output); err != nil {
 			return nil, fmt.Errorf("decode Quant Risk output: %w", err)
+		}
+		return []string{output.ResultID}, nil
+	case quantstage.FactorResearchStageCode:
+		var output quantstage.FactorResearchStageOutput
+		if err := json.Unmarshal(payload, &output); err != nil {
+			return nil, fmt.Errorf("decode Quant Factor Research output: %w", err)
+		}
+		return []string{output.ResultID}, nil
+	case quantstage.FactorResearchSeriesStageCode:
+		var output quantstage.FactorResearchSeriesStageOutput
+		if err := json.Unmarshal(payload, &output); err != nil {
+			return nil, fmt.Errorf("decode Quant Factor Research Series output: %w", err)
 		}
 		return []string{output.ResultID}, nil
 	default:
