@@ -200,11 +200,15 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		adapter, adapterErr := newFactorResearchStageAdapter(
 			dependencies.ResearchDataSnapshotCreator, dependencies.ResearchDataSnapshotReader, repository,
 		)
-		if adapterErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearch Stage adapter: %w", adapterErr) }
+		if adapterErr != nil {
+			return nil, fmt.Errorf("assemble Quant FactorResearch Stage adapter: %w", adapterErr)
+		}
 		executor, executorErr := newQuantFactorResearchStageExecutor(adapter)
-		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearch Stage executor: %w", executorErr) }
+		if executorErr != nil {
+			return nil, fmt.Errorf("assemble Quant FactorResearch Stage executor: %w", executorErr)
+		}
 		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
-			Registration: stageport.Registration{StageCode: quantstage.FactorResearchStageCode, Executor: executor},
+			Registration:       stageport.Registration{StageCode: quantstage.FactorResearchStageCode, Executor: executor},
 			ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity(),
 		})
 		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchStageOutputDescriptor())
@@ -213,11 +217,15 @@ func NewResearchflowCapabilities(dependencies ResearchflowDependencies) (*Resear
 		adapter, adapterErr := newFactorResearchSeriesStageAdapter(
 			dependencies.ResearchDataSnapshotBatchCreator, dependencies.ResearchDataSnapshotBatchReader, repository,
 		)
-		if adapterErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage adapter: %w", adapterErr) }
+		if adapterErr != nil {
+			return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage adapter: %w", adapterErr)
+		}
 		executor, executorErr := newQuantFactorResearchSeriesStageExecutor(adapter)
-		if executorErr != nil { return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage executor: %w", executorErr) }
+		if executorErr != nil {
+			return nil, fmt.Errorf("assemble Quant FactorResearchSeries Stage executor: %w", executorErr)
+		}
 		declaration.Stages = append(declaration.Stages, stageport.StageCapability{
-			Registration: stageport.Registration{StageCode: quantstage.FactorResearchSeriesStageCode, Executor: executor},
+			Registration:       stageport.Registration{StageCode: quantstage.FactorResearchSeriesStageCode, Executor: executor},
 			ResourcePolicyRefs: []string{QuantDailyBarsProvidersRef}, ServiceIdentity: identity(),
 		})
 		declaration.OutputRegistries = append(declaration.OutputRegistries, factorResearchSeriesStageOutputDescriptor())
