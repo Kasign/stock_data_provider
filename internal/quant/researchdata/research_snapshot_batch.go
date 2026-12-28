@@ -138,8 +138,6 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 	}
 	seenSnapshotRefs := make(map[string]struct{}, len(batch.Snapshots))
 	calendarRef := ""
-	featureAdjustmentAlgorithmVersion := ""
-	outcomeAdjustmentAlgorithmVersion := ""
 	for index, snapshot := range batch.Snapshots {
 		// 先保留子快照自身校验原因，避免把 PIT/行情证据错误误报为批次身份错误。
 		if err := snapshot.Validate(request.Requests[index]); err != nil {
@@ -162,16 +160,8 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 		seenSnapshotRefs[snapshot.SnapshotRef] = struct{}{}
 		if calendarRef == "" {
 			calendarRef = snapshot.TradingCalendarRef
-			featureAdjustmentAlgorithmVersion = snapshot.FeatureAdjustmentAlgorithmVersion
-			outcomeAdjustmentAlgorithmVersion = snapshot.OutcomeAdjustmentAlgorithmVersion
-		} else {
-			if snapshot.TradingCalendarRef != calendarRef {
-				return fmt.Errorf("research data snapshot batch mixes trading calendar versions")
-			}
-			if snapshot.FeatureAdjustmentAlgorithmVersion != featureAdjustmentAlgorithmVersion ||
-				snapshot.OutcomeAdjustmentAlgorithmVersion != outcomeAdjustmentAlgorithmVersion {
-				return fmt.Errorf("research data snapshot batch mixes adjustment algorithm versions")
-			}
+		} else if snapshot.TradingCalendarRef != calendarRef {
+			return fmt.Errorf("research data snapshot batch mixes trading calendar versions")
 		}
 	}
 	return nil
