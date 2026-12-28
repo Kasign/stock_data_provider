@@ -220,3 +220,56 @@ func TestResearchDataSnapshotRequestAcceptsZeroOffsetLocation(t *testing.T) {
 		t.Fatalf("equal UTC instants must not depend on Go Location identity: %v", err)
 	}
 }
+
+
+func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySeries(t *testing.T) {
+	request := validResearchSnapshotRequest()
+	request.FeatureAdjustmentBasis = "backward_adjusted"
+	request.OutcomeAdjustmentBasis = "forward_adjusted"
+	request.ResearchSystemAsOf = time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC)
+	closeValue := "10.25"
+	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
+	baseClose := "10.20"
+	snapshot := ResearchDataSnapshot{
+		SnapshotRef: "data_snapshot:research:mixed-algorithms",
+		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
+		PayloadSchemaVersion: ResearchDataSnapshotPayloadSchemaVersion,
+		PayloadKind: ResearchDataSnapshotPayloadKind,
+		CallerRef: "service:quant", PurposeCode: ResearchDataPurposeCode,
+		DecisionDate: request.DecisionDate,
+		DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
+		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
+		HistoryStartDate: request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
+		FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+		FeatureAdjustmentReferenceDate: request.DecisionDate,
+		OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentReferenceDate: "2026-12-18",
+		TradingCalendarRef: "calendar:test",
+		FeatureTradingDates: []string{"2026-12-10", "2026-12-11"},
+		OutcomeTradingDates: []string{"2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"},
+		UniverseKind: request.Universe.Kind, UniverseComplete: true, ExpectedMemberCount: 1,
+		QualityStatus: "valid",
+		Securities: []ResearchSecurityPanel{{
+			Membership: ResearchUniverseMembership{
+				SecurityID: "security:600000.SH", Symbol: "600000.SH", StatusOnDecision: "listed",
+				SourceRef: "identity:test", QualityStatus: "valid",
+			},
+			OutcomeBaseClose: &baseClose, OutcomeBaseAdjustmentBasis: "forward_adjusted",
+			OutcomeBaseSourceRef: "outcome-base:test", OutcomeBaseQualityStatus: "valid",
+			OutcomeBaseEvidence: evidence, OutcomeBaseAdjustmentAlgorithmVersion: "out-v1",
+			FeatureBars: []ResearchDailyBar{
+				{TradeDate: "2026-12-10", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentAlgorithmVersion: "feature-v1", SourceRef: "feature-1", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
+				{TradeDate: "2026-12-11", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentAlgorithmVersion: "feature-v2", SourceRef: "feature-2", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
+			},
+			OutcomeBars: []ResearchDailyBar{{
+				TradeDate: "2026-12-14", Close: &closeValue, AdjustmentBasis: "forward_adjusted",
+				AdjustmentAlgorithmVersion: "out-v1", SourceRef: "outcome", ProviderCode: "baostock",
+				QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
+			}},
+			QualityStatus: "valid", MissingReasons: []string{"outcome_window_not_yet_complete"},
+		}},
+	}
+	if err := snapshot.Validate(request); err == nil {
+		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
+	}
+}
