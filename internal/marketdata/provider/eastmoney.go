@@ -1533,37 +1533,57 @@ func calculateEastmoneyChipMetrics(rows []eastmoneyChipKline) (eastmoneyChipMetr
 		if turnover < 0 || math.IsNaN(turnover) || math.IsInf(turnover, 0) {
 			return eastmoneyChipMetrics{}, errors.New("invalid turnover ratio while calculating chip distribution")
 		}
+		// 新换手先从旧筹码中扣除；每天新增筹码的总权重必须等于当天换手率。
 		for i := range chips {
 			chips[i] *= 1 - turnover
 		}
-		if row.high == row.low {
-			index := int(math.Floor((averagePrice - minPrice) / accuracy))
-			if index >= 0 && index < factor {
-				chips[index] += float64(factor-1) * turnover / 2
-			}
+		if turnover == 0 {
 			continue
 		}
-		highIndex := int(math.Floor((row.high - minPrice) / accuracy))
-		lowIndex := int(math.Ceil((row.low - minPrice) / accuracy))
-		groupFactor := 2 / (row.high - row.low)
-		for j := lowIndex; j <= highIndex; j++ {
-			if j < 0 || j >= factor {
-				continue
+		rowWeights := make([]float64, factor)
+		if row.high == row.low {
+			index := int(math.Floor((averagePrice - minPrice) / accuracy))
+			if index < 0 || index >= factor {
+				return eastmoneyChipMetrics{}, errors.New("flat-price chip bucket is outside the histogram")
 			}
-			currentPrice := minPrice + accuracy*float64(j)
-			if currentPrice <= averagePrice {
-				if math.Abs(averagePrice-row.low) < 1e-8 {
-					chips[j] += groupFactor * turnover
-				} else {
-					chips[j] += (currentPrice - row.low) / (averagePrice - row.low) * groupFactor * turnover
+			rowWeights[index] = 1
+		} else {
+			highIndex := int(math.Floor((row.high - minPrice) / accuracy))
+			lowIndex := int(math.Ceil((row.low - minPrice) / accuracy))
+			groupFactor := 2 / (row.high - row.low)
+			for j := lowIndex; j <= highIndex; j++ {
+				if j < 0 || j >= factor {
+					continue
 				}
-			} else {
-				if math.Abs(row.high-averagePrice) < 1e-8 {
-					chips[j] += groupFactor * turnover
+				currentPrice := minPrice + accuracy*float64(j)
+				if currentPrice <= averagePrice {
+					if math.Abs(averagePrice-row.low) < 1e-8 {
+						rowWeights[j] = groupFactor
+					} else {
+						rowWeights[j] = (currentPrice - row.low) / (averagePrice - row.low) * groupFactor
+					}
 				} else {
-					chips[j] += (row.high - currentPrice) / (row.high - averagePrice) * groupFactor * turnover
+					if math.Abs(row.high-averagePrice) < 1e-8 {
+						rowWeights[j] = groupFactor
+					} else {
+						rowWeights[j] = (row.high - currentPrice) / (row.high - averagePrice) * groupFactor
+					}
+				}
+				if rowWeights[j] < 0 || math.IsNaN(rowWeights[j]) || math.IsInf(rowWeights[j], 0) {
+					return eastmoneyChipMetrics{}, errors.New("daily chip distribution produced an invalid weight")
 				}
 			}
+		}
+		// 先把当天的价格形状归一化，再乘换手率，避免宽幅 K 线凭空贡献更多筹码。
+		rowTotal := 0.0
+		for _, weight := range rowWeights {
+			rowTotal += weight
+		}
+		if rowTotal <= 0 || math.IsNaN(rowTotal) || math.IsInf(rowTotal, 0) {
+			return eastmoneyChipMetrics{}, errors.New("daily chip distribution has no usable price weight")
+		}
+		for i, weight := range rowWeights {
+			chips[i] += weight / rowTotal * turnover
 		}
 	}
 	total := 0.0

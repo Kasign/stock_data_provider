@@ -42,6 +42,26 @@ func TestCalculateEastmoneyChipMetricsReturnsHistogramAndWeightedAverage(t *test
 	}
 }
 
+func TestCalculateEastmoneyChipMetricsNormalizesEachTradingDayTurnover(t *testing.T) {
+	rows := []eastmoneyChipKline{
+		{date: "2026-12-25", open: 15, close: 15, high: 20, low: 10, turnoverRate: 10},
+		{date: "2026-12-26", open: 10, close: 10, high: 10, low: 10, turnoverRate: 10},
+	}
+	metrics, err := calculateEastmoneyChipMetrics(rows)
+	if err != nil {
+		t.Fatalf("calculateEastmoneyChipMetrics() error = %v", err)
+	}
+	if len(metrics.distribution) == 0 || metrics.distribution[0].Price != 10 {
+		t.Fatalf("expected the flat-price turnover to occupy the lowest price bucket: %+v", metrics.distribution)
+	}
+	// 两个交易日换手率相同，第二天的平盘 K 线也应贡献相同的新增筹码质量。
+	// 第一日筹码经第二日 10% 换手后剩 9%，第二日新增 10%，故低价桶占比约为 10/19。
+	want := 10.0 / 19.0
+	if math.Abs(metrics.distribution[0].Share-want) > 0.02 {
+		t.Fatalf("daily turnover must be normalized independently of candle range: low-price share=%.6f want≈%.6f", metrics.distribution[0].Share, want)
+	}
+}
+
 func TestCalculateEastmoneyChipMetricsTrimsEmptyOuterBuckets(t *testing.T) {
 	rows := []eastmoneyChipKline{
 		{date: "2026-12-26", open: 10, close: 10, high: 10, low: 10, turnoverRate: 50},
