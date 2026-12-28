@@ -12,8 +12,6 @@ test("管理配置绑定只消费真实 API helper，不写死 supported", () =>
     "publishNotificationChannelVersion",
     "createNotificationSubscription", "getNotificationSubscription",
     "appendNotificationSubscriptionVersion",
-    "getQuantResultAccessPolicy", "getDailyBarsAccessPolicy",
-    "getSecurityStatusFactsAccessPolicy", "getOrderBookFactsAccessPolicy"
   ]) {
     assert.match(binding, new RegExp(name), "缺少 helper 消费：" + name);
   }
@@ -40,7 +38,6 @@ test("设置页提供管理配置查询容器", () => {
     "admin-channel-version", "admin-channel-enabled", "admin-channel-publish",
     "admin-subscription-id", "admin-subscription-query", "admin-subscription-result",
     "admin-subscription-next-status", "admin-subscription-append",
-    "admin-policy-result",
     "runtime-llm-summary", "runtime-llm-provider", "runtime-llm-model",
     "runtime-llm-models", "runtime-llm-host", "runtime-llm-credential",
     "runtime-llm-capability", "runtime-notification-summary",
@@ -54,7 +51,7 @@ test("设置页提供管理配置查询容器", () => {
   }
 });
 
-test("app.js 接入管理配置绑定并在进入设置页时读取真实策略", () => {
+test("app.js 接入管理配置绑定并保留兼容的设置页刷新入口", () => {
   assert.match(app, /admin-config-bindings\.js/);
   assert.match(app, /bindAdminConfig\(/);
   assert.match(app, /nextView === "settings" && previousView !== nextView[\s\S]*?adminConfig\.refreshPolicies\(\)/);
