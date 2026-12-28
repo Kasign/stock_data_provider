@@ -475,7 +475,17 @@ export function bindQuantStrategies({ getSettings }) {
       renderList();
       populateTaskSelect();
       populateBacktestStrategySelect();
-      showFeedback("读取策略失败：" + (error?.message || "未知错误") + "。请确认 Owner Session 已登录后重试。", true);
+      const reason = error?.message || "未知错误";
+      const guidance = error?.status === 401 || error?.code === "server.session_unauthenticated"
+        ? "请重新登录 Owner Session 后重试。"
+        : error?.status === 403
+          ? "当前 Owner Session 没有读取策略的权限。"
+          : error?.status === 404
+            ? "策略读取接口不存在，请检查服务端部署版本。"
+            : error?.code === "quant.strategy_definition_corrupt"
+              ? "服务端存在不符合当前规则契约的历史策略定义，需要修复对应记录。"
+              : "请检查服务端日志与请求状态；此错误不一定与登录有关。";
+      showFeedback("读取策略失败：" + reason + "。" + guidance, true);
       return false;
     } finally {
       if (requestGeneration === generation) loading = false;
