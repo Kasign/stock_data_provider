@@ -137,6 +137,6 @@ test("data policy publish 显式发送 schema_version 与 expected_current_versi
 test("api.js 不再用 'API 待接入' 描述已注册的管理路由", async () => {
   const source = await readFile(new URL("../src/api.js", import.meta.url), "utf8");
   assert.match(source, /owner\/notification\/channels/);
-  assert.match(source, /owner\/quant\/result-access-policy/);
+  assert.doesNotMatch(source, /owner\/quant\/result-access-policy/);
   assert.match(source, /owner\/data\/.*-access-policy/);
 });
