@@ -192,9 +192,9 @@ func ValidateFactorResearchSeriesQualitySummaryJSON(raw json.RawMessage) error {
 }
 
 func validFactorResearchQualityStatus(value string) bool {
-	return value == "valid" || value == "degraded"
+	return value == "valid" || value == "degraded" || value == "invalid" || value == "unknown"
 }
 
 func validFactorResearchResultStatus(value string) bool {
-	return value == "completed" || value == "insufficient_data" || value == "insufficient_sample"
+	return value == "completed" || value == "insufficient_data" || value == "insufficient_sample" || value == "rejected" || value == "failed"
 }
