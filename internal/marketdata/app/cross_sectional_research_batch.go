@@ -51,6 +51,7 @@ func (p CrossSectionalResearchBatchPayload) Validate() error {
 		(p.QualityStatus != QualityValid && p.QualityStatus != QualityDegraded) {
 		return errors.New("cross-sectional research batch identity or size is invalid")
 	}
+	first := p.Snapshots[0].Payload
 	previousDate := ""
 	degraded := false
 	for index, child := range p.Snapshots {
@@ -62,6 +63,20 @@ func (p CrossSectionalResearchBatchPayload) Validate() error {
 			child.Payload.TradingCalendarRef != p.TradingCalendarRef ||
 			(previousDate != "" && child.Payload.DecisionDate <= previousDate) {
 			return fmt.Errorf("batch child %d does not match batch identity, calendar or date order", index)
+		}
+		if child.Payload.HistoryStartDate != first.HistoryStartDate ||
+			child.Payload.FeatureAdjustmentBasis != first.FeatureAdjustmentBasis ||
+			child.Payload.OutcomeAdjustmentBasis != first.OutcomeAdjustmentBasis ||
+			child.Payload.UniverseKind != first.UniverseKind ||
+			child.Payload.UniverseComplete != first.UniverseComplete ||
+			child.Payload.ExpectedMemberCount != first.ExpectedMemberCount ||
+			len(child.Payload.Securities) != len(first.Securities) {
+			return fmt.Errorf("batch child %d does not share the batch history, universe or adjustment scope", index)
+		}
+		for memberIndex, member := range child.Payload.Securities {
+			if member.Membership.Symbol != first.Securities[memberIndex].Membership.Symbol {
+				return fmt.Errorf("batch child %d changes explicit universe membership order", index)
+			}
 		}
 		previousDate = child.Payload.DecisionDate
 		if child.Payload.QualityStatus != QualityValid {
