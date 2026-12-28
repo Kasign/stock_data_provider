@@ -73,11 +73,15 @@ func (e quantFactorResearchSeriesStageExecutor) ExecuteStage(ctx context.Context
 		return stageport.StageExecutionResult{}, errors.New("Quant FactorResearchSeries Stage Executor is unavailable")
 	}
 	providers, err := resolveQuantDailyBarsProviders(request.ResourcePolicy)
-	if err != nil { return quantStageFailed(request, "quant_resource_policy_invalid", err), nil }
+	if err != nil {
+		return quantStageFailed(request, "quant_resource_policy_invalid", err), nil
+	}
 	var parameters quantstage.FactorResearchSeriesStageRequest
 	decoder := json.NewDecoder(bytes.NewReader(request.Parameters))
 	decoder.DisallowUnknownFields()
-	if err = decoder.Decode(&parameters); err == nil { err = ensureQuantJSONEOF(decoder) }
+	if err = decoder.Decode(&parameters); err == nil {
+		err = ensureQuantJSONEOF(decoder)
+	}
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_research_series_invalid_parameters", err), nil
 	}
@@ -86,7 +90,9 @@ func (e quantFactorResearchSeriesStageExecutor) ExecuteStage(ctx context.Context
 		parameters.SnapshotBatchRequest.Requests[i].ResearchSystemAsOf = request.SystemAsOf.UTC()
 	}
 	output, quality, err := e.adapter.Execute(withQuantRunRef(ctx, request.RunRef), parameters)
-	if err != nil { return quantFactorResearchError(request, err), nil }
+	if err != nil {
+		return quantFactorResearchError(request, err), nil
+	}
 	payload, err := json.Marshal(output)
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_research_series_output_encoding_failed", err), nil
