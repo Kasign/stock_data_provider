@@ -29,6 +29,7 @@
       "announcements": true,
       "chip_distribution": true,
       "capital_flow": true,
+      "market_capital_flow": true,
       "hot_rankings": true,
       "order_book": true
     },
