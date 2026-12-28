@@ -179,6 +179,10 @@ func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearch
 		if string(bar.AdjustmentBasis) == "none" {
 			algorithmVersion = ""
 		}
+		algorithmVersion := bar.AdjustmentAlgorithmVersion
+		if string(bar.AdjustmentBasis) == "none" {
+			algorithmVersion = ""
+		}
 		result[index] = quantcontract.ResearchDailyBar{
 			TradeDate:                  bar.TradeDate,
 			Open:                       cloneStringPointer(bar.Open),

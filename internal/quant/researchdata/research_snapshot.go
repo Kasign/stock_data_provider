@@ -276,11 +276,9 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		!sameResearchUTC(snapshot.ResearchSystemAsOf, request.ResearchSystemAsOf) ||
 		snapshot.HistoryStartDate != request.HistoryStartDate ||
 		!validResearchDate(snapshot.OutcomeEndDate) || snapshot.OutcomeEndDate <= request.DecisionDate || snapshot.OutcomeAdjustmentReferenceDate != snapshot.OutcomeEndDate ||
-		(request.OutcomeAdjustmentBasis != "none" && snapshot.OutcomeAdjustmentAlgorithmVersion == "") ||
 		(request.OutcomeAdjustmentBasis == "none" && snapshot.OutcomeAdjustmentAlgorithmVersion != "") ||
 		snapshot.FeatureAdjustmentBasis != request.FeatureAdjustmentBasis ||
 		snapshot.FeatureAdjustmentReferenceDate != request.DecisionDate ||
-		(request.FeatureAdjustmentBasis != "none" && snapshot.FeatureAdjustmentAlgorithmVersion == "") ||
 		(request.FeatureAdjustmentBasis == "none" && snapshot.FeatureAdjustmentAlgorithmVersion != "") ||
 		snapshot.OutcomeAdjustmentBasis != request.OutcomeAdjustmentBasis ||
 		!validResearchDate(snapshot.OutcomeAdjustmentReferenceDate) ||
@@ -349,7 +347,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			security.OutcomeBaseEvidence == nil ||
 			security.OutcomeBaseAdjustmentBasis != request.OutcomeAdjustmentBasis ||
 			security.OutcomeBaseEvidence.EvidenceKind == "" || security.OutcomeBaseEvidence.SourceToken == "" ||
-			(security.OutcomeBaseAdjustmentAlgorithmVersion != snapshot.OutcomeAdjustmentAlgorithmVersion && request.OutcomeAdjustmentBasis != "none") ||
+			(snapshot.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != snapshot.OutcomeAdjustmentAlgorithmVersion && request.OutcomeAdjustmentBasis != "none") ||
 			(security.OutcomeBaseAdjustmentAlgorithmVersion != "" && request.OutcomeAdjustmentBasis == "none") {
 			return fmt.Errorf("invalid outcome base close evidence for %q", member.Symbol)
 		}
@@ -418,7 +416,8 @@ func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, re
 			(previousDate != "" && bar.TradeDate <= previousDate) ||
 			bar.SourceRef == "" || bar.ProviderCode == "" || bar.QualityStatus == "" || bar.TradingStatus == "" ||
 			!validResearchAdjustmentBasis(bar.AdjustmentBasis) || bar.AdjustmentBasis != adjustmentBasis ||
-			(adjustmentBasis != "none" && (adjustmentAlgorithmVersion == "" || bar.AdjustmentAlgorithmVersion != adjustmentAlgorithmVersion)) ||
+			(adjustmentBasis != "none" && bar.AdjustmentAlgorithmVersion == "") ||
+			(adjustmentAlgorithmVersion != "" && bar.AdjustmentAlgorithmVersion != adjustmentAlgorithmVersion) ||
 			(adjustmentBasis == "none" && bar.AdjustmentAlgorithmVersion != "") ||
 			(len(allowedProviderCodes) > 0 && !containsResearchString(allowedProviderCodes, bar.ProviderCode)) {
 			return fmt.Errorf("invalid daily bar identity, order, or evidence")
