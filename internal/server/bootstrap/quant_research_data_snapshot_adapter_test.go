@@ -60,7 +60,7 @@ func TestQuantResearchDataSnapshotAdapterCreatesOneDataOwnedBatch(t *testing.T) 
 			RequiredFields: []string{"close"}, AllowedProviderCodes: []string{"eastmoney"},
 		},
 		{
-			Universe: quantcontract.ResearchUniverseSpec{Kind: quantcontract.ResearchUniverseExplicitSymbols, Symbols: []string{"600000.SH", "600036.SH"}},
+			Universe:     quantcontract.ResearchUniverseSpec{Kind: quantcontract.ResearchUniverseExplicitSymbols, Symbols: []string{"600000.SH", "600036.SH"}},
 			DecisionDate: "2026-12-23", DecisionAsOf: secondAsOf, ResearchSystemAsOf: systemAsOf,
 			HistoryStartDate: "2026-12-01", ForwardReturnTradingDays: 1,
 			FeatureAdjustmentBasis: "none", OutcomeAdjustmentBasis: "none",
