@@ -2,12 +2,12 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
 
 	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
-
 	"example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
@@ -128,8 +128,10 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 			TradeDate: date, Open: price, Close: price, QualityStatus: "valid",
 		})
 	}
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"999"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"999"}]}}`)
 	input := StrategyDailyBacktestInput{
-		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		Version: version, SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-13", SystemAsOf: testStrategySystemAsOf,
 		Bars: bars, ExcludedDates: []string{"2026-01-07"},
 		Config: quantbacktest.Config{
@@ -156,8 +158,9 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunDailyBacktest() without excluded date error = %v", err)
 	}
-	if withoutGap.DecisionOutcomes[6].Status != string(StrategyEvaluationMatched) {
-		t.Fatalf("ordinary available history should remain evaluable: %+v", withoutGap.DecisionOutcomes[6])
+	if withoutGap.DecisionOutcomes[6].Status != string(StrategyEvaluationNotMatched) ||
+		withoutGap.DecisionOutcomes[6].RuleGroup != "entry" {
+		t.Fatalf("ordinary available history should remain evaluable without opening a position: %+v", withoutGap.DecisionOutcomes[6])
 	}
 }
 
