@@ -123,7 +123,6 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	}, nil
 }
 
-
 // buildSnapshot 只负责用已冻结的交易日历构建单日 Payload，不持久化也不签发授权。
 // 单日和多日批次共用这段逻辑，避免两套 PIT 读取和数据降级规则逐渐分叉。
 func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
