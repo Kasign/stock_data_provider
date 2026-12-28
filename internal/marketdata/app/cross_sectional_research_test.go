@@ -135,16 +135,27 @@ func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *t
 	second.Membership.SecurityID = "CN_SECURITY_SYMBOL:600001.SH"
 	second.OutcomeBaseSourceRef = "provider-b"
 	second.OutcomeBaseAdjustmentAlgorithmVersion = "adjust-v2"
+	second.OutcomeBaseAdjustmentBasis = AdjustmentForward
 	second.FeatureBars = append([]CrossSectionalResearchBar(nil), first.FeatureBars...)
 	second.OutcomeBars = append([]CrossSectionalResearchBar(nil), first.OutcomeBars...)
 	for i := range second.FeatureBars {
+		second.FeatureBars[i].AdjustmentBasis = AdjustmentBackward
 		second.FeatureBars[i].AdjustmentAlgorithmVersion = "feature-v2"
 	}
 	for i := range second.OutcomeBars {
+		second.OutcomeBars[i].AdjustmentBasis = AdjustmentForward
 		second.OutcomeBars[i].AdjustmentAlgorithmVersion = "adjust-v2"
 		second.OutcomeBars[i].SourceRef = "provider-b"
 		second.OutcomeBars[i].ProviderCode = "provider-b"
 	}
+	payload.Securities[0].FeatureBars[0].AdjustmentBasis = AdjustmentBackward
+	payload.Securities[0].FeatureBars[0].AdjustmentAlgorithmVersion = "feature-v1"
+	payload.Securities[0].OutcomeBaseAdjustmentBasis = AdjustmentForward
+	payload.Securities[0].OutcomeBaseAdjustmentAlgorithmVersion = "adjust-v1"
+	payload.Securities[0].OutcomeBars[0].AdjustmentBasis = AdjustmentForward
+	payload.Securities[0].OutcomeBars[0].AdjustmentAlgorithmVersion = "adjust-v1"
+	payload.FeatureAdjustmentBasis = AdjustmentBackward
+	payload.OutcomeAdjustmentBasis = AdjustmentForward
 	payload.Securities = append(payload.Securities, second)
 	payload.ExpectedMemberCount = 2
 	payload.FeatureAdjustmentAlgorithmVersion = ""
