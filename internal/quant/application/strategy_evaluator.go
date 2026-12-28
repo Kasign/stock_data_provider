@@ -254,11 +254,12 @@ func (evaluator *StrategyEvaluator) evaluateRuleGroup(
 
 // aggregateStrategyEvaluationStatus 是 Stage 的总体质量摘要，不用于推导交易动作。
 func aggregateStrategyEvaluationStatus(entry, exit StrategyEvaluationStatus) StrategyEvaluationStatus {
-	if entry == StrategyEvaluationNotMatched || exit == StrategyEvaluationNotMatched {
-		return StrategyEvaluationNotMatched
-	}
+	// 任一规则组缺少判断依据时，总体状态必须保留 not_evaluable，不能被另一组的未命中掩盖。
 	if entry == StrategyEvaluationNotEvaluable || exit == StrategyEvaluationNotEvaluable {
 		return StrategyEvaluationNotEvaluable
+	}
+	if entry == StrategyEvaluationNotMatched || exit == StrategyEvaluationNotMatched {
+		return StrategyEvaluationNotMatched
 	}
 	return StrategyEvaluationMatched
 }
