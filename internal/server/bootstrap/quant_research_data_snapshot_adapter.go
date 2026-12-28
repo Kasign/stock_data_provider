@@ -17,6 +17,11 @@ type quantResearchDataSnapshotPort interface {
 	ReadAuthorizedCrossSectionalResearchSnapshot(
 		context.Context, string, string, string,
 	) (marketdatacontract.CrossSectionalResearchSnapshot, error)
+}
+
+
+// quantResearchDataSnapshotBatchPort 是可选的批次扩展，不扩大单日 Data Port 的实现要求。
+type quantResearchDataSnapshotBatchPort interface {
 	CreateCrossSectionalResearchBatchSnapshot(
 		context.Context, marketdatacontract.CrossSectionalResearchBatchCreateRequest, string,
 	) (marketdatacontract.CrossSectionalResearchBatchSnapshotReferences, error)
@@ -177,6 +182,10 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshotBatch(
 	if a == nil || a.data == nil || ctx == nil {
 		return quantcontract.ResearchDataSnapshotBatchReferences{}, errors.New("Quant research-data batch creator unavailable")
 	}
+	batchPort, ok := a.data.(quantResearchDataSnapshotBatchPort)
+	if !ok {
+		return quantcontract.ResearchDataSnapshotBatchReferences{}, errors.New("Data cross-sectional batch creator unavailable")
+	}
 	if err := request.Validate(); err != nil {
 		return quantcontract.ResearchDataSnapshotBatchReferences{}, err
 	}
@@ -208,7 +217,7 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshotBatch(
 			ForwardReturnTradingDays: item.ForwardReturnTradingDays,
 		})
 	}
-	refs, err := a.data.CreateCrossSectionalResearchBatchSnapshot(ctx, dataRequest, quantcontract.ResearchDataPurposeCode)
+	refs, err := batchPort.CreateCrossSectionalResearchBatchSnapshot(ctx, dataRequest, quantcontract.ResearchDataPurposeCode)
 	if err != nil {
 		return quantcontract.ResearchDataSnapshotBatchReferences{}, fmt.Errorf("Data CreateCrossSectionalResearchBatchSnapshot: %w", err)
 	}
@@ -228,10 +237,14 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 	if a == nil || a.data == nil || ctx == nil {
 		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Quant research-data batch reader unavailable")
 	}
+	batchPort, ok := a.data.(quantResearchDataSnapshotBatchPort)
+	if !ok {
+		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Data cross-sectional batch reader unavailable")
+	}
 	if err := request.Validate(); err != nil {
 		return quantcontract.ResearchDataSnapshotBatch{}, err
 	}
-	batch, err := a.data.ReadAuthorizedCrossSectionalResearchBatchSnapshot(
+	batch, err := batchPort.ReadAuthorizedCrossSectionalResearchBatchSnapshot(
 		ctx, request.BatchSnapshotRef, request.AuthorizationRef, request.PurposeCode,
 	)
 	if err != nil {
