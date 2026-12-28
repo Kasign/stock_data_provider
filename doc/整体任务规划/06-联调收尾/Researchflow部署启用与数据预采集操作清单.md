@@ -258,7 +258,7 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 }
 ```
 
-发布成功后重新 GET，确认 `policy_ref`、`policy_version`、`status=approved`、主体、目的和 scope 均与上述最小权限一致。若策略已存在，不要用 `expected_current_version=null` 覆盖；先读取当前版本再按 CAS 发布。此授权只允许 Quant 服务主体以 `quant_analysis` 目的读取，不应加入 Owner、其他服务主体或 Risk 等无关目的。
+每次发布都必须使用新的唯一 `policy_version`（不能重用历史版本 ID）。发布成功后重新 GET，确认 `policy_ref`、`policy_version`、`status=approved`、主体、目的和 scope 均与上述最小权限一致。若策略已存在，不要用 `expected_current_version=null` 覆盖；先读取当前版本，再以其 `policy_version` 作为 `expected_current_version` 并生成新的版本 ID。此授权只允许 Quant 服务主体以 `quant_analysis` 目的读取，不应加入 Owner、其他服务主体或 Risk 等无关目的。
 
 ### 6.3 Risk 事实的自动预准备与历史边界
 
