@@ -435,3 +435,20 @@ func TestPrepareRunInputsSkipsInvalidOrAbsentDailyBarsParameters(t *testing.T) {
 		t.Fatalf("empty Stage set triggered preparation: %+v", preparer.queries)
 	}
 }
+
+func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *testing.T) {
+	capabilities := &ResearchflowCapabilities{}
+	got := capabilities.ResearchflowStageResultTypes()
+	for stageCode, resultType := range map[string]string{
+		quantstage.FactorResearchStageCode: "factor_research",
+		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
+	} {
+		if got[stageCode] != resultType {
+			t.Fatalf("Researchflow result type for %q = %q, want %q", stageCode, got[stageCode], resultType)
+		}
+	}
+	got[quantstage.FactorResearchStageCode] = "mutated"
+	if capabilities.ResearchflowStageResultTypes()[quantstage.FactorResearchStageCode] != "factor_research" {
+		t.Fatal("mutating returned result type map changed Quant capability state")
+	}
+}
