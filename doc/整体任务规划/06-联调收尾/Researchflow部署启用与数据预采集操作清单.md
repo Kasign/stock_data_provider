@@ -229,6 +229,37 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 - 不要把 Token 写入仓库或提交到 Git。没有 Tushare 权限时保持开关关闭即可；Run 仍可创建，Risk Stage 会按实际可用事实给出降级、未知或失败结果，不会把缺失事实伪装成正常。
 - Tushare 同时提供交易日历。BaoStock 日历可能带有上游时间戳未暴露的质量警告；是否可用于 Close Series 由当前 Data/Quant 的完整覆盖与质量规则决定。以 Stage 的 `calendar_quality`、`coverage_basis`、`trading_calendar_ref` 和 reason codes 为准，不要仅凭 Provider 名称预判成功或失败。
 
+### 6.4 横截面研究独立授权策略（因子研究 Run 的前置条件）
+
+横截面研究使用独立策略引用 `cross-sectional-research-access`，不会复用日线授权策略，也不会由 Migration 自动创建默认 allow。Owner 必须显式发布后，单日和多日期因子研究 Stage 才能读取 Data 快照。
+
+当前 Server 提供 Owner Session API；WebUI 目前只有读取 helper，没有授权策略发布表单。因此首次部署需要通过已认证的 Owner API 客户端完成一次发布：
+
+- 查询当前策略：`GET /api/v1/owner/data/cross-sectional-research-access-policy`。返回 404 表示尚未发布；其他错误不能当作“未发布”处理。
+- 发布/更新策略：`POST /api/v1/owner/data/cross-sectional-research-access-policy/versions`，必须携带 Owner Session Cookie 和 `X-CSRF-Token`。
+- 首次发布时 `expected_current_version` 使用 `null`；更新时必须使用刚查询到的 `policy_version`，避免覆盖并发更新。
+
+首次发布可采用以下最小权限请求体（将 `effective_at` 替换为当前 UTC 时间；不要扩大主体、目的或 scope）：
+
+```json
+{
+  "schema_version": "1.0.0",
+  "expected_current_version": null,
+  "policy_version": "cross-sectional-research-v1",
+  "policy": {
+    "schema_version": "1.0.0",
+    "status": "approved",
+    "allowed_subjects": ["principal:service:quant"],
+    "allowed_purposes": ["quant_analysis"],
+    "required_scopes": ["data:read"],
+    "effective_at": "2026-12-28T00:00:00Z",
+    "expires_at": null
+  }
+}
+```
+
+发布成功后重新 GET，确认 `policy_ref`、`policy_version`、`status=approved`、主体、目的和 scope 均与上述最小权限一致。若策略已存在，不要用 `expected_current_version=null` 覆盖；先读取当前版本再按 CAS 发布。此授权只允许 Quant 服务主体以 `quant_analysis` 目的读取，不应加入 Owner、其他服务主体或 Risk 等无关目的。
+
 ### 6.3 Risk 事实的自动预准备与历史边界
 
 - 正常创建包含 `quant.risk` 的 Run 时，交易状态和涨跌停池会由 Quant 预准备入口自动尝试采集；无需先手工运行 CLI，也不需要通过页面发布授权快照。
