@@ -537,159 +537,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatal("2.3 不存在的 Run 不得读取其他 Run 的结果")
 	}
 
-	// ---- 横截面因子研究生产链路：单日与多日期 ----
-	// 使用同一个真实 Data Module、MariaDB/Redis Worker 和 Quant Result Repository。
-	// 仅使用一个显式证券，预期 Rank IC 样本不足；这仍必须持久化可解释的降级结果，
-	// 而不是把“样本不足”误报为 Stage 执行失败或丢弃结果。
-	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
-		t.Helper()
-		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-			SchemaVersion:  "1.0.0",
-			IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
-			TemplateRef:    templateRef, TemplateVersion: "1.0.0",
-			InputSnapshotRefs: []string{}, Parameters: parameters,
-		})
-		if createErr != nil {
-			t.Fatalf("create %s Run: %v", templateRef, createErr)
-		}
-		if len(createdFactorRun.Stages) != 1 || createdFactorRun.Stages[0].StageCode != stageCode {
-			t.Fatalf("%s Run stages = %+v, want only %s", templateRef, createdFactorRun.Stages, stageCode)
-		}
-
-		var completed researchflowbootstrap.CreateRunResult
-		factorDeadline := time.Now().Add(45 * time.Second)
-		for {
-			select {
-			case workerErr := <-child.waitDone:
-				child.finished = true
-				t.Fatalf("Worker exited during %s acceptance: %v\n%s", templateRef, workerErr, child.output.String())
-			default:
-			}
-			completed, createErr = owner.getRun.GetRun(principalCtx, createdFactorRun.Run.RunRef)
-			if createErr != nil {
-				t.Fatalf("poll %s Run: %v", templateRef, createErr)
-			}
-			if researchflowdomain.RunStatus(completed.Run.Status).Terminal() {
-				break
-			}
-			if time.Now().After(factorDeadline) {
-				t.Fatalf("%s Run %s did not finish; status=%s\n%s",
-					templateRef, createdFactorRun.Run.RunRef, completed.Run.Status, child.output.String())
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		if len(completed.Stages) != 1 {
-			t.Fatalf("%s terminal Stage count = %d, want 1", templateRef, len(completed.Stages))
-		}
-		factorStage := completed.Stages[0]
-		if factorStage.StageCode != stageCode || factorStage.AttemptNo < 1 ||
-			factorStage.Status != string(researchflowdomain.StageDegraded) || factorStage.OutputRef == nil {
-			t.Fatalf("%s Stage must retain its insufficient-sample result: %+v", templateRef, factorStage)
-		}
-
-		resource, readErr := stageOutputResources.GetStageOutputResource(ctx, *factorStage.OutputRef)
-		if readErr != nil {
-			t.Fatalf("read %s Stage Output: %v", templateRef, readErr)
-		}
-		var resultID string
-		if series {
-			var output quantstage.FactorResearchSeriesStageOutput
-			if err := json.Unmarshal(resource.Content, &output); err != nil {
-				t.Fatalf("decode %s Stage Output: %v", templateRef, err)
-			}
-			if err := quantstage.ValidateFactorResearchSeriesStageOutputJSON(resource.Content); err != nil {
-				t.Fatalf("validate %s Stage Output: %v", templateRef, err)
-			}
-			if output.ResultType != "factor_research_series" || output.BatchSnapshotRef == "" {
-				t.Fatalf("%s Stage Output does not reference a batch result: %+v", templateRef, output)
-			}
-			resultID = output.ResultID
-		} else {
-			var output quantstage.FactorResearchStageOutput
-			if err := json.Unmarshal(resource.Content, &output); err != nil {
-				t.Fatalf("decode %s Stage Output: %v", templateRef, err)
-			}
-			if err := quantstage.ValidateFactorResearchStageOutputJSON(resource.Content); err != nil {
-				t.Fatalf("validate %s Stage Output: %v", templateRef, err)
-			}
-			if output.ResultType != "factor_research" || output.SnapshotRef == "" {
-				t.Fatalf("%s Stage Output does not reference a single-date result: %+v", templateRef, output)
-			}
-			resultID = output.ResultID
-		}
-		if resultID == "" {
-			t.Fatalf("%s Stage Output has no Quant ResultID", templateRef)
-		}
-		envelope, readErr := readResult(createdFactorRun.Run.RunRef, resultID)
-		if readErr != nil {
-			t.Fatalf("authorized same-Run read for %s result %s: %v", templateRef, resultID, readErr)
-		}
-		if envelope.ResultID != resultID || envelope.Payload == nil || envelope.AuthorizationRef == "" {
-			t.Fatalf("%s authorized Quant Result envelope is incomplete: %+v", templateRef, envelope)
-		}
-		if series {
-			payload, decodeErr := quantresult.DecodeFactorResearchSeriesPayload(envelope.Payload)
-			if decodeErr != nil {
-				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
-			}
-			if payload.DecisionCount != 2 || payload.ICSeries != nil || payload.BatchSnapshotRef == "" {
-				t.Fatalf("%s payload lost per-date insufficient-sample semantics: %+v", templateRef, payload)
-			}
-		} else {
-			payload, decodeErr := quantresult.DecodeFactorResearchPayload(envelope.Payload)
-			if decodeErr != nil {
-				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
-			}
-			if payload.SampleCount != 1 || payload.RankICStatus != "insufficient_sample" || payload.RankIC != nil {
-				t.Fatalf("%s payload must preserve one sample and undefined Rank IC: %+v", templateRef, payload)
-			}
-		}
-		runResults, resultsErr := readService.ReadRunResults(principalCtx, createdFactorRun.Run.RunRef)
-		if resultsErr != nil || len(runResults) != 1 || runResults[0].ResultID != resultID {
-			t.Fatalf("%s Run result discovery = %+v, err=%v; want the single persisted Quant result",
-				templateRef, runResults, resultsErr)
-		}
-	}
-
-	singleParameters, err := json.Marshal(map[string]any{
-		"factor_code": "momentum_5d", "group_count": 3,
-		"snapshot_request": map[string]any{
-			"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
-			"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
-			"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
-			"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
-			"required_fields": []string{"close"},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runFactorResearch("quant.factor.research", quantstage.FactorResearchStageCode, singleParameters, false)
-
-	seriesParameters, err := json.Marshal(map[string]any{
-		"factor_code": "momentum_5d", "group_count": 3,
-		"snapshot_batch_request": map[string]any{"requests": []any{
-			map[string]any{
-				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
-				"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
-				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
-				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
-				"required_fields": []string{"close"},
-			},
-			map[string]any{
-				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
-				"decision_date": "2026-10-28", "decision_as_of": "2026-10-28T07:00:00Z",
-				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
-				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
-				"required_fields": []string{"close"},
-			},
-		}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	runFactorResearch("quant.factor.research.series", quantstage.FactorResearchSeriesStageCode, seriesParameters, true)
-
 	// 再创建一个真正选择策略的 Run，验证策略 Stage 在 MariaDB/Redis Worker 中执行并持久化 Output。
 	// 三条规则分别需要 6、20、21 根收盘价，验证策略输入准备器会从固定版本派生多个 Factor。
 	if owner.strategyDefinitions == nil {
@@ -1113,6 +960,168 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 			t.Fatalf("伪造 News RunRef %q 必须 fail-closed", forged)
 		}
 	}
+	// 前面的 quant.research、策略和回测测试已结束；此时再补充横截面专用日历，
+	// 避免改变前面既有 Stage 的 PIT 覆盖率与预期结果。
+	seedQuantFactorResearchL3Calendar(t, ctx, db, l3DataStore)
+	factorResearchWorker := startWorkerBootstrapChild(t, values)
+	defer factorResearchWorker.killIfRunning()
+	factorResearchWorker.waitReady(t)
+
+	// ---- 横截面因子研究生产链路：单日与多日期 ----
+	// 使用同一个真实 Data Module、MariaDB/Redis Worker 和 Quant Result Repository。
+	// 仅使用一个显式证券，预期 Rank IC 样本不足；这仍必须持久化可解释的降级结果，
+	// 而不是把“样本不足”误报为 Stage 执行失败或丢弃结果。
+	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
+		t.Helper()
+		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
+			SchemaVersion:  "1.0.0",
+			IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
+			TemplateRef:    templateRef, TemplateVersion: "1.0.0",
+			InputSnapshotRefs: []string{}, Parameters: parameters,
+		})
+		if createErr != nil {
+			t.Fatalf("create %s Run: %v", templateRef, createErr)
+		}
+		if len(createdFactorRun.Stages) != 1 || createdFactorRun.Stages[0].StageCode != stageCode {
+			t.Fatalf("%s Run stages = %+v, want only %s", templateRef, createdFactorRun.Stages, stageCode)
+		}
+
+		var completed researchflowbootstrap.CreateRunResult
+		factorDeadline := time.Now().Add(45 * time.Second)
+		for {
+			select {
+			case workerErr := <-factorResearchWorker.waitDone:
+				factorResearchWorker.finished = true
+				t.Fatalf("Worker exited during %s acceptance: %v\n%s", templateRef, workerErr, factorResearchWorker.output.String())
+			default:
+			}
+			completed, createErr = owner.getRun.GetRun(principalCtx, createdFactorRun.Run.RunRef)
+			if createErr != nil {
+				t.Fatalf("poll %s Run: %v", templateRef, createErr)
+			}
+			if researchflowdomain.RunStatus(completed.Run.Status).Terminal() {
+				break
+			}
+			if time.Now().After(factorDeadline) {
+				t.Fatalf("%s Run %s did not finish; status=%s\n%s",
+					templateRef, createdFactorRun.Run.RunRef, completed.Run.Status, factorResearchWorker.output.String())
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		if len(completed.Stages) != 1 {
+			t.Fatalf("%s terminal Stage count = %d, want 1", templateRef, len(completed.Stages))
+		}
+		factorStage := completed.Stages[0]
+		if factorStage.StageCode != stageCode || factorStage.AttemptNo < 1 ||
+			factorStage.Status != string(researchflowdomain.StageDegraded) || factorStage.OutputRef == nil {
+			t.Fatalf("%s Stage must retain its insufficient-sample result: %+v", templateRef, factorStage)
+		}
+
+		resource, readErr := stageOutputResources.GetStageOutputResource(ctx, *factorStage.OutputRef)
+		if readErr != nil {
+			t.Fatalf("read %s Stage Output: %v", templateRef, readErr)
+		}
+		var resultID string
+		if series {
+			var output quantstage.FactorResearchSeriesStageOutput
+			if err := json.Unmarshal(resource.Content, &output); err != nil {
+				t.Fatalf("decode %s Stage Output: %v", templateRef, err)
+			}
+			if err := quantstage.ValidateFactorResearchSeriesStageOutputJSON(resource.Content); err != nil {
+				t.Fatalf("validate %s Stage Output: %v", templateRef, err)
+			}
+			if output.ResultType != "factor_research_series" || output.BatchSnapshotRef == "" {
+				t.Fatalf("%s Stage Output does not reference a batch result: %+v", templateRef, output)
+			}
+			resultID = output.ResultID
+		} else {
+			var output quantstage.FactorResearchStageOutput
+			if err := json.Unmarshal(resource.Content, &output); err != nil {
+				t.Fatalf("decode %s Stage Output: %v", templateRef, err)
+			}
+			if err := quantstage.ValidateFactorResearchStageOutputJSON(resource.Content); err != nil {
+				t.Fatalf("validate %s Stage Output: %v", templateRef, err)
+			}
+			if output.ResultType != "factor_research" || output.SnapshotRef == "" {
+				t.Fatalf("%s Stage Output does not reference a single-date result: %+v", templateRef, output)
+			}
+			resultID = output.ResultID
+		}
+		if resultID == "" {
+			t.Fatalf("%s Stage Output has no Quant ResultID", templateRef)
+		}
+		envelope, readErr := readResult(createdFactorRun.Run.RunRef, resultID)
+		if readErr != nil {
+			t.Fatalf("authorized same-Run read for %s result %s: %v", templateRef, resultID, readErr)
+		}
+		if envelope.ResultID != resultID || envelope.Payload == nil || envelope.AuthorizationRef == "" {
+			t.Fatalf("%s authorized Quant Result envelope is incomplete: %+v", templateRef, envelope)
+		}
+		if series {
+			payload, decodeErr := quantresult.DecodeFactorResearchSeriesPayload(envelope.Payload)
+			if decodeErr != nil {
+				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
+			}
+			if payload.DecisionCount != 2 || payload.ICSeries != nil || payload.BatchSnapshotRef == "" {
+				t.Fatalf("%s payload lost per-date insufficient-sample semantics: %+v", templateRef, payload)
+			}
+		} else {
+			payload, decodeErr := quantresult.DecodeFactorResearchPayload(envelope.Payload)
+			if decodeErr != nil {
+				t.Fatalf("decode authorized %s payload: %v", templateRef, decodeErr)
+			}
+			if payload.SampleCount != 1 || payload.RankICStatus != "insufficient_sample" || payload.RankIC != nil {
+				t.Fatalf("%s payload must preserve one sample and undefined Rank IC: %+v", templateRef, payload)
+			}
+		}
+		runResults, resultsErr := readService.ReadRunResults(principalCtx, createdFactorRun.Run.RunRef)
+		if resultsErr != nil || len(runResults) != 1 || runResults[0].ResultID != resultID {
+			t.Fatalf("%s Run result discovery = %+v, err=%v; want the single persisted Quant result",
+				templateRef, runResults, resultsErr)
+		}
+	}
+
+	singleParameters, err := json.Marshal(map[string]any{
+		"factor_code": "momentum_5d", "group_count": 3,
+		"snapshot_request": map[string]any{
+			"universe":      map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+			"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
+			"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+			"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
+			"required_fields": []string{"close"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runFactorResearch("quant.factor.research", quantstage.FactorResearchStageCode, singleParameters, false)
+
+	seriesParameters, err := json.Marshal(map[string]any{
+		"factor_code": "momentum_5d", "group_count": 3,
+		"snapshot_batch_request": map[string]any{"requests": []any{
+			map[string]any{
+				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+				"decision_date": "2026-10-27", "decision_as_of": "2026-10-27T07:00:00Z",
+				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
+				"required_fields": []string{"close"},
+			},
+			map[string]any{
+				"universe": map[string]any{"kind": "explicit_symbols", "symbols": []string{l3SeedSymbol}},
+				"decision_date": "2026-10-28", "decision_as_of": "2026-10-28T07:00:00Z",
+				"history_start_date": "2026-09-01", "forward_return_trading_days": 1,
+				"feature_adjustment_basis": "none", "outcome_adjustment_basis": "none",
+				"required_fields": []string{"close"},
+			},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runFactorResearch("quant.factor.research.series", quantstage.FactorResearchSeriesStageCode, seriesParameters, true)
+
+	factorResearchWorker.stop(t)
+
 }
 
 type capturingReportProjector struct {
