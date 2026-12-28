@@ -354,7 +354,8 @@ export function bindStockResearch(getSettings,getSymbol){
   setText("chip-symbol",data.symbol||symbol);setQuality("chip-quality",data.quality_status);
   const root=$("#chip-distribution-content");root.replaceChildren();
   const values=[data.average_cost,data.median_cost,data.cost_90_low,data.cost_90_high,data.cost_70_low,data.cost_70_high,data.profit_ratio,data.concentration_90,data.concentration_70];
-  if(data.has_data===false||!values.some(value=>finiteNumberOrNull(value)!==null)){
+  const distribution=Array.isArray(data.distribution)?data.distribution.filter(bucket=>finiteNumberOrNull(bucket.price)!==null&&finiteNumberOrNull(bucket.share)!==null):[];
+  if(data.has_data===false||(!values.some(value=>finiteNumberOrNull(value)!==null)&&!distribution.length)){
    root.append(el("p","stock-research-empty",data.has_data===false?"服务端未确认可用筹码数据；该状态不代表筹码指标为 0。":"接口请求成功，但没有返回可展示的筹码指标。"));
    setText("chip-meta",buildResearchMetaText(data,{includeDataDate:true,includeProviderDate:true}));
    reasons("chip-reasons",data.quality_reasons);return;
@@ -371,7 +372,6 @@ export function bindStockResearch(getSettings,getSymbol){
   const grid=el("div","stock-supplement-metric-grid");
   metrics.forEach(([label,value])=>{const item=el("div","stock-supplement-metric");item.append(el("span","",label),el("strong","",value));grid.append(item);});
   root.append(grid);
-  const distribution=Array.isArray(data.distribution)?data.distribution.filter(bucket=>finiteNumberOrNull(bucket.price)!==null&&finiteNumberOrNull(bucket.share)!==null):[];
   if(distribution.length){
    const groups=[];
    for(let index=0;index<distribution.length;index+=3){
