@@ -31,6 +31,13 @@ const (
 	RiskQualitySchemaRef           = "doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json"
 	RiskOutputType                 = quantstage.RiskOutputType
 	RiskSchemaVersion              = quantstage.RiskSchemaVersion
+
+	FactorResearchOutputRegistryVersion = "1.0.0"
+	FactorResearchPayloadSchemaRef = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
+	FactorResearchQualitySchemaRef = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
+	FactorResearchSeriesOutputRegistryVersion = "1.0.0"
+	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
+	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
 )
 
 // 这些内部函数构造 Quant Stage 输出契约；统一由 NewResearchflowCapabilities 发布。
@@ -85,4 +92,24 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateRiskQualitySummaryJSON(value) }),
 		}},
 	}
+}
+
+func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
+	return stageport.OutputRegistryDescriptor{Version: FactorResearchOutputRegistryVersion, Entries: []stageport.OutputEntry{{
+		StageCode: quantstage.FactorResearchStageCode, OutputType: quantstage.FactorResearchOutputType,
+		SchemaVersion: quantstage.FactorResearchSchemaVersion,
+		PayloadSchemaRef: FactorResearchPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchQualitySchemaRef,
+		PayloadValidator: quantstage.ValidateFactorResearchStageOutputJSON,
+		QualitySummaryValidator: quantstage.ValidateFactorResearchQualitySummaryJSON,
+	}}}
+}
+
+func factorResearchSeriesStageOutputDescriptor() stageport.OutputRegistryDescriptor {
+	return stageport.OutputRegistryDescriptor{Version: FactorResearchSeriesOutputRegistryVersion, Entries: []stageport.OutputEntry{{
+		StageCode: quantstage.FactorResearchSeriesStageCode, OutputType: quantstage.FactorResearchSeriesOutputType,
+		SchemaVersion: quantstage.FactorResearchSeriesSchemaVersion,
+		PayloadSchemaRef: FactorResearchSeriesPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchSeriesQualitySchemaRef,
+		PayloadValidator: quantstage.ValidateFactorResearchSeriesStageOutputJSON,
+		QualitySummaryValidator: quantstage.ValidateFactorResearchSeriesQualitySummaryJSON,
+	}}}
 }
