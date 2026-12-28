@@ -253,3 +253,16 @@ func TestValidateCapitalFlowRejectsUnorderedHistory(t *testing.T) {
 		t.Fatal("duplicate history dates must be rejected")
 	}
 }
+
+func TestValidateCapitalFlowAcceptsUsableHistoryWithoutSummaryAggregates(t *testing.T) {
+	item := capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)
+	amount := 88.0
+	item.Observations = 1
+	item.MainNetInflow = nil
+	item.Inflow5D = nil
+	item.Inflow10D = nil
+	item.History = []model.CapitalFlowObservation{{TradeDate: item.ProviderDate, MainNetInflow: &amount}}
+	if err := validateCapitalFlowSnapshot("600519.SH", item); err != nil {
+		t.Fatalf("usable daily history should remain available without summary aggregates: %v", err)
+	}
+}

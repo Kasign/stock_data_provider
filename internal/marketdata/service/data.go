@@ -2445,7 +2445,15 @@ func validateCapitalFlowSnapshotAt(symbol string, item *model.CapitalFlow, now t
 		}
 	}
 	if !hasUsableMetric {
-		return errors.New("capital-flow snapshot contains no usable amount metrics")
+		for _, observation := range item.History {
+			if observation.MainNetInflow != nil {
+				hasUsableMetric = true
+				break
+			}
+		}
+	}
+	if !hasUsableMetric {
+		return errors.New("capital-flow snapshot contains no usable amount metrics or history")
 	}
 	if len(item.History) > item.Observations {
 		return errors.New("capital-flow history exceeds observation count")

@@ -241,6 +241,7 @@
   display:block;
   width:min(100%,22px);
   min-height:0;
+  max-height:100px;
   border-radius:3px 3px 0 0
 }
 .capital-flow-bar.is-positive {background:var(--positive)}
