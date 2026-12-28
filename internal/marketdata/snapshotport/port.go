@@ -31,7 +31,6 @@ type CrossSectionalResearchSnapshotRepository interface {
 	GetCrossSectionalResearchSnapshot(context.Context, string) (app.CrossSectionalResearchSnapshot, error)
 }
 
-
 // CrossSectionalResearchBatchSnapshotRepository 保存一个完整的 Data-owned 批次父级快照。
 type CrossSectionalResearchBatchSnapshotRepository interface {
 	SaveCrossSectionalResearchBatchSnapshot(context.Context, app.CrossSectionalResearchBatchSnapshot) error

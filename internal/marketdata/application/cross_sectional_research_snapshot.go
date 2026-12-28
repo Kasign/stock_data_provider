@@ -142,8 +142,7 @@ func (c *CrossSectionalResearchSnapshotCreator) Create(
 	}, nil
 }
 
-
- // CreateBatch 使用同一份冻结交易日历构建全部子快照，最后只保存和授权父级批次。
+// CreateBatch 使用同一份冻结交易日历构建全部子快照，最后只保存和授权父级批次。
 func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 	ctx context.Context,
 	request CrossSectionalResearchBatchCreateRequest,
@@ -206,8 +205,8 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
 		SchemaVersion: app.CrossSectionalResearchBatchSchemaVersion,
-		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
-		CallerRef: callerRef, PurposeCode: purpose,
+		PayloadKind:   app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef:     callerRef, PurposeCode: purpose,
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		TradingCalendarRef: calendar.CalendarRef,
 		Snapshots: make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
@@ -220,9 +219,9 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 		childRequest := CrossSectionalResearchCreateRequest{
 			Symbols: symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
 			ForwardReturnTradingDays: decision.ForwardReturnTradingDays,
-			RequiredFields: append([]string(nil), request.RequiredFields...),
-			AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
-			DecisionAsOf: decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
+			RequiredFields:           append([]string(nil), request.RequiredFields...),
+			AllowedProviderCodes:     append([]string(nil), request.AllowedProviderCodes...),
+			DecisionAsOf:             decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
 			FeatureAdjustmentBasis: request.FeatureAdjustmentBasis, OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
 		}
 		child, buildErr := c.buildSnapshot(ctx, childRequest, purpose, callerRef, calendar)
