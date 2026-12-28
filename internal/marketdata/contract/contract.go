@@ -71,9 +71,9 @@ type (
 )
 
 const (
-	AdjustmentNone = marketdataapp.AdjustmentNone
+	AdjustmentNone                                   = marketdataapp.AdjustmentNone
 	CrossSectionalResearchBatchManifestSchemaVersion = marketdataapp.CrossSectionalResearchBatchManifestSchemaVersion
-	CrossSectionalResearchBatchPayloadSchemaVersion = marketdataapp.CrossSectionalResearchBatchSchemaVersion
+	CrossSectionalResearchBatchPayloadSchemaVersion  = marketdataapp.CrossSectionalResearchBatchSchemaVersion
 )
 
 // Close Series 输入适用性错误分类：消费者据此把"输入不可用"与基础设施故障区分开。

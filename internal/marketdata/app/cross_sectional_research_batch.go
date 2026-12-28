@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	CrossSectionalResearchBatchPayloadKind   = "cross_sectional_research_panel_batch"
+	CrossSectionalResearchBatchPayloadKind           = "cross_sectional_research_panel_batch"
 	CrossSectionalResearchBatchManifestSchemaVersion = "1.0.0"
-	CrossSectionalResearchBatchSchemaVersion = "1.1.0"
-	MaxCrossSectionalResearchBatchSize       = 500
+	CrossSectionalResearchBatchSchemaVersion         = "1.1.0"
+	MaxCrossSectionalResearchBatchSize               = 500
 )
 
 // CrossSectionalResearchBatchPayload 是 Data 自有的批次父级 Payload。
