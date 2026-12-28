@@ -207,12 +207,44 @@
   font-size:11px
 }
 .chip-distribution-bars {
+  position:relative;
   display:flex;
   align-items:flex-end;
   gap:1px;
   height:126px;
   overflow:hidden
 }
+.chip-distribution-marker {
+  position:absolute;
+  z-index:2;
+  top:0;
+  bottom:0;
+  width:2px;
+  transform:translateX(-1px);
+  pointer-events:none
+}
+.chip-distribution-marker.is-average {background:var(--accent)}
+.chip-distribution-marker.is-median {background:var(--positive)}
+.chip-distribution-legend {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 14px;
+  margin:0 0 8px;
+  color:var(--text-soft);
+  font-size:10px
+}
+.chip-distribution-legend-item {
+  display:inline-flex;
+  align-items:center;
+  gap:5px
+}
+.chip-distribution-legend-item i {
+  display:inline-block;
+  width:12px;
+  height:2px;
+  background:var(--accent)
+}
+.chip-distribution-legend-item.is-median i {background:var(--positive)}
 .chip-distribution-bar {
   flex:1 1 0;
   min-width:1px;
