@@ -197,6 +197,12 @@ func validateDecisionOutcomes(result Result, dailyByDate map[string]DailyPoint, 
 		if outcome.RuleGroup != "" && outcome.RuleGroup != "entry" && outcome.RuleGroup != "exit" {
 			return fmt.Errorf("decision outcome has unknown rule group on %s", outcome.DecisionDate)
 		}
+		// 规则组必须与动作方向一致：入场组只能安排买入，退出组只能安排卖出。
+		// 否则被篡改的历史决策即使资金账本仍然平衡，也会被错误接受。
+		if (outcome.RuleGroup == "entry" && outcome.Action == ActionExit) ||
+			(outcome.RuleGroup == "exit" && outcome.Action == ActionEntry) {
+			return fmt.Errorf("decision outcome rule group does not match action on %s", outcome.DecisionDate)
+		}
 		if outcome.TradeDate != "" {
 			if !validDate(outcome.TradeDate) || outcome.TradeDate <= outcome.DecisionDate {
 				return fmt.Errorf("decision outcome execution date is invalid on %s", outcome.DecisionDate)
