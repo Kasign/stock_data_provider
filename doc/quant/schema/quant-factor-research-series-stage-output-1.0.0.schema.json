@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "result_id",
+    "payload"
+  ],
+  "properties": {
+    "result_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "factor_code",
+        "batch_snapshot_ref",
+        "decision_count",
+        "decisions",
+        "group_return_series"
+      ],
+      "properties": {
+        "factor_code": {
+          "type": "string"
+        },
+        "batch_snapshot_ref": {
+          "type": "string"
+        },
+        "decision_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "decisions": {
+          "type": "array",
+          "minItems": 2
+        },
+        "group_return_series": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}
