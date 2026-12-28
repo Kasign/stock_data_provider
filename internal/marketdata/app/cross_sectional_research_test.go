@@ -126,7 +126,6 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 	}
 }
 
-
 func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	first := payload.Securities[0]
