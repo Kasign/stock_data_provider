@@ -1,9 +1,13 @@
 package application
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"time"
 
+	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
 	"example.com/stock-analysis-flow/internal/quant/factor"
 	"example.com/stock-analysis-flow/internal/quant/indicator"
 	"example.com/stock-analysis-flow/internal/quant/metric"
@@ -86,6 +90,100 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 	return evaluator.Evaluate(version, StrategyEvaluationInput{
 		SecurityID: securityID, TradeDate: tradeDate, SystemAsOf: systemAsOf, Metrics: inputs,
 	})
+}
+
+// StrategyDailyBacktestInput 是单证券日频回测的应用输入；Bars 必须来自调用方已授权读取的 Data Snapshot。
+type StrategyDailyBacktestInput struct {
+	Version        strategy.Version
+	SecurityID     string
+	StartDate      string
+	EndDate        string
+	SystemAsOf     string
+	Bars           []StrategyDailyBar
+	ExcludedDates  []string
+	Config         quantbacktest.Config
+}
+
+// RunDailyBacktest 统一执行逐日策略求值和日线模拟，供 Researchflow Stage 与其他内部调用方复用。
+// 它不读取 Provider/数据库，也不创建 Snapshot；输入行情必须先由调用方完成授权读取。
+func (evaluator *StrategyEvaluator) RunDailyBacktest(
+	ctx context.Context, input StrategyDailyBacktestInput,
+) (quantbacktest.Result, error) {
+	if evaluator == nil || evaluator.registry == nil || ctx == nil ||
+		strings.TrimSpace(input.SecurityID) == "" || input.SystemAsOf == "" ||
+		!validDailyBacktestDate(input.StartDate) || !validDailyBacktestDate(input.EndDate) ||
+		input.StartDate > input.EndDate || len(input.Bars) == 0 {
+		return quantbacktest.Result{}, ErrStrategyEvaluationInput
+	}
+
+	bars := make([]quantbacktest.Bar, 0, len(input.Bars))
+	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(input.Bars))
+	metricHistory := input.Bars
+	excludedDates := append([]string(nil), input.ExcludedDates...)
+	sort.Strings(excludedDates)
+	excludedIndex := 0
+	historyStart := 0
+	previousDate := ""
+	for index, bar := range input.Bars {
+		if err := ctx.Err(); err != nil {
+			return quantbacktest.Result{}, err
+		}
+		if !validDailyBacktestDate(bar.TradeDate) ||
+			bar.TradeDate < input.StartDate || bar.TradeDate > input.EndDate ||
+			(index > 0 && input.Bars[index-1].TradeDate >= bar.TradeDate) {
+			return quantbacktest.Result{}, fmt.Errorf("%w: daily backtest bars are outside the requested range or not ascending", ErrStrategyEvaluationInput)
+		}
+		if bar.QualityStatus != "valid" && bar.QualityStatus != "degraded" {
+			return quantbacktest.Result{}, fmt.Errorf("%w: daily backtest bar %s has unsupported quality", ErrStrategyEvaluationInput, bar.TradeDate)
+		}
+
+		// 被排除的交易日会切断指标预热窗口；不跨越缺失日拼接历史样本。
+		for excludedIndex < len(excludedDates) && excludedDates[excludedIndex] < bar.TradeDate {
+			if excludedDates[excludedIndex] > previousDate {
+				historyStart = index
+			}
+			excludedIndex++
+		}
+		bars = append(bars, quantbacktest.Bar{
+			TradeDate: bar.TradeDate, Open: "", Close: bar.Close,
+		})
+		evaluation, err := evaluator.EvaluateDailyBars(
+			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
+			metricHistory[historyStart:index+1],
+		)
+		if err != nil {
+			return quantbacktest.Result{}, err
+		}
+		evaluations = append(evaluations, quantbacktest.RuleGroupEvaluation{
+			TradeDate: bar.TradeDate,
+			EntryStatus: quantbacktest.EvaluationStatus(evaluation.EntryStatus),
+			ExitStatus: quantbacktest.EvaluationStatus(evaluation.ExitStatus),
+			EntryReason: dailyBacktestGroupReason(evaluation.RuleResults, "entry"),
+			ExitReason: dailyBacktestGroupReason(evaluation.RuleResults, "exit"),
+		})
+		previousDate = bar.TradeDate
+	}
+	// Open 由 Data Snapshot 提供；上面的循环只负责评估窗口，成交引擎使用原始 OHLC。
+	for index := range bars {
+		bars[index].Open = input.Bars[index].Open
+	}
+	return quantbacktest.RunWithRuleGroups(bars, evaluations, input.Config)
+}
+
+func validDailyBacktestDate(value string) bool {
+	parsed, err := time.Parse("2006-01-02", value)
+	return err == nil && parsed.Format("2006-01-02") == value
+}
+
+func dailyBacktestGroupReason(results []StrategyRuleResult, group string) string {
+	reasons := make([]string, 0, len(results))
+	for _, result := range results {
+		if result.Group != group || result.Reason == "" {
+			continue
+		}
+		reasons = append(reasons, result.RuleID+":"+result.Reason)
+	}
+	return strings.Join(reasons, ",")
 }
 
 // dailySMAMetric 保留 SMA 的 exact 精度策略；无法有限十进制表示时标记 unknown，绝不暗中舍入。
