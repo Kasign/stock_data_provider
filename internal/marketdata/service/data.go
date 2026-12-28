@@ -2524,7 +2524,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 	if len(chipProviders) == 0 {
 		return nil, false, errors.New("no enabled chip-distribution provider")
 	}
-	key := "md:v1:chip:" + symbol
+	key := "md:v2:chip:" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.ChipDistribution
 		if json.Unmarshal(data, &item) == nil && validateChipDistributionSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
@@ -2697,7 +2697,7 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 		return nil, false, err
 	}
 	providers := s.CapitalFlowProviders()
-	key := "md:v1:capital-flow:" + symbol
+	key := "md:v2:capital-flow:" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.CapitalFlow
 		if json.Unmarshal(data, &item) == nil && validateCapitalFlowSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
