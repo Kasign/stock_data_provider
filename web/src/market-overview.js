@@ -100,6 +100,20 @@ export function summarizeFlowReference(items) {
  const note=prevNet===null?`${latest.trade_date} · 无可比前一日`:`${latest.trade_date} · 较前一日 ${(latestNet-prevNet>0?"+":"")+formatCompact(latestNet-prevNet)} 元`;
  return {value,note};
 }
+export function formatMarketCapitalFlowAmount(value) {
+ const amount=finiteNumberOrNull(value);
+ return amount===null?"—":(amount>0?"+":"")+formatCompact(amount)+" 元";
+}
+export function buildMarketCapitalFlowRowModel(item) {
+ return {
+  netAmount:formatMarketCapitalFlowAmount(item?.net_amount_cny),
+  extraLargeNetAmount:formatMarketCapitalFlowAmount(item?.extra_large_net_inflow_cny),
+  largeNetAmount:formatMarketCapitalFlowAmount(item?.large_net_inflow_cny),
+  mediumNetAmount:formatMarketCapitalFlowAmount(item?.medium_net_inflow_cny),
+  smallNetAmount:formatMarketCapitalFlowAmount(item?.small_net_inflow_cny),
+  netAmountRate:formatPercent(item?.net_amount_rate_percent)
+ };
+}
 export function buildMarketCapitalFlowChartModel(items) {
  const rows=sortedHistory(items);
  const amounts=rows.map(item=>finiteNumberOrNull(item.net_amount_cny));
@@ -151,7 +165,7 @@ export function marketSnapshotEvidence(data,{reportDate=false,providerTime=false
 }
 function qualityReasons(id,values) { const d=$("#"+id),ul=d?.querySelector("ul");if(!d||!ul)return;ul.replaceChildren();const rows=Array.isArray(values)?values.filter(v=>String(v??"").trim()):[];d.hidden=!rows.length;rows.forEach(v=>ul.append(el("li","",v)));const s=d.querySelector("summary");if(s&&rows.length)s.textContent="数据质量说明（"+rows.length+"）"; }
 function empty(root,msg) { root.replaceChildren(el("p","market-empty-state",msg)); }
-function tableMessage(root,msg) { root.replaceChildren();const tr=document.createElement("tr"),td=el("td","table-empty",msg);td.colSpan=5;tr.append(td);root.append(tr); }
+function tableMessage(root,msg,colSpan=5) { root.replaceChildren();const tr=document.createElement("tr"),td=el("td","table-empty",msg);td.colSpan=colSpan;tr.append(td);root.append(tr); }
 function cell(tr,value,cls="") { tr.append(el("td",cls,value===null||value===undefined||value===""?"—":value)); }
 function pending(key,msg,tone="pending") {
  const ids={indices:"market-indices-status",breadth:"market-breadth-status",sectors:"market-sector-status",pool:"market-pool-status",hot:"market-hot-stocks-status"};
@@ -341,13 +355,18 @@ function renderMarketCapitalFlow(data) {
  const root=$("#market-capital-flow-body"),items=Array.isArray(data?.items)?data.items.filter(item=>item&&typeof item==="object"):[];
  if(root){
   root.replaceChildren();
-  if(!items.length)tableMessage(root,"接口已响应，但该日期范围内没有可展示的市场级资金流记录。");
+  if(!items.length)tableMessage(root,"接口已响应，但该日期范围内没有可展示的市场级资金流记录。",9);
   items.forEach(item=>{
    const row=document.createElement("tr");cell(row,item.trade_date||"—");
    const sh=el("td");sh.append(el("strong","market-table-primary",formatPrice(item.close_sh)),el("small","market-table-secondary","涨跌 "+formatPercent(item.change_percent_sh)));row.append(sh);
    const sz=el("td");sz.append(el("strong","market-table-primary",formatPrice(item.close_sz)),el("small","market-table-secondary","涨跌 "+formatPercent(item.change_percent_sz)));row.append(sz);
-   const net=finiteNumberOrNull(item.net_amount_cny);cell(row,net===null?"—":(net>0?"+":"")+formatCompact(net)+" 元",dir(net));
-   cell(row,formatPercent(item.net_amount_rate_percent),dir(item.net_amount_rate_percent));root.append(row);
+   const rowModel=buildMarketCapitalFlowRowModel(item);
+   cell(row,rowModel.netAmount,dir(item.net_amount_cny));
+   cell(row,rowModel.extraLargeNetAmount,dir(item.extra_large_net_inflow_cny));
+   cell(row,rowModel.largeNetAmount,dir(item.large_net_inflow_cny));
+   cell(row,rowModel.mediumNetAmount,dir(item.medium_net_inflow_cny));
+   cell(row,rowModel.smallNetAmount,dir(item.small_net_inflow_cny));
+   cell(row,rowModel.netAmountRate,dir(item.net_amount_rate_percent));root.append(row);
   });
  }
  badge("market-capital-flow-status",items.length?qualityLabel(data?.quality_status):"暂无历史记录",items.length?"quality":"warning",data?.quality_status);
@@ -458,7 +477,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
    const status=$("#market-capital-flow-status"),body=$("#market-capital-flow-body"),button=$("#load-market-capital-flow");
    if(status){status.textContent=statusMessage;status.className="availability-pill is-readonly";}
    if(button){button.disabled=false;button.textContent="读取历史资金流";}
-   if(body)tableMessage(body,bodyMessage);
+   if(body)tableMessage(body,bodyMessage,9);
    meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);renderFlowReference([]);renderMarketCapitalFlowChart([]);
   });
  }
@@ -501,7 +520,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   const rangeError=validateMarketDateRange(start,end,2000);
   if(rangeError){
    if(status){status.textContent=rangeError;status.className="availability-pill is-unavailable";}
-   if(body)tableMessage(body,rangeError+" 本次未发起请求。");
+   if(body)tableMessage(body,rangeError+" 本次未发起请求。",9);
    empty($("#market-capital-flow-chart"),rangeError+" 本次未发起请求。");
    meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);
    return;
@@ -512,7 +531,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   const controller=new AbortController();capitalFlowController=controller;
   if(button){button.disabled=true;button.textContent="读取中…";}
   if(status){status.textContent="正在读取市场级资金流…";status.className="availability-pill is-readonly";}
-  if(body)tableMessage(body,"正在读取服务端市场级资金流历史…");
+  if(body)tableMessage(body,"正在读取服务端市场级资金流历史…",9);
   empty($("#market-capital-flow-chart"),"正在读取市场级资金流历史…");
   meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);
   try{
@@ -522,7 +541,7 @@ export function bindMarketOverview(getSettings,onSelectStock) {
   }catch(error){
    if(controller.signal.aborted||sequence!==capitalFlowGeneration)return;
    if(status){status.textContent=Number(error?.status)===503?"Provider 未启用或不可用":Number(error?.status)===502?"Provider 返回失败或无效数据":"读取失败";status.className="availability-pill is-unavailable";}
-   if(body)tableMessage(body,"市场级资金流读取失败："+safeOverviewError(error));
+   if(body)tableMessage(body,"市场级资金流读取失败："+safeOverviewError(error),9);
    empty($("#market-capital-flow-chart"),"市场级资金流读取失败："+safeOverviewError(error));
    meta("market-capital-flow-meta",[]);qualityReasons("market-capital-flow-reasons",[]);
   }finally{
