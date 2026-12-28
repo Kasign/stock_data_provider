@@ -33,6 +33,8 @@ func newFactorResearchSeriesStageAdapter(
 		return nil, errors.New("Quant FactorResearchSeries Stage dependencies are incomplete")
 	}
 	service, err := application.NewCreateFactorResearchSeriesService(creator, reader, repository)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return stage.NewFactorResearchSeriesAdapter(service)
 }
