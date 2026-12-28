@@ -117,18 +117,18 @@ type researchflowParameterSchemaRegistry struct{}
 
 func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	versions := map[string]string{
-		newsSearchParameterSchemaRef: newsSearchParameterSchemaVersion,
-		newsPrepareEvidenceParameterSchemaRef: newsPrepareEvidenceParameterSchemaVersion,
-		newsFeedParameterSchemaRef: newsFeedParameterSchemaVersion,
-		quantSMA20ParameterSchemaRef: quantSMA20ParameterSchemaVersion,
-		quantFactorParameterSchemaRef: quantFactorParameterSchemaVersion,
-		quantTrendParameterSchemaRef: quantTrendParameterSchemaVersion,
-		quantRiskParameterSchemaRef: quantRiskParameterSchemaVersion,
-		quantResearchParameterSchemaRef: quantResearchParameterSchemaVersion,
-		quantBacktestParameterSchemaRef: quantBacktestParameterSchemaVersion,
-		quantFactorResearchParameterSchemaRef: quantFactorResearchParameterSchemaVersion,
+		newsSearchParameterSchemaRef:                newsSearchParameterSchemaVersion,
+		newsPrepareEvidenceParameterSchemaRef:       newsPrepareEvidenceParameterSchemaVersion,
+		newsFeedParameterSchemaRef:                  newsFeedParameterSchemaVersion,
+		quantSMA20ParameterSchemaRef:                quantSMA20ParameterSchemaVersion,
+		quantFactorParameterSchemaRef:               quantFactorParameterSchemaVersion,
+		quantTrendParameterSchemaRef:                quantTrendParameterSchemaVersion,
+		quantRiskParameterSchemaRef:                 quantRiskParameterSchemaVersion,
+		quantResearchParameterSchemaRef:             quantResearchParameterSchemaVersion,
+		quantBacktestParameterSchemaRef:             quantBacktestParameterSchemaVersion,
+		quantFactorResearchParameterSchemaRef:       quantFactorResearchParameterSchemaVersion,
 		quantFactorResearchSeriesParameterSchemaRef: quantFactorResearchSeriesParameterSchemaVersion,
-		reportResearchParameterSchemaRef: reportResearchParameterSchemaVersion,
+		reportResearchParameterSchemaRef:            reportResearchParameterSchemaVersion,
 	}
 	version, ok := versions[ref]
 	if !ok {
