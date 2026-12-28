@@ -8,7 +8,7 @@ import {
   buildFactorResearchCommand, buildFactorResearchSeriesCommand, projectTemplateCatalog
 } from "./researchflow-flow.js";
 
-const DATE_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const $ = selector => document.querySelector(selector);
 
 function shiftDate(value, days) {
@@ -19,13 +19,13 @@ function shiftDate(value, days) {
 }
 
 function parseSymbols(value) {
-  const symbols = String(value || "").split(/[\\s,，;；]+/).map(item => item.trim()).filter(Boolean);
+  const symbols = String(value || "").split(/[\s,，;；]+/).map(item => item.trim()).filter(Boolean);
   if (!symbols.length) throw new Error("请填写证券代码，使用逗号或换行分隔。");
   return symbols;
 }
 
 function parseDates(value) {
-  return String(value || "").split(/[\\s,，;；]+/).map(item => item.trim()).filter(Boolean);
+  return String(value || "").split(/[\s,，;；]+/).map(item => item.trim()).filter(Boolean);
 }
 
 export function factorResearchTemplateAvailability(catalog) {

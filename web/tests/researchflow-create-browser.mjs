@@ -409,6 +409,11 @@ try {
       const button = document.querySelector("#quant-factor-submit");
       return button && !button.disabled;
     }, null, { timeout: 10000 });
+    await page.waitForFunction(() =>
+      document.querySelector("#quant-factor-decision-date")?.value === "2026-11-27" &&
+      document.querySelector("#quant-factor-history-start-date")?.value === "2026-08-29",
+      null, { timeout: 10000 }
+    );
     await page.locator("#quant-factor-symbols").fill("600519.SH\n000001.SZ");
     await page.locator("#quant-factor-history-start-date").fill("2026-09-01");
     await page.locator("#quant-factor-decision-date").fill("2026-10-30");
