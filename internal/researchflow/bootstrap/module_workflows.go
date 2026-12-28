@@ -210,6 +210,16 @@ func BuildModuleWorkflowSet(
 		}); err != nil {
 			return nil, err
 		}
+		if err := buildQuantTemplate(quantstagecontract.FactorResearchStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return buildQuantFactorResearchWorkflowTemplate(r, policyRegistry, schemas, id)
+		}); err != nil {
+			return nil, err
+		}
+		if err := buildQuantTemplate(quantstagecontract.FactorResearchSeriesStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
+			return buildQuantFactorResearchSeriesWorkflowTemplate(r, policyRegistry, schemas, id)
+		}); err != nil {
+			return nil, err
+		}
 		if err := buildQuantTemplate(quantstagecontract.TrendStageCode, func(r *stageOutputRegistry, id quantStageTemplateIdentity) (template.WorkflowTemplate, error) {
 			return buildQuantTrendWorkflowTemplate(r, policyRegistry, schemas, applicability, id)
 		}); err != nil {
