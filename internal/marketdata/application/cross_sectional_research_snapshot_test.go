@@ -154,3 +154,51 @@ func crossSectionalTestReferenceDate(basis app.AdjustmentBasis) string {
 func stringPointer(value string) *string {
 	return &value
 }
+
+
+func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *testing.T) {
+	closeValue := "10.25"
+	makeSecurity := func(symbol, featureVersion, outcomeVersion string) app.CrossSectionalResearchSecurity {
+		return app.CrossSectionalResearchSecurity{
+			Membership: app.CrossSectionalResearchMembership{
+				SecurityID: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+				Symbol: symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityValid,
+			},
+			OutcomeBaseClose: &closeValue, OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
+			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
+			OutcomeBaseEvidence: &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
+			OutcomeBaseAdjustmentAlgorithmVersion: outcomeVersion,
+			FeatureBars: []app.CrossSectionalResearchBar{{
+				TradeDate: "2026-12-24", Close: &closeValue,
+				AdjustmentBasis: app.AdjustmentBackward, AdjustmentAlgorithmVersion: featureVersion,
+			}},
+			OutcomeBars: []app.CrossSectionalResearchBar{{
+				TradeDate: "2026-12-25", Close: &closeValue,
+				AdjustmentBasis: app.AdjustmentForward, AdjustmentAlgorithmVersion: outcomeVersion,
+			}},
+			QualityStatus: app.QualityValid, MissingReasons: []string{},
+		}
+	}
+	payload := app.CrossSectionalResearchPayload{
+		FeatureAdjustmentBasis: app.AdjustmentBackward,
+		OutcomeAdjustmentBasis: app.AdjustmentForward,
+		FeatureTradingDates: []string{"2026-12-24"},
+		OutcomeTradingDates: []string{"2026-12-25"},
+		Securities: []app.CrossSectionalResearchSecurity{
+			makeSecurity("600000.SH", "feature-v1", "outcome-v1"),
+			makeSecurity("600001.SH", "feature-v2", "outcome-v2"),
+		},
+	}
+	normalizeCrossSectionalAdjustmentVersions(&payload)
+	if payload.FeatureAdjustmentAlgorithmVersion != "" || payload.OutcomeAdjustmentAlgorithmVersion != "" {
+		t.Fatalf("mixed per-security algorithms must not be misrepresented as one global version: feature=%q outcome=%q",
+			payload.FeatureAdjustmentAlgorithmVersion, payload.OutcomeAdjustmentAlgorithmVersion)
+	}
+	for _, security := range payload.Securities {
+		if len(security.FeatureBars) != 1 || len(security.OutcomeBars) != 1 ||
+			security.OutcomeBaseClose == nil || security.QualityStatus != app.QualityValid || len(security.MissingReasons) != 0 {
+			t.Fatalf("normalization must preserve each valid security series: %+v", security)
+		}
+	}
+}
