@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "factor_code",
+    "group_count",
+    "snapshot_batch_request"
+  ],
+  "properties": {
+    "factor_code": {
+      "type": "string",
+      "enum": [
+        "ma20_distance",
+        "momentum_5d",
+        "momentum_20d"
+      ]
+    },
+    "group_count": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 20
+    },
+    "snapshot_batch_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requests"
+      ],
+      "properties": {
+        "requests": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 500,
+          "items": {
+            "$ref": "quant-factor-research-parameters-1.0.0.schema.json#/$defs/snapshot_request"
+          }
+        }
+      }
+    }
+  }
+}
