@@ -292,7 +292,6 @@ func TestCapitalFlowRetainsUsableHistoryWhenLatestSummaryIsMissing(t *testing.T)
 	}
 }
 
-
 func TestCapitalFlowPrefersValidOverDegraded(t *testing.T) {
 	degraded := &capitalFlowFallbackTestProvider{name: "eastmoney", item: capitalFlowFallbackItemForTest("eastmoney", model.QualityDegraded)}
 	valid := &capitalFlowFallbackTestProvider{name: "miaoxiang", item: capitalFlowFallbackItemForTest("miaoxiang", model.QualityValid)}
