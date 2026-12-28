@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	quantFactorResearchWorkflowTemplateRef          = "quant.factor.research"
-	quantFactorResearchWorkflowTemplateVersion      = "1.0.0"
+	quantFactorResearchWorkflowTemplateRef           = "quant.factor.research"
+	quantFactorResearchWorkflowTemplateVersion       = "1.0.0"
 	quantFactorResearchSeriesWorkflowTemplateRef     = "quant.factor.research.series"
 	quantFactorResearchSeriesWorkflowTemplateVersion = "1.0.0"
 )
@@ -66,7 +66,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref: quantFactorResearchWorkflowTemplateRef, Version: quantFactorResearchWorkflowTemplateVersion,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef: quantFactorResearchParameterSchemaRef,
+		ParameterSchemaRef:    quantFactorResearchParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
@@ -135,7 +135,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref: quantFactorResearchSeriesWorkflowTemplateRef, Version: quantFactorResearchSeriesWorkflowTemplateVersion,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef: quantFactorResearchSeriesParameterSchemaRef,
+		ParameterSchemaRef:    quantFactorResearchSeriesParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
