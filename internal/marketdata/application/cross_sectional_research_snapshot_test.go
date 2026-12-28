@@ -155,7 +155,6 @@ func stringPointer(value string) *string {
 	return &value
 }
 
-
 func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *testing.T) {
 	closeValue := "10.25"
 	makeSecurity := func(symbol, featureVersion, outcomeVersion string) app.CrossSectionalResearchSecurity {
