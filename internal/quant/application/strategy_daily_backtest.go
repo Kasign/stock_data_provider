@@ -106,12 +106,25 @@ type StrategyDailyBacktestInput struct {
 	Config         quantbacktest.Config
 }
 
+// StrategyBacktester 组合策略求值器与日线模拟引擎；不负责读取数据或持久化结果。
+type StrategyBacktester struct {
+	evaluator *StrategyEvaluator
+}
+
+// NewStrategyBacktester 创建复用既有 StrategyEvaluator 的日线回测应用服务。
+func NewStrategyBacktester(evaluator *StrategyEvaluator) (*StrategyBacktester, error) {
+	if evaluator == nil || evaluator.registry == nil {
+		return nil, ErrStrategyDefinitionsUnavailable
+	}
+	return &StrategyBacktester{evaluator: evaluator}, nil
+}
+
 // RunDailyBacktest 统一执行逐日策略求值和日线模拟，供 Researchflow Stage 与其他内部调用方复用。
 // 它不读取 Provider/数据库，也不创建 Snapshot；输入行情必须先由调用方完成授权读取。
-func (evaluator *StrategyEvaluator) RunDailyBacktest(
+func (backtester *StrategyBacktester) RunDailyBacktest(
 	ctx context.Context, input StrategyDailyBacktestInput,
 ) (quantbacktest.Result, error) {
-	if evaluator == nil || evaluator.registry == nil || ctx == nil ||
+	if backtester == nil || backtester.evaluator == nil || ctx == nil ||
 		strings.TrimSpace(input.SecurityID) == "" || input.SystemAsOf == "" ||
 		!validDailyBacktestDate(input.StartDate) || !validDailyBacktestDate(input.EndDate) ||
 		input.StartDate > input.EndDate || len(input.Bars) == 0 {
@@ -149,7 +162,7 @@ func (evaluator *StrategyEvaluator) RunDailyBacktest(
 		bars = append(bars, quantbacktest.Bar{
 			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close,
 		})
-		evaluation, err := evaluator.EvaluateDailyBars(
+		evaluation, err := backtester.evaluator.EvaluateDailyBars(
 			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
 			metricHistory[historyStart:index+1],
 		)
