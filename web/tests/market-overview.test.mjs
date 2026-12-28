@@ -161,15 +161,23 @@ test("market capital-flow table exposes order-tier amounts and preserves missing
   const row = buildMarketCapitalFlowRowModel({
     net_amount_cny: 123456,
     extra_large_net_inflow_cny: -25000,
+    extra_large_net_inflow_rate_percent: -0.5,
     large_net_inflow_cny: null,
+    large_net_inflow_rate_percent: null,
     medium_net_inflow_cny: 0,
+    medium_net_inflow_rate_percent: 0,
     small_net_inflow_cny: 1500,
+    small_net_inflow_rate_percent: 0.03,
     net_amount_rate_percent: 2.5
   });
   assert.match(row.netAmount, /^\+/);
   assert.match(row.extraLargeNetAmount, /^-/);
+  assert.equal(row.extraLargeNetRate, "-0.50%");
   assert.equal(row.largeNetAmount, "—");
+  assert.equal(row.largeNetRate, "—");
   assert.match(row.mediumNetAmount, / 元$/);
+  assert.equal(row.mediumNetRate, "0.00%");
   assert.match(row.smallNetAmount, /^\+/);
+  assert.equal(row.smallNetRate, "0.03%");
   assert.notEqual(row.netAmountRate, "—");
 });
