@@ -12,7 +12,8 @@ import (
 
 const (
 	CrossSectionalResearchBatchPayloadKind   = "cross_sectional_research_panel_batch"
-	CrossSectionalResearchBatchSchemaVersion = "1.0.0"
+	CrossSectionalResearchBatchManifestSchemaVersion = "1.0.0"
+	CrossSectionalResearchBatchSchemaVersion = "1.1.0"
 	MaxCrossSectionalResearchBatchSize       = 500
 )
 
@@ -143,7 +144,7 @@ func crossSectionalResearchBatchManifestJSON(payload CrossSectionalResearchBatch
 		LastDecisionDate   string `json:"last_decision_date"`
 		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{
-		CrossSectionalResearchBatchSchemaVersion, payload.CallerRef, payload.PurposeCode,
+		CrossSectionalResearchBatchManifestSchemaVersion, payload.CallerRef, payload.PurposeCode,
 		payload.ResearchSystemAsOf, payload.TradingCalendarRef,
 		payload.Snapshots[0].Payload.DecisionDate,
 		payload.Snapshots[len(payload.Snapshots)-1].Payload.DecisionDate, payloadFingerprint,

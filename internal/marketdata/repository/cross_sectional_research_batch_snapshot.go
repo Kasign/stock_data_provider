@@ -31,7 +31,7 @@ func (s *Store) SaveCrossSectionalResearchBatchSnapshot(ctx context.Context, sna
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		snapshot.SnapshotRef, app.CrossSectionalResearchBatchPayloadKind, snapshot.ManifestFingerprint,
-		snapshot.PayloadFingerprint, app.CrossSectionalResearchBatchSchemaVersion,
+		snapshot.PayloadFingerprint, app.CrossSectionalResearchBatchManifestSchemaVersion,
 		snapshot.Payload.SchemaVersion, string(manifestJSON), string(payloadJSON))
 	if err != nil {
 		return fmt.Errorf("persist immutable cross-sectional research batch: %w", err)
@@ -80,7 +80,7 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	snapshot.SnapshotRef = snapshotRef
 	snapshot.ManifestFingerprint = manifestFingerprint
 	snapshot.PayloadFingerprint = payloadFingerprint
-	if snapshot.Payload.SchemaVersion != payloadVersion || manifestVersion != app.CrossSectionalResearchBatchSchemaVersion {
+	if snapshot.Payload.SchemaVersion != payloadVersion || manifestVersion != app.CrossSectionalResearchBatchManifestSchemaVersion {
 		return app.CrossSectionalResearchBatchSnapshot{}, ErrCrossSectionalResearchBatchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
