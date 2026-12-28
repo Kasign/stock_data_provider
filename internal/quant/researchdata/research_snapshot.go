@@ -38,15 +38,15 @@ type ResearchUniverseSpec struct {
 // 不能用 FetchedAt、RecordedAt、NormalizedAt 或 SystemObservedAt 代替。
 type ResearchDataSnapshotRequest struct {
 	Universe                 ResearchUniverseSpec `json:"universe"`
-	DecisionDate             string `json:"decision_date"`
-	DecisionAsOf             time.Time `json:"decision_as_of"`
-	ResearchSystemAsOf       time.Time `json:"research_system_as_of"`
-	HistoryStartDate         string `json:"history_start_date"`
-	ForwardReturnTradingDays int `json:"forward_return_trading_days"`
-	FeatureAdjustmentBasis   string `json:"feature_adjustment_basis"`
-	OutcomeAdjustmentBasis   string `json:"outcome_adjustment_basis"`
-	RequiredFields           []string `json:"required_fields"`
-	AllowedProviderCodes     []string `json:"allowed_provider_codes"`
+	DecisionDate             string               `json:"decision_date"`
+	DecisionAsOf             time.Time            `json:"decision_as_of"`
+	ResearchSystemAsOf       time.Time            `json:"research_system_as_of"`
+	HistoryStartDate         string               `json:"history_start_date"`
+	ForwardReturnTradingDays int                  `json:"forward_return_trading_days"`
+	FeatureAdjustmentBasis   string               `json:"feature_adjustment_basis"`
+	OutcomeAdjustmentBasis   string               `json:"outcome_adjustment_basis"`
+	RequiredFields           []string             `json:"required_fields"`
+	AllowedProviderCodes     []string             `json:"allowed_provider_codes"`
 }
 
 // Validate 在调用 Data 前拒绝含糊的证券池、时间边界和数据要求。
