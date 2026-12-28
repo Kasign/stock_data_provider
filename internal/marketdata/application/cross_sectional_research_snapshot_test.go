@@ -201,3 +201,33 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 		}
 	}
 }
+
+
+func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
+	payload := app.CrossSectionalResearchPayload{
+		FeatureAdjustmentBasis: app.AdjustmentNone,
+		OutcomeAdjustmentBasis: app.AdjustmentNone,
+		FeatureTradingDates: []string{"2026-12-24"},
+		OutcomeTradingDates: []string{"2026-12-25"},
+		QualityStatus: app.QualityValid,
+		Securities: []app.CrossSectionalResearchSecurity{{
+			Membership: app.CrossSectionalResearchMembership{
+				SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
+				Symbol: "600000.SH", StatusOnDecision: "listing_date_on_or_before_decision_date",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityDegraded,
+			},
+			FeatureBars: []app.CrossSectionalResearchBar{},
+			OutcomeBars: []app.CrossSectionalResearchBar{},
+			QualityStatus: app.QualityDegraded,
+			MissingReasons: []string{"historical_security_identity_unavailable"},
+		}},
+	}
+	normalizeCrossSectionalAdjustmentVersions(&payload)
+	if payload.FeatureAdjustmentAlgorithmVersion != "none" || payload.OutcomeAdjustmentAlgorithmVersion != "none" {
+		t.Fatalf("unadjusted basis must keep its explicit version even without bars: feature=%q outcome=%q",
+			payload.FeatureAdjustmentAlgorithmVersion, payload.OutcomeAdjustmentAlgorithmVersion)
+	}
+	if err := payload.Validate(); err != nil {
+		t.Fatalf("a fully degraded member with missing bars should remain a valid snapshot: %v", err)
+	}
+}

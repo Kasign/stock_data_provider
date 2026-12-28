@@ -586,8 +586,16 @@ func invalidateCrossSectionalHistoricalIdentity(security *app.CrossSectionalRese
 func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResearchPayload) {
 	// 算法版本属于具体证券的数据序列，不要求整个证券池使用同一实现版本。
 	// 只有全体数据版本一致时才填写快照级摘要；版本不同时保留每根 K 线的真实版本。
-	payload.FeatureAdjustmentAlgorithmVersion = commonCrossSectionalFeatureAlgorithm(payload.Securities)
-	payload.OutcomeAdjustmentAlgorithmVersion = commonCrossSectionalOutcomeAlgorithm(payload.Securities)
+	if payload.FeatureAdjustmentBasis == app.AdjustmentNone {
+		payload.FeatureAdjustmentAlgorithmVersion = "none"
+	} else {
+		payload.FeatureAdjustmentAlgorithmVersion = commonCrossSectionalFeatureAlgorithm(payload.Securities)
+	}
+	if payload.OutcomeAdjustmentBasis == app.AdjustmentNone {
+		payload.OutcomeAdjustmentAlgorithmVersion = "none"
+	} else {
+		payload.OutcomeAdjustmentAlgorithmVersion = commonCrossSectionalOutcomeAlgorithm(payload.Securities)
+	}
 	for index := range payload.Securities {
 		security := &payload.Securities[index]
 		if len(security.FeatureBars) != len(payload.FeatureTradingDates) {
