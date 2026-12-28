@@ -1,15 +1,23 @@
 # WebUI 接入现状与部署验收清单
 
-- 版本：2026-12-05 首次建立。
+- 版本：2026-12-28 更新。
 - 基线：`repair_all @ e6256e5772dfd9ff9989bfdd8a40bc6573ad13aa`（与 `origin/repair_all` 同步）。
 - 目的：区分部署后页面上看到的"未接入"是**设计内 Pending**还是**真实接入缺口**，作为部署验收的对照表。
 - 方法：前端 `web/src/api.js` 导出的请求 helper 与请求路径、后端 `internal/marketdata/httpapi/openapi.yaml` 与 `internal/server/bootstrap/router.go` 注册路由逐条核对；前端能力状态解析函数与写死值逐处核对。
 - 注意：本清单描述当前代码事实，不等于真实数据或部署验收通过。CI/真机证据不与本清单互相替代。
 
+## 2026-12-28 策略、回测与横截面因子研究接入状态
+
+- 策略定义 API 支持 Owner Session 创建、列表、读取及追加不可变版本；Researchflow 可固定 `strategy_ref/strategy_version` 执行策略评估。
+- 单证券日线回测通过独立 `quant.backtest` 模板创建 Run；成本假设显式提交，服务端从 Data 授权日线 Snapshot 读取 OHLC，输出成交、每日资金/持仓/权益账本和限制说明。
+- 横截面因子研究提供单日与多日期两种 Researchflow 模板，WebUI 展示 Rank IC、分层收益、样本覆盖和质量降级信息。
+- Browser Smoke Run `52292801190`、WebUI Checks Run `52292801244`、Required Checks Run `52292801231` 在代码 HEAD `3f42216` 均成功；后端 MariaDB/Redis Worker L3 与 Go Test Suite 分别由 Runs `52292144424`、`52292144431` 验证成功。
+- 以上自动化不替代 NAS 真实 Provider 配置、实际账户操作和双浏览器历史回读；这些现场项仍待部署执行。
+
 ## 1. 结论摘要
 
 1. 页面上的"未接入 / 待接入"**不是部署失败或 API 报错**，而是前端主动把对应能力状态置为 `supported:false` 后渲染的 Pending 文案。
-2. 10 个一级 Tab 中，**6 个已接真实服务端 API**（市场总览、行情、自选股、研究中心、股票详情、系统/设置），**4 个是设计内 Pending**（选股、策略与回测、问股、学习中心）。另有通知列表、告警、新闻线索为设计内 Pending。
+2. 策略与回测已接入服务端能力：策略定义/不可变版本管理、固定策略版本评估、单证券日线回测及持久化结果读取均有真实 API/Run 链路；横截面因子研究支持单日与多日期模式。选股、问股、学习中心等未实现能力仍保持 Pending，不得通过改状态值伪装接入。
 3. 逐路径核对结果：前端 `api.js` 发出的每个请求路径，后端都注册了对应路由；**没有发现"前端调用了但后端不存在"的漂移**。
 4. 真正需要部署前提的是数据类 API：字段值依赖 DB/Redis、Provider 凭据与 Provider 实际可用；缺凭据时页面会显示质量状态或未支持，而不是"未接入"。
 5. 2026-12-05 追加改造：把"后端已注册、前端未消费"的通知渠道/订阅查询与四类授权策略只读查看接入设置页（详见第 5.1 节）。
@@ -34,7 +42,7 @@
 | 研究中心 | 已接入 | `views/research/run.js`：Run 创建/查询/取消、授权结果、完整报告 | `/api/v1/researchflow/runs`、`/runs/{ref}`、`/runs/{ref}/cancel`、`/runs/{ref}/results`、`/runs/{ref}/result` | Owner Session；DB/Redis；Quant 结果链；报告型模板与 Projector 装配 |
 | 股票详情 | 已接入 | `stock-research.js`、`data-diagnostics.js`、`existing-api-tools.js`：报价、日 K、档案、板块、财务、公告、资金流、筹码、估值、交易状态 | `/api/v1/quotes/{symbol}`、`/api/v1/bars/{symbol}/daily`、`/api/v1/stocks/{symbol}/*`、`/api/v1/bundles/{symbol}` | 各 Provider 能力与凭据；个股公告走东方财富 announcements 开关 |
 | 选股 | 设计内 Pending | `screening-state.js` 要求 `supported===true`，初始化写死 `false` | 无服务端选股 API（本地筛选，非全市场扫描） | 无；页面只做已加载分页的本地筛选/导出 |
-| 策略与回测 | 设计内 Pending | `REFRESH_BUTTON_CONTEXT.quant` 明示"回测接口待接入" | 无回测 API | 无；只显示结构与空态，不生成绩效数字 |
+| 策略与回测 | 已接入 | `quant-strategies.js`：策略创建/列表/版本追加、Researchflow 策略评估与独立日线回测 Run；`quant-factor-research.js`：单日/多日期横截面因子研究 | Owner Quant Strategy API、Researchflow Run/Result/Stage Output API | Owner Session；MariaDB/Redis Worker；Data 授权日线 Snapshot；Provider 配置与真实数据质量 |
 | 问股 | 设计内 Pending | `chat-state.js` + `app.js` 写死 `supported:false` | 无 Agent 会话/模型消费者路由 | 无；页面只展示入口与待接入状态 |
 | 学习中心 | 设计内 Pending | `REFRESH_BUTTON_CONTEXT.learn` 明示"知识接口待接入" | 无内容接口 | 无；不内置示例文章或虚构进度 |
 | 系统状态 | 已接入（部分子能力 Pending） | `app.js` → `analysisLiveness`(healthz)、`analysisHealth`(readyz)、`getDataSources`、`getDataSourcesDiagnostics`、探针与历史 | `/healthz`、`/api/readyz`、`/api/v1/data-sources{,/diagnostics,/probe,/probe/history}` | Owner Session；Provider 配置；健康/就绪检查对 DB/Redis 的依赖 |
@@ -47,7 +55,7 @@
 | 页面文案 | 前端位置 | 状态来源 | 分类 |
 |---|---|---|---|
 | 选股 API / 任务 API 尚未接入 | `views/screening/index.js:310,334` | `screening-state.js`：`supported!==true` → `unavailable`；`app.js:3854-3857` 写死 `supported:false` | 设计内 Pending |
-| 回测接口待接入 | `shell/refresh-context.js:10` | 刷新按钮文案，无对应请求 | 设计内 Pending |
+|（已移除）回测接口待接入 | 旧版本 `shell/refresh-context.js` 文案 | 当前策略与回测页面已提供真实提交、轮询和结果读取；不得沿用旧 Pending 判断 | 历史文案已过期 |
 | Agent API 待接入 | `app.js:847`、`chat-state.js` | `app.js:3852` 写死 `supported:false` | 设计内 Pending |
 | 知识接口待接入 | `shell/refresh-context.js:12` | 刷新按钮文案，无对应请求 | 设计内 Pending |
 | 告警 API 尚未接入 | `app.js:885,894`、`alert-state.js` | `app.js:3858-3862` 写死 `supported:false` | 设计内 Pending |
@@ -125,4 +133,4 @@ API 层还新增了写 helper（`publishNotificationChannelVersion`、`appendNot
 1. 用浏览器登录 Owner Session 后打开各已接入页面，确认返回的是服务端数据且 `quality_status` 字段有效；缺字段显示 `—`，不补零。
 2. 系统状态页运行健康检查，确认 `/healthz`、`/api/readyz`、`/api/v1/data-sources*` 均返回预期状态；`unknown` 不等于 0。
 3. 研究中心创建一个 `report.research` Run，待终态后确认完整报告视图能读取到 `/runs/{ref}/result` 的 2.0.0 报告；无报告时页面应保留降级结果而非报错。
-4. Pending 页面应保持"待接入"文案；若出现模拟绩效、虚构通知或伪报告，说明越过了 fail-closed 边界，属缺陷。
+4. 未实现的选股、问股、学习中心等页面应保持"待接入"文案；策略与回测、因子研究不得再显示无依据的 Pending。若出现伪造绩效、虚构通知或伪报告，说明越过了 fail-closed 边界，属缺陷。
