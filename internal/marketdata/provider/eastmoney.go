@@ -1417,7 +1417,7 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		"fields1": []string{"f1,f2,f3,f4,f5,f6"},
 		"fields2": []string{"f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61"},
 		"klt":     []string{"101"},
-		"fqt":     []string{"0"},
+		"fqt":     []string{"1"},
 		"beg":     []string{"0"},
 		"end":     []string{providerNowUTC().Format("20060102")},
 		"lmt":     []string{"210"},
