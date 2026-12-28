@@ -93,6 +93,26 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	return snapshot, nil
 }
 
+
+func crossSectionalResearchBatchManifestJSON(payload app.CrossSectionalResearchBatchPayload, payloadFingerprint string) ([]byte, error) {
+	return json.Marshal(struct {
+		SchemaVersion      string `json:"schema_version"`
+		CallerRef          string `json:"caller_ref"`
+		PurposeCode        string `json:"purpose_code"`
+		ResearchSystemAsOf string `json:"research_system_as_of"`
+		TradingCalendarRef string `json:"trading_calendar_ref"`
+		FirstDecisionDate  string `json:"first_decision_date"`
+		LastDecisionDate   string `json:"last_decision_date"`
+		PayloadFingerprint string `json:"payload_fingerprint"`
+	}{
+		app.CrossSectionalResearchBatchManifestSchemaVersion,
+		payload.CallerRef, payload.PurposeCode, payload.ResearchSystemAsOf, payload.TradingCalendarRef,
+		payload.Snapshots[0].Payload.DecisionDate,
+		payload.Snapshots[len(payload.Snapshots)-1].Payload.DecisionDate,
+		payloadFingerprint,
+	})
+}
+
 func canonicalCrossSectionalResearchBatchSnapshotJSON(snapshot app.CrossSectionalResearchBatchSnapshot) ([]byte, []byte, error) {
 	if err := snapshot.Verify(); err != nil {
 		return nil, nil, fmt.Errorf("cross-sectional research batch is invalid: %w", err)
