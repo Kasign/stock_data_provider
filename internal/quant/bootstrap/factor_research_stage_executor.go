@@ -61,8 +61,8 @@ func (e quantFactorResearchStageExecutor) ExecuteStage(ctx context.Context, requ
 	if err := quantstage.ValidateFactorResearchQualitySummaryJSON(qualityJSON); err != nil {
 		return quantStageFailed(request, "quant_factor_research_quality_invalid", err), nil
 	}
-	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorResearchOutputType, SchemaVersion: quantstage.FactorResearchSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
-	if quality.ResultStatus != "completed" || quality.QualityStatus != "valid" || output.Payload.RankICStatus != "completed" || output.Payload.GroupReturnStatus != "completed" || output.Payload.SampleCount == 0 {
+	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorResearchOutputType, SchemaVersion: quantstage.FactorResearchStageOutputSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
+	if quality.ResultStatus != "completed" || quality.QualityStatus != "valid" || quality.RankICStatus != "completed" || quality.GroupReturnStatus != "completed" || quality.SampleCount == 0 {
 		return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptDegraded, StageStatus: stageport.StageDegraded, ProviderResult: providerResult, ReasonCodes: []string{"quant_factor_research_insufficient_data"}}, nil
 	}
 	return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded, ProviderResult: providerResult}, nil
@@ -107,8 +107,8 @@ func (e quantFactorResearchSeriesStageExecutor) ExecuteStage(ctx context.Context
 	if err := quantstage.ValidateFactorResearchSeriesQualitySummaryJSON(qualityJSON); err != nil {
 		return quantStageFailed(request, "quant_factor_research_series_quality_invalid", err), nil
 	}
-	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorResearchSeriesOutputType, SchemaVersion: quantstage.FactorResearchSeriesSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
-	if quality.ResultStatus != "completed" || quality.QualityStatus != "valid" || output.Payload.DecisionCount == 0 || output.Payload.ICSeries == nil || output.Payload.ICSeries.SampleCount < 2 {
+	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorResearchSeriesOutputType, SchemaVersion: quantstage.FactorResearchSeriesStageOutputSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
+	if quality.ResultStatus != "completed" || quality.QualityStatus != "valid" || quality.DecisionCount < 2 || quality.ICSampleCount < 2 {
 		return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptDegraded, StageStatus: stageport.StageDegraded, ProviderResult: providerResult, ReasonCodes: []string{"quant_factor_research_series_insufficient_data"}}, nil
 	}
 	return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptSucceeded, StageStatus: stageport.StageSucceeded, ProviderResult: providerResult}, nil
