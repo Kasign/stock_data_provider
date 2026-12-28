@@ -12,6 +12,7 @@ import {
   getDailyBarsAccessPolicy,
   getSecurityStatusFactsAccessPolicy,
   getOrderBookFactsAccessPolicy,
+  getCrossSectionalResearchAccessPolicy,
   publishAccessPolicyVersion
 } from "../src/api.js";
 
@@ -95,7 +96,7 @@ test("notification channel_ref/subscription_id 必须合法且不可注入路径
   });
 });
 
-test("data policy 三个数据类各自读取，不复用日线策略", async () => {
+test("data policy 各数据类独立读取，不复用日线策略", async () => {
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
@@ -105,11 +106,13 @@ test("data policy 三个数据类各自读取，不复用日线策略", async ()
     await getDailyBarsAccessPolicy(settings);
     await getSecurityStatusFactsAccessPolicy(settings);
     await getOrderBookFactsAccessPolicy(settings);
+    await getCrossSectionalResearchAccessPolicy(settings);
   });
   assert.deepEqual(seen.map((r) => r.url), [
     "/api/v1/owner/data/daily-bars-access-policy",
     "/api/v1/owner/data/security-status-facts-access-policy",
-    "/api/v1/owner/data/order-book-facts-access-policy"
+    "/api/v1/owner/data/order-book-facts-access-policy",
+    "/api/v1/owner/data/cross-sectional-research-access-policy"
   ]);
 });
 
@@ -124,10 +127,18 @@ test("data policy publish 显式发送 schema_version 与 expected_current_versi
       policy_version: "v2",
       policy: { schema_version: "1.0.0", status: "approved" }
     });
+    await publishAccessPolicyVersion({}, "cross-sectional-research-access-policy", {
+      expected_current_version: null,
+      policy_version: "cross-sectional-v1",
+      policy: { schema_version: "1.0.0", status: "approved" }
+    });
   });
   assert.equal(seen[0].url, "/api/v1/owner/data/daily-bars-access-policy/versions");
   assert.equal(seen[0].method, "POST");
   assert.equal(seen[0].headers["X-CSRF-Token"], "admin-csrf");
+  assert.equal(seen[1].url, "/api/v1/owner/data/cross-sectional-research-access-policy/versions");
+  assert.equal(seen[1].method, "POST");
+  assert.equal(seen[1].headers["X-CSRF-Token"], "admin-csrf");
   const body = JSON.parse(seen[0].body);
   assert.equal(body.schema_version, "1.0.0");
   assert.equal(body.expected_current_version, "v1");

@@ -452,3 +452,61 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 		t.Fatalf("facts POST conflict = %d %s", conflict.Code, conflict.Body.String())
 	}
 }
+
+
+func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testing.T) {
+	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
+	current := dataPolicyHTTPTestCurrent()
+	current.Version.PolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
+	manager := &dataPolicyHTTPRefManagerFake{
+		dataPolicyHTTPManagerFake: &dataPolicyHTTPManagerFake{},
+		refCurrent: current,
+	}
+	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
+
+	getResponse := httptest.NewRecorder()
+	handler.ServeHTTP(getResponse, httptest.NewRequest(
+		http.MethodGet, "/api/v1/owner/data/cross-sectional-research-access-policy", nil,
+	))
+	if getResponse.Code != http.StatusOK {
+		t.Fatalf("cross-sectional policy GET = %d %s", getResponse.Code, getResponse.Body.String())
+	}
+	var body dataPolicyResponse
+	if err := json.Unmarshal(getResponse.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.PolicyRef != marketdataauthorization.CrossSectionalResearchPolicyRef ||
+		len(manager.currentRefs) != 1 || manager.currentRefs[0] != marketdataauthorization.CrossSectionalResearchPolicyRef {
+		t.Fatalf("cross-sectional policy GET reused another data class: body=%+v refs=%v", body, manager.currentRefs)
+	}
+
+	publishBody := `{
+		"schema_version":"1.0.0",
+		"expected_current_version":"policy-v1",
+		"policy_version":"policy-v2",
+		"policy":{
+			"schema_version":"1.0.0",
+			"status":"approved",
+			"allowed_subjects":["principal:service:quant"],
+			"allowed_purposes":["quant_analysis"],
+			"required_scopes":["data:read"],
+			"effective_at":"2026-11-23T11:59:00Z",
+			"expires_at":null
+		}
+	}`
+	publishRequest := httptest.NewRequest(
+		http.MethodPost, "/api/v1/owner/data/cross-sectional-research-access-policy/versions",
+		strings.NewReader(publishBody),
+	)
+	publishRequest.Header.Set("Content-Type", "application/json")
+	publishResponse := httptest.NewRecorder()
+	handler.ServeHTTP(publishResponse, publishRequest)
+	if publishResponse.Code != http.StatusCreated {
+		t.Fatalf("cross-sectional policy POST = %d %s", publishResponse.Code, publishResponse.Body.String())
+	}
+	if manager.refPublishCalled != 1 || len(manager.publishedRefs) != 1 ||
+		manager.publishedRefs[0] != marketdataauthorization.CrossSectionalResearchPolicyRef {
+		t.Fatalf("cross-sectional policy POST used another data class: calls=%d refs=%v",
+			manager.refPublishCalled, manager.publishedRefs)
+	}
+}

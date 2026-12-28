@@ -866,7 +866,8 @@ export function getResearchflowTemplates(settings, signal) {
 const DATA_POLICY_PATHS = Object.freeze({
   "daily-bars-access-policy": "/api/v1/owner/data/daily-bars-access-policy",
   "security-status-facts-access-policy": "/api/v1/owner/data/security-status-facts-access-policy",
-  "order-book-facts-access-policy": "/api/v1/owner/data/order-book-facts-access-policy"
+  "order-book-facts-access-policy": "/api/v1/owner/data/order-book-facts-access-policy",
+  "cross-sectional-research-access-policy": "/api/v1/owner/data/cross-sectional-research-access-policy"
 });
 
 function dataPolicyPath(policyRef) {
@@ -885,6 +886,10 @@ export function getSecurityStatusFactsAccessPolicy(settings, signal) {
 
 export function getOrderBookFactsAccessPolicy(settings, signal) {
   return ownerRequest(settings, DATA_POLICY_PATHS["order-book-facts-access-policy"], { signal });
+}
+
+export function getCrossSectionalResearchAccessPolicy(settings, signal) {
+  return ownerRequest(settings, DATA_POLICY_PATHS["cross-sectional-research-access-policy"], { signal });
 }
 
 export function publishAccessPolicyVersion(settings, policyRef, body, signal) {

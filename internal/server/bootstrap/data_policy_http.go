@@ -70,6 +70,12 @@ func newDataPolicyHTTPHandlerWithDependencies(
 		manager:       handler.manager,
 		policyRef:     marketdatacontract.OrderBookFactsPolicyRef,
 	}
+	researchHandler := &dataPolicyHTTPHandler{
+		authenticator: handler.authenticator,
+		cookieName:    handler.cookieName,
+		manager:       handler.manager,
+		policyRef:     marketdatacontract.CrossSectionalResearchPolicyRef,
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/owner/data/daily-bars-access-policy", handler.current)
 	mux.HandleFunc("POST /api/v1/owner/data/daily-bars-access-policy/versions", handler.publish)
@@ -79,6 +85,9 @@ func newDataPolicyHTTPHandlerWithDependencies(
 	// 盘口事实是日内快照数据类：策略与交易状态事实分开发布、分开撤销。
 	mux.HandleFunc("GET /api/v1/owner/data/order-book-facts-access-policy", orderBookHandler.current)
 	mux.HandleFunc("POST /api/v1/owner/data/order-book-facts-access-policy/versions", orderBookHandler.publish)
+	// 横截面研究快照是独立数据类，必须使用独立授权策略，不复用日线策略。
+	mux.HandleFunc("GET /api/v1/owner/data/cross-sectional-research-access-policy", researchHandler.current)
+	mux.HandleFunc("POST /api/v1/owner/data/cross-sectional-research-access-policy/versions", researchHandler.publish)
 	return mux, nil
 }
 
