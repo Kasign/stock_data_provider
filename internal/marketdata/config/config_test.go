@@ -92,6 +92,9 @@ func TestDefaultProviderCapabilitiesMatchDomesticPolicy(t *testing.T) {
 	if !defaults.Providers["netease"].Quote {
 		t.Fatalf("NetEase domestic quote capability must match configs/providers.json: %+v", defaults.Providers["netease"])
 	}
+	if !defaults.Providers["eastmoney"].MarketCapitalFlow {
+		t.Fatalf("Eastmoney market-wide capital flow must be enabled by default: %+v", defaults.Providers["eastmoney"])
+	}
 }
 
 func TestLoadStockSearchCapabilityEnvironmentOverrides(t *testing.T) {
