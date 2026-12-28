@@ -175,11 +175,12 @@ func validStrategyEvaluationStatus(value string) bool {
 
 // 总体状态仅用于描述两个规则组的综合质量，不作为入场或退出动作。
 func aggregateStrategyEvaluationOutputStatus(entry, exit string) string {
-	if entry == "not_matched" || exit == "not_matched" {
-		return "not_matched"
-	}
+	// 与 Application Evaluator 保持相同优先级，避免未知数据被另一组的未命中掩盖。
 	if entry == "not_evaluable" || exit == "not_evaluable" {
 		return "not_evaluable"
+	}
+	if entry == "not_matched" || exit == "not_matched" {
+		return "not_matched"
 	}
 	return "matched"
 }
