@@ -440,7 +440,7 @@ func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *tes
 	capabilities := &ResearchflowCapabilities{}
 	got := capabilities.ResearchflowStageResultTypes()
 	for stageCode, resultType := range map[string]string{
-		quantstage.FactorResearchStageCode: "factor_research",
+		quantstage.FactorResearchStageCode:       "factor_research",
 		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
 	} {
 		if got[stageCode] != resultType {
