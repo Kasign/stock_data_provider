@@ -25,8 +25,10 @@ const (
 	StrategyEvaluationSchemaVersion   = quantstage.StrategyEvaluationSchemaVersion
 	FactorResearchStageCode           = quantstage.FactorResearchStageCode
 	FactorResearchOutputType          = quantstage.FactorResearchOutputType
-	FactorResearchSchemaVersion       = quantstage.FactorResearchSchemaVersion
+	FactorResearchSchemaVersion                 = quantstage.FactorResearchSchemaVersion
+	FactorResearchStageOutputSchemaVersion      = quantstage.FactorResearchStageOutputSchemaVersion
 	FactorResearchSeriesStageCode     = quantstage.FactorResearchSeriesStageCode
 	FactorResearchSeriesOutputType    = quantstage.FactorResearchSeriesOutputType
-	FactorResearchSeriesSchemaVersion = quantstage.FactorResearchSeriesSchemaVersion
+	FactorResearchSeriesSchemaVersion           = quantstage.FactorResearchSeriesSchemaVersion
+	FactorResearchSeriesStageOutputSchemaVersion = quantstage.FactorResearchSeriesStageOutputSchemaVersion
 )
