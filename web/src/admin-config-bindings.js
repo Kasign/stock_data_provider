@@ -57,7 +57,7 @@ function fieldValue(doc, selector) {
 /** 绑定设置页管理配置查询。settings 与 api.js 使用同一份 Root Server 设置。 */
 export function bindAdminConfig({ document: doc = globalThis.document, settings = {} } = {}) {
   if (!doc?.querySelector) {
-    return { refreshPolicies: async () => {}, refreshRuntimeConfig: async () => {}, runLLMProbe: async () => {} };
+    return { refreshRuntimeConfig: async () => {}, runLLMProbe: async () => {} };
   }
   // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
   let currentChannel = null;
@@ -326,11 +326,8 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     }
   }
 
-  // 内部数据授权策略由服务端维护，不作为普通用户设置项暴露。
-  const refreshPolicies = async () => {};
-
   doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
   doc.querySelector("#runtime-llm-probe")?.addEventListener("click", () => { void runLLMProbe(); });
   doc.querySelector("#runtime-notification-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
-  return { refreshPolicies, refreshRuntimeConfig, runLLMProbe };
+  return { refreshRuntimeConfig, runLLMProbe };
 }
