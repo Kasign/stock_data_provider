@@ -109,7 +109,6 @@ func TestFetchMarketCapitalFlowRejectsFutureEndDate(t *testing.T) {
 	}
 }
 
-
 func TestFetchMarketCapitalFlowRejectsNonFiniteAmounts(t *testing.T) {
 	for _, rawAmount := range []string{"NaN", "+Inf", "-Inf"} {
 		doer := &eastmoneyMarketCapitalFlowTestDoer{
