@@ -19,6 +19,12 @@ type (
 	ResearchDataSnapshot            = quantresearchdata.ResearchDataSnapshot
 	ResearchDataSnapshotCreator     = quantresearchdata.ResearchDataSnapshotCreator
 	ResearchDataSnapshotReader      = quantresearchdata.ResearchDataSnapshotReader
+	ResearchDataSnapshotBatchRequest = quantresearchdata.ResearchDataSnapshotBatchRequest
+	ResearchDataSnapshotBatchReferences = quantresearchdata.ResearchDataSnapshotBatchReferences
+	ResearchDataSnapshotBatchReadRequest = quantresearchdata.ResearchDataSnapshotBatchReadRequest
+	ResearchDataSnapshotBatch = quantresearchdata.ResearchDataSnapshotBatch
+	ResearchDataSnapshotBatchCreator = quantresearchdata.ResearchDataSnapshotBatchCreator
+	ResearchDataSnapshotBatchReader = quantresearchdata.ResearchDataSnapshotBatchReader
 	ResearchUniverseKind            = quantresearchdata.ResearchUniverseKind
 	ResearchUniverseSpec            = quantresearchdata.ResearchUniverseSpec
 	ResearchUniverseMembership      = quantresearchdata.ResearchUniverseMembership
@@ -30,6 +36,9 @@ type (
 const (
 	ResearchDataPurposeCode         = quantresearchdata.ResearchDataPurposeCode
 	ResearchDataSnapshotPayloadKind = quantresearchdata.ResearchDataSnapshotPayloadKind
+	ResearchDataSnapshotBatchPayloadKind = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
+	ResearchDataSnapshotBatchManifestSchemaVersion = quantresearchdata.ResearchDataSnapshotBatchManifestSchemaVersion
+	ResearchDataSnapshotBatchPayloadSchemaVersion = quantresearchdata.ResearchDataSnapshotBatchPayloadSchemaVersion
 	ResearchUniverseExplicitSymbols = quantresearchdata.ResearchUniverseExplicitSymbols
 )
 
