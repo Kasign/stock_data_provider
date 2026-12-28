@@ -173,7 +173,7 @@ export function bindQuantFactorResearch({ getSettings }) {
   function showFeedback(message, error = false) {
     if (!feedback) return;
     feedback.hidden = false;
-    feedback.className = error ? "notice is-error" : "notice";
+    feedback.className = error ? "notice notice-danger" : "notice notice-info";
     feedback.textContent = message || "";
   }
 

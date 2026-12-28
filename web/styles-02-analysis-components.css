@@ -705,3 +705,12 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
   .report-fields-grid { grid-template-columns: minmax(0, 1fr); }
   .report-reason-card, .report-news-card, .report-claim-card, .report-quant-card { padding: 11px; }
 }
+
+
+/* 横截面因子研究：外层纵向排布，内部字段按双列响应式排列。 */
+.quant-factor-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.quant-factor-form > .feature-form-grid {
+  margin-top: 0;
+}
