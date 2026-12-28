@@ -57,6 +57,8 @@ func (r *AuthorizedCrossSectionalResearchBatchSnapshotReader) Read(
 		ref.SubjectRef != subjectRef || ref.ResourceRef != snapshotRef || ref.PurposeCode != purpose ||
 		len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
 		policySnapshot.SchemaVersion != "1.0.0" || policySnapshot.SnapshotRef != ref.PolicyVersion ||
+		current.Version.PolicyType != authorization.DataAccessPolicyType ||
+		current.Version.PolicyRef != authorization.CrossSectionalResearchPolicyRef ||
 		len(policySnapshot.Policies) != 1 ||
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.CrossSectionalResearchPolicyRef ||
