@@ -442,7 +442,7 @@ func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *tes
 	if len(reportTypes) != 4 || reportTypes[quantstage.FactorResearchStageCode] != "" {
 		t.Fatalf("report projector ResultType map must remain limited to four report stages: %v", reportTypes)
 	}
-	got := capabilities.ResearchflowAllStageResultTypes()
+	got := capabilities.ResearchflowExtendedStageResultTypes()
 	for stageCode, resultType := range map[string]string{
 		quantstage.FactorResearchStageCode:       "factor_research",
 		quantstage.FactorResearchSeriesStageCode: "factor_research_series",
@@ -452,7 +452,7 @@ func TestResearchflowStageResultTypesIncludesCrossSectionalFactorResearch(t *tes
 		}
 	}
 	got[quantstage.FactorResearchStageCode] = "mutated"
-	if capabilities.ResearchflowAllStageResultTypes()[quantstage.FactorResearchStageCode] != "factor_research" {
+	if capabilities.ResearchflowExtendedStageResultTypes()[quantstage.FactorResearchStageCode] != "factor_research" {
 		t.Fatal("mutating returned result type map changed Quant capability state")
 	}
 }
