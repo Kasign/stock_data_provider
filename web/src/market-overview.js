@@ -108,11 +108,21 @@ export function buildMarketCapitalFlowRowModel(item) {
  return {
   netAmount:formatMarketCapitalFlowAmount(item?.net_amount_cny),
   extraLargeNetAmount:formatMarketCapitalFlowAmount(item?.extra_large_net_inflow_cny),
+  extraLargeNetRate:formatPercent(item?.extra_large_net_inflow_rate_percent),
   largeNetAmount:formatMarketCapitalFlowAmount(item?.large_net_inflow_cny),
+  largeNetRate:formatPercent(item?.large_net_inflow_rate_percent),
   mediumNetAmount:formatMarketCapitalFlowAmount(item?.medium_net_inflow_cny),
+  mediumNetRate:formatPercent(item?.medium_net_inflow_rate_percent),
   smallNetAmount:formatMarketCapitalFlowAmount(item?.small_net_inflow_cny),
+  smallNetRate:formatPercent(item?.small_net_inflow_rate_percent),
   netAmountRate:formatPercent(item?.net_amount_rate_percent)
  };
+}
+function marketCapitalFlowTierCell(row,amount,rate,directionValue) {
+ const td=el("td",dir(directionValue));
+ td.append(el("strong","market-table-primary",amount));
+ td.append(el("small","market-table-secondary","比例 "+rate));
+ row.append(td);
 }
 export function buildMarketCapitalFlowChartModel(items) {
  const rows=sortedHistory(items);
@@ -362,10 +372,10 @@ function renderMarketCapitalFlow(data) {
    const sz=el("td");sz.append(el("strong","market-table-primary",formatPrice(item.close_sz)),el("small","market-table-secondary","涨跌 "+formatPercent(item.change_percent_sz)));row.append(sz);
    const rowModel=buildMarketCapitalFlowRowModel(item);
    cell(row,rowModel.netAmount,dir(item.net_amount_cny));
-   cell(row,rowModel.extraLargeNetAmount,dir(item.extra_large_net_inflow_cny));
-   cell(row,rowModel.largeNetAmount,dir(item.large_net_inflow_cny));
-   cell(row,rowModel.mediumNetAmount,dir(item.medium_net_inflow_cny));
-   cell(row,rowModel.smallNetAmount,dir(item.small_net_inflow_cny));
+   marketCapitalFlowTierCell(row,rowModel.extraLargeNetAmount,rowModel.extraLargeNetRate,item.extra_large_net_inflow_cny);
+   marketCapitalFlowTierCell(row,rowModel.largeNetAmount,rowModel.largeNetRate,item.large_net_inflow_cny);
+   marketCapitalFlowTierCell(row,rowModel.mediumNetAmount,rowModel.mediumNetRate,item.medium_net_inflow_cny);
+   marketCapitalFlowTierCell(row,rowModel.smallNetAmount,rowModel.smallNetRate,item.small_net_inflow_cny);
    cell(row,rowModel.netAmountRate,dir(item.net_amount_rate_percent));root.append(row);
   });
  }
