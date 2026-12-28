@@ -354,6 +354,7 @@ function renderMarketCapitalFlow(data) {
  meta("market-capital-flow-meta",["请求 "+(data?.start_date||"未报告")+" 至 "+(data?.end_date||"未报告"),"返回 "+count(items.length)+" / "+count(data?.total)+" 条","来源 "+(data?.source||"未报告"),"版本 "+(data?.source_version||"未报告"),"采集时间 "+formatDateTime(data?.fetched_at)]);
  qualityReasons("market-capital-flow-reasons",data?.quality_reasons);
  renderFlowReference(items);
+ renderMarketCapitalFlowChart(items);
 }
 export function bindMarketOverview(getSettings,onSelectStock) {
  const controllers={},generation={indices:0,breadth:0,sectors:0,pool:0,hot:0,news:0};let sectorType="industry",sectorMetric="change",sectorDirection="up",sectorLimit=10,poolType="up",poolDate="",poolLimit=30,hotType="popular",hotLimit=20,refreshGenerations=Object.create(null);
