@@ -61,6 +61,7 @@ func (s *DataService) MarketCapitalFlow(ctx context.Context, startDate, endDate 
 		}
 	}
 	failures := make([]string, 0, len(providers))
+	var degradedCandidate *model.MarketCapitalFlowSnapshot
 	for _, p := range activeProviders {
 		if err := ctx.Err(); err != nil {
 			return nil, false, err
@@ -81,17 +82,76 @@ func (s *DataService) MarketCapitalFlow(ctx context.Context, startDate, endDate 
 			failures = append(failures, p.Name()+": "+validateErr.Error())
 			continue
 		}
-		if data, marshalErr := json.Marshal(snapshot); marshalErr == nil {
+		if snapshot.QualityStatus == model.QualityValid {
+			// valid 优先返回；只有更高质量结果才能提前结束 Provider 回退。
+			if data, marshalErr := json.Marshal(snapshot); marshalErr == nil {
+				if cacheErr := s.cache.Set(ctx, key, data, 15*time.Minute); cacheErr != nil && s.logger != nil {
+					s.logger.Warn("cache market capital flow failed", "provider", p.Name(), "error", cacheErr)
+				}
+			}
+			return snapshot, false, nil
+		}
+		// degraded 保留为候选，继续检查后续来源是否有更完整的市场观测。
+		if betterMarketCapitalFlowSnapshot(snapshot, degradedCandidate) {
+			degradedCandidate = snapshot
+		}
+	}
+	if degradedCandidate != nil {
+		if data, marshalErr := json.Marshal(degradedCandidate); marshalErr == nil {
 			if cacheErr := s.cache.Set(ctx, key, data, 15*time.Minute); cacheErr != nil && s.logger != nil {
-				s.logger.Warn("cache market capital flow failed", "provider", p.Name(), "error", cacheErr)
+				s.logger.Warn("cache degraded market capital flow failed", "provider", degradedCandidate.Source, "error", cacheErr)
 			}
 		}
-		return snapshot, false, nil
+		return degradedCandidate, false, nil
 	}
 	if len(failures) == 0 {
 		return nil, false, errors.New("no market-capital-flow provider is available")
 	}
 	return nil, false, fmt.Errorf("all market-capital-flow providers failed: %s", strings.Join(failures, "; "))
+}
+
+
+func betterMarketCapitalFlowSnapshot(candidate, current *model.MarketCapitalFlowSnapshot) bool {
+	if candidate == nil {
+		return false
+	}
+	if current == nil {
+		return true
+	}
+	if candidate.Total != current.Total {
+		return candidate.Total > current.Total
+	}
+	coverage := func(snapshot *model.MarketCapitalFlowSnapshot) int {
+		count := 0
+		for _, item := range snapshot.Items {
+			for _, value := range []*float64{
+				item.CloseSH, item.ChangePercentSH, item.CloseSZ, item.ChangePercentSZ,
+				item.NetAmountCNY, item.NetAmountRatePercent, item.ExtraLargeNetInflowCNY,
+				item.ExtraLargeNetInflowRatePct, item.LargeNetInflowCNY, item.LargeNetInflowRatePercent,
+				item.MediumNetInflowCNY, item.MediumNetInflowRatePercent, item.SmallNetInflowCNY,
+				item.SmallNetInflowRatePercent,
+			} {
+				if value != nil {
+					count++
+				}
+			}
+		}
+		return count
+	}
+	if candidateCoverage, currentCoverage := coverage(candidate), coverage(current); candidateCoverage != currentCoverage {
+		return candidateCoverage > currentCoverage
+	}
+	candidateLatest, currentLatest := "", ""
+	if len(candidate.Items) > 0 {
+		candidateLatest = candidate.Items[len(candidate.Items)-1].TradeDate
+	}
+	if len(current.Items) > 0 {
+		currentLatest = current.Items[len(current.Items)-1].TradeDate
+	}
+	if candidateLatest != currentLatest {
+		return candidateLatest > currentLatest
+	}
+	return candidate.FetchedAt.After(current.FetchedAt)
 }
 
 func validateMarketCapitalFlowSnapshot(startDate, endDate string, snapshot *model.MarketCapitalFlowSnapshot) error {
