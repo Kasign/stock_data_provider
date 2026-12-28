@@ -28,6 +28,7 @@ test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", 
     }
   });
   assert.equal(command.schema_version, "1.1.0");
+  assert.equal(QUANT_BACKTEST_TEMPLATE.version, "1.0.1");
   assert.equal(command.template_ref, QUANT_BACKTEST_TEMPLATE.ref);
   assert.equal(command.template_version, QUANT_BACKTEST_TEMPLATE.version);
   assert.equal(command.parameters.strategy_ref, "strategy_0123456789abcdef");
@@ -358,7 +359,7 @@ test("buildReportResearchCommand 只提交量化参数，News 由服务端在 Ru
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.4.0");
+  assert.equal(command.template_version, "1.4.1");
   assert.equal(command.schema_version, "1.2.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
@@ -379,7 +380,9 @@ test("报告模板身份与量化模板身份互不影响", () => {
   assert.notEqual(REPORT_RESEARCH_TEMPLATE.ref, QUANT_RESEARCH_TEMPLATE.ref);
   const quant = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k2", asOfDate: "2026-11-27" });
   assert.equal(Object.keys(quant.parameters.stages).length, 4);
+  assert.equal(QUANT_RESEARCH_TEMPLATE.version, "1.4.1");
   assert.equal(quant.template_ref, "quant.research");
+  assert.equal(quant.template_version, QUANT_RESEARCH_TEMPLATE.version);
 });
 
 test("projectStrategyEvaluationView 校验策略 Stage Output 身份和规则明细", () => {
@@ -405,8 +408,8 @@ test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () 
   const view = projectTemplateCatalog({
     schema_version: "1.0.0",
     templates: [
-      { template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" },
-      { template_ref: "report.research", template_version: "1.4.0", output_kind: "complete_report" }
+      { template_ref: "quant.research", template_version: "1.4.1", output_kind: "summary_only" },
+      { template_ref: "report.research", template_version: "1.4.1", output_kind: "complete_report" }
     ],
     complete_report_available: true
   });
