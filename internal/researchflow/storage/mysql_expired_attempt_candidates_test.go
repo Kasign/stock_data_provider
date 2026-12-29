@@ -63,7 +63,7 @@ func TestMariaDBExpiredAttemptCandidatesAndReclaim(t *testing.T) {
 			Run: domain.Run{
 				Ref: runRefs[index], Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "expired-attempt-template",
+				TemplateRef:         "expired-attempt-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "expired-attempt-correlation-" + suffix,
 			},
