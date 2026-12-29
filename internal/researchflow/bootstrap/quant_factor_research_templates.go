@@ -27,8 +27,8 @@ func buildQuantFactorResearchWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearch template prerequisites are incomplete")
 	}
-	if registry.Fingerprint() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearch Output Registry version mismatch: %q", registry.Fingerprint())
+	if registry.Fingerprint() != identity.RegistryFingerprint {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearch Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
@@ -96,8 +96,8 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearchSeries template prerequisites are incomplete")
 	}
-	if registry.Fingerprint() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearchSeries Output Registry version mismatch: %q", registry.Fingerprint())
+	if registry.Fingerprint() != identity.RegistryFingerprint {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearchSeries Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
