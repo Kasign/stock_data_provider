@@ -203,8 +203,13 @@ export function bindQuantStrategies({ getSettings }) {
       }
     }
     if (limitations) {
+      const warmupStatusLabels = {
+        available: "完整", degraded: "降级", insufficient: "不足", unavailable: "不可用"
+      };
       limitations.textContent = [
         ...(Array.isArray(result.limitations) ? result.limitations : []),
+        ...(view.warmup ? ["指标预热：" + warmupStatusLabels[view.warmup.status] +
+          "（" + view.warmup.usable_bar_count + "/" + view.warmup.trading_day_count + " 个交易日）"] : []),
         ...(Array.isArray(view.warnings) ? view.warnings : [])
       ].join("；");
     }
