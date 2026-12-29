@@ -136,6 +136,10 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 	bars := make([]quantbacktest.Bar, 0, len(input.Bars))
 	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(input.Bars))
 	metricHistory := make([]StrategyDailyBar, 0, len(input.WarmupBars)+len(input.Bars))
+	excludedDates := append([]string(nil), input.ExcludedDates...)
+	sort.Strings(excludedDates)
+	excludedIndex := 0
+	historyStart := 0
 	previousDate := ""
 	for index, bar := range input.WarmupBars {
 		if !validDailyBacktestDate(bar.TradeDate) || bar.TradeDate >= input.StartDate ||
@@ -143,14 +147,15 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 			(bar.QualityStatus != "valid" && bar.QualityStatus != "degraded") {
 			return quantbacktest.Result{}, fmt.Errorf("%w: warm-up bars must be valid, ascending and before the requested range", ErrStrategyEvaluationInput)
 		}
+		for excludedIndex < len(excludedDates) && excludedDates[excludedIndex] < bar.TradeDate {
+			if excludedDates[excludedIndex] > previousDate {
+				historyStart = index
+			}
+			excludedIndex++
+		}
 		metricHistory = append(metricHistory, bar)
 		previousDate = bar.TradeDate
 	}
-	metricHistory = append(metricHistory, input.Bars...)
-	excludedDates := append([]string(nil), input.ExcludedDates...)
-	sort.Strings(excludedDates)
-	excludedIndex := 0
-	historyStart := 0
 	for index, bar := range input.Bars {
 		if err := ctx.Err(); err != nil {
 			return quantbacktest.Result{}, err
@@ -166,16 +171,17 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 		}
 
 		// 被排除的交易日会切断指标预热窗口；不跨越缺失日拼接历史样本。
+		historyIndex := len(input.WarmupBars) + index
 		for excludedIndex < len(excludedDates) && excludedDates[excludedIndex] < bar.TradeDate {
 			if excludedDates[excludedIndex] > previousDate {
-				historyStart = index
+				historyStart = historyIndex
 			}
 			excludedIndex++
 		}
+		metricHistory = append(metricHistory, bar)
 		bars = append(bars, quantbacktest.Bar{
 			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close,
 		})
-		historyIndex := len(input.WarmupBars) + index
 		evaluation, err := backtester.evaluator.EvaluateDailyBars(
 			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
 			metricHistory[historyStart:historyIndex+1],
