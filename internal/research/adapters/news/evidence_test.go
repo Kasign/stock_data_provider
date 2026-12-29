@@ -17,13 +17,9 @@ type evidenceQueryFake struct {
 	requests []newscontract.GetEvidenceRequest
 }
 
-func (f *evidenceQueryFake) GetEvidence(_ context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
+func (f *evidenceQueryFake) Execute(_ context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	f.requests = append(f.requests, request)
 	return f.record, f.err
-}
-
-func (f *evidenceQueryFake) ListEvidence(context.Context, newscontract.ListEvidenceRequest) (newscontract.ResearchEvidencePage, error) {
-	return newscontract.ResearchEvidencePage{}, errors.New("not used")
 }
 
 type researchPortFake struct {
