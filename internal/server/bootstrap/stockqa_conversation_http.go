@@ -488,4 +488,3 @@ func projectStockQAConversation(value stockqa.Conversation) stockQAConversationI
 	}
 	return item
 }
-
