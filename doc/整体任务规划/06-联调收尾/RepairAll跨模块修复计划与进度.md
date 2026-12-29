@@ -1,3 +1,16 @@
+## 2026-12-29 模块间调用边界第一轮审查与收敛
+
+- **基线**：开始时 `repair_all` HEAD 为 `e7381ce76ecd826fb09c3caa0919974bcecfb3b8`；当前代码 HEAD 以分支引用为准。
+- **审查范围**：重新读取根 `AGENTS.md`，检查 Data、Quant、Researchflow、News、StockQA、Server 的模块公开接口、Bootstrap Capabilities、关键 Adapter 和实际消费者。
+- **重要纠偏**：Quant SMA20/Factor/Trend 已有 Run-scoped DailyBars Snapshot 复用；Data→Quant 事实 Adapter 已有公共引用、Verify 和身份校验函数；Researchflow StagePort/ModuleCapabilities 已形成稳定执行协议。这些现有成果保留，不重复建设。
+- **确认的边界问题**：StockQA 会话 HTTP Handler 原先直接调用 `ConversationRepository` 完成创建、列表、详情、删除和消息分页，而提问提交走 `QuestionApplication`。这使同一模块的应用用例分散在 Server 与 StockQA 两处。
+- **已实施**：新增 `internal/stockqa/conversation_application.go`，将会话创建、列表、详情、删除和消息分页收回 StockQA Application；会话 ID、创建时间和默认标题由 StockQA 负责。Server Handler 只保留认证、HTTP 参数校验、游标编解码和响应投影；Owner 身份仍由认证上下文注入，Repository 继续执行 Owner 条件查询。
+- **测试**：新增 `conversation_application_test.go`，调整 `stockqa_conversation_http_test.go` 使用 StockQA Application 装配。未改变 HTTP 契约、数据库 Schema、分页顺序和消息持久化语义。
+- **当前验证限制**：中间提交 `9fa471e43b2de9e594ff8c7ba629172ca5513704` 曾触发 Go Test Suite，但运行在测试步骤前被后续提交取消；最终 HEAD `27f25726c4d1e414f39a9fc782ad448420ee6d75` 尚无可确认的完整 Go Test、Race、Vet 或 CI 结果。因此本项代码已提交，自动化验证状态仍为 NOT_RUN/未完成，不能标记验收通过。
+- **下一步**：继续审查 Data→Quant 协议所有权和 Server 组合根。重点检查 Data Contract 是否稳定覆盖实际消费者、事实快照 Adapter 是否仍有实质重复，以及 Quant/Researchflow 的结果读取和关联校验是否有不必要的跨模块编排。只修改源码能够证明存在的问题，不重做已有协议。
+
+---
+
 ## 2026-12-28 横截面因子研究生产闭环与策略/回测回归验收
 
 - **阶段 1 完成：** QSR-003 单日研究与 QSR-004 多日期研究已接通 Data Snapshot/Batch Snapshot、Quant Stage Adapter、Researchflow Template、Output Registry/Schema、Server 组合根及授权结果读取；复用既有 Rank IC、分层收益和 IC 序列 Application，不重复建设算法。
