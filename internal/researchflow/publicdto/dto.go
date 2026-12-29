@@ -83,8 +83,8 @@ type RunAttempt struct {
 }
 
 type RunAttemptsResponse struct {
-	RunRef        string       `json:"run_ref"`
-	Attempts      []RunAttempt `json:"attempts"`
+	RunRef   string       `json:"run_ref"`
+	Attempts []RunAttempt `json:"attempts"`
 }
 
 func RunAttemptsFromApplication(runRef string, values []application.AttemptSnapshot) RunAttemptsResponse {
@@ -113,7 +113,7 @@ type CreateRunRequest struct {
 // ToApplicationCommand returns an isolated Application command after public JSON decoding.
 func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
 	return application.CreateRunCommand{
-		IdempotencyKey: request.IdempotencyKey,
+		IdempotencyKey:    request.IdempotencyKey,
 		TemplateRef:       request.TemplateRef,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
 		Parameters:        append(json.RawMessage(nil), request.Parameters...),
