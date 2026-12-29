@@ -73,12 +73,12 @@ func validStageOutputReadFixture() (
 	}
 	payload := StageOutputResource{
 		Ref: outputRef, RunRef: run.Ref, StageRef: stage.Ref, AttemptRef: attempt.Ref,
-		Kind: "payload", StageCode: stage.Code, 
+		Kind: "payload", StageCode: stage.Code,
 		RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		OutputType: "quant.sma20_result",
-		SchemaRef: "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
-		Content:   []byte(`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`),
-		CreatedAt: "2026-11-24T10:11:12.123456789Z",
+		OutputType:          "quant.sma20_result",
+		SchemaRef:           "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
+		Content:             []byte(`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`),
+		CreatedAt:           "2026-11-24T10:11:12.123456789Z",
 	}
 	quality := payload
 	quality.Ref = qualityRef
@@ -87,7 +87,7 @@ func validStageOutputReadFixture() (
 	quality.Content = []byte(`{"quality_status":"valid"}`)
 	expectation := StageOutputExpectation{
 		StageCode: stage.Code, OutputType: payload.OutputType,
-		SchemaRef: payload.SchemaRef,
+		SchemaRef:               payload.SchemaRef,
 		QualitySummarySchemaRef: quality.SchemaRef,
 		PayloadValidator: func(raw json.RawMessage) error {
 			if !json.Valid(raw) {
