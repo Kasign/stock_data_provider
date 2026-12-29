@@ -35,7 +35,7 @@ var (
 	ErrInvalidTemplateDefinition  = errors.New("notification: invalid template definition")
 	ErrTemplateImmutable          = errors.New("notification: template version is immutable")
 	ErrUnknownTemplate            = errors.New("notification: unknown template version")
-	ErrTemplateEventMismatch      = errors.New("notification: template event schema mismatch")
+	ErrTemplateEventMismatch      = errors.New("notification: template event type mismatch")
 	ErrTemplateVariableNotAllowed = errors.New("notification: template variable is not allowlisted")
 	ErrUnusedTemplateBinding      = errors.New("notification: unused template variable binding")
 	ErrUnsupportedTemplateSyntax  = errors.New("notification: unsupported template syntax")
@@ -58,7 +58,7 @@ func (l Limits) Validate() error {
 	return nil
 }
 
-// Definition binds one immutable template version to one exact event schema.
+// Definition binds one immutable template version to one event type.
 // VariableBindings maps a template variable name to a JSON Pointer relative to payload.
 type Definition struct {
 	TemplateID       string            `json:"template_id"`
