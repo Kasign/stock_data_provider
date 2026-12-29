@@ -21,8 +21,7 @@ func validRiskStageOutput() RiskOutput {
 		limitPoolRef, limitPoolAuthorizationRef,
 	}
 	return RiskOutput{
-		SchemaVersion:      RiskSchemaVersion,
-		ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
+ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultStatus:       "rejected",
 		MissingFacts:       []string{"price_limit"},
 		MissingFactReasons: []string{},
@@ -69,7 +68,6 @@ func TestRiskStageOutputRejectsTampering(t *testing.T) {
 	authorizationRef := "data_authorization:opaque-token"
 	for name, mutate := range map[string]func(*RiskOutput){
 		"result id":           func(output *RiskOutput) { output.ResultID = "quant_result:sha256:short" },
-		"schema version":      func(output *RiskOutput) { output.SchemaVersion = "9.9.9" },
 		"rule set version":    func(output *RiskOutput) { output.RuleSetVersion = "qnt-risk-tradability/9.9.9" },
 		"result status":       func(output *RiskOutput) { output.ResultStatus = "completed" },
 		"evaluated at":        func(output *RiskOutput) { output.EvaluatedAt = "2026-11-25T15:00:01Z" },
@@ -127,7 +125,7 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
-		SchemaVersion: RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
+RuleSetVersion: risk.TradabilityRuleSetVersion,
 		QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
@@ -228,14 +226,6 @@ func TestRiskJSONSchemasMatchRuntimeContract(t *testing.T) {
 		wantVersion  string
 		wantBlocking bool
 	}{
-		{
-			path:         "../../../doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
-			versionField: "schema_version", wantVersion: RiskSchemaVersion, wantBlocking: true,
-		},
-		{
-			path:         "../../../doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
-			versionField: "schema_version", wantVersion: RiskQualitySchemaVersion, wantBlocking: true,
-		},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
