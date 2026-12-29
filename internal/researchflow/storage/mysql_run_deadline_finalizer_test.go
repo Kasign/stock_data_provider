@@ -12,7 +12,7 @@ func TestFinalizeDeadlineRunRejectsNonDeadlineTermination(t *testing.T) {
 	repository := &MySQLRunRepository{}
 	record := application.DeadlineFinalizationRecord{
 		RunRef: "run-1", ExpectedVersion: 2, ResultSummaryRef: "summary-1",
-OutboxRef: "outbox-1",
+		OutboxRef:      "outbox-1",
 		TerminalStatus: domain.RunFailed, TerminationReason: "user_cancelled",
 	}
 	if _, err := repository.FinalizeDeadlineRun(context.Background(), record); err == nil {
