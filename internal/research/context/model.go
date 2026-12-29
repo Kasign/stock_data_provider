@@ -44,15 +44,15 @@ const (
 )
 
 type SectionRef struct {
-	SectionID      string        `json:"section_id"`
-	SourceOwner    SourceOwner   `json:"source_owner"`
-	SourceRefs     []string      `json:"source_refs"`
-	EvidenceRefs   []string      `json:"evidence_refs"`
-	QualityStatus  QualityStatus `json:"quality_status"`
-	Required       bool          `json:"required"`
-	Included       bool          `json:"included"`
-	AssembledAt    time.Time     `json:"assembled_at"`
-	SystemAsOf     time.Time     `json:"system_as_of"`
+	SectionID     string        `json:"section_id"`
+	SourceOwner   SourceOwner   `json:"source_owner"`
+	SourceRefs    []string      `json:"source_refs"`
+	EvidenceRefs  []string      `json:"evidence_refs"`
+	QualityStatus QualityStatus `json:"quality_status"`
+	Required      bool          `json:"required"`
+	Included      bool          `json:"included"`
+	AssembledAt   time.Time     `json:"assembled_at"`
+	SystemAsOf    time.Time     `json:"system_as_of"`
 }
 
 type OmittedSection struct {
