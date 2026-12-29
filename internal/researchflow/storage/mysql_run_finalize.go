@@ -13,14 +13,12 @@ import (
 
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
 var ErrRunAlreadyFinalized = errors.New("Researchflow run is already finalized")
 
 const (
 	runFinalizedEventType   = "researchflow.run.terminal"
-	runFinalizedEventSchema = "1.0.0"
 )
 
 // RunFinalization is the persistence boundary for an already domain-aggregated
@@ -30,13 +28,11 @@ type RunFinalization struct {
 	RunRef               string
 	ExpectedVersion      uint64
 	ResultSummaryRef     string
-	SummarySchemaVersion string
 	OutboxRef            string
 	TerminalStatus       domain.RunStatus
 	TerminationReason    string
 	Summary              domain.ResultSummary
 	ResultRef            string
-	ResultSchemaVersion  string
 	ResultPayload        json.RawMessage
 }
 
@@ -49,7 +45,6 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	}
 	if strings.TrimSpace(input.RunRef) == "" || len(input.RunRef) > 255 ||
 		strings.TrimSpace(input.ResultSummaryRef) == "" || len(input.ResultSummaryRef) > 255 ||
-		strings.TrimSpace(input.SummarySchemaVersion) == "" || len(input.SummarySchemaVersion) > 32 ||
 		strings.TrimSpace(input.OutboxRef) == "" || len(input.OutboxRef) > 255 ||
 		input.ExpectedVersion == ^uint64(0) {
 		return false, errors.New("Researchflow finalization identity or version is invalid")
@@ -62,13 +57,11 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	}
 	// 每个终态都必须保存完整报告或诊断报告，不能只保存 ResultSummary。
 	if strings.TrimSpace(input.ResultRef) == "" || len(input.ResultRef) > 255 ||
-		input.ResultSchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
 		(input.TerminalStatus != domain.RunSucceeded && input.TerminalStatus != domain.RunPartial &&
 			input.TerminalStatus != domain.RunFailed && input.TerminalStatus != domain.RunCancelled) {
 		return false, errors.New("Researchflow terminal finalization requires a valid RunResult identity")
 	}
 	var identity struct {
-		SchemaVersion     string `json:"schema_version"`
 		RunRef            string `json:"run_ref"`
 		ReportStatus      string `json:"report_status"`
 		RunStatus         string `json:"run_status"`
@@ -81,7 +74,7 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		ResultSummary *domain.ResultSummary `json:"result_summary"`
 	}
 	if !json.Valid(input.ResultPayload) || json.Unmarshal(input.ResultPayload, &identity) != nil ||
-		identity.SchemaVersion != input.ResultSchemaVersion || identity.RunRef != input.RunRef {
+		identity.RunRef != input.RunRef {
 		return false, errors.New("Researchflow RunResult payload is missing or does not match the Run")
 	}
 	switch identity.ReportStatus {
@@ -310,22 +303,22 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 	idempotencyKey := "researchflow:" + hex.EncodeToString(idempotencyFingerprint[:])
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_result_summaries
-		(result_summary_ref, run_ref, schema_version, payload, created_at)
+		(result_summary_ref, run_ref, payload, created_at)
 		VALUES (?, ?, ?, ?, ?)`,
-		input.ResultSummaryRef, input.RunRef, input.SummarySchemaVersion, string(summaryPayload), finishedAt); err != nil {
+		input.ResultSummaryRef, input.RunRef, string(summaryPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow ResultSummary: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_run_results
-		(result_ref, run_ref, schema_version, payload, created_at)
+		(result_ref, run_ref, payload, created_at)
 		VALUES (?, ?, ?, ?, ?)`,
-		input.ResultRef, input.RunRef, input.ResultSchemaVersion, string(input.ResultPayload), finishedAt); err != nil {
+		input.ResultRef, input.RunRef, string(input.ResultPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow RunResult: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_outbox
-		(outbox_ref, run_ref, event_type, schema_version, idempotency_key, correlation_id,
+		(outbox_ref, run_ref, event_type, idempotency_key, correlation_id,
 		payload_fingerprint, payload, created_at, published_at, attempt_count, last_error_code)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, NULL)`,
-		input.OutboxRef, input.RunRef, runFinalizedEventType, runFinalizedEventSchema,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, NULL)`,
+		input.OutboxRef, input.RunRef, runFinalizedEventType,
 		idempotencyKey, correlationID, fingerprintHex,
 		string(eventPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow terminal Outbox event: %w", err)
@@ -371,10 +364,10 @@ func (r *MySQLRunRepository) FinalizeDeadlineRun(ctx context.Context, record app
 	}
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
-		ResultSummaryRef: record.ResultSummaryRef, SummarySchemaVersion: record.SummarySchemaVersion,
+		ResultSummaryRef: record.ResultSummaryRef,
 		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
-		ResultRef: record.ResultRef, ResultSchemaVersion: record.ResultSchemaVersion, ResultPayload: record.ResultPayload,
+		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
 }
 
