@@ -340,18 +340,26 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		return errors.New("backtest warm-up without usable bars must be marked insufficient")
 	}
 	declared := make(map[string]string, len(w.Sources))
+	previousSource := ""
 	for _, source := range w.Sources {
 		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
-			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) {
-			return errors.New("backtest warm-up source evidence is invalid")
+			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) ||
+			(previousSource != "" && source.SourceRef <= previousSource) {
+			return errors.New("backtest warm-up sources must be valid, unique and sorted")
 		}
 		declared[source.SourceRef] = source.ProviderInterfaceVersion
+		previousSource = source.SourceRef
+	}
+	tradingDateSet := make(map[string]bool, len(w.TradingDates))
+	for _, date := range w.TradingDates {
+		tradingDateSet[date] = true
 	}
 	used := make(map[string]bool, len(w.Sources))
 	previous = ""
 	for index, bar := range w.Bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < w.StartDate || bar.TradeDate > w.EndDate ||
-			bar.TradeDate >= p.StartDate || (previous != "" && bar.TradeDate <= previous) {
+			bar.TradeDate >= p.StartDate || !tradingDateSet[bar.TradeDate] ||
+			(previous != "" && bar.TradeDate <= previous) {
 			return fmt.Errorf("backtest warm-up bar %d date is invalid or unordered", index)
 		}
 		version, ok := declared[bar.SourceRef]
@@ -378,12 +386,19 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		used[bar.SourceRef] = true
 		previous = bar.TradeDate
 	}
+	for _, excluded := range w.ExcludedBars {
+		if excluded.Reason == "" || (excluded.TradeDate != "" &&
+			(!validCloseSeriesDate(excluded.TradeDate) || !tradingDateSet[excluded.TradeDate])) {
+			return errors.New("backtest warm-up excluded-bar evidence is invalid")
+		}
+	}
 	for _, source := range w.Sources {
 		if !used[source.SourceRef] {
 			return fmt.Errorf("backtest warm-up source %q is unused", source.SourceRef)
 		}
 	}
 	if w.Status == "available" && (len(w.Bars) != len(w.TradingDates) ||
+		len(w.ExcludedBars) != 0 || w.CoverageEvidence.ExpectedTradingDays != len(w.TradingDates) ||
 		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid ||
 		w.CoverageEvidence.CalendarQualityStatus != QualityValid ||
 		!validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) {
