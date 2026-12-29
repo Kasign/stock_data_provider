@@ -152,8 +152,8 @@ func TestDailyBarsBacktestSnapshotCreatorRecordsMissingFormalTradingDays(t *test
 	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
 	payload := &app.DailyBarsBacktestPayload{
 		TradingCalendarRef: "calendar-selection-ref",
-		QualityStatus: app.QualityValid,
-		Warnings: []string{},
+		QualityStatus:      app.QualityValid,
+		Warnings:           []string{},
 		Bars: []app.DailyBarsBacktestBar{
 			{TradeDate: "2026-01-01"},
 			{TradeDate: "2026-01-05"},
