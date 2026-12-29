@@ -90,9 +90,13 @@ func (c *DailyBarsBacktestSnapshotCreator) recordMissingFormalTradingDays(
 		ctx, query.StartDate, query.EndDate, *query.SystemObservedAtCutoff,
 	)
 	if err != nil || calendar.CalendarRef != payload.TradingCalendarRef ||
-		calendar.StartDate != query.StartDate || calendar.EndDate != query.EndDate {
+		calendar.StartDate != query.StartDate || calendar.EndDate != query.EndDate ||
+		len(calendar.TradingDates) == 0 {
 		addWarning("formal_trading_calendar_gap_check_unavailable")
 		return
+	}
+	if calendar.QualityStatus != app.QualityValid {
+		addWarning("formal_trading_calendar_quality_degraded")
 	}
 	firstDate := payload.Bars[0].TradeDate
 	barDates := make(map[string]bool, len(payload.Bars))
