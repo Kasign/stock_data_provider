@@ -17,9 +17,11 @@ type strategyVersionReaderFake struct {
 	gotVersion uint64
 }
 
-func (fake *strategyVersionReaderFake) GetVersion(_ context.Context, ref string, version uint64) (quantstrategy.Version, error) {
-	fake.gotRef, fake.gotVersion = ref, version
-	return fake.version, fake.err
+func (fake *strategyVersionReaderFake) Get(_ context.Context, ref string) (quantstrategy.Strategy, error) {
+	fake.gotRef = ref
+	return quantstrategy.Strategy{
+		Ref: fake.version.StrategyRef, CurrentVersion: fake.version.Number, Definition: fake.version.Definition,
+	}, fake.err
 }
 
 func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *testing.T) {
@@ -75,8 +77,8 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	if err := json.Unmarshal(envelope.Stages["quant.factor"], &factor); err != nil {
 		t.Fatal(err)
 	}
-	if reader.gotRef != "strategy-1" || reader.gotVersion != 7 {
-		t.Fatalf("preparer did not load the pinned strategy version: %+v", reader)
+	if reader.gotRef != "strategy-1" {
+		t.Fatalf("preparer did not load the current strategy: %+v", reader)
 	}
 	if len(factor.FactorCodes) != 3 ||
 		factor.FactorCodes[0] != "ma20_distance" ||
@@ -114,8 +116,8 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 		string(got.StrategyDefinition.Rules) != string(definition.Rules) {
 		t.Fatalf("standalone backtest did not freeze its strategy definition: %+v", got.StrategyDefinition)
 	}
-	if reader.gotRef != "strategy-backtest" || reader.gotVersion != 3 {
-		t.Fatalf("backtest preparer read another strategy selection: %+v", reader)
+	if reader.gotRef != "strategy-backtest" {
+		t.Fatalf("backtest preparer did not load the current strategy: %+v", reader)
 	}
 }
 

@@ -14,7 +14,7 @@ import (
 // strategyVersionReader 在创建 Run 时读取策略定义；定义随后写入 Run 输入快照。
 // 后续 Stage 不应再依赖可变的策略管理记录。
 type StrategyVersionReader interface {
-	GetVersion(context.Context, string, uint64) (quantstrategy.Version, error)
+	Get(context.Context, string) (quantstrategy.Strategy, error)
 }
 
 // StrategyRunInputPreparer 将当前策略定义冻结到 Run 输入，并自动派生本次需要生产的指标。
@@ -74,26 +74,25 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return append(json.RawMessage(nil), parameters...), nil
 	}
 	var stage strategyRunStageParameters
-	if err := json.Unmarshal(rawStrategy, &stage); err != nil ||
-		stage.StrategyRef == "" || stage.StrategyVersion == 0 {
+	if err := json.Unmarshal(rawStrategy, &stage); err != nil || stage.StrategyRef == "" {
 		return nil, errors.New("quant.research strategy_ref and strategy_version are required")
 	}
 
-	// 创建 Run 时读取所选策略定义，并将其复制到 Run 输入，后续执行不再依赖策略仓库。
-	version, err := p.versions.GetVersion(ctx, stage.StrategyRef, stage.StrategyVersion)
+	// Run 创建时读取策略当前定义；不再按前端传入的历史版本选择规则。
+	current, err := p.versions.Get(ctx, stage.StrategyRef)
 	if err != nil {
-		return nil, fmt.Errorf("load Quant strategy version %s/%d: %w", stage.StrategyRef, stage.StrategyVersion, err)
+		return nil, fmt.Errorf("load current Quant strategy %s: %w", stage.StrategyRef, err)
 	}
-	if version.StrategyRef != stage.StrategyRef || version.Number != stage.StrategyVersion {
-		return nil, fmt.Errorf("Quant strategy version reader returned %s/%d for requested %s/%d",
-			version.StrategyRef, version.Number, stage.StrategyRef, stage.StrategyVersion)
+	if current.Ref != stage.StrategyRef || current.CurrentVersion == 0 {
+		return nil, errors.New("Quant strategy reader returned an invalid current strategy")
 	}
+	stage.StrategyVersion = current.CurrentVersion
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 
 	// Run 必须携带创建时的完整定义快照。策略后续覆盖编辑时，不会改变已创建 Run 的执行规则。
-	definitionSnapshot, err := json.Marshal(version.Definition)
+	definitionSnapshot, err := json.Marshal(current.Definition)
 	if err != nil {
 		return nil, fmt.Errorf("encode Quant strategy definition snapshot: %w", err)
 	}
@@ -107,7 +106,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, fmt.Errorf("encode Quant strategy Run snapshot: %w", err)
 	}
 
-	rules, err := quantstrategy.ParseRuleSet(version.Rules)
+	rules, err := quantstrategy.ParseRuleSet(current.Rules)
 	if err != nil {
 		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
 	}
@@ -186,14 +185,15 @@ func (p *StrategyRunInputPreparer) prepareBacktestParameters(
 		selection.StrategyRef == "" || selection.StrategyVersion == 0 {
 		return nil, errors.New("quant.backtest strategy_ref and strategy_version are required")
 	}
-	version, err := p.versions.GetVersion(ctx, selection.StrategyRef, selection.StrategyVersion)
+	current, err := p.versions.Get(ctx, selection.StrategyRef)
 	if err != nil {
-		return nil, fmt.Errorf("load Quant backtest strategy %s/%d: %w", selection.StrategyRef, selection.StrategyVersion, err)
+		return nil, fmt.Errorf("load current Quant backtest strategy %s: %w", selection.StrategyRef, err)
 	}
-	if version.StrategyRef != selection.StrategyRef || version.Number != selection.StrategyVersion {
-		return nil, errors.New("Quant backtest strategy reader returned a mismatched strategy version")
+	if current.Ref != selection.StrategyRef || current.CurrentVersion == 0 {
+		return nil, errors.New("Quant backtest strategy reader returned an invalid current strategy")
 	}
-	definition, err := json.Marshal(version.Definition)
+	values["strategy_version"], _ = json.Marshal(current.CurrentVersion)
+	definition, err := json.Marshal(current.Definition)
 	if err != nil {
 		return nil, fmt.Errorf("encode Quant backtest strategy definition: %w", err)
 	}
