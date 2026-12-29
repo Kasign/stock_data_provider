@@ -33,7 +33,7 @@ func newReportRouteTestHandler(t *testing.T, stub *researchflowReportReadStub) (
 	now := time.Date(2026, time.December, 5, 6, 0, 0, 0, time.UTC)
 	run := func(ref, status string) researchflowbootstrap.RunSnapshot {
 		return researchflowbootstrap.RunSnapshot{
-			SchemaVersion: "1.0.0", RunRef: ref, Status: status, Version: 1,
+			RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research",
 			TemplateVersion: "2.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_report", CreatedAt: now,
@@ -63,10 +63,10 @@ func newReportRouteTestHandler(t *testing.T, stub *researchflowReportReadStub) (
 }
 
 func TestResearchflowReportRouteReturnsPersistedReportVerbatim(t *testing.T) {
-	payload := json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run_report",` +
+	payload := json.RawMessage(`{"run_ref":"run_report",` +
 		`"system_as_of":"2026-12-05T06:00:00Z","conclusion":{"text":"x"},"explanation_status":"unconfigured"}`)
 	stub := &researchflowReportReadStub{record: researchflowbootstrap.RunResultRecord{
-		ResultRef: "run_result_01", RunRef: "run_report", SchemaVersion: "2.0.0", Payload: payload,
+		ResultRef: "run_result_01", RunRef: "run_report", Payload: payload,
 	}}
 	handler, cookie := newReportRouteTestHandler(t, stub)
 
@@ -82,17 +82,14 @@ func TestResearchflowReportRouteReturnsPersistedReportVerbatim(t *testing.T) {
 		t.Fatalf("report use case calls = %d refs = %v", stub.calls, stub.runRefs)
 	}
 	var body struct {
-		SchemaVersion       string          `json:"schema_version"`
 		RunRef              string          `json:"run_ref"`
 		ResultRef           string          `json:"result_ref"`
-		ResultSchemaVersion string          `json:"result_schema_version"`
 		Report              json.RawMessage `json:"report"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v; body=%s", err, response.Body.String())
 	}
-	if body.SchemaVersion != "1.0.0" || body.RunRef != "run_report" ||
-		body.ResultRef != "run_result_01" || body.ResultSchemaVersion != "2.0.0" {
+	if body.RunRef != "run_report" || body.ResultRef != "run_result_01" {
 		t.Fatalf("report envelope identity = %+v", body)
 	}
 	// The report body must be the persisted bytes, not a re-serialized struct.
@@ -145,8 +142,8 @@ func TestResearchflowReportRouteMapsMissingReportAndDenial(t *testing.T) {
 
 func TestResearchflowReportRouteRejectsBearerCredentials(t *testing.T) {
 	stub := &researchflowReportReadStub{record: researchflowbootstrap.RunResultRecord{
-		ResultRef: "run_result_01", RunRef: "run_report", SchemaVersion: "2.0.0",
-		Payload: json.RawMessage(`{"schema_version":"2.0.0","run_ref":"run_report"}`),
+		ResultRef: "run_result_01", RunRef: "run_report",
+		Payload: json.RawMessage(`{"run_ref":"run_report"}`),
 	}}
 	handler, _ := newReportRouteTestHandler(t, stub)
 	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_report/result", nil)
