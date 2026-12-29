@@ -143,7 +143,7 @@ func TestMarketCapitalFlowRejectsRowsWithoutCapitalFlowMetrics(t *testing.T) {
 	close := 3200.0
 	snapshot := &model.MarketCapitalFlowSnapshot{
 		StartDate: "2026-10-29", EndDate: "2026-10-29", Total: 1,
-		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", CloseSH: &close}},
+		Items:  []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", CloseSH: &close}},
 		Source: "tushare", SourceVersion: "tushare-moneyflow-mkt-dc-v1",
 		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 	}
@@ -156,7 +156,7 @@ func TestMarketCapitalFlowAcceptsPartialCapitalFlowMetrics(t *testing.T) {
 	rate := 0.25
 	snapshot := &model.MarketCapitalFlowSnapshot{
 		StartDate: "2026-10-29", EndDate: "2026-10-29", Total: 1,
-		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", NetAmountRatePercent: &rate}},
+		Items:  []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", NetAmountRatePercent: &rate}},
 		Source: "tushare", SourceVersion: "tushare-moneyflow-mkt-dc-v1",
 		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 	}
