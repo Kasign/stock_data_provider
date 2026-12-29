@@ -165,7 +165,7 @@ func TestBuildModuleWorkflowSetBuildsNewsAndQuantTemplatesFromDeclarations(t *te
 	}
 	for index, summary := range summaries {
 		value := set.templates[index]
-		if summary.Ref != value.Ref || summary.Version != value.Version ||
+		if summary.Ref != value.Ref ||
 			summary.OutputRegistryVersion != value.OutputRegistryVersion ||
 			summary.ResourcePolicyRef != value.ResourcePolicyRef {
 			t.Fatalf("workflow template summary[%d] = %+v, want identity for %+v", index, summary, value)
@@ -255,7 +255,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		if !ok {
 			t.Fatalf("module workflow set is missing %q", tc.ref)
 		}
-		if value.Version != tc.version || value.ParameterSchemaRef != tc.schemaRef ||
+		if value.ParameterSchemaRef != tc.schemaRef ||
 			value.OutputRegistryVersion != tc.registryVersion ||
 			value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 			value.RequiresHardRiskGate || len(value.Stages) != 1 {
@@ -282,7 +282,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	if !ok {
 		t.Fatal("module workflow set is missing quant.research")
 	}
-	if combined.Version != quantResearchWorkflowTemplateVersion ||
+	if combined.Ref != quantResearchWorkflowTemplateRef ||
 		combined.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		combined.ParameterScope != template.ParameterScopePerStage ||
 		combined.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
@@ -342,7 +342,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 
 	search := byRef[newsSearchWorkflowTemplateRef]
-	if search.Version != newsSearchWorkflowTemplateWithFeedVersion ||
+	if search.Ref != newsSearchWorkflowTemplateRef ||
 		search.ParameterSchemaRef != newsSearchParameterSchemaRef ||
 		search.OutputRegistryVersion != "4.1.0" ||
 		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
@@ -371,7 +371,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 
 	feed := byRef[newsFeedWorkflowTemplateRef]
-	if feed.Version != newsFeedWorkflowTemplateVersion ||
+	if feed.Ref != newsFeedWorkflowTemplateRef ||
 		feed.ParameterSchemaRef != newsFeedParameterSchemaRef ||
 		feed.OutputRegistryVersion != "4.1.0" ||
 		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
@@ -528,7 +528,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 		t.Fatalf("News Search frozen template is invalid: %v", err)
 	}
 	if value.Ref != newsSearchWorkflowTemplateRef ||
-		value.Version != newsSearchWorkflowTemplateVersion ||
+		
 		value.ParameterSchemaRef != newsSearchParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
@@ -572,7 +572,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *tes
 		t.Fatal(err)
 	}
 	if value.OutputRegistryVersion != registry.Version() ||
-		value.Version != newsSearchWorkflowTemplateWithFeedVersion {
+		{
 		t.Fatalf("combined News Registry must publish the immutable Search template version: %+v", value)
 	}
 }
@@ -623,7 +623,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 		t.Fatalf("News Feed frozen template is invalid: %v", err)
 	}
 	if value.Ref != newsFeedWorkflowTemplateRef ||
-		value.Version != newsFeedWorkflowTemplateVersion ||
+		
 		value.ParameterSchemaRef != newsFeedParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
@@ -673,7 +673,7 @@ func TestBuildQuantSMA20WorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != quantSMA20WorkflowTemplateRef || value.Version != quantSMA20WorkflowTemplateVersion ||
+	if value.Ref != quantSMA20WorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantSMA20ParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
@@ -691,7 +691,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != quantFactorWorkflowTemplateRef || value.Version != quantFactorWorkflowTemplateVersion ||
+	if value.Ref != quantFactorWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantFactorParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
@@ -709,7 +709,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != quantTrendWorkflowTemplateRef || value.Version != quantTrendWorkflowTemplateVersion ||
+	if value.Ref != quantTrendWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantTrendParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
@@ -727,7 +727,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.Ref != quantRiskWorkflowTemplateRef || value.Version != quantRiskWorkflowTemplateVersion ||
+	if value.Ref != quantRiskWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantRiskParameterSchemaRef ||
 		value.OutputRegistryVersion != identity.RegistryVersion ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
@@ -804,7 +804,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	if value == nil {
 		t.Fatal("module workflow set is missing quant.research")
 	}
-	if value.Version != quantResearchWorkflowTemplateVersion ||
+	if value.Ref != quantResearchWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		value.ParameterScope != template.ParameterScopePerStage ||
 		value.OutputRegistryVersion != quantResearchCombinedOutputRegistryVersion ||
@@ -867,10 +867,10 @@ func TestBuildModuleWorkflowSetDeclaresExactlyOneCompleteReportTemplate(t *testi
 	var complete []string
 	for _, value := range set.templates {
 		if value.ResolvedOutputKind() == template.OutputKindCompleteReport {
-			complete = append(complete, value.Ref+"@"+value.Version)
+			complete = append(complete, value.Ref)
 		}
 	}
-	if len(complete) != 1 || complete[0] != reportResearchWorkflowTemplateRef+"@"+reportResearchWorkflowTemplateVersion {
+	if len(complete) != 1 || complete[0] != reportResearchWorkflowTemplateRef {
 		t.Fatalf("complete_report templates = %v, want only %s", complete, reportResearchWorkflowTemplateRef)
 	}
 }

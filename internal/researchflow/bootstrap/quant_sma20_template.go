@@ -71,7 +71,6 @@ func buildQuantSMA20WorkflowTemplate(
 	}
 	value := template.WorkflowTemplate{
 		Ref:                   quantSMA20WorkflowTemplateRef,
-		Version:               quantSMA20WorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantSMA20ParameterSchemaRef,

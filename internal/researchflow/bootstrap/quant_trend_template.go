@@ -71,7 +71,6 @@ func buildQuantTrendWorkflowTemplate(
 	}
 	value := template.WorkflowTemplate{
 		Ref:                   quantTrendWorkflowTemplateRef,
-		Version:               quantTrendWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantTrendParameterSchemaRef,

@@ -54,7 +54,6 @@ func buildReportResearchWorkflowTemplate(
 
 	value := template.WorkflowTemplate{
 		Ref:                   reportResearchWorkflowTemplateRef,
-		Version:               reportResearchWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    reportResearchParameterSchemaRef,

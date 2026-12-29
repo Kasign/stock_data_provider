@@ -66,7 +66,6 @@ func buildQuantRiskWorkflowTemplate(
 	}
 	value := template.WorkflowTemplate{
 		Ref:                   quantRiskWorkflowTemplateRef,
-		Version:               quantRiskWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantRiskParameterSchemaRef,

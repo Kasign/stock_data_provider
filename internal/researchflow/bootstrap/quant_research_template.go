@@ -131,7 +131,6 @@ func buildQuantResearchWorkflowTemplate(
 	factorPropagation.OnSkipped = domain.PropagateNoImpact
 	value := template.WorkflowTemplate{
 		Ref:                   quantResearchWorkflowTemplateRef,
-		Version:               quantResearchWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantResearchParameterSchemaRef,
