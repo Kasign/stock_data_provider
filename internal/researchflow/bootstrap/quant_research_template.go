@@ -29,12 +29,12 @@ const (
 // 冻结 Stage 身份与 output descriptor。字段值由 Server 组合根从 quantbootstrap
 // 的权威常量填充，本模块只消费、不复制定义。
 type quantResearchTemplateContract struct {
-	SMAOutputRegistryVersion      string
-	FactorOutputRegistryVersion   string
-	TrendOutputRegistryVersion    string
-	RiskOutputRegistryVersion     string
-	StrategyOutputRegistryVersion string
-	CombinedRegistryVersion       string
+	SMAOutputRegistryFingerprint      string
+	FactorOutputRegistryFingerprint   string
+	TrendOutputRegistryFingerprint    string
+	RiskOutputRegistryFingerprint     string
+	StrategyOutputRegistryFingerprint string
+	CombinedRegistryFingerprint       string
 	SMAStageCode                  string
 	FactorStageCode               string
 	TrendStageCode                string
@@ -50,7 +50,7 @@ type quantResearchTemplateContract struct {
 func buildQuantResearchOutputRegistry(
 	descriptors []stageport.OutputRegistryDescriptor,
 	discriminators [][3]string,
-	registryVersion string,
+	
 ) (*stageoutput.Registry, error) {
 	entries := make([]stageport.OutputEntry, 0, len(descriptors))
 	for i, descriptor := range descriptors {
@@ -64,10 +64,7 @@ func buildQuantResearchOutputRegistry(
 		}
 		entries = append(entries, entry)
 	}
-	registry, err := application.BuildStageOutputRegistry(stageport.OutputRegistryDescriptor{
-		Version: registryVersion,
-		Entries: entries,
-	})
+	registry, err := application.BuildStageOutputRegistry(stageport.OutputRegistryDescriptor{Entries: entries})
 	if err != nil {
 		return nil, fmt.Errorf("build combined Quant Output Registry: %w", err)
 	}
@@ -111,15 +108,15 @@ func buildQuantResearchWorkflowTemplate(
 	if sma == nil || factor == nil || trend == nil || risk == nil || strategy == nil || policies == nil {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research template prerequisites are incomplete")
 	}
-	if sma.Version() != contract.SMAOutputRegistryVersion ||
-		factor.Version() != contract.FactorOutputRegistryVersion ||
-		trend.Version() != contract.TrendOutputRegistryVersion ||
-		risk.Version() != contract.RiskOutputRegistryVersion ||
-		strategy.Version() != contract.StrategyOutputRegistryVersion {
+	if sma.Fingerprint() != contract.SMAOutputRegistryFingerprint ||
+		factor.Fingerprint() != contract.FactorOutputRegistryFingerprint ||
+		trend.Fingerprint() != contract.TrendOutputRegistryFingerprint ||
+		risk.Fingerprint() != contract.RiskOutputRegistryFingerprint ||
+		strategy.Fingerprint() != contract.StrategyOutputRegistryFingerprint {
 		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registries do not match their frozen versions")
 	}
 	combined, err := buildQuantResearchOutputRegistry(
-		contract.StageDescriptors, contract.StageDiscriminators, contract.CombinedRegistryVersion,
+		contract.StageDescriptors, contract.StageDiscriminators,
 	)
 	if err != nil {
 		return template.WorkflowTemplate{}, nil, err
@@ -134,7 +131,7 @@ func buildQuantResearchWorkflowTemplate(
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantResearchParameterSchemaRef,
 		ParameterScope:        template.ParameterScopePerStage,
-		OutputRegistryVersion: combined.Version(),
+		OutputRegistryFingerprint: combined.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{

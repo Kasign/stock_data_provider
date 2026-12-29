@@ -27,13 +27,13 @@ func buildNewsFeedWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	registryVersion string,
+	
 	resourceRefs []string,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || policies == nil || schemas == nil || applicability == nil || len(resourceRefs) == 0 {
 		return template.WorkflowTemplate{}, errors.New("News Feed template prerequisites are incomplete")
 	}
-	if registry.Version() != registryVersion {
+	if registry.Fingerprint() == "" {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Feed Output Registry version mismatch: %q", registry.Version())
 	}
 	if newsFeedParameterSchemaRef == "" || newsFeedParameterSchemaVersion != "1.0.0" {
@@ -75,7 +75,7 @@ func buildNewsFeedWorkflowTemplate(
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    newsFeedParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(),
+		OutputRegistryFingerprint: registry.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.NewsFeedConfiguredSourcesRef,
 		Stages: []template.StageDefinition{{
 			Code:          newstagecontract.CollectFeedsStageCode,

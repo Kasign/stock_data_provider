@@ -33,7 +33,7 @@ func buildNewsSearchWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil || applicability == nil {
 		return template.WorkflowTemplate{}, errors.New("News Search template prerequisites are incomplete")
 	}
-	if registry.Version() != searchRegistryVersion && registry.Version() != feedRegistryVersion {
+	if registry.Fingerprint() != searchRegistryFingerprint && registry.Fingerprint() != feedRegistryFingerprint {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Search Output Registry version mismatch: %q", registry.Version())
 	}
 	if newsSearchParameterSchemaRef == "" || newsSearchParameterSchemaVersion != "1.0.0" {
@@ -85,7 +85,7 @@ func buildNewsSearchWorkflowTemplate(
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    newsSearchParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(),
+		OutputRegistryFingerprint: registry.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:          newstagecontract.SearchCandidatesStageCode,

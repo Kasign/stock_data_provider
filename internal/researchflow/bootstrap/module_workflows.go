@@ -33,7 +33,7 @@ type WorkflowTemplateSummary struct {
 	Ref                   string
 	OutputKind            string
 	CompleteReport        bool
-	OutputRegistryVersion string
+	OutputRegistryFingerprint string
 	ResourcePolicyRef     string
 }
 
@@ -49,7 +49,7 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 			Ref:                   workflowTemplate.Ref,
 			OutputKind:            outputKind,
 			CompleteReport:        outputKind == template.OutputKindCompleteReport,
-			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
+			OutputRegistryFingerprint: workflowTemplate.OutputRegistryFingerprint,
 			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
 		})
 	}
@@ -132,12 +132,12 @@ func BuildModuleWorkflowSet(
 		}
 		hasFeed := hasDeclaredStage(newsDeclaration, newsstagecontract.CollectFeedsStageCode)
 		newsPrepareDeclared = hasDeclaredStage(newsDeclaration, newsstagecontract.PrepareEvidenceStageCode)
-		searchVersion, feedVersion := newsRegistry.Version(), ""
+		searchFingerprint, feedFingerprint := newsRegistry.Fingerprint(), ""
 		if hasFeed {
-			searchVersion, feedVersion = "", newsRegistry.Version()
+			searchFingerprint, feedFingerprint = "", newsRegistry.Fingerprint()
 		}
 		searchTemplate, buildErr := buildNewsSearchWorkflowTemplate(
-			newsRegistry, policyRegistry, schemas, applicability, searchVersion, feedVersion,
+			newsRegistry, policyRegistry, schemas, applicability, searchFingerprint, feedFingerprint,
 		)
 		if buildErr != nil {
 			return nil, fmt.Errorf("preflight News Search workflow template: %w", buildErr)
@@ -149,7 +149,7 @@ func BuildModuleWorkflowSet(
 				return nil, errors.New("News Feed Stage is declared without a configured Source/Endpoint inventory")
 			}
 			feedTemplate, feedErr := buildNewsFeedWorkflowTemplate(
-				newsRegistry, policyRegistry, schemas, applicability, newsRegistry.Version(), sourceRefs,
+				newsRegistry, policyRegistry, schemas, applicability, sourceRefs,
 			)
 			if feedErr != nil {
 				return nil, fmt.Errorf("preflight News Feed workflow template: %w", feedErr)
@@ -172,7 +172,6 @@ func BuildModuleWorkflowSet(
 			for _, entry := range descriptor.Entries {
 				quantEntries[entry.StageCode] = entry
 				quantDescriptors[entry.StageCode] = stageport.OutputRegistryDescriptor{
-					Version: descriptor.Version,
 					Entries: []stageport.OutputEntry{entry},
 				}
 			}
@@ -187,7 +186,7 @@ func BuildModuleWorkflowSet(
 				return fmt.Errorf("Quant Stage %q has no Output Registry", stageCode)
 			}
 			identity := quantStageTemplateIdentity{
-				RegistryVersion: registry.Version(), StageCode: entry.StageCode,
+				RegistryFingerprint: registry.Fingerprint(), StageCode: entry.StageCode,
 				OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 				ProviderCodes: append([]string(nil), providerCodes...),
@@ -261,12 +260,12 @@ func BuildModuleWorkflowSet(
 				entry := descriptor.Entries[0]
 				orderedDescriptors = append(orderedDescriptors, descriptor)
 				discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
-				versions = append(versions, descriptor.Version)
+				fingerprints = append(fingerprints, registry.Fingerprint())
 			}
 			contract := quantResearchTemplateContract{
-				SMAOutputRegistryVersion: versions[0], FactorOutputRegistryVersion: versions[1],
-				TrendOutputRegistryVersion: versions[2], RiskOutputRegistryVersion: versions[3], StrategyOutputRegistryVersion: versions[4],
-				CombinedRegistryVersion: quantResearchCombinedOutputRegistryVersion,
+				SMAOutputRegistryFingerprint: versions[0], FactorOutputRegistryFingerprint: versions[1],
+				TrendOutputRegistryFingerprint: versions[2], RiskOutputRegistryFingerprint: versions[3], StrategyOutputRegistryFingerprint: versions[4],
+				CombinedRegistryVersion: quantResearchCombinedOutputRegistryFingerprint,
 				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3], StrategyStageCode: requiredCodes[4],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
@@ -361,6 +360,6 @@ func resourceInventory(
 	return nil, false
 }
 
-// quantResearchCombinedOutputRegistryVersion is the next immutable combined
+// quantResearchCombinedOutputRegistryFingerprint is the next immutable combined
 // Registry version. Existing frozen versions are never replaced in place.
-const quantResearchCombinedOutputRegistryVersion = "1.10.0"
+const quantResearchCombinedOutputRegistryFingerprint = "1.10.0"
