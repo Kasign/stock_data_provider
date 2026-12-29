@@ -32,8 +32,7 @@ func (r *MySQLRunRepository) LoadDeadlineFinalizationSnapshot(ctx context.Contex
 	if err := json.Unmarshal([]byte(resolvedJSON), &resolved); err != nil {
 		return application.DeadlineFinalizationSnapshot{}, fmt.Errorf("decode Researchflow resolved template for deadline finalization: %w", err)
 	}
-	if resolved.Ref != created.Run.TemplateRef || resolved.Version != created.Run.TemplateVersion ||
-		resolved.Fingerprint != created.Run.TemplateFingerprint {
+	if resolved.Ref != created.Run.TemplateRef || resolved.Fingerprint != created.Run.TemplateFingerprint {
 		return application.DeadlineFinalizationSnapshot{}, errors.New("Researchflow resolved template snapshot does not match Run identity")
 	}
 

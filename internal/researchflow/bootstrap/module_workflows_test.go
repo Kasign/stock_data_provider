@@ -412,7 +412,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		if !ok {
 			t.Fatalf("module workflow set is missing %q", tc.ref)
 		}
-		if value.Version != tc.version || value.ParameterSchemaRef != tc.schemaRef ||
+		if value.ParameterSchemaRef != tc.schemaRef ||
 			value.OutputRegistryVersion != tc.registryVersion ||
 			value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 			!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {

@@ -48,15 +48,15 @@ type templateOutputKindReader struct {
 	templates application.TemplateRegistry
 }
 
-func (r templateOutputKindReader) OutputKind(ctx context.Context, templateRef, templateVersion string) (string, error) {
+func (r templateOutputKindReader) OutputKind(ctx context.Context, templateRef string) (string, error) {
 	if r.templates == nil {
 		return "", errors.New("Researchflow workflow template registry is not configured")
 	}
-	value, err := r.templates.Get(ctx, templateRef, templateVersion)
+	value, err := r.templates.Get(ctx, templateRef)
 	if err != nil {
 		return "", err
 	}
-	if value.Ref != templateRef || value.Version != templateVersion {
+	if value.Ref != templateRef {
 		return "", errors.New("stored workflow template identity does not match the requested version")
 	}
 	return value.ResolvedOutputKind(), nil
