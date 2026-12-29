@@ -30,8 +30,6 @@ import (
 //     Run 关联仍由 Researchflow 在提交 Stage Output 时建立。
 const (
 	trendPurposeCode     = factorPurposeCode
-	trendSchemaVersion   = result.EnvelopeSchemaVersion
-	trendPayloadVersion  = "1.0.0"
 	trendMaxParamsBytes  = factorMaxParamsBytes
 	trendInputResultType = "trend"
 )
@@ -184,7 +182,6 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		ResultType: trendInputResultType, Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: assessed.Period,
 		QualityStatus: string(assessed.QualityStatus), ResultStatus: resultStatus,
-		SchemaVersion: trendSchemaVersion, PayloadSchemaVersion: trendPayloadVersion,
 		AlgorithmVersion: trend.CloseTrendAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
