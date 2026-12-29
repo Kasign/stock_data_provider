@@ -18,8 +18,8 @@ import (
 // 趋势状态；不升级契约状态，也不代表 Trend 已进入完整研究 Template。
 // result_id 必须由 QNT-CTR-005 Quant Result Manifest 提供，Stage 侧不得推导。
 const (
-	TrendStageCode            = "quant.trend"
-	TrendOutputType           = "quant.trend_result"
+	TrendStageCode  = "quant.trend"
+	TrendOutputType = "quant.trend_result"
 )
 
 var ErrInvalidTrendStageOutput = errors.New("invalid Quant Trend stage output")
@@ -43,9 +43,9 @@ var (
 // 内嵌 trend.Result 使 payload 与 QNT-CTR-004 TrendResult 保持同一字段语义，
 // 但额外携带 Stage 层必需的结果身份与状态，不重复定义趋势字段。
 type TrendOutput struct {
-	ResultID      string `json:"result_id"`
-	SnapshotRef   string `json:"snapshot_ref"`
-	ResultStatus  string `json:"result_status"`
+	ResultID     string `json:"result_id"`
+	SnapshotRef  string `json:"snapshot_ref"`
+	ResultStatus string `json:"result_status"`
 	trend.Result
 }
 
@@ -74,7 +74,7 @@ func ValidateTrendStageOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidTrendStageOutput
 	}
-	if 		!trendStageResultIDPattern.MatchString(output.ResultID) ||
+	if !trendStageResultIDPattern.MatchString(output.ResultID) ||
 		!factorStageOpaqueRef(output.SnapshotRef) ||
 		output.TrendCode != trend.CloseTrendCode ||
 		output.AlgorithmVersion != trend.CloseTrendAlgorithmVersion ||
@@ -176,7 +176,7 @@ func ValidateTrendQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidTrendStageOutput
 	}
-	if 		summary.TrendCode != trend.CloseTrendCode ||
+	if summary.TrendCode != trend.CloseTrendCode ||
 		summary.QualityStatus != "valid" || summary.CalendarQualityStatus != "valid" ||
 		!validTrendResultQuality(summary.ResultQualityStatus) ||
 		summary.ExpectedTradingDays <= 0 || summary.ObservedBars <= 0 ||
