@@ -14,7 +14,6 @@ type strategyReaderFake struct {
 	version    quantstrategy.Strategy
 	err        error
 	gotRef     string
-	gotVersion uint64
 }
 
 func (fake *strategyReaderFake) Get(_ context.Context, ref string) (quantstrategy.Strategy, error) {
@@ -27,7 +26,6 @@ func (fake *strategyReaderFake) Get(_ context.Context, ref string) (quantstrateg
 func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testing.T) {
 	reader := &strategyReaderFake{version: quantstrategy.Strategy{
 		Ref: "strategy-1",
-		Number:      7,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[
   {"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
@@ -221,7 +219,7 @@ func TestStrategyRunInputPreparerRejectsMismatchedStrategyIdentity(t *testing.T)
 			version: quantstrategy.Strategy{Ref: "another-strategy"},
 		},
 		{
-			name:    "different version",
+			name:    "missing strategy identity",
 			version: quantstrategy.Strategy{},
 		},
 	}

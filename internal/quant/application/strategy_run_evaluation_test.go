@@ -159,7 +159,7 @@ func TestEvaluateStrategyForRunUsesCurrentStrategyAndAssociatedResults(t *testin
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref)
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
@@ -328,7 +328,7 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("mixed security error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
@@ -348,7 +348,7 @@ func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref)
 	if err != nil {
 		t.Fatalf("Risk date must not override the actual metric date: %v", err)
 	}
@@ -379,7 +379,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("mixed context error = %v, want ErrStrategyEvaluationInput", err)
 			}
 		})
@@ -401,7 +401,7 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("Run status %q error = %v, want ErrStrategyEvaluationInput", status, err)
 			}
 			if resultReader.runRef != "" {
@@ -424,7 +424,7 @@ func TestEvaluateStrategyForRunAllowsPartialTerminalRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); err != nil {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); err != nil {
 		t.Fatalf("partial terminal Run should be evaluable when required metrics are present: %v", err)
 	}
 }
@@ -437,7 +437,7 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("wrong Run identity error = %v, want ErrStrategyEvaluationInput", err)
 	}
 	if resultReader.runRef != "" {
@@ -498,7 +498,7 @@ func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *te
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref)
 	if err != nil {
 		t.Fatalf("missing Indicator/Factor results should degrade to not_evaluable: %v", err)
 	}
@@ -524,7 +524,7 @@ func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("empty metric result error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
@@ -538,7 +538,7 @@ func TestEvaluateStrategyForRunPropagatesResultReadFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, readErr) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, readErr) {
 		t.Fatalf("result read error = %v, want original error", err)
 	}
 }
@@ -551,7 +551,7 @@ func TestEvaluateStrategyForRunRejectsRepositoryReturningAnotherVersion(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("wrong strategy version error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
