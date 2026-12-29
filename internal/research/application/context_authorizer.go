@@ -47,7 +47,6 @@ func (a *evidenceContextAuthorizer) AuthorizeContext(
 	if a == nil || a.evidence == nil || a.evidenceAuthorizer == nil || ctx == nil ||
 		strings.TrimSpace(callerRef) == "" || callerRef != a.callerRef ||
 		!validEvidenceContextPurpose(purpose) ||
-		value.SchemaVersion != researchcontext.SchemaVersion ||
 		value.SystemAsOf.IsZero() || !hasZeroUTCOffset(value.SystemAsOf) {
 		return NewAuthorizationError(AuthorizationDenied, ErrEvidenceContextAccessDenied)
 	}
