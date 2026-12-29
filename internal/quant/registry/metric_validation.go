@@ -13,7 +13,7 @@ import (
 
 var ErrInvalidMetricResult = errors.New("invalid quant metric result")
 
-// ValidateMetric 按明确的 Registry 版本校验实际指标结果。
+// ValidateMetric 按明确的指标和算法定义校验实际指标结果。
 // sample_count 的字段存在性由 Registry Entry 声明；显式 null 与字段缺失保持区分。
 func (r *Registry) ValidateMetric(code, algorithmVersion string, raw json.RawMessage) error {
 	entry, err := r.LookupVersion(code, algorithmVersion)
