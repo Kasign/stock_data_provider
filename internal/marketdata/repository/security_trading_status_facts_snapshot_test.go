@@ -11,7 +11,6 @@ import (
 func validRepositoryTradingFactsSnapshot(t *testing.T) app.SecurityTradingStatusFactsSnapshot {
 	t.Helper()
 	payload := app.SecurityTradingStatusFactsPayload{
-		SchemaVersion: app.SecurityTradingStatusFactsPayloadSchemaVersion,
 		PayloadKind:   app.SecurityTradingStatusFactsPayloadKind,
 		Symbol:        "600519.SH",
 		TradeDate:     "2026-11-25",
