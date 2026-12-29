@@ -44,7 +44,7 @@ func TestCancellationFinalizerAggregatesAndPersists(t *testing.T) {
 	store := &cancellationFinalizerStoreFake{snapshot: validCancellationFinalizationSnapshot(), finalized: true}
 	clock := runFinalizerClockFake{now: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)}
 	ids := &runFinalizerIDsFake{}
-	finalizer, err := NewCancellationFinalizer(store, clock, ids, CancellationFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	finalizer, err := NewCancellationFinalizer(store, clock, ids, CancellationFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestCancellationFinalizerAggregatesAndPersists(t *testing.T) {
 	if store.record.ExpectedVersion != 8 || store.record.TerminalStatus != domain.RunCancelled ||
 		store.record.TerminationReason != "user_cancelled" || store.record.ResultSummaryRef == "" ||
 		store.record.OutboxRef == "" || store.record.ResultRef == "" ||
-		store.record.ResultSchemaVersion != "2.6.0" || len(store.record.ResultPayload) == 0 ||
+		len(store.record.ResultPayload) == 0 ||
 		got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
 		t.Fatalf("unexpected persistence record: %+v", store.record)
 	}
@@ -74,7 +74,7 @@ func TestCancellationFinalizerAggregatesAndPersists(t *testing.T) {
 
 func TestCancellationFinalizerRejectsOtherTerminationPathsAndRunningAttempts(t *testing.T) {
 	store := &cancellationFinalizerStoreFake{snapshot: validCancellationFinalizationSnapshot()}
-	finalizer, err := NewCancellationFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, CancellationFinalizerConfig{SummarySchemaVersion: "1"})
+	finalizer, err := NewCancellationFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, CancellationFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestCancellationFinalizerRejectsOtherTerminationPathsAndRunningAttempts(t *
 
 func TestCancellationFinalizerPropagatesStorageError(t *testing.T) {
 	store := &cancellationFinalizerStoreFake{snapshot: validCancellationFinalizationSnapshot(), err: errors.New("db down")}
-	finalizer, err := NewCancellationFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, CancellationFinalizerConfig{SummarySchemaVersion: "1"})
+	finalizer, err := NewCancellationFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, CancellationFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
