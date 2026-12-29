@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 
 	marketdatacontract "example.com/stock-analysis-flow/internal/marketdata/contract"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
@@ -58,6 +59,27 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		EndDate             string `json:"end_date"`
 		SystemAsOf          string `json:"system_as_of"`
 		AdjustmentBasis     string `json:"adjustment_basis"`
+		Warmup              struct {
+			Status                     string `json:"status"`
+			StartDate                  string `json:"start_date"`
+			EndDate                    string `json:"end_date"`
+			TradingCalendarRef         string `json:"trading_calendar_ref"`
+			CoverageTradingCalendarRef string `json:"coverage_trading_calendar_ref"`
+			CalendarQualityStatus     string `json:"calendar_quality_status"`
+			TradingDayCount            int    `json:"trading_day_count"`
+			UsableBarCount             int    `json:"usable_bar_count"`
+			ExcludedBarCount           int    `json:"excluded_bar_count"`
+			CoverageEvidence           struct {
+				CalendarQualityStatus string   `json:"calendar_quality_status"`
+				ExpectedTradingDays   int      `json:"expected_trading_days"`
+				RequestedLimit        int      `json:"requested_limit"`
+				MinimumRequiredBars   int      `json:"minimum_required_bars"`
+				CoverageBasis         string   `json:"coverage_basis"`
+				CoverageSufficient    bool     `json:"coverage_sufficient"`
+				Warnings              []string `json:"warnings"`
+			} `json:"coverage_evidence"`
+			Warnings []string `json:"warnings"`
+		} `json:"warmup"`
 		Result              struct {
 			Daily []struct {
 				TradeDate string `json:"trade_date"`
@@ -90,6 +112,26 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		m.StartDate != output.StartDate || m.EndDate != output.EndDate ||
 		m.SystemAsOf != output.SystemAsOf || string(m.AdjustmentBasis) != output.AdjustmentBasis {
 		return errors.New("persisted daily backtest output does not match its original Data Snapshot")
+	}
+	warmup := snapshot.Payload.Warmup
+	coverage := warmup.CoverageEvidence
+	if output.Warmup.Status != warmup.Status ||
+		output.Warmup.StartDate != warmup.StartDate || output.Warmup.EndDate != warmup.EndDate ||
+		output.Warmup.TradingCalendarRef != warmup.TradingCalendarRef ||
+		output.Warmup.CoverageTradingCalendarRef != warmup.CoverageTradingCalendarRef ||
+		output.Warmup.CalendarQualityStatus != string(warmup.CalendarQualityStatus) ||
+		output.Warmup.TradingDayCount != len(warmup.TradingDates) ||
+		output.Warmup.UsableBarCount != len(warmup.Bars) ||
+		output.Warmup.ExcludedBarCount != len(warmup.ExcludedBars) ||
+		output.Warmup.CoverageEvidence.CalendarQualityStatus != string(coverage.CalendarQualityStatus) ||
+		output.Warmup.CoverageEvidence.ExpectedTradingDays != coverage.ExpectedTradingDays ||
+		output.Warmup.CoverageEvidence.RequestedLimit != coverage.RequestedLimit ||
+		output.Warmup.CoverageEvidence.MinimumRequiredBars != coverage.MinimumRequiredBars ||
+		output.Warmup.CoverageEvidence.CoverageBasis != coverage.CoverageBasis ||
+		output.Warmup.CoverageEvidence.CoverageSufficient != coverage.CoverageSufficient ||
+		!reflect.DeepEqual(output.Warmup.CoverageEvidence.Warnings, coverage.Warnings) ||
+		!reflect.DeepEqual(output.Warmup.Warnings, warmup.Warnings) {
+		return errors.New("persisted daily backtest warm-up summary does not match its original Data Snapshot")
 	}
 	if len(output.Result.Daily) != len(snapshot.Payload.Bars) {
 		return errors.New("persisted daily backtest equity ledger does not cover the original Data Snapshot")
