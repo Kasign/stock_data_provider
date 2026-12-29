@@ -228,7 +228,7 @@ func TestFactorEnvelopeMatchesGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertEnvelopeGolden(t, "quant-result-envelope-factor-1.0.0.golden.json", envelope)
+	assertEnvelopeGolden(t, "quant-result-envelope-factor.golden.json", envelope)
 }
 
 func mustFactorPayload(t *testing.T, metric factor.DecimalQuantMetric) FactorPayload {
