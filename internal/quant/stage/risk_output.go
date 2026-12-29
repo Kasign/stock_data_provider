@@ -18,8 +18,8 @@ import (
 // 规则集 qnt-risk-tradability/1.0.0 仍只有一条 block 规则。4.0.0 允许只输出真实创建成功的
 // 快照/授权引用，引用按成对顺序排列；旧 1.0.0/2.0.0/3.0.0 保持冻结。
 const (
-	RiskStageCode            = "quant.risk"
-	RiskOutputType           = "quant.risk_result"
+	RiskStageCode  = "quant.risk"
+	RiskOutputType = "quant.risk_result"
 
 	// RiskPurposeCode 是风险门禁读取交易事实的用途，必须与 Data 侧允许用途一致。
 	RiskPurposeCode = quantcontract.RiskPurposeCode
@@ -82,7 +82,7 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if 		!riskStageResultIDPattern.MatchString(output.ResultID) ||
+	if !riskStageResultIDPattern.MatchString(output.ResultID) ||
 		output.RuleSetVersion != risk.TradabilityRuleSetVersion {
 		return ErrInvalidRiskStageOutput
 	}
@@ -186,7 +186,7 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if 		summary.RuleSetVersion != risk.TradabilityRuleSetVersion ||
+	if summary.RuleSetVersion != risk.TradabilityRuleSetVersion ||
 		(summary.QualityStatus != "valid" && summary.QualityStatus != "degraded") {
 		return ErrInvalidRiskStageOutput
 	}
