@@ -173,6 +173,23 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
 		})
 	}
+	warmupBars := make([]quantcontract.DailyBarsBacktestBar, 0, 20)
+	warmupDates := make([]string, 0, 20)
+	for day := 1; day <= 20; day++ {
+		date := fmt.Sprintf("2025-12-%02d", day)
+		price := fmt.Sprintf("%d", 10+day)
+		warmupDates = append(warmupDates, date)
+		warmupBars = append(warmupBars, quantcontract.DailyBarsBacktestBar{
+			TradeDate: date, Open: price, High: price, Low: price, Close: price,
+			QualityStatus: "valid", QualityReasons: []string{},
+			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+		})
+	}
+	warmupCoverage := quantcontract.DailyBarsBacktestCoverage{
+		CalendarQualityStatus: "valid", ExpectedTradingDays: 20, RequestedLimit: 20,
+		MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+		CoverageSufficient: true, Warnings: []string{},
+	}
 	qualityStatus := "valid"
 	coverageSufficient := true
 	warnings := []string{}
@@ -203,6 +220,17 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 			AdjustmentBasis: "none", QualityStatus: qualityStatus, Warnings: warnings,
 			CoverageEvidence: coverage, Bars: bars,
 			ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
+			Warmup: quantcontract.DailyBarsBacktestWarmup{
+				Status: "available", StartDate: "2025-12-01", EndDate: "2025-12-20",
+				TradingCalendarRef: "calendar_backtest_test", CalendarQualityStatus: "valid",
+				CalendarQualityReasons: []string{}, TradingDates: warmupDates,
+				CoverageEvidence: warmupCoverage,
+				Sources: []quantcontract.DailyBarsBacktestSource{{
+					SourceRef: "source_backtest_test", SourceVersion: stringPointer("v1"),
+					ProviderInterfaceVersion: "1.0.0",
+				}},
+				Bars: warmupBars, ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
+			},
 		},
 	}
 	definition := quantcontract.StrategyDefinition{
