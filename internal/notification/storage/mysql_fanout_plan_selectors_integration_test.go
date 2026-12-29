@@ -74,7 +74,7 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 	definition := template.Definition{
 		TemplateID: "fanout-selector-template", Version: 1,
 		EventType: "quant.risk_decision.changed",
-		Format: template.FormatText, BodyTemplate: "Risk: {{.status}}",
+		Format:    template.FormatText, BodyTemplate: "Risk: {{.status}}",
 		VariableBindings: map[string]string{"status": "/status"},
 	}
 	if _, _, err := templateRepository.Create(ctx, definition); err != nil {
