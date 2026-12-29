@@ -113,7 +113,9 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		{name: "duplicate daily date replaces a snapshot day", field: "trade_date", value: "2026-10-13", rowIndex: 1},
 		{name: "trade reference open tampered", field: "reference_open", value: "10.01"},
 		{name: "warmup status tampered", field: "warmup_status", value: "available"},
+		{name: "formal coverage evidence tampered", field: "coverage_basis", value: "tampered"},
 		{name: "excluded trading day tampered", field: "excluded_trade_date", value: "2026-10-16"},
+		{name: "excluded trading day reason tampered", field: "excluded_reason", value: "invalid_bar"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			changed, err := json.Marshal(output)
@@ -126,8 +128,12 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 			}
 			if testCase.field == "warmup_status" {
 				decoded["warmup"].(map[string]any)["status"] = testCase.value
+			} else if testCase.field == "coverage_basis" {
+				decoded["coverage_evidence"].(map[string]any)["coverage_basis"] = testCase.value
 			} else if testCase.field == "excluded_trade_date" {
 				decoded["excluded_bars"].([]any)[0].(map[string]any)["trade_date"] = testCase.value
+			} else if testCase.field == "excluded_reason" {
+				decoded["excluded_bars"].([]any)[0].(map[string]any)["reason"] = testCase.value
 			} else {
 				result := decoded["result"].(map[string]any)
 				key := "daily"
