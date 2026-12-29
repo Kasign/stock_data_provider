@@ -15,7 +15,7 @@ import (
 const (
 	DailyBacktestStageCode     = "quant.backtest"
 	DailyBacktestOutputType    = "quant.daily_backtest"
-	DailyBacktestSchemaVersion = "1.0.0"
+	DailyBacktestSchemaVersion = "1.1.0"
 )
 
 // DailyBacktestSource 保留回测输入的行情来源证据。
@@ -43,6 +43,20 @@ type DailyBacktestExcludedBar struct {
 	Reason    string `json:"reason"`
 }
 
+// DailyBacktestWarmupSummary 记录指标预热是否可用；完整行情与证据由 Data Snapshot 指纹保护。
+type DailyBacktestWarmupSummary struct {
+	Status                 string               `json:"status"`
+	StartDate              string               `json:"start_date,omitempty"`
+	EndDate                string               `json:"end_date,omitempty"`
+	TradingCalendarRef     string               `json:"trading_calendar_ref,omitempty"`
+	CalendarQualityStatus  string               `json:"calendar_quality_status"`
+	TradingDayCount        int                  `json:"trading_day_count"`
+	UsableBarCount         int                  `json:"usable_bar_count"`
+	ExcludedBarCount       int                  `json:"excluded_bar_count"`
+	CoverageEvidence       DailyBacktestCoverage `json:"coverage_evidence"`
+	Warnings               []string             `json:"warnings"`
+}
+
 // DailyBacktestOutput 是一次完整日线模拟的持久化结果，不把快照输入误报成 Quant Result。
 type DailyBacktestOutput struct {
 	SchemaVersion       string                     `json:"schema_version"`
@@ -60,6 +74,7 @@ type DailyBacktestOutput struct {
 	AdjustmentBasis     string                     `json:"adjustment_basis"`
 	QualityStatus       string                     `json:"quality_status"`
 	CoverageEvidence    DailyBacktestCoverage      `json:"coverage_evidence"`
+	Warmup              DailyBacktestWarmupSummary  `json:"warmup"`
 	ExcludedBars        []DailyBacktestExcludedBar `json:"excluded_bars"`
 	Warnings            []string                   `json:"warnings"`
 	Config              backtest.Config            `json:"config"`
@@ -93,7 +108,15 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
 		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient || len(output.ExcludedBars) > 0)) ||
 		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
-		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" {
+		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
+		(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
+			output.Warmup.Status != "degraded" && output.Warmup.Status != "available") ||
+		output.Warmup.TradingDayCount < 0 || output.Warmup.UsableBarCount < 0 ||
+		output.Warmup.ExcludedBarCount < 0 || output.Warmup.Warnings == nil ||
+		(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
+			output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
+			!output.Warmup.CoverageEvidence.CoverageSufficient ||
+			output.Warmup.CalendarQualityStatus != "valid")) {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
