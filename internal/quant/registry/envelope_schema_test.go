@@ -129,7 +129,7 @@ func TestQuantResultEnvelopeSchemaAcceptsRegisteredFactorPayload(t *testing.T) {
 			manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 				ResultType: "factor", Scope: "stock", SecurityID: "600000.SH", TradeDate: "2026-11-23",
 				Period: metric.Period, QualityStatus: "valid", ResultStatus: tc.resultStatus,
-				SchemaVersion: "1.0.0", AlgorithmVersion: metric.CalculationVersion,
+				AlgorithmVersion: metric.CalculationVersion,
 				ParameterFingerprint: "sha256:factor-parameters", SystemAsOf: asOf,
 				InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 			}, payloadJSON)
