@@ -74,16 +74,14 @@ const (
 type (
 	StrategyDefinition = quantstrategy.Definition
 	StrategySummary    = quantstrategy.Strategy
-	StrategyVersion    = quantstrategy.Version
 	StrategyCursor     = quantstrategy.Cursor
 )
 
 // StrategyDefinitions 是 Quant 对 Server 暴露的策略定义应用入口。
 type StrategyDefinitions interface {
-	Create(context.Context, StrategyDefinition) (StrategyVersion, error)
-	AppendVersion(context.Context, string, uint64, StrategyDefinition) (StrategyVersion, error)
+	Create(context.Context, StrategyDefinition) (StrategySummary, error)
+	Update(context.Context, string, StrategyDefinition) (StrategySummary, error)
 	Get(context.Context, string) (StrategySummary, error)
-	GetVersion(context.Context, string, uint64) (StrategyVersion, error)
 	List(context.Context, *StrategyCursor, int) ([]StrategySummary, error)
 }
 
@@ -95,7 +93,6 @@ var (
 	ErrStrategyStoredDefinitionCorrupt = quantstrategy.ErrCorruptStoredDefinition
 	ErrStrategyInvalidReference        = quantstrategy.ErrInvalidReference
 	ErrStrategyNotFound                = quantstrategy.ErrNotFound
-	ErrStrategyVersionConflict         = quantstrategy.ErrVersionConflict
 )
 
 // ResultEnvelope 是 Quant 结果的稳定 DTO。

@@ -1,4 +1,4 @@
-// Package strategy 定义 Quant 策略配置及其不可变版本。
+// Package strategy 定义 Quant 当前策略配置。
 package strategy
 
 import (
@@ -15,13 +15,12 @@ import (
 // ErrInvalidDefinition 表示策略规则或参数文档不符合当前基础结构。
 // ErrInvalidReference 表示策略引用不符合数据库主键格式。
 // ErrNotFound 表示指定策略或版本不存在。
-// ErrVersionConflict 表示编辑所依据的版本已不是当前版本。
+// ErrNotFound 表示指定策略不存在。
 var (
 	ErrInvalidDefinition       = errors.New("invalid Quant strategy definition")
 	ErrCorruptStoredDefinition = errors.New("stored Quant strategy definition is corrupt")
 	ErrInvalidReference        = errors.New("invalid Quant strategy reference")
 	ErrNotFound                = errors.New("Quant strategy not found")
-	ErrVersionConflict         = errors.New("Quant strategy version conflict")
 )
 
 const (
@@ -37,7 +36,7 @@ const (
 	maxDefaultsBytes    = 16 * 1024
 )
 
-// Definition 是某个策略版本的完整定义。规则和参数结构以 JSON 保存，
+// Definition 是策略的完整定义。规则和参数结构以 JSON 保存，
 // 规则结构版本与解释器版本必须是当前明确支持的版本，避免保存无法执行的策略。
 type Definition struct {
 	Name              string          `json:"name"`
@@ -95,22 +94,14 @@ func validRulesObject(raw json.RawMessage) bool {
 	return err == nil
 }
 
-// Strategy 是当前策略定义的查询摘要；Definition 对应 CurrentVersion 的不可变内容。
+// Strategy 是当前可编辑策略定义。
 type Strategy struct {
 	Ref            string
-	CurrentVersion uint64
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Definition
 }
 
-// Version 是一个不可变策略版本。创建后只能读取，不能更新或删除。
-type Version struct {
-	StrategyRef string
-	Number      uint64
-	CreatedAt   time.Time
-	Definition
-}
 
 // Cursor 使用创建时间和策略引用组成稳定排序键，避免翻页时仅按时间造成重复或遗漏。
 type Cursor struct {
