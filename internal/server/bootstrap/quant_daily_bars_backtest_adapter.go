@@ -51,7 +51,6 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		return errors.New("Quant backtest historical Snapshot verifier unavailable")
 	}
 	var output struct {
-		SchemaVersion       string `json:"schema_version"`
 		SnapshotRef         string `json:"snapshot_ref"`
 		ManifestFingerprint string `json:"manifest_fingerprint"`
 		PayloadFingerprint  string `json:"payload_fingerprint"`
@@ -108,9 +107,6 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 	}
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return fmt.Errorf("decode persisted daily backtest output: %w", err)
-	}
-	if output.SchemaVersion != "1.1.0" {
-		return errors.New("persisted daily backtest output schema version is unsupported")
 	}
 	if output.SnapshotRef == "" || output.ManifestFingerprint == "" || output.PayloadFingerprint == "" ||
 		output.Symbol == "" || output.StartDate == "" || output.EndDate == "" || output.SystemAsOf == "" ||
@@ -221,8 +217,7 @@ func (a *quantDailyBarsBacktestAdapter) ReadAuthorizedDailyBarsBacktestSnapshot(
 	if err := json.Unmarshal(payloadJSON, &payload); err != nil {
 		return quantcontract.DailyBarsBacktestSnapshot{}, fmt.Errorf("decode Data backtest Payload contract: %w", err)
 	}
-	if payload.SchemaVersion != quantcontract.DailyBarsBacktestPayloadSchemaVersion ||
-		payload.PayloadKind != quantcontract.DailyBarsBacktestPayloadKind {
+	if payload.PayloadKind != quantcontract.DailyBarsBacktestPayloadKind {
 		return quantcontract.DailyBarsBacktestSnapshot{}, errors.New("Data backtest Payload schema identity mismatch")
 	}
 	sources := make([]quantcontract.DailyBarsBacktestSource, len(m.Sources))
@@ -235,7 +230,7 @@ func (a *quantDailyBarsBacktestAdapter) ReadAuthorizedDailyBarsBacktestSnapshot(
 		sources[i] = quantcontract.DailyBarsBacktestSource{SourceRef: v.SourceRef, SourceVersion: version, ProviderInterfaceVersion: v.ProviderInterfaceVersion}
 	}
 	return quantcontract.DailyBarsBacktestSnapshot{
-		SnapshotRef: m.SnapshotRef, ManifestFingerprint: m.ManifestFingerprint, ManifestSchemaVersion: m.SchemaVersion, PayloadSchemaVersion: s.Payload.SchemaVersion,
+		SnapshotRef: m.SnapshotRef, ManifestFingerprint: m.ManifestFingerprint,
 		PayloadKind: s.Payload.PayloadKind, CallerRef: m.CallerRef, PurposeCode: m.PurposeCode, Symbol: m.Symbol,
 		StartDate: m.StartDate, EndDate: m.EndDate, AdjustmentBasis: string(m.AdjustmentBasis), SystemAsOf: m.SystemAsOf,
 		Sources: sources, PayloadFingerprint: s.PayloadFingerprint, Payload: payload,
