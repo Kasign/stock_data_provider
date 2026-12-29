@@ -31,7 +31,6 @@ import (
 type quantContractAssociationSpec struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 }
@@ -48,7 +47,7 @@ func quantContractAssociationSpecs() []quantContractAssociationSpec {
 		for _, entry := range descriptor.Entries {
 			specs = append(specs, quantContractAssociationSpec{
 				StageCode: entry.StageCode, OutputType: entry.OutputType,
-				SchemaVersion: entry.SchemaVersion, PayloadSchemaRef: entry.PayloadSchemaRef,
+				PayloadSchemaRef: entry.PayloadSchemaRef,
 				QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			})
 		}
@@ -56,8 +55,8 @@ func quantContractAssociationSpecs() []quantContractAssociationSpec {
 	return specs
 }
 
-const quantContractSMA20Payload = `{"schema_version":"1.0.0","result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","snapshot_ref":"data_snapshot:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","metric_code":"sma","value":"43.1200","unit":"CNY/share","period":"20d","metric_status":"available","sample_count":20,"trade_date":"2026-10-30","system_as_of":"2026-11-20T08:00:00Z","quality_status":"valid","result_status":"completed"}`
-const quantContractSMA20Quality = `{"schema_version":"1.0.0","quality_status":"valid","calendar_quality_status":"valid","expected_trading_days":20,"observed_bars":20,"minimum_required_bars":20,"coverage_sufficient":true}`
+const quantContractSMA20Payload = `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","snapshot_ref":"data_snapshot:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","metric_code":"sma","value":"43.1200","unit":"CNY/share","period":"20d","metric_status":"available","sample_count":20,"trade_date":"2026-10-30","system_as_of":"2026-11-20T08:00:00Z","quality_status":"valid","result_status":"completed"}`
+const quantContractSMA20Quality = `{"quality_status":"valid","calendar_quality_status":"valid","expected_trading_days":20,"observed_bars":20,"minimum_required_bars":20,"coverage_sufficient":true}`
 
 func quantContractFactorRegistry(t *testing.T) *stageoutput.Registry {
 	t.Helper()
@@ -160,10 +159,10 @@ func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testin
 		if !ok {
 			t.Fatalf("Quant Stage %q has no contract fixture", spec.StageCode)
 		}
-		entry, present := fixture.registry.Entry(spec.StageCode, spec.OutputType, spec.SchemaVersion)
+		entry, present := fixture.registry.Entry(spec.StageCode, spec.OutputType)
 		if !present {
 			t.Fatalf("Researchflow Output Registry has no entry for %s/%s/%s registered by the association spec",
-				spec.StageCode, spec.OutputType, spec.SchemaVersion)
+				spec.StageCode, spec.OutputType)
 		}
 		if entry.PayloadSchemaRef != spec.PayloadSchemaRef ||
 			entry.QualitySummarySchemaRef != spec.QualitySummarySchemaRef ||
@@ -182,7 +181,7 @@ func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testin
 func quantFactorAssociationPayload(t *testing.T) []byte {
 	t.Helper()
 	fixture := validQuantFactorStageAdapterStub()
-	payload, err := json.Marshal(quantstage.FactorBatchOutput{SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: fixture.outputs})
+	payload, err := json.Marshal(quantstage.FactorBatchOutput{Results: fixture.outputs})
 	if err != nil {
 		t.Fatalf("marshal Factor contract fixture: %v", err)
 	}
@@ -192,7 +191,7 @@ func quantFactorAssociationPayload(t *testing.T) []byte {
 func mustQuantFactorAssociationQuality(t *testing.T) []byte {
 	t.Helper()
 	stub := validQuantFactorStageAdapterStub()
-	quality, err := json.Marshal(quantstage.FactorBatchQualitySummary{SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: stub.qualities})
+	quality, err := json.Marshal(quantstage.FactorBatchQualitySummary{Results: stub.qualities})
 	if err != nil {
 		t.Fatalf("marshal Factor quality fixture: %v", err)
 	}

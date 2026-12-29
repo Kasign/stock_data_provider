@@ -19,7 +19,7 @@ func TestResultAssociationOutputEntriesCoverAllQuantResultStages(t *testing.T) {
 			t.Fatalf("duplicate association output entry for Stage %q", entry.StageCode)
 		}
 		seen[entry.StageCode] = struct{}{}
-		if entry.OutputType == "" || entry.SchemaVersion == "" || entry.PayloadSchemaRef == "" ||
+		if entry.OutputType == "" || entry.PayloadSchemaRef == "" ||
 			entry.QualitySummarySchemaRef == "" || entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 			t.Fatalf("incomplete association output entry: %+v", entry)
 		}
@@ -42,24 +42,21 @@ func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
 	factorPayload, err := json.Marshal(quantstage.FactorBatchOutput{
-		SchemaVersion: quantstage.FactorBatchSchemaVersion,
 		Results:       []quantstage.FactorOutput{{ResultID: resultID}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	factorResearchPayload, err := json.Marshal(quantstage.FactorResearchStageOutput{
-		SchemaVersion: quantstage.FactorResearchStageOutputSchemaVersion,
 		ResultID:      resultID, ResultType: "factor_research",
-		PayloadSchemaVersion: quantstage.FactorResearchSchemaVersion, SnapshotRef: "snapshot_ref_1",
+		SnapshotRef: "snapshot_ref_1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	factorResearchSeriesPayload, err := json.Marshal(quantstage.FactorResearchSeriesStageOutput{
-		SchemaVersion: quantstage.FactorResearchSeriesStageOutputSchemaVersion,
 		ResultID:      resultID, ResultType: "factor_research_series",
-		PayloadSchemaVersion: quantstage.FactorResearchSeriesSchemaVersion, BatchSnapshotRef: "batch_snapshot_ref_1",
+		BatchSnapshotRef: "batch_snapshot_ref_1",
 	})
 	if err != nil {
 		t.Fatal(err)
