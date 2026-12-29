@@ -8,8 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
@@ -312,7 +312,6 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 		t.Fatalf("unlisted Stage Output error = %v, want not exposed", err)
 	}
 }
-
 
 type stageOutputVersionAssociationReaderStub struct {
 	resource researchflowbootstrap.StageOutputResource
