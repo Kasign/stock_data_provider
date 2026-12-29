@@ -178,6 +178,7 @@ func validateMarketCapitalFlowSnapshotAt(startDate, endDate string, snapshot *mo
 	}
 	seen := make(map[string]bool, len(snapshot.Items))
 	previousDate := ""
+	hasUsableFlowMetric := false
 	for _, item := range snapshot.Items {
 		parsed, err := time.Parse("2006-01-02", item.TradeDate)
 		if err != nil || parsed.Format("2006-01-02") != item.TradeDate || item.TradeDate < startDate || item.TradeDate > endDate {
@@ -199,6 +200,21 @@ func validateMarketCapitalFlowSnapshotAt(startDate, endDate string, snapshot *mo
 				return fmt.Errorf("market-capital-flow row %s contains a non-finite value", item.TradeDate)
 			}
 		}
+		for _, value := range []*float64{
+			item.NetAmountCNY, item.NetAmountRatePercent,
+			item.ExtraLargeNetInflowCNY, item.ExtraLargeNetInflowRatePct,
+			item.LargeNetInflowCNY, item.LargeNetInflowRatePercent,
+			item.MediumNetInflowCNY, item.MediumNetInflowRatePercent,
+			item.SmallNetInflowCNY, item.SmallNetInflowRatePercent,
+		} {
+			if value != nil {
+				hasUsableFlowMetric = true
+				break
+			}
+		}
+	}
+	if !hasUsableFlowMetric {
+		return errors.New("market-capital-flow snapshot contains no usable capital-flow metrics")
 	}
 	return nil
 }
