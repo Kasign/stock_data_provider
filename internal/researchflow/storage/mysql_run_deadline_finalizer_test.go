@@ -29,7 +29,7 @@ func TestFinalizeDeadlineRunDelegatesToAtomicFinalizer(t *testing.T) {
 	repository := &MySQLRunRepository{}
 	record := application.DeadlineFinalizationRecord{
 		RunRef: "run-1", ExpectedVersion: 2, ResultSummaryRef: "summary-1",
-		SummarySchemaVersion: "1.0.0", OutboxRef: "outbox-1",
+		OutboxRef: "outbox-1",
 		TerminalStatus: domain.RunFailed, TerminationReason: "deadline_exceeded",
 		Summary: domain.ResultSummary{
 			StageOutcomes:     map[string]domain.StageStatus{"required": domain.StageTimedOut},
