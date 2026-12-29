@@ -223,7 +223,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 			Warmup: quantcontract.DailyBarsBacktestWarmup{
 				Status: "available", StartDate: "2025-12-01", EndDate: "2025-12-20",
 				TradingCalendarRef: "calendar_backtest_test", CoverageTradingCalendarRef: "coverage_calendar_backtest_test",
-				CalendarQualityStatus: "valid",
+				CalendarQualityStatus:  "valid",
 				CalendarQualityReasons: []string{}, TradingDates: warmupDates,
 				CoverageEvidence: warmupCoverage,
 				Sources: []quantcontract.DailyBarsBacktestSource{{
@@ -380,7 +380,6 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 	}
 }
 
-
 func TestDailyBacktestStageExecutorDegradesButContinuesWithoutWarmup(t *testing.T) {
 	fixture, executor, request := newDailyBacktestStageFixture(t, false)
 	fixture.snapshot.Payload.Warmup = quantcontract.DailyBarsBacktestWarmup{
@@ -389,10 +388,10 @@ func TestDailyBacktestStageExecutorDegradesButContinuesWithoutWarmup(t *testing.
 		CoverageEvidence: quantcontract.DailyBarsBacktestCoverage{
 			CalendarQualityStatus: "unknown", Warnings: []string{},
 		},
-		Sources: []quantcontract.DailyBarsBacktestSource{},
-		Bars: []quantcontract.DailyBarsBacktestBar{},
+		Sources:      []quantcontract.DailyBarsBacktestSource{},
+		Bars:         []quantcontract.DailyBarsBacktestBar{},
 		ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
-		Warnings: []string{"warmup_trading_calendar_unavailable"},
+		Warnings:     []string{"warmup_trading_calendar_unavailable"},
 	}
 	result, err := executor.ExecuteStage(context.Background(), request)
 	if err != nil {
@@ -416,7 +415,6 @@ func TestDailyBacktestStageExecutorDegradesButContinuesWithoutWarmup(t *testing.
 		}
 	}
 }
-
 
 func TestDailyBacktestStageExecutorCutsWarmupWindowAtMissingTradingDay(t *testing.T) {
 	fixture, executor, request := newDailyBacktestStageFixture(t, false)
