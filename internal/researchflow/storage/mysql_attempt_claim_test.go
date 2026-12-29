@@ -168,7 +168,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "claim-template", TemplateVersion: "v1",
+			TemplateRef: "claim-template", 
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 			CorrelationID: "claim-correlation-" + suffix,
 		},
@@ -200,7 +200,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 			},
 		},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "claim-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "claim-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}, {Definition: template.StageDefinition{Code: "quant"}}, {Definition: template.StageDefinition{Code: "research"}}, {Definition: template.StageDefinition{Code: "report"}}, {Definition: template.StageDefinition{Code: "budget"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -338,7 +338,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		StageOutput: &StageOutputCommit{
 			Envelope: stageoutput.Envelope{
 				RunRef: runRef, StageRef: stageRef, AttemptRef: second.Ref, StageCode: "context",
-				OutputType: "trend", SchemaVersion: "1.0.0",
+				OutputType: "trend", 
 				Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
 				DiagnosticRefs: []string{}, CompletedAt: second.StartedAt.UTC(),
 			},
@@ -674,7 +674,7 @@ func TestMariaDBGlobalWorkerCapacitySerializesClaimsAcrossRuns(t *testing.T) {
 			Run: domain.Run{
 				Ref: target.runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-				TemplateRef: "global-capacity-template", TemplateVersion: "v1",
+				TemplateRef: "global-capacity-template", 
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "global-capacity-correlation-" + suffix,
 			},
