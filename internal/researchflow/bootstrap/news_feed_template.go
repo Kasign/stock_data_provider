@@ -71,12 +71,12 @@ func buildNewsFeedWorkflowTemplate(
 	}
 
 	value := template.WorkflowTemplate{
-		Ref:                   newsFeedWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    newsFeedParameterSchemaRef,
+		Ref:                       newsFeedWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        newsFeedParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.NewsFeedConfiguredSourcesRef,
+		ResourcePolicyRef:         resourcepolicy.NewsFeedConfiguredSourcesRef,
 		Stages: []template.StageDefinition{{
 			Code:          newstagecontract.CollectFeedsStageCode,
 			Required:      true,
