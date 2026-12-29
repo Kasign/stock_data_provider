@@ -183,6 +183,26 @@ func testMaterializer(identity []string, research *reportServiceStub, ledger *ev
 	return materializer, read
 }
 
+func TestRunEvidenceMaterializerAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, _ := testMaterializer([]string{"news:1"}, research, ledger)
+	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
+	zeroOffset := time.FixedZone("zero-offset", 0)
+	materializer.systemAsOf = func(context.Context, string) (time.Time, error) {
+		return asOf.In(zeroOffset), nil
+	}
+
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatalf("zero-offset Run cutoff must be accepted: %v", err)
+	}
+	if len(result.Records) != 1 || len(result.Contents) != 1 || research.imported != 1 {
+		t.Fatalf("equivalent zero-offset cutoff did not materialize Evidence: records=%d contents=%d imported=%d",
+			len(result.Records), len(result.Contents), research.imported)
+	}
+}
+
 func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
