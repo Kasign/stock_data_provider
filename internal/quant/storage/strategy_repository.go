@@ -32,10 +32,10 @@ func (repository *MySQLStrategyRepository) Create(ctx context.Context, ref strin
 		return strategy.Strategy{}, err
 	}
 	_, err := repository.db.ExecContext(ctx, `INSERT INTO quant_strategies
-		(strategy_ref, name, description, rule_set_version, algorithm_version, rules_json,
+		(strategy_ref, name, description, rules_json,
 		 parameter_schema_json, default_parameters_json, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		ref, definition.Name, definition.Description, definition.RuleSetVersion, definition.AlgorithmVersion,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		ref, definition.Name, definition.Description,
 		[]byte(definition.Rules), []byte(definition.ParameterSchema), []byte(definition.DefaultParameters),
 		createdAt.UTC(), createdAt.UTC())
 	if err != nil {
@@ -49,10 +49,10 @@ func (repository *MySQLStrategyRepository) Update(ctx context.Context, ref strin
 		return strategy.Strategy{}, err
 	}
 	_, err := repository.db.ExecContext(ctx, `UPDATE quant_strategies SET
-		name = ?, description = ?, rule_set_version = ?, algorithm_version = ?, rules_json = ?,
+		name = ?, description = ?, rules_json = ?,
 		parameter_schema_json = ?, default_parameters_json = ?, updated_at = ?
 		WHERE strategy_ref = ?`,
-		definition.Name, definition.Description, definition.RuleSetVersion, definition.AlgorithmVersion,
+		definition.Name, definition.Description,
 		[]byte(definition.Rules), []byte(definition.ParameterSchema), []byte(definition.DefaultParameters),
 		updatedAt.UTC(), ref)
 	if err != nil {
@@ -140,7 +140,7 @@ func (repository *MySQLStrategyRepository) validateWrite(ctx context.Context, re
 }
 
 const strategyQuery = `SELECT strategy_ref, created_at, updated_at, name, description,
-	rule_set_version, algorithm_version, rules_json, parameter_schema_json, default_parameters_json
+	rules_json, parameter_schema_json, default_parameters_json
 	FROM quant_strategies`
 
 type rowScanner interface{ Scan(dest ...any) error }
@@ -150,7 +150,7 @@ func scanStrategy(row rowScanner) (strategy.Strategy, error) {
 	var definition strategy.Definition
 	var rules, schema, defaults []byte
 	err := row.Scan(&value.Ref, &value.CreatedAt, &value.UpdatedAt, &definition.Name, &definition.Description,
-		&definition.RuleSetVersion, &definition.AlgorithmVersion, &rules, &schema, &defaults)
+		&rules, &schema, &defaults)
 	if err != nil {
 		return strategy.Strategy{}, err
 	}
