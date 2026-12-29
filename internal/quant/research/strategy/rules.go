@@ -48,11 +48,10 @@ type RuleSet struct {
 }
 
 // Rule 描述一条可重复执行的比较规则。
-// Metric 的三个版本字段必须明确填写，避免 Registry 活动版本变化后历史策略含义漂移。
+// 指标使用 Registry 当前可用定义；策略只声明指标和业务阈值。
 type Rule struct {
 	ID               string             `json:"rule_id"`
 	MetricCode       string             `json:"metric_code"`
-	AlgorithmVersion string             `json:"algorithm_version"`
 	Operator         ComparisonOperator `json:"operator"`
 	Threshold        string             `json:"threshold"`
 }
@@ -100,8 +99,7 @@ func validateRuleGroup(name string, group RuleGroup, seen map[string]struct{}) e
 		return fmt.Errorf("%w: %s rule group must contain at least one rule", ErrInvalidDefinition, name)
 	}
 	for index, rule := range group.Rules {
-		if !validRuleText(rule.ID, 64) || !validRuleText(rule.MetricCode, 64) ||
-			!validRuleText(rule.AlgorithmVersion, 128) {
+		if !validRuleText(rule.ID, 64) || !validRuleText(rule.MetricCode, 64) {
 			return fmt.Errorf("%w: %s rules[%d] identity is invalid", ErrInvalidDefinition, name, index)
 		}
 		if _, exists := seen[rule.ID]; exists {
