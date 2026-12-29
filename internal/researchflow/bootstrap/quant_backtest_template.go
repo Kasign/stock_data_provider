@@ -15,7 +15,6 @@ import (
 
 const (
 	quantBacktestWorkflowTemplateRef     = "quant.backtest"
-	quantBacktestWorkflowTemplateVersion = "1.0.2"
 	quantBacktestRetryPolicyRef          = "quant.backtest.retry@1.0.1"
 )
 
