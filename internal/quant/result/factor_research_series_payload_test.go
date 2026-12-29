@@ -248,7 +248,7 @@ func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *test
 
 func TestFactorResearchSeriesPayloadMatchesGolden(t *testing.T) {
 	payload := validFactorResearchSeriesPayload(t)
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series-1.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series.golden.json")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read series golden: %v", err)
