@@ -46,7 +46,6 @@ func (stub *quantRiskStageAdapterStub) Execute(_ context.Context, request quants
 func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 	return &quantRiskStageAdapterStub{
 		output: quantstage.RiskOutput{
-			SchemaVersion:      quantstage.RiskSchemaVersion,
 			ResultID:           quantRiskTestResultID,
 			ResultStatus:       "rejected",
 			MissingFacts:       []string{},
@@ -67,7 +66,7 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			},
 		},
 		quality: quantstage.RiskQualitySummary{
-			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
+			RuleSetVersion: risk.TradabilityRuleSetVersion,
 			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, MissingFactReasons: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
@@ -99,9 +98,8 @@ func TestQuantRiskStageExecutorProducesTraceableRejection(t *testing.T) {
 		len(result.ReasonCodes) != 0 || result.ProviderResult == nil {
 		t.Fatalf("unexpected Risk Stage result: %+v", result)
 	}
-	if result.ProviderResult.OutputType != quantstage.RiskOutputType ||
-		result.ProviderResult.SchemaVersion != quantstage.RiskSchemaVersion {
-		t.Fatalf("Risk Stage Output type/version drifted: %+v", result.ProviderResult)
+	if result.ProviderResult.OutputType != quantstage.RiskOutputType {
+		t.Fatalf("Risk Stage Output type drifted: %+v", result.ProviderResult)
 	}
 	if err := quantstage.ValidateRiskStageOutputJSON(result.ProviderResult.Payload); err != nil {
 		t.Fatalf("Risk Stage payload failed its validator: %v", err)

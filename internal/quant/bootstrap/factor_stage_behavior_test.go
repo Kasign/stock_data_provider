@@ -38,7 +38,6 @@ func (stub *quantFactorStageAdapterStub) ExecuteBatch(
 func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	return &quantFactorStageAdapterStub{
 		outputs: []quantstage.FactorOutput{{
-			SchemaVersion:      quantstage.FactorSchemaVersion,
 			ResultID:           quantFactorTestResultID,
 			SnapshotRef:        quantFactorTestSnapshotRef,
 			MetricCode:         "ma20_distance",
@@ -54,7 +53,6 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 			CalculationVersion: "1.0.0",
 		}},
 		qualities: []quantstage.FactorQualitySummary{{
-			SchemaVersion:         quantstage.FactorQualitySchemaVersion,
 			MetricCode:            "ma20_distance",
 			QualityStatus:         "valid",
 			CalendarQualityStatus: "valid",
@@ -109,9 +107,8 @@ func TestQuantFactorStageExecutorPersistsOutputContractForProductionFactor(t *te
 		len(result.ReasonCodes) != 0 || result.ProviderResult == nil {
 		t.Fatalf("unexpected successful Factor Stage result: %+v", result)
 	}
-	if result.ProviderResult.OutputType != quantstage.FactorOutputType ||
-		result.ProviderResult.SchemaVersion != quantstage.FactorBatchSchemaVersion {
-		t.Fatalf("Factor Stage Output type/version drifted: %+v", result.ProviderResult)
+	if result.ProviderResult.OutputType != quantstage.FactorOutputType {
+		t.Fatalf("Factor Stage Output type drifted: %+v", result.ProviderResult)
 	}
 	if err := quantstage.ValidateFactorBatchOutputJSON(result.ProviderResult.Payload); err != nil {
 		t.Fatalf("Factor Stage payload failed its validator: %v", err)
