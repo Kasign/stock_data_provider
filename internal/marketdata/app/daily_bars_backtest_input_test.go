@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"encoding/json"
@@ -295,5 +296,30 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	result.Payload.Warmup.Bars[0].Close = "999.00"
 	if err := result.Verify(); err == nil {
 		t.Fatal("warm-up price differing from its exact source token must be rejected")
+	}
+}
+
+
+func TestDailyBarsBacktestSnapshotKeepsLegacyPayloadFingerprintStable(t *testing.T) {
+	query, read := validDailyBarsBacktestFixture()
+	input, err := BuildDailyBarsBacktestInput(query, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Payload.SchemaVersion = "2.0.0"
+	input.Payload.Warmup = DailyBarsBacktestWarmup{}
+	snapshot, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis")
+	if err != nil {
+		t.Fatalf("legacy 2.0 snapshot should remain verifiable: %v", err)
+	}
+	if err := snapshot.Verify(); err != nil {
+		t.Fatalf("legacy 2.0 snapshot Verify() failed: %v", err)
+	}
+	raw, err := json.Marshal(snapshot.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "`warmup`") {
+		t.Fatalf("legacy payload fingerprint input must not gain a warm-up field: %s", raw)
 	}
 }
