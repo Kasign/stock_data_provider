@@ -37,12 +37,12 @@ func (s *Store) SaveSecurityTradingStatusFactsSnapshot(ctx context.Context, snap
 	}
 	manifest := snapshot.Manifest
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
-(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_schema_version, payload_schema_version, manifest_json, payload_json, created_at)
+(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_json, payload_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		manifest.SnapshotRef, app.SecurityTradingStatusFactsPayloadKind,
 		manifest.ManifestFingerprint, snapshot.PayloadFingerprint,
-		manifest.SchemaVersion, snapshot.Payload.SchemaVersion, string(manifestJSON), string(payloadJSON))
+		string(manifestJSON), string(payloadJSON))
 	if err != nil {
 		return fmt.Errorf("persist immutable trading-status facts snapshot: %w", err)
 	}
@@ -86,10 +86,10 @@ func (s *Store) GetSecurityTradingStatusFactsSnapshot(ctx context.Context, snaps
 		payloadJSON         []byte
 	)
 	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint,
-manifest_schema_version, payload_schema_version, manifest_json, payload_json
+manifest_json, payload_json
 FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payload_kind=?`,
 		snapshotRef, app.SecurityTradingStatusFactsPayloadKind).Scan(
-		&manifestFingerprint, &payloadFingerprint, &manifestVersion, &payloadVersion, &manifestJSON, &payloadJSON)
+		&manifestFingerprint, &payloadFingerprint, &manifestJSON, &payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("%w: %s", ErrSecurityTradingStatusFactsSnapshotNotFound, snapshotRef)
 	}
@@ -106,9 +106,7 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	}
 	snapshot.PayloadFingerprint = payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != manifestVersion ||
-		snapshot.Payload.SchemaVersion != payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != manifestFingerprint || {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("stored trading-status facts snapshot metadata does not match its JSON content")
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -146,11 +144,11 @@ func (s *Store) GetLatestSecurityTradingStatusFactsSnapshotAtOrBefore(
 	asOf = asOf.UTC()
 	rows, err := s.db.QueryContext(ctx, `SELECT snapshot_ref, JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.available_at'))
 FROM market_data_daily_bars_close_series_snapshots
-WHERE payload_kind=? AND manifest_schema_version=?
+WHERE payload_kind=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.symbol'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.trade_date'))=?
   AND JSON_UNQUOTE(JSON_EXTRACT(manifest_json, '$.purpose_code'))=?`,
-		app.SecurityTradingStatusFactsPayloadKind, app.SecurityTradingStatusFactsManifestSchemaVersion, symbol, tradeDate, purpose,
+		app.SecurityTradingStatusFactsPayloadKind, symbol, tradeDate, purpose,
 	)
 	if err != nil {
 		return app.SecurityTradingStatusFactsSnapshot{}, fmt.Errorf("query reusable trading-status facts snapshot: %w", err)
