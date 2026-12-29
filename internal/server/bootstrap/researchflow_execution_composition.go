@@ -301,7 +301,7 @@ func newResearchflowCompositionWithDependencies(
 		var serviceErr error
 		reportQuantSource := &runQuantResultSource{results: quantResultsForRun}
 		researchService, serviceErr = researchbootstrap.NewServiceWithClaims(
-			researchRepositories, researchEvidenceQuery{reader: getNewsEvidence}, reportCallerRef,
+			researchRepositories, getNewsEvidence, reportCallerRef,
 		)
 		if serviceErr != nil {
 			return nil, fmt.Errorf("assemble Research service for report projection: %w", serviceErr)
