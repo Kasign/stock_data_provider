@@ -35,8 +35,6 @@ func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 		Ref: "strategy_0123456789abcdef",
 		Definition: strategy.Definition{
 			Name:              "动量策略",
-			RuleSetVersion:    "rules.v2",
-			AlgorithmVersion:  StrategyEvaluatorAlgorithmVersion,
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
 			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`),
