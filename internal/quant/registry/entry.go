@@ -66,7 +66,6 @@ type SampleCountPolicy struct {
 // ParametersSchema 保留 JSON Schema 原文，避免把参数定义降级为无约束 map。
 type Entry struct {
 	Code              string             `json:"code"`
-	SchemaVersion     string             `json:"schema_version"`
 	ValueType         ValueType          `json:"value_type"`
 	Unit              string             `json:"unit"`
 	Precision         Precision          `json:"precision"`
@@ -91,14 +90,13 @@ var (
 
 var (
 	codePattern       = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	versionPattern    = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 	jsonNumberPattern = regexp.MustCompile(`^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?$`)
 	decimalPattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
 )
 
 func (e Entry) Validate() error {
-	if !codePattern.MatchString(e.Code) || !versionPattern.MatchString(e.SchemaVersion) || !validText(e.AlgorithmVersion) {
-		return invalid("code, schema_version or algorithm_version")
+	if !codePattern.MatchString(e.Code) || !validText(e.AlgorithmVersion) {
+		return invalid("code or algorithm_version")
 	}
 	if !validText(e.Unit) {
 		return invalid("unit")
@@ -318,8 +316,7 @@ func invalid(field string) error {
 }
 
 type metricKey struct {
-	code          string
-	schemaVersion string
+	code string
 }
 
 type versionKey struct {
@@ -342,8 +339,8 @@ func New() *Registry {
 	}
 }
 
-// Register 注册一个明确版本。active=true 表示该 code/schema_version 的活动算法版本。
-// 活动版本必须显式指定，不依赖注册顺序；每个 code/schema_version 最多一个活动版本。
+// Register 注册一个明确算法版本。active=true 表示该指标当前使用的算法版本。
+// 活动版本必须显式指定，不依赖注册顺序；每个指标最多一个活动算法版本。
 func (r *Registry) Register(entry Entry, active bool) error {
 	if err := entry.Validate(); err != nil {
 		return err
@@ -353,7 +350,7 @@ func (r *Registry) Register(entry Entry, active bool) error {
 	if r.frozen {
 		return ErrRegistryFrozen
 	}
-	key := metricKey{code: entry.Code, schemaVersion: entry.SchemaVersion}
+	key := metricKey{code: entry.Code}
 	version := versionKey{metricKey: key, algorithmVersion: entry.AlgorithmVersion}
 	if _, exists := r.entries[version]; exists {
 		return ErrDuplicateVersion
@@ -370,10 +367,10 @@ func (r *Registry) Register(entry Entry, active bool) error {
 	return nil
 }
 
-func (r *Registry) LookupActive(code, schemaVersion string) (Entry, error) {
+func (r *Registry) LookupActive(code string) (Entry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	key := metricKey{code: code, schemaVersion: schemaVersion}
+	key := metricKey{code: code}
 	algorithmVersion, exists := r.active[key]
 	if !exists {
 		return Entry{}, ErrNoActiveVersion
@@ -385,11 +382,11 @@ func (r *Registry) LookupActive(code, schemaVersion string) (Entry, error) {
 	return cloneEntry(entry), nil
 }
 
-func (r *Registry) LookupVersion(code, schemaVersion, algorithmVersion string) (Entry, error) {
+func (r *Registry) LookupVersion(code, algorithmVersion string) (Entry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	entry, exists := r.entries[versionKey{
-		metricKey:        metricKey{code: code, schemaVersion: schemaVersion},
+		metricKey:        metricKey{code: code},
 		algorithmVersion: algorithmVersion,
 	}]
 	if !exists {
@@ -398,10 +395,10 @@ func (r *Registry) LookupVersion(code, schemaVersion, algorithmVersion string) (
 	return cloneEntry(entry), nil
 }
 
-// ValidateParameters 按明确的指标 Schema 与算法版本校验参数对象。
+// ValidateParameters 按明确的指标和算法版本校验参数对象。
 // 不隐式选择活动版本，避免历史请求因 Registry 活动版本切换而改变参数语义。
-func (r *Registry) ValidateParameters(code, schemaVersion, algorithmVersion string, parameters json.RawMessage) error {
-	entry, err := r.LookupVersion(code, schemaVersion, algorithmVersion)
+func (r *Registry) ValidateParameters(code, algorithmVersion string, parameters json.RawMessage) error {
+	entry, err := r.LookupVersion(code, algorithmVersion)
 	if err != nil {
 		return err
 	}
@@ -446,13 +443,13 @@ func validateSafeIntegerParameters(code string, parameters json.RawMessage) erro
 	return nil
 }
 
-func (r *Registry) ActivateVersion(code, schemaVersion, algorithmVersion string) error {
+func (r *Registry) ActivateVersion(code, algorithmVersion string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.frozen {
 		return ErrRegistryFrozen
 	}
-	key := metricKey{code: code, schemaVersion: schemaVersion}
+	key := metricKey{code: code}
 	version := versionKey{metricKey: key, algorithmVersion: algorithmVersion}
 	if _, exists := r.entries[version]; !exists {
 		return ErrUnknownEntry
@@ -461,7 +458,7 @@ func (r *Registry) ActivateVersion(code, schemaVersion, algorithmVersion string)
 	return nil
 }
 
-// Freeze 只有在每个已注册 code/schema_version 都有明确活动版本时才允许冻结。
+// Freeze 只有在每个已注册指标都有明确活动算法版本时才允许冻结。
 func (r *Registry) Freeze() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -470,7 +467,7 @@ func (r *Registry) Freeze() error {
 	}
 	for key := range r.entries {
 		if _, exists := r.active[key.metricKey]; !exists {
-			return fmt.Errorf("%w: %s/%s", ErrNoActiveVersion, key.code, key.schemaVersion)
+			return fmt.Errorf("%w: %s", ErrNoActiveVersion, key.code)
 		}
 	}
 	r.frozen = true
@@ -494,9 +491,6 @@ func (r *Registry) Entries() []Entry {
 	sort.Slice(keys, func(i, j int) bool {
 		if keys[i].code != keys[j].code {
 			return keys[i].code < keys[j].code
-		}
-		if keys[i].schemaVersion != keys[j].schemaVersion {
-			return keys[i].schemaVersion < keys[j].schemaVersion
 		}
 		return keys[i].algorithmVersion < keys[j].algorithmVersion
 	})
