@@ -29,11 +29,11 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 		Ref: "strategy-1",
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[
-  {"rule_id":"r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"},
-  {"rule_id":"r2","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"}]},
+  {"rule_id":"r1","metric_code":"momentum_5d","operator":"gt","threshold":"0"},
+  {"rule_id":"r2","metric_code":"ma20_distance","operator":"gte","threshold":"0"}]},
  "exit":{"combination":"any","rules":[
-  {"rule_id":"r3","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0"},
-  {"rule_id":"r4","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"10"}]}
+  {"rule_id":"r3","metric_code":"momentum_20d","operator":"gte","threshold":"0"},
+  {"rule_id":"r4","metric_code":"sma","operator":"lt","threshold":"10"}]}
 }`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
@@ -100,7 +100,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.T) {
 	definition := quantstrategy.Definition{
 		Name:            "backtest snapshot",
-		Rules:           json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
+		Rules:           json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","operator":"lt","threshold":"0"}]}}`),
 		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
 	reader := &strategyReaderFake{strategy: quantstrategy.Strategy{
@@ -134,8 +134,8 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 	reader := &strategyReaderFake{strategy: quantstrategy.Strategy{
 		Ref: "strategy-2",
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
- "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"0"}]},
- "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}
+ "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","operator":"gt","threshold":"0"}]},
+ "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","operator":"lt","threshold":"0"}]}
 }`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
@@ -171,8 +171,8 @@ func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 	reader := &strategyReaderFake{strategy: quantstrategy.Strategy{
 		Ref: "strategy-3",
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
- "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},
- "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}
+ "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_60d","operator":"gt","threshold":"0"}]},
+ "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","operator":"lt","threshold":"0"}]}
 }`)},
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)

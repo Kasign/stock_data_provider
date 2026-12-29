@@ -187,7 +187,6 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		}},
 		PayloadFingerprint: strings.Repeat("b", 64),
 		Payload: quantcontract.DailyBarsBacktestPayload{
-			SchemaVersion: quantcontract.DailyBarsBacktestPayloadSchemaVersion,
 			PayloadKind:   quantcontract.DailyBarsBacktestPayloadKind,
 			Symbol:        "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
 			AdjustmentBasis: "none", QualityStatus: qualityStatus, Warnings: warnings,
@@ -210,7 +209,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	definition := quantcontract.StrategyDefinition{
 		Name: "回测链路测试策略", RuleSetVersion: quantstrategy.RuleSetVersionV2,
 		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
-		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-1"}]}}`),
+		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"-1"}]}}`),
 		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
 	strategyValue := quantstrategy.Strategy{Ref: "strategy_backtest_test", Definition: definition}
