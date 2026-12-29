@@ -10,8 +10,8 @@ import (
 
 // Run is the public representation. Nullable fields are emitted as explicit nulls.
 type ExcludedStage struct {
-	StageCode   string `json:"stage_code"`
-	ReasonCode  string `json:"reason_code"`
+	StageCode  string `json:"stage_code"`
+	ReasonCode string `json:"reason_code"`
 }
 
 type ResultSummary struct {

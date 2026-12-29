@@ -169,7 +169,7 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: observed,
 		SystemObservedAt: &observed,
-		QualityStatus: marketdataapp.QualityValid,
+		QualityStatus:    marketdataapp.QualityValid,
 		ExactValues: &marketdataapp.DailyBarExactValues{
 			Open: "10.00", High: "11.00", Low: "9.50", Close: "10.50",
 			OpenEvidence: evidence("10.00"), HighEvidence: evidence("11.00"),
