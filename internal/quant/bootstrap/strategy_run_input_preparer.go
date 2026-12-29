@@ -11,7 +11,7 @@ import (
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
-// strategyVersionReader 在创建 Run 时读取策略定义；定义随后写入 Run 输入快照。
+// strategyReader 在创建 Run 时读取策略定义；定义随后写入 Run 输入快照。
 // 后续 Stage 不应再依赖可变的策略管理记录。
 type StrategyReader interface {
 	Get(context.Context, string) (quantstrategy.Strategy, error)
@@ -19,7 +19,7 @@ type StrategyReader interface {
 
 // StrategyRunInputPreparer 将当前策略定义冻结到 Run 输入，并自动派生本次需要生产的指标。
 type StrategyRunInputPreparer struct {
-	versions StrategyReader
+	strategies StrategyReader
 }
 
 const (
@@ -28,11 +28,11 @@ const (
 )
 
 // NewStrategyRunInputPreparer 创建策略输入准备器。
-func NewStrategyRunInputPreparer(versions StrategyReader) (*StrategyRunInputPreparer, error) {
-	if versions == nil {
-		return nil, errors.New("Quant strategy version reader is required")
+func NewStrategyRunInputPreparer(strategies StrategyReader) (*StrategyRunInputPreparer, error) {
+	if strategies == nil {
+		return nil, errors.New("Quant strategy reader is required")
 	}
-	return &StrategyRunInputPreparer{versions: versions}, nil
+	return &StrategyRunInputPreparer{strategies: strategies}, nil
 }
 
 type strategyRunInputEnvelope struct {
@@ -78,7 +78,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	}
 
 	// Run 创建时读取策略当前定义；不再按前端传入的历史版本选择规则。
-	current, err := p.versions.Get(ctx, stage.StrategyRef)
+	current, err := p.strategies.Get(ctx, stage.StrategyRef)
 	if err != nil {
 		return nil, fmt.Errorf("load current Quant strategy %s: %w", stage.StrategyRef, err)
 	}
@@ -106,7 +106,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 
 	rules, err := quantstrategy.ParseRuleSet(current.Rules)
 	if err != nil {
-		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
+		return nil, fmt.Errorf("parse Quant strategy rules: %w", err)
 	}
 
 	// 两组规则需要的指标合并后统一安排生产，避免退出条件依赖的指标未被计算。
@@ -182,7 +182,7 @@ func (p *StrategyRunInputPreparer) prepareBacktestParameters(
 		selection.StrategyRef == "" {
 		return nil, errors.New("quant.backtest strategy_ref is required")
 	}
-	current, err := p.versions.Get(ctx, selection.StrategyRef)
+	current, err := p.strategies.Get(ctx, selection.StrategyRef)
 	if err != nil {
 		return nil, fmt.Errorf("load current Quant backtest strategy %s: %w", selection.StrategyRef, err)
 	}
