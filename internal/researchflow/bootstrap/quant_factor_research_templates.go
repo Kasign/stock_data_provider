@@ -64,7 +64,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref:                  quantFactorResearchWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef:    quantFactorResearchParameterSchemaRef,
+		ParameterSchemaRef:        quantFactorResearchParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
@@ -133,7 +133,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref:                  quantFactorResearchSeriesWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef:    quantFactorResearchSeriesParameterSchemaRef,
+		ParameterSchemaRef:        quantFactorResearchSeriesParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
