@@ -55,7 +55,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearch applicability preflight rejected parameters")
 	}
-	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType)
 	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
