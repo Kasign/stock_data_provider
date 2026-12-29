@@ -165,7 +165,7 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 			SourceRefs: []string{"data:snapshot:1"}, EvidenceRefs: []string{}, QualityStatus: string(researchcontext.QualityValid),
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
 		}}, QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
-		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}, }
+		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}}
 	got, err := service.CreateContext(context.Background(), command)
 	if err != nil {
 		t.Fatalf("CreateContext() error = %v, cause = %v", err, errors.Unwrap(err))
@@ -289,21 +289,21 @@ func TestCreateContextPreservesFixedDataNewsEvidenceAndOmissionFixture(t *testin
 		SystemAsOf:       now,
 		SectionRefs: []ContextSectionRef{
 			{
-				SectionID: "daily_bars", SourceOwner:   string(researchcontext.SourceOwnerData),
+				SectionID: "daily_bars", SourceOwner: string(researchcontext.SourceOwnerData),
 				SourceRefs:    []string{"data:snapshot:daily:600000:2026-11-11"},
 				EvidenceRefs:  []string{"ev_data_daily_001"},
 				QualityStatus: string(researchcontext.QualityDegraded),
 				Required:      true, Included: true, AssembledAt: now, SystemAsOf: now,
 			},
 			{
-				SectionID: "news_evidence", SourceOwner:   string(researchcontext.SourceOwnerNews),
+				SectionID: "news_evidence", SourceOwner: string(researchcontext.SourceOwnerNews),
 				SourceRefs:    []string{"news:snapshot:news_001:v3"},
 				EvidenceRefs:  []string{"ev_news_001"},
 				QualityStatus: string(researchcontext.QualityValid),
 				Required:      true, Included: true, AssembledAt: now, SystemAsOf: now,
 			},
 			{
-				SectionID: "quant_evaluation", SourceOwner:   string(researchcontext.SourceOwnerQuant),
+				SectionID: "quant_evaluation", SourceOwner: string(researchcontext.SourceOwnerQuant),
 				SourceRefs:    []string{"quant:request:evaluation:600000"},
 				EvidenceRefs:  []string{},
 				QualityStatus: string(researchcontext.QualityUnknown),
@@ -324,7 +324,7 @@ func TestCreateContextPreservesFixedDataNewsEvidenceAndOmissionFixture(t *testin
 			SafeMessage: "Quant evaluation is unavailable at the Run cutoff",
 			Retryable:   true,
 		}},
-		}
+	}
 	got, err := service.CreateContext(context.Background(), command)
 	if err != nil {
 		t.Fatalf("CreateContext() rejected valid fixed fixture: %v", err)
