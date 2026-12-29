@@ -332,7 +332,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		})
 	}
 	run := domain.Run{
-		Ref: runRef, SchemaVersion: command.SchemaVersion, Status: domain.RunCreated, Version: 1,
+		Ref: runRef, Status: domain.RunCreated, Version: 1,
 		SystemAsOf: systemAsOf, DeadlineAt: deadlineAt,
 		TemplateRef: resolved.Ref, TemplateFingerprint: resolved.Fingerprint,
 		ExcludedStages:       cloneExcludedStages(resolved.Excluded),
