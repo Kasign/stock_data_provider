@@ -34,7 +34,7 @@ func (CryptoRetryJitter) Below(upperExclusive time.Duration) (time.Duration, err
 // (including the first attempt), then applies exponential full jitter.
 func CalculateRetryAt(policy template.RetryPolicy, attemptNo int, reasonCodes []string,
 	now time.Time, jitter RetryJitterSource) (time.Time, bool, error) {
-	if attemptNo <= 0 || policy.MaxAttempts <= 0 || policy.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+	if attemptNo <= 0 || policy.MaxAttempts <= 0 || policy.Backoff.Algorithm != "exponential_full_jitter" ||
 		policy.Backoff.BaseDelayMS <= 0 || policy.Backoff.MaxDelayMS < policy.Backoff.BaseDelayMS ||
 		jitter == nil || now.IsZero() {
 		return time.Time{}, false, ErrInvalidRetryPolicy
