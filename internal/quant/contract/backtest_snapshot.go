@@ -73,7 +73,7 @@ type DailyBarsBacktestWarmup struct {
 	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
 	CalendarQualityStatus  string                         `json:"calendar_quality_status"`
 	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
-	TradingDates            []string                       `json:"trading_dates"`
+	TradingDates           []string                       `json:"trading_dates"`
 	CoverageEvidence       DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	Sources                []DailyBarsBacktestSource      `json:"sources"`
 	Bars                   []DailyBarsBacktestBar         `json:"bars"`
@@ -95,7 +95,7 @@ type DailyBarsBacktestPayload struct {
 	CoverageEvidence   DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
-	Warmup             DailyBarsBacktestWarmup         `json:"warmup"`
+	Warmup             DailyBarsBacktestWarmup        `json:"warmup"`
 }
 
 // DailyBarsBacktestSnapshot 是 Quant 消费的完整日线输入契约。
