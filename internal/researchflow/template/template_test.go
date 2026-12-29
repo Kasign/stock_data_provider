@@ -27,7 +27,7 @@ func (g testGates) Contains(code string) bool { return g[code] }
 type testParameterSchemas struct{}
 
 func (testParameterSchemas) Validate(_ context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
-	return ParameterSchemaSnapshot{Ref: ref, Version: "1", Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+	return ParameterSchemaSnapshot{Ref: ref, Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
 }
 
 func testPolicy() PropagationPolicy {
@@ -37,7 +37,7 @@ func testRetry() RetryPolicy {
 	return RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000}}
 }
 func testTemplate() WorkflowTemplate {
-	return WorkflowTemplate{Ref: "stock_research", Version: "1", ParameterSchemaRef: "stock-research-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
+	return WorkflowTemplate{Ref: "stock_research", Version: "1", ParameterSchemaRef: "stock-research-params-v1", OutputRegistryFingerprint: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
 		{Code: "market", Required: true, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
 		{Code: "summary", Required: true, Dependencies: []string{"market"}, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
 	}}
@@ -216,13 +216,13 @@ func TestResolvePreservesExecutionPolicyInImmutableSnapshot(t *testing.T) {
 	tmpl.Stages[0].GateType = "hard_risk"
 	tmpl.Stages[0].Propagation = PropagationPolicy{OnDegraded: domain.PropagateFail, OnSkipped: domain.PropagateFail, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
 	tmpl.AllowEmptyInputs = true
-	tmpl.OutputRegistryVersion = "outputs-v7"
+	tmpl.OutputRegistryFingerprint = "outputs-v7"
 	tmpl.ResourcePolicyRef = "resource-v9"
 	resolved, err := Resolve(context.Background(), tmpl, json.RawMessage("{}"), testParameterSchemas{}, testEvaluator{"always": true}, testGates{"market": true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !resolved.RequiresHardRiskGate || !resolved.AllowEmptyInputs || resolved.OutputRegistryVersion != "outputs-v7" || resolved.ResourcePolicyRef != "resource-v9" {
+	if !resolved.RequiresHardRiskGate || !resolved.AllowEmptyInputs || resolved.OutputRegistryFingerprint != "outputs-v7" || resolved.ResourcePolicyRef != "resource-v9" {
 		t.Fatalf("resolved template snapshot lost execution policy: %#v", resolved)
 	}
 }
