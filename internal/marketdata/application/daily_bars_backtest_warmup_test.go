@@ -130,7 +130,7 @@ func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.
 	}
 }
 
-func TestDailyBarsBacktestSnapshotCreatorKeepsPartialWarmupBelowCoverageThreshold(t *testing.T) {
+func TestDailyBarsBacktestSnapshotCreatorKeepsWarmupWhenHistoryIsShorterThan20(t *testing.T) {
 	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
 	reader := &backtestWarmupReaderFake{cutoff: cutoff, maxTradingDays: 10}
 	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
