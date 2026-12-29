@@ -1,19 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://researchflow.invalid/schema/run-result-2.6.0",
-  "title": "Researchflow RunResult 2.6.0",
+  "$id": "https://researchflow.invalid/schema/run-result",
+  "title": "Researchflow RunResult",
   "description": "Researchflow RunResult 2.6.0. report_status=complete preserves the authoritative complete-report contract; report_status=diagnostic stores a truthful Run execution summary when a complete report cannot be produced. LLM model identity metadata is optional and never gates report persistence.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version",
     "run_ref",
     "report_status"
   ],
   "properties": {
-    "schema_version": {
-      "const": "2.6.0"
-    },
     "run_ref": {
       "type": "string",
       "minLength": 1,
