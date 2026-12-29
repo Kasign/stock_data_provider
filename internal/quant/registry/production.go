@@ -4,7 +4,6 @@ import "encoding/json"
 
 const (
 	ProductionSMA20Code             = "sma"
-	ProductionSMA20SchemaVersion    = "1.0.0"
 	ProductionSMA20AlgorithmVersion = "sma20-decimal-exact-v1"
 	ProductionSMA20Unit             = "CNY/share"
 )
@@ -17,7 +16,6 @@ func NewProductionRegistry() (*Registry, error) {
 	registry := New()
 	entry := Entry{
 		Code:          ProductionSMA20Code,
-		SchemaVersion: ProductionSMA20SchemaVersion,
 		ValueType:     ValueTypeDecimalString,
 		Unit:          ProductionSMA20Unit,
 		Precision: Precision{
