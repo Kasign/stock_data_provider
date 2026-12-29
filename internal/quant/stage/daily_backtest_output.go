@@ -97,7 +97,8 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return errors.New("daily backtest output contains trailing JSON")
 	}
-	if output.SchemaVersion != DailyBacktestSchemaVersion ||
+	legacyOutput := output.SchemaVersion == "1.0.0"
+	if (output.SchemaVersion != DailyBacktestSchemaVersion && !legacyOutput) ||
 		strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
 		output.StrategyVersion == 0 || !validDailyBacktestSymbol(output.Symbol) ||
 		!validDailyBacktestDate(output.StartDate) || !validDailyBacktestDate(output.EndDate) ||
@@ -108,33 +109,35 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		output.AdjustmentBasis != "none" ||
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
 		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient ||
-			len(output.ExcludedBars) > 0 || output.Warmup.Status != "available")) ||
+			len(output.ExcludedBars) > 0 || (!legacyOutput && output.Warmup.Status != "available"))) ||
 		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
-		(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
-			output.Warmup.Status != "degraded" && output.Warmup.Status != "available") ||
-		output.Warmup.TradingDayCount < 0 || output.Warmup.TradingDayCount > 20 ||
-		output.Warmup.UsableBarCount < 0 || output.Warmup.UsableBarCount > output.Warmup.TradingDayCount ||
-		output.Warmup.ExcludedBarCount < 0 || output.Warmup.ExcludedBarCount > output.Warmup.TradingDayCount ||
-		output.Warmup.Warnings == nil || output.Warmup.CoverageEvidence.Warnings == nil ||
-		(output.Warmup.Status == "unavailable" && (output.Warmup.TradingDayCount != 0 ||
-			output.Warmup.UsableBarCount != 0 || output.Warmup.ExcludedBarCount != 0 ||
-			output.Warmup.StartDate != "" || output.Warmup.EndDate != "" ||
-			output.Warmup.TradingCalendarRef != "" || output.Warmup.CoverageTradingCalendarRef != "")) ||
-		(output.Warmup.UsableBarCount > 0 && strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "") ||
-		(output.Warmup.Status != "unavailable" && (!validDailyBacktestDate(output.Warmup.StartDate) ||
-			!validDailyBacktestDate(output.Warmup.EndDate) || output.Warmup.StartDate > output.Warmup.EndDate ||
-			output.Warmup.EndDate >= output.StartDate || strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
-		(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
-			output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
-			!output.Warmup.CoverageEvidence.CoverageSufficient ||
-			output.Warmup.CoverageEvidence.CalendarQualityStatus != "valid" ||
-			output.Warmup.CoverageEvidence.ExpectedTradingDays != 20 ||
-			output.Warmup.CoverageEvidence.RequestedLimit != 20 ||
-			output.Warmup.CoverageEvidence.MinimumRequiredBars < 1 ||
-			strings.TrimSpace(output.Warmup.CoverageEvidence.CoverageBasis) == "" ||
-			output.Warmup.CalendarQualityStatus != "valid" ||
-			strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "")) {
+		(!legacyOutput && (
+			(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
+				output.Warmup.Status != "degraded" && output.Warmup.Status != "available") ||
+			output.Warmup.TradingDayCount < 0 || output.Warmup.TradingDayCount > 20 ||
+			output.Warmup.UsableBarCount < 0 || output.Warmup.UsableBarCount > output.Warmup.TradingDayCount ||
+			output.Warmup.ExcludedBarCount < 0 || output.Warmup.ExcludedBarCount > output.Warmup.TradingDayCount ||
+			output.Warmup.Warnings == nil || output.Warmup.CoverageEvidence.Warnings == nil ||
+			(output.Warmup.Status == "unavailable" && (output.Warmup.TradingDayCount != 0 ||
+				output.Warmup.UsableBarCount != 0 || output.Warmup.ExcludedBarCount != 0 ||
+				output.Warmup.StartDate != "" || output.Warmup.EndDate != "" ||
+				output.Warmup.TradingCalendarRef != "" || output.Warmup.CoverageTradingCalendarRef != "")) ||
+			(output.Warmup.UsableBarCount > 0 && strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "") ||
+			(output.Warmup.Status != "unavailable" && (!validDailyBacktestDate(output.Warmup.StartDate) ||
+				!validDailyBacktestDate(output.Warmup.EndDate) || output.Warmup.StartDate > output.Warmup.EndDate ||
+				output.Warmup.EndDate >= output.StartDate || strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
+			(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
+				output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
+				!output.Warmup.CoverageEvidence.CoverageSufficient ||
+				output.Warmup.CoverageEvidence.CalendarQualityStatus != "valid" ||
+				output.Warmup.CoverageEvidence.ExpectedTradingDays != 20 ||
+				output.Warmup.CoverageEvidence.RequestedLimit != 20 ||
+				output.Warmup.CoverageEvidence.MinimumRequiredBars < 1 ||
+				strings.TrimSpace(output.Warmup.CoverageEvidence.CoverageBasis) == "" ||
+				output.Warmup.CalendarQualityStatus != "valid" ||
+				strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == ""))
+		))
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
