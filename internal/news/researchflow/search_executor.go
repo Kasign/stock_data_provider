@@ -251,7 +251,7 @@ func (e newsFeedStageExecutor) ExecuteStage(
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType: output.OutputType,
-		Payload: output.Payload, QualitySummary: output.QualitySummary,
+		Payload:    output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
 	var payload newsstage.FeedCollectionOutput
