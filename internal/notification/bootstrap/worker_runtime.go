@@ -97,7 +97,7 @@ func NewWorkerRuntime(
 
 	eventTypes := make(eventTypeSet, len(deps.PayloadSchemas))
 	for _, descriptor := range deps.PayloadSchemas {
-		if descriptor.EventType == "" || descriptor.Version == "" {
+		if descriptor.EventType == "" {
 			return nil, errors.New("notification bootstrap: producer event schema identity is invalid")
 		}
 		eventTypes[descriptor.EventType] = struct{}{}
