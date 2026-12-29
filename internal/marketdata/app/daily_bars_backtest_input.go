@@ -11,7 +11,6 @@ import (
 
 // DailyBarsBacktestPayloadKind 与 SMA Close Series 分开，明确这是完整日线输入。
 const (
-	DailyBarsBacktestPayloadSchemaVersion = "3.0.0"
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
 )
 
@@ -97,7 +96,6 @@ type DailyBarsBacktestWarmup struct {
 
 // DailyBarsBacktestPayload 是单证券、日频、未复权的回测日线输入。
 type DailyBarsBacktestPayload struct {
-	SchemaVersion      string                         `json:"schema_version"`
 	PayloadKind        string                         `json:"payload_kind"`
 	Symbol             string                         `json:"symbol"`
 	Interval           string                         `json:"interval"`
@@ -171,7 +169,6 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars coverage warnings: %w", err)
 	}
 	payload := DailyBarsBacktestPayload{
-		SchemaVersion: DailyBarsBacktestPayloadSchemaVersion,
 		PayloadKind:   DailyBarsBacktestPayloadKind,
 		Symbol:        snapshot.Symbol, Interval: "1d",
 		StartDate: query.StartDate, EndDate: query.EndDate,
