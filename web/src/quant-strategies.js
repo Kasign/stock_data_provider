@@ -50,7 +50,6 @@ export function buildQuantStrategyDefinition({
   };
   return {
     name: normalizedName, description: normalizedDescription,
-    rule_set_version: "rules.v2", algorithm_version: "strategy-evaluator.v2",
     rules: {
       entry: normalizeGroup("入场", entryCombination, entryRules),
       exit: normalizeGroup("退出", exitCombination, exitRules)
