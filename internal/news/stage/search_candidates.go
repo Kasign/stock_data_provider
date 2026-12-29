@@ -18,7 +18,6 @@ import (
 const (
 	SearchCandidatesStageCode     = "news.search_candidates"
 	SearchCandidatesOutputType    = "news.search_candidates"
-	SearchCandidatesSchemaVersion = "1.1.0"
 )
 
 var ErrSearchUseCaseRequired = errors.New("news stage: SearchCandidates use case is required")
@@ -83,7 +82,6 @@ type SearchCandidatesQualitySummary struct {
 // the Server-side Researchflow adapter.
 type SearchCandidatesResult struct {
 	OutputType     string
-	SchemaVersion  string
 	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 }
