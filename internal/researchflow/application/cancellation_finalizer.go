@@ -20,18 +20,15 @@ type CancellationFinalizationRecord struct {
 	RunRef               string
 	ExpectedVersion      uint64
 	ResultSummaryRef     string
-	SummarySchemaVersion string
 	OutboxRef            string
 	TerminalStatus       domain.RunStatus
 	TerminationReason    string
 	Summary              domain.ResultSummary
 	ResultRef            string
-	ResultSchemaVersion  string
 	ResultPayload        json.RawMessage
 }
 
 type CancellationFinalizerConfig struct {
-	SummarySchemaVersion string
 }
 
 type CancellationFinalizationResult struct {
@@ -49,7 +46,7 @@ type CancellationFinalizer struct {
 }
 
 func NewCancellationFinalizer(store CancellationFinalizationStore, clock DatabaseClock, ids IDGenerator, config CancellationFinalizerConfig) (*CancellationFinalizer, error) {
-	if store == nil || clock == nil || ids == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+	if store == nil || clock == nil || ids == nil {
 		return nil, errors.New("Researchflow cancellation finalizer dependencies or configuration are invalid")
 	}
 	return &CancellationFinalizer{store: store, clock: clock, ids: ids, config: config}, nil
@@ -92,7 +89,7 @@ func (f *CancellationFinalizer) Finalize(ctx context.Context, runRef string) (Ca
 	}
 	record := CancellationFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
-		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
+		ResultSummaryRef: summaryRef,
 		OutboxRef: outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
@@ -105,7 +102,7 @@ func (f *CancellationFinalizer) Finalize(ctx context.Context, runRef string) (Ca
 	if err != nil {
 		return CancellationFinalizationResult{}, fmt.Errorf("generate cancellation diagnostic RunResult reference: %w", err)
 	}
-	record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+	record.ResultRef = resultRef
 	record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 
 	finalized, err := f.store.FinalizeCancellationRun(ctx, record)
