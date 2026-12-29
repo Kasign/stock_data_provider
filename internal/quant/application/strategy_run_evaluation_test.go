@@ -305,7 +305,7 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	for _, status := range []string{"created", "queued", "succeeded", "partial", "cancelling", "failed", "cancelled", ""} {
 		t.Run(status, func(t *testing.T) {
-				resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 			}}
 			runReader := &strategyRunStageReader{set: RunStageSet{

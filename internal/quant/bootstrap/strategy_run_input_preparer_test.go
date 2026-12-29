@@ -11,9 +11,9 @@ import (
 )
 
 type strategyReaderFake struct {
-	version    quantstrategy.Strategy
-	err        error
-	gotRef     string
+	version quantstrategy.Strategy
+	err     error
+	gotRef  string
 }
 
 func (fake *strategyReaderFake) Get(_ context.Context, ref string) (quantstrategy.Strategy, error) {
