@@ -100,12 +100,12 @@ func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.
 	reader := &backtestWarmupReaderFake{cutoff: cutoff}
 	creator := &DailyBarsBacktestSnapshotCreator{reader: reader}
 	query := app.DailyBarsQuery{
-		Symbol: "600036.SH", StartDate: "2026-12-29", EndDate: "2026-12-29",
+		Symbol: "600036.SH", StartDate: "2026-11-01", EndDate: "2026-12-29",
 		Limit: 100, AdjustmentBasis: app.AdjustmentNone,
 		SystemObservedAtCutoff: &cutoff, AllowedProviderCodes: []string{"eastmoney"},
 	}
 
-	warmup := creator.buildWarmup(context.Background(), query)
+	warmup := creator.buildWarmup(context.Background(), query, "2026-12-29")
 	if warmup.Status != "available" || len(warmup.TradingDates) != 20 ||
 		len(warmup.Bars) != 20 || warmup.TradingCalendarRef != "calendar-selection-ref" ||
 		warmup.CoverageTradingCalendarRef != "calendar-coverage-ref" {
@@ -113,6 +113,9 @@ func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.
 	}
 	if reader.calendarCalls != 2 {
 		t.Fatalf("calendar search calls = %d, want progressive expansion to 90 days", reader.calendarCalls)
+	}
+	if warmup.StartDate <= query.StartDate || warmup.EndDate >= "2026-12-29" {
+		t.Fatalf("warm-up must precede the first actual backtest bar, not the request start: %+v", warmup)
 	}
 	if reader.barQuery.Limit != 20 || reader.barQuery.StartDate != warmup.StartDate ||
 		reader.barQuery.EndDate != warmup.EndDate ||
