@@ -178,10 +178,9 @@ func (r *MySQLRunRepository) CreateRunAtomic(
 		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, originating_request_id,
 		correlation_id, result_summary_ref, termination_reason, created_at, started_at, finished_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		record.Run.Ref, record.Run.SchemaVersion, string(record.Run.Status), record.Run.Version,
-		systemAsOf, deadlineAt, record.Run.TemplateRef, record.Run.TemplateVersion,
-		record.Run.TemplateFingerprint, string(inputRefs), string(resolvedSnapshot),
+		systemAsOf, deadlineAt, record.Run.TemplateRef, record.Run.TemplateFingerprint, string(inputRefs), string(resolvedSnapshot),
 		string(record.Parameters), nullableString(record.Run.OriginatingRequestID),
 		record.Run.CorrelationID, nullableString(record.Run.ResultSummaryRef),
 		nullableText(record.Run.TerminationReason), createdAt,
@@ -641,7 +640,7 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 	var requestID, resultSummaryRef, resultRef, terminationReason, startedAt, finishedAt sql.NullString
 	err := r.db.QueryRowContext(ctx, `SELECT
 		run_ref, schema_version, status, version, system_as_of, deadline_at,
-		template_ref, template_version, template_fingerprint, input_snapshot_refs,
+		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, originating_request_id, correlation_id,
 		result_summary_ref, result_ref, termination_reason, created_at, started_at, finished_at
 		FROM researchflow_runs WHERE run_ref = ?`, runRef,

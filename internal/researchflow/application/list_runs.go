@@ -22,8 +22,8 @@ type RunHistoryItem struct {
 	TemplateRef string
 	SystemAsOf  time.Time
 	CreatedAt   time.Time
-	StartedAt  *time.Time
-	FinishedAt *time.Time
+	StartedAt   *time.Time
+	FinishedAt  *time.Time
 	// ResultAvailable 表示 Run 已持久化结果摘要或完整报告引用。
 	ResultAvailable   bool
 	TerminationReason *string
