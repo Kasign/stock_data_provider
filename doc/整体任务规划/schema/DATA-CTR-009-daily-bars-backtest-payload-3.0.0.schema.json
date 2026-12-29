@@ -402,6 +402,52 @@
               "coverage_trading_calendar_ref"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "calendar_quality_status": {
+                "const": "valid"
+              },
+              "trading_dates": {
+                "minItems": 20,
+                "maxItems": 20
+              },
+              "bars": {
+                "minItems": 20,
+                "maxItems": 20
+              },
+              "excluded_bars": {
+                "maxItems": 0
+              },
+              "coverage_evidence": {
+                "properties": {
+                  "calendar_quality_status": {
+                    "const": "valid"
+                  },
+                  "expected_trading_days": {
+                    "const": 20
+                  },
+                  "requested_limit": {
+                    "const": 20
+                  },
+                  "coverage_sufficient": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
         }
       ]
     }
