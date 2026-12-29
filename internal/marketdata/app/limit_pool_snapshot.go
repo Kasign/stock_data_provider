@@ -9,7 +9,6 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
-
 // LimitPoolFactsManifest 是涨跌停事实授权快照的清单。
 // trade_date 是该池所属交易日，observed_at 是来源数据就绪时刻，
 // system_as_of 是绑定当前 Run 的研究截止时刻；本地采集观察时间保留在 Payload.SystemObservedAt。
@@ -33,13 +32,13 @@ type LimitPoolFactsSnapshot struct {
 }
 
 type limitPoolFactsManifestFingerprintInput struct {
-	CallerRef     string                       `json:"caller_ref"`
-	PurposeCode   string                       `json:"purpose_code"`
-	Symbol        string                       `json:"symbol"`
-	TradeDate     string                       `json:"trade_date"`
-	ObservedAt    string                       `json:"observed_at"`
-	SystemAsOf    string                       `json:"system_as_of"`
-	Sources       []DailyBarsCloseSeriesSource `json:"sources"`
+	CallerRef   string                       `json:"caller_ref"`
+	PurposeCode string                       `json:"purpose_code"`
+	Symbol      string                       `json:"symbol"`
+	TradeDate   string                       `json:"trade_date"`
+	ObservedAt  string                       `json:"observed_at"`
+	SystemAsOf  string                       `json:"system_as_of"`
+	Sources     []DailyBarsCloseSeriesSource `json:"sources"`
 }
 
 type limitPoolFactsSnapshotRefInput struct {
@@ -73,7 +72,7 @@ func BuildLimitPoolFactsSnapshot(
 		return LimitPoolFactsSnapshot{}, err
 	}
 	manifest := LimitPoolFactsManifest{
-CallerRef:     callerRef, PurposeCode: purposeCode,
+		CallerRef: callerRef, PurposeCode: purposeCode,
 		Symbol: payload.Symbol, TradeDate: payload.TradeDate,
 		ObservedAt: payload.ObservedAt.UTC().Format(time.RFC3339Nano),
 		SystemAsOf: systemAsOf.UTC().Format(time.RFC3339Nano),
@@ -105,7 +104,7 @@ CallerRef:     callerRef, PurposeCode: purposeCode,
 // Verify 重新计算三个指纹并校验身份、交易日与时间绑定。
 func (snapshot LimitPoolFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("limit-pool facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -168,7 +167,7 @@ func fingerprintLimitPoolFactsPayload(payload LimitPoolFactsPayload) (string, er
 
 func fingerprintLimitPoolFactsManifest(manifest LimitPoolFactsManifest) (string, error) {
 	input := limitPoolFactsManifestFingerprintInput{
-		CallerRef:     manifest.CallerRef, PurposeCode: manifest.PurposeCode,
+		CallerRef: manifest.CallerRef, PurposeCode: manifest.PurposeCode,
 		Symbol: manifest.Symbol, TradeDate: manifest.TradeDate,
 		ObservedAt: manifest.ObservedAt, SystemAsOf: manifest.SystemAsOf,
 		Sources: manifest.Sources,
