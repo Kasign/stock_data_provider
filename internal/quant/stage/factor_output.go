@@ -76,7 +76,7 @@ func ValidateFactorStageOutputJSON(payload []byte) error {
 	}
 	minimumBars, knownCode := factorStageMinimumBarsByCode[output.MetricCode]
 	period, _ := factorStagePeriodByCode[output.MetricCode]
-	if !knownCode || output.SchemaVersion != FactorSchemaVersion ||
+	if !knownCode ||
 		!factorStageResultIDPattern.MatchString(output.ResultID) ||
 		!factorStageOpaqueRef(output.SnapshotRef) || output.Unit != "ratio" ||
 		output.Period != period || output.QualityStatus != "valid" ||
@@ -113,7 +113,7 @@ func ValidateFactorQualitySummaryJSON(payload []byte) error {
 		return ErrInvalidFactorStageOutput
 	}
 	_, knownCode := factorStageMinimumBarsByCode[summary.MetricCode]
-	if !knownCode || summary.SchemaVersion != FactorQualitySchemaVersion ||
+	if !knownCode ||
 		summary.QualityStatus != "valid" || summary.CalendarQualityStatus != "valid" ||
 		summary.ExpectedTradingDays <= 0 || summary.ObservedBars <= 0 ||
 		summary.MinimumRequiredBars <= 0 || summary.MinimumRequiredBars > summary.ObservedBars ||
