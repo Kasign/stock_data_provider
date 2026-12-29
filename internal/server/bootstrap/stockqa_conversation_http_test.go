@@ -333,7 +333,7 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 			Kind: security.IdentityService, AuthMethod: security.AuthMethodServiceBearer,
 			Subject: "worker", Scopes: []string{security.ScopeResearchRead},
 		}},
-		cookie:              security.SessionCookieConfig{Name: "owner_session"},
+		cookie:                  security.SessionCookieConfig{Name: "owner_session"},
 		conversationApplication: newStockQAConversationApplicationForTest(t, repository),
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
@@ -376,9 +376,9 @@ func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testin
 		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
 			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
 		}},
-		cookie:              security.SessionCookieConfig{Name: "owner_session"},
+		cookie:                  security.SessionCookieConfig{Name: "owner_session"},
 		conversationApplication: newStockQAConversationApplicationForTest(t, repository),
-		questionApplication: application,
+		questionApplication:     application,
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
 	if err != nil {
