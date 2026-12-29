@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	SearchCandidatesStageCode     = "news.search_candidates"
-	SearchCandidatesOutputType    = "news.search_candidates"
+	SearchCandidatesStageCode  = "news.search_candidates"
+	SearchCandidatesOutputType = "news.search_candidates"
 )
 
 var ErrSearchUseCaseRequired = errors.New("news stage: SearchCandidates use case is required")
