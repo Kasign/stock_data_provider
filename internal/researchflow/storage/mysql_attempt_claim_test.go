@@ -672,7 +672,7 @@ func TestMariaDBGlobalWorkerCapacitySerializesClaimsAcrossRuns(t *testing.T) {
 			},
 			Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			Run: domain.Run{
-				Ref: target.runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+				Ref: target.runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
 				TemplateRef: "global-capacity-template", TemplateVersion: "v1",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
