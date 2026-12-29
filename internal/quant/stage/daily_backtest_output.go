@@ -112,8 +112,16 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
 		(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
 			output.Warmup.Status != "degraded" && output.Warmup.Status != "available") ||
-		output.Warmup.TradingDayCount < 0 || output.Warmup.UsableBarCount < 0 ||
-		output.Warmup.ExcludedBarCount < 0 || output.Warmup.Warnings == nil ||
+		output.Warmup.TradingDayCount < 0 || output.Warmup.TradingDayCount > 20 ||
+		output.Warmup.UsableBarCount < 0 || output.Warmup.UsableBarCount > output.Warmup.TradingDayCount ||
+		output.Warmup.ExcludedBarCount < 0 || output.Warmup.ExcludedBarCount > output.Warmup.TradingDayCount ||
+		output.Warmup.Warnings == nil ||
+		(output.Warmup.Status == "unavailable" && (output.Warmup.TradingDayCount != 0 ||
+			output.Warmup.UsableBarCount != 0 || output.Warmup.ExcludedBarCount != 0 ||
+			output.Warmup.StartDate != "" || output.Warmup.EndDate != "" || output.Warmup.TradingCalendarRef != "")) ||
+		(output.Warmup.Status != "unavailable" && (!validDailyBacktestDate(output.Warmup.StartDate) ||
+			!validDailyBacktestDate(output.Warmup.EndDate) || output.Warmup.StartDate > output.Warmup.EndDate ||
+			output.Warmup.EndDate >= output.StartDate || strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
 		(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
 			output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
 			!output.Warmup.CoverageEvidence.CoverageSufficient ||
