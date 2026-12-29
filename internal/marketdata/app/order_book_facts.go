@@ -12,14 +12,12 @@ var ErrInvalidOrderBookFacts = errors.New("invalid order book facts payload")
 
 const (
 	OrderBookFactsPayloadKind          = "order_book"
-	OrderBookFactsPayloadSchemaVersion = "1.0.0"
 )
 
 // OrderBookFactsPayload 是日内盘口授权快照的可核验事实载荷。
 // tradable_volume 是买盘五档挂单量之和（零假设直接事实），observed_at 绑定到
 // 具体快照时刻，避免与单日交易状态混淆 PIT 精度。
 type OrderBookFactsPayload struct {
-	SchemaVersion        string        `json:"schema_version"`
 	PayloadKind          string        `json:"payload_kind"`
 	Symbol               string        `json:"symbol"`
 	ObservedAt           time.Time     `json:"observed_at"`
@@ -49,7 +47,7 @@ func BuildOrderBookFactsPayload(book model.OrderBook) (OrderBookFactsPayload, er
 		return OrderBookFactsPayload{}, err
 	}
 	return OrderBookFactsPayload{
-		SchemaVersion: OrderBookFactsPayloadSchemaVersion, PayloadKind: OrderBookFactsPayloadKind,
+PayloadKind: OrderBookFactsPayloadKind,
 		Symbol: book.Symbol, ObservedAt: book.ObservedAt.UTC(), SystemObservedAt: book.SystemObservedAt.UTC(),
 		TradableVolumeShares: volume, BidLevels: len(book.Bids), AskLevels: len(book.Asks),
 		Source: book.Source, QualityStatus: quality,
