@@ -38,8 +38,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant FactorResearch parameter Schema: %w", err)
 	}
-	if snapshot.Ref != quantFactorResearchParameterSchemaRef ||
-		snapshot.Version != quantFactorResearchParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantFactorResearchParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearch parameter Schema snapshot is inconsistent")
 	}
 	applicable, reason, err := (quantFactorResearchApplicabilityEvaluator{}).Evaluate(
@@ -107,8 +106,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant FactorResearchSeries parameter Schema: %w", err)
 	}
-	if snapshot.Ref != quantFactorResearchSeriesParameterSchemaRef ||
-		snapshot.Version != quantFactorResearchSeriesParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantFactorResearchSeriesParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearchSeries parameter Schema snapshot is inconsistent")
 	}
 	applicable, reason, err := (quantFactorResearchSeriesApplicabilityEvaluator{}).Evaluate(
@@ -124,7 +122,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearchSeries applicability preflight rejected parameters")
 	}
-	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType)
 	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
