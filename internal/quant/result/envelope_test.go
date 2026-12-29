@@ -131,7 +131,7 @@ func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertEnvelopeGolden(t, "quant-result-envelope-risk-1.0.0.golden.json", envelope)
+	assertEnvelopeGolden(t, "quant-result-envelope-risk.golden.json", envelope)
 	if envelope.ResultStatus != "completed" || envelope.Payload.(RiskPayload).Decision().Status != risk.DecisionReject {
 		t.Fatalf("risk domain decision was conflated with result lifecycle: %+v", envelope)
 	}
