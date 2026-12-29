@@ -24,7 +24,7 @@ func (subscriptionIntegrationEventTypes) HasEventType(eventType string) bool {
 
 type subscriptionIntegrationFilterValidator struct{}
 
-func (subscriptionIntegrationFilterValidator) ValidateFilter(eventType, schemaVersion string, filters json.RawMessage) error {
+func (subscriptionIntegrationFilterValidator) ValidateFilter(eventType string, filters json.RawMessage) error {
 	if eventType != "quant.risk_decision.changed" || schemaVersion != "1.0.0" || !json.Valid(filters) {
 		return errors.New("unsupported integration filter")
 	}
@@ -56,7 +56,7 @@ func TestNotificationMariaDBSubscriptionRepositoryIntegration(t *testing.T) {
 	initial := domain.Subscription{
 		SubscriptionID: fmt.Sprintf("subscription-%d", time.Now().UnixNano()),
 		OwnerRef:       "owner-integration", Version: 1, Status: domain.SubscriptionActive,
-		EventType: "quant.risk_decision.changed", FilterSchemaVersion: "1.0.0",
+		EventType: "quant.risk_decision.changed",
 		Filters:    json.RawMessage(`{"min_severity":"high"}`),
 		ChannelRef: "channel-integration", TemplateID: "template-integration",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
