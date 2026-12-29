@@ -46,8 +46,8 @@ type dataAuthorizationRef struct {
 // The nested policy snapshot is re-marshalled from a generic map by the
 // repository, so its keys must already be in lexicographic order.
 type dataAuthorizationPolicySnapshot struct {
-	Policies      []dataAuthorizationPolicyRecord `json:"policies"`
-	SnapshotRef   string                          `json:"snapshot_ref"`
+	Policies    []dataAuthorizationPolicyRecord `json:"policies"`
+	SnapshotRef string                          `json:"snapshot_ref"`
 }
 
 type dataAuthorizationPolicyRecord struct {
@@ -130,7 +130,7 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 	}
 	ref := dataAuthorizationRef{
 		AuthorizationRef: authorizationRef,
-		PolicyOwner: "data", PolicyVersion: current.Version.PolicyVersion,
+		PolicyOwner:      "data", PolicyVersion: current.Version.PolicyVersion,
 		Decision: "allowed", PurposeCode: purpose, ContentLevel: "full",
 		SubjectRef: subjectRef, ResourceRef: snapshotRef,
 		DecidedAt: now.Format(time.RFC3339Nano), ExpiresAt: nil, Conditions: []string{},
