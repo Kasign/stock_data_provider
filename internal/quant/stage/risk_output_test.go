@@ -2,7 +2,6 @@ package stage
 
 import (
 	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
