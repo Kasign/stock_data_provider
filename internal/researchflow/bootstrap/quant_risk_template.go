@@ -49,7 +49,7 @@ func buildQuantRiskWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Risk parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
+		RuleRef: quantRiskApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Risk applicability rule: %w", err)
@@ -77,7 +77,6 @@ func buildQuantRiskWorkflowTemplate(
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
 				RuleRef:     quantRiskApplicabilityRuleRef,
-				RuleVersion: quantRiskApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantRiskRetryPolicyRef,
