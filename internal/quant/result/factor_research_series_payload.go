@@ -13,7 +13,6 @@ import (
 
 const (
 	factorResearchSeriesResultType           = "factor_research_series"
-	factorResearchSeriesPayloadSchemaVersion = "1.0.0"
 )
 
 var ErrInvalidFactorResearchSeriesPayload = errors.New("invalid factor research series payload")
@@ -89,9 +88,6 @@ func (p FactorResearchSeriesPayload) Summary() FactorResearchSeriesPayload {
 }
 
 func (FactorResearchSeriesPayload) resultType() string { return factorResearchSeriesResultType }
-func (FactorResearchSeriesPayload) payloadSchemaVersion() string {
-	return factorResearchSeriesPayloadSchemaVersion
-}
 func (p FactorResearchSeriesPayload) validate() error { return validateFactorResearchSeriesPayload(p) }
 func (p FactorResearchSeriesPayload) marshalPayload() ([]byte, error) {
 	if err := p.validate(); err != nil {
