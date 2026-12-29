@@ -14,7 +14,7 @@ func TestRunReadModelMapsDomainInsideStorageBoundary(t *testing.T) {
 		Ref: "run_1", Status: domain.RunCreated, Version: 2,
 		SystemAsOf: local, DeadlineAt: local.Add(time.Hour), TemplateRef: "daily",
 		TemplateFingerprint: "fingerprint",
-		InputSnapshotRefs: []string{}, CorrelationID: "corr_1", CreatedAt: local,
+		InputSnapshotRefs:   []string{}, CorrelationID: "corr_1", CreatedAt: local,
 		StartedAt:         &started,
 		TerminationReason: "",
 	}
