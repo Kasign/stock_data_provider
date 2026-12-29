@@ -18,22 +18,22 @@ import (
 var ErrRunAlreadyFinalized = errors.New("Researchflow run is already finalized")
 
 const (
-	runFinalizedEventType   = "researchflow.run.terminal"
+	runFinalizedEventType = "researchflow.run.terminal"
 )
 
 // RunFinalization is the persistence boundary for an already domain-aggregated
 // terminal result. The Application layer must calculate and validate Summary
 // and TerminalStatus; this method enforces the cross-row invariants atomically.
 type RunFinalization struct {
-	RunRef               string
-	ExpectedVersion      uint64
-	ResultSummaryRef     string
-	OutboxRef            string
-	TerminalStatus       domain.RunStatus
-	TerminationReason    string
-	Summary              domain.ResultSummary
-	ResultRef            string
-	ResultPayload        json.RawMessage
+	RunRef            string
+	ExpectedVersion   uint64
+	ResultSummaryRef  string
+	OutboxRef         string
+	TerminalStatus    domain.RunStatus
+	TerminationReason string
+	Summary           domain.ResultSummary
+	ResultRef         string
+	ResultPayload     json.RawMessage
 }
 
 // FinalizeRun atomically fixes ResultSummary, terminal Run state and the
@@ -365,7 +365,7 @@ func (r *MySQLRunRepository) FinalizeDeadlineRun(ctx context.Context, record app
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
 		ResultSummaryRef: record.ResultSummaryRef,
-		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
+		OutboxRef:        record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
 		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
