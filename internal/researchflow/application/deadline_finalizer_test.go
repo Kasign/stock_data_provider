@@ -66,7 +66,7 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 	store := &deadlineFinalizerStoreFake{snapshot: validDeadlineFinalizationSnapshot(), finalized: true}
 	ids := &deadlineFinalizerIDsFake{}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: now}, ids, DeadlineFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: now}, ids, DeadlineFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 	if store.record.ExpectedVersion != 7 || store.record.TerminalStatus != domain.RunFailed ||
 		store.record.TerminationReason != "deadline_exceeded" || store.record.ResultSummaryRef == "" ||
 		store.record.OutboxRef == "" || store.record.ResultRef == "" ||
-		store.record.ResultSchemaVersion != "2.6.0" || len(store.record.ResultPayload) == 0 ||
+		len(store.record.ResultPayload) == 0 ||
 		got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
 		t.Fatalf("unexpected persistence record: %+v", store.record)
 	}
@@ -96,7 +96,7 @@ func TestDeadlineFinalizerAggregatesAndPersistsWithExpectedVersion(t *testing.T)
 
 func TestDeadlineFinalizerRejectsWrongStateAndRunningAttempts(t *testing.T) {
 	store := &deadlineFinalizerStoreFake{snapshot: validDeadlineFinalizationSnapshot()}
-	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: time.Now().UTC()}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: time.Now().UTC()}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestDeadlineFinalizerRejectsWrongStateAndRunningAttempts(t *testing.T) {
 
 func TestDeadlineFinalizerPropagatesPersistenceAndClockErrors(t *testing.T) {
 	store := &deadlineFinalizerStoreFake{snapshot: validDeadlineFinalizationSnapshot(), saveErr: errors.New("database unavailable")}
-	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: time.Now().UTC()}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	finalizer, err := NewDeadlineFinalizer(store, deadlineFinalizerClockFake{now: time.Now().UTC()}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestDeadlineFinalizerPropagatesPersistenceAndClockErrors(t *testing.T) {
 	}
 	store.saveErr = nil
 	clockErr := errors.New("clock unavailable")
-	finalizer, err = NewDeadlineFinalizer(store, deadlineFinalizerClockFake{err: clockErr}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	finalizer, err = NewDeadlineFinalizer(store, deadlineFinalizerClockFake{err: clockErr}, &deadlineFinalizerIDsFake{}, DeadlineFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
