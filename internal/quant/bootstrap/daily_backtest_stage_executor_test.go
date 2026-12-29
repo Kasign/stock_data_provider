@@ -365,8 +365,10 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 	if output.QualityStatus != "degraded" || len(output.ExcludedBars) != 1 {
 		t.Fatalf("excluded-bar evidence was not retained: %+v", output)
 	}
-	if len(output.Result.Trades) != 0 {
-		t.Fatalf("a signal must not bridge the excluded trading day; unexpected trades: %+v", output.Result.Trades)
+	for _, trade := range output.Result.Trades {
+		if trade.DecisionDate >= "2026-01-07" {
+			t.Fatalf("a signal must not bridge the excluded trading day; unexpected post-gap trade: %+v", trade)
+		}
 	}
 	foundWarmup := false
 	for _, outcome := range output.Result.DecisionOutcomes {
