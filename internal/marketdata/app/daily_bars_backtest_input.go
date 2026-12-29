@@ -59,14 +59,14 @@ type DailyBarsBacktestBar struct {
 	VolumeUnit        string                            `json:"volume_unit,omitempty"`
 	AmountUnit        string                            `json:"amount_unit,omitempty"`
 
-	SourceRef            string        `json:"source_ref"`
-	SourceVersion        string        `json:"source_version"`
-	FetchedAt            *string       `json:"fetched_at,omitempty"`
-	NormalizedAt         *string       `json:"normalized_at,omitempty"`
-	RecordedAt           *string       `json:"recorded_at,omitempty"`
-	SystemObservedAt     *string       `json:"system_observed_at,omitempty"`
-	QualityStatus        QualityStatus `json:"quality_status"`
-	QualityReasons       []string      `json:"quality_reasons"`
+	SourceRef        string        `json:"source_ref"`
+	SourceVersion    string        `json:"source_version"`
+	FetchedAt        *string       `json:"fetched_at,omitempty"`
+	NormalizedAt     *string       `json:"normalized_at,omitempty"`
+	RecordedAt       *string       `json:"recorded_at,omitempty"`
+	SystemObservedAt *string       `json:"system_observed_at,omitempty"`
+	QualityStatus    QualityStatus `json:"quality_status"`
+	QualityReasons   []string      `json:"quality_reasons"`
 }
 
 // DailyBarsBacktestExcludedBar 记录未进入指标历史的正式交易日，包括无效日线和缺失日线。

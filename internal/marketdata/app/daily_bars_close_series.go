@@ -58,16 +58,16 @@ type DailyBarsCloseSeriesCoverageEvidence struct {
 
 // DailyBarsCloseSeriesBar 保留计算所需的精确收盘价及来源、采集审计信息。
 type DailyBarsCloseSeriesBar struct {
-	TradeDate            string                              `json:"trade_date"`
-	Close                string                              `json:"close"`
-	CloseEvidence        DailyBarsCloseSeriesDecimalEvidence `json:"close_evidence"`
-	SourceRef            string                              `json:"source_ref"`
-	FetchedAt            *string                             `json:"fetched_at,omitempty"`
-	NormalizedAt         *string                             `json:"normalized_at,omitempty"`
-	RecordedAt           *string                             `json:"recorded_at,omitempty"`
-	SystemObservedAt     *string                             `json:"system_observed_at,omitempty"`
-	QualityStatus        QualityStatus                       `json:"quality_status"`
-	QualityReasons       []string                            `json:"quality_reasons"`
+	TradeDate        string                              `json:"trade_date"`
+	Close            string                              `json:"close"`
+	CloseEvidence    DailyBarsCloseSeriesDecimalEvidence `json:"close_evidence"`
+	SourceRef        string                              `json:"source_ref"`
+	FetchedAt        *string                             `json:"fetched_at,omitempty"`
+	NormalizedAt     *string                             `json:"normalized_at,omitempty"`
+	RecordedAt       *string                             `json:"recorded_at,omitempty"`
+	SystemObservedAt *string                             `json:"system_observed_at,omitempty"`
+	QualityStatus    QualityStatus                       `json:"quality_status"`
+	QualityReasons   []string                            `json:"quality_reasons"`
 }
 
 // DailyBarsCloseSeriesSource 是 Manifest 中的来源条目。
@@ -242,16 +242,16 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			return DailyBarsCloseSeriesInput{}, fmt.Errorf("daily-bars close snapshot bar %d quality reasons: %w", index, err)
 		}
 		payload.Bars = append(payload.Bars, DailyBarsCloseSeriesBar{
-			TradeDate:            bar.TradeDate,
-			Close:                bar.ExactValues.Close,
-			CloseEvidence:        evidence,
-			SourceRef:            bar.Source,
-			FetchedAt:            optionalCloseSeriesTimeValue(bar.FetchedAt),
-			NormalizedAt:         optionalCloseSeriesTimeValue(bar.NormalizedAt),
-			RecordedAt:           optionalCloseSeriesTime(bar.RecordedAt),
-			SystemObservedAt:     optionalCloseSeriesTime(bar.SystemObservedAt),
-			QualityStatus:        bar.QualityStatus,
-			QualityReasons:       qualityReasons,
+			TradeDate:        bar.TradeDate,
+			Close:            bar.ExactValues.Close,
+			CloseEvidence:    evidence,
+			SourceRef:        bar.Source,
+			FetchedAt:        optionalCloseSeriesTimeValue(bar.FetchedAt),
+			NormalizedAt:     optionalCloseSeriesTimeValue(bar.NormalizedAt),
+			RecordedAt:       optionalCloseSeriesTime(bar.RecordedAt),
+			SystemObservedAt: optionalCloseSeriesTime(bar.SystemObservedAt),
+			QualityStatus:    bar.QualityStatus,
+			QualityReasons:   qualityReasons,
 		})
 	}
 	// Manifest 按 bar 的实际来源逐条记录；同一 source_ref 必须只有一个接口版本，

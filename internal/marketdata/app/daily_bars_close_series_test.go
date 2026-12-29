@@ -235,7 +235,7 @@ func closeSeriesTestBar(tradeDate, closeValue, sourceToken string, fractionDigit
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
 		SystemObservedAt: &observed,
-		QualityStatus: QualityValid,
+		QualityStatus:    QualityValid,
 		ExactValues: &DailyBarExactValues{
 			Close: closeValue,
 			CloseEvidence: &DailyBarDecimalEvidence{
@@ -282,8 +282,8 @@ func closeSeriesProviderBar(
 		Source:          source, SourceVersion: sourceVersion,
 		FetchedAt: cutoff.Add(2 * time.Minute), NormalizedAt: cutoff.Add(3 * time.Minute),
 		SystemObservedAt: &observed,
-		QualityStatus: QualityValid,
-		ExactValues:   &DailyBarExactValues{Close: closeValue, CloseEvidence: evidence},
+		QualityStatus:    QualityValid,
+		ExactValues:      &DailyBarExactValues{Close: closeValue, CloseEvidence: evidence},
 	}
 }
 
