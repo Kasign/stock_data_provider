@@ -138,7 +138,7 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建生产 Researchflow Owner 组合失败: %v", err)
 	}
-	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.newsStage)
+	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.execution.newsCapabilities)
 	if err != nil {
 		t.Fatalf("读取双 Worker Provider inventory 失败: %v", err)
 	}
