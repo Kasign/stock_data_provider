@@ -39,7 +39,7 @@ func buildNewsFeedWorkflowTemplate(
 	if newsFeedParameterSchemaRef == "" || newsFeedParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema identity is invalid")
 	}
-	if resourcepolicy.NewsFeedConfiguredSourcesRef != "news.feed.configured-sources@1.0.0" {
+	if resourcepolicy.NewsFeedConfiguredSourcesRef != "news.feed.configured-sources" {
 		return template.WorkflowTemplate{}, errors.New("News Feed ResourcePolicy identity is invalid")
 	}
 	if _, err := policies.ResolveSourceEndpoints(resourcepolicy.NewsFeedConfiguredSourcesRef, resourceRefs); err != nil {
@@ -55,7 +55,7 @@ func buildNewsFeedWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion,
+		RuleRef: newsFeedApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate registered News Feed applicability rule: %w", err)
@@ -82,7 +82,7 @@ func buildNewsFeedWorkflowTemplate(
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,
-			Applicability: template.ApplicabilityRule{RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion},
+			Applicability: template.ApplicabilityRule{RuleRef: newsFeedApplicabilityRuleRef},
 			Retry: template.RetryPolicy{
 				Ref:                  newsFeedRetryPolicyRef,
 				MaxAttempts:          3,
