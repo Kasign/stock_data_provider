@@ -19,7 +19,6 @@ import (
 type lifecycleFingerprintInput struct {
 	SourceModule  string          `json:"source_module"`
 	EventType     string          `json:"event_type"`
-	SchemaVersion string          `json:"schema_version"`
 	SubjectRef    string          `json:"subject_ref"`
 	OccurredAt    string          `json:"occurred_at"`
 	Payload       json.RawMessage `json:"payload"`
@@ -27,7 +26,7 @@ type lifecycleFingerprintInput struct {
 
 func compileResearchNotificationContract(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", "notification", "research-event-lifecycle-envelope-1.0.0.schema.json"))
+	data, err := os.ReadFile(filepath.Join("testdata", "notification", "research-event-lifecycle-envelope.schema.json"))
 	if err != nil {
 		t.Fatalf("read Research Notification contract schema: %v", err)
 	}
@@ -63,7 +62,6 @@ func verifyResearchNotificationFingerprint(t *testing.T, raw []byte) {
 	var envelope struct {
 		SourceModule       string          `json:"source_module"`
 		EventType          string          `json:"event_type"`
-		SchemaVersion      string          `json:"schema_version"`
 		SubjectRef         string          `json:"subject_ref"`
 		OccurredAt         string          `json:"occurred_at"`
 		Payload            json.RawMessage `json:"payload"`
@@ -72,7 +70,7 @@ func verifyResearchNotificationFingerprint(t *testing.T, raw []byte) {
 	if err := json.Unmarshal(raw, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	input := lifecycleFingerprintInput{envelope.SourceModule, envelope.EventType, envelope.SchemaVersion, envelope.SubjectRef, envelope.OccurredAt, envelope.Payload}
+	input := lifecycleFingerprintInput{envelope.SourceModule, envelope.EventType, envelope.SubjectRef, envelope.OccurredAt, envelope.Payload}
 	encoded, err := json.Marshal(input)
 	if err != nil {
 		t.Fatal(err)
