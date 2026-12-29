@@ -84,7 +84,7 @@ func TestSubscriptionFiltersRejectDuplicateKeysAtEveryDepth(t *testing.T) {
 	} {
 		sub := validSubscription()
 		sub.Filters = json.RawMessage(raw)
-			if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); !errors.Is(err, ErrInvalidSubscription) {
+		if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); !errors.Is(err, ErrInvalidSubscription) {
 			t.Errorf("duplicate filter keys must fail closed: %s (err=%v)", raw, err)
 		}
 	}
