@@ -11,6 +11,7 @@ import (
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantregistry "example.com/stock-analysis-flow/internal/quant/registry"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	quantstorage "example.com/stock-analysis-flow/internal/quant/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
