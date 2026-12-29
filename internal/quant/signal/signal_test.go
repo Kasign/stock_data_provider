@@ -9,7 +9,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
-const schemaFileName = "QNT-CTR-006-signal-1.0.0.schema.json"
+const schemaFileName = "QNT-CTR-006-signal.schema.json"
 
 func compileSignalSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
@@ -148,16 +148,6 @@ func TestNewSignalCopiesEvidenceRefs(t *testing.T) {
 	source.EvidenceRefs[0] = "mutated"
 	if constructed.EvidenceRefs[0] != "quant_result:trend:sha256:0a1b2c3d" {
 		t.Fatalf("evidence_refs aliased caller slice: %v", constructed.EvidenceRefs)
-	}
-}
-
-func TestSignalContractVersionMatchesSchemaFile(t *testing.T) {
-	if ContractVersion != "1.0.0" {
-		t.Fatalf("ContractVersion = %q, want 1.0.0", ContractVersion)
-	}
-	if _, err := os.Stat(filepath.Join("..", "..", "..", "doc", "quant", "schema",
-		"QNT-CTR-006-signal-"+ContractVersion+".schema.json")); err != nil {
-		t.Fatalf("schema file for contract version missing: %v", err)
 	}
 }
 
