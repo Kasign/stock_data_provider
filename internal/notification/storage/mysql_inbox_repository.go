@@ -67,7 +67,7 @@ func (r *MySQLInboxRepository) Accept(
 		source_module, event_id, idempotency_key, event_type,
 		subject_ref, occurred_at, published_at, correlation_id,
 		payload_fingerprint, payload, received_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		event.SourceModule, event.EventID, event.IdempotencyKey, event.EventType,
 		event.SubjectRef, event.OccurredAt, event.PublishedAt,
 		event.CorrelationID, event.PayloadFingerprint, payload, receivedAt,
