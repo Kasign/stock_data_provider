@@ -64,7 +64,6 @@ type Definition struct {
 	TemplateID       string            `json:"template_id"`
 	Version          int64             `json:"version"`
 	EventType        string            `json:"event_type"`
-	SchemaVersion    string            `json:"schema_version"`
 	Format           Format            `json:"format"`
 	SubjectTemplate  string            `json:"subject_template,omitempty"`
 	BodyTemplate     string            `json:"body_template"`
@@ -157,8 +156,7 @@ func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templ
 	if !ok {
 		return result, ErrUnknownTemplate
 	}
-	if event.EventType != compiled.definition.EventType ||
-		event.SchemaVersion != compiled.definition.SchemaVersion {
+	if event.EventType != compiled.definition.EventType {
 		return result, ErrTemplateEventMismatch
 	}
 	if err := schema.ValidateStrictJSON(event.Payload, r.limits.MaxPayloadDepth); err != nil {
@@ -224,20 +222,18 @@ func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templ
 func ValidateDefinition(definition Definition, limits Limits) error {
 	if strings.TrimSpace(definition.TemplateID) == "" || definition.TemplateID != strings.TrimSpace(definition.TemplateID) ||
 		len(definition.TemplateID) > 128 || len(definition.EventType) > 128 ||
-		len(definition.SchemaVersion) > 64 || definition.Version <= 0 ||
+		definition.Version <= 0 ||
 		strings.TrimSpace(definition.EventType) == "" || definition.EventType != strings.TrimSpace(definition.EventType) ||
-		strings.TrimSpace(definition.SchemaVersion) == "" || definition.SchemaVersion != strings.TrimSpace(definition.SchemaVersion) ||
-		definition.BodyTemplate == "" ||
+				definition.BodyTemplate == "" ||
 		(definition.Format != FormatText && definition.Format != FormatHTML) {
 		return ErrInvalidTemplateDefinition
 	}
 	if !utf8.ValidString(definition.TemplateID) || !utf8.ValidString(definition.EventType) ||
-		!utf8.ValidString(definition.SchemaVersion) ||
 		!utf8.ValidString(definition.SubjectTemplate) || !utf8.ValidString(definition.BodyTemplate) {
 		return ErrInvalidTemplateDefinition
 	}
 	templateBytes := len(definition.TemplateID) + len(definition.EventType) +
-		len(definition.SchemaVersion) + len(definition.SubjectTemplate) + len(definition.BodyTemplate)
+		len(definition.SubjectTemplate) + len(definition.BodyTemplate)
 	for name, pointer := range definition.VariableBindings {
 		templateBytes += len(name) + len(pointer)
 	}
