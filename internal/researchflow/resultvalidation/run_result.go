@@ -240,9 +240,9 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	}
 
 	payload := RunResultPayload{
-		ReportStatus:  "complete",
-		RunRef:        trustedRunRef,
-		SystemAsOf:    composed.SystemAsOf.UTC().Format(time.RFC3339Nano),
+		ReportStatus: "complete",
+		RunRef:       trustedRunRef,
+		SystemAsOf:   composed.SystemAsOf.UTC().Format(time.RFC3339Nano),
 		Sources: RunResultSourceRefs{
 			ContextID:           composed.Context.ContextID,
 			ContextVersion:      composed.Context.ContextVersion,
