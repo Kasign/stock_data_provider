@@ -562,7 +562,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesCurrentCombinedRegistry(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.OutputRegistryVersion != registry.Fingerprint() {
+	if value.OutputRegistryFingerprint != registry.Fingerprint() {
 		t.Fatalf("combined News Registry must publish the immutable Search template version: %+v", value)
 	}
 }
@@ -614,7 +614,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	}
 	if value.Ref != newsFeedWorkflowTemplateRef ||
 		value.ParameterSchemaRef != newsFeedParameterSchemaRef ||
-		value.OutputRegistryVersion != registry.Fingerprint() ||
+		value.OutputRegistryFingerprint != registry.Fingerprint() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {
 		t.Fatalf("News Feed template identity drifted: %+v", value)
@@ -681,7 +681,7 @@ func TestBuildQuantFactorWorkflowTemplateFreezesItsModuleContract(t *testing.T) 
 	}
 	if value.Ref != quantFactorWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantFactorParameterSchemaRef ||
-		value.OutputRegistryVersion != identity.RegistryVersion ||
+		value.OutputRegistryFingerprint != identity.RegistryFingerprint ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
@@ -699,7 +699,7 @@ func TestBuildQuantTrendWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	}
 	if value.Ref != quantTrendWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantTrendParameterSchemaRef ||
-		value.OutputRegistryVersion != identity.RegistryVersion ||
+		value.OutputRegistryFingerprint != identity.RegistryFingerprint ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode ||
@@ -717,7 +717,7 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 	}
 	if value.Ref != quantRiskWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantRiskParameterSchemaRef ||
-		value.OutputRegistryVersion != identity.RegistryVersion ||
+		value.OutputRegistryFingerprint != identity.RegistryFingerprint ||
 		value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 		value.RequiresHardRiskGate || len(value.Stages) != 1 ||
 		value.Stages[0].Code != identity.StageCode || value.Stages[0].GateType != "" ||
@@ -759,7 +759,7 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndResolvesByFinger
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", "1.0.1", "1.0.2", quantResearchCombinedOutputRegistryVersion} {
+	for _, version := range []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", "1.0.1", "1.0.2", quantResearchCombinedOutputRegistryFingerprint} {
 		registry, resolveErr := set.outputRegistries.Resolve(version)
 		if resolveErr != nil {
 			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
