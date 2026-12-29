@@ -7,17 +7,14 @@ import newsstage "example.com/stock-analysis-flow/internal/news/stage"
 const (
 	SearchCandidatesStageCode               = newsstage.SearchCandidatesStageCode
 	SearchCandidatesOutputType              = newsstage.SearchCandidatesOutputType
-	SearchCandidatesSchemaVersion           = newsstage.SearchCandidatesSchemaVersion
 	SearchCandidatesPayloadSchemaRef        = newsstage.SearchCandidatesPayloadSchemaRef
 	SearchCandidatesQualitySummarySchemaRef = newsstage.SearchCandidatesQualitySummarySchemaRef
 	PrepareEvidenceStageCode                = newsstage.PrepareEvidenceStageCode
 	PrepareEvidenceOutputType               = newsstage.PrepareEvidenceOutputType
-	PrepareEvidenceSchemaVersion            = newsstage.PrepareEvidenceSchemaVersion
 	PrepareEvidencePayloadSchemaRef         = newsstage.PrepareEvidencePayloadSchemaRef
 	PrepareEvidenceQualitySummarySchemaRef  = newsstage.PrepareEvidenceQualitySummarySchemaRef
 	CollectFeedsStageCode                   = newsstage.CollectFeedsStageCode
 	CollectFeedsOutputType                  = newsstage.CollectFeedsOutputType
-	CollectFeedsSchemaVersion               = newsstage.CollectFeedsSchemaVersion
 	CollectFeedsPayloadSchemaRef            = newsstage.CollectFeedsPayloadSchemaRef
 	CollectFeedsQualitySummarySchemaRef     = newsstage.CollectFeedsQualitySummarySchemaRef
 )
