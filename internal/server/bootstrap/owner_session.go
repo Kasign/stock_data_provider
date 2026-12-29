@@ -229,7 +229,7 @@ func newOwnerSessionComposition(
 	return &ownerSessionComposition{
 		lifecycle: lifecycle, credentials: credentials, resetState: resetState,
 		authenticator: authenticator, cookie: cfg.Cookie,
-		stockqaRepositories: stockqaRepositories,
+		stockqaRepositories:     stockqaRepositories,
 		conversationApplication: conversationApplication,
 	}, nil
 }
