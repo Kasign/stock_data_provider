@@ -53,10 +53,10 @@ func TestMariaDBRunEvidenceLedgerIsIdempotent(t *testing.T) {
 	runRef := "ledger-run-" + suffix
 	now := time.Now().UTC()
 	if _, err := db.ExecContext(ctx, `INSERT INTO researchflow_runs (
-		run_ref, schema_version, status, version, system_as_of, deadline_at,
-		template_ref, template_version, template_fingerprint, input_snapshot_refs,
+		run_ref, status, version, system_as_of, deadline_at,
+		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, correlation_id, created_at
-	) VALUES (?, '1.0.0', 'running', 1, ?, ?, 'report.research', '1.0.0', ?,
+	) VALUES (?, 'running', 1, ?, ?, 'report.research', ?,
 		'[]', '{}', '{}', ?, ?)`,
 		runRef, formatResearchflowTimeValue(now.Add(-time.Minute)), formatResearchflowTimeValue(now.Add(time.Hour)),
 		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
