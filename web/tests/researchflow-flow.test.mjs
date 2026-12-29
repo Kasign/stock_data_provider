@@ -63,7 +63,7 @@ test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数
 
 test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化结果", () => {
   const payload = {
-    schema_version: "1.0.0", run_ref: "run-backtest-1",
+    schema_version: "1.1.0", run_ref: "run-backtest-1",
     strategy_ref: "strategy_0123456789abcdef", strategy_version: 2,
     symbol: "600036.SH", start_date: "2026-01-01", end_date: "2026-12-20",
     system_as_of: "2026-12-21T00:00:00Z", adjustment_basis: "none",
@@ -72,7 +72,20 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
     coverage_evidence: { calendar_quality_status: "valid", expected_trading_days: 240, requested_limit: 500, minimum_required_bars: 1, coverage_basis: "calendar", coverage_sufficient: true, warnings: [] },
     excluded_bars: [], config: {},
-    warnings: [], result: {
+    warnings: [],
+    warmup: {
+      status: "available", start_date: "2026-11-20", end_date: "2026-12-19",
+      trading_calendar_ref: "calendar-warmup", coverage_trading_calendar_ref: "calendar-coverage",
+      calendar_quality_status: "valid", trading_day_count: 20, usable_bar_count: 20,
+      excluded_bar_count: 0,
+      coverage_evidence: {
+        calendar_quality_status: "valid", expected_trading_days: 20, requested_limit: 20,
+        minimum_required_bars: 16, coverage_basis: "exchange_calendar",
+        coverage_sufficient: true, warnings: []
+      },
+      warnings: []
+    },
+    result: {
       daily: [{ trade_date: "2026-12-20", cash: "100000.00", position: 0, close: "10.00", market_value: "0.00", equity: "100000.00" }],
       trades: [], decision_outcomes: [], limitations: [],
       final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
@@ -80,10 +93,16 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
   };
   const view = projectDailyBacktestView({
     schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
-    run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
+    run_ref: "run-backtest-1", output_schema_version: "1.1.0", payload
   });
   assert.equal(view.runRef, "run-backtest-1");
   assert.equal(view.result.final_equity, "101000.00");
+  assert.equal(view.warmup.status, "available");
+  assert.throws(() => projectDailyBacktestView({
+    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-1", output_schema_version: "1.0.0",
+    payload: { ...payload, schema_version: "1.0.0" }
+  }), /身份/);
   assert.throws(() => projectDailyBacktestView({
     stage_code: "quant.strategy.evaluate", output_type: "quant.daily_backtest",
     run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
