@@ -388,12 +388,10 @@ func (h *researchflowHTTPHandler) getResults(w http.ResponseWriter, r *http.Requ
 }
 
 type researchflowStageOutputResponse struct {
-	SchemaVersion       string          `json:"schema_version"`
-	RunRef              string          `json:"run_ref"`
-	StageCode           string          `json:"stage_code"`
-	OutputType          string          `json:"output_type"`
-	OutputSchemaVersion string          `json:"output_schema_version"`
-	Payload             json.RawMessage `json:"payload"`
+	RunRef     string          `json:"run_ref"`
+	StageCode  string          `json:"stage_code"`
+	OutputType string          `json:"output_type"`
+	Payload    json.RawMessage `json:"payload"`
 }
 
 // getStageOutput 返回已经持久化的策略评估 Stage Output。
@@ -412,8 +410,8 @@ func (h *researchflowHTTPHandler) getStageOutput(w http.ResponseWriter, r *http.
 		return
 	}
 	response := researchflowStageOutputResponse{
-		SchemaVersion: "1.1.0", RunRef: record.RunRef, StageCode: record.StageCode,
-		OutputType: record.OutputType, OutputSchemaVersion: record.SchemaVersion, Payload: record.Payload,
+		RunRef: record.RunRef, StageCode: record.StageCode,
+		OutputType: record.OutputType, Payload: record.Payload,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
