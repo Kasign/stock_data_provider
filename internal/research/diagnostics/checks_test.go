@@ -17,18 +17,18 @@ import (
 func validContextSnapshot() researchcontext.Context {
 	cutoff := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	return researchcontext.Context{
-		SchemaVersion: "1.0.0", ContextID: "ctx-diagnostic", ContextVersion: 1,
+		ContextID: "ctx-diagnostic", ContextVersion: 1,
 		ResearchQuestion: "诊断测试", Scope: researchcontext.ScopeStock,
 		SubjectRefs: []string{"600000.SH"}, SystemAsOf: cutoff,
 		SectionRefs: []researchcontext.SectionRef{{
-			SectionID: "profile", SectionVersion: "v1", SourceOwner: researchcontext.SourceOwnerData,
+			SectionID: "profile", SourceOwner: researchcontext.SourceOwnerData,
 			SourceRefs: []string{"data:fixture:1"}, EvidenceRefs: []string{},
 			QualityStatus: researchcontext.QualityValid, Required: true, Included: true,
 			AssembledAt: cutoff, SystemAsOf: cutoff,
 		}},
 		QualitySummary:   researchcontext.QualitySummary{Status: researchcontext.QualityValid, ReasonCodes: []string{}},
 		IncludedSections: []string{"profile"}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "diagnostics-test-v1", CreatedAt: cutoff,
+		CreatedAt: cutoff,
 	}
 }
 
