@@ -17,7 +17,7 @@ import (
 // News Feed 模板的冻结身份常量由本模块拥有。
 const (
 	newsFeedWorkflowTemplateRef = "news.feed_collection"
-	newsFeedRetryPolicyRef      = "news.feed_collection.retry@2.0.0"
+	newsFeedRetryPolicyRef      = "news.feed_collection.retry"
 )
 
 // buildNewsFeedWorkflowTemplate 构建并校验 News Feed 冻结工作流模板。
@@ -34,7 +34,7 @@ func buildNewsFeedWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("News Feed template prerequisites are incomplete")
 	}
 	if registry.Fingerprint() == "" {
-		return template.WorkflowTemplate{}, fmt.Errorf("News Feed Output Registry version mismatch: %q", registry.Version())
+		return template.WorkflowTemplate{}, fmt.Errorf("News Feed Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if newsFeedParameterSchemaRef == "" || newsFeedParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema identity is invalid")
