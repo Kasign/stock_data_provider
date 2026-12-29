@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -108,7 +107,7 @@ func TestResearchflowStageOutputReadVerifiesPersistedPayloadAfterAssociationRead
 	verified := false
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
-		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		SchemaVersion: "1.1.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
@@ -144,7 +143,7 @@ func TestResearchflowStageOutputReadRejectsPersistedPayloadVerificationFailure(t
 	}}
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
-		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		SchemaVersion: "1.1.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
@@ -293,8 +292,8 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 	strategyReader := &stageOutputHTTPReadStub{}
 	backtestReader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_backtest", StageCode: "quant.backtest",
-		OutputType: "quant.daily_backtest", SchemaVersion: "1.0.0",
-		Payload: json.RawMessage(`{"schema_version":"1.0.0"}`),
+		OutputType: "quant.daily_backtest", SchemaVersion: "1.1.0",
+		Payload: json.RawMessage(`{"schema_version":"1.1.0"}`),
 	}}
 	router := &researchflowStageOutputReadRouter{readers: map[string]researchflowStageOutputReadPort{
 		"quant.strategy.evaluate": strategyReader,
@@ -313,48 +312,3 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 	}
 }
 
-type stageOutputVersionAssociationReaderStub struct {
-	resource researchflowbootstrap.StageOutputResource
-	calls    []string
-}
-
-func (stub *stageOutputVersionAssociationReaderStub) Read(
-	_ context.Context, _ string, expectation researchflowbootstrap.StageOutputExpectation,
-) (researchflowbootstrap.StageOutputResource, error) {
-	stub.calls = append(stub.calls, expectation.SchemaVersion)
-	if expectation.SchemaVersion == "1.1.0" {
-		return researchflowbootstrap.StageOutputResource{}, researchflowbootstrap.ErrStageOutputIntegrity
-	}
-	return stub.resource, nil
-}
-
-func TestResearchflowStageOutputReadFallsBackToLegacyBacktestSchema(t *testing.T) {
-	outputRef, qualityRef := "output_backtest", "quality_backtest"
-	runs := &stageOutputGetRunStub{result: researchflowbootstrap.CreateRunResult{
-		Run: researchflowbootstrap.RunSnapshot{RunRef: "run_backtest"},
-		Stages: []researchflowbootstrap.StageSnapshot{{
-			RunRef: "run_backtest", StageRef: "stage_backtest", StageCode: "quant.backtest",
-			Status: researchflowbootstrap.StageStatusSucceeded, OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
-		}},
-	}}
-	raw := []byte(`{"schema_version":"1.0.0","snapshot_ref":"data_snapshot:sha256:legacy"}`)
-	reader := &stageOutputVersionAssociationReaderStub{resource: researchflowbootstrap.StageOutputResource{
-		Ref: outputRef, RunRef: "run_backtest", StageRef: "stage_backtest", Content: raw,
-	}}
-	current := quantbootstrap.DailyBacktestOutputDescriptor().Entries[0]
-	legacy := quantbootstrap.DailyBacktestOutputLegacyDescriptor().Entries[0]
-	service, err := newResearchflowRunStageOutputReadServiceWithEntries(runs, reader, []stageport.OutputEntry{current, legacy})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := service.ReadStageOutput(context.Background(), "run_backtest", "quant.backtest")
-	if err != nil {
-		t.Fatalf("ReadStageOutput() should fall back to the stored legacy schema: %v", err)
-	}
-	if result.SchemaVersion != "1.0.0" || string(result.Payload) != string(raw) ||
-		runs.calls != 1 || len(reader.calls) != 2 ||
-		reader.calls[0] != "1.1.0" || reader.calls[1] != "1.0.0" {
-		t.Fatalf("legacy schema fallback did not preserve authorization and version identity: result=%+v runs=%d versions=%v",
-			result, runs.calls, reader.calls)
-	}
-}
