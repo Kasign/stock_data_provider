@@ -1970,7 +1970,7 @@ func (probeChipAndCapitalFlowFake) FetchCapitalFlow(_ context.Context, symbol st
 	return &model.CapitalFlow{
 		Symbol: symbol, Source: "chip-capital-flow-fake", SourceVersion: "test-v1",
 		ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"),
-		FetchedAt: time.Now().UTC(), MainNetInflow: &amount, Observations: 1,
+		FetchedAt:    time.Now().UTC(), MainNetInflow: &amount, Observations: 1,
 		QualityStatus: model.QualityDegraded,
 	}, nil
 }
