@@ -17,7 +17,7 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 	if envelope.ResultType != "risk" {
 		return RiskDecision{}, fmt.Errorf("%w: result_type %q is not risk", ErrInvalidRiskDecision, envelope.ResultType)
 	}
-	payload, err := quantresult.DecodePayload(envelope.ResultType, envelope.PayloadSchemaVersion, json.RawMessage(envelope.Payload))
+	payload, err := quantresult.DecodePayload(envelope.ResultType, json.RawMessage(envelope.Payload))
 	if err != nil {
 		return RiskDecision{}, fmt.Errorf("%w: decode Quant risk payload: %v", ErrInvalidRiskDecision, err)
 	}
