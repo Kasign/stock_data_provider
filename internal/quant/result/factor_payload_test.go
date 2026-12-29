@@ -52,12 +52,12 @@ func TestFactorPayloadIsRegisteredInEnvelopeUnion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if payload.resultType() != "factor" || !supportedPayloadValue(payload) {
-		t.Fatalf("factor payload not registered in Envelope union: type=%s version=%s",
+		t.Fatalf("factor payload not registered in Envelope union: type=%s",
 			payload.resultType())
 	}
 
 	if _, err := DecodePayload("unknown", json.RawMessage(`{}`)); !errors.Is(err, ErrUnsupportedPayload) {
-		t.Fatalf("unregistered factor version error = %v, want ErrUnsupportedPayload", err)
+		t.Fatalf("unregistered result type error = %v, want ErrUnsupportedPayload", err)
 	}
 	if _, err := DecodePayload("trend", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("trend decoder accepted a factor-shaped payload")
