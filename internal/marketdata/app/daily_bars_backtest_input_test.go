@@ -22,7 +22,7 @@ func validDailyBarsBacktestFixture() (DailyBarsQuery, DailyBarsV2Snapshot) {
 	bar := DailyBar{
 		Symbol: "600036.SH", TradeDate: "2026-10-12", Period: "1d",
 		AdjustmentBasis: AdjustmentNone, Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
-		NormalizationVersion: "4", FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: cutoff.Add(-time.Minute),
+		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: cutoff.Add(-time.Minute),
 		QualityStatus: QualityValid, RawVolumeUnit: "share", RawAmountUnit: "CNY",
 		VolumeUnit: "share", AmountUnit: "CNY",
 		ExactValues: &DailyBarExactValues{
