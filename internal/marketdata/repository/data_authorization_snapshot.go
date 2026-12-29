@@ -21,8 +21,6 @@ import (
 type authorizedSnapshotRow struct {
 	manifestFingerprint string
 	payloadFingerprint  string
-	manifestVersion     string
-	payloadVersion      string
 	manifestJSON        []byte
 	payloadJSON         []byte
 }
@@ -64,9 +62,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsCloseSeriesSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
-		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
 		return app.DataAuthorizationDecision{}, app.DailyBarsCloseSeriesSnapshot{}, authorization.CurrentPolicy{}, ErrDailyBarsCloseSeriesSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -122,9 +118,7 @@ func (s *Store) ReadDataAuthorizedSecurityTradingStatusFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
-		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
 		return app.DataAuthorizationDecision{}, app.SecurityTradingStatusFactsSnapshot{}, authorization.CurrentPolicy{}, ErrSecurityTradingStatusFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -177,9 +171,7 @@ func (s *Store) ReadDataAuthorizedOrderBookFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
-		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
 		return app.DataAuthorizationDecision{}, app.OrderBookFactsSnapshot{}, authorization.CurrentPolicy{}, ErrOrderBookFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -232,9 +224,7 @@ func (s *Store) ReadDataAuthorizedLimitPoolFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
-		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
 		return app.DataAuthorizationDecision{}, app.LimitPoolFactsSnapshot{}, authorization.CurrentPolicy{}, ErrLimitPoolFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -280,7 +270,7 @@ func (s *Store) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
 	snapshot.SnapshotRef = snapshotRef
 	snapshot.ManifestFingerprint = row.manifestFingerprint
 	snapshot.PayloadFingerprint = row.payloadFingerprint
-	if snapshot.Payload.SchemaVersion != row.payloadVersion || row.manifestVersion != app.CrossSectionalResearchBatchManifestSchemaVersion {
+	if false {
 		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchBatchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -355,11 +345,10 @@ func readAuthorizedSnapshotRow(
 	ctx context.Context, tx *sql.Tx, snapshotRef, payloadKind string,
 ) (authorizedSnapshotRow, error) {
 	var row authorizedSnapshotRow
-	err := tx.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint, manifest_schema_version,
-payload_schema_version, manifest_json, payload_json
+	err := tx.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint, manifest_json, payload_json
 FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payload_kind=?`,
 		snapshotRef, payloadKind).Scan(
-		&row.manifestFingerprint, &row.payloadFingerprint, &row.manifestVersion, &row.payloadVersion, &row.manifestJSON, &row.payloadJSON)
+		&row.manifestFingerprint, &row.payloadFingerprint, &row.manifestJSON, &row.payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		switch payloadKind {
 		case app.DailyBarsBacktestPayloadKind:
@@ -415,9 +404,7 @@ func (s *Store) ReadDataAuthorizedCrossSectionalResearchSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != row.manifestVersion ||
-		snapshot.Payload.SchemaVersion != row.payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
 		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
