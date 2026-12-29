@@ -18,8 +18,8 @@ const (
 	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers"
 	// ReportResearchCompositeRef authorizes one report-bearing Run to use the
 	// trusted Feed sources and the DailyBars providers together.
-	ReportResearchCompositeRef  = "report.research.resources"
-	maxSourceEndpointRefs       = 32
+	ReportResearchCompositeRef = "report.research.resources"
+	maxSourceEndpointRefs      = 32
 )
 
 var (
@@ -56,22 +56,22 @@ type Registry struct {
 func NewRegistry() (*Registry, error) {
 	definitions := []definition{
 		{
-			Ref: NewsSearchConfiguredProvidersRef,
+			Ref:          NewsSearchConfiguredProvidersRef,
 			ResourceType: "news.provider",
 			Selection:    "server_successfully_assembled_provider_set_at_run_creation",
 		},
 		{
-			Ref: NewsFeedConfiguredSourcesRef,
+			Ref:          NewsFeedConfiguredSourcesRef,
 			ResourceType: "news.feed_catalog",
 			Selection:    "server_successfully_assembled_trusted_feed_source_catalog_at_run_creation",
 		},
 		{
-			Ref: QuantDailyBarsProvidersRef,
+			Ref:          QuantDailyBarsProvidersRef,
 			ResourceType: "marketdata.daily_bars_provider",
 			Selection:    "server_successfully_assembled_daily_bars_provider_set_at_run_creation",
 		},
 		{
-			Ref: ReportResearchCompositeRef,
+			Ref:          ReportResearchCompositeRef,
 			ResourceType: "composite.report_research_resources",
 			Selection:    "server_successfully_assembled_feed_catalog_and_daily_bars_providers_at_run_creation",
 		},
