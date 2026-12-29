@@ -80,7 +80,7 @@ func (f *backtestWarmupReaderFake) GetDailyBarsV2(_ context.Context, query app.D
 		CoverageEvidence: app.DailyBarCoverageEvidence{
 			CalendarQualityStatus: app.QualityValid, ExpectedTradingDays: len(f.tradingDates),
 			MinimumRequiredBars: 16, CoverageBasis: "exchange_calendar",
-			CoverageSufficient: true, Warnings: []string{},
+			CoverageSufficient: len(f.tradingDates) >= 16, Warnings: []string{},
 		},
 		Bars: bars,
 	}, nil
@@ -140,6 +140,9 @@ func TestDailyBarsBacktestSnapshotCreatorKeepsPartialWarmupBelowCoverageThreshol
 	warmup := creator.buildWarmup(context.Background(), query, "2026-12-29")
 	if warmup.Status != "insufficient" || len(warmup.TradingDates) != 10 || len(warmup.Bars) != 10 {
 		t.Fatalf("partial warm-up should retain usable bars while reporting insufficient history: %+v", warmup)
+	}
+	if reader.barQuery.Limit != 10 {
+		t.Fatalf("partial warm-up read must keep its actual selected-day limit, got %d", reader.barQuery.Limit)
 	}
 }
 
