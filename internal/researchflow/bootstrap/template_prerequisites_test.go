@@ -49,7 +49,7 @@ func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid News Search parameters rejected: %v", err)
 	}
-	if snapshot.Ref != newsSearchParameterSchemaRef || snapshot.Version != newsSearchParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != newsSearchParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected immutable schema snapshot: %+v", snapshot)
 	}
 
@@ -85,7 +85,7 @@ func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 		t.Fatal("mutating a returned schema definition changed the immutable registry")
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, newsSearchParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-search-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-search-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestQuantSMA20ParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		t.Fatalf("valid Quant SMA20 parameters rejected: %v", err)
 	}
 	if snapshot.Ref != quantSMA20ParameterSchemaRef ||
-		snapshot.Version != quantSMA20ParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+		len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant SMA20 parameter Schema snapshot: %+v", snapshot)
 	}
 	invalid := []string{
@@ -143,7 +143,7 @@ func TestQuantSMA20ParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		}
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantSMA20ParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-sma20-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-sma20-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +190,7 @@ func TestNewsFeedParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatalf("empty News Feed parameters rejected: %v", err)
 	}
-	if snapshot.Ref != newsFeedParameterSchemaRef || snapshot.Version != newsFeedParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != newsFeedParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected News Feed parameter Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{"[]", "null", "{\"source_id\":\"source-a\"}", "{\"unexpected\":true}"} {
@@ -213,7 +213,7 @@ func TestNewsFeedParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		t.Fatal("mutating a returned News Feed schema definition changed the immutable registry")
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, newsFeedParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-feed-collection-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/news-feed-collection-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
