@@ -99,7 +99,7 @@ func TestMySQLRunRepositoryValidatesResolvedSnapshotIdentity(t *testing.T) {
 		},
 		Parameters: json.RawMessage(`{}`),
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "template-1",
+			Ref:         "template-1",
 			Fingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		},
 		Stages: []domain.Stage{{Ref: "stage-1", RunRef: "run-1", Code: "context", Status: domain.StagePending, Version: 1}},
@@ -580,7 +580,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		WorkerID: "worker-integration", FencingToken: attempt.FencingToken,
 		AttemptStatus: domain.AttemptDegraded, Stage: resultStage,
 		StageOutput: &application.StageOutputCommit{
-			Envelope: envelope,
+			Envelope:                envelope,
 			RegistryFingerprint:     "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			PayloadSchemaRef:        "schema://quant/trend",
 			QualitySummarySchemaRef: "schema://quality/trend",
