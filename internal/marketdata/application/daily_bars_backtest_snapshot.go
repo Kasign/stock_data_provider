@@ -154,6 +154,9 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_unavailable: "+readErr.Error())
 		return warmup
 	}
+	if read.TradingCalendarRef != nil {
+		warmup.CoverageTradingCalendarRef = *read.TradingCalendarRef
+	}
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
 		CalendarQualityStatus: read.CoverageEvidence.CalendarQualityStatus,
 		ExpectedTradingDays: read.CoverageEvidence.ExpectedTradingDays,
