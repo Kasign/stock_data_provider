@@ -57,7 +57,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 			return StrategyEvaluationResult{}, err
 		}
 		inputs = append(inputs, newDailyMetricInput(securityID, tradeDate, systemAsOf,
-			registry.ProductionSMA20Code, registry.ProductionSMA20SchemaVersion,
+			registry.ProductionSMA20Code,
 			registry.ProductionSMA20Unit, "20d", registry.ProductionSMA20AlgorithmVersion,
 			value, status, count, dailyBacktestMetricQuality(bars, count)))
 	}
