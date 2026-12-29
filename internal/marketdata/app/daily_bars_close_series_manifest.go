@@ -15,13 +15,11 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesManifestSchemaVersion = "2.0.0"
 	dailyBarsCloseSeriesSnapshotRefPrefix     = "data_snapshot:sha256:"
 )
 
 // DailyBarsCloseSeriesManifest 是 DATA-CTR-008 2.0.0 Manifest。
 type DailyBarsCloseSeriesManifest struct {
-	SchemaVersion       string                       `json:"schema_version"`
 	SnapshotRef         string                       `json:"snapshot_ref"`
 	ManifestFingerprint string                       `json:"manifest_fingerprint"`
 	CallerRef           string                       `json:"caller_ref"`
@@ -42,7 +40,6 @@ type DailyBarsCloseSeriesSnapshot struct {
 }
 
 type dailyBarsCloseSeriesManifestFingerprintInput struct {
-	SchemaVersion   string                       `json:"schema_version"`
 	CallerRef       string                       `json:"caller_ref"`
 	PurposeCode     string                       `json:"purpose_code"`
 	Symbol          string                       `json:"symbol"`
@@ -81,8 +78,7 @@ func BuildDailyBarsCloseSeriesSnapshot(input DailyBarsCloseSeriesInput, callerRe
 		return DailyBarsCloseSeriesSnapshot{}, err
 	}
 	manifest := DailyBarsCloseSeriesManifest{
-		SchemaVersion:   DailyBarsCloseSeriesManifestSchemaVersion,
-		CallerRef:       callerRef,
+CallerRef:       callerRef,
 		PurposeCode:     purposeCode,
 		Symbol:          input.Payload.Symbol,
 		StartDate:       input.Payload.StartDate,
@@ -119,10 +115,7 @@ func BuildDailyBarsCloseSeriesSnapshot(input DailyBarsCloseSeriesInput, callerRe
 // Verify 重新计算 PayloadFingerprint、ManifestFingerprint 和组合 SnapshotRef，拒绝任何内容漂移。
 func (snapshot DailyBarsCloseSeriesSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-	if manifest.SchemaVersion != DailyBarsCloseSeriesManifestSchemaVersion {
-		return errors.New("daily-bars snapshot manifest schema_version mismatch")
-	}
-	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("daily-bars snapshot manifest caller or purpose is invalid")
 	}
 	if !validCloseSeriesDate(manifest.StartDate) || !validCloseSeriesDate(manifest.EndDate) || manifest.StartDate > manifest.EndDate {
@@ -176,7 +169,7 @@ func (snapshot DailyBarsCloseSeriesSnapshot) Verify() error {
 }
 
 func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) error {
-	if payload.SchemaVersion != DailyBarsCloseSeriesPayloadSchemaVersion || payload.PayloadKind != DailyBarsCloseSeriesPayloadKind {
+	if payload.PayloadKind != DailyBarsCloseSeriesPayloadKind {
 		return errors.New("daily-bars close series payload schema identity mismatch")
 	}
 	if !validDailyBarsCloseSeriesNonBlank(payload.Symbol) || payload.Interval != "1d" ||
@@ -313,7 +306,6 @@ func validateDailyBarsCloseSeriesSourceBinding(payload DailyBarsCloseSeriesPaylo
 
 func calculateDailyBarsCloseSeriesManifestFingerprint(manifest DailyBarsCloseSeriesManifest) (string, error) {
 	input := dailyBarsCloseSeriesManifestFingerprintInput{
-		SchemaVersion:   manifest.SchemaVersion,
 		CallerRef:       manifest.CallerRef,
 		PurposeCode:     manifest.PurposeCode,
 		Symbol:          manifest.Symbol,
