@@ -73,7 +73,7 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 
 	definition := template.Definition{
 		TemplateID: "fanout-selector-template", Version: 1,
-		EventType: "quant.risk_decision.changed", SchemaVersion: "1.0.0",
+		EventType: "quant.risk_decision.changed",
 		Format: template.FormatText, BodyTemplate: "Risk: {{.status}}",
 		VariableBindings: map[string]string{"status": "/status"},
 	}
@@ -85,7 +85,7 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	selectedTemplate, err := templateSelector.ResolveForFanout(
-		ctx, definition.TemplateID, definition.EventType, definition.SchemaVersion,
+		ctx, definition.TemplateID, definition.EventType,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -94,9 +94,9 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 		t.Fatalf("expected latest compatible template v2, got %d", selectedTemplate)
 	}
 	if _, err := templateSelector.ResolveForFanout(
-		ctx, definition.TemplateID, definition.EventType, "2.0.0",
+		ctx, definition.TemplateID, "unknown.event.type",
 	); err == nil {
-		t.Fatal("incompatible schema version must not fall back to another template")
+		t.Fatal("unknown event type must not fall back to another template")
 	}
 }
 
