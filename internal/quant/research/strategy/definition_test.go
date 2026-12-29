@@ -10,7 +10,7 @@ func validDefinition() Definition {
 	return Definition{
 		Name:              "趋势跟随",
 		Description:       "基于已确认指标的研究规则",
-		Rules:             json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
+		Rules:             json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
 		ParameterSchema:   json.RawMessage(`{"type":"object","properties":{}}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
@@ -32,10 +32,10 @@ func TestDefinitionValidateRejectsInvalidRuleAndParameterDocuments(t *testing.T)
 			v.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[]},"exit":{"combination":"all","rules":[]}}`)
 		}},
 		{name: "rules array cannot be empty", change: func(v *Definition) {
-			v.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`)
+			v.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`)
 		}},
 		{name: "each rule must be an object", change: func(v *Definition) {
-			v.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":["script"]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`)
+			v.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":["script"]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`)
 		}},
 		{name: "schema must be an object", change: func(v *Definition) { v.ParameterSchema = json.RawMessage(`[]`) }},
 		{name: "defaults must be an object", change: func(v *Definition) { v.DefaultParameters = json.RawMessage(`null`) }},
