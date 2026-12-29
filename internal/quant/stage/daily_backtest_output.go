@@ -126,7 +126,8 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 			(output.Warmup.UsableBarCount > 0 && strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "") ||
 			(output.Warmup.Status != "unavailable" && (!validDailyBacktestDate(output.Warmup.StartDate) ||
 				!validDailyBacktestDate(output.Warmup.EndDate) || output.Warmup.StartDate > output.Warmup.EndDate ||
-				output.Warmup.EndDate >= output.StartDate || strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
+				len(output.Result.Daily) == 0 || output.Warmup.EndDate >= output.Result.Daily[0].TradeDate ||
+				strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
 			(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
 				output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
 				!output.Warmup.CoverageEvidence.CoverageSufficient ||
