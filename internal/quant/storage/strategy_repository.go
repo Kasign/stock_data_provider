@@ -16,17 +16,21 @@ var (
 	ErrCorruptStrategyDefinition = strategy.ErrCorruptStoredDefinition
 )
 
-type MySQLStrategyRepository struct { db *sql.DB }
+type MySQLStrategyRepository struct{ db *sql.DB }
 
 func NewMySQLStrategyRepository(db *sql.DB) (*MySQLStrategyRepository, error) {
-	if db == nil { return nil, ErrInvalidStrategyRepository }
+	if db == nil {
+		return nil, ErrInvalidStrategyRepository
+	}
 	return &MySQLStrategyRepository{db: db}, nil
 }
 
 var _ strategy.Repository = (*MySQLStrategyRepository)(nil)
 
 func (repository *MySQLStrategyRepository) Create(ctx context.Context, ref string, definition strategy.Definition, createdAt time.Time) (strategy.Strategy, error) {
-	if err := repository.validateWrite(ctx, ref, definition, createdAt); err != nil { return strategy.Strategy{}, err }
+	if err := repository.validateWrite(ctx, ref, definition, createdAt); err != nil {
+		return strategy.Strategy{}, err
+	}
 	_, err := repository.db.ExecContext(ctx, `INSERT INTO quant_strategies
 		(strategy_ref, name, description, rule_set_version, algorithm_version, rules_json,
 		 parameter_schema_json, default_parameters_json, created_at, updated_at)
@@ -34,12 +38,16 @@ func (repository *MySQLStrategyRepository) Create(ctx context.Context, ref strin
 		ref, definition.Name, definition.Description, definition.RuleSetVersion, definition.AlgorithmVersion,
 		[]byte(definition.Rules), []byte(definition.ParameterSchema), []byte(definition.DefaultParameters),
 		createdAt.UTC(), createdAt.UTC())
-	if err != nil { return strategy.Strategy{}, fmt.Errorf("insert Quant strategy: %w", err) }
-	return strategy.Strategy{Ref: ref, CurrentVersion: 1, CreatedAt: createdAt.UTC(), UpdatedAt: createdAt.UTC(), Definition: cloneDefinition(definition)}, nil
+	if err != nil {
+		return strategy.Strategy{}, fmt.Errorf("insert Quant strategy: %w", err)
+	}
+	return strategy.Strategy{Ref: ref, CreatedAt: createdAt.UTC(), UpdatedAt: createdAt.UTC(), Definition: cloneDefinition(definition)}, nil
 }
 
 func (repository *MySQLStrategyRepository) Update(ctx context.Context, ref string, definition strategy.Definition, updatedAt time.Time) (strategy.Strategy, error) {
-	if err := repository.validateWrite(ctx, ref, definition, updatedAt); err != nil { return strategy.Strategy{}, err }
+	if err := repository.validateWrite(ctx, ref, definition, updatedAt); err != nil {
+		return strategy.Strategy{}, err
+	}
 	_, err := repository.db.ExecContext(ctx, `UPDATE quant_strategies SET
 		name = ?, description = ?, rule_set_version = ?, algorithm_version = ?, rules_json = ?,
 		parameter_schema_json = ?, default_parameters_json = ?, updated_at = ?
@@ -47,10 +55,16 @@ func (repository *MySQLStrategyRepository) Update(ctx context.Context, ref strin
 		definition.Name, definition.Description, definition.RuleSetVersion, definition.AlgorithmVersion,
 		[]byte(definition.Rules), []byte(definition.ParameterSchema), []byte(definition.DefaultParameters),
 		updatedAt.UTC(), ref)
-	if err != nil { return strategy.Strategy{}, fmt.Errorf("update Quant strategy: %w", err) }
+	if err != nil {
+		return strategy.Strategy{}, fmt.Errorf("update Quant strategy: %w", err)
+	}
 	value, err := repository.Get(ctx, ref)
-	if errors.Is(err, strategy.ErrNotFound) { return strategy.Strategy{}, strategy.ErrNotFound }
-	if err != nil { return strategy.Strategy{}, err }
+	if errors.Is(err, strategy.ErrNotFound) {
+		return strategy.Strategy{}, strategy.ErrNotFound
+	}
+	if err != nil {
+		return strategy.Strategy{}, err
+	}
 	return value, nil
 }
 
@@ -59,8 +73,12 @@ func (repository *MySQLStrategyRepository) Get(ctx context.Context, ref string) 
 		return strategy.Strategy{}, ErrInvalidStrategyRepository
 	}
 	value, err := scanStrategy(repository.db.QueryRowContext(ctx, strategyQuery+" WHERE strategy_ref = ?", ref))
-	if errors.Is(err, sql.ErrNoRows) { return strategy.Strategy{}, strategy.ErrNotFound }
-	if err != nil { return strategy.Strategy{}, fmt.Errorf("read Quant strategy: %w", err) }
+	if errors.Is(err, sql.ErrNoRows) {
+		return strategy.Strategy{}, strategy.ErrNotFound
+	}
+	if err != nil {
+		return strategy.Strategy{}, fmt.Errorf("read Quant strategy: %w", err)
+	}
 	return value, nil
 }
 
@@ -74,7 +92,9 @@ func (repository *MySQLStrategyRepository) List(ctx context.Context, before *str
 		if before.CreatedAt.IsZero() || strategy.ValidateReference(before.StrategyRef) != nil {
 			return nil, ErrInvalidStrategyRepository
 		}
-		if _, offset := before.CreatedAt.Zone(); offset != 0 { return nil, ErrInvalidStrategyRepository }
+		if _, offset := before.CreatedAt.Zone(); offset != 0 {
+			return nil, ErrInvalidStrategyRepository
+		}
 		createdAt := before.CreatedAt.UTC()
 		query += " WHERE (created_at < ? OR (created_at = ? AND strategy_ref < ?))"
 		args = append(args, createdAt, createdAt, before.StrategyRef)
@@ -82,24 +102,40 @@ func (repository *MySQLStrategyRepository) List(ctx context.Context, before *str
 	query += " ORDER BY created_at DESC, strategy_ref DESC LIMIT ?"
 	args = append(args, limit)
 	rows, err := repository.db.QueryContext(ctx, query, args...)
-	if err != nil { return nil, fmt.Errorf("list Quant strategies: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("list Quant strategies: %w", err)
+	}
 	defer rows.Close()
 	items := make([]strategy.Strategy, 0, limit)
 	for rows.Next() {
 		item, err := scanStrategy(rows)
-		if err != nil { return nil, fmt.Errorf("scan Quant strategy: %w", err) }
+		if err != nil {
+			return nil, fmt.Errorf("scan Quant strategy: %w", err)
+		}
 		items = append(items, item)
 	}
-	if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate Quant strategies: %w", err) }
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate Quant strategies: %w", err)
+	}
 	return items, nil
 }
 
 func (repository *MySQLStrategyRepository) validateWrite(ctx context.Context, ref string, definition strategy.Definition, at time.Time) error {
-	if repository == nil || repository.db == nil || ctx == nil { return ErrInvalidStrategyRepository }
-	if err := ctx.Err(); err != nil { return err }
-	if err := strategy.ValidateReference(ref); err != nil { return err }
-	if err := definition.Validate(); err != nil { return err }
-	if at.IsZero() || at.Location() != time.UTC { return ErrInvalidStrategyRepository }
+	if repository == nil || repository.db == nil || ctx == nil {
+		return ErrInvalidStrategyRepository
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := strategy.ValidateReference(ref); err != nil {
+		return err
+	}
+	if err := definition.Validate(); err != nil {
+		return err
+	}
+	if at.IsZero() || at.Location() != time.UTC {
+		return ErrInvalidStrategyRepository
+	}
 	return nil
 }
 
@@ -115,13 +151,16 @@ func scanStrategy(row rowScanner) (strategy.Strategy, error) {
 	var rules, schema, defaults []byte
 	err := row.Scan(&value.Ref, &value.CreatedAt, &value.UpdatedAt, &definition.Name, &definition.Description,
 		&definition.RuleSetVersion, &definition.AlgorithmVersion, &rules, &schema, &defaults)
-	if err != nil { return strategy.Strategy{}, err }
+	if err != nil {
+		return strategy.Strategy{}, err
+	}
 	definition.Rules = append([]byte(nil), rules...)
 	definition.ParameterSchema = append([]byte(nil), schema...)
 	definition.DefaultParameters = append([]byte(nil), defaults...)
-	if err := definition.Validate(); err != nil { return strategy.Strategy{}, errors.Join(ErrCorruptStrategyDefinition, err) }
+	if err := definition.Validate(); err != nil {
+		return strategy.Strategy{}, errors.Join(ErrCorruptStrategyDefinition, err)
+	}
 	value.Definition = definition
-	value.CurrentVersion = 1
 	value.CreatedAt = value.CreatedAt.UTC()
 	value.UpdatedAt = value.UpdatedAt.UTC()
 	return value, nil

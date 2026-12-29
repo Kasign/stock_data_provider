@@ -27,15 +27,15 @@ var (
 // StrategyEvaluationOutput 是策略评估 Stage 的持久化结果结构。
 // 规则结果必须保留真实来源 Result ID；缺失指标则明确记录 not_evaluable 和原因。
 type StrategyEvaluationOutput struct {
-	RunRef          string                         `json:"run_ref"`
-	StrategyRef     string                         `json:"strategy_ref"`
-	SecurityID      string                         `json:"security_id"`
-	TradeDate       string                         `json:"trade_date"`
-	SystemAsOf      string                         `json:"system_as_of"`
-	Status          string                         `json:"status"`
-	EntryStatus     string                         `json:"entry_status"`
-	ExitStatus      string                         `json:"exit_status"`
-	RuleResults     []StrategyEvaluationRuleOutput `json:"rule_results"`
+	RunRef      string                         `json:"run_ref"`
+	StrategyRef string                         `json:"strategy_ref"`
+	SecurityID  string                         `json:"security_id"`
+	TradeDate   string                         `json:"trade_date"`
+	SystemAsOf  string                         `json:"system_as_of"`
+	Status      string                         `json:"status"`
+	EntryStatus string                         `json:"entry_status"`
+	ExitStatus  string                         `json:"exit_status"`
+	RuleResults []StrategyEvaluationRuleOutput `json:"rule_results"`
 }
 
 type StrategyEvaluationRuleOutput struct {
