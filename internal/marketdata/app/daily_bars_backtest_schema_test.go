@@ -18,7 +18,7 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-2.0.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(manifestSchema, manifestJSON); err != nil {
-		t.Fatalf("Backtest Manifest violates DATA-CTR-008 2.0.0 Schema: %v; JSON: %s", err, manifestJSON)
+		t.Fatalf("Backtest Manifest violates DATA-CTR-008 3.0.0 Schema: %v; JSON: %s", err, manifestJSON)
 	}
 }
 
@@ -46,7 +46,7 @@ func TestDailyBarsBacktestPayloadMatchesGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goldenPath := filepath.Join("..", "..", "..", "doc", "整体任务规划", "golden", "DATA-CTR-009-daily-bars-backtest-payload-2.0.0.golden.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "整体任务规划", "golden", "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.golden.json")
 	expected, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read DATA-CTR-009 golden: %v", err)
@@ -81,12 +81,12 @@ func TestDailyBarsBacktestPayloadWithExcludedBarsMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-2.0.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(payloadSchema, payloadJSON); err != nil {
-		t.Fatalf("Payload with excluded bar violates DATA-CTR-009 2.0.0 Schema: %v; JSON: %s", err, payloadJSON)
+		t.Fatalf("Payload with excluded bar violates DATA-CTR-009 3.0.0 Schema: %v; JSON: %s", err, payloadJSON)
 	}
 }
