@@ -110,12 +110,12 @@ func TestRejectsDuplicateEnvelopeKeys(t *testing.T) {
 
 func TestSchemaDigestIsImmutable(t *testing.T) {
 	registry := newTestRegistry(t)
-	key := SchemaKey{EventType: "quant.risk_decision.changed"}
-	digest, ok := registry.SchemaDigest(key.EventType)
+	eventType := "quant.risk_decision.changed"
+	digest, ok := registry.SchemaDigest(eventType)
 	if !ok || len(digest) != 64 {
 		t.Fatalf("expected registered SHA-256 digest, got %q", digest)
 	}
-	if err := registry.registerDigest(key.EventType, "quant", strings.Repeat("0", 64), nil); !errors.Is(err, ErrSchemaImmutable) {
+	if err := registry.registerDigest(eventType, "quant", strings.Repeat("0", 64), nil); !errors.Is(err, ErrSchemaImmutable) {
 		t.Fatalf("expected immutable schema error, got %v", err)
 	}
 }
