@@ -319,7 +319,7 @@ func TestDailyBarsBacktestSnapshotKeepsLegacyPayloadFingerprintStable(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), "`warmup`") {
+	if strings.Contains(string(raw), "\\"warmup\\"") {
 		t.Fatalf("legacy payload fingerprint input must not gain a warm-up field: %s", raw)
 	}
 }
