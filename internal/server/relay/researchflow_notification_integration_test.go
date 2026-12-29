@@ -108,7 +108,6 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 		TerminationReason: terminationReason,
 		SystemAsOf:        systemAsOf, FinishedAt: finishedAt,
 		ResultSummaryRef: &summaryRef, TemplateRef: "daily_stock_analysis",
-		TemplateVersion: "1.0.0",
 	}
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
@@ -122,21 +121,21 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 		terminationReasonValue = *terminationReason
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO researchflow_runs (
-		run_ref, schema_version, status, version, system_as_of, deadline_at,
-		template_ref, template_version, template_fingerprint, input_snapshot_refs,
+		run_ref, status, version, system_as_of, deadline_at,
+		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, originating_request_id,
 		correlation_id, result_summary_ref, termination_reason, created_at, started_at, finished_at
 	) VALUES (?, '1.0.0', ?, 3, ?, ?, ?, ?, ?, '[]', '{}', '{}', NULL, ?, ?, ?, ?, ?, ?)`,
-		runRef, terminalStatus, systemAsOf, deadlineAt, payload.TemplateRef, payload.TemplateVersion,
+		runRef, terminalStatus, systemAsOf, deadlineAt, payload.TemplateRef,
 		strings.Repeat("a", 64), correlationID, summaryRef, terminationReasonValue, createdAt, createdAt, finishedAt)
 	if err != nil {
 		t.Fatalf("insert terminal Researchflow Run fixture: %v", err)
 	}
 	_, err = db.ExecContext(ctx, `INSERT INTO researchflow_outbox (
-		outbox_ref, run_ref, event_type, schema_version, idempotency_key,
+		outbox_ref, run_ref, event_type, idempotency_key,
 		correlation_id, payload_fingerprint, payload, created_at,
 		published_at, attempt_count, last_error_code
-	) VALUES (?, ?, 'researchflow.run.terminal', '1.0.0', ?, ?, ?, ?, ?, NULL, 0, NULL)`,
+	) VALUES (?, ?, 'researchflow.run.terminal', ?, ?, ?, ?, ?, NULL, 0, NULL)`,
 		outboxRef, runRef, idempotencyKey, correlationID,
 		hex.EncodeToString(payloadDigest[:]), string(payloadJSON), finishedAt)
 	if err != nil {
