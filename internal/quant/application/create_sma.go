@@ -224,7 +224,6 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		ResultType: "indicator", Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: fmt.Sprintf("%dd", parameters.Window),
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
-		SchemaVersion: result.EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: entry.AlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
