@@ -62,7 +62,6 @@ func quantStorageRecord(t *testing.T, payload string) result.Record {
 	value, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH",
 		Period: "1d", QualityStatus: "valid", ResultStatus: "completed",
-		SchemaVersion: "1.0.0", PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "trend.test.v1",
 		ParameterFingerprint: strings.Repeat("a", 64),
 		SystemAsOf:           time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC),
@@ -267,8 +266,6 @@ func factorResearchStorageRecord(t *testing.T) result.Record {
 		Period:               "5d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "3.0.0",
 		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: strings.Repeat("c", 64),
 		SystemAsOf:           systemAsOf,
@@ -299,7 +296,7 @@ func TestMySQLRepositoryPersistsAndReadsFactorResearchPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetRecord factor research result: %v", err)
 	}
-	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Manifest.PayloadSchemaVersion, stored.Payload)
+	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Payload)
 	if err != nil {
 		t.Fatalf("decode persisted factor research payload: %v", err)
 	}
