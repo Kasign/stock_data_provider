@@ -170,7 +170,9 @@ func (h *quantStrategyHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 func (h *quantStrategyHTTPHandler) update(w http.ResponseWriter, r *http.Request) {
 	var input quantStrategyUpdateRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
-		if writeRequestBodyTooLarge(w, r, err) { return }
+		if writeRequestBodyTooLarge(w, r, err) {
+			return
+		}
 		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "quant.strategy_invalid_request", Message: "strategy definition request is invalid"})
 		return
 	}
@@ -179,7 +181,10 @@ func (h *quantStrategyHTTPHandler) update(w http.ResponseWriter, r *http.Request
 		return
 	}
 	value, err := h.definitions.Update(r.Context(), r.PathValue("strategy_ref"), input.Definition)
-	if err != nil { h.writeError(w, r, err); return }
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	writeQuantStrategyJSON(w, http.StatusOK, strategySummaryResponse(value))
 }
 
