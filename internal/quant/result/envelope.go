@@ -291,7 +291,7 @@ func BuildEnvelope(source manifest.Manifest, authorizationRef string, payload Pa
 // Validate 检查 Envelope 自身结构及 Payload/Envelope 的跨字段约束。
 // 资源身份和内容指纹还必须通过 ValidateAgainstManifest 验证。
 func (envelope Envelope) Validate() error {
-		!validEnvelopeResultID(envelope.ResultID) ||
+	if !validEnvelopeResultID(envelope.ResultID) ||
 		!validEnvelopeScope(envelope.Scope) ||
 		(envelope.Scope == "stock" && !validEnvelopeText(envelope.SecurityID)) ||
 		(envelope.SecurityID != "" && !validEnvelopeText(envelope.SecurityID)) ||
