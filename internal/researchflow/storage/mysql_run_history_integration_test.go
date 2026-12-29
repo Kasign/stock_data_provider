@@ -141,8 +141,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-		registry_version, registry_fingerprint, output_type,
-		schema_version, schema_ref, content, created_at
+		registry_fingerprint, output_type, schema_ref, content, created_at
 	) VALUES (?, ?, ?, ?, 'quality_summary', 'quant.backtest', ?, 'quant.daily_backtest',
 		'daily-backtest-quality.schema.json', '{}', ?)`,
 		qualityRef, runRefs[0], stageRef, attemptRef,
