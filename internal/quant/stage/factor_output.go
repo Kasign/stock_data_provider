@@ -14,8 +14,8 @@ import (
 // Close-only Decimal 因子；不升级契约状态，也不代表 Factor 已接入生产 Stage。
 // result_id 必须由 QNT-CTR-005 Quant Result Manifest 提供，Stage 侧不得推导。
 const (
-	FactorStageCode                 = "quant.factor"
-	FactorOutputType                = "quant.factor_result"
+	FactorStageCode  = "quant.factor"
+	FactorOutputType = "quant.factor_result"
 )
 
 var ErrInvalidFactorStageOutput = errors.New("invalid Quant Factor stage output")
@@ -131,12 +131,12 @@ func factorStageOpaqueRef(value string) bool {
 // FactorBatchOutput 保存一次 Factor Stage 计算的全部指标结果。
 // 每个指标仍保留独立的 Manifest ResultID，便于按 Run 读取真实 Quant Result。
 type FactorBatchOutput struct {
-	Results       []FactorOutput `json:"results"`
+	Results []FactorOutput `json:"results"`
 }
 
 // FactorBatchQualitySummary 与批量输出中的指标结果一一对应。
 type FactorBatchQualitySummary struct {
-	Results       []FactorQualitySummary `json:"results"`
+	Results []FactorQualitySummary `json:"results"`
 }
 
 // ValidateFactorBatchOutputJSON 校验批量结果，拒绝重复指标和重复 ResultID。
