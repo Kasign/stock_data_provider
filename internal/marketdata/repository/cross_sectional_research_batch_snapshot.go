@@ -27,7 +27,7 @@ func (s *Store) SaveCrossSectionalResearchBatchSnapshot(ctx context.Context, sna
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
-(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_schema_version, payload_schema_version, manifest_json, payload_json, created_at)
+(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_json, payload_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		snapshot.SnapshotRef, app.CrossSectionalResearchBatchPayloadKind, snapshot.ManifestFingerprint,
@@ -63,10 +63,10 @@ func (s *Store) GetCrossSectionalResearchBatchSnapshot(ctx context.Context, snap
 	var manifestFingerprint, payloadFingerprint, manifestVersion, payloadVersion string
 	var manifestJSON, payloadJSON []byte
 	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint,
-manifest_schema_version, payload_schema_version, manifest_json, payload_json
+manifest_json, payload_json
 FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payload_kind=?`,
 		snapshotRef, app.CrossSectionalResearchBatchPayloadKind).Scan(
-		&manifestFingerprint, &payloadFingerprint, &manifestVersion, &payloadVersion, &manifestJSON, &payloadJSON)
+		&manifestFingerprint, &payloadFingerprint, &manifestJSON, &payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.CrossSectionalResearchBatchSnapshot{}, fmt.Errorf("%w: %s", ErrCrossSectionalResearchBatchSnapshotNotFound, snapshotRef)
 	}
