@@ -50,7 +50,7 @@ func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *
 	}}
 	executor := strategyEvaluationStageExecutor{evaluator: stub}
 	definition := quantstrategy.Definition{
-		Name: "test", RuleSetVersion: quantstrategy.RuleSetVersionV2, AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
+		Name: "test",
 		Rules:           json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
 		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
