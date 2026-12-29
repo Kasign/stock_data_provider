@@ -246,7 +246,9 @@ components:
           minLength: 1
           x-maxBytes: 64
         algorithm_version:
-          const: strategy-evaluator.v2
+          type: string
+          minLength: 1
+          x-maxBytes: 128
         operator:
           type: string
           enum: [gt, gte, lt, lte, eq, neq]
@@ -278,7 +280,7 @@ components:
     StrategyDefinition:
       type: object
       additionalProperties: false
-      required: [name, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters]
+      required: [name, rules, parameter_schema, default_parameters]
       properties:
         name:
           type: string
@@ -287,10 +289,6 @@ components:
         description:
           type: string
           x-maxBytes: 2000
-        rule_set_version:
-          const: rules.v2
-        algorithm_version:
-          const: strategy-evaluator.v2
         rules:
           $ref: '#/components/schemas/RuleSet'
           x-maxBytes: 65536
@@ -313,7 +311,7 @@ components:
           $ref: '#/components/schemas/StrategyDefinition'
     StrategySummary:
       type: object
-      required: [schema_version, strategy_ref, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at, updated_at]
+      required: [schema_version, strategy_ref, name, description, rules, parameter_schema, default_parameters, created_at, updated_at]
       properties:
         schema_version:
           const: '2.0.0'
@@ -323,10 +321,6 @@ components:
           type: string
         description:
           type: string
-        rule_set_version:
-          const: rules.v2
-        algorithm_version:
-          const: strategy-evaluator.v2
         rules:
           $ref: '#/components/schemas/RuleSet'
         parameter_schema:
