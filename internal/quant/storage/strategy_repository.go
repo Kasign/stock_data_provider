@@ -35,7 +35,7 @@ func (repository *MySQLStrategyRepository) Create(ctx context.Context, ref strin
 		[]byte(definition.Rules), []byte(definition.ParameterSchema), []byte(definition.DefaultParameters),
 		createdAt.UTC(), createdAt.UTC())
 	if err != nil { return strategy.Strategy{}, fmt.Errorf("insert Quant strategy: %w", err) }
-	return strategy.Strategy{Ref: ref, CreatedAt: createdAt.UTC(), UpdatedAt: createdAt.UTC(), Definition: cloneDefinition(definition)}, nil
+	return strategy.Strategy{Ref: ref, CurrentVersion: 1, CreatedAt: createdAt.UTC(), UpdatedAt: createdAt.UTC(), Definition: cloneDefinition(definition)}, nil
 }
 
 func (repository *MySQLStrategyRepository) Update(ctx context.Context, ref string, definition strategy.Definition, updatedAt time.Time) (strategy.Strategy, error) {
@@ -121,6 +121,7 @@ func scanStrategy(row rowScanner) (strategy.Strategy, error) {
 	definition.DefaultParameters = append([]byte(nil), defaults...)
 	if err := definition.Validate(); err != nil { return strategy.Strategy{}, errors.Join(ErrCorruptStrategyDefinition, err) }
 	value.Definition = definition
+	value.CurrentVersion = 1
 	value.CreatedAt = value.CreatedAt.UTC()
 	value.UpdatedAt = value.UpdatedAt.UTC()
 	return value, nil

@@ -25,8 +25,6 @@ type quantStrategyHTTPHandler struct {
 type quantStrategyDefinitionResponse struct {
 	SchemaVersion     string          `json:"schema_version"`
 	StrategyRef       string          `json:"strategy_ref"`
-	CurrentVersion    uint64          `json:"current_version,omitempty"`
-	Version           uint64          `json:"version,omitempty"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         *time.Time      `json:"updated_at,omitempty"`
 	Name              string          `json:"name"`
@@ -49,10 +47,9 @@ type quantStrategyCreateRequest struct {
 	Definition    quantcontract.StrategyDefinition `json:"definition"`
 }
 
-type quantStrategyAppendVersionRequest struct {
-	SchemaVersion   string                           `json:"schema_version"`
-	ExpectedVersion uint64                           `json:"expected_version"`
-	Definition      quantcontract.StrategyDefinition `json:"definition"`
+type quantStrategyUpdateRequest struct {
+	SchemaVersion string                           `json:"schema_version"`
+	Definition    quantcontract.StrategyDefinition `json:"definition"`
 }
 
 func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
@@ -69,8 +66,7 @@ func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, 
 	mux.HandleFunc("GET /api/v1/owner/quant/strategies", handler.list)
 	mux.HandleFunc("POST /api/v1/owner/quant/strategies", handler.create)
 	mux.HandleFunc("GET /api/v1/owner/quant/strategies/{strategy_ref}", handler.get)
-	mux.HandleFunc("GET /api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}", handler.getVersion)
-	mux.HandleFunc("POST /api/v1/owner/quant/strategies/{strategy_ref}/versions", handler.appendVersion)
+	mux.HandleFunc("PUT /api/v1/owner/quant/strategies/{strategy_ref}", handler.update)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated, ok := authenticateOwnerSessionRequest(
 			w, r, handler.authenticator, handler.cookieName,
@@ -154,12 +150,12 @@ func (h *quantStrategyHTTPHandler) create(w http.ResponseWriter, r *http.Request
 		})
 		return
 	}
-	version, err := h.definitions.Create(r.Context(), input.Definition)
+	value, err := h.definitions.Create(r.Context(), input.Definition)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
-	writeQuantStrategyJSON(w, http.StatusCreated, strategyVersionResponse(version))
+	writeQuantStrategyJSON(w, http.StatusCreated, strategySummaryResponse(value))
 }
 
 func (h *quantStrategyHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
@@ -171,51 +167,20 @@ func (h *quantStrategyHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 	writeQuantStrategyJSON(w, http.StatusOK, strategySummaryResponse(value))
 }
 
-func (h *quantStrategyHTTPHandler) getVersion(w http.ResponseWriter, r *http.Request) {
-	version, err := parseQuantStrategyVersion(r.PathValue("version"))
-	if err != nil {
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "quant.strategy_invalid_version",
-			Message: "strategy version must be a positive integer",
-		})
-		return
-	}
-	value, err := h.definitions.GetVersion(r.Context(), r.PathValue("strategy_ref"), version)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	writeQuantStrategyJSON(w, http.StatusOK, strategyVersionResponse(value))
-}
-
-// appendVersion 通过 expected_version 防止旧页面覆盖新版本；历史版本始终保留。
-func (h *quantStrategyHTTPHandler) appendVersion(w http.ResponseWriter, r *http.Request) {
-	var input quantStrategyAppendVersionRequest
+func (h *quantStrategyHTTPHandler) update(w http.ResponseWriter, r *http.Request) {
+	var input quantStrategyUpdateRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
-		if writeRequestBodyTooLarge(w, r, err) {
-			return
-		}
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "quant.strategy_invalid_version_request",
-			Message: "expected_version and definition are required",
-		})
+		if writeRequestBodyTooLarge(w, r, err) { return }
+		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "quant.strategy_invalid_request", Message: "strategy definition request is invalid"})
 		return
 	}
-	if input.SchemaVersion != "2.0.0" || input.ExpectedVersion == 0 {
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "quant.strategy_invalid_version_request",
-			Message: "expected_version and definition are required",
-		})
+	if input.SchemaVersion != "2.0.0" {
+		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "quant.strategy_invalid_request", Message: "strategy definition request is invalid"})
 		return
 	}
-	value, err := h.definitions.AppendVersion(
-		r.Context(), r.PathValue("strategy_ref"), input.ExpectedVersion, input.Definition,
-	)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	writeQuantStrategyJSON(w, http.StatusCreated, strategyVersionResponse(value))
+	value, err := h.definitions.Update(r.Context(), r.PathValue("strategy_ref"), input.Definition)
+	if err != nil { h.writeError(w, r, err); return }
+	writeQuantStrategyJSON(w, http.StatusOK, strategySummaryResponse(value))
 }
 
 func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
@@ -243,11 +208,6 @@ func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Req
 			Class: "not_found", Code: "quant.strategy_not_found",
 			Message: "Quant strategy was not found",
 		})
-	case errors.Is(err, quantcontract.ErrStrategyVersionConflict):
-		writePublicError(w, r, http.StatusConflict, publicError{
-			Class: "conflict", Code: "quant.strategy_version_conflict",
-			Message: "strategy changed since the supplied version was read",
-		})
 	default:
 		if !writePlatformFault(w, r, err) {
 			slog.Default().Error("Quant 策略定义 HTTP 请求失败",
@@ -264,7 +224,7 @@ func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Req
 func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyDefinitionResponse {
 	updated := value.UpdatedAt
 	return quantStrategyDefinitionResponse{
-		SchemaVersion: "2.0.0", StrategyRef: value.Ref, CurrentVersion: value.CurrentVersion,
+		SchemaVersion: "2.0.0", StrategyRef: value.Ref,
 		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
 		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
@@ -272,25 +232,6 @@ func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyD
 		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
 		DefaultParameters: append(json.RawMessage(nil), value.DefaultParameters...),
 	}
-}
-
-func strategyVersionResponse(value quantcontract.StrategyVersion) quantStrategyDefinitionResponse {
-	return quantStrategyDefinitionResponse{
-		SchemaVersion: "2.0.0", StrategyRef: value.StrategyRef, Version: value.Number, CreatedAt: value.CreatedAt.UTC(),
-		Name: value.Name, Description: value.Description,
-		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
-		Rules:             append(json.RawMessage(nil), value.Rules...),
-		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
-		DefaultParameters: append(json.RawMessage(nil), value.DefaultParameters...),
-	}
-}
-
-func parseQuantStrategyVersion(raw string) (uint64, error) {
-	value, err := strconv.ParseUint(raw, 10, 64)
-	if err != nil || value == 0 || strconv.FormatUint(value, 10) != raw {
-		return 0, errors.New("invalid Quant strategy version")
-	}
-	return value, nil
 }
 
 func encodeQuantStrategyCursor(cursor quantcontract.StrategyCursor) string {

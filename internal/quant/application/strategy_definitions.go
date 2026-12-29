@@ -86,6 +86,15 @@ func (service *StrategyDefinitionsService) List(ctx context.Context, before *str
 	return service.repository.List(ctx, before, limit)
 }
 
+
+// GetVersion 仅为尚未完成改造的内部调用提供当前定义；仓库不再保存历史版本。
+func (service *StrategyDefinitionsService) GetVersion(ctx context.Context, ref string, number uint64) (strategy.Version, error) {
+	if number != 1 { return strategy.Version{}, strategy.ErrNotFound }
+	value, err := service.Get(ctx, ref)
+	if err != nil { return strategy.Version{}, err }
+	return strategy.Version{StrategyRef: value.Ref, Number: 1, CreatedAt: value.CreatedAt, Definition: value.Definition}, nil
+}
+
 func newStrategyReference() (string, error) {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
