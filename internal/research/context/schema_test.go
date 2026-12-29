@@ -272,7 +272,7 @@ func TestContextJSONSchemaValidatesGoldenAndRejectsInvalidPayloads(t *testing.T)
 		{"whitespace-only subject reference", func(value map[string]any) {
 			value["subject_refs"] = []any{"   "}
 		}},
-		{"padded builder version", func(value map[string]any) {
+		{"removed builder version field", func(value map[string]any) {
 			value["builder_version"] = " builder "
 		}},
 		{"padded nested section identifier", func(value map[string]any) {
