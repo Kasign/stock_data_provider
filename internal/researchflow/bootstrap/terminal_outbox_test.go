@@ -28,7 +28,7 @@ func validApplicationTerminalOutboxMessage(t *testing.T) application.OutboxMessa
 		SourceEventRef: "run_001", RunRef: "run_001", Status: "succeeded",
 		SystemAsOf:  "2026-12-02T09:29:00.000000000Z",
 		FinishedAt:  "2026-12-02T09:30:00.000000000Z",
-		TemplateRef: "template.test", TemplateVersion: "1.0.0",
+		TemplateRef: "template.test",
 	}
 	summaryRef := "summary_001"
 	payload.ResultSummaryRef = &summaryRef
@@ -39,7 +39,7 @@ func validApplicationTerminalOutboxMessage(t *testing.T) application.OutboxMessa
 	digest := sha256.Sum256(raw)
 	return application.OutboxMessage{
 		Ref: "outbox_001", RunRef: "run_001", EventType: "researchflow.run.terminal",
-		SchemaVersion: "1.0.0", IdempotencyKey: "idem_001", CorrelationID: "corr_001",
+		IdempotencyKey: "idem_001", CorrelationID: "corr_001",
 		PayloadFingerprint: hex.EncodeToString(digest[:]), Payload: string(raw), CreatedAt: finishedAt,
 	}
 }
