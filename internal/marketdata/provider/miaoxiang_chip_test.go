@@ -64,7 +64,7 @@ func TestLatestMXObservationRowWithoutDatesAndValidAverageCostFallsBackToFirst(t
 		{"_date": "", "平均成本": "bad"},
 	}
 	got := latestMXObservationRow(rows)
-	if got != rows[0] {
+	if got["_date"] != rows[0]["_date"] || got["平均成本"] != rows[0]["平均成本"] {
 		t.Fatalf("expected first-row fallback, got %+v", got)
 	}
 }
