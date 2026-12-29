@@ -309,8 +309,8 @@ func (p *Projector) ProjectRunResult(
 		return nil, fmt.Errorf("%w: encode run result: %v", ErrReportNotAvailable, err)
 	}
 	return &application.RunResultProjection{
-		ResultRef:     request.RunRef,
-		Payload:       raw,
+		ResultRef: request.RunRef,
+		Payload:   raw,
 	}, nil
 }
 
