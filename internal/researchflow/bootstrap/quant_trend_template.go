@@ -69,12 +69,12 @@ func buildQuantTrendWorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   quantTrendWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantTrendParameterSchemaRef,
+		Ref:                       quantTrendWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        quantTrendParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:         identity.StageCode,
 			Required:     true,
