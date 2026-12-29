@@ -31,7 +31,7 @@ func buildQuantRiskWorkflowTemplate(
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk template prerequisites are incomplete")
 	}
-	if registry.Fingerprint() != identity.RegistryVersion {
+	if registry.Fingerprint() != identity.RegistryFingerprint {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant Risk Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	// 交易事实来自 Data PIT，不消费 Provider；这里仍解析同一份资源策略，
