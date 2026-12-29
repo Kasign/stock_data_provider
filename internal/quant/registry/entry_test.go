@@ -12,7 +12,6 @@ import (
 func validEntry(code, algorithmVersion string) Entry {
 	return Entry{
 		Code:          code,
-		SchemaVersion: "1.0.0",
 		ValueType:     ValueTypeNumber,
 		Unit:          "ratio",
 		Precision: Precision{
@@ -219,17 +218,17 @@ func TestRegistryRequiresExplicitSingleActiveVersion(t *testing.T) {
 	if err := r.Register(current, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.ActivateVersion("momentum_20d", "1.0.0", "2.0.0"); err != nil {
+	if err := r.ActivateVersion("momentum_20d", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	active, err := r.LookupActive("momentum_20d", "1.0.0")
+	active, err := r.LookupActive("momentum_20d")
 	if err != nil {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
 	if active.AlgorithmVersion != "2.0.0" {
 		t.Fatalf("active algorithm version = %q, want 2.0.0", active.AlgorithmVersion)
 	}
-	if _, err := r.LookupVersion("momentum_20d", "1.0.0", "1.0.0"); err != nil {
+	if _, err := r.LookupVersion("momentum_20d", "1.0.0"); err != nil {
 		t.Fatalf("LookupVersion() historical version error = %v", err)
 	}
 	if err := r.Register(validEntry("momentum_20d", "3.0.0"), true); !errors.Is(err, ErrActiveVersionExists) {
@@ -245,7 +244,7 @@ func TestRegistryFreezeRequiresActiveVersion(t *testing.T) {
 	if err := r.Freeze(); !errors.Is(err, ErrNoActiveVersion) {
 		t.Fatalf("expected ErrNoActiveVersion, got %v", err)
 	}
-	if err := r.ActivateVersion("sma", "1.0.0", "1.0.0"); err != nil {
+	if err := r.ActivateVersion("sma", "1.0.0"); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Freeze(); err != nil {
@@ -262,10 +261,10 @@ func TestRegistryRejectsDuplicateVersionAndUnknownLookup(t *testing.T) {
 	if err := r.Register(entry, false); !errors.Is(err, ErrDuplicateVersion) {
 		t.Fatalf("expected ErrDuplicateVersion, got %v", err)
 	}
-	if _, err := r.LookupVersion("unknown", "1.0.0", "1.0.0"); !errors.Is(err, ErrUnknownEntry) {
+	if _, err := r.LookupVersion("unknown", "1.0.0"); !errors.Is(err, ErrUnknownEntry) {
 		t.Fatalf("expected ErrUnknownEntry, got %v", err)
 	}
-	if _, err := r.LookupActive("unknown", "1.0.0"); !errors.Is(err, ErrNoActiveVersion) {
+	if _, err := r.LookupActive("unknown"); !errors.Is(err, ErrNoActiveVersion) {
 		t.Fatalf("expected ErrNoActiveVersion, got %v", err)
 	}
 }
@@ -295,7 +294,7 @@ func TestRegistryFreezeAndStableSnapshot(t *testing.T) {
 	}
 	entries[0].InputRequirements[0].Fields[0] = "mutated"
 	entries[0].ParametersSchema[0] = 'x'
-	again, err := r.LookupActive("a_metric", "1.0.0")
+	again, err := r.LookupActive("a_metric")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,26 +327,26 @@ func TestRegistryValidateParametersUsesExplicitAlgorithmVersion(t *testing.T) {
 	if err := registry.Register(nextVersion, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.ActivateVersion("sma", "1.0.0", "2.0.0"); err != nil {
+	if err := registry.ActivateVersion("sma", "2.0.0"); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := registry.ValidateParameters("sma", "1.0.0", "1.0.0", json.RawMessage(`{"window":1}`)); err != nil {
+	if err := registry.ValidateParameters("sma", "1.0.0", json.RawMessage(`{"window":1}`)); err != nil {
 		t.Fatalf("historical algorithm version changed after activation: %v", err)
 	}
-	if err := registry.ValidateParameters("sma", "1.0.0", "2.0.0", json.RawMessage(`{"window":1}`)); !errors.Is(err, ErrInvalidParameters) {
+	if err := registry.ValidateParameters("sma", "2.0.0", json.RawMessage(`{"window":1}`)); !errors.Is(err, ErrInvalidParameters) {
 		t.Fatalf("new active version must apply its own schema, got %v", err)
 	}
-	if err := registry.ValidateParameters("sma", "1.0.0", "1.0.0", json.RawMessage(`{"window":5}`)); err != nil {
+	if err := registry.ValidateParameters("sma", "1.0.0", json.RawMessage(`{"window":5}`)); err != nil {
 		t.Fatalf("valid parameters rejected: %v", err)
 	}
-	if err := registry.ValidateParameters("sma", "1.0.0", "1.0.0", json.RawMessage(`{"window":0}`)); !errors.Is(err, ErrInvalidParameters) {
+	if err := registry.ValidateParameters("sma", "1.0.0", json.RawMessage(`{"window":0}`)); !errors.Is(err, ErrInvalidParameters) {
 		t.Fatalf("expected invalid parameters error, got %v", err)
 	}
-	if err := registry.ValidateParameters("sma", "1.0.0", "9.9.9", json.RawMessage(`{"window":5}`)); !errors.Is(err, ErrUnknownEntry) {
+	if err := registry.ValidateParameters("sma", "9.9.9", json.RawMessage(`{"window":5}`)); !errors.Is(err, ErrUnknownEntry) {
 		t.Fatalf("expected unknown explicit algorithm version, got %v", err)
 	}
-	if err := registry.ValidateParameters("sma", "1.0.0", "1.0.0", json.RawMessage(`{"window":5} trailing`)); !errors.Is(err, ErrInvalidParameters) {
+	if err := registry.ValidateParameters("sma", "1.0.0", json.RawMessage(`{"window":5} trailing`)); !errors.Is(err, ErrInvalidParameters) {
 		t.Fatalf("expected malformed JSON rejection, got %v", err)
 	}
 }
@@ -369,7 +368,7 @@ func TestRegistryDeepCopiesEntryOnRegisterAndLookup(t *testing.T) {
 	source.QualityPolicy.QualityStates[0] = "mutated_state"
 	source.QualityPolicy.UnavailableConditions[0] = "mutated_condition"
 
-	got, err := registry.LookupVersion("copy_metric", "1.0.0", "1.0.0")
+	got, err := registry.LookupVersion("copy_metric", "1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +384,7 @@ func TestRegistryDeepCopiesEntryOnRegisterAndLookup(t *testing.T) {
 	got.QualityPolicy.QualityStates[0] = "lookup_state"
 	got.QualityPolicy.UnavailableConditions[0] = "lookup_condition"
 
-	again, err := registry.LookupActive("copy_metric", "1.0.0")
+	again, err := registry.LookupActive("copy_metric")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,10 +462,10 @@ func TestRegistryFreezePreventsAlgorithmActivation(t *testing.T) {
 	if err := registry.Freeze(); err != nil {
 		t.Fatalf("Freeze() error = %v", err)
 	}
-	if err := registry.ActivateVersion("momentum_20d", "1.0.0", "2.0.0"); !errors.Is(err, ErrRegistryFrozen) {
+	if err := registry.ActivateVersion("momentum_20d", "2.0.0"); !errors.Is(err, ErrRegistryFrozen) {
 		t.Fatalf("activation after Freeze must fail with ErrRegistryFrozen, got %v", err)
 	}
-	active, err := registry.LookupActive("momentum_20d", "1.0.0")
+	active, err := registry.LookupActive("momentum_20d")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,7 +476,7 @@ func TestRegistryFreezePreventsAlgorithmActivation(t *testing.T) {
 	if err := registry.Freeze(); err != nil {
 		t.Fatalf("second Freeze() error = %v", err)
 	}
-	if err := registry.ActivateVersion("momentum_20d", "1.0.0", "2.0.0"); !errors.Is(err, ErrRegistryFrozen) {
+	if err := registry.ActivateVersion("momentum_20d", "2.0.0"); !errors.Is(err, ErrRegistryFrozen) {
 		t.Fatalf("activation after repeated Freeze must remain blocked, got %v", err)
 	}
 }
@@ -504,7 +503,7 @@ func TestRegistryConcurrentVersionActivationAndLookup(t *testing.T) {
 			if i%2 == 1 {
 				version = "2.0.0"
 			}
-			if err := registry.ActivateVersion("momentum_20d", "1.0.0", version); err != nil {
+			if err := registry.ActivateVersion("momentum_20d", version); err != nil {
 				errs <- err
 				return
 			}
@@ -513,7 +512,7 @@ func TestRegistryConcurrentVersionActivationAndLookup(t *testing.T) {
 	go func() {
 		defer workers.Done()
 		for i := 0; i < iterations; i++ {
-			entry, err := registry.LookupActive("momentum_20d", "1.0.0")
+			entry, err := registry.LookupActive("momentum_20d")
 			if err != nil {
 				errs <- err
 				return
@@ -629,11 +628,11 @@ func TestRegistryValidateParametersEnforcesSafeAnnualizationFactor(t *testing.T)
 		t.Fatal(err)
 	}
 	maxSafe := json.RawMessage(`{"annualization_factor":9007199254740991}`)
-	if err := registry.ValidateParameters("volatility", "1.0.0", "1.0.0", maxSafe); err != nil {
+	if err := registry.ValidateParameters("volatility", "1.0.0", maxSafe); err != nil {
 		t.Fatalf("maximum safe annualization_factor rejected: %v", err)
 	}
 	unsafe := json.RawMessage(`{"annualization_factor":9007199254740992}`)
-	if err := registry.ValidateParameters("volatility", "1.0.0", "1.0.0", unsafe); !errors.Is(err, ErrInvalidParameters) {
+	if err := registry.ValidateParameters("volatility", "1.0.0", unsafe); !errors.Is(err, ErrInvalidParameters) {
 		t.Fatalf("expected unsafe annualization_factor rejection, got %v", err)
 	}
 }
