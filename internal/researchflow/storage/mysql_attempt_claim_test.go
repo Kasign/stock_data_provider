@@ -166,7 +166,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		},
 		Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
 			TemplateRef: "claim-template", TemplateVersion: "v1",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
@@ -200,7 +200,6 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 			},
 		},
 		ResolvedTemplate: template.ResolvedTemplate{
-			OutputRegistryVersion: "1.0.0",
 			Ref:                   "claim-template", Version: "v1", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}, {Definition: template.StageDefinition{Code: "quant"}}, {Definition: template.StageDefinition{Code: "research"}}, {Definition: template.StageDefinition{Code: "report"}}, {Definition: template.StageDefinition{Code: "budget"}}},
 		},
@@ -339,12 +338,12 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		StageOutput: &StageOutputCommit{
 			Envelope: stageoutput.Envelope{
 				RunRef: runRef, StageRef: stageRef, AttemptRef: second.Ref, StageCode: "context",
-				TemplateVersion: "v1", OutputType: "trend", SchemaVersion: "1.0.0",
+				OutputType: "trend", SchemaVersion: "1.0.0",
 				Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
 				DiagnosticRefs: []string{}, CompletedAt: second.StartedAt.UTC(),
 			},
-			RegistryVersion: "1.0.0", RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			PayloadSchemaRef: "schema://quant/trend/1.0.0", QualitySummarySchemaRef: "schema://quality/trend/1.0.0",
+			RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			PayloadSchemaRef: "schema://quant/trend", QualitySummarySchemaRef: "schema://quality/trend",
 		},
 	}
 	// Storage must enforce retry scheduling metadata independently of Application.
@@ -365,8 +364,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 	mismatchedOutput := currentCommit
 	mismatchedOutput.StageOutput = &StageOutputCommit{
 		Envelope:                currentCommit.StageOutput.Envelope,
-		RegistryVersion:         currentCommit.StageOutput.RegistryVersion,
-		RegistryFingerprint:     currentCommit.StageOutput.RegistryFingerprint,
+				RegistryFingerprint:     currentCommit.StageOutput.RegistryFingerprint,
 		PayloadSchemaRef:        currentCommit.StageOutput.PayloadSchemaRef,
 		QualitySummarySchemaRef: currentCommit.StageOutput.QualitySummarySchemaRef,
 	}
@@ -687,7 +685,7 @@ func TestMariaDBGlobalWorkerCapacitySerializesClaimsAcrossRuns(t *testing.T) {
 				DiagnosticRefs: []string{}, ReasonCodes: []string{},
 			}},
 			ResolvedTemplate: template.ResolvedTemplate{
-				Ref: "global-capacity-template", Version: "v1", Fingerprint: templateFingerprint,
+				Ref: "global-capacity-template", Fingerprint: templateFingerprint,
 				Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 			},
 			Parameters: json.RawMessage("{}"),
