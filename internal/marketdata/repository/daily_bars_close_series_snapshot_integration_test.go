@@ -229,7 +229,6 @@ WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, autho
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	version := fmt.Sprintf("integration-%d", now.UnixNano())
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:market-data-it"},
 		AllowedPurposes: []string{"research_analysis"},
