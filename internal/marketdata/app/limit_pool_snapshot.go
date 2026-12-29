@@ -9,7 +9,6 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
-const LimitPoolFactsManifestSchemaVersion = "2.0.0"
 
 // LimitPoolFactsManifest 是涨跌停事实授权快照的清单。
 // trade_date 是该池所属交易日，observed_at 是来源数据就绪时刻，
