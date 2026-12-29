@@ -50,7 +50,7 @@ func validEnvelope(t *testing.T) (*Registry, Envelope, ValidationContext) {
 	registry := validRegistry(t)
 	identity := validIdentity()
 	envelope, err := BuildEnvelope(identity, ProviderResult{
-		OutputType: "news.collection",
+		OutputType:     "news.collection",
 		Payload:        json.RawMessage(`{"count":2}`),
 		QualitySummary: json.RawMessage(`{"status":"complete"}`),
 		DiagnosticRefs: []string{"diag:1"},
@@ -67,7 +67,7 @@ func TestBuildEnvelopeInjectsOrchestratorIdentityAndCopiesProviderData(t *testin
 	refs := []string{"diag:1"}
 	envelope, err := BuildEnvelope(identity, ProviderResult{
 		OutputType: "news.collection",
-		Payload: payload, QualitySummary: json.RawMessage(`{"status":"complete"}`), DiagnosticRefs: refs,
+		Payload:    payload, QualitySummary: json.RawMessage(`{"status":"complete"}`), DiagnosticRefs: refs,
 	}, time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +140,7 @@ func TestRegistryRequiresStrongValidatorsAndUTCCompletionTime(t *testing.T) {
 	identity := validIdentity()
 	if _, err := BuildEnvelope(identity, ProviderResult{
 		OutputType: "news.collection",
-		Payload: json.RawMessage(`{}`), QualitySummary: json.RawMessage(`{}`),
+		Payload:    json.RawMessage(`{}`), QualitySummary: json.RawMessage(`{}`),
 	}, time.Date(2026, 11, 16, 16, 0, 0, 0, time.FixedZone("offset", 8*60*60))); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatal("non-UTC location must be rejected")
 	}
