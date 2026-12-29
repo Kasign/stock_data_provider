@@ -6,8 +6,6 @@ import (
 )
 
 const (
-	NewsSearchStageOutputRegistryVersion = "4.0.0"
-	NewsFeedStageOutputRegistryVersion   = "4.1.0"
 	NewsPrepareEvidenceStageCode         = newsstage.PrepareEvidenceStageCode
 	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
 	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode
@@ -16,7 +14,7 @@ const (
 
 // newsStageOutputDescriptor 声明 News Stage 的公开输出契约。
 // Researchflow 侧用 application.BuildStageOutputRegistry 构造内部 Registry。
-func newsStageOutputDescriptor(version string, includeFeed bool) stageport.OutputRegistryDescriptor {
+func newsStageOutputDescriptor(includeFeed bool) stageport.OutputRegistryDescriptor {
 	entries := []stageport.OutputEntry{{
 		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
 		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,
@@ -43,5 +41,5 @@ func newsStageOutputDescriptor(version string, includeFeed bool) stageport.Outpu
 			QualitySummaryValidator: stageport.PayloadValidator(newsstage.ValidateFeedCollectionQualitySummary),
 		})
 	}
-	return stageport.OutputRegistryDescriptor{Version: version, Entries: entries}
+	return stageport.OutputRegistryDescriptor{Entries: entries}
 }
