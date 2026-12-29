@@ -80,16 +80,16 @@ const (
 )
 
 type WorkflowTemplate struct {
-	Ref                   string            `json:"template_ref"`
-	RequiresHardRiskGate  bool              `json:"requires_hard_risk_gate"`
-	AllowEmptyInputs      bool              `json:"allow_empty_inputs"`
-	ParameterSchemaRef    string            `json:"parameter_schema_ref"`
-	ParameterScope        string            `json:"parameter_scope,omitempty"`
-	OutputKind            string            `json:"output_kind,omitempty"`
+	Ref                       string            `json:"template_ref"`
+	RequiresHardRiskGate      bool              `json:"requires_hard_risk_gate"`
+	AllowEmptyInputs          bool              `json:"allow_empty_inputs"`
+	ParameterSchemaRef        string            `json:"parameter_schema_ref"`
+	ParameterScope            string            `json:"parameter_scope,omitempty"`
+	OutputKind                string            `json:"output_kind,omitempty"`
 	OutputRegistryFingerprint string            `json:"output_registry_version"`
-	ResourcePolicyRef     string            `json:"resource_policy_ref"`
-	Stages                []StageDefinition `json:"stages"`
-	Fingerprint           string            `json:"fingerprint,omitempty"`
+	ResourcePolicyRef         string            `json:"resource_policy_ref"`
+	Stages                    []StageDefinition `json:"stages"`
+	Fingerprint               string            `json:"fingerprint,omitempty"`
 }
 
 // ResolvedOutputKind normalizes the zero value to the historical behaviour.
