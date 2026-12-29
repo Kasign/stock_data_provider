@@ -14,13 +14,11 @@ import (
 )
 
 const (
-	DailyBarsBacktestManifestSchemaVersion = "2.0.0"
 	dailyBarsBacktestSnapshotRefPrefix     = "data_snapshot:sha256:"
 )
 
 // DailyBarsBacktestManifest 将输入内容、调用身份、用途和 PIT 时点绑定。
 type DailyBarsBacktestManifest struct {
-	SchemaVersion       string                    `json:"schema_version"`
 	SnapshotRef         string                    `json:"snapshot_ref"`
 	ManifestFingerprint string                    `json:"manifest_fingerprint"`
 	CallerRef           string                    `json:"caller_ref"`
@@ -40,7 +38,6 @@ type DailyBarsBacktestSnapshot struct {
 	Payload            DailyBarsBacktestPayload
 }
 type backtestManifestFingerprintInput struct {
-	SchemaVersion   string                    `json:"schema_version"`
 	CallerRef       string                    `json:"caller_ref"`
 	PurposeCode     string                    `json:"purpose_code"`
 	Symbol          string                    `json:"symbol"`
@@ -100,7 +97,7 @@ func BuildDailyBarsBacktestSnapshot(input DailyBarsBacktestInput, callerRef, pur
 // Verify 在持久化读取后重算三层指纹，防止内容或身份被修改。
 func (s DailyBarsBacktestSnapshot) Verify() error {
 	m := s.Manifest
-	if m.SchemaVersion != DailyBarsBacktestManifestSchemaVersion || !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
+	if !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
 		!validDailyBarsCloseSeriesPurpose(m.PurposeCode) || !validCanonicalCloseSeriesUTC(m.SystemAsOf) ||
 		m.Symbol != s.Payload.Symbol || m.StartDate != s.Payload.StartDate || m.EndDate != s.Payload.EndDate ||
 		m.AdjustmentBasis != s.Payload.AdjustmentBasis {
@@ -144,8 +141,7 @@ func (s DailyBarsBacktestSnapshot) Verify() error {
 }
 
 func validateBacktestPayload(p DailyBarsBacktestPayload) error {
-	if p.SchemaVersion != DailyBarsBacktestPayloadSchemaVersion ||
-		p.PayloadKind != DailyBarsBacktestPayloadKind ||
+	if 		p.PayloadKind != DailyBarsBacktestPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.Symbol) || p.Interval != "1d" || !validCloseSeriesDate(p.StartDate) ||
 		!validCloseSeriesDate(p.EndDate) || p.StartDate > p.EndDate || p.AdjustmentBasis != AdjustmentNone ||
 		!validDailyBarsCloseSeriesNonBlank(p.TradingCalendarRef) || (p.QualityStatus != QualityValid && p.QualityStatus != QualityDegraded) {
@@ -476,7 +472,7 @@ func backtestPayloadFingerprint(p DailyBarsBacktestPayload) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 func backtestManifestFingerprint(m DailyBarsBacktestManifest) (string, error) {
-	raw, err := json.Marshal(backtestManifestFingerprintInput{m.SchemaVersion, m.CallerRef, m.PurposeCode, m.Symbol, m.StartDate, m.EndDate, m.AdjustmentBasis, m.SystemAsOf, m.Sources})
+	raw, err := json.Marshal(backtestManifestFingerprintInput{m.CallerRef, m.PurposeCode, m.Symbol, m.StartDate, m.EndDate, m.AdjustmentBasis, m.SystemAsOf, m.Sources})
 	if err != nil {
 		return "", err
 	}
