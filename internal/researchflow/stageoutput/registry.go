@@ -137,10 +137,10 @@ type ProviderResult struct {
 }
 
 type ExecutionIdentity struct {
-	RunRef          string
-	StageRef        string
-	AttemptRef      string
-	StageCode       string
+	RunRef     string
+	StageRef   string
+	AttemptRef string
+	StageCode  string
 }
 
 // Envelope is the frozen Stage Provider Result boundary. Payload and
