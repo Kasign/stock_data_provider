@@ -8,8 +8,8 @@ import (
 func TestCalculatePayloadFingerprintExcludesTransportMetadata(t *testing.T) {
 	event := EventEnvelope{
 		EventID: "event-a", EventType: "quant.risk_decision.changed",
-SourceModule: "quant",
-		OccurredAt: "2026-11-06T04:30:00Z", PublishedAt: "2026-11-06T04:30:01Z",
+		SourceModule: "quant",
+		OccurredAt:   "2026-11-06T04:30:00Z", PublishedAt: "2026-11-06T04:30:01Z",
 		SubjectRef: "security_600000_SH", IdempotencyKey: "publish-a",
 		CorrelationID: "corr-a", Payload: []byte(`{"status":"reject","version":2}`),
 	}
