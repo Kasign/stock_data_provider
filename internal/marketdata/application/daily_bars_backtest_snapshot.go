@@ -91,11 +91,16 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	spanDays := 45
 	var calendar app.TradingCalendarSnapshot
 	foundCalendar := false
-	for spanDays <= 3650 {
+	for spanDays <= 365 {
 		rangeStart := end.AddDate(0, 0, -spanDays+1).Format("2006-01-02")
 		candidate, readErr := c.reader.GetTradingCalendarAsOf(ctx, rangeStart, end.Format("2006-01-02"), *cutoff)
 		if readErr != nil {
 			warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_unavailable: "+readErr.Error())
+			break
+		}
+		if candidate.CalendarRef == "" || candidate.StartDate != rangeStart ||
+			candidate.EndDate != end.Format("2006-01-02") {
+			warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_identity_mismatch")
 			break
 		}
 		calendar = candidate
@@ -109,7 +114,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		}
 		sort.Strings(dates)
 		dates = uniqueBacktestWarmupDates(dates)
-		if len(dates) >= 20 || spanDays == 3650 {
+		if len(dates) >= 20 || spanDays == 365 {
 			warmup.TradingDates = append([]string(nil), dates...)
 			if len(warmup.TradingDates) > 20 {
 				warmup.TradingDates = warmup.TradingDates[len(warmup.TradingDates)-20:]
@@ -117,8 +122,8 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 			break
 		}
 		spanDays *= 2
-		if spanDays > 3650 {
-			spanDays = 3650
+		if spanDays > 365 {
+			spanDays = 365
 		}
 	}
 	if !foundCalendar || len(warmup.TradingDates) == 0 {
