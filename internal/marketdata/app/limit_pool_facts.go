@@ -16,7 +16,6 @@ var (
 
 const (
 	LimitPoolFactsPayloadKind          = "limit_pool"
-	LimitPoolFactsPayloadSchemaVersion = "2.0.0"
 )
 
 // LimitPoolLimitStatus 是 price_limit 门禁事实的唯一取值。
@@ -34,7 +33,6 @@ const (
 // 它只回答「是否触及涨跌停」，不推导涨跌幅比例，也不把「未在池中」解释为
 // 除「当日未涨跌停」以外的任何结论。
 type LimitPoolFactsPayload struct {
-	SchemaVersion string `json:"schema_version"`
 	PayloadKind   string `json:"payload_kind"`
 	Symbol        string `json:"symbol"`
 	TradeDate     string `json:"trade_date"`
@@ -124,7 +122,6 @@ func BuildLimitPoolFactsPayload(
 		systemObservedAt = down.FetchedAt.UTC()
 	}
 	payload := LimitPoolFactsPayload{
-		SchemaVersion: LimitPoolFactsPayloadSchemaVersion,
 		PayloadKind:   LimitPoolFactsPayloadKind,
 		Symbol:        symbol, TradeDate: up.TradeDate,
 		ObservedAt: observedAt, SystemObservedAt: systemObservedAt,
