@@ -8,7 +8,6 @@ import (
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 )
 
-
 type researchBootstrapNewsReaderFake struct {
 	request newscontract.GetEvidenceRequest
 	record  newscontract.ResearchEvidenceRecord
