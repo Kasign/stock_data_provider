@@ -204,8 +204,8 @@ func validateDailyBarsCloseSeriesPayload(payload DailyBarsCloseSeriesPayload) er
 			return fmt.Errorf("daily-bars close series payload bar %d trade_date is invalid or unsorted", index)
 		}
 		previousDate = bar.TradeDate
-		if !validDailyBarsCloseSeriesNonBlank(bar.SourceRef) || !validDailyBarsCloseSeriesNonBlank(bar.NormalizationVersion) {
-			return fmt.Errorf("daily-bars close series payload bar %d source or normalization version is invalid", index)
+		if !validDailyBarsCloseSeriesNonBlank(bar.SourceRef) {
+			return fmt.Errorf("daily-bars close series payload bar %d source is invalid", index)
 		}
 		if bar.QualityStatus != QualityValid ||
 			(bar.FetchedAt != nil && !validCanonicalCloseSeriesUTC(*bar.FetchedAt)) ||
