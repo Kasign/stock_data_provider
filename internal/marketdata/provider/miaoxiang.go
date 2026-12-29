@@ -141,7 +141,7 @@ func (p *MiaoXiang) FetchChipDistribution(ctx context.Context, rawSymbol string)
 	addMiaoXiangWarning(ctx, -1, "publication_time", "自然语言补充接口", "not_exposed_by_provider_contract", "source publication/availability timestamp", "unavailable", "MiaoXiang natural-language response does not expose a verifiable source publication or availability timestamp")
 	avg, ok := parseNumber(row["平均成本"])
 	if !ok || avg <= 0 || !finiteNumber(avg) {
-		addMiaoXiangParseIssue(ctx, 0, "average_cost", "平均成本", "invalid_or_missing_value", "positive finite average cost", "missing_or_invalid", "妙想筹码分布首行平均成本缺失或无效")
+		addMiaoXiangParseIssue(ctx, 0, "average_cost", "平均成本", "invalid_or_missing_value", "positive finite average cost", "missing_or_invalid", "妙想筹码分布所选观测行平均成本缺失或无效")
 		return nil, errors.New("MX API chip average cost is missing or invalid")
 	}
 
@@ -533,11 +533,11 @@ func latestMXObservationRow(rows []map[string]string) map[string]string {
 	if latestValidDated != nil {
 		return latestValidDated
 	}
-	if latestDate != "" {
-		return latestDated
-	}
 	if firstValid != nil {
 		return firstValid
+	}
+	if latestDate != "" {
+		return latestDated
 	}
 	return rows[0]
 }
