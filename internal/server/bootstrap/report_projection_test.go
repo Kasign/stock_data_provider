@@ -203,6 +203,30 @@ func TestRunEvidenceMaterializerAcceptsEquivalentZeroOffsetLocation(t *testing.T
 	}
 }
 
+func TestRunEvidenceMaterializerRejectsNonZeroOffsetCutoff(t *testing.T) {
+	research := &reportServiceStub{}
+	ledger := &evidenceLedgerStub{}
+	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
+	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
+	nonZeroOffset := time.FixedZone("non-zero-offset", time.Hour)
+	materializer.systemAsOf = func(context.Context, string) (time.Time, error) {
+		return asOf.In(nonZeroOffset), nil
+	}
+
+	result, err := materializer.ReadEvidence(context.Background(), "run:1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Records) != 0 || len(result.Contents) != 0 ||
+		len(result.DegradeReasons) != 1 || result.DegradeReasons[0] != "news_evidence_run_cutoff_unavailable" {
+		t.Fatalf("non-zero-offset cutoff must fail closed: %+v", result)
+	}
+	if research.imported != 0 || ledger.recorded != 0 || len(read.requests) != 0 {
+		t.Fatalf("invalid cutoff must not read or import News: imported=%d ledger=%d reads=%d",
+			research.imported, ledger.recorded, len(read.requests))
+	}
+}
+
 func TestRunEvidenceMaterializerImportsOnceAndReusesLedger(t *testing.T) {
 	research := &reportServiceStub{}
 	ledger := &evidenceLedgerStub{}
