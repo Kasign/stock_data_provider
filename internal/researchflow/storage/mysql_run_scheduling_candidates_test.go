@@ -62,9 +62,9 @@ func TestMariaDBListSchedulableRunRefsUsesKeysetAndSkipsInactiveRuns(t *testing.
 			},
 			Fingerprint: fingerprint,
 			Run: domain.Run{
-				Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "scheduler-candidate-template", TemplateVersion: "v1",
+				TemplateRef: "scheduler-candidate-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "scheduler-candidate-correlation-" + suffix,
 			},
@@ -74,7 +74,7 @@ func TestMariaDBListSchedulableRunRefsUsesKeysetAndSkipsInactiveRuns(t *testing.
 				DiagnosticRefs: []string{}, ReasonCodes: []string{},
 			}},
 			ResolvedTemplate: template.ResolvedTemplate{
-				Ref: "scheduler-candidate-template", Version: "v1", Fingerprint: templateFingerprint,
+				Ref: "scheduler-candidate-template", Fingerprint: templateFingerprint,
 				Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 			},
 			Parameters: json.RawMessage("{}"),
