@@ -31,7 +31,7 @@ func terminalOutboxMessageForTest(t *testing.T, status string) OutboxMessage {
 	digest := sha256.Sum256(raw)
 	return OutboxMessage{
 		Ref: "outbox_001", RunRef: "run_001",
-		EventType: "researchflow.run.terminal",
+		EventType:      "researchflow.run.terminal",
 		IdempotencyKey: "idem_001", CorrelationID: "corr_001",
 		PayloadFingerprint: hex.EncodeToString(digest[:]),
 		Payload:            string(raw), CreatedAt: finishedAt,
