@@ -151,7 +151,7 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		!reflect.DeepEqual(output.Warmup.Warnings, warmup.Warnings) {
 		return errors.New("persisted daily backtest warm-up summary does not match its original Data Snapshot")
 	}
-	coverage := snapshot.Payload.CoverageEvidence
+	coverage = snapshot.Payload.CoverageEvidence
 	if output.CoverageEvidence.CalendarQualityStatus != string(coverage.CalendarQualityStatus) ||
 		output.CoverageEvidence.ExpectedTradingDays != coverage.ExpectedTradingDays ||
 		output.CoverageEvidence.RequestedLimit != coverage.RequestedLimit ||
