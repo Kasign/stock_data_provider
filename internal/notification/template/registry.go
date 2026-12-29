@@ -224,7 +224,7 @@ func ValidateDefinition(definition Definition, limits Limits) error {
 		len(definition.TemplateID) > 128 || len(definition.EventType) > 128 ||
 		definition.Version <= 0 ||
 		strings.TrimSpace(definition.EventType) == "" || definition.EventType != strings.TrimSpace(definition.EventType) ||
-				definition.BodyTemplate == "" ||
+		definition.BodyTemplate == "" ||
 		(definition.Format != FormatText && definition.Format != FormatHTML) {
 		return ErrInvalidTemplateDefinition
 	}
