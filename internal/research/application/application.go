@@ -38,7 +38,6 @@ type IDGenerator interface {
 // No Domain Entity or Repository type crosses this boundary.
 type ContextSectionRef struct {
 	SectionID      string    `json:"section_id"`
-	SectionVersion string    `json:"section_version"`
 	SourceOwner    string    `json:"source_owner"`
 	SourceRefs     []string  `json:"source_refs"`
 	EvidenceRefs   []string  `json:"evidence_refs"`
@@ -66,7 +65,6 @@ type ContextQualitySummary struct {
 	ReasonCodes          []string `json:"reason_codes"`
 }
 type ResearchContext struct {
-	SchemaVersion    string                  `json:"schema_version"`
 	ContextID        string                  `json:"context_id"`
 	ContextVersion   int64                   `json:"context_version"`
 	ResearchQuestion string                  `json:"research_question"`
@@ -77,7 +75,6 @@ type ResearchContext struct {
 	QualitySummary   ContextQualitySummary   `json:"quality_summary"`
 	IncludedSections []string                `json:"included_sections"`
 	OmittedSections  []ContextOmittedSection `json:"omitted_sections"`
-	BuilderVersion   string                  `json:"builder_version"`
 	CreatedAt        time.Time               `json:"created_at"`
 }
 type EvidenceDraft struct {
@@ -244,7 +241,6 @@ type CreateContextCommand struct {
 	QualitySummary   ContextQualitySummary
 	IncludedSections []string
 	OmittedSections  []ContextOmittedSection
-	BuilderVersion   string
 	// IdempotencyKey 用于同一 Run 的 Context 重试复用。
 	IdempotencyKey string
 }
@@ -371,12 +367,10 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_clock_invalid", "Research application clock is invalid", nil)
 	}
 	value := researchcontext.Context{
-		SchemaVersion: researchcontext.SchemaVersion, ContextID: id, ContextVersion: 1,
 		ResearchQuestion: command.ResearchQuestion, Scope: researchcontext.Scope(command.Scope),
 		SubjectRefs: cloneStrings(command.SubjectRefs), SystemAsOf: command.SystemAsOf,
 		SectionRefs: toDomainSections(command.SectionRefs), QualitySummary: toDomainQuality(command.QualitySummary),
 		IncludedSections: cloneStrings(command.IncludedSections), OmittedSections: toDomainOmitted(command.OmittedSections),
-		BuilderVersion: command.BuilderVersion, CreatedAt: now,
 	}
 	if err := value.Validate(); err != nil {
 		return ResearchContext{}, validationFault("invalid_research_context", "Research Context is invalid", err)
@@ -588,17 +582,15 @@ func (s *Service) GetEvidence(ctx context.Context, ref EvidenceRef) (EvidenceRec
 
 func fromDomainContext(value researchcontext.Context) ResearchContext {
 	out := ResearchContext{
-		SchemaVersion: value.SchemaVersion, ContextID: value.ContextID, ContextVersion: value.ContextVersion,
 		ResearchQuestion: value.ResearchQuestion, Scope: string(value.Scope), SubjectRefs: cloneStrings(value.SubjectRefs),
 		SystemAsOf: value.SystemAsOf, QualitySummary: ContextQualitySummary{
 			Status: string(value.QualitySummary.Status), MissingRequiredCount: value.QualitySummary.MissingRequiredCount,
 			MissingOptionalCount: value.QualitySummary.MissingOptionalCount, ConflictCount: value.QualitySummary.ConflictCount,
 			StaleCount: value.QualitySummary.StaleCount, ReasonCodes: cloneStrings(value.QualitySummary.ReasonCodes),
-		}, IncludedSections: cloneStrings(value.IncludedSections), BuilderVersion: value.BuilderVersion, CreatedAt: value.CreatedAt,
 	}
 	out.SectionRefs = make([]ContextSectionRef, len(value.SectionRefs))
 	for i, v := range value.SectionRefs {
-		out.SectionRefs[i] = ContextSectionRef{SectionID: v.SectionID, SectionVersion: v.SectionVersion, SourceOwner: string(v.SourceOwner), SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: string(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
+ SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: string(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
 	}
 	out.OmittedSections = make([]ContextOmittedSection, len(value.OmittedSections))
 	for i, v := range value.OmittedSections {
@@ -609,7 +601,7 @@ func fromDomainContext(value researchcontext.Context) ResearchContext {
 func toDomainSections(values []ContextSectionRef) []researchcontext.SectionRef {
 	out := make([]researchcontext.SectionRef, len(values))
 	for i, v := range values {
-		out[i] = researchcontext.SectionRef{SectionID: v.SectionID, SectionVersion: v.SectionVersion, SourceOwner: researchcontext.SourceOwner(v.SourceOwner), SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: researchcontext.QualityStatus(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
+ SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: researchcontext.QualityStatus(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
 	}
 	return out
 }
@@ -1153,7 +1145,6 @@ func cloneStrings(values []string) []string {
 type NotificationEventEnvelope struct {
 	EventID            string          `json:"event_id"`
 	EventType          string          `json:"event_type"`
-	SchemaVersion      string          `json:"schema_version"`
 	SourceModule       string          `json:"source_module"`
 	OccurredAt         string          `json:"occurred_at"`
 	PublishedAt        string          `json:"published_at"`
