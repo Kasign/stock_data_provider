@@ -10,11 +10,11 @@ import (
 
 var (
 	ErrInvalidStageOutputRegistrySet = errors.New("invalid Researchflow Stage Output Registry set")
-	ErrStageOutputRegistryNotFound   = errors.New("Researchflow Stage Output Registry version not found")
+	ErrStageOutputRegistryNotFound   = errors.New("Researchflow Stage Output Registry fingerprint not found")
 )
 
-// StageOutputRegistrySet retains immutable registries by exact version.
-// A new Stage Output contract must publish a new version; it cannot mutate an existing version.
+// StageOutputRegistrySet indexes the current immutable registries by content fingerprint.
+// The set contains only the current registries; it does not retain historical versions.
 type StageOutputRegistrySet struct {
 	registries map[string]StageOutputRegistry
 }
@@ -25,25 +25,25 @@ func NewStageOutputRegistrySet(registries ...StageOutputRegistry) (*StageOutputR
 	}
 	set := &StageOutputRegistrySet{registries: make(map[string]StageOutputRegistry, len(registries))}
 	for _, registry := range registries {
-		if registry == nil || strings.TrimSpace(registry.Version()) == "" || strings.TrimSpace(registry.Fingerprint()) == "" {
+		if registry == nil || strings.TrimSpace(registry.Fingerprint()) == "" {
 			return nil, ErrInvalidStageOutputRegistrySet
 		}
-		version := registry.Version()
-		if _, exists := set.registries[version]; exists {
-			return nil, fmt.Errorf("%w: duplicate version %q", ErrInvalidStageOutputRegistrySet, version)
+		fingerprint := registry.Fingerprint()
+		if _, exists := set.registries[fingerprint]; exists {
+			return nil, fmt.Errorf("%w: duplicate fingerprint %q", ErrInvalidStageOutputRegistrySet, fingerprint)
 		}
-		set.registries[version] = registry
+		set.registries[fingerprint] = registry
 	}
 	return set, nil
 }
 
-func (set *StageOutputRegistrySet) Resolve(version string) (StageOutputRegistry, error) {
-	if set == nil || strings.TrimSpace(version) == "" {
+func (set *StageOutputRegistrySet) Resolve(fingerprint string) (StageOutputRegistry, error) {
+	if set == nil || strings.TrimSpace(fingerprint) == "" {
 		return nil, ErrStageOutputRegistryNotFound
 	}
 	registry, exists := set.registries[version]
 	if !exists {
-		return nil, fmt.Errorf("%w: %s", ErrStageOutputRegistryNotFound, version)
+		return nil, fmt.Errorf("%w: %s", ErrStageOutputRegistryNotFound, fingerprint)
 	}
 	return registry, nil
 }

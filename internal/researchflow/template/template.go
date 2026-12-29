@@ -86,7 +86,7 @@ type WorkflowTemplate struct {
 	ParameterSchemaRef    string            `json:"parameter_schema_ref"`
 	ParameterScope        string            `json:"parameter_scope,omitempty"`
 	OutputKind            string            `json:"output_kind,omitempty"`
-	OutputRegistryVersion string            `json:"output_registry_version"`
+	OutputRegistryFingerprint string            `json:"output_registry_version"`
 	ResourcePolicyRef     string            `json:"resource_policy_ref"`
 	Stages                []StageDefinition `json:"stages"`
 	Fingerprint           string            `json:"fingerprint,omitempty"`
@@ -146,7 +146,7 @@ const maxRetryDelayMS = int64(1<<63-1) / int64(time.Millisecond)
 // 这里检查的是“流程定义是否合法”，不是检查本次股票的数据是否齐全。
 func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 	if strings.TrimSpace(t.Ref) == "" || len(t.Stages) == 0 ||
-		strings.TrimSpace(t.ParameterSchemaRef) == "" || strings.TrimSpace(t.OutputRegistryVersion) == "" ||
+		strings.TrimSpace(t.ParameterSchemaRef) == "" || strings.TrimSpace(t.OutputRegistryFingerprint) == "" ||
 		strings.TrimSpace(t.ResourcePolicyRef) == "" {
 		return fmt.Errorf("%w: template identity, schemas, resource policy and stages are required", ErrInvalidTemplate)
 	}
@@ -457,7 +457,7 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 		Ref: t.Ref, TemplateFingerprint: templateFingerprint, Fingerprint: fingerprint,
 		RequiresHardRiskGate: t.RequiresHardRiskGate, AllowEmptyInputs: t.AllowEmptyInputs,
 		ParameterScope: t.ParameterScope, OutputKind: t.OutputKind,
-		OutputRegistryVersion: t.OutputRegistryVersion, ResourcePolicyRef: t.ResourcePolicyRef,
+		OutputRegistryFingerprint: t.OutputRegistryFingerprint, ResourcePolicyRef: t.ResourcePolicyRef,
 		ParameterSchema: parameterSchema,
 	}
 	var perStageParameters map[string]json.RawMessage

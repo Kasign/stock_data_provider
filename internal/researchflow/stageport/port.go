@@ -192,6 +192,5 @@ type OutputEntry struct {
 // OutputRegistryDescriptor 是模块公开的 Stage 输出契约集合。
 // 模块只声明 descriptor，内部 Registry 由 Researchflow 构造，模块不接触 stageoutput。
 type OutputRegistryDescriptor struct {
-	Version string
 	Entries []OutputEntry
 }

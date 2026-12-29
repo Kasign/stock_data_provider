@@ -53,7 +53,6 @@ type fingerprintEntry struct {
 }
 
 type Registry struct {
-	version     string
 	fingerprint string
 	entries     map[entryKey]Entry
 }
@@ -64,9 +63,9 @@ type entryKey struct {
 	schemaVersion string
 }
 
-func NewRegistry(version string, entries []Entry) (*Registry, error) {
-	if !versionPattern.MatchString(version) || version != strings.TrimSpace(version) || entries == nil {
-		return nil, fmt.Errorf("%w: invalid version or nil entries", ErrInvalidRegistry)
+func NewRegistry(entries []Entry) (*Registry, error) {
+	if entries == nil {
+		return nil, fmt.Errorf("%w: nil entries", ErrInvalidRegistry)
 	}
 	copyEntries := append([]Entry(nil), entries...)
 	sort.Slice(copyEntries, func(i, j int) bool {
@@ -79,7 +78,7 @@ func NewRegistry(version string, entries []Entry) (*Registry, error) {
 		}
 		return a.SchemaVersion < b.SchemaVersion
 	})
-	registry := &Registry{version: version, entries: make(map[entryKey]Entry, len(copyEntries))}
+	registry := &Registry{entries: make(map[entryKey]Entry, len(copyEntries))}
 	fingerprintEntries := make([]fingerprintEntry, 0, len(copyEntries))
 	for _, entry := range copyEntries {
 		if !codePattern.MatchString(entry.StageCode) || !codePattern.MatchString(entry.OutputType) ||
@@ -100,22 +99,14 @@ func NewRegistry(version string, entries []Entry) (*Registry, error) {
 		})
 	}
 	canonical, err := json.Marshal(struct {
-		Version string             `json:"version"`
 		Entries []fingerprintEntry `json:"entries"`
-	}{version, fingerprintEntries})
+	}{fingerprintEntries})
 	if err != nil {
 		return nil, fmt.Errorf("%w: fingerprint registry: %v", ErrInvalidRegistry, err)
 	}
 	sum := sha256.Sum256(canonical)
 	registry.fingerprint = "sha256:" + hex.EncodeToString(sum[:])
 	return registry, nil
-}
-
-func (r *Registry) Version() string {
-	if r == nil {
-		return ""
-	}
-	return r.version
 }
 
 func (r *Registry) Fingerprint() string {
@@ -150,7 +141,6 @@ type ExecutionIdentity struct {
 	StageRef        string
 	AttemptRef      string
 	StageCode       string
-	RegistryVersion string
 }
 
 // Envelope is the frozen Stage Provider Result boundary. Payload and
@@ -171,7 +161,6 @@ type Envelope struct {
 func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedAt time.Time) (Envelope, error) {
 	if strings.TrimSpace(identity.RunRef) == "" || strings.TrimSpace(identity.StageRef) == "" ||
 		strings.TrimSpace(identity.AttemptRef) == "" || !codePattern.MatchString(identity.StageCode) ||
-		!versionPattern.MatchString(identity.RegistryVersion) ||
 		!isUTC(completedAt) {
 		return Envelope{}, fmt.Errorf("%w: invalid orchestrator execution identity", ErrInvalidEnvelope)
 	}
@@ -195,7 +184,7 @@ type ValidationContext struct {
 	Identity ExecutionIdentity
 }
 
-// Validate checks exact execution identity, registry version, discriminator,
+// Validate checks exact execution identity, discriminator,
 // JSON structure and the two registered strong validators. There is no fallback.
 func (r *Registry) Validate(envelope Envelope, context ValidationContext) error {
 	if r == nil {
@@ -204,9 +193,8 @@ func (r *Registry) Validate(envelope Envelope, context ValidationContext) error 
 	id := context.Identity
 	if envelope.RunRef != id.RunRef || envelope.StageRef != id.StageRef ||
 		envelope.AttemptRef != id.AttemptRef || envelope.StageCode != id.StageCode ||
-		id.RegistryVersion != r.version ||
 		!isUTC(envelope.CompletedAt) {
-		return fmt.Errorf("%w: execution identity or registry version mismatch", ErrInvalidEnvelope)
+		return fmt.Errorf("%w: execution identity mismatch", ErrInvalidEnvelope)
 	}
 	key := entryKey{envelope.StageCode, envelope.OutputType, envelope.SchemaVersion}
 	entry, ok := r.entries[key]

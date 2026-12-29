@@ -37,7 +37,7 @@ type StageExecutionSnapshot struct {
 	ParameterScope        string
 	InputSnapshotRefs     []string
 	RetryPolicy           template.RetryPolicy
-	OutputRegistryVersion string
+	OutputRegistryFingerprint string
 	ResourcePolicy        resourcepolicy.Snapshot
 }
 
@@ -75,7 +75,6 @@ type ExecutionFaultNormalizer interface {
 
 type StageOutputCommit struct {
 	Envelope                stageoutput.Envelope
-	RegistryVersion         string
 	RegistryFingerprint     string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
