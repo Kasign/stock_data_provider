@@ -14,13 +14,10 @@ import (
 
 // quant.research 模板的冻结身份常量由本模块拥有。
 //
-// 版本号与模板定义严格绑定：MySQLTemplateRegistry.Publish 是 insert-only，
-// 同一 Ref+Version 下 fingerprint 不同会返回 ErrWorkflowTemplateConflict，启动
-// 装配直接失败。因此任何执行语义变更都必须升版本，不能原地改同一版本。
-//
+// 每个稳定 Ref 只保留当前模板定义，Publish 会覆盖当前定义；Run 创建时保存模板指纹快照，
+// 后续模板编辑不会改变已创建 Run 的执行行为。
 // 当前模板包含四个独立 Quant Stage 和一个可选策略 Stage；策略 Stage 等待 SMA20/Factor 结束，
 // 但这两个输入是可选的，失败时仍允许策略读取 Run 中已经成功发布的其他指标。
-// 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
 	quantResearchWorkflowTemplateRef = "quant.research"
 )
@@ -111,7 +108,7 @@ func buildQuantResearchWorkflowTemplate(
 		trend.Fingerprint() != contract.TrendOutputRegistryFingerprint ||
 		risk.Fingerprint() != contract.RiskOutputRegistryFingerprint ||
 		strategy.Fingerprint() != contract.StrategyOutputRegistryFingerprint {
-		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registries do not match their frozen versions")
+		return template.WorkflowTemplate{}, nil, errors.New("quant.research Stage Output Registry fingerprints do not match their current definitions")
 	}
 	combined, err := buildQuantResearchOutputRegistry(
 		contract.StageDescriptors, contract.StageDiscriminators,
