@@ -103,7 +103,7 @@ func (s *resourcePoliciesStub) Resolve(_ context.Context, ref string) (resourcep
 
 func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult {
 	result := CreateRunResult{
-		Run: RunSnapshot{ RunRef: run.Ref, Status: string(run.Status),
+		Run: RunSnapshot{RunRef: run.Ref, Status: string(run.Status),
 			Version: run.Version, SystemAsOf: run.SystemAsOf, DeadlineAt: run.DeadlineAt,
 			TemplateRef:          run.TemplateRef,
 			TemplateFingerprint:  run.TemplateFingerprint,
@@ -116,7 +116,7 @@ func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult 
 		Stages: make([]StageSnapshot, 0, len(stages)),
 	}
 	for _, stage := range stages {
-		result.Stages = append(result.Stages, StageSnapshot{ StageRef: stage.Ref, RunRef: stage.RunRef,
+		result.Stages = append(result.Stages, StageSnapshot{StageRef: stage.Ref, RunRef: stage.RunRef,
 			StageCode: stage.Code, Status: string(stage.Status), Version: stage.Version,
 			Required: stage.Required, DependencyStageRefs: append([]string{}, stage.Dependencies...),
 			RetryPolicyRef: stage.RetryPolicyRef, RetryAt: stage.RetryAt,
@@ -162,7 +162,7 @@ func newService(t *testing.T, repo *repositoryStub, ids *idsStub, templateReader
 	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 120*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
 }
 func command(now time.Time) CreateRunCommand {
-	return CreateRunCommand{ IdempotencyKey: "idem_1", TemplateRef: "daily", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
+	return CreateRunCommand{IdempotencyKey: "idem_1", TemplateRef: "daily", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
 }
 
 func TestCreateRunRejectsInvalidSnapshotRefBeforeIdempotencyLookup(t *testing.T) {
