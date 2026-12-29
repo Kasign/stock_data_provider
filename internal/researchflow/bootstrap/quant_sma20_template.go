@@ -69,12 +69,12 @@ func buildQuantSMA20WorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   quantSMA20WorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantSMA20ParameterSchemaRef,
+		Ref:                       quantSMA20WorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        quantSMA20ParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:         identity.StageCode,
 			Required:     true,
