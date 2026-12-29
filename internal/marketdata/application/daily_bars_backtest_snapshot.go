@@ -68,14 +68,13 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 	return DailyBarsBacktestSnapshotReferences{SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authRef}, nil
 }
 
-
 func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery, firstBacktestDate string) app.DailyBarsBacktestWarmup {
 	cutoff := query.SystemObservedAtCutoff
 	warmup := app.DailyBarsBacktestWarmup{
 		Status: "unavailable", CalendarQualityStatus: app.QualityUnknown,
 		CalendarQualityReasons: []string{}, TradingDates: []string{},
 		CoverageEvidence: app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
-		Sources: []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
+		Sources:          []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
 		ExcludedBars: []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
 	}
 	if cutoff == nil || cutoff.IsZero() {
@@ -140,7 +139,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	warmup.EndDate = warmup.TradingDates[len(warmup.TradingDates)-1]
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
 		CalendarQualityStatus: calendar.QualityStatus,
-		ExpectedTradingDays: len(warmup.TradingDates), RequestedLimit: len(warmup.TradingDates),
+		ExpectedTradingDays:   len(warmup.TradingDates), RequestedLimit: len(warmup.TradingDates),
 		MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
 		CoverageSufficient: false, Warnings: []string{},
 	}
@@ -154,7 +153,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		Symbol: query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
 		Limit: len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
 		SystemObservedAtCutoff: cutoff,
-		AllowedProviderCodes: append([]string(nil), query.AllowedProviderCodes...),
+		AllowedProviderCodes:   append([]string(nil), query.AllowedProviderCodes...),
 	}
 	read, readErr := c.reader.GetDailyBarsV2(ctx, warmupQuery)
 	if readErr != nil {
@@ -175,12 +174,12 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	}
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
 		CalendarQualityStatus: coverageCalendarQuality,
-		ExpectedTradingDays: read.CoverageEvidence.ExpectedTradingDays,
-		RequestedLimit: len(warmup.TradingDates),
-		MinimumRequiredBars: read.CoverageEvidence.MinimumRequiredBars,
-		CoverageBasis: coverageBasis,
-		CoverageSufficient: read.CoverageEvidence.CoverageSufficient,
-		Warnings: append([]string{}, read.CoverageEvidence.Warnings...),
+		ExpectedTradingDays:   read.CoverageEvidence.ExpectedTradingDays,
+		RequestedLimit:        len(warmup.TradingDates),
+		MinimumRequiredBars:   read.CoverageEvidence.MinimumRequiredBars,
+		CoverageBasis:         coverageBasis,
+		CoverageSufficient:    read.CoverageEvidence.CoverageSufficient,
+		Warnings:              append([]string{}, read.CoverageEvidence.Warnings...),
 	}
 	if len(read.Bars) == 0 {
 		warmup.Status = "insufficient"
