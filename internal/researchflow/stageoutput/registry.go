@@ -20,10 +20,9 @@ var (
 	ErrInvalidEnvelope = errors.New("invalid Researchflow Stage Provider Result Envelope")
 )
 
-var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 var codePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$`)
 
-// PayloadValidator validates one exact, immutable schema reference. Implementations
+// PayloadValidator validates one current schema reference. Implementations
 // must not perform remote schema resolution or silently fall back to another version.
 type PayloadValidator interface {
 	ValidateJSON(json.RawMessage) error
@@ -85,7 +84,7 @@ func NewRegistry(entries []Entry) (*Registry, error) {
 		}
 		key := entryKey{entry.StageCode, entry.OutputType}
 		if _, exists := registry.entries[key]; exists {
-			return nil, fmt.Errorf("%w: duplicate stage/output/schema registration", ErrInvalidRegistry)
+			return nil, fmt.Errorf("%w: duplicate stage/output registration", ErrInvalidRegistry)
 		}
 		registry.entries[key] = entry
 		fingerprintEntries = append(fingerprintEntries, fingerprintEntry{
