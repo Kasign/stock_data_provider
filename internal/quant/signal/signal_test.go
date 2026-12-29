@@ -23,7 +23,7 @@ func compileSignalSchema(t *testing.T) *jsonschema.Schema {
 
 func readSignalGolden(t *testing.T) []byte {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "signal", "signal-1.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "signal", "signal.golden.json")
 	document, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read golden %s: %v", path, err)
