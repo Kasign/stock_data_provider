@@ -20,7 +20,6 @@ func TestCrossSectionalResearchPayloadRejectsBarsWithoutCloseEvidence(t *testing
 
 func TestCrossSectionalResearchPayloadRejectsUnsupportedUniverseAndMissingIdentity(t *testing.T) {
 	payload := CrossSectionalResearchPayload{
-		SchemaVersion:       CrossSectionalResearchPayloadSchemaVersion,
 		PayloadKind:         CrossSectionalResearchPayloadKind,
 		UniverseKind:        "all_a_shares",
 		UniverseComplete:    true,
@@ -43,7 +42,6 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 	baseCloseValue := "10.20"
 	outcomeCloseValue := "10.30"
 	return CrossSectionalResearchPayload{
-		SchemaVersion:                     CrossSectionalResearchPayloadSchemaVersion,
 		PayloadKind:                       CrossSectionalResearchPayloadKind,
 		DecisionDate:                      "2026-12-24",
 		DecisionAsOf:                      "2026-12-24T08:00:00Z",
