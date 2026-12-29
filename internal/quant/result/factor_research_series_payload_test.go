@@ -223,7 +223,7 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 	}
 }
 
-func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *testing.T) {
+func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownType(t *testing.T) {
 	payload := validFactorResearchSeriesPayload(t)
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -242,7 +242,7 @@ func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *test
 		t.Fatalf("missing batch_snapshot_ref error = %v", err)
 	}
 	if _, err := DecodePayload("unknown", raw); !errors.Is(err, ErrUnsupportedPayload) {
-		t.Fatalf("unknown version error = %v", err)
+		t.Fatalf("unknown result type error = %v", err)
 	}
 }
 
