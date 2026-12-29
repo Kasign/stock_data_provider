@@ -145,7 +145,7 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 	}
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
-		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
+		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
@@ -201,7 +201,7 @@ func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
 	}
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
-		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
+		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
@@ -241,7 +241,7 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 	}
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
-		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
+		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t), InputSnapshotRefs: []string{"snapshot:envelope-test"},
@@ -313,7 +313,7 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 	}
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
-		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
+		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
@@ -507,7 +507,6 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "5d", QualityStatus: "valid", ResultStatus: "completed",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: "sma.v1", ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 	}
@@ -557,7 +556,6 @@ func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "10d", QualityStatus: "valid", ResultStatus: "completed",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: "sma.v1", ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"snapshot:sma"},
 	}
