@@ -60,7 +60,7 @@ func (f PayloadValidatorFunc) ValidatePayload(payload json.RawMessage) error {
 // Registry binds each supported discriminator pair to one payload validator.
 // Unknown pairs fail closed; no fallback to older schema versions.
 type Registry struct {
-	mu                    sync.RWMutex
+	mu         sync.RWMutex
 	validators map[string]PayloadValidator
 }
 
@@ -73,8 +73,8 @@ func NewRegistry() *Registry {
 // PayloadValidatorRegistration is supplied by the Quant owner at the composition boundary.
 // Researchflow owns common envelope/PIT/quality policy, not Quant's typed payload schemas.
 type PayloadValidatorRegistration struct {
-	ResultType           string
-	Validator            PayloadValidator
+	ResultType string
+	Validator  PayloadValidator
 }
 
 // NewQuantPayloadRegistry binds the currently supported result discriminators
