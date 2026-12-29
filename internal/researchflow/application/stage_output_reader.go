@@ -20,7 +20,6 @@ type StageOutputResource struct {
 	AttemptRef          string
 	Kind                string
 	StageCode           string
-	RegistryVersion     string
 	RegistryFingerprint string
 	OutputType          string
 	SchemaVersion       string
@@ -201,7 +200,7 @@ func validStageOutputResource(
 	return resource.Ref == expectedRef && resource.RunRef == runRef &&
 		resource.StageRef == stageRef && validStageOutputText(resource.AttemptRef) &&
 		resource.Kind == kind && resource.StageCode == expectation.StageCode &&
-		validStageOutputText(resource.RegistryVersion) && validStageOutputFingerprint(resource.RegistryFingerprint) &&
+validStageOutputFingerprint(resource.RegistryFingerprint) &&
 		resource.OutputType == expectation.OutputType &&
 		resource.SchemaVersion == expectation.SchemaVersion && resource.SchemaRef == schemaRef &&
 		validStageOutputCreatedAt(resource.CreatedAt) &&

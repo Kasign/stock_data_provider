@@ -35,13 +35,13 @@ func (r *MySQLRunRepository) GetStageOutputResource(ctx context.Context, ref str
 	var resource application.StageOutputResource
 	err := r.db.QueryRowContext(ctx, `SELECT
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-		registry_version, registry_fingerprint, output_type,
+		registry_fingerprint, output_type,
 		schema_version, schema_ref, content, created_at
 		FROM researchflow_stage_output_resources WHERE resource_ref = ?`, ref,
 	).Scan(
 		&resource.Ref, &resource.RunRef, &resource.StageRef, &resource.AttemptRef,
 		&resource.Kind, &resource.StageCode,
-		&resource.RegistryVersion, &resource.RegistryFingerprint, &resource.OutputType,
+		&resource.RegistryFingerprint, &resource.OutputType,
 		&resource.SchemaVersion, &resource.SchemaRef, &resource.Content, &resource.CreatedAt,
 	)
 	if err != nil {
@@ -61,7 +61,6 @@ var (
 
 type StageOutputCommit struct {
 	Envelope                stageoutput.Envelope
-	RegistryVersion         string
 	RegistryFingerprint     string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
@@ -74,7 +73,7 @@ func persistStageOutputResources(
 	output StageOutputCommit,
 	createdAt string,
 ) (string, string, error) {
-	if output.RegistryVersion == "" || output.RegistryFingerprint == "" ||
+	if output.RegistryFingerprint == "" ||
 		output.PayloadSchemaRef == "" || output.QualitySummarySchemaRef == "" ||
 		len(output.Envelope.Payload) == 0 || !json.Valid(output.Envelope.Payload) ||
 		len(output.Envelope.QualitySummary) == 0 || !json.Valid(output.Envelope.QualitySummary) ||
@@ -92,11 +91,11 @@ func persistStageOutputResources(
 	insert := func(ref, kind, schemaRef string, content []byte) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 			resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-			registry_version, registry_fingerprint, output_type,
+			registry_fingerprint, output_type,
 			schema_version, schema_ref, content, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ref, runRef, stageRef, attemptRef, kind, output.Envelope.StageCode,
-			output.RegistryVersion, output.RegistryFingerprint,
+			output.RegistryFingerprint,
 			output.Envelope.OutputType, output.Envelope.SchemaVersion, schemaRef, string(content), createdAt)
 		return err
 	}

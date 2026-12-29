@@ -81,14 +81,13 @@ type StageOutputCommit struct {
 }
 
 type StageOutputRegistry interface {
-	Version() string
 	Fingerprint() string
 	Validate(stageoutput.Envelope, stageoutput.ValidationContext) error
 	Entry(string, string, string) (stageoutput.Entry, bool)
 }
 
 type StageOutputRegistryResolver interface {
-	Resolve(version string) (StageOutputRegistry, error)
+	Resolve(fingerprint string) (StageOutputRegistry, error)
 }
 
 type WorkerStore interface {
@@ -256,7 +255,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		snapshot.Stage.RunRef != runRef || snapshot.Stage.Status != domain.StageRunning ||
 		snapshot.Stage.AttemptNo != attempt.Number || snapshot.Run.Status != domain.RunRunning ||
 		snapshot.Run.DeadlineAt.IsZero() ||
-		snapshot.OutputRegistryVersion != policySnapshot.OutputRegistryVersion ||
+		snapshot.OutputRegistryFingerprint != policySnapshot.OutputRegistryVersion ||
 		snapshot.AuthenticatedCallerRef != policySnapshot.AuthenticatedCallerRef ||
 		strings.TrimSpace(snapshot.AuthenticatedCallerRef) == "" ||
 		!reflect.DeepEqual(snapshot.RetryPolicy, policySnapshot.RetryPolicy) ||
@@ -455,7 +454,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 		result.DiagnosticRefs = append([]string(nil), envelope.DiagnosticRefs...)
 		stageOutput = &StageOutputCommit{
-			Envelope: envelope, RegistryVersion: outputRegistry.Version(),
+			Envelope: envelope,
 			RegistryFingerprint: outputRegistry.Fingerprint(),
 			PayloadSchemaRef:    entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 		}
