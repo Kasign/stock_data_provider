@@ -15,7 +15,7 @@ var (
 )
 
 const (
-	LimitPoolFactsPayloadKind          = "limit_pool"
+	LimitPoolFactsPayloadKind = "limit_pool"
 )
 
 // LimitPoolLimitStatus 是 price_limit 门禁事实的唯一取值。
@@ -33,9 +33,9 @@ const (
 // 它只回答「是否触及涨跌停」，不推导涨跌幅比例，也不把「未在池中」解释为
 // 除「当日未涨跌停」以外的任何结论。
 type LimitPoolFactsPayload struct {
-	PayloadKind   string `json:"payload_kind"`
-	Symbol        string `json:"symbol"`
-	TradeDate     string `json:"trade_date"`
+	PayloadKind string `json:"payload_kind"`
+	Symbol      string `json:"symbol"`
+	TradeDate   string `json:"trade_date"`
 	// ObservedAt 是涨停池与跌停池中较晚的来源数据就绪时刻，用于历史 PIT。
 	ObservedAt time.Time `json:"observed_at"`
 	// SystemObservedAt 是两池中较晚的本地采集观察时刻，只作审计。
@@ -122,8 +122,8 @@ func BuildLimitPoolFactsPayload(
 		systemObservedAt = down.FetchedAt.UTC()
 	}
 	payload := LimitPoolFactsPayload{
-		PayloadKind:   LimitPoolFactsPayloadKind,
-		Symbol:        symbol, TradeDate: up.TradeDate,
+		PayloadKind: LimitPoolFactsPayloadKind,
+		Symbol:      symbol, TradeDate: up.TradeDate,
 		ObservedAt: observedAt, SystemObservedAt: systemObservedAt,
 		LimitStatus:      status,
 		UpPoolTotal:      up.Total,
@@ -194,8 +194,7 @@ func validLimitPoolTradeDate(value string) bool {
 // Validate 校验身份、时间顺序与状态自洽性。
 // none 是唯一可能让门禁放行的取值，因此必须由两个完整池共同支撑。
 func (payload LimitPoolFactsPayload) Validate() error {
-	if
-		payload.PayloadKind != LimitPoolFactsPayloadKind ||
+	if payload.PayloadKind != LimitPoolFactsPayloadKind ||
 		!validLimitPoolSymbol(payload.Symbol) ||
 		!validLimitPoolTradeDate(payload.TradeDate) ||
 		payload.Source == "" {
