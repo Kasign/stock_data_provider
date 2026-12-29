@@ -366,12 +366,12 @@ export function projectDailyBacktestView(response) {
       response.schema_version !== "1.1.0" || response.stage_code !== "quant.backtest" ||
       response.output_type !== "quant.daily_backtest" ||
       typeof response.run_ref !== "string" || !response.run_ref.trim() ||
-      response.output_schema_version !== "1.0.0") {
+      !["1.0.0", "1.1.0"].includes(response.output_schema_version)) {
     throw fail("日线回测 Stage Output 响应身份无效");
   }
   const payload = response.payload;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      payload.schema_version !== "1.0.0" || payload.run_ref !== response.run_ref ||
+      payload.schema_version !== response.output_schema_version || payload.run_ref !== response.run_ref ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
       typeof payload.symbol !== "string" || !SYMBOL_PATTERN.test(payload.symbol) ||
@@ -392,7 +392,8 @@ export function projectDailyBacktestView(response) {
       !Number.isSafeInteger(payload.coverage_evidence.requested_limit) ||
       !Number.isSafeInteger(payload.coverage_evidence.minimum_required_bars) ||
       typeof payload.coverage_evidence.coverage_sufficient !== "boolean" ||
-      !Array.isArray(payload.coverage_evidence.warnings) || !Array.isArray(payload.excluded_bars) || !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
+      !Array.isArray(payload.coverage_evidence.warnings) || !Array.isArray(payload.excluded_bars) ||
+      !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
       !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
       !Array.isArray(payload.result.limitations) ||
@@ -402,13 +403,69 @@ export function projectDailyBacktestView(response) {
       payload.start_date > payload.end_date) {
     throw fail("日线回测结果结构无效");
   }
+
+  let warmup = null;
+  if (response.output_schema_version === "1.1.0") {
+    const value = payload.warmup;
+    const qualityStates = new Set(["valid", "degraded", "stale", "invalid", "unknown"]);
+    const validCount = count => Number.isSafeInteger(count) && count >= 0 && count <= 20;
+    const coverage = value?.coverage_evidence;
+    if (!value || typeof value !== "object" || Array.isArray(value) ||
+        !["unavailable", "insufficient", "degraded", "available"].includes(value.status) ||
+        !qualityStates.has(value.calendar_quality_status) ||
+        !validCount(value.trading_day_count) || !validCount(value.usable_bar_count) ||
+        !validCount(value.excluded_bar_count) ||
+        value.usable_bar_count > value.trading_day_count ||
+        value.excluded_bar_count > value.trading_day_count ||
+        !Array.isArray(value.warnings) ||
+        !coverage || typeof coverage !== "object" || Array.isArray(coverage) ||
+        !qualityStates.has(coverage.calendar_quality_status) ||
+        !Number.isSafeInteger(coverage.expected_trading_days) || coverage.expected_trading_days < 0 ||
+        !Number.isSafeInteger(coverage.requested_limit) || coverage.requested_limit < 0 ||
+        !Number.isSafeInteger(coverage.minimum_required_bars) || coverage.minimum_required_bars < 0 ||
+        typeof coverage.coverage_basis !== "string" ||
+        typeof coverage.coverage_sufficient !== "boolean" ||
+        !Array.isArray(coverage.warnings)) {
+      throw fail("日线回测预热摘要结构无效");
+    }
+    if (value.status === "unavailable") {
+      if (value.trading_day_count !== 0 || value.usable_bar_count !== 0 ||
+          value.excluded_bar_count !== 0 || value.start_date || value.end_date ||
+          value.trading_calendar_ref || value.coverage_trading_calendar_ref) {
+        throw fail("不可用预热摘要不应包含日期或行情引用");
+      }
+    } else if (typeof value.start_date !== "string" || !DATE_PATTERN.test(value.start_date) ||
+        typeof value.end_date !== "string" || !DATE_PATTERN.test(value.end_date) ||
+        value.start_date > value.end_date ||
+        value.end_date >= payload.result.daily[0].trade_date ||
+        typeof value.trading_calendar_ref !== "string" || !value.trading_calendar_ref ||
+        (value.usable_bar_count > 0 &&
+          (typeof value.coverage_trading_calendar_ref !== "string" || !value.coverage_trading_calendar_ref))) {
+      throw fail("日线回测预热日期或日历引用无效");
+    }
+    if (value.status === "available" &&
+        (value.trading_day_count !== 20 || value.usable_bar_count !== 20 ||
+          value.excluded_bar_count !== 0 || !coverage.coverage_sufficient ||
+          coverage.calendar_quality_status !== "valid" ||
+          coverage.expected_trading_days !== 20 || coverage.requested_limit !== 20 ||
+          coverage.minimum_required_bars < 1 || !coverage.coverage_basis ||
+          value.calendar_quality_status !== "valid" ||
+          typeof value.coverage_trading_calendar_ref !== "string" || !value.coverage_trading_calendar_ref)) {
+      throw fail("完整预热摘要的覆盖证据不完整");
+    }
+    if (payload.quality_status === "valid" && value.status !== "available") {
+      throw fail("有效回测结果必须具有完整预热证据");
+    }
+    warmup = value;
+  }
+
   return {
     runRef: payload.run_ref, strategyRef: payload.strategy_ref, strategyVersion: payload.strategy_version,
     symbol: payload.symbol, startDate: payload.start_date, endDate: payload.end_date,
     qualityStatus: payload.quality_status, snapshotRef: payload.snapshot_ref,
     manifestFingerprint: payload.manifest_fingerprint, payloadFingerprint: payload.payload_fingerprint,
     sources: payload.sources, coverageEvidence: payload.coverage_evidence,
-    excludedBars: payload.excluded_bars, result: payload.result, warnings: payload.warnings
+    excludedBars: payload.excluded_bars, result: payload.result, warnings: payload.warnings, warmup
   };
 }
 
