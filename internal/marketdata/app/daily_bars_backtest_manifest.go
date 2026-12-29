@@ -164,6 +164,9 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 	if len(p.ExcludedBars) > 0 && p.QualityStatus != QualityDegraded {
 		return errors.New("backtest payload with excluded bars must be degraded")
 	}
+	if err := validateBacktestWarmup(p); err != nil {
+		return err
+	}
 	for i, excluded := range p.ExcludedBars {
 		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) {
 			return fmt.Errorf("excluded backtest bar %d has invalid date or reason", i)
@@ -286,6 +289,99 @@ func validateBacktestSourceBinding(p DailyBarsBacktestPayload, sources []DailyBa
 		if !used[s.SourceRef] {
 			return fmt.Errorf("backtest manifest source %q is unused", s.SourceRef)
 		}
+	}
+	return nil
+}
+
+func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
+	w := p.Warmup
+	if w.Status != "unavailable" && w.Status != "insufficient" && w.Status != "degraded" && w.Status != "available" {
+		return errors.New("backtest warm-up status is invalid")
+	}
+	if w.TradingDates == nil || w.CalendarQualityReasons == nil || w.Sources == nil ||
+		w.Bars == nil || w.ExcludedBars == nil || w.Warnings == nil || w.CoverageEvidence.Warnings == nil {
+		return errors.New("backtest warm-up evidence collections must be present")
+	}
+	if w.Status == "unavailable" {
+		if len(w.Bars) != 0 || len(w.TradingDates) != 0 || len(w.Sources) != 0 ||
+			w.StartDate != "" || w.EndDate != "" || w.TradingCalendarRef != "" {
+			return errors.New("unavailable backtest warm-up must not contain partial data")
+		}
+		return nil
+	}
+	if !validCloseSeriesDate(w.StartDate) || !validCloseSeriesDate(w.EndDate) ||
+		w.StartDate > w.EndDate || w.EndDate >= p.StartDate ||
+		!validDailyBarsCloseSeriesNonBlank(w.TradingCalendarRef) ||
+		!isBacktestQualityReported(w.CalendarQualityStatus) ||
+		len(w.TradingDates) == 0 || len(w.TradingDates) > 20 ||
+		len(w.Bars)+len(w.ExcludedBars) > 20 ||
+		w.CoverageEvidence.RequestedLimit != len(w.TradingDates) ||
+		w.CoverageEvidence.ExpectedTradingDays <= 0 ||
+		w.CoverageEvidence.MinimumRequiredBars <= 0 ||
+		strings.TrimSpace(w.CoverageEvidence.CoverageBasis) == "" {
+		return errors.New("backtest warm-up range or coverage evidence is invalid")
+	}
+	previous := ""
+	for _, date := range w.TradingDates {
+		if !validCloseSeriesDate(date) || date < w.StartDate || date > w.EndDate ||
+			date >= p.StartDate || (previous != "" && date <= previous) {
+			return errors.New("backtest warm-up trading dates are invalid or unordered")
+		}
+		previous = date
+	}
+	if w.StartDate != w.TradingDates[0] || w.EndDate != w.TradingDates[len(w.TradingDates)-1] {
+		return errors.New("backtest warm-up range does not match its selected trading dates")
+	}
+	if len(w.Bars) == 0 && w.Status != "insufficient" && w.Status != "degraded" {
+		return errors.New("backtest warm-up without usable bars must be marked insufficient")
+	}
+	declared := make(map[string]string, len(w.Sources))
+	for _, source := range w.Sources {
+		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
+			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) {
+			return errors.New("backtest warm-up source evidence is invalid")
+		}
+		declared[source.SourceRef] = source.ProviderInterfaceVersion
+	}
+	used := make(map[string]bool, len(w.Sources))
+	previous = ""
+	for index, bar := range w.Bars {
+		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < w.StartDate || bar.TradeDate > w.EndDate ||
+			bar.TradeDate >= p.StartDate || (previous != "" && bar.TradeDate <= previous) {
+			return fmt.Errorf("backtest warm-up bar %d date is invalid or unordered", index)
+		}
+		version, ok := declared[bar.SourceRef]
+		if !ok || version != bar.SourceVersion ||
+			!isBacktestQualityUsable(bar.QualityStatus) ||
+			!validDailyBarsCloseSeriesNonBlank(bar.NormalizationVersion) {
+			return fmt.Errorf("backtest warm-up bar %d source or quality metadata is invalid", index)
+		}
+		for _, value := range []struct {
+			value string
+			evidence DailyBarsBacktestDecimalEvidence
+		}{{bar.Open, bar.OpenEvidence}, {bar.High, bar.HighEvidence}, {bar.Low, bar.LowEvidence}, {bar.Close, bar.CloseEvidence}} {
+			e := value.evidence
+			if _, err := validateBacktestDecimalEvidence(bar.SourceRef, value.value, &DailyBarDecimalEvidence{
+				EvidenceKind: e.EvidenceKind, SourceToken: e.SourceToken, SourceFractionDigits: e.SourceFractionDigits,
+				ProtocolScale: e.ProtocolScale, UnitConversionFactor: e.UnitConversionFactor,
+			}, true); err != nil {
+				return fmt.Errorf("backtest warm-up bar %d price evidence: %w", index, err)
+			}
+		}
+		if err := validateBacktestOHLC(bar.Open, bar.High, bar.Low, bar.Close); err != nil {
+			return fmt.Errorf("backtest warm-up bar %d: %w", index, err)
+		}
+		used[bar.SourceRef] = true
+		previous = bar.TradeDate
+	}
+	for _, source := range w.Sources {
+		if !used[source.SourceRef] {
+			return fmt.Errorf("backtest warm-up source %q is unused", source.SourceRef)
+		}
+	}
+	if w.Status == "available" && (len(w.Bars) != len(w.TradingDates) ||
+		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid) {
+		return errors.New("available backtest warm-up must have complete valid coverage")
 	}
 	return nil
 }
