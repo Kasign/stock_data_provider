@@ -69,12 +69,12 @@ func buildQuantFactorWorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   quantFactorWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantFactorParameterSchemaRef,
+		Ref:                       quantFactorWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        quantFactorParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:         identity.StageCode,
 			Required:     true,
