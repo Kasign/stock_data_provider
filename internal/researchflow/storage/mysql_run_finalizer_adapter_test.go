@@ -28,7 +28,7 @@ func TestFinalizeCancellationRunRejectsMismatchedTermination(t *testing.T) {
 	r := &MySQLRunRepository{}
 	record := application.CancellationFinalizationRecord{
 		RunRef: "run", ExpectedVersion: 1, ResultSummaryRef: "summary",
-		OutboxRef: "outbox",
+		OutboxRef:      "outbox",
 		TerminalStatus: domain.RunCancelled, TerminationReason: "deadline_exceeded",
 	}
 	if _, err := r.FinalizeCancellationRun(context.Background(), record); err == nil {
