@@ -55,7 +55,7 @@ func TestResearchflowStageOutputReadAuthorizesRunAndReadsPersistedStrategyOutput
 	}}
 	entry := stageport.OutputEntry{
 		StageCode: "quant.strategy.evaluate", OutputType: "quant.strategy_evaluation",
-		PayloadSchemaRef: "strategy-output.schema.json",
+		PayloadSchemaRef:        "strategy-output.schema.json",
 		QualitySummarySchemaRef: "strategy-quality.schema.json",
 		PayloadValidator: func(raw json.RawMessage) error {
 			if !json.Valid(raw) {
@@ -269,10 +269,10 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 		t.Fatalf("读取服务调用参数错误: %+v", reader)
 	}
 	var responseBody struct {
-		RunRef              string          `json:"run_ref"`
-		StageCode           string          `json:"stage_code"`
-		OutputType          string          `json:"output_type"`
-		Payload             json.RawMessage `json:"payload"`
+		RunRef     string          `json:"run_ref"`
+		StageCode  string          `json:"stage_code"`
+		OutputType string          `json:"output_type"`
+		Payload    json.RawMessage `json:"payload"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &responseBody); err != nil {
 		t.Fatalf("解析策略 Stage Output 响应失败: %v", err)
