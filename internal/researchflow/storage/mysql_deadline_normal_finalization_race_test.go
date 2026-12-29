@@ -17,7 +17,6 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
@@ -248,9 +247,9 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		},
 		Fingerprint: "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Minute),
-			TemplateRef: "expired-normal-finalization-template", TemplateVersion: "v1",
+			TemplateRef: "expired-normal-finalization-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "expired-normal-finalization-" + suffix,
 		},
@@ -260,7 +259,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "expired-normal-finalization-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "expired-normal-finalization-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage("{}"),
@@ -281,12 +280,9 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		RunRef:               runRef,
 		ExpectedVersion:      2,
 		ResultSummaryRef:     "expired-normal-summary-" + suffix,
-		SummarySchemaVersion: "summary-v1",
 		OutboxRef:            "expired-normal-outbox-" + suffix,
 		TerminalStatus:       domain.RunSucceeded,
 		ResultRef:            "expired-normal-result-" + suffix,
-		ResultSchemaVersion:  resultvalidation.RunResultPayloadSchemaVersion,
-		ResultPayload:        json.RawMessage(fmt.Sprintf(`{"schema_version":%q,"run_ref":%q}`, resultvalidation.RunResultPayloadSchemaVersion, runRef)),
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
