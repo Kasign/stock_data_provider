@@ -11,7 +11,6 @@ import (
 
 const (
 	factorResultType           = "factor"
-	factorPayloadSchemaVersion = "1.0.0"
 )
 
 // FactorPayload 是 factor/1.0.0 的强类型载荷，由 DEC-PLAT-002-058 授权注册进
@@ -40,9 +39,6 @@ func (FactorPayload) resultType() string {
 	return factorResultType
 }
 
-func (FactorPayload) payloadSchemaVersion() string {
-	return factorPayloadSchemaVersion
-}
 
 func (p FactorPayload) validate() error {
 	if err := p.value.Validate(); err != nil {
