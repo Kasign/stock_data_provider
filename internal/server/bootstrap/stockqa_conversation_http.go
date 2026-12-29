@@ -1,9 +1,7 @@
 package bootstrap
 
 import (
-	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -21,7 +19,7 @@ import (
 type stockQAConversationHTTPHandler struct {
 	authenticator ownerSessionRequestAuthenticator
 	cookieName    string
-	repository    stockqa.ConversationRepository
+	conversations  *stockqa.ConversationApplication
 	application   *stockqa.QuestionApplication
 }
 
@@ -58,15 +56,14 @@ type stockQAMessageItem struct {
 }
 
 func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
-	if owner == nil || owner.authenticator == nil || owner.stockqaRepositories == nil ||
-		owner.stockqaRepositories.Conversations == nil || owner.cookie.Name == "" {
+	if owner == nil || owner.authenticator == nil || owner.conversationApplication == nil || owner.cookie.Name == "" {
 		return nil, errors.New("Owner Session and StockQA conversation repository are required")
 	}
 
 	handler := &stockQAConversationHTTPHandler{
 		authenticator: owner.authenticator,
 		cookieName:    owner.cookie.Name,
-		repository:    owner.stockqaRepositories.Conversations,
+		conversations: owner.conversationApplication,
 		application:   owner.questionApplication,
 	}
 	mux := http.NewServeMux()
@@ -159,7 +156,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		})
 		return
 	}
-	items, err := h.repository.ListConversations(r.Context(), ownerSubject, cursor, limit+1)
+	items, err := h.conversations.ListConversations(r.Context(), ownerSubject, cursor, limit+1)
 	if err != nil {
 		h.writeRepositoryError(w, r, err)
 		return
@@ -233,17 +230,8 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		})
 		return
 	}
-	id, err := newStockQAConversationID()
+	conversation, err := h.conversations.CreateConversation(r.Context(), ownerSubject, title)
 	if err != nil {
-		h.writeInternalError(w, r)
-		return
-	}
-	now := time.Now().UTC()
-	conversation := stockqa.Conversation{
-		ID: id, OwnerSubject: ownerSubject, Title: title,
-		CreatedAt: now, UpdatedAt: now,
-	}
-	if err := h.repository.CreateConversation(r.Context(), conversation); err != nil {
 		h.writeRepositoryError(w, r, err)
 		return
 	}
@@ -265,7 +253,7 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 		h.writeInvalidConversationID(w, r)
 		return
 	}
-	conversation, err := h.repository.GetConversation(r.Context(), ownerSubject, conversationID)
+	conversation, err := h.conversations.GetConversation(r.Context(), ownerSubject, conversationID)
 	if err != nil {
 		h.writeRepositoryError(w, r, err)
 		return
@@ -312,7 +300,7 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		}
 		limit = value
 	}
-	messages, err := h.repository.ListMessages(r.Context(), ownerSubject, conversationID, afterSequence, limit)
+	messages, err := h.conversations.ListMessages(r.Context(), ownerSubject, conversationID, afterSequence, limit)
 	if err != nil {
 		h.writeRepositoryError(w, r, err)
 		return
@@ -442,7 +430,7 @@ func (h *stockQAConversationHTTPHandler) delete(w http.ResponseWriter, r *http.R
 		h.writeInvalidConversationID(w, r)
 		return
 	}
-	if err := h.repository.DeleteConversation(r.Context(), ownerSubject, conversationID); err != nil {
+	if err := h.conversations.DeleteConversation(r.Context(), ownerSubject, conversationID); err != nil {
 		h.writeRepositoryError(w, r, err)
 		return
 	}
@@ -504,11 +492,3 @@ func projectStockQAConversation(value stockqa.Conversation) stockQAConversationI
 	return item
 }
 
-// newStockQAConversationID 使用密码学随机数生成不依赖浏览器的会话标识。
-func newStockQAConversationID() (string, error) {
-	var random [16]byte
-	if _, err := rand.Read(random[:]); err != nil {
-		return "", err
-	}
-	return "conv_" + hex.EncodeToString(random[:]), nil
-}
