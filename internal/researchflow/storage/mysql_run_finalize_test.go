@@ -28,18 +28,17 @@ type runTerminalOutboxPayload struct {
 	FinishedAt        string           `json:"finished_at"`
 	ResultSummaryRef  *string          `json:"result_summary_ref"`
 	TemplateRef       string           `json:"template_ref"`
-	TemplateVersion   string           `json:"template_version"`
 }
 
 func readRunTerminalOutboxPayload(t *testing.T, db *sql.DB, outboxRef string) runTerminalOutboxPayload {
 	t.Helper()
-	var eventType, schemaVersion, rawPayload string
-	if err := db.QueryRowContext(context.Background(), `SELECT event_type, schema_version, payload
-		FROM researchflow_outbox WHERE outbox_ref = ?`, outboxRef).Scan(&eventType, &schemaVersion, &rawPayload); err != nil {
+	var eventType, rawPayload string
+	if err := db.QueryRowContext(context.Background(), `SELECT event_type, payload
+		FROM researchflow_outbox WHERE outbox_ref = ?`, outboxRef).Scan(&eventType, &rawPayload); err != nil {
 		t.Fatalf("read Researchflow terminal Outbox payload: %v", err)
 	}
-	if eventType != "researchflow.run.terminal" || schemaVersion != "1.0.0" {
-		t.Fatalf("Researchflow terminal event metadata = (%s, %s), want researchflow.run.terminal/1.0.0", eventType, schemaVersion)
+	if eventType != "researchflow.run.terminal" {
+		t.Fatalf("Researchflow terminal event type = %s", eventType)
 	}
 	var payload runTerminalOutboxPayload
 	if err := json.Unmarshal([]byte(rawPayload), &payload); err != nil {
@@ -99,9 +98,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 		},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "finalize-template", TemplateVersion: "v1",
+			TemplateRef: "finalize-template", 
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "finalize-correlation-" + suffix,
 		},
@@ -111,7 +110,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "finalize-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "finalize-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -135,7 +134,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 
 	input := RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "summary-" + suffix, SummarySchemaVersion: "summary-v1",
+		ResultSummaryRef: "summary-" + suffix, 
 		OutboxRef: "outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
@@ -146,9 +145,8 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 		},
 	}
 	input.ResultRef = "result-" + suffix
-	input.ResultSchemaVersion = "2.6.0"
-	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
+	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -306,9 +304,9 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		Scope:       application.IdempotencyScope{CallerRef: "researchflow-result-test", Operation: "CreateRun", Key: "result-" + suffix},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "result-template", TemplateVersion: "v1", TemplateFingerprint: templateFingerprint,
+			TemplateRef: "result-template",  TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs: []string{}, CorrelationID: "result-correlation-" + suffix,
 		},
 		Stages: []domain.Stage{{
@@ -317,7 +315,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "result-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "result-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -337,7 +335,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 
 	input := completeFinalizationForTest()
 	payload, _ := json.Marshal(map[string]any{
-		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
+		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -348,8 +346,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input.ResultSummaryRef = "result-summary-" + suffix
 	input.OutboxRef = "result-outbox-" + suffix
 	input.ResultRef = "result-result-" + suffix
-	input.ResultSchemaVersion = "2.6.0"
-	input.ResultPayload = payload
+	input.	input.ResultPayload = payload
 	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
 	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v", updated, err)
@@ -360,7 +357,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		t.Fatalf("GetRunResult: %v", err)
 	}
 	if stored.ResultRef != input.ResultRef || stored.RunRef != runRef ||
-		stored.SchemaVersion != input.ResultSchemaVersion || string(stored.Payload) != string(payload) {
+		string(stored.Payload) != string(payload) {
 		t.Fatalf("stored RunResult = %+v, want ref=%s run=%s", stored, input.ResultRef, runRef)
 	}
 	aggregate, err := repository.GetRunDomain(ctx, runRef)
@@ -376,7 +373,7 @@ func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	_, err := repository.FinalizeRun(context.Background(), RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
-		SummarySchemaVersion: "v1", OutboxRef: "outbox-1",
+		SummarySchemaOutboxRef: "outbox-1",
 		TerminalStatus: domain.RunSucceeded,
 	})
 	if err == nil {
@@ -396,23 +393,22 @@ func completeFinalizationForTest() RunFinalization {
 		ActionabilityStatus: "not_evaluated",
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"schema_version": "2.6.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"run_ref": "run-1", "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    summary,
 	})
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
-		SummarySchemaVersion: "v1", OutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
-		Summary: summary, ResultRef: "result-1", ResultSchemaVersion: "2.6.0", ResultPayload: payload,
+		SummarySchemaOutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
+		Summary: summary, ResultRef: "result-1", ResultPayload: payload,
 	}
 }
 
 func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFinalization {
 	t.Helper()
 	input.ResultRef = "run-result-" + input.RunRef
-	input.ResultSchemaVersion = "2.6.0"
-	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
+	input.	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 		payload := map[string]any{
 			"schema_version":     input.ResultSchemaVersion,
 			"run_ref":            input.RunRef,
@@ -433,8 +429,7 @@ func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFi
 		return input
 	}
 	payload := map[string]string{
-		"schema_version": input.ResultSchemaVersion,
-		"run_ref":        input.RunRef,
+				"run_ref":        input.RunRef,
 		"report_status":  "complete",
 		"system_as_of":   "2026-11-09T10:00:00Z",
 	}
@@ -450,8 +445,7 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	input := completeFinalizationForTest()
 	input.ResultRef = "result-1"
-	input.ResultSchemaVersion = ""
-	input.ResultPayload = nil
+		input.ResultPayload = nil
 	_, err := repository.FinalizeRun(context.Background(), input)
 	if err == nil || errors.Is(err, sql.ErrConnDone) {
 		t.Fatalf("partial RunResult identity reached database or passed: %v", err)
@@ -472,15 +466,13 @@ func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
 		"wrong_run":     json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
-		"wrong_schema":  json.RawMessage(`{"schema_version":"9.9.9","report_status":"complete","run_ref":"run-1","system_as_of":"2026-12-20T00:00:00Z"}`),
 		"not_an_object": json.RawMessage(`[]`),
-		"invalid_json":  json.RawMessage(`{"schema_version":`),
+		"invalid_json":  json.RawMessage(`{"report_status":`),
 	} {
 		t.Run(name, func(t *testing.T) {
 			input := completeFinalizationForTest()
 			input.ResultRef = "result-1"
-			input.ResultSchemaVersion = "2.6.0"
-			input.ResultPayload = payload
+			input.			input.ResultPayload = payload
 			_, err := repository.FinalizeRun(context.Background(), input)
 			if err == nil || errors.Is(err, sql.ErrConnDone) {
 				t.Fatalf("unbound RunResult payload reached database or passed: %v", err)
@@ -534,9 +526,9 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 		},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "finalize-cancel-template", TemplateVersion: "v1",
+			TemplateRef: "finalize-cancel-template", 
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "finalize-cancel-correlation-" + suffix,
 		},
@@ -546,7 +538,7 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "finalize-cancel-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "finalize-cancel-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -568,7 +560,7 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 
 	input := application.CancellationFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "summary-cancel-" + suffix, SummarySchemaVersion: "summary-v1",
+		ResultSummaryRef: "summary-cancel-" + suffix, 
 		OutboxRef: "outbox-cancel-" + suffix, TerminalStatus: domain.RunCancelled,
 		TerminationReason: "user_cancelled",
 		Summary: domain.ResultSummary{
@@ -579,9 +571,8 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 		},
 	}
 	input.ResultRef = "result-cancel-" + suffix
-	input.ResultSchemaVersion = "2.6.0"
-	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
+	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":         "cancelled",
 		"termination_reason": "user_cancelled",
 		"report_diagnostic":  map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
@@ -667,9 +658,9 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "rollback-template", TemplateVersion: "v1",
+			TemplateRef: "rollback-template", 
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "rollback-correlation-" + suffix,
 		},
@@ -679,7 +670,7 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "rollback-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "rollback-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -712,7 +703,7 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 
 	input := RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "rollback-summary-" + suffix, SummarySchemaVersion: "summary-v1",
+		ResultSummaryRef: "rollback-summary-" + suffix, 
 		OutboxRef: "rollback-outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
@@ -723,9 +714,8 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 	}
 	input.ResultRef = "rollback-result-" + suffix
-	input.ResultSchemaVersion = "2.6.0"
-	input.ResultPayload, _ = json.Marshal(map[string]any{
-		"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
+	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 		"result_summary":    input.Summary,
@@ -798,9 +788,9 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 	record := application.CreateRunRecord{
 		Scope:       application.IdempotencyScope{CallerRef: "researchflow-finalize-race", Operation: "CreateRun", Key: "race-" + suffix},
 		Fingerprint: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-		Run: domain.Run{Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+		Run: domain.Run{Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "concurrent-template", TemplateVersion: "v1", TemplateFingerprint: templateFingerprint,
+			TemplateRef: "concurrent-template",  TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs: []string{}, CorrelationID: "concurrent-finalize-" + suffix},
 		Stages: []domain.Stage{{Ref: stageRef, RunRef: runRef, Code: "context", Status: domain.StagePending,
 			Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1",
@@ -830,7 +820,7 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		input.OutboxRef = "race-outbox-" + label + "-" + suffix
 		input.ResultRef = "race-result-" + label + "-" + suffix
 		input.ResultPayload, _ = json.Marshal(map[string]any{
-			"schema_version": "2.6.0", "run_ref": runRef, "report_status": "diagnostic",
+			"run_ref": runRef, "report_status": "diagnostic",
 			"run_status":        "succeeded",
 			"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
 			"result_summary":    input.Summary,
