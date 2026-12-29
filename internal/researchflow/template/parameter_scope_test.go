@@ -61,7 +61,9 @@ func TestWorkflowTemplateFingerprintBaselineIsStable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fingerprint == "" { t.Fatal("template fingerprint must be non-empty") }
+	if fingerprint == "" {
+		t.Fatal("template fingerprint must be non-empty")
+	}
 }
 
 func TestWorkflowTemplateSettingScopeChangesFingerprint(t *testing.T) {
@@ -263,7 +265,7 @@ func TestWorkflowTemplateOutputKindChangesFingerprint(t *testing.T) {
 	if withReport == plain {
 		t.Fatal("declaring a complete report must change the template fingerprint: the Run's terminal semantics changed")
 	}
-	}
+}
 
 func TestValidateRejectsUnsupportedOutputKind(t *testing.T) {
 	for _, kind := range []string{"report", "COMPLETE_REPORT", "complete-report", "full"} {
