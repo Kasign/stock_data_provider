@@ -13,7 +13,7 @@ import (
 // TestDecimalFactorQuantMetricSchemaMatchesGoOutputAndGoldens 验证新增 Decimal QuantMetric 的
 // Go 输出与结果级 Golden 都符合 additive 修订后的 QNT-CTR-004 Schema，且值以 JSON string 承载。
 func TestDecimalFactorQuantMetricSchemaMatchesGoOutputAndGoldens(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
 	asOf := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 
 	cases := []struct {

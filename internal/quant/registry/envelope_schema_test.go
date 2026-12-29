@@ -15,7 +15,7 @@ import (
 )
 
 func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	asOf, err := time.Parse(time.RFC3339Nano, "2026-11-09T00:59:00Z")
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
 }
 
 func TestQuantResultEnvelopeSchemaAcceptsRegisteredFactorPayload(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	asOf, err := time.Parse(time.RFC3339Nano, "2026-11-23T00:00:00Z")
 	if err != nil {
 		t.Fatal(err)

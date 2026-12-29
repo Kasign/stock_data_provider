@@ -11,7 +11,7 @@ import (
 )
 
 func TestFactorQuantMetricSchemaMatchesGoOutputAndGoldens(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
 	asOf := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name   string
