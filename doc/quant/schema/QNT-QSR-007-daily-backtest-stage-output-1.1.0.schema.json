@@ -16,10 +16,6 @@
       "type": "string",
       "minLength": 1
     },
-    "strategy_version": {
-      "type": "integer",
-      "minimum": 1
-    },
     "symbol": {
       "type": "string",
       "pattern": "^[0-9]{6}\\.(SH|SZ|BJ)$"
@@ -615,7 +611,6 @@
     "schema_version",
     "run_ref",
     "strategy_ref",
-    "strategy_version",
     "symbol",
     "start_date",
     "end_date",

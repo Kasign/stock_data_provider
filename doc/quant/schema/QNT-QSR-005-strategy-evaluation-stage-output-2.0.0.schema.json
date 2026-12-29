@@ -10,9 +10,6 @@
     "strategy_ref": {
       "type": "string"
     },
-    "strategy_version": {
-      "type": "integer"
-    },
     "security_id": {
       "type": "string"
     },
@@ -94,7 +91,6 @@
   "required": [
     "run_ref",
     "strategy_ref",
-    "strategy_version",
     "security_id",
     "trade_date",
     "system_as_of",
