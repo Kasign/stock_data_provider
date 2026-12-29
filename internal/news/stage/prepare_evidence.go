@@ -14,8 +14,8 @@ import (
 const (
 	PrepareEvidenceStageCode               = "news.prepare_evidence"
 	PrepareEvidenceOutputType              = "news.prepare_evidence"
-	PrepareEvidencePayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-prepare-evidence-payload-1.0.0.schema.json"
-	PrepareEvidenceQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-prepare-evidence-quality-summary-1.0.0.schema.json"
+	PrepareEvidencePayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-prepare-evidence-payload.schema.json"
+	PrepareEvidenceQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-prepare-evidence-quality-summary.schema.json"
 )
 
 type PreparedProviderOutcome struct {
