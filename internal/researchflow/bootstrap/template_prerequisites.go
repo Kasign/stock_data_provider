@@ -111,7 +111,7 @@ func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 	if _, ok := refs[ref]; !ok {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
-	return loadResearchflowParameterSchema(ctx, ref)}
+	return loadResearchflowParameterSchema(ctx, ref)
 
 func loadResearchflowParameterSchema(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	if ctx == nil {
