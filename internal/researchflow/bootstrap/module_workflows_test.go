@@ -234,11 +234,11 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		templates[value.Ref] = value
 	}
 	want := []struct {
-		ref                  string
-		schemaRef            string
-		stageCode            string
-		applicabilityRef     string
-		maxAttempts          int
+		ref              string
+		schemaRef        string
+		stageCode        string
+		applicabilityRef string
+		maxAttempts      int
 	}{
 		{quantSMA20WorkflowTemplateRef, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, quantSMA20ApplicabilityRuleRef, 2},
 		{quantFactorWorkflowTemplateRef, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, quantFactorApplicabilityRuleRef, 2},
@@ -347,7 +347,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	searchStage := search.Stages[0]
 	if searchStage.Code != newsstagecontract.SearchCandidatesStageCode || !searchStage.Required ||
 		searchStage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
-				searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
+		searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
 		searchStage.Retry.MaxAttempts != 2 ||
 		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		searchStage.Retry.Backoff.BaseDelayMS != 100 ||
@@ -375,7 +375,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	feedStage := feed.Stages[0]
 	if feedStage.Code != newsstagecontract.CollectFeedsStageCode || !feedStage.Required ||
 		feedStage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
-				feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
+		feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
 		feedStage.Retry.MaxAttempts != 3 ||
 		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		feedStage.Retry.Backoff.BaseDelayMS != 1000 ||
@@ -414,7 +414,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		}
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
-			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 2 ||
+		stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 2 ||
 			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
 		}
