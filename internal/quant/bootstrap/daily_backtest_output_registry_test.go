@@ -56,7 +56,6 @@ func TestValidateDailyBacktestQualitySummaryKeepsStatusConsistentWithCoverage(t 
 	}
 }
 
-
 func TestDailyBacktestOutputRegistryRetainsLegacyAndCurrentVersions(t *testing.T) {
 	legacy := DailyBacktestOutputLegacyDescriptor()
 	current := DailyBacktestOutputDescriptor()
