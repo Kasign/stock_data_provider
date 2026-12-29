@@ -272,11 +272,11 @@ func (quantBacktestApplicabilityEvaluator) Evaluate(
 		return false, "", errors.New("unsupported Quant backtest applicability rule")
 	}
 	var value struct {
-		Symbol          string `json:"symbol"`
-		StartDate       string `json:"start_date"`
-		EndDate         string `json:"end_date"`
-		Limit           int    `json:"limit"`
-		StrategyRef     string `json:"strategy_ref"`
+		Symbol      string `json:"symbol"`
+		StartDate   string `json:"start_date"`
+		EndDate     string `json:"end_date"`
+		Limit       int    `json:"limit"`
+		StrategyRef string `json:"strategy_ref"`
 	}
 	if err := json.Unmarshal(parameters, &value); err != nil {
 		return false, "", err
@@ -317,7 +317,7 @@ func (quantStrategyApplicabilityEvaluator) Evaluate(
 		return false, "", errors.New("unsupported Quant strategy applicability rule")
 	}
 	var value struct {
-		StrategyRef     string `json:"strategy_ref"`
+		StrategyRef string `json:"strategy_ref"`
 	}
 	trimmedParameters := strings.TrimSpace(string(parameters))
 	if trimmedParameters == "" || trimmedParameters == "{}" || trimmedParameters == "null" {

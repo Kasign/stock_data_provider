@@ -13,8 +13,8 @@ import (
 
 type strategyReaderFake struct {
 	strategy quantstrategy.Strategy
-	err     error
-	gotRef  string
+	err      error
+	gotRef   string
 }
 
 func (fake *strategyReaderFake) Get(_ context.Context, ref string) (quantstrategy.Strategy, error) {
@@ -216,15 +216,15 @@ func TestStrategyRunInputPreparerRejectsNilContext(t *testing.T) {
 
 func TestStrategyRunInputPreparerRejectsMismatchedStrategyIdentity(t *testing.T) {
 	cases := []struct {
-		name    string
+		name     string
 		strategy quantstrategy.Strategy
 	}{
 		{
-			name:    "different strategy",
+			name:     "different strategy",
 			strategy: quantstrategy.Strategy{Ref: "another-strategy"},
 		},
 		{
-			name:    "missing strategy identity",
+			name:     "missing strategy identity",
 			strategy: quantstrategy.Strategy{},
 		},
 	}
