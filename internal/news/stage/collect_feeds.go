@@ -20,8 +20,8 @@ import (
 const (
 	CollectFeedsStageCode               = "news.collect_feeds"
 	CollectFeedsOutputType              = "news.feed_collection"
-	CollectFeedsPayloadSchemaRef        = "doc/researchflow/schema/news-feed-collection-output-1.0.0.schema.json"
-	CollectFeedsQualitySummarySchemaRef = "doc/researchflow/schema/news-feed-collection-quality-1.0.0.schema.json"
+	CollectFeedsPayloadSchemaRef        = "doc/researchflow/schema/news-feed-collection-output.schema.json"
+	CollectFeedsQualitySummarySchemaRef = "doc/researchflow/schema/news-feed-collection-quality.schema.json"
 	defaultFeedEntryLimit               = 200
 	defaultFeedRetention                = 10 * 365 * 24 * time.Hour
 )
