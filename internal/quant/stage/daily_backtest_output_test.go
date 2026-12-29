@@ -28,7 +28,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		t.Fatal(err)
 	}
 	output := DailyBacktestOutput{
-		SchemaVersion: DailyBacktestSchemaVersion, RunRef: "run_test",
+		RunRef: "run_test",
 		StrategyRef: "strategy_0123456789abcdef",
 		Symbol:      "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-07",
 		SystemAsOf: "2026-01-07T00:00:00Z", SnapshotRef: "snapshot_test",
@@ -165,13 +165,13 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 }
 
 func TestValidateDailyBacktestOutputJSONRejectsMissingSnapshotEvidence(t *testing.T) {
-	raw := json.RawMessage(`{"schema_version":"1.1.0","run_ref":"run_test","strategy_ref":"strategy_0123456789abcdef","symbol":"600036.SH","start_date":"2026-01-05","end_date":"2026-01-06","system_as_of":"2026-01-07T00:00:00Z","adjustment_basis":"none","quality_status":"valid"}`)
+	raw := json.RawMessage(`{"run_ref":"run_test","strategy_ref":"strategy_0123456789abcdef","symbol":"600036.SH","start_date":"2026-01-05","end_date":"2026-01-06","system_as_of":"2026-01-07T00:00:00Z","adjustment_basis":"none","quality_status":"valid"}`)
 	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
 		t.Fatal("output without authorized snapshot evidence must be rejected")
 	}
 }
 
-func TestValidateDailyBacktestOutputJSONRejectsLegacySchemaVersion(t *testing.T) {
+func TestValidateDailyBacktestOutputJSONRejectsRemovedSchemaVersionField(t *testing.T) {
 	raw := json.RawMessage(`{"schema_version":"1.0.0"}`)
 	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
 		t.Fatal("legacy 1.0 output must be rejected")
