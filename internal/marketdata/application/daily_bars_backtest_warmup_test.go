@@ -11,12 +11,12 @@ import (
 )
 
 type backtestWarmupReaderFake struct {
-	calendarCalls  int
-	calendarErr    error
-	tradingDates   []string
-	maxTradingDays int
-	barQuery       app.DailyBarsQuery
-	cutoff         time.Time
+	calendarCalls int
+	calendarErr   error
+	tradingDates       []string
+	maxTradingDays     int
+	barQuery           app.DailyBarsQuery
+	cutoff             time.Time
 }
 
 func (f *backtestWarmupReaderFake) GetTradingCalendarAsOf(_ context.Context, startDate, endDate string, _ time.Time) (app.TradingCalendarSnapshot, error) {
