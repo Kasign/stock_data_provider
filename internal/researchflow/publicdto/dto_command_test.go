@@ -10,15 +10,13 @@ import (
 
 func TestCreateRunRequestBuildsIndependentApplicationCommand(t *testing.T) {
 	request := CreateRunRequest{
-		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    "idem_1",
 		TemplateRef:       "daily",
 		InputSnapshotRefs: []string{"snapshot_1"},
 		Parameters:        json.RawMessage(`{"symbol":"600000"}`),
 	}
 	command := request.ToApplicationCommand()
-	if command.SchemaVersion != request.SchemaVersion ||
-		command.IdempotencyKey != request.IdempotencyKey ||
+	if command.IdempotencyKey != request.IdempotencyKey ||
 		command.TemplateRef != request.TemplateRef ||
 		len(command.InputSnapshotRefs) != 1 ||
 		!bytes.Equal(command.Parameters, request.Parameters) {
