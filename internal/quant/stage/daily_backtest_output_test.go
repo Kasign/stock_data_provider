@@ -42,7 +42,8 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		},
 		Warmup: DailyBacktestWarmupSummary{
 			Status: "available", StartDate: "2025-12-01", EndDate: "2025-12-20",
-			TradingCalendarRef: "calendar_test", CalendarQualityStatus: "valid",
+			TradingCalendarRef: "calendar_test", CoverageTradingCalendarRef: "coverage_calendar_test",
+			CalendarQualityStatus: "valid",
 			TradingDayCount: 20, UsableBarCount: 20, ExcludedBarCount: 0,
 			CoverageEvidence: DailyBacktestCoverage{
 				CalendarQualityStatus: "valid", ExpectedTradingDays: 20, RequestedLimit: 20,
