@@ -22,7 +22,6 @@ type StageOutputResource struct {
 	StageCode           string
 	RegistryFingerprint string
 	OutputType          string
-	SchemaVersion       string
 	SchemaRef           string
 	Content             []byte
 	CreatedAt           string
@@ -48,7 +47,6 @@ var (
 type StageOutputExpectation struct {
 	StageCode                 string
 	OutputType                string
-	SchemaVersion             string
 	SchemaRef                 string
 	QualitySummarySchemaRef   string
 	ExpectedStageRef          string
@@ -90,7 +88,7 @@ func (reader *GetStageOutputForRunStage) Read(
 ) (StageOutputResource, error) {
 	if reader == nil || reader.runs == nil || reader.attempts == nil || reader.outputs == nil || ctx == nil ||
 		!validStageOutputText(runRef) || !validStageOutputText(expectation.StageCode) ||
-		!validStageOutputText(expectation.OutputType) || !validStageOutputText(expectation.SchemaVersion) ||
+		!validStageOutputText(expectation.OutputType) ||
 		!validStageOutputText(expectation.SchemaRef) || !validStageOutputText(expectation.QualitySummarySchemaRef) ||
 		expectation.PayloadValidator == nil || expectation.QualitySummaryValidator == nil {
 		return StageOutputResource{}, ErrInvalidStageOutputRead
@@ -183,7 +181,7 @@ func (reader *GetStageOutputForRunStage) Read(
 	}
 	if !validStageOutputResource(quality, *selected.QualitySummaryRef, "quality_summary",
 		expectation.QualitySummarySchemaRef, runRef, selected.Ref, expectation) ||
-		quality.AttemptRef != attempt.Ref || quality.RegistryVersion != payload.RegistryVersion ||
+		quality.AttemptRef != attempt.Ref || quality.RegistryFingerprint != payload.RegistryFingerprint ||
 		quality.RegistryFingerprint != payload.RegistryFingerprint || quality.CreatedAt != payload.CreatedAt ||
 		expectation.QualitySummaryValidator(json.RawMessage(quality.Content)) != nil {
 		return StageOutputResource{}, ErrStageOutputIntegrity
@@ -202,7 +200,7 @@ func validStageOutputResource(
 		resource.Kind == kind && resource.StageCode == expectation.StageCode &&
 		validStageOutputFingerprint(resource.RegistryFingerprint) &&
 		resource.OutputType == expectation.OutputType &&
-		resource.SchemaVersion == expectation.SchemaVersion && resource.SchemaRef == schemaRef &&
+		resource.SchemaRef == schemaRef &&
 		validStageOutputCreatedAt(resource.CreatedAt) &&
 		len(resource.Content) > 0 && json.Valid(resource.Content)
 }
