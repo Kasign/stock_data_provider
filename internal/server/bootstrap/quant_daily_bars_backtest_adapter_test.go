@@ -189,3 +189,38 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 	}
 	return snapshot
 }
+
+
+func TestQuantDailyBarsBacktestAdapterKeepsLegacyOutputReadable(t *testing.T) {
+	snapshot := validQuantDailyBarsBacktestSnapshot(t)
+	stub := &quantDailyBarsBacktestDataStub{snapshot: snapshot}
+	adapter, err := newQuantDailyBarsBacktestAdapter(stub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := map[string]any{
+		"schema_version": "1.0.0",
+		"snapshot_ref": snapshot.Manifest.SnapshotRef,
+		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
+		"payload_fingerprint": snapshot.PayloadFingerprint,
+		"symbol": snapshot.Manifest.Symbol,
+		"start_date": snapshot.Manifest.StartDate,
+		"end_date": snapshot.Manifest.EndDate,
+		"system_as_of": snapshot.Manifest.SystemAsOf,
+		"adjustment_basis": string(snapshot.Manifest.AdjustmentBasis),
+		"result": map[string]any{
+			"daily": []map[string]string{
+				{"trade_date": "2026-10-13", "close": "10.50"},
+				{"trade_date": "2026-10-14", "close": "10.80"},
+			},
+			"trades": []map[string]string{{"trade_date": "2026-10-13", "reference_open": "10.00"}},
+		},
+	}
+	raw, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := adapter.VerifyPersistedDailyBacktestOutput(context.Background(), raw); err != nil {
+		t.Fatalf("legacy 1.0 output should remain readable: %v", err)
+	}
+}
