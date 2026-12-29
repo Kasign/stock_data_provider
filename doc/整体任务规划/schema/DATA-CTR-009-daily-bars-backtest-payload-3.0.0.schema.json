@@ -341,6 +341,11 @@
                   "required": [
                     "trading_calendar_ref"
                   ]
+                },
+                {
+                  "required": [
+                    "coverage_trading_calendar_ref"
+                  ]
                 }
               ]
             }
