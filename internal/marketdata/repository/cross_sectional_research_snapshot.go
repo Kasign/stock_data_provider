@@ -32,7 +32,7 @@ func (s *Store) SaveCrossSectionalResearchSnapshot(ctx context.Context, snapshot
 	manifest := snapshot.Manifest
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
 (snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_json, payload_json, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
+VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		manifest.SnapshotRef, app.CrossSectionalResearchPayloadKind, manifest.ManifestFingerprint,
 		snapshot.PayloadFingerprint,
@@ -64,7 +64,7 @@ func (s *Store) GetCrossSectionalResearchSnapshot(ctx context.Context, snapshotR
 	if _, err := parseDataSnapshotRef(snapshotRef); err != nil {
 		return app.CrossSectionalResearchSnapshot{}, err
 	}
-	var manifestFingerprint, payloadFingerprint, manifestVersion, payloadVersion string
+	var manifestFingerprint, payloadFingerprint string
 	var manifestJSON, payloadJSON []byte
 	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint,
 manifest_json, payload_json
@@ -86,7 +86,7 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	}
 	snapshot.PayloadFingerprint = payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != manifestFingerprint {
 		return app.CrossSectionalResearchSnapshot{}, ErrCrossSectionalResearchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
