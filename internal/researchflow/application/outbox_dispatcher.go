@@ -15,7 +15,6 @@ type OutboxMessage struct {
 	Ref                string
 	RunRef             string
 	EventType          string
-	SchemaVersion      string
 	IdempotencyKey     string
 	CorrelationID      string
 	PayloadFingerprint string
