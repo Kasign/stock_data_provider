@@ -23,41 +23,31 @@ const (
 	newsSearchParameterSchemaRef                    = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
 	newsSearchParameterSchemaVersion                = "1.0.0"
 	newsSearchApplicabilityRuleRef                  = "news.search_candidates.always"
-	newsSearchApplicabilityVersion                  = "1.0.0"
 	newsFeedParameterSchemaRef                      = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
 	newsFeedParameterSchemaVersion                  = "1.0.0"
 	newsFeedApplicabilityRuleRef                    = "news.feed_collection.configured_sources"
-	newsFeedApplicabilityVersion                    = "1.0.0"
 	quantSMA20ParameterSchemaRef                    = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
 	quantSMA20ParameterSchemaVersion                = "1.0.0"
 	quantSMA20ApplicabilityRuleRef                  = "quant.sma20.always"
-	quantSMA20ApplicabilityVersion                  = "1.0.0"
 	quantFactorParameterSchemaRef                   = "doc/researchflow/schema/quant-factor-parameters-2.0.0.schema.json"
 	quantFactorParameterSchemaVersion               = "2.0.0"
 	quantFactorApplicabilityRuleRef                 = "quant.factor.when_requested"
-	quantFactorApplicabilityVersion                 = "1.0.0"
 	quantTrendParameterSchemaRef                    = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
 	quantTrendParameterSchemaVersion                = "1.0.0"
 	quantTrendApplicabilityRuleRef                  = "quant.trend.always"
-	quantTrendApplicabilityVersion                  = "1.0.0"
 	quantRiskParameterSchemaRef                     = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
 	quantRiskParameterSchemaVersion                 = "1.0.0"
 	quantRiskApplicabilityRuleRef                   = "quant.risk.always"
-	quantRiskApplicabilityVersion                   = "1.0.0"
 	quantBacktestParameterSchemaRef                 = "doc/researchflow/schema/quant-backtest-parameters-1.0.0.schema.json"
 	quantBacktestParameterSchemaVersion             = "1.0.0"
 	quantBacktestApplicabilityRuleRef               = "quant.backtest.parameters.valid"
-	quantBacktestApplicabilityVersion               = "1.0.0"
 	quantFactorResearchParameterSchemaRef           = "doc/researchflow/schema/quant-factor-research-parameters-1.0.0.schema.json"
 	quantFactorResearchParameterSchemaVersion       = "1.0.0"
 	quantFactorResearchApplicabilityRuleRef         = "quant.factor.research.parameters.valid"
-	quantFactorResearchApplicabilityVersion         = "1.0.0"
 	quantFactorResearchSeriesParameterSchemaRef     = "doc/researchflow/schema/quant-factor-research-series-parameters-1.0.0.schema.json"
 	quantFactorResearchSeriesParameterSchemaVersion = "1.0.0"
 	quantFactorResearchSeriesApplicabilityRuleRef   = "quant.factor.research.series.parameters.valid"
-	quantFactorResearchSeriesApplicabilityVersion   = "1.0.0"
 	quantStrategyApplicabilityRuleRef               = "quant.strategy.selected"
-	quantStrategyApplicabilityVersion               = "1.0.0"
 	quantResearchParameterSchemaRef                 = "doc/researchflow/schema/quant-research-parameters-2.0.0.schema.json"
 	quantResearchParameterSchemaVersion             = "2.0.0"
 	reportResearchParameterSchemaRef                = "doc/researchflow/schema/report-research-parameters-1.2.0.schema.json"
@@ -90,13 +80,13 @@ func (newsSearchApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != newsSearchApplicabilityRuleRef || rule.RuleVersion != newsSearchApplicabilityVersion {
+	if rule.RuleRef != newsSearchApplicabilityRuleRef {
 		return false, "", fmt.Errorf("%w: %s@%s", errUnsupportedNewsSearchApplicabilityRule, rule.RuleRef, rule.RuleVersion)
 	}
 	// This rule is intentionally unconditional: the first production workflow
 	// represented by this rule is a News Search workflow, so its News discovery
 	// stage is always part of the DAG. Conditional business variants require a
-	// new immutable rule ref/version rather than changing this rule in place.
+	// new rule ref rather than changing this rule in place.
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
 		return false, "", errors.New("News Search applicability requires validated object parameters")
@@ -172,8 +162,8 @@ func (quantSMA20ApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantSMA20ApplicabilityRuleRef || rule.RuleVersion != quantSMA20ApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant SMA20 applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantSMA20ApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant SMA20 applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
@@ -195,8 +185,8 @@ func (quantFactorApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantFactorApplicabilityRuleRef || rule.RuleVersion != quantFactorApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant Factor applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantFactorApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant Factor applicability rule: %s", rule.RuleRef)
 	}
 	var object struct {
 		FactorCodes []string `json:"factor_codes"`
@@ -224,8 +214,8 @@ func (quantTrendApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantTrendApplicabilityRuleRef || rule.RuleVersion != quantTrendApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant Trend applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantTrendApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant Trend applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
@@ -247,8 +237,8 @@ func (quantRiskApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantRiskApplicabilityRuleRef || rule.RuleVersion != quantRiskApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant Risk applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantRiskApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant Risk applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
@@ -268,7 +258,7 @@ func (quantBacktestApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantBacktestApplicabilityRuleRef || rule.RuleVersion != quantBacktestApplicabilityVersion {
+	if rule.RuleRef != quantBacktestApplicabilityRuleRef {
 		return false, "", errors.New("unsupported Quant backtest applicability rule")
 	}
 	var value struct {
@@ -313,7 +303,7 @@ func (quantStrategyApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantStrategyApplicabilityRuleRef || rule.RuleVersion != quantStrategyApplicabilityVersion {
+	if rule.RuleRef != quantStrategyApplicabilityRuleRef {
 		return false, "", errors.New("unsupported Quant strategy applicability rule")
 	}
 	var value struct {
@@ -361,7 +351,7 @@ func (researchflowApplicabilityEvaluator) Evaluate(
 	case newsFeedApplicabilityRuleRef:
 		return (newsFeedApplicabilityEvaluator{}).Evaluate(ctx, rule, parameters)
 	default:
-		return false, "", fmt.Errorf("unsupported Researchflow applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+		return false, "", fmt.Errorf("unsupported Researchflow applicability rule: %s", rule.RuleRef)
 	}
 }
 
@@ -378,8 +368,8 @@ func (newsFeedApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != newsFeedApplicabilityRuleRef || rule.RuleVersion != newsFeedApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported News Feed applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != newsFeedApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported News Feed applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil || len(object) != 0 {
@@ -401,8 +391,8 @@ func (quantFactorResearchApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantFactorResearchApplicabilityRuleRef || rule.RuleVersion != quantFactorResearchApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant FactorResearch applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantFactorResearchApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant FactorResearch applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
@@ -424,8 +414,8 @@ func (quantFactorResearchSeriesApplicabilityEvaluator) Evaluate(
 	if err := ctx.Err(); err != nil {
 		return false, "", err
 	}
-	if rule.RuleRef != quantFactorResearchSeriesApplicabilityRuleRef || rule.RuleVersion != quantFactorResearchSeriesApplicabilityVersion {
-		return false, "", fmt.Errorf("unsupported Quant FactorResearchSeries applicability rule: %s@%s", rule.RuleRef, rule.RuleVersion)
+	if rule.RuleRef != quantFactorResearchSeriesApplicabilityRuleRef {
+		return false, "", fmt.Errorf("unsupported Quant FactorResearchSeries applicability rule: %s", rule.RuleRef)
 	}
 	var object map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &object); err != nil || object == nil {
