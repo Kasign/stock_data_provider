@@ -30,11 +30,11 @@ type ModuleWorkflowSet struct {
 // output_kind 字符串：模板内部包不属于跨模块公开面，字符串比较会让门禁形同虚设，
 // 也会在 OutputKind 归一化规则变化时出现两处判断漂移。
 type WorkflowTemplateSummary struct {
-	Ref                   string
-	OutputKind            string
-	CompleteReport        bool
+	Ref                       string
+	OutputKind                string
+	CompleteReport            bool
 	OutputRegistryFingerprint string
-	ResourcePolicyRef     string
+	ResourcePolicyRef         string
 }
 
 // TemplateSummaries returns diagnostic identity metadata without exposing template definitions.
@@ -46,11 +46,11 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	for _, workflowTemplate := range s.templates {
 		outputKind := workflowTemplate.ResolvedOutputKind()
 		summaries = append(summaries, WorkflowTemplateSummary{
-			Ref:                   workflowTemplate.Ref,
-			OutputKind:            outputKind,
-			CompleteReport:        outputKind == template.OutputKindCompleteReport,
+			Ref:                       workflowTemplate.Ref,
+			OutputKind:                outputKind,
+			CompleteReport:            outputKind == template.OutputKindCompleteReport,
 			OutputRegistryFingerprint: workflowTemplate.OutputRegistryFingerprint,
-			ResourcePolicyRef:     workflowTemplate.ResourcePolicyRef,
+			ResourcePolicyRef:         workflowTemplate.ResourcePolicyRef,
 		})
 	}
 	return summaries
@@ -269,7 +269,7 @@ func BuildModuleWorkflowSet(
 			contract := quantResearchTemplateContract{
 				SMAOutputRegistryFingerprint: fingerprints[0], FactorOutputRegistryFingerprint: fingerprints[1],
 				TrendOutputRegistryFingerprint: fingerprints[2], RiskOutputRegistryFingerprint: fingerprints[3], StrategyOutputRegistryFingerprint: fingerprints[4],
-								SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
+				SMAStageCode: requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3], StrategyStageCode: requiredCodes[4],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
 			}
