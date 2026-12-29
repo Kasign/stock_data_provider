@@ -58,6 +58,18 @@ func TestLatestMXObservationRowWithoutDatesPrefersValidAverageCost(t *testing.T)
 	}
 }
 
+
+func TestLatestMXObservationRowPrefersValidUndatedRowWhenDatedRowsAreInvalid(t *testing.T) {
+	rows := []map[string]string{
+		{"_date": "2026-12-26", "平均成本": "bad"},
+		{"_date": "", "平均成本": "12"},
+	}
+	got := latestMXObservationRow(rows)
+	if got["平均成本"] != "12" {
+		t.Fatalf("expected valid undated row over invalid dated row, got %+v", got)
+	}
+}
+
 func TestLatestMXObservationRowWithoutDatesAndValidAverageCostFallsBackToFirst(t *testing.T) {
 	rows := []map[string]string{
 		{"_date": "unknown", "平均成本": ""},
