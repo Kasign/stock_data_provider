@@ -28,7 +28,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		t.Fatal(err)
 	}
 	output := DailyBacktestOutput{
-		RunRef: "run_test",
+		RunRef:      "run_test",
 		StrategyRef: "strategy_0123456789abcdef",
 		Symbol:      "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-07",
 		SystemAsOf: "2026-01-07T00:00:00Z", SnapshotRef: "snapshot_test",
