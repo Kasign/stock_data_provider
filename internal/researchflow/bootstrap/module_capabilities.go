@@ -35,7 +35,7 @@ func buildModuleOutputRegistries(declarations ...stageport.ModuleCapabilities) (
 		for _, descriptor := range declaration.OutputRegistries {
 			registry, err := application.BuildStageOutputRegistry(descriptor)
 			if err != nil {
-				return nil, fmt.Errorf("build %s Output Registry %q: %w", declaration.ModuleCode, descriptor.Version, err)
+				return nil, fmt.Errorf("build %s Output Registry: %w", declaration.ModuleCode, err)
 			}
 			result.registries = append(result.registries, registry)
 			for _, entry := range descriptor.Entries {

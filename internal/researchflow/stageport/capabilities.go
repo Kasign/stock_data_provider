@@ -160,29 +160,23 @@ func (c ModuleCapabilities) Validate() error {
 		return invalid("module %q declares an unused ResourceInventory", c.ModuleCode)
 	}
 
-	versions := make(map[string]struct{}, len(c.OutputRegistries))
 	outputStages := make(map[string]struct{}, len(stages))
 	for index, descriptor := range c.OutputRegistries {
-		version := descriptor.Version
-		if !isTrimmedNonEmpty(version) || len(descriptor.Entries) == 0 {
-			return invalid("module %q OutputRegistry[%d] has an invalid version or no entries", c.ModuleCode, index)
+		if len(descriptor.Entries) == 0 {
+			return invalid("module %q OutputRegistry[%d] has no entries", c.ModuleCode, index)
 		}
-		if _, exists := versions[version]; exists {
-			return invalid("module %q repeats OutputRegistry version %q", c.ModuleCode, version)
-		}
-		versions[version] = struct{}{}
 		entries := make(map[string]struct{}, len(descriptor.Entries))
 		for _, entry := range descriptor.Entries {
 			if _, exists := stages[entry.StageCode]; !exists {
-				return invalid("module %q OutputRegistry %q references unknown Stage %q", c.ModuleCode, version, entry.StageCode)
+				return invalid("module %q OutputRegistry[%d] references unknown Stage %q", c.ModuleCode, index, entry.StageCode)
 			}
 			if _, exists := entries[entry.StageCode]; exists {
-				return invalid("module %q OutputRegistry %q repeats Stage %q", c.ModuleCode, version, entry.StageCode)
+				return invalid("module %q OutputRegistry[%d] repeats Stage %q", c.ModuleCode, index, entry.StageCode)
 			}
 			if !isTrimmedNonEmpty(entry.OutputType) || !isTrimmedNonEmpty(entry.SchemaVersion) ||
 				!isTrimmedNonEmpty(entry.PayloadSchemaRef) || !isTrimmedNonEmpty(entry.QualitySummarySchemaRef) ||
 				entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
-				return invalid("module %q OutputRegistry %q Stage %q has an incomplete output contract", c.ModuleCode, version, entry.StageCode)
+				return invalid("module %q OutputRegistry[%d] Stage %q has an incomplete output contract", c.ModuleCode, index, entry.StageCode)
 			}
 			entries[entry.StageCode] = struct{}{}
 			outputStages[entry.StageCode] = struct{}{}
