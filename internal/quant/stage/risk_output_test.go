@@ -28,7 +28,7 @@ func validRiskStageOutput() RiskOutput {
 		Decision: risk.Decision{
 			DecisionID:     "risk_decision_1",
 			Status:         risk.DecisionReject,
-					RuleSetVersion: risk.TradabilityRuleSetVersion,
+			RuleSetVersion: risk.TradabilityRuleSetVersion,
 			EvaluatedAt:    "2026-11-25T15:00:00Z",
 			SystemAsOf:     "2026-11-25T15:00:00Z",
 			Reasons: []risk.Reason{{
@@ -124,7 +124,7 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
-RuleSetVersion: risk.TradabilityRuleSetVersion,
+		RuleSetVersion: risk.TradabilityRuleSetVersion,
 		QualityStatus:  "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
@@ -207,4 +207,3 @@ func TestRiskStageOutputValidatesStableMissingFactReasons(t *testing.T) {
 		t.Fatal("provider detail was accepted as a stable reason code")
 	}
 }
-
