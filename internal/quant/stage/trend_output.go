@@ -20,8 +20,6 @@ import (
 const (
 	TrendStageCode            = "quant.trend"
 	TrendOutputType           = "quant.trend_result"
-	TrendSchemaVersion        = "1.0.0"
-	TrendQualitySchemaVersion = "1.0.0"
 )
 
 var ErrInvalidTrendStageOutput = errors.New("invalid Quant Trend stage output")
@@ -45,7 +43,6 @@ var (
 // 内嵌 trend.Result 使 payload 与 QNT-CTR-004 TrendResult 保持同一字段语义，
 // 但额外携带 Stage 层必需的结果身份与状态，不重复定义趋势字段。
 type TrendOutput struct {
-	SchemaVersion string `json:"schema_version"`
 	ResultID      string `json:"result_id"`
 	SnapshotRef   string `json:"snapshot_ref"`
 	ResultStatus  string `json:"result_status"`
@@ -60,7 +57,6 @@ type TrendOutput struct {
 // 本身的质量，必须与 Payload 的 quality_status 一致。两者分开是因为"输入可信"
 // 不等于"结论可用"（长周期证据缺失会得到 valid 输入 + degraded 判定）。
 type TrendQualitySummary struct {
-	SchemaVersion         string `json:"schema_version"`
 	TrendCode             string `json:"trend_code"`
 	QualityStatus         string `json:"quality_status"`
 	ResultQualityStatus   string `json:"result_quality_status"`
@@ -78,8 +74,7 @@ func ValidateTrendStageOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidTrendStageOutput
 	}
-	if output.SchemaVersion != TrendSchemaVersion ||
-		!trendStageResultIDPattern.MatchString(output.ResultID) ||
+	if 		!trendStageResultIDPattern.MatchString(output.ResultID) ||
 		!factorStageOpaqueRef(output.SnapshotRef) ||
 		output.TrendCode != trend.CloseTrendCode ||
 		output.AlgorithmVersion != trend.CloseTrendAlgorithmVersion ||
@@ -181,8 +176,7 @@ func ValidateTrendQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidTrendStageOutput
 	}
-	if summary.SchemaVersion != TrendQualitySchemaVersion ||
-		summary.TrendCode != trend.CloseTrendCode ||
+	if 		summary.TrendCode != trend.CloseTrendCode ||
 		summary.QualityStatus != "valid" || summary.CalendarQualityStatus != "valid" ||
 		!validTrendResultQuality(summary.ResultQualityStatus) ||
 		summary.ExpectedTradingDays <= 0 || summary.ObservedBars <= 0 ||
