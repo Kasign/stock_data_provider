@@ -134,7 +134,6 @@ func TestChipDistributionDeduplicatesProviderNamesIgnoringCaseAndWhitespace(t *t
 	duplicate := &chipFallbackTestProvider{name: " EASTMONEY ", err: errors.New("duplicate provider should not be called")}
 	fallback := &chipFallbackTestProvider{name: "miaoxiang", item: chipFallbackItem("miaoxiang", model.QualityDegraded)}
 	svc := chipFallbackService(nil, first, duplicate, fallback)
-	svc.SetSupplementProviders([]provider.SupplementProvider{nil})
 
 	got, hit, err := svc.ChipDistribution(context.Background(), "600519.SH")
 	if err != nil || hit {
