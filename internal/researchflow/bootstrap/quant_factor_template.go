@@ -71,7 +71,6 @@ func buildQuantFactorWorkflowTemplate(
 	}
 	value := template.WorkflowTemplate{
 		Ref:                   quantFactorWorkflowTemplateRef,
-		Version:               quantFactorWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantFactorParameterSchemaRef,

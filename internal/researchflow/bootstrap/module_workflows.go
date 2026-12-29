@@ -31,7 +31,6 @@ type ModuleWorkflowSet struct {
 // 也会在 OutputKind 归一化规则变化时出现两处判断漂移。
 type WorkflowTemplateSummary struct {
 	Ref                   string
-	Version               string
 	OutputKind            string
 	CompleteReport        bool
 	OutputRegistryVersion string

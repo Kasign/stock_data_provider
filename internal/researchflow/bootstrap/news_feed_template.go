@@ -73,7 +73,6 @@ func buildNewsFeedWorkflowTemplate(
 
 	value := template.WorkflowTemplate{
 		Ref:                   newsFeedWorkflowTemplateRef,
-		Version:               newsFeedWorkflowTemplateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    newsFeedParameterSchemaRef,

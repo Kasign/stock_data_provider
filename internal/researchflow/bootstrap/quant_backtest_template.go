@@ -64,7 +64,7 @@ func buildQuantBacktestWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant backtest Output Registry entry does not match its Stage contract")
 	}
 	value := template.WorkflowTemplate{
-		Ref: quantBacktestWorkflowTemplateRef, Version: quantBacktestWorkflowTemplateVersion,
+		Ref: quantBacktestWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantBacktestParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(),
