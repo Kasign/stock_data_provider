@@ -226,7 +226,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	warmupSummary := quantstage.DailyBacktestWarmupSummary{
 		Status: warmupInput.Status, StartDate: warmupInput.StartDate, EndDate: warmupInput.EndDate,
-		TradingCalendarRef:    warmupInput.TradingCalendarRef,
+		TradingCalendarRef:         warmupInput.TradingCalendarRef,
+		CoverageTradingCalendarRef: warmupInput.CoverageTradingCalendarRef,
 		CalendarQualityStatus: string(warmupInput.CalendarQualityStatus),
 		TradingDayCount:       len(warmupInput.TradingDates), UsableBarCount: len(warmupInput.Bars),
 		ExcludedBarCount: len(warmupInput.ExcludedBars), CoverageEvidence: warmupCoverage,
