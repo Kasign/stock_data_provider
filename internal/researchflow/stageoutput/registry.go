@@ -72,6 +72,7 @@ func NewRegistry(entries []Entry) (*Registry, error) {
 		if a.OutputType != b.OutputType {
 			return a.OutputType < b.OutputType
 		}
+		return false
 	})
 	registry := &Registry{entries: make(map[entryKey]Entry, len(copyEntries))}
 	fingerprintEntries := make([]fingerprintEntry, 0, len(copyEntries))
