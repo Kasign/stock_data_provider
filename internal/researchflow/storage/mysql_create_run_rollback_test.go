@@ -69,9 +69,9 @@ func TestMariaDBCreateRunAtomicRollsBackPartialWrites(t *testing.T) {
 		},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "rollback-create-template", TemplateVersion: "v1",
+			TemplateRef: "rollback-create-template", 
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "rollback-create-correlation-" + suffix,
 		},
@@ -81,7 +81,7 @@ func TestMariaDBCreateRunAtomicRollsBackPartialWrites(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "rollback-create-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "rollback-create-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
