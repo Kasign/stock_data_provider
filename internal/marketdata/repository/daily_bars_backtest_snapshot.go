@@ -43,11 +43,11 @@ func (s *Store) SaveDailyBarsBacktestSnapshot(ctx context.Context, snapshot app.
 	}
 	m := snapshot.Manifest
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
-(snapshot_ref,payload_kind,manifest_fingerprint,payload_fingerprint,manifest_schema_version,payload_schema_version,manifest_json,payload_json,created_at)
+(snapshot_ref,payload_kind,manifest_fingerprint,payload_fingerprint,manifest_json,payload_json,created_at)
 VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		m.SnapshotRef, app.DailyBarsBacktestPayloadKind, m.ManifestFingerprint, snapshot.PayloadFingerprint,
-		m.SchemaVersion, snapshot.Payload.SchemaVersion, string(manifestJSON), string(payloadJSON))
+		string(manifestJSON), string(payloadJSON))
 	if err != nil {
 		return fmt.Errorf("persist daily-bars backtest snapshot: %w", err)
 	}
@@ -76,7 +76,7 @@ func (s *Store) GetDailyBarsBacktestSnapshot(ctx context.Context, ref string) (a
 	}
 	var mf, pf, mv, pv string
 	var mj, pj []byte
-	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint,payload_fingerprint,manifest_schema_version,payload_schema_version,manifest_json,payload_json
+	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint,payload_fingerprint,manifest_json,payload_json
 FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payload_kind=?`, ref, app.DailyBarsBacktestPayloadKind).
 		Scan(&mf, &pf, &mv, &pv, &mj, &pj)
 	if errors.Is(err, sql.ErrNoRows) {
