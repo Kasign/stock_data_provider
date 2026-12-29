@@ -41,7 +41,6 @@ type strategyRunInputEnvelope struct {
 
 type strategyRunStageParameters struct {
 	StrategyRef     string `json:"strategy_ref"`
-	StrategyVersion uint64 `json:"strategy_version"`
 }
 
 // PrepareCreateRunParameters 将策略定义复制到 Run 输入快照，并用快照规则覆盖前端传入的 factor_codes。
@@ -83,10 +82,9 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	if err != nil {
 		return nil, fmt.Errorf("load current Quant strategy %s: %w", stage.StrategyRef, err)
 	}
-	if current.Ref != stage.StrategyRef || current.CurrentVersion == 0 {
+	if current.Ref != stage.StrategyRef {
 		return nil, errors.New("Quant strategy reader returned an invalid current strategy")
 	}
-	stage.StrategyVersion = current.CurrentVersion
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -181,17 +179,16 @@ func (p *StrategyRunInputPreparer) prepareBacktestParameters(
 	}
 	var selection strategyRunStageParameters
 	if err := json.Unmarshal(parameters, &selection); err != nil ||
-		selection.StrategyRef == "" || selection.StrategyVersion == 0 {
+		selection.StrategyRef == "" {
 		return nil, errors.New("quant.backtest strategy_ref and strategy_version are required")
 	}
 	current, err := p.versions.Get(ctx, selection.StrategyRef)
 	if err != nil {
 		return nil, fmt.Errorf("load current Quant backtest strategy %s: %w", selection.StrategyRef, err)
 	}
-	if current.Ref != selection.StrategyRef || current.CurrentVersion == 0 {
+	if current.Ref != selection.StrategyRef {
 		return nil, errors.New("Quant backtest strategy reader returned an invalid current strategy")
 	}
-	values["strategy_version"], _ = json.Marshal(current.CurrentVersion)
 	definition, err := json.Marshal(current.Definition)
 	if err != nil {
 		return nil, fmt.Errorf("encode Quant backtest strategy definition: %w", err)

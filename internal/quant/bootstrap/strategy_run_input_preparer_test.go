@@ -11,7 +11,7 @@ import (
 )
 
 type strategyVersionReaderFake struct {
-	version    quantstrategy.Version
+	version    quantstrategy.Strategy
 	err        error
 	gotRef     string
 	gotVersion uint64
@@ -20,13 +20,13 @@ type strategyVersionReaderFake struct {
 func (fake *strategyVersionReaderFake) Get(_ context.Context, ref string) (quantstrategy.Strategy, error) {
 	fake.gotRef = ref
 	return quantstrategy.Strategy{
-		Ref: fake.version.StrategyRef, CurrentVersion: fake.version.Number, Definition: fake.version.Definition,
+		Ref: fake.version.Ref, Definition: fake.version.Definition,
 	}, fake.err
 }
 
 func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *testing.T) {
-	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
-		StrategyRef: "strategy-1",
+	reader := &strategyVersionReaderFake{version: quantstrategy.Strategy{
+		Ref: "strategy-1",
 		Number:      7,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[
@@ -43,7 +43,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	}
 	input := json.RawMessage(`{"stages":{
 		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":6},
-		"quant.strategy.evaluate":{"strategy_ref":"strategy-1","strategy_version":7}
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-1"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
 		context.Background(), time.Time{}, "idem-1", "quant.research", "1.3.0", input,
@@ -99,14 +99,14 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
 		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
-	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
-		StrategyRef: "strategy-backtest", Number: 3, Definition: definition,
+	reader := &strategyVersionReaderFake{version: quantstrategy.Strategy{
+		Ref: "strategy-backtest", Definition: definition,
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := json.RawMessage(`{"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy-backtest","strategy_version":3,"config":{"initial_cash":"100000"}}`)
+	input := json.RawMessage(`{"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy-backtest","config":{"initial_cash":"100000"}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.backtest", "", input)
 	if err != nil {
 		t.Fatal(err)
@@ -127,8 +127,8 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 }
 
 func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
-	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
-		StrategyRef: "strategy-2",
+	reader := &strategyVersionReaderFake{version: quantstrategy.Strategy{
+		Ref: "strategy-2",
 		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"0"}]},
@@ -141,7 +141,7 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 	}
 	input := json.RawMessage(`{"stages":{
 		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
-		"quant.strategy.evaluate":{"strategy_ref":"strategy-2","strategy_version":1}
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-2"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input)
 	if err != nil {
@@ -165,8 +165,8 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 }
 
 func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
-	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
-		StrategyRef: "strategy-3",
+	reader := &strategyVersionReaderFake{version: quantstrategy.Strategy{
+		Ref: "strategy-3",
 		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},
@@ -179,7 +179,7 @@ func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 	}
 	input := json.RawMessage(`{"stages":{
 		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
-		"quant.strategy.evaluate":{"strategy_ref":"strategy-3","strategy_version":1}
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-3"}
 	}}`)
 	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
 		t.Fatal("metric without a published producer must not be silently omitted")
@@ -194,7 +194,7 @@ func TestStrategyRunInputPreparerPropagatesVersionReadError(t *testing.T) {
 	}
 	input := json.RawMessage(`{"stages":{
 		"quant.factor":{"factor_codes":[],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
-		"quant.strategy.evaluate":{"strategy_ref":"strategy-4","strategy_version":2}
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-4"}
 	}}`)
 	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
 		t.Fatal("strategy version lookup error was ignored")
@@ -218,16 +218,16 @@ func TestStrategyRunInputPreparerRejectsMismatchedVersionIdentity(t *testing.T) 
 	}{
 		{
 			name:    "different strategy",
-			version: quantstrategy.Version{StrategyRef: "another-strategy", Number: 7},
+			version: quantstrategy.Strategy{StrategyRef: "another-strategy", Number: 7},
 		},
 		{
 			name:    "different version",
-			version: quantstrategy.Version{StrategyRef: "strategy-1", Number: 8},
+			version: quantstrategy.Strategy{Ref: "strategy-1", Number: 8},
 		},
 	}
 	input := json.RawMessage(`{"stages":{
 		"quant.factor":{"factor_codes":[],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
-		"quant.strategy.evaluate":{"strategy_ref":"strategy-1","strategy_version":7}
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-1"}
 	}}`)
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
