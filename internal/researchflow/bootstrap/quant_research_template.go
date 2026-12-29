@@ -37,7 +37,7 @@ type quantResearchTemplateContract struct {
 	RiskStageCode                     string
 	StrategyStageCode                 string
 	StageDescriptors                  []stageport.OutputRegistryDescriptor
-	StageDiscriminators               [][3]string
+	StageDiscriminators               [][2]string
 }
 
 // buildQuantResearchOutputRegistry 构建 quant.research 模板的合并 Output Registry。
@@ -54,8 +54,8 @@ func buildQuantResearchOutputRegistry(
 		}
 		entry := descriptor.Entries[0]
 		d := discriminators[i]
-		if entry.StageCode != d[0] || entry.OutputType != d[1] || entry.SchemaVersion != d[2] {
-			return nil, fmt.Errorf("combined Quant Output Registry: entry mismatch %s/%s@%s", d[0], d[1], d[2])
+		if entry.StageCode != d[0] || entry.OutputType != d[1] {
+			return nil, fmt.Errorf("combined Quant Output Registry: entry mismatch %s/%s", d[0], d[1])
 		}
 		entries = append(entries, entry)
 	}
