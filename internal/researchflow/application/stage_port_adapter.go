@@ -127,7 +127,7 @@ func BuildStageOutputRegistry(descriptor stageport.OutputRegistryDescriptor) (*s
 			QualitySummaryValidator: stageoutput.ValidatorFunc(item.QualitySummaryValidator),
 		})
 	}
-	return stageoutput.NewRegistry(descriptor.Version, entries)
+	return stageoutput.NewRegistry(entries)
 }
 
 var _ StageExecutor = stagePortAdapter{}

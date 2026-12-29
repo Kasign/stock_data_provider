@@ -41,7 +41,7 @@ func (set *StageOutputRegistrySet) Resolve(fingerprint string) (StageOutputRegis
 	if set == nil || strings.TrimSpace(fingerprint) == "" {
 		return nil, ErrStageOutputRegistryNotFound
 	}
-	registry, exists := set.registries[version]
+	registry, exists := set.registries[fingerprint]
 	if !exists {
 		return nil, fmt.Errorf("%w: %s", ErrStageOutputRegistryNotFound, fingerprint)
 	}
