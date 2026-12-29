@@ -154,7 +154,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 			ResourcePolicyRefs: []string{stageport.QuantDailyBarsProvidersRef},
 		})
 		c.declaration.OutputRegistries = append(c.declaration.OutputRegistries,
-			dailyBacktestOutputLegacyDescriptor(), DailyBacktestOutputDescriptor())
+			DailyBacktestOutputLegacyDescriptor(), DailyBacktestOutputDescriptor())
 	}
 	c.strategyDefinitions = definitions
 	c.strategyEvaluationConfigured = true
