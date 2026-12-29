@@ -211,7 +211,6 @@ func buildTradingStatusFactsPayload(
 		return app.SecurityTradingStatusFactsPayload{}, errors.New("trading-status facts source record has no source")
 	}
 	return app.SecurityTradingStatusFactsPayload{
-		SchemaVersion: app.SecurityTradingStatusFactsPayloadSchemaVersion,
 		PayloadKind:   app.SecurityTradingStatusFactsPayloadKind,
 		Symbol:        symbol,
 		TradeDate:     tradeDate,
