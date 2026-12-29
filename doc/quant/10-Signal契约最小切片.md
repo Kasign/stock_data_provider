@@ -9,7 +9,7 @@
 1.4 的 `RiskDecision` 评估的是"某个待执行的候选交易"：没有候选，Risk 只能对空集合做评估，Facade/Stage 都是零调用方接口。旧链把这个对象叫 `CandidateSignal`（`internal/analysis/domain/types.go:320-335`），字段包含：
 
 ```
-id / symbol / strategy_id / strategy_version / direction / signal_at / valid_until /
+id / symbol / strategy_id / direction / signal_at / valid_until /
 entry_rule / exit_rule / invalidation_rule / expected_hold_days /
 reference_price(float64) / evidence_refs / attributes
 ```
@@ -26,7 +26,7 @@ reference_price(float64) / evidence_refs / attributes
 | `symbol` | string | 证券代码；不做规范化（规范化属 Data 入口边界） |
 | `direction` | enum `long`/`close` | v1 不含 `short`：融券规则未进入本契约 |
 | `status` | enum `candidate`/`invalidated` | 生命周期状态；失效信号仍保留以便审计 |
-| `strategy_ref` | object `{id, version}` | 产出该信号的策略身份与版本 |
+| `strategy_ref` | string | 产出该信号的策略标识；执行时使用 Run 输入快照，不引用策略历史版本 |
 | `system_as_of` | string | RFC3339Nano UTC `Z`；拒绝偏移时区与尾部冗余零 |
 | `trade_date` | string | `YYYY-MM-DD`；Schema 校验形状，Go 补充真实日历日期 |
 | `evidence_refs` | array\<string\> | 非空、去重、每项非空；指向已授权 Quant 结果（如 TrendResult result_id） |
@@ -44,7 +44,7 @@ reference_price(float64) / evidence_refs / attributes
 |---|---|---|
 | `id` | `signal_id` | 重命名，语义不变（仍是不透明标识） |
 | `symbol` | `symbol` | 保留 |
-| `strategy_id` + `strategy_version` | `strategy_ref{id,version}` | 合并为结构化引用，避免两个平行字符串 |
+| `strategy_id` | `strategy_ref` | 保留策略标识；具体执行定义由所属 Run 输入快照确定 |
 | `direction` | `direction`（`long`/`close`） | 旧链只有 `long_candidate`；`close` 为新枚举值，不表示旧行为 |
 | `signal_at` | `system_as_of` | 语义从"信号时间"改为"系统观察时点"，符合 GOV-CTR-002 |
 | — | `trade_date` | 新增：信号所属交易日与观察时点分离 |

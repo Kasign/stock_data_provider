@@ -42,24 +42,9 @@
       ]
     },
     "strategy_ref": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "version"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-        },
-        "version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-        }
-      }
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\\\S(?:[\\\\s\\\\S]*\\\\S)?$"
     },
     "system_as_of": {
       "type": "string",

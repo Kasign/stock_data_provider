@@ -41,12 +41,6 @@ const (
 	StatusInvalidated Status = "invalidated"
 )
 
-// StrategyRef 标识产出该信号的策略与版本，供审计与跨 Run 复现。
-type StrategyRef struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-}
-
 // Signal 是 QNT-CTR-006 Signal 1.0.0 的强类型表示。
 // 证据必须是已授权的 Quant 结果引用（例如 TrendResult/Factor 的 result_id），
 // 由上游保证可解析；本 DTO 只校验引用形状，不校验存在性（存在性属授权读取链路）。
@@ -56,7 +50,7 @@ type Signal struct {
 	// Direction 与 Status 独立取值：契约不允许由方向推出状态或反之。
 	Direction    Direction   `json:"direction"`
 	Status       Status      `json:"status"`
-	StrategyRef  StrategyRef `json:"strategy_ref"`
+	StrategyRef  string      `json:"strategy_ref"`
 	SystemAsOf   string      `json:"system_as_of"`
 	TradeDate    string      `json:"trade_date"`
 	EvidenceRefs []string    `json:"evidence_refs"`
@@ -70,7 +64,7 @@ type Signal struct {
 func (s Signal) Validate() error {
 	if !canonicalIdentity(s.SignalID) || !canonicalIdentity(s.Symbol) ||
 		!validDirection(s.Direction) || !validStatus(s.Status) ||
-		!canonicalIdentity(s.StrategyRef.ID) || !canonicalIdentity(s.StrategyRef.Version) ||
+		!canonicalIdentity(s.StrategyRef) ||
 		!canonicalUTCTimestamp(s.SystemAsOf) || !canonicalTradeDate(s.TradeDate) ||
 		!canonicalIdentity(s.StrategyRuleSetVersion) {
 		return ErrInvalidSignal

@@ -3,10 +3,7 @@
   "symbol": "600000.SH",
   "direction": "long",
   "status": "candidate",
-  "strategy_ref": {
-    "id": "quant.trend.close_only",
-    "version": "1.0.0"
-  },
+  "strategy_ref": "quant.trend.close_only",
   "system_as_of": "2026-11-26T07:05:00Z",
   "trade_date": "2026-11-26",
   "evidence_refs": [
