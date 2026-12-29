@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	CrossSectionalResearchPayloadKind          = "cross_sectional_research_panel"
+	CrossSectionalResearchPayloadKind = "cross_sectional_research_panel"
 )
 
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
