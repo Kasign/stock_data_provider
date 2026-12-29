@@ -135,6 +135,15 @@ func (repository *stockQAHTTPTestRepository) ListRecentMessages(_ context.Contex
 	return append([]stockqa.Message(nil), messages[start:]...), nil
 }
 
+func newStockQAConversationApplicationForTest(t *testing.T, repository stockqa.ConversationRepository) *stockqa.ConversationApplication {
+	t.Helper()
+	application, err := stockqa.NewConversationApplication(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return application
+}
+
 func newStockQAConversationTestHandler(t *testing.T, repository stockqa.ConversationRepository) http.Handler {
 	t.Helper()
 	conversationApplication, err := stockqa.NewConversationApplication(repository)
@@ -325,7 +334,7 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 			Subject: "worker", Scopes: []string{security.ScopeResearchRead},
 		}},
 		cookie:              security.SessionCookieConfig{Name: "owner_session"},
-		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+		conversationApplication: newStockQAConversationApplicationForTest(t, repository),
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
 	if err != nil {
