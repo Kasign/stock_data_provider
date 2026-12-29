@@ -141,7 +141,7 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"999"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"999"}]}}`)
 	input := StrategyDailyBacktestInput{
-		Version: version, SecurityID: testStrategySecurityID,
+		Strategy: version, SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-13", SystemAsOf: testStrategySystemAsOf,
 		Bars: bars, ExcludedDates: []string{"2026-01-07"},
 		Config: quantbacktest.Config{
@@ -207,7 +207,7 @@ func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.
 		TradeDate: "2026-01-06", Open: "16", Close: "16", QualityStatus: "valid",
 	}}
 	input := StrategyDailyBacktestInput{
-		Version: version, SecurityID: testStrategySecurityID,
+		Strategy: version, SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
 		WarmupBars: warmup, Bars: formal,
 		Config: quantbacktest.Config{
