@@ -60,7 +60,6 @@ func (f *dataAuthorizationDecisionStoreFake) GetDataAuthorizationDecision(_ cont
 func newDataAuthorizationTestOwner(t *testing.T, now time.Time) (*DataAuthorizationOwner, *dataAuthorizationPolicyStoreFake, *dataAuthorizationDecisionStoreFake) {
 	t.Helper()
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:quant"},
 		AllowedPurposes: []string{"quant_analysis"},
