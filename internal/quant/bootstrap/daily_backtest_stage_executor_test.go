@@ -269,7 +269,12 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 				StrategyRef string `json:"strategy_ref"`; StrategyVersion uint64 `json:"strategy_version"`; StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
 				Config quantbacktest.Config `json:"config"`
 			}{Symbol:"600036.SH", StartDate:"2026-01-01", EndDate:"2026-01-09", Limit:100,
-				StrategyRef:"strategy_backtest_test", StrategyVersion:1, StrategyDefinition:version.Definition,
+				StrategyRef:"strategy_backtest_test", StrategyVersion:1, StrategyDefinition:func() quantstrategy.Definition {
+					raw, _ := json.Marshal(version.Definition)
+					var definition quantstrategy.Definition
+					_ = json.Unmarshal(raw, &definition)
+					return definition
+				}(),
 				Config:quantbacktest.Config{InitialCash:"100000", TradeUnit:100, BuyFeeRate:"0.0003", SellFeeRate:"0.0003", SellTaxRate:"0.0005", SlippageRate:"0.001", MinimumFee:"5"}})
 			return encoded
 		}(),
