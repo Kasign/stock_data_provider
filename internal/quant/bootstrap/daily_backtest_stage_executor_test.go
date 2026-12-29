@@ -379,3 +379,40 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 		t.Fatalf("post-exclusion metric warm-up was not preserved: %+v", output.Result.DecisionOutcomes)
 	}
 }
+
+
+func TestDailyBacktestStageExecutorDegradesButContinuesWithoutWarmup(t *testing.T) {
+	fixture, executor, request := newDailyBacktestStageFixture(t, false)
+	fixture.snapshot.Payload.Warmup = quantcontract.DailyBarsBacktestWarmup{
+		Status: "unavailable", CalendarQualityStatus: "unknown",
+		CalendarQualityReasons: []string{}, TradingDates: []string{},
+		CoverageEvidence: quantcontract.DailyBarsBacktestCoverage{
+			CalendarQualityStatus: "unknown", Warnings: []string{},
+		},
+		Sources: []quantcontract.DailyBarsBacktestSource{},
+		Bars: []quantcontract.DailyBarsBacktestBar{},
+		ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
+		Warnings: []string{"warmup_trading_calendar_unavailable"},
+	}
+	result, err := executor.ExecuteStage(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ExecuteStage() should preserve the formal backtest: %v", err)
+	}
+	if result.AttemptStatus != stageport.AttemptDegraded || result.StageStatus != stageport.StageDegraded ||
+		result.ProviderResult == nil {
+		t.Fatalf("missing warm-up should degrade, not block, the formal backtest: %+v", result)
+	}
+	var output quantstage.DailyBacktestOutput
+	if err := json.Unmarshal(result.ProviderResult.Payload, &output); err != nil {
+		t.Fatal(err)
+	}
+	if output.Warmup.Status != "unavailable" || output.QualityStatus != "degraded" ||
+		len(output.Result.Daily) != len(fixture.snapshot.Payload.Bars) {
+		t.Fatalf("formal ledger must survive unavailable warm-up: %+v", output)
+	}
+	for _, outcome := range output.Result.DecisionOutcomes {
+		if outcome.DecisionDate == "2026-01-01" && outcome.Status != "not_evaluable" {
+			t.Fatalf("first formal day should remain not_evaluable without history: %+v", outcome)
+		}
+	}
+}
