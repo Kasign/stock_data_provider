@@ -135,8 +135,8 @@ func applicationRunSummaryForTest() *application.ResultSummarySnapshot {
 func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
 	request := CreateRunRequest{
 		IdempotencyKey: "idem_missing_refs",
-		TemplateRef: "daily",
-		Parameters:  json.RawMessage(`{}`),
+		TemplateRef:    "daily",
+		Parameters:     json.RawMessage(`{}`),
 	}
 	command := request.ToApplicationCommand()
 	if command.InputSnapshotRefs != nil {
@@ -190,7 +190,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 
 func TestCreateRunRequestMapsToIsolatedApplicationCommand(t *testing.T) {
 	request := CreateRunRequest{
-		IdempotencyKey: "idem_1",
+		IdempotencyKey:    "idem_1",
 		TemplateRef:       "daily",
 		InputSnapshotRefs: []string{"snapshot_1"},
 		Parameters:        json.RawMessage(`{"symbol":"600036.SH"}`),
