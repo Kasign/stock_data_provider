@@ -32,10 +32,6 @@ var (
 	ErrEventResourceLimitExceeded = errors.New("notification: event resource limit exceeded")
 )
 
-type SchemaKey struct {
-	EventType string
-}
-
 type registryEntry struct {
 	sourceModule string
 	digest       string
