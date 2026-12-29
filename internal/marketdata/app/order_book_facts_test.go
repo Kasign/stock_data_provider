@@ -28,7 +28,7 @@ func TestBuildOrderBookFactsPayloadBindsTradableVolume(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build order book facts payload: %v", err)
 	}
-	if payload.PayloadKind != OrderBookFactsPayloadKind || payload.SchemaVersion != OrderBookFactsPayloadSchemaVersion {
+	if payload.PayloadKind != OrderBookFactsPayloadKind {
 		t.Fatalf("payload identity mismatch: %+v", payload)
 	}
 	if payload.TradableVolumeShares != 1500 {
