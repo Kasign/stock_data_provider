@@ -618,15 +618,5 @@ func (s *DataService) buildProviderProbeJobs(
 	for _, p := range s.chipDistributionProviders {
 		add(p.Name(), "chip_distribution", probeChipDistribution(p))
 	}
-	// 补充数据源（如 MiaoXiang）不进入 capability 列表，但在实际请求中会参与
-	// chip/capital-flow 的兜底；探测必须覆盖它们，否则失败原因不可见。
-	for _, p := range s.supplementProviders {
-		if capability, ok := p.(provider.CapitalFlowProvider); ok {
-			add(p.Name(), "capital_flow", probeCapitalFlow(capability))
-		}
-		if capability, ok := p.(provider.ChipDistributionProvider); ok {
-			add(p.Name(), "chip_distribution", probeChipDistribution(capability))
-		}
-	}
 	return jobs
 }
