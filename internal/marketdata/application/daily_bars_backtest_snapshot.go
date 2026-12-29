@@ -344,7 +344,7 @@ func (r *AuthorizedDailyBarsBacktestSnapshotReader) Read(ctx context.Context, sn
 	if json.Unmarshal(decision.PolicySnapshot, &policySnapshot) != nil {
 		return app.DailyBarsBacktestSnapshot{}, ErrDataAuthorizationInvalid
 	}
-	ref.AuthorizationRef != authorizationRef || ref.PolicyOwner != "data" ||
+	if ref.AuthorizationRef != authorizationRef || ref.PolicyOwner != "data" ||
 		ref.Decision != "allowed" || ref.ContentLevel != "full" || ref.SubjectRef != subject || ref.ResourceRef != snapshotRef ||
 		ref.PurposeCode != purpose || len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
 		policySnapshot.SnapshotRef != ref.PolicyVersion ||
