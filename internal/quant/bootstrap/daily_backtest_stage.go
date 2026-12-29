@@ -121,7 +121,6 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		snapshot.StartDate != parameters.StartDate || snapshot.EndDate != parameters.EndDate ||
 		snapshot.SystemAsOf != formatStageSystemAsOf(request.SystemAsOf) ||
 		snapshot.AdjustmentBasis != "none" ||
-		snapshot.Payload.SchemaVersion != quantcontract.DailyBarsBacktestPayloadSchemaVersion ||
 		snapshot.Payload.PayloadKind != quantcontract.DailyBarsBacktestPayloadKind ||
 		snapshot.Payload.Symbol != parameters.Symbol ||
 		snapshot.Payload.StartDate != parameters.StartDate || snapshot.Payload.EndDate != parameters.EndDate ||
@@ -252,7 +251,6 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
-		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
 		RunRef:        request.RunRef, StrategyRef: strategyValue.Ref,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
@@ -277,7 +275,6 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:    quantstage.DailyBacktestOutputType,
-		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
 		Payload:       payload, QualitySummary: qualityJSON,
 	}
 	if qualityStatus == "degraded" {

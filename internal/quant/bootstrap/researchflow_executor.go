@@ -192,7 +192,6 @@ func (executor quantSMA20StageExecutor) ExecuteStage(ctx context.Context, reques
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.SMA20OutputType,
-		SchemaVersion:  quantstage.SMA20SchemaVersion,
 		Payload:        payload,
 		QualitySummary: qualityJSON,
 		DiagnosticRefs: []string{},
@@ -322,11 +321,11 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 	if len(outputs) == 0 || len(outputs) != len(qualities) {
 		return quantStageFailed(request, "quant_factor_result_status_invalid", errors.New("Factor outputs and quality summaries do not match")), nil
 	}
-	payload, err := json.Marshal(quantstage.FactorBatchOutput{SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: outputs})
+	payload, err := json.Marshal(quantstage.FactorBatchOutput{Results: outputs})
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_output_encoding_failed", err), nil
 	}
-	qualityJSON, err := json.Marshal(quantstage.FactorBatchQualitySummary{SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: qualities})
+	qualityJSON, err := json.Marshal(quantstage.FactorBatchQualitySummary{Results: qualities})
 	if err != nil {
 		return quantStageFailed(request, "quant_factor_quality_encoding_failed", err), nil
 	}
@@ -336,7 +335,7 @@ func (executor quantFactorStageExecutor) ExecuteStage(ctx context.Context, reque
 	if err := quantstage.ValidateFactorBatchQualitySummaryJSON(qualityJSON); err != nil {
 		return quantStageFailed(request, "quant_factor_quality_invalid", err), nil
 	}
-	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorOutputType, SchemaVersion: quantstage.FactorBatchSchemaVersion, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
+	providerResult := &stageport.ProviderResult{OutputType: quantstage.FactorOutputType, Payload: payload, QualitySummary: qualityJSON, DiagnosticRefs: []string{}}
 	for _, output := range outputs {
 		if output.MetricStatus == "insufficient_data" {
 			return stageport.StageExecutionResult{AttemptStatus: stageport.AttemptDegraded, StageStatus: stageport.StageDegraded, ProviderResult: providerResult, ReasonCodes: []string{"quant_factor_insufficient_data"}}, nil
@@ -423,7 +422,6 @@ func (executor quantTrendStageExecutor) ExecuteStage(
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.TrendOutputType,
-		SchemaVersion:  quantstage.TrendSchemaVersion,
 		Payload:        payload,
 		QualitySummary: qualityJSON,
 		DiagnosticRefs: []string{},
@@ -547,7 +545,6 @@ func (executor quantRiskStageExecutor) ExecuteStage(
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType:     quantstage.RiskOutputType,
-		SchemaVersion:  quantstage.RiskSchemaVersion,
 		Payload:        payload,
 		QualitySummary: qualityJSON,
 		DiagnosticRefs: []string{},
