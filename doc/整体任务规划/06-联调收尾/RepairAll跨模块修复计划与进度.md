@@ -1,3 +1,14 @@
+## 2026-12-29 Report Evidence UTC 修复与完整 CI 验证
+
+- **代码基线**：当前 `repair_all` HEAD 为 `c110ee100926f22c1ae9fcca030d71e5381b8f16`。
+- **Report Evidence UTC 判断修复**：`internal/server/bootstrap/report_projection.go` 不再通过 `time.Location()` 对象身份判断 UTC，而是读取 `Zone()` 的实际 UTC offset；零偏移时区均可作为合法 cutoff，非零偏移仍拒绝进入 Evidence 读取链路。
+- **回归测试**：`report_projection_test.go` 覆盖 `time.FixedZone("zero-offset", 0)` 的等价零偏移时区接受路径，以及非零偏移 cutoff 的拒绝路径；拒绝路径同时断言不会调用 News read/import/ledger。
+- **CI 验证**：当前 SHA 的 Required Checks Run `52437800656`、Integration CI Run `52437800765`、Go Test Suite Run `52437800651` 均已完成且成功。覆盖 Root Go tests/race/vet、模块依赖边界、Research/Researchflow/MarketData tests/race/vet、News/Research/Researchflow/Notification/MarketData MariaDB 集成、WorkerStore、Compose 校验、Docker 镜像构建及 WebUI 检查。
+- **验证边界**：以上证明代码和自动化集成范围通过，不代表 NAS 部署、真实 Provider 数据、真实 LLM Gateway 或真实 Run 已验收。
+- **下一步**：继续对 Research/News/Report Evidence 及 StockQA 等模块做消费者导向的跨模块审查；只修复能从代码证明且影响实际行为的问题，避免重复协议和过度校验。
+
+---
+
 ## 2026-12-29 跨模块边界复核续记与 CI 验证收口
 
 - **代码基线**：本轮开始时 `repair_all` HEAD 为 `c538cb4f312df73a0780b2d5cad536cd38148fd0`。
