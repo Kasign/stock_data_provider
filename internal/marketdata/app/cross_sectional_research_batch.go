@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	CrossSectionalResearchBatchPayloadKind           = "cross_sectional_research_panel_batch"
-	MaxCrossSectionalResearchBatchSize               = 500
+	CrossSectionalResearchBatchPayloadKind = "cross_sectional_research_panel_batch"
+	MaxCrossSectionalResearchBatchSize     = 500
 )
 
 // CrossSectionalResearchBatchPayload 是 Data 自有的批次父级 Payload。
@@ -38,8 +38,7 @@ type CrossSectionalResearchBatchSnapshot struct {
 
 // Validate 检查批次身份、日期顺序、统一研究截止时间和共享交易日历。
 func (p CrossSectionalResearchBatchPayload) Validate() error {
-	if
-		p.PayloadKind != CrossSectionalResearchBatchPayloadKind ||
+	if p.PayloadKind != CrossSectionalResearchBatchPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.CallerRef) ||
 		!validDailyBarsCloseSeriesPurpose(p.PurposeCode) ||
 		!validCanonicalCloseSeriesUTC(p.ResearchSystemAsOf) ||
@@ -155,7 +154,7 @@ func crossSectionalResearchBatchManifestJSON(payload CrossSectionalResearchBatch
 		LastDecisionDate   string `json:"last_decision_date"`
 		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{
-payload.CallerRef, payload.PurposeCode,
+		payload.CallerRef, payload.PurposeCode,
 		payload.ResearchSystemAsOf, payload.TradingCalendarRef,
 		payload.Snapshots[0].Payload.DecisionDate,
 		payload.Snapshots[len(payload.Snapshots)-1].Payload.DecisionDate, payloadFingerprint,
