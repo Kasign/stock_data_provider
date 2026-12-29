@@ -44,8 +44,7 @@ func buildQuantRiskWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Risk parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != quantRiskParameterSchemaRef ||
-		schemaSnapshot.Version != quantRiskParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantRiskParameterSchemaRef || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
@@ -57,7 +56,7 @@ func buildQuantRiskWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant Risk applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType)
 	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
