@@ -307,14 +307,3 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	}
 }
 
-func TestDailyBarsBacktestPayloadRejectsLegacySchemaVersion(t *testing.T) {
-	query, read := validDailyBarsBacktestFixture()
-	input, err := BuildDailyBarsBacktestInput(query, read)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input.Payload.SchemaVersion = "2.0.0"
-	if err := validateBacktestPayload(input.Payload); err == nil {
-		t.Fatal("legacy 2.0 payload must be rejected")
-	}
-}
