@@ -17,7 +17,6 @@ type backtestWarmupReaderFake struct {
 	maxTradingDays int
 	barQuery       app.DailyBarsQuery
 	cutoff         time.Time
-
 }
 
 func (f *backtestWarmupReaderFake) GetTradingCalendarAsOf(_ context.Context, startDate, endDate string, _ time.Time) (app.TradingCalendarSnapshot, error) {
