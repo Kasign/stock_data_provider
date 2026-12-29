@@ -26,7 +26,7 @@ func validModuleCapabilities() ModuleCapabilities {
 		OutputRegistries: []OutputRegistryDescriptor{{
 			Entries: []OutputEntry{{
 				StageCode: "quant.sma20", OutputType: "quant.sma20",
-				PayloadSchemaRef: "quant/sma20.json",
+				PayloadSchemaRef:        "quant/sma20.json",
 				QualitySummarySchemaRef: "quant/sma20-quality.json",
 				PayloadValidator:        func(json.RawMessage) error { return nil },
 				QualitySummaryValidator: func(json.RawMessage) error { return nil },
