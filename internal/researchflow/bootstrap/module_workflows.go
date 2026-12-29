@@ -187,7 +187,7 @@ func BuildModuleWorkflowSet(
 			}
 			identity := quantStageTemplateIdentity{
 				RegistryFingerprint: registry.Fingerprint(), StageCode: entry.StageCode,
-				OutputType: entry.OutputType,
+				OutputType:       entry.OutputType,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 				ProviderCodes: append([]string(nil), providerCodes...),
 			}
