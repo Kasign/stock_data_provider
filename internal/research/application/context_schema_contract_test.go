@@ -15,7 +15,7 @@ import (
 // Context JSON Schema is consumed through the Application DTO, not the
 // internal Domain model. Keep both representations aligned at this boundary.
 func TestResearchContextApplicationDTOMatchesSchemaAndGolden(t *testing.T) {
-	schemaData, err := os.ReadFile("../context/schema/context-v1.schema.json")
+	schemaData, err := os.ReadFile("../context/schema/context.schema.json")
 	if err != nil {
 		t.Fatalf("read Context JSON Schema: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestResearchContextApplicationDTOMatchesSchemaAndGolden(t *testing.T) {
 		}
 	}
 
-	golden, err := os.ReadFile("../context/testdata/context_v1.golden.json")
+	golden, err := os.ReadFile("../context/testdata/context.golden.json")
 	if err != nil {
 		t.Fatalf("read Context v1 golden: %v", err)
 	}
@@ -56,10 +56,10 @@ func TestResearchContextApplicationDTOMatchesSchemaAndGolden(t *testing.T) {
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
-	if err := compiler.AddResource("research-context-v1.schema.json", mustApplicationSchemaDocument(t, schemaData)); err != nil {
+	if err := compiler.AddResource("research-context.schema.json", mustApplicationSchemaDocument(t, schemaData)); err != nil {
 		t.Fatalf("add Context JSON Schema: %v", err)
 	}
-	schema, err := compiler.Compile("research-context-v1.schema.json")
+	schema, err := compiler.Compile("research-context.schema.json")
 	if err != nil {
 		t.Fatalf("compile Context JSON Schema: %v", err)
 	}
