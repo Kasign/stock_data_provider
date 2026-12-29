@@ -56,14 +56,13 @@ func TestValidateDailyBacktestQualitySummaryKeepsStatusConsistentWithCoverage(t 
 	}
 }
 
-func TestDailyBacktestOutputRegistryUsesCurrentVersionOnly(t *testing.T) {
+func TestDailyBacktestOutputRegistryUsesCurrentDefinition(t *testing.T) {
 	current := DailyBacktestOutputDescriptor()
-	if current.Version != "1.1.1" || len(current.Entries) != 1 {
+	if len(current.Entries) != 1 {
 		t.Fatalf("unexpected backtest output registry: %+v", current)
 	}
 	entry := current.Entries[0]
-	if entry.SchemaVersion != "1.1.0" ||
-		entry.PayloadSchemaRef != "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.1.0.schema.json" {
+	if entry.PayloadSchemaRef != "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output.schema.json" {
 		t.Fatalf("backtest output registry must publish only the current schema: %+v", entry)
 	}
 }

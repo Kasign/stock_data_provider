@@ -20,10 +20,8 @@ import (
 const (
 	QuantStrategyEvaluationStageCode        = quantapplication.StrategyEvaluationStageCode
 	quantStrategyEvaluationOutputType       = quantstage.StrategyEvaluationOutputType
-	quantStrategyEvaluationSchemaVersion    = quantstage.StrategyEvaluationSchemaVersion
-	quantStrategyEvaluationRegistryVersion  = "2.1.0"
-	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
-	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json"
+	quantStrategyEvaluationPayloadSchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output.schema.json"
+	quantStrategyEvaluationQualitySchemaRef = "doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary.schema.json"
 )
 
 type strategyEvaluationUseCase interface {
@@ -79,7 +77,7 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_strategy_quality_encoding_failed", err), nil
 	}
 	output := &stageport.ProviderResult{
-		OutputType: quantStrategyEvaluationOutputType, SchemaVersion: quantStrategyEvaluationSchemaVersion,
+		OutputType: quantStrategyEvaluationOutputType,
 		Payload: payload, QualitySummary: quality,
 	}
 	if evaluation.Status == quantapplication.StrategyEvaluationNotEvaluable {
@@ -168,11 +166,9 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 // StrategyEvaluationOutputDescriptor 返回策略评估 Stage 的公开输出契约，供 Server 授权读取时复用同一份 Schema/校验器定义。
 func StrategyEvaluationOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
-		Version: quantStrategyEvaluationRegistryVersion,
 		Entries: []stageport.OutputEntry{{
 			StageCode:               QuantStrategyEvaluationStageCode,
 			OutputType:              quantStrategyEvaluationOutputType,
-			SchemaVersion:           quantStrategyEvaluationSchemaVersion,
 			PayloadSchemaRef:        quantStrategyEvaluationPayloadSchemaRef,
 			QualitySummarySchemaRef: quantStrategyEvaluationQualitySchemaRef,
 			PayloadValidator: stageport.PayloadValidator(func(raw json.RawMessage) error {

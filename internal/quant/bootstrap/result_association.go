@@ -106,7 +106,7 @@ func resultAssociationContracts() []quantapplication.ResultOutputContract {
 	for _, entry := range entries {
 		entry := entry
 		contracts = append(contracts, quantapplication.ResultOutputContract{
-			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+			StageCode: entry.StageCode, OutputType: entry.OutputType,
 			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
 			ExtractResultIDs: func(payload json.RawMessage) ([]string, error) {
