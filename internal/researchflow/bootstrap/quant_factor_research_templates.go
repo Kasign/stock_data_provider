@@ -45,7 +45,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 	applicable, reason, err := (quantFactorResearchApplicabilityEvaluator{}).Evaluate(
 		context.Background(),
 		template.ApplicabilityRule{
-			RuleRef: quantFactorResearchApplicabilityRuleRef, RuleVersion: quantFactorResearchApplicabilityVersion,
+			RuleRef: quantFactorResearchApplicabilityRuleRef,
 		},
 		parameters,
 	)
@@ -69,10 +69,10 @@ func buildQuantFactorResearchWorkflowTemplate(
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef: quantFactorResearchApplicabilityRuleRef, RuleVersion: quantFactorResearchApplicabilityVersion,
+				RuleRef: quantFactorResearchApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
-				Ref: "quant.factor.research.retry@1.0.0", MaxAttempts: 2, RetryableReasonCodes: []string{},
+				Ref: "quant.factor.research.retry", MaxAttempts: 2, RetryableReasonCodes: []string{},
 				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
@@ -114,7 +114,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	applicable, reason, err := (quantFactorResearchSeriesApplicabilityEvaluator{}).Evaluate(
 		context.Background(),
 		template.ApplicabilityRule{
-			RuleRef: quantFactorResearchSeriesApplicabilityRuleRef, RuleVersion: quantFactorResearchSeriesApplicabilityVersion,
+			RuleRef: quantFactorResearchSeriesApplicabilityRuleRef,
 		},
 		parameters,
 	)
@@ -138,10 +138,10 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef: quantFactorResearchSeriesApplicabilityRuleRef, RuleVersion: quantFactorResearchSeriesApplicabilityVersion,
+				RuleRef: quantFactorResearchSeriesApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
-				Ref: "quant.factor.research.series.retry@1.0.0", MaxAttempts: 2, RetryableReasonCodes: []string{},
+				Ref: "quant.factor.research.series.retry", MaxAttempts: 2, RetryableReasonCodes: []string{},
 				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
