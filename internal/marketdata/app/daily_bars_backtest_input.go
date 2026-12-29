@@ -61,7 +61,6 @@ type DailyBarsBacktestBar struct {
 
 	SourceRef            string        `json:"source_ref"`
 	SourceVersion        string        `json:"source_version"`
-	NormalizationVersion string        `json:"normalization_version"`
 	FetchedAt            *string       `json:"fetched_at,omitempty"`
 	NormalizedAt         *string       `json:"normalized_at,omitempty"`
 	RecordedAt           *string       `json:"recorded_at,omitempty"`
@@ -227,7 +226,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) ||
 			strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) ||
 			strings.TrimSpace(bar.NormalizationVersion) == "" {
-			excludeBar(bar, "source_or_normalization_version_missing")
+			excludeBar(bar, "source_version_missing")
 			continue
 		}
 		if len(query.AllowedProviderCodes) > 0 && !containsCloseSeriesProvider(query.AllowedProviderCodes, bar.Source) {
@@ -271,7 +270,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			TradeDate: bar.TradeDate, Open: exact.Open, High: exact.High, Low: exact.Low, Close: exact.Close,
 			OpenEvidence: openEvidence, HighEvidence: highEvidence, LowEvidence: lowEvidence, CloseEvidence: closeEvidence,
 			VolumeUnit: bar.VolumeUnit, AmountUnit: bar.AmountUnit,
-			SourceRef: bar.Source, SourceVersion: bar.SourceVersion, NormalizationVersion: bar.NormalizationVersion,
+			SourceRef: bar.Source, SourceVersion: bar.SourceVersion,
 			FetchedAt: optionalCloseSeriesTimeValue(bar.FetchedAt), NormalizedAt: optionalCloseSeriesTimeValue(bar.NormalizedAt),
 			RecordedAt: optionalCloseSeriesTime(bar.RecordedAt), SystemObservedAt: optionalCloseSeriesTime(bar.SystemObservedAt),
 			QualityStatus: bar.QualityStatus,
