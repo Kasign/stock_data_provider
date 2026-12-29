@@ -25,15 +25,15 @@ type RunFinalizationSnapshotStore interface {
 }
 
 type RunFinalizationRecord struct {
-	RunRef               string
-	ExpectedVersion      uint64
-	ResultSummaryRef     string
-	OutboxRef            string
-	TerminalStatus       domain.RunStatus
-	TerminationReason    string
-	Summary              domain.ResultSummary
-	ResultRef            string
-	ResultPayload        json.RawMessage
+	RunRef            string
+	ExpectedVersion   uint64
+	ResultSummaryRef  string
+	OutboxRef         string
+	TerminalStatus    domain.RunStatus
+	TerminationReason string
+	Summary           domain.ResultSummary
+	ResultRef         string
+	ResultPayload     json.RawMessage
 }
 
 // RunResultProjectionRequest carries only immutable Run identity to the
@@ -52,8 +52,8 @@ type RunResultProjectionRequest struct {
 // An empty projection means no report is available; it must never become an
 // empty-shell RunResult.
 type RunResultProjection struct {
-	ResultRef     string
-	Payload       json.RawMessage
+	ResultRef string
+	Payload   json.RawMessage
 }
 
 // RunResultProjector is the sole producer of a complete report projection.
@@ -137,7 +137,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	record := RunFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
 		ResultSummaryRef: summaryRef,
-		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
+		OutboxRef:        outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
 	// 每次终结都必须有可读取的报告。完整报告能生成时保存完整内容；
 	// 否则保存明确标记的诊断报告和 ResultSummary，绝不伪造缺失的事实或 Risk。
@@ -322,9 +322,9 @@ func validateRunResultProjection(projection *RunResultProjection, trustedRunRef 
 		return errors.New("Researchflow RunResult projection is incomplete or invalid")
 	}
 	var identity struct {
-		RunRef        string `json:"run_ref"`
-		SystemAsOf    string `json:"system_as_of"`
-		ReportStatus  string `json:"report_status"`
+		RunRef       string `json:"run_ref"`
+		SystemAsOf   string `json:"system_as_of"`
+		ReportStatus string `json:"report_status"`
 	}
 	if err := json.Unmarshal(projection.Payload, &identity); err != nil ||
 		identity.RunRef != trustedRunRef ||
