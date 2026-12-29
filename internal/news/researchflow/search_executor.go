@@ -250,7 +250,7 @@ func (e newsFeedStageExecutor) ExecuteStage(
 		return failedNewsFeedStage("news_feed_adapter_failed"), nil
 	}
 	providerResult := &stageport.ProviderResult{
-		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
+		OutputType: output.OutputType,
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
