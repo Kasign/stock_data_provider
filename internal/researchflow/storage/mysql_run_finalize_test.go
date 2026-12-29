@@ -145,7 +145,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 		},
 	}
 	input.ResultRef = "result-" + suffix
-	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
@@ -345,7 +345,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 	input.ResultSummaryRef = "result-summary-" + suffix
 	input.OutboxRef = "result-outbox-" + suffix
 	input.ResultRef = "result-result-" + suffix
-	input.	input.ResultPayload = payload
+	input.ResultPayload = payload
 	input.Summary.StageOutcomes = map[string]domain.StageStatus{"context": domain.StageSucceeded}
 	if updated, err := repository.FinalizeRun(ctx, input); err != nil || !updated {
 		t.Fatalf("FinalizeRun updated=%v err=%v", updated, err)
@@ -466,7 +466,7 @@ func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T
 		t.Run(name, func(t *testing.T) {
 			input := completeFinalizationForTest()
 			input.ResultRef = "result-1"
-			input.			input.ResultPayload = payload
+			input.ResultPayload = payload
 			_, err := repository.FinalizeRun(context.Background(), input)
 			if err == nil || errors.Is(err, sql.ErrConnDone) {
 				t.Fatalf("unbound RunResult payload reached database or passed: %v", err)
@@ -565,7 +565,7 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 		},
 	}
 	input.ResultRef = "result-cancel-" + suffix
-	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":         "cancelled",
 		"termination_reason": "user_cancelled",
@@ -708,7 +708,7 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		},
 	}
 	input.ResultRef = "rollback-result-" + suffix
-	input.	input.ResultPayload, _ = json.Marshal(map[string]any{
+	input.ResultPayload, _ = json.Marshal(map[string]any{
 		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
