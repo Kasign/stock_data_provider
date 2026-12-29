@@ -218,7 +218,6 @@ func publishLiveChainLimitPoolPolicy(t *testing.T, ctx context.Context, store *r
 	}
 
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:researchflow"},
 		AllowedPurposes: []string{liveChainPurpose},
