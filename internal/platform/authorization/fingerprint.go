@@ -26,7 +26,6 @@ type policyVersion struct {
 type policySnapshot struct {
 	SnapshotRef   string          `json:"snapshot_ref"`
 	Policies      []policyVersion `json:"policies"`
-	SchemaVersion string          `json:"schema_version"`
 }
 
 // VerifyFingerprint verifies the GOV-CTR-006 decision fingerprint.
@@ -81,7 +80,7 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 	}
 	var policy policySnapshot
 	if err := json.Unmarshal(snapshot, &policy); err != nil ||
-		policy.SnapshotRef == "" || policy.SchemaVersion != "1.0.0" || len(policy.Policies) == 0 {
+		policy.SnapshotRef == "" || len(policy.Policies) == 0 {
 		return nil, ErrInvalidAuthorizationFingerprint
 	}
 	var snapshotRef string
@@ -89,11 +88,6 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 		snapshotRef == "" || snapshotRef != policy.SnapshotRef {
 		return nil, ErrInvalidAuthorizationFingerprint
 	}
-	var schemaVersion string
-	if err := json.Unmarshal(ref["schema_version"], &schemaVersion); err != nil || schemaVersion != "1.0.0" {
-		return nil, ErrInvalidAuthorizationFingerprint
-	}
-
 	policies := append([]policyVersion(nil), policy.Policies...)
 	for i, value := range policies {
 		if value.PolicyType == "" || value.PolicyRef == "" || value.PolicyVersion == "" {
@@ -106,6 +100,7 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 
 	delete(ref, "authorization_ref")
 	delete(ref, "decision_fingerprint")
+	delete(ref, "schema_version")
 	encodedPolicies, err := json.Marshal(policies)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode policy versions: %v", ErrInvalidAuthorizationFingerprint, err)
