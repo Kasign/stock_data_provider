@@ -601,7 +601,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	strategyDefinition := testQuantStrategyDefinition()
 	strategyDefinition.Name = "L3 多因子动量策略"
 	strategyDefinition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum-positive","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"},{"rule_id":"ma-distance-valid","metric_code":"ma20_distance","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum-20-positive","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"-1"}]}}`)
-	strategyVersion, err := owner.strategyDefinitions.Create(principalCtx, strategyDefinition)
+	createdStrategy, err := owner.strategyDefinitions.Create(principalCtx, strategyDefinition)
 	if err != nil {
 		t.Fatalf("在 MariaDB 创建策略定义: %v", err)
 	}
@@ -630,8 +630,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode expanded strategy Factor parameters: %v", err)
 	}
 	strategyStageParameters, err := json.Marshal(struct {
-		StrategyRef     string `json:"strategy_ref"`
-			}{StrategyRef: strategyVersion.Ref, StrategyVersion: 1})
+		StrategyRef string `json:"strategy_ref"`
+		}{StrategyRef: createdStrategy.Ref})
 	if err != nil {
 		t.Fatalf("encode strategy Stage parameters: %v", err)
 	}
@@ -701,12 +701,11 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("decode persisted strategy evaluation: %v", err)
 	}
 	if strategyEvaluation.RunRef != strategyRun.Run.RunRef ||
-		strategyEvaluation.StrategyRef != strategyVersion.Ref ||
-		
+		strategyEvaluation.StrategyRef != createdStrategy.Ref ||
 		strategyEvaluation.SystemAsOf != completedStrategyRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		strategyEvaluation.Status != "matched" ||
 		len(strategyEvaluation.RuleResults) != 3 {
-		t.Fatalf("persisted strategy evaluation does not reference the selected version and all three rules: %+v",
+		t.Fatalf("persisted strategy evaluation does not reference the selected current strategy and all three rules: %+v",
 			strategyEvaluation)
 	}
 	seenFactorResultIDs := make(map[string]bool, len(strategyEvaluation.RuleResults))
@@ -730,8 +729,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 逐日策略评估、模拟账本以及 Stage Output 在 MariaDB 中的持久化回读。
 	backtestParameters, err := json.Marshal(map[string]any{
 		"symbol": l3SeedSymbol, "start_date": l3SeedStart, "end_date": l3SeedEnd,
-		"limit": l3SeedBarsCount, "strategy_ref": strategyVersion.Ref,
-		
+		"limit": l3SeedBarsCount, "strategy_ref": createdStrategy.Ref,
 		"config": map[string]any{
 			"initial_cash": "100000", "trade_unit": 100,
 			"buy_fee_rate": "0.0003", "sell_fee_rate": "0.0003",
@@ -794,8 +792,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("decode persisted quant.backtest output: %v", err)
 	}
 	if backtestOutput.RunRef != backtestRun.Run.RunRef ||
-		backtestOutput.StrategyRef != strategyVersion.Ref ||
-		
+		backtestOutput.StrategyRef != createdStrategy.Ref ||
 		backtestOutput.Symbol != l3SeedSymbol ||
 		backtestOutput.StartDate != l3SeedStart || backtestOutput.EndDate != l3SeedEnd ||
 		backtestOutput.SystemAsOf != completedBacktestRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||

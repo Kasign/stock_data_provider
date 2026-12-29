@@ -44,7 +44,7 @@
     "strategy_ref": {
       "type": "string",
       "minLength": 1,
-      "pattern": "^\\\\S(?:[\\\\s\\\\S]*\\\\S)?$"
+      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
     },
     "system_as_of": {
       "type": "string",

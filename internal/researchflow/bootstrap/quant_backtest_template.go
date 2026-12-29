@@ -38,7 +38,7 @@ func buildQuantBacktestWorkflowTemplate(
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant backtest Data Provider ResourcePolicy: %w", err)
 	}
-	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy_0123456789abcdef","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.0005","slippage_rate":"0.001","minimum_fee":"5"}}`)
+	parameters := json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy_0123456789abcdef","config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.0005","slippage_rate":"0.001","minimum_fee":"5"}}`)
 	schemaSnapshot, err := schemas.Validate(context.Background(), quantBacktestParameterSchemaRef, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant backtest parameter Schema: %w", err)
