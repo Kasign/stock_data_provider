@@ -17,15 +17,15 @@ type CancellationFinalizationStore interface {
 }
 
 type CancellationFinalizationRecord struct {
-	RunRef               string
-	ExpectedVersion      uint64
-	ResultSummaryRef     string
-	OutboxRef            string
-	TerminalStatus       domain.RunStatus
-	TerminationReason    string
-	Summary              domain.ResultSummary
-	ResultRef            string
-	ResultPayload        json.RawMessage
+	RunRef            string
+	ExpectedVersion   uint64
+	ResultSummaryRef  string
+	OutboxRef         string
+	TerminalStatus    domain.RunStatus
+	TerminationReason string
+	Summary           domain.ResultSummary
+	ResultRef         string
+	ResultPayload     json.RawMessage
 }
 
 type CancellationFinalizerConfig struct {
@@ -90,7 +90,7 @@ func (f *CancellationFinalizer) Finalize(ctx context.Context, runRef string) (Ca
 	record := CancellationFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
 		ResultSummaryRef: summaryRef,
-		OutboxRef: outboxRef, TerminalStatus: run.Status,
+		OutboxRef:        outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
 	// 用户取消也属于一次已终结的 Run，保存真实的中止阶段和此前完成的结果。
