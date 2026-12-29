@@ -59,7 +59,7 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 		})
 		entries = append(entries, workflowTestEntry(
 			newsstagecontract.CollectFeedsStageCode, newsstagecontract.CollectFeedsOutputType,
-			newsstagecontract.CollectFeedsSchemaVersion, newsstagecontract.CollectFeedsPayloadSchemaRef,
+			newsstagecontract.CollectFeedsPayloadSchemaRef,
 			newsstagecontract.CollectFeedsQualitySummarySchemaRef,
 		))
 		inventories = append(inventories, stageport.ResourceInventory{
