@@ -14,7 +14,6 @@ const OrderBookFactsManifestSchemaVersion = "1.0.0"
 // OrderBookFactsManifest 是日内盘口授权快照的清单。
 // observed_at 绑定来源时刻，system_as_of 绑定可信评估截止时刻，二者都不用交易日替代。
 type OrderBookFactsManifest struct {
-	SchemaVersion       string                       `json:"schema_version"`
 	SnapshotRef         string                       `json:"snapshot_ref"`
 	ManifestFingerprint string                       `json:"manifest_fingerprint"`
 	CallerRef           string                       `json:"caller_ref"`
@@ -33,7 +32,6 @@ type OrderBookFactsSnapshot struct {
 }
 
 type orderBookFactsManifestFingerprintInput struct {
-	SchemaVersion string                       `json:"schema_version"`
 	CallerRef     string                       `json:"caller_ref"`
 	PurposeCode   string                       `json:"purpose_code"`
 	Symbol        string                       `json:"symbol"`
@@ -76,8 +74,7 @@ func BuildOrderBookFactsSnapshot(
 		return OrderBookFactsSnapshot{}, err
 	}
 	manifest := OrderBookFactsManifest{
-		SchemaVersion: OrderBookFactsManifestSchemaVersion,
-		CallerRef:     callerRef,
+CallerRef:     callerRef,
 		PurposeCode:   purposeCode,
 		Symbol:        payload.Symbol,
 		ObservedAt:    payload.ObservedAt.UTC().Format(time.RFC3339Nano),
@@ -110,10 +107,7 @@ func BuildOrderBookFactsSnapshot(
 // Verify 重新计算三个指纹并校验 Manifest 与 Payload 的身份和时间绑定。
 func (snapshot OrderBookFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-	if manifest.SchemaVersion != OrderBookFactsManifestSchemaVersion {
-		return errors.New("order-book facts manifest schema_version mismatch")
-	}
-	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("order-book facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -176,7 +170,6 @@ func fingerprintOrderBookFactsPayload(payload OrderBookFactsPayload) (string, er
 
 func fingerprintOrderBookFactsManifest(manifest OrderBookFactsManifest) (string, error) {
 	input := orderBookFactsManifestFingerprintInput{
-		SchemaVersion: manifest.SchemaVersion,
 		CallerRef:     manifest.CallerRef,
 		PurposeCode:   manifest.PurposeCode,
 		Symbol:        manifest.Symbol,
