@@ -56,7 +56,7 @@ func TestDailyBacktestStageExecutorRejectsMissingResourcePolicyBeforeExternalRea
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantDailyBacktestStageCode,
-		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-31","limit":100,"strategy_ref":"strategy_test","strategy_version":1}`),
+		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-31","limit":100,"strategy_ref":"strategy_test"}`),
 	})
 	if err != nil {
 		t.Fatalf("invalid ResourcePolicy should be retained as a failed Stage result: %v", err)
@@ -372,7 +372,7 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 		TradeDate: "2026-01-06", SourceRef: "source_backtest_test", Reason: "invalid_ohlc",
 	}}
 	fixture.snapshot.Payload.CoverageEvidence.ExpectedTradingDays = 12
-	request.Parameters = json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-12","limit":100,"strategy_ref":"strategy_backtest_test","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}}`)
+	request.Parameters = json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-12","limit":100,"strategy_ref":"strategy_backtest_test","config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}}`)
 
 	result, err := executor.ExecuteStage(context.Background(), request)
 	if err != nil {

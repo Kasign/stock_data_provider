@@ -32,7 +32,6 @@ type strategyEvaluationUseCase interface {
 
 type strategyEvaluationStageParameters struct {
 	StrategyRef        string          `json:"strategy_ref"`
-	StrategyVersion    uint64          `json:"strategy_version"`
 	StrategyDefinition json.RawMessage `json:"strategy_definition"`
 }
 
@@ -53,8 +52,8 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&parameters); err != nil ||
 		ensureQuantJSONEOF(decoder) != nil ||
-		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
-		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref and strategy_version are required and unknown fields are rejected")), nil
+		parameters.StrategyRef == "" {
+		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref is required and unknown fields are rejected")), nil
 	}
 
 	// 应用层会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
@@ -63,7 +62,7 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_definition snapshot is required")), nil
 	}
 	evaluation, err := executor.evaluator.ExecuteForStageWithDefinition(
-		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, parameters.StrategyVersion, definition,
+		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, 1, definition,
 	)
 	if err != nil {
 		return quantStageFailed(request, "quant_strategy_evaluation_failed", err), nil

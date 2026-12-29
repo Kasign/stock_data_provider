@@ -23,7 +23,6 @@ type dailyBacktestStageParameters struct {
 	EndDate            string               `json:"end_date"`
 	Limit              int                  `json:"limit"`
 	StrategyRef        string               `json:"strategy_ref"`
-	StrategyVersion    uint64               `json:"strategy_version"`
 	StrategyDefinition json.RawMessage      `json:"strategy_definition"`
 	Config             quantbacktest.Config `json:"config"`
 }
@@ -78,7 +77,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if !validPreparationDateRange(parameters.StartDate, parameters.EndDate) ||
 		parameters.Limit < 1 || parameters.Limit > 1000 ||
 		!validQuantBacktestSymbol(parameters.Symbol) ||
-		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 || len(parameters.StrategyDefinition) == 0 {
+		parameters.StrategyRef == "" || len(parameters.StrategyDefinition) == 0 {
 		return quantStageFailed(request, "quant_backtest_invalid_parameters", errors.New("symbol, date range, limit and frozen strategy definition are required")), nil
 	}
 	if request.SystemAsOf.IsZero() {
@@ -90,7 +89,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
 	version := quantstrategy.Version{
-		StrategyRef: parameters.StrategyRef, Number: parameters.StrategyVersion, Definition: definition,
+		StrategyRef: parameters.StrategyRef, Number: 1, Definition: definition,
 	}
 	if err := definition.Validate(); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
@@ -256,7 +255,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	output := quantstage.DailyBacktestOutput{
 		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
-		RunRef:        request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
+		RunRef:        request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: 1,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,

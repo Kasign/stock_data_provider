@@ -39,7 +39,7 @@ func mustMarshalStrategyDefinition(t *testing.T, definition quantstrategy.Defini
 
 func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *testing.T) {
 	stub := &strategyEvaluationUseCaseStub{result: quantapplication.StrategyEvaluationResult{
-		RunRef: "run_test", StrategyRef: "strategy_test", StrategyVersion: 1,
+		RunRef: "run_test", StrategyRef: "strategy_test", 
 		SecurityID: "600036.SH", TradeDate: "2026-12-22", SystemAsOf: "2026-12-22T15:00:00Z",
 		Status:      quantapplication.StrategyEvaluationNotEvaluable,
 		EntryStatus: quantapplication.StrategyEvaluationNotEvaluable,
@@ -55,7 +55,7 @@ func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *
 		Rules:           json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_r1","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
 		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
-	parameters, _ := json.Marshal(strategyEvaluationStageParameters{StrategyRef: "strategy_test", StrategyVersion: 1, StrategyDefinition: mustMarshalStrategyDefinition(t, definition)})
+	parameters, _ := json.Marshal(strategyEvaluationStageParameters{StrategyRef: "strategy_test", StrategyDefinition: mustMarshalStrategyDefinition(t, definition)})
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
 		RunRef: "run_test", StageRef: "stage_test", StageCode: QuantStrategyEvaluationStageCode,
 		Parameters: parameters,
@@ -93,8 +93,8 @@ func TestStrategyEvaluationStageExecutorRejectsUnknownOrTrailingParameters(t *te
 		name       string
 		parameters json.RawMessage
 	}{
-		{name: "unknown field", parameters: json.RawMessage(`{"strategy_ref":"strategy_test","strategy_version":1,"strategy_verison":1}`)},
-		{name: "trailing JSON", parameters: json.RawMessage(`{"strategy_ref":"strategy_test","strategy_version":1} {}`)},
+		{name: "unknown field", parameters: json.RawMessage(`{"strategy_ref":"strategy_test","strategy_verison":1}`)},
+		{name: "trailing JSON", parameters: json.RawMessage(`{"strategy_ref":"strategy_test"} {}`)},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
