@@ -414,7 +414,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		}
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
-		stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 2 ||
+			stage.Retry.Ref != tc.retryRef || stage.Retry.MaxAttempts != 2 ||
 			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s Stage retry contract drifted: %+v", tc.ref, stage)
 		}
@@ -530,7 +530,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.SearchCandidatesStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
-			stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
+		stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -622,7 +622,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.CollectFeedsStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
-			stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
+		stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
