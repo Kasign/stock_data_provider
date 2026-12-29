@@ -62,9 +62,9 @@ func (p researchflowNotificationPublisher) Publish(ctx context.Context, message 
 	envelope := notificationbootstrap.EventEnvelope{
 		EventID: message.Ref, EventType: message.EventType,
 		SourceModule: "researchflow",
-		OccurredAt:  message.Payload.FinishedAt,
-		PublishedAt: publishedAt.Format(time.RFC3339Nano),
-		SubjectRef:  message.RunRef, IdempotencyKey: message.IdempotencyKey,
+		OccurredAt:   message.Payload.FinishedAt,
+		PublishedAt:  publishedAt.Format(time.RFC3339Nano),
+		SubjectRef:   message.RunRef, IdempotencyKey: message.IdempotencyKey,
 		CorrelationID: message.CorrelationID, Payload: json.RawMessage(payload),
 	}
 	envelope.PayloadFingerprint, err = envelope.CalculatePayloadFingerprint()
