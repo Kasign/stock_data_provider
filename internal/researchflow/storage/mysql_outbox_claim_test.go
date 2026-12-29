@@ -64,7 +64,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 		},
 		Fingerprint: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
 			TemplateRef: "outbox-claim-template", TemplateVersion: "v1",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
@@ -76,7 +76,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "outbox-claim-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "outbox-claim-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
