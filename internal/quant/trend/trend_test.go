@@ -44,7 +44,7 @@ func TestResultMatchesGolden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal TrendResult: %v", err)
 	}
-	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result-1.0.0.golden.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result.golden.json")
 	golden, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read TrendResult Golden: %v", err)
