@@ -183,7 +183,7 @@ func TestContextValidateNextVersionRejectsIntegerOverflow(t *testing.T) {
 	}
 }
 
-func TestContextGoldenJSONV1(t *testing.T) {
+func TestContextGoldenJSON(t *testing.T) {
 	want := validContext()
 	encoded, err := json.MarshalIndent(want, "", "  ")
 	if err != nil {
@@ -191,12 +191,12 @@ func TestContextGoldenJSONV1(t *testing.T) {
 	}
 	encoded = append(encoded, '\n')
 
-	golden, err := os.ReadFile("testdata/context_v1.golden.json")
+	golden, err := os.ReadFile("testdata/context.golden.json")
 	if err != nil {
 		t.Fatalf("read Context v1 golden fixture: %v", err)
 	}
 	if !bytes.Equal(encoded, golden) {
-		t.Fatalf("Context v1 JSON differs from golden fixture; update the fixture only after reviewing the public DTO contract")
+		t.Fatalf("Context JSON differs from golden fixture; update the fixture only after reviewing the public DTO contract")
 	}
 }
 
