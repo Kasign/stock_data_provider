@@ -14,8 +14,8 @@ import (
 const factorStageTestResultID = "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-CTR-003-factor-stage-output-1.0.0.schema.json")
-	qualitySchema := compileStageSchema(t, "QNT-CTR-003-factor-quality-summary-1.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-CTR-003-factor-stage-output.schema.json")
+	qualitySchema := compileStageSchema(t, "QNT-CTR-003-factor-quality-summary.schema.json")
 	cases := []struct {
 		code         string
 		period       string
