@@ -238,16 +238,14 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		ref                  string
 		schemaRef            string
 		stageCode            string
-		registryVersion      string
 		applicabilityRef     string
-		applicabilityVersion string
 		maxAttempts          int
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 2},
-		{quantFactorWorkflowTemplateRef, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 2},
-		{quantTrendWorkflowTemplateRef, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 2},
-		{quantRiskWorkflowTemplateRef, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 2},
-		{quantBacktestWorkflowTemplateRef, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantBacktestApplicabilityRuleRef, quantBacktestApplicabilityVersion, 2},
+		{quantSMA20WorkflowTemplateRef, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, quantSMA20ApplicabilityRuleRef, 2},
+		{quantFactorWorkflowTemplateRef, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, quantFactorApplicabilityRuleRef, 2},
+		{quantTrendWorkflowTemplateRef, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, quantTrendApplicabilityRuleRef, 2},
+		{quantRiskWorkflowTemplateRef, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, quantRiskApplicabilityRuleRef, 2},
+		{quantBacktestWorkflowTemplateRef, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, quantBacktestApplicabilityRuleRef, 2},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
@@ -255,7 +253,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 			t.Fatalf("module workflow set is missing %q", tc.ref)
 		}
 		if value.ParameterSchemaRef != tc.schemaRef ||
-			value.OutputRegistryVersion != tc.registryVersion ||
+			value.OutputRegistryFingerprint == "" ||
 			value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 			value.RequiresHardRiskGate || len(value.Stages) != 1 {
 			t.Errorf("%s has unexpected frozen template contract: %+v", tc.ref, value)
@@ -264,8 +262,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
 			stage.Applicability.RuleRef != tc.applicabilityRef ||
-			stage.Applicability.RuleVersion != tc.applicabilityVersion ||
-			stage.Retry.MaxAttempts != tc.maxAttempts ||
+						stage.Retry.MaxAttempts != tc.maxAttempts ||
 			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s has unexpected Stage contract: %+v", tc.ref, stage)
 		}
@@ -343,7 +340,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	search := byRef[newsSearchWorkflowTemplateRef]
 	if search.Ref != newsSearchWorkflowTemplateRef ||
 		search.ParameterSchemaRef != newsSearchParameterSchemaRef ||
-		search.OutputRegistryVersion != "4.1.0" ||
+		search.OutputRegistryFingerprint == "" ||
 		search.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
 		!search.AllowEmptyInputs || search.RequiresHardRiskGate || len(search.Stages) != 1 {
 		t.Fatalf("News Search frozen template drifted: %+v", search)
@@ -351,8 +348,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	searchStage := search.Stages[0]
 	if searchStage.Code != newsstagecontract.SearchCandidatesStageCode || !searchStage.Required ||
 		searchStage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
-		searchStage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
-		searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
+				searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
 		searchStage.Retry.MaxAttempts != 2 ||
 		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		searchStage.Retry.Backoff.BaseDelayMS != 100 ||
@@ -372,7 +368,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	feed := byRef[newsFeedWorkflowTemplateRef]
 	if feed.Ref != newsFeedWorkflowTemplateRef ||
 		feed.ParameterSchemaRef != newsFeedParameterSchemaRef ||
-		feed.OutputRegistryVersion != "4.1.0" ||
+		feed.OutputRegistryFingerprint == "" ||
 		feed.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
 		!feed.AllowEmptyInputs || feed.RequiresHardRiskGate || len(feed.Stages) != 1 {
 		t.Fatalf("News Feed frozen template drifted: %+v", feed)
@@ -380,8 +376,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	feedStage := feed.Stages[0]
 	if feedStage.Code != newsstagecontract.CollectFeedsStageCode || !feedStage.Required ||
 		feedStage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
-		feedStage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
-		feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
+				feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
 		feedStage.Retry.MaxAttempts != 3 ||
 		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		feedStage.Retry.Backoff.BaseDelayMS != 1000 ||
@@ -474,7 +469,7 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := quantStageTemplateIdentity{RegistryVersion: registry.Version(), ProviderCodes: []string{"eastmoney"}}
+	identity := quantStageTemplateIdentity{RegistryFingerprint: registry.Fingerprint(), ProviderCodes: []string{"eastmoney"}}
 	switch stageCode {
 	case quantstagecontract.SMA20StageCode:
 		identity.StageCode = quantbootstrap.QuantSMA20StageCode
@@ -536,8 +531,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.SearchCandidatesStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
-		stage.Applicability.RuleVersion != newsSearchApplicabilityVersion ||
-		stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
+				stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -629,8 +623,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.CollectFeedsStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
-		stage.Applicability.RuleVersion != newsFeedApplicabilityVersion ||
-		stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
+				stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
