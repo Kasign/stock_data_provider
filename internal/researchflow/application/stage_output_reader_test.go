@@ -73,9 +73,9 @@ func validStageOutputReadFixture() (
 	}
 	payload := StageOutputResource{
 		Ref: outputRef, RunRef: run.Ref, StageRef: stage.Ref, AttemptRef: attempt.Ref,
-		Kind: "payload", StageCode: stage.Code, TemplateVersion: run.TemplateVersion,
-		RegistryVersion: "1.1.0", RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		OutputType: "quant.sma20_result", SchemaVersion: "1.0.0",
+		Kind: "payload", StageCode: stage.Code, 
+		RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		OutputType: "quant.sma20_result",
 		SchemaRef: "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
 		Content:   []byte(`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`),
 		CreatedAt: "2026-11-24T10:11:12.123456789Z",
@@ -87,7 +87,7 @@ func validStageOutputReadFixture() (
 	quality.Content = []byte(`{"quality_status":"valid"}`)
 	expectation := StageOutputExpectation{
 		StageCode: stage.Code, OutputType: payload.OutputType,
-		SchemaVersion: payload.SchemaVersion, SchemaRef: payload.SchemaRef,
+		SchemaRef: payload.SchemaRef,
 		QualitySummarySchemaRef: quality.SchemaRef,
 		PayloadValidator: func(raw json.RawMessage) error {
 			if !json.Valid(raw) {
@@ -217,9 +217,6 @@ func TestGetStageOutputForRunStageRejectsPayloadAttemptAndQualityMismatch(t *tes
 		},
 		"wrong output type": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.OutputType = "other"
-		},
-		"wrong schema": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
-			value.SchemaVersion = "2.0.0"
 		},
 		"wrong schema ref": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.SchemaRef = "other"
