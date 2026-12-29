@@ -52,15 +52,15 @@ func TestFactorPayloadIsRegisteredInEnvelopeUnion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payload.resultType() != "factor" || payload.payloadSchemaVersion() != "1.0.0" || !supportedPayloadValue(payload) {
+	if payload.resultType() != "factor" || !supportedPayloadValue(payload) {
 		t.Fatalf("factor payload not registered in Envelope union: type=%s version=%s",
-			payload.resultType(), payload.payloadSchemaVersion())
+			payload.resultType())
 	}
 
-	if _, err := DecodePayload("factor", "9.9.9", json.RawMessage(`{}`)); !errors.Is(err, ErrUnsupportedPayload) {
+	if _, err := DecodePayload("unknown", json.RawMessage(`{}`)); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unregistered factor version error = %v, want ErrUnsupportedPayload", err)
 	}
-	if _, err := DecodePayload("trend", "1.0.0", json.RawMessage(`{}`)); err == nil {
+	if _, err := DecodePayload("trend", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("trend decoder accepted a factor-shaped payload")
 	}
 }
@@ -78,7 +78,7 @@ func TestFactorRecordRoundTripsThroughBuildRecordAndDecode(t *testing.T) {
 	if err := record.Validate(); err != nil {
 		t.Fatalf("Record.Validate() error = %v", err)
 	}
-	decoded, err := DecodePayload(record.Manifest.ResultType, record.Manifest.PayloadSchemaVersion, record.Payload)
+	decoded, err := DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		t.Fatalf("DecodePayload() error = %v", err)
 	}
@@ -106,7 +106,7 @@ func TestFactorEnvelopeProjectsManifestAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildEnvelope() error = %v", err)
 	}
-	if envelope.SchemaVersion != EnvelopeSchemaVersion || envelope.ResultType != "factor" ||
+	if envelope.ResultType != "factor" ||
 		envelope.ResultID != source.ResultID || envelope.AuthorizationRef != "authorization-ref:current" {
 		t.Fatalf("Envelope did not project Manifest: %+v", envelope)
 	}
