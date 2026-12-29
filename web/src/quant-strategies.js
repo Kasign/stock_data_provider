@@ -387,8 +387,8 @@ export function bindQuantStrategies({ getSettings }) {
     taskSelect.append(empty);
     for (const item of strategies) {
       const option = document.createElement("option");
-      option.value = item.strategy_ref + "|" + item.current_version;
-      option.textContent = item.name + "（v" + item.current_version + "）";
+      option.value = item.strategy_ref;
+      option.textContent = item.name;
       taskSelect.append(option);
     }
     if ([...taskSelect.options].some(option => option.value === selected)) {
@@ -578,8 +578,8 @@ export function bindQuantStrategies({ getSettings }) {
     try {
       const definition = definitionFromForm();
       if (editing) {
-        await appendQuantStrategyVersion(getSettings(), editing.strategyRef, editing.expectedVersion, definition);
-        showFeedback("策略新版本已保存；历史版本保持不变。");
+        await updateQuantStrategy(getSettings(), editing.strategyRef, definition);
+        showFeedback("策略定义已更新。");
       } else {
         await createQuantStrategy(getSettings(), definition);
         showFeedback("策略已创建。");
