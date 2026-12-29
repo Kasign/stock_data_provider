@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 	"testing"
+	"encoding/json"
 	"time"
 )
 
@@ -281,6 +282,14 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	}
 	if err := result.Verify(); err != nil {
 		t.Fatalf("Verify() rejected valid warm-up evidence: %v", err)
+	}
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
+	payloadJSON, err := json.Marshal(result.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, payloadJSON); err != nil {
+		t.Fatalf("Payload with warm-up evidence violates DATA-CTR-009 3.0.0 Schema: %v; JSON: %s", err, payloadJSON)
 	}
 
 	result.Payload.Warmup.Bars[0].Close = "999.00"
