@@ -3,7 +3,7 @@ package contract
 import "context"
 
 const (
-	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
+	DailyBarsBacktestPayloadKind = "daily_bars_backtest"
 )
 
 // DailyBarsBacktestDecimalEvidence 是跨模块传递的精确十进制来源证据。
@@ -26,34 +26,34 @@ type DailyBarsBacktestCoverage struct {
 }
 
 type DailyBarsBacktestBar struct {
-	TradeDate            string                            `json:"trade_date"`
-	Open                 string                            `json:"open"`
-	High                 string                            `json:"high"`
-	Low                  string                            `json:"low"`
-	Close                string                            `json:"close"`
-	OpenEvidence         DailyBarsBacktestDecimalEvidence  `json:"open_evidence"`
-	HighEvidence         DailyBarsBacktestDecimalEvidence  `json:"high_evidence"`
-	LowEvidence          DailyBarsBacktestDecimalEvidence  `json:"low_evidence"`
-	CloseEvidence        DailyBarsBacktestDecimalEvidence  `json:"close_evidence"`
-	RawVolume            *string                           `json:"raw_volume,omitempty"`
-	RawVolumeUnit        string                            `json:"raw_volume_unit,omitempty"`
-	RawVolumeEvidence    *DailyBarsBacktestDecimalEvidence `json:"raw_volume_evidence,omitempty"`
-	RawAmount            *string                           `json:"raw_amount,omitempty"`
-	RawAmountUnit        string                            `json:"raw_amount_unit,omitempty"`
-	RawAmountField       string                            `json:"raw_amount_field,omitempty"`
-	RawAmountEvidence    *DailyBarsBacktestDecimalEvidence `json:"raw_amount_evidence,omitempty"`
-	AmountCNY            *string                           `json:"amount_cny,omitempty"`
-	AmountCNYEvidence    *DailyBarsBacktestDecimalEvidence `json:"amount_cny_evidence,omitempty"`
-	VolumeUnit           string                            `json:"volume_unit,omitempty"`
-	AmountUnit           string                            `json:"amount_unit,omitempty"`
-	SourceRef            string                            `json:"source_ref"`
-	SourceVersion        string                            `json:"source_version"`
-	FetchedAt            *string                           `json:"fetched_at,omitempty"`
-	NormalizedAt         *string                           `json:"normalized_at,omitempty"`
-	RecordedAt           *string                           `json:"recorded_at,omitempty"`
-	SystemObservedAt     *string                           `json:"system_observed_at,omitempty"`
-	QualityStatus        string                            `json:"quality_status"`
-	QualityReasons       []string                          `json:"quality_reasons"`
+	TradeDate         string                            `json:"trade_date"`
+	Open              string                            `json:"open"`
+	High              string                            `json:"high"`
+	Low               string                            `json:"low"`
+	Close             string                            `json:"close"`
+	OpenEvidence      DailyBarsBacktestDecimalEvidence  `json:"open_evidence"`
+	HighEvidence      DailyBarsBacktestDecimalEvidence  `json:"high_evidence"`
+	LowEvidence       DailyBarsBacktestDecimalEvidence  `json:"low_evidence"`
+	CloseEvidence     DailyBarsBacktestDecimalEvidence  `json:"close_evidence"`
+	RawVolume         *string                           `json:"raw_volume,omitempty"`
+	RawVolumeUnit     string                            `json:"raw_volume_unit,omitempty"`
+	RawVolumeEvidence *DailyBarsBacktestDecimalEvidence `json:"raw_volume_evidence,omitempty"`
+	RawAmount         *string                           `json:"raw_amount,omitempty"`
+	RawAmountUnit     string                            `json:"raw_amount_unit,omitempty"`
+	RawAmountField    string                            `json:"raw_amount_field,omitempty"`
+	RawAmountEvidence *DailyBarsBacktestDecimalEvidence `json:"raw_amount_evidence,omitempty"`
+	AmountCNY         *string                           `json:"amount_cny,omitempty"`
+	AmountCNYEvidence *DailyBarsBacktestDecimalEvidence `json:"amount_cny_evidence,omitempty"`
+	VolumeUnit        string                            `json:"volume_unit,omitempty"`
+	AmountUnit        string                            `json:"amount_unit,omitempty"`
+	SourceRef         string                            `json:"source_ref"`
+	SourceVersion     string                            `json:"source_version"`
+	FetchedAt         *string                           `json:"fetched_at,omitempty"`
+	NormalizedAt      *string                           `json:"normalized_at,omitempty"`
+	RecordedAt        *string                           `json:"recorded_at,omitempty"`
+	SystemObservedAt  *string                           `json:"system_observed_at,omitempty"`
+	QualityStatus     string                            `json:"quality_status"`
+	QualityReasons    []string                          `json:"quality_reasons"`
 }
 
 // DailyBarsBacktestPayload 是 Quant 的强类型消费 DTO，与 DATA-CTR-009 Schema 同步。
@@ -99,19 +99,19 @@ type DailyBarsBacktestPayload struct {
 // DailyBarsBacktestSnapshot 是 Quant 消费的完整日线输入契约。
 // Data 已完成精度、PIT、授权和指纹验证；Server 只做类型映射，不重算行情值。
 type DailyBarsBacktestSnapshot struct {
-	SnapshotRef           string
-	ManifestFingerprint   string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	Symbol                string
-	StartDate             string
-	EndDate               string
-	AdjustmentBasis       string
-	SystemAsOf            string
-	Sources               []DailyBarsBacktestSource
-	PayloadFingerprint    string
-	Payload               DailyBarsBacktestPayload
+	SnapshotRef         string
+	ManifestFingerprint string
+	PayloadKind         string
+	CallerRef           string
+	PurposeCode         string
+	Symbol              string
+	StartDate           string
+	EndDate             string
+	AdjustmentBasis     string
+	SystemAsOf          string
+	Sources             []DailyBarsBacktestSource
+	PayloadFingerprint  string
+	Payload             DailyBarsBacktestPayload
 }
 
 type DailyBarsBacktestSource struct {

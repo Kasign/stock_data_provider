@@ -78,7 +78,7 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 	}
 	output := &stageport.ProviderResult{
 		OutputType: quantStrategyEvaluationOutputType,
-		Payload: payload, QualitySummary: quality,
+		Payload:    payload, QualitySummary: quality,
 	}
 	if evaluation.Status == quantapplication.StrategyEvaluationNotEvaluable {
 		return stageport.StageExecutionResult{
