@@ -62,7 +62,6 @@ type DailyBarsCloseSeriesBar struct {
 	Close                string                              `json:"close"`
 	CloseEvidence        DailyBarsCloseSeriesDecimalEvidence `json:"close_evidence"`
 	SourceRef            string                              `json:"source_ref"`
-	NormalizationVersion string                              `json:"normalization_version"`
 	FetchedAt            *string                             `json:"fetched_at,omitempty"`
 	NormalizedAt         *string                             `json:"normalized_at,omitempty"`
 	RecordedAt           *string                             `json:"recorded_at,omitempty"`
@@ -253,7 +252,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 			Close:                bar.ExactValues.Close,
 			CloseEvidence:        evidence,
 			SourceRef:            bar.Source,
-			NormalizationVersion: bar.NormalizationVersion,
 			FetchedAt:            optionalCloseSeriesTimeValue(bar.FetchedAt),
 			NormalizedAt:         optionalCloseSeriesTimeValue(bar.NormalizedAt),
 			RecordedAt:           optionalCloseSeriesTime(bar.RecordedAt),
