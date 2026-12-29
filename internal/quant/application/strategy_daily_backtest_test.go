@@ -208,7 +208,7 @@ func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.
 	}}
 	input := StrategyDailyBacktestInput{
 		Version: version, SecurityID: testStrategySecurityID,
-		StartDate: "2026-01-06", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
+		StartDate: "2026-01-01", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
 		WarmupBars: warmup, Bars: formal,
 		Config: quantbacktest.Config{
 			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
