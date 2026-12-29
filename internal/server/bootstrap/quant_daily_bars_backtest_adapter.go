@@ -66,7 +66,7 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 			EndDate                    string `json:"end_date"`
 			TradingCalendarRef         string `json:"trading_calendar_ref"`
 			CoverageTradingCalendarRef string `json:"coverage_trading_calendar_ref"`
-			CalendarQualityStatus     string `json:"calendar_quality_status"`
+			CalendarQualityStatus      string `json:"calendar_quality_status"`
 			TradingDayCount            int    `json:"trading_day_count"`
 			UsableBarCount             int    `json:"usable_bar_count"`
 			ExcludedBarCount           int    `json:"excluded_bar_count"`
@@ -81,7 +81,7 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 			} `json:"coverage_evidence"`
 			Warnings []string `json:"warnings"`
 		} `json:"warmup"`
-		Result              struct {
+		Result struct {
 			Daily []struct {
 				TradeDate string `json:"trade_date"`
 				Close     string `json:"close"`
