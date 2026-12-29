@@ -38,7 +38,7 @@ type CrossSectionalResearchBatchSnapshot struct {
 
 // Validate 检查批次身份、日期顺序、统一研究截止时间和共享交易日历。
 func (p CrossSectionalResearchBatchPayload) Validate() error {
-	if p.SchemaVersion != CrossSectionalResearchBatchSchemaVersion ||
+	if
 		p.PayloadKind != CrossSectionalResearchBatchPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.CallerRef) ||
 		!validDailyBarsCloseSeriesPurpose(p.PurposeCode) ||
