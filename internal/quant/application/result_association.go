@@ -116,7 +116,7 @@ func newResultOutputCatalog(contracts []ResultOutputContract) (*resultOutputCata
 func (contract ResultOutputContract) expectation(stage RunStageSnapshot) StageOutputExpectation {
 	return StageOutputExpectation{
 		StageCode: contract.StageCode, OutputType: contract.OutputType,
-		PayloadSchemaRef: contract.PayloadSchemaRef,
+		PayloadSchemaRef:        contract.PayloadSchemaRef,
 		QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
 		ExpectedStageRef:        stage.Ref, ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
 		PayloadValidator: contract.PayloadValidator, QualitySummaryValidator: contract.QualitySummaryValidator,
