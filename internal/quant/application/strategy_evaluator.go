@@ -16,9 +16,6 @@ import (
 // ErrStrategyEvaluationInput 表示策略求值上下文或传入的指标结构不可信。
 var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation input")
 
-// StrategyEvaluatorAlgorithmVersion 固定当前规则解释器语义；升级时必须显式提升版本。
-const StrategyEvaluatorAlgorithmVersion = strategy.AlgorithmVersionV2
-
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
 type StrategyMetricInput struct {
@@ -165,9 +162,6 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	}
 	if err := strategy.ValidateReference(value.Ref); err != nil {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
-	}
-	if value.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: unsupported strategy evaluator version %q", ErrStrategyEvaluationInput, value.Definition.AlgorithmVersion)
 	}
 	if err := value.Definition.Validate(); err != nil {
 		return StrategyEvaluationResult{}, err
