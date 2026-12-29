@@ -92,9 +92,9 @@ func persistStageOutputResources(
 	insert := func(ref, kind, schemaRef string, content []byte) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 			resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-			template_version, registry_version, registry_fingerprint, output_type,
+			registry_version, registry_fingerprint, output_type,
 			schema_version, schema_ref, content, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ref, runRef, stageRef, attemptRef, kind, output.Envelope.StageCode,
 			output.RegistryVersion, output.RegistryFingerprint,
 			output.Envelope.OutputType, output.Envelope.SchemaVersion, schemaRef, string(content), createdAt)
