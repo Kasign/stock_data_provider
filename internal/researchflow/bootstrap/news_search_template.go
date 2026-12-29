@@ -39,7 +39,7 @@ func buildNewsSearchWorkflowTemplate(
 	if newsSearchParameterSchemaRef == "" || newsSearchParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema identity is invalid")
 	}
-	if resourcepolicy.NewsSearchConfiguredProvidersRef != "news.search.configured-providers@1.0.0" {
+	if resourcepolicy.NewsSearchConfiguredProvidersRef != "news.search.configured-providers" {
 		return template.WorkflowTemplate{}, errors.New("News Search ResourcePolicy identity is invalid")
 	}
 	if _, err := policies.Resolve(resourcepolicy.NewsSearchConfiguredProvidersRef, nil); !errors.Is(err, resourcepolicy.ErrNoProviders) {
@@ -58,7 +58,7 @@ func buildNewsSearchWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
+		RuleRef: newsSearchApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate registered News Search applicability rule: %w", err)
@@ -92,7 +92,7 @@ func buildNewsSearchWorkflowTemplate(
 			Required:      true,
 			Dependencies:  []string{},
 			Priority:      0,
-			Applicability: template.ApplicabilityRule{RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion},
+			Applicability: template.ApplicabilityRule{RuleRef: newsSearchApplicabilityRuleRef},
 			Retry: template.RetryPolicy{
 				Ref:                  newsSearchRetryPolicyRef,
 				MaxAttempts:          2,
