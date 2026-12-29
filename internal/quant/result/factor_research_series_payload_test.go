@@ -90,7 +90,7 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := DecodePayload("factor_research_series", "1.0.0", raw)
+	decoded, err := DecodePayload("factor_research_series", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestDecodeFactorResearchSeriesRejectsMissingFieldsAndUnknownVersion(t *test
 	if _, err := DecodeFactorResearchSeriesPayload(missing); !errors.Is(err, ErrInvalidFactorResearchSeriesPayload) {
 		t.Fatalf("missing batch_snapshot_ref error = %v", err)
 	}
-	if _, err := DecodePayload("factor_research_series", "9.9.9", raw); !errors.Is(err, ErrUnsupportedPayload) {
+	if _, err := DecodePayload("unknown", raw); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unknown version error = %v", err)
 	}
 }
