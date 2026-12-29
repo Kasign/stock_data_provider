@@ -111,7 +111,7 @@ func validRepositoryDailyBarsBacktestSnapshot(t *testing.T) app.DailyBarsBacktes
 	volume, amount, amountCNY := "1000.00", "120000.00", "120000.00"
 	bar := app.DailyBar{
 		Symbol: "600036.SH", TradeDate: "2026-10-12", Period: "1d", AdjustmentBasis: app.AdjustmentNone,
-		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1", NormalizationVersion: "4",
+		Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: cutoff.Add(-time.Minute), SystemObservedAt: &observed,
 		QualityStatus: app.QualityValid, RawVolumeUnit: "share", RawAmountUnit: "CNY",
 		VolumeUnit: "share", AmountUnit: "CNY",
