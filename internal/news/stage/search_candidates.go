@@ -149,7 +149,7 @@ func (a *SearchCandidatesAdapter) Execute(ctx context.Context, request domain.Se
 	}
 	return SearchCandidatesResult{
 		OutputType: SearchCandidatesOutputType,
-		Payload: payload, QualitySummary: summary,
+		Payload:    payload, QualitySummary: summary,
 	}, nil
 }
 
