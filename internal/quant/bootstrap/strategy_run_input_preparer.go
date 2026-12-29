@@ -55,7 +55,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	if ctx == nil {
 		return nil, errors.New("Quant strategy Run input preparation context is required")
 	}
- 	if templateRef == quantBacktestTemplateRefForStrategyInputs {
+	if templateRef == quantBacktestTemplateRefForStrategyInputs {
 		return p.prepareBacktestParameters(ctx, parameters)
 	}
 	if templateRef != quantResearchTemplateRefForStrategyInputs {
@@ -79,7 +79,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 		return nil, errors.New("quant.research strategy_ref and strategy_version are required")
 	}
 
-	// 必须读取 Run 指定的历史版本，避免策略后来编辑改变本次 Run 的输入。
+	// 创建 Run 时读取所选策略定义，并将其复制到 Run 输入，后续执行不再依赖策略仓库。
 	version, err := p.versions.GetVersion(ctx, stage.StrategyRef, stage.StrategyVersion)
 	if err != nil {
 		return nil, fmt.Errorf("load Quant strategy version %s/%d: %w", stage.StrategyRef, stage.StrategyVersion, err)

@@ -30,8 +30,8 @@ type strategyEvaluationUseCase interface {
 }
 
 type strategyEvaluationStageParameters struct {
-	StrategyRef       string          `json:"strategy_ref"`
-	StrategyVersion   uint64          `json:"strategy_version"`
+	StrategyRef        string          `json:"strategy_ref"`
+	StrategyVersion    uint64          `json:"strategy_version"`
 	StrategyDefinition json.RawMessage `json:"strategy_definition"`
 }
 
@@ -39,7 +39,7 @@ type strategyEvaluationStageExecutor struct {
 	evaluator strategyEvaluationUseCase
 }
 
-// ExecuteStage 只接收策略引用和固定版本；实际指标由 Quant 从当前 Run 已保存的结果中读取。
+// ExecuteStage 使用 Run 输入中冻结的策略定义；实际指标由 Quant 从当前 Run 已保存的结果中读取。
 // 评估结果由 Researchflow 保存为 Stage Output，不会写入 quant_results。
 func (executor strategyEvaluationStageExecutor) ExecuteStage(
 	ctx context.Context, request stageport.StageExecutionRequest,
@@ -56,7 +56,7 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_ref and strategy_version are required and unknown fields are rejected")), nil
 	}
 
-	// ExecuteForStage 会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
+	// 应用层会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
 	var definition quantstrategy.Definition
 	if len(parameters.StrategyDefinition) == 0 || json.Unmarshal(parameters.StrategyDefinition, &definition) != nil {
 		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_definition snapshot is required")), nil
