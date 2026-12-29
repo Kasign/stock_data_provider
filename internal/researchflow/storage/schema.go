@@ -10,7 +10,7 @@ import (
 
 var requiredResearchflowSchemaColumns = map[string][]string{
 	"researchflow_runs": {
-		"run_ref", "schema_version", "status", "version", "system_as_of", "deadline_at",
+		"run_ref", "status", "version", "system_as_of", "deadline_at",
 		"template_ref", "template_fingerprint", "input_snapshot_refs",
 		"resolved_template_snapshot", "parameters_snapshot", "originating_request_id",
 		"correlation_id", "result_summary_ref", "result_ref", "termination_reason", "created_at",
@@ -31,13 +31,13 @@ var requiredResearchflowSchemaColumns = map[string][]string{
 		"caller_ref", "operation", "idempotency_key", "request_fingerprint", "run_ref", "created_at",
 	},
 	"researchflow_result_summaries": {
-		"result_summary_ref", "run_ref", "schema_version", "payload", "created_at",
+		"result_summary_ref", "run_ref", "payload", "created_at",
 	},
 	"researchflow_run_results": {
-		"result_ref", "run_ref", "schema_version", "payload", "created_at",
+		"result_ref", "run_ref", "payload", "created_at",
 	},
 	"researchflow_outbox": {
-		"outbox_ref", "run_ref", "event_type", "schema_version", "idempotency_key",
+		"outbox_ref", "run_ref", "event_type", "idempotency_key",
 		"correlation_id", "payload_fingerprint", "payload", "created_at", "published_at",
 		"lease_owner", "lease_expires_at", "lease_generation", "next_attempt_at",
 		"attempt_count", "last_error_code",
