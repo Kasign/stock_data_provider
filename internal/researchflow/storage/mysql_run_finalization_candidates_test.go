@@ -75,9 +75,9 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 			},
 			Fingerprint: fingerprint,
 			Run: domain.Run{
-				Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "finalize-candidate-template", TemplateVersion: "v1",
+				TemplateRef: "finalize-candidate-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "finalize-candidate-correlation-" + suffix,
 			},
@@ -87,7 +87,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 				DiagnosticRefs: []string{}, ReasonCodes: []string{},
 			}},
 			ResolvedTemplate: template.ResolvedTemplate{
-				Ref: "finalize-candidate-template", Version: "v1", Fingerprint: templateFingerprint,
+				Ref: "finalize-candidate-template", Fingerprint: templateFingerprint,
 				Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 			},
 			Parameters: json.RawMessage("{}"),
