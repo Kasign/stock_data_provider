@@ -18,8 +18,8 @@ import (
 )
 
 const (
-	envelopeSchemaFile = "notification-event-envelope-1.0.0.schema.json"
-	envelopeSchemaID   = "urn:kasign:stock_data_provider:notification:envelope:1.0.0"
+	envelopeSchemaFile = "notification-event-envelope.schema.json"
+	envelopeSchemaID   = "urn:kasign:stock_data_provider:notification:envelope"
 )
 
 var (
@@ -34,7 +34,6 @@ var (
 
 type SchemaKey struct {
 	EventType string
-	Version   string
 }
 
 type registryEntry struct {
@@ -60,7 +59,7 @@ func (l ResourceLimits) Validate() error {
 
 type Registry struct {
 	envelope *jsonschema.Schema
-	entries  map[SchemaKey]registryEntry
+	entries  map[string]registryEntry
 	limits   ResourceLimits
 }
 
@@ -94,43 +93,42 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 	})
 	compiler.AssertFormat()
 
-	registry := &Registry{entries: make(map[SchemaKey]registryEntry), limits: limits}
+	registry := &Registry{entries: make(map[string]registryEntry), limits: limits}
 	for _, descriptor := range payloadSchemas {
 		if strings.TrimSpace(descriptor.EventType) == "" ||
-			strings.TrimSpace(descriptor.Version) == "" ||
 			strings.TrimSpace(descriptor.SourceModule) == "" ||
 			len(descriptor.Schema) == 0 {
 			return nil, errors.New("notification: invalid producer payload schema descriptor")
 		}
 		canonical, err := jcs.Transform(descriptor.Schema)
 		if err != nil {
-			return nil, fmt.Errorf("notification: canonicalize producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: canonicalize producer schema %s: %w", descriptor.EventType, err)
 		}
 		var document any
 		if err := json.Unmarshal(canonical, &document); err != nil {
-			return nil, fmt.Errorf("notification: decode producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: decode producer schema %s: %w", descriptor.EventType, err)
 		}
 		object, ok := document.(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("notification: producer schema %s@%s must be an object", descriptor.EventType, descriptor.Version)
+			return nil, fmt.Errorf("notification: producer schema %s must be an object", descriptor.EventType)
 		}
 		schemaID, ok := object["$id"].(string)
 		if !ok || strings.TrimSpace(schemaID) == "" {
-			return nil, fmt.Errorf("notification: producer schema %s@%s has no absolute $id", descriptor.EventType, descriptor.Version)
+			return nil, fmt.Errorf("notification: producer schema %s has no absolute $id", descriptor.EventType, descriptor.Version)
 		}
 		parsedSchemaID, err := url.Parse(schemaID)
 		if err != nil || !parsedSchemaID.IsAbs() {
-			return nil, fmt.Errorf("notification: producer schema %s@%s has an invalid absolute $id", descriptor.EventType, descriptor.Version)
+			return nil, fmt.Errorf("notification: producer schema %s has an invalid absolute $id", descriptor.EventType, descriptor.Version)
 		}
 		if err := compiler.AddResource(schemaID, document); err != nil {
-			return nil, fmt.Errorf("notification: register producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: register producer schema %s: %w", descriptor.EventType, descriptor.Version, err)
 		}
 		validator, err := compiler.Compile(schemaID)
 		if err != nil {
-			return nil, fmt.Errorf("notification: compile producer schema %s@%s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: compile producer schema %s: %w", descriptor.EventType, descriptor.Version, err)
 		}
 		sum := sha256.Sum256(canonical)
-		key := SchemaKey{EventType: descriptor.EventType, Version: descriptor.Version}
+		key := descriptor.EventType
 		if err := registry.registerDigest(key, descriptor.SourceModule, hex.EncodeToString(sum[:]), validator); err != nil {
 			return nil, err
 		}
@@ -162,14 +160,14 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 	return registry, nil
 }
 
-func (r *Registry) registerDigest(key SchemaKey, sourceModule, digest string, validator *jsonschema.Schema) error {
-	if previous, exists := r.entries[key]; exists {
+func (r *Registry) registerDigest(eventType, sourceModule, digest string, validator *jsonschema.Schema) error {
+	if previous, exists := r.entries[eventType]; exists {
 		if previous.sourceModule != sourceModule || previous.digest != digest {
 			return ErrSchemaImmutable
 		}
 		return nil
 	}
-	r.entries[key] = registryEntry{sourceModule: sourceModule, digest: digest, validator: validator}
+	r.entries[eventType] = registryEntry{sourceModule: sourceModule, digest: digest, validator: validator}
 	return nil
 }
 
@@ -178,16 +176,12 @@ func (r *Registry) HasEventType(eventType string) bool {
 	if r == nil || eventType == "" {
 		return false
 	}
-	for key := range r.entries {
-		if key.EventType == eventType {
-			return true
-		}
-	}
-	return false
+	_, exists := r.entries[eventType]
+	return exists
 }
 
-func (r *Registry) SchemaDigest(key SchemaKey) (string, bool) {
-	entry, ok := r.entries[key]
+func (r *Registry) SchemaDigest(eventType string) (string, bool) {
+	entry, ok := r.entries[eventType]
 	return entry.digest, ok
 }
 
@@ -222,7 +216,7 @@ func (r *Registry) ValidateEvent(raw []byte) (domain.EventEnvelope, error) {
 		return event, fmt.Errorf("%w: %v", ErrInvalidEventJSON, err)
 	}
 
-	entry, exists := r.entries[SchemaKey{EventType: event.EventType, Version: event.SchemaVersion}]
+	entry, exists := r.entries[event.EventType]
 	if !exists {
 		return event, ErrUnknownSchema
 	}
