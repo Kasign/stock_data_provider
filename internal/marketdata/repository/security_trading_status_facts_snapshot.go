@@ -38,7 +38,7 @@ func (s *Store) SaveSecurityTradingStatusFactsSnapshot(ctx context.Context, snap
 	manifest := snapshot.Manifest
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
 (snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_json, payload_json, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
+VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		manifest.SnapshotRef, app.SecurityTradingStatusFactsPayloadKind,
 		manifest.ManifestFingerprint, snapshot.PayloadFingerprint,
@@ -80,8 +80,6 @@ func (s *Store) GetSecurityTradingStatusFactsSnapshot(ctx context.Context, snaps
 	var (
 		manifestFingerprint string
 		payloadFingerprint  string
-		manifestVersion     string
-		payloadVersion      string
 		manifestJSON        []byte
 		payloadJSON         []byte
 	)
@@ -106,7 +104,7 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	}
 	snapshot.PayloadFingerprint = payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != manifestFingerprint {
 		return app.SecurityTradingStatusFactsSnapshot{}, errors.New("stored trading-status facts snapshot metadata does not match its JSON content")
 	}
 	if err := snapshot.Verify(); err != nil {
