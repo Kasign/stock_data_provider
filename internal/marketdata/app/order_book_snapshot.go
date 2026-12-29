@@ -9,7 +9,6 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
-
 // OrderBookFactsManifest 是日内盘口授权快照的清单。
 // observed_at 绑定来源时刻，system_as_of 绑定可信评估截止时刻，二者都不用交易日替代。
 type OrderBookFactsManifest struct {
@@ -31,12 +30,12 @@ type OrderBookFactsSnapshot struct {
 }
 
 type orderBookFactsManifestFingerprintInput struct {
-	CallerRef     string                       `json:"caller_ref"`
-	PurposeCode   string                       `json:"purpose_code"`
-	Symbol        string                       `json:"symbol"`
-	ObservedAt    string                       `json:"observed_at"`
-	SystemAsOf    string                       `json:"system_as_of"`
-	Sources       []DailyBarsCloseSeriesSource `json:"sources"`
+	CallerRef   string                       `json:"caller_ref"`
+	PurposeCode string                       `json:"purpose_code"`
+	Symbol      string                       `json:"symbol"`
+	ObservedAt  string                       `json:"observed_at"`
+	SystemAsOf  string                       `json:"system_as_of"`
+	Sources     []DailyBarsCloseSeriesSource `json:"sources"`
 }
 
 type orderBookFactsSnapshotRefInput struct {
@@ -73,12 +72,12 @@ func BuildOrderBookFactsSnapshot(
 		return OrderBookFactsSnapshot{}, err
 	}
 	manifest := OrderBookFactsManifest{
-CallerRef:     callerRef,
-		PurposeCode:   purposeCode,
-		Symbol:        payload.Symbol,
-		ObservedAt:    payload.ObservedAt.UTC().Format(time.RFC3339Nano),
-		SystemAsOf:    systemAsOf.UTC().Format(time.RFC3339Nano),
-		Sources:       canonicalSources,
+		CallerRef:   callerRef,
+		PurposeCode: purposeCode,
+		Symbol:      payload.Symbol,
+		ObservedAt:  payload.ObservedAt.UTC().Format(time.RFC3339Nano),
+		SystemAsOf:  systemAsOf.UTC().Format(time.RFC3339Nano),
+		Sources:     canonicalSources,
 	}
 	payloadFingerprint, err := fingerprintOrderBookFactsPayload(payload)
 	if err != nil {
@@ -106,7 +105,7 @@ CallerRef:     callerRef,
 // Verify 重新计算三个指纹并校验 Manifest 与 Payload 的身份和时间绑定。
 func (snapshot OrderBookFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("order-book facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -169,12 +168,12 @@ func fingerprintOrderBookFactsPayload(payload OrderBookFactsPayload) (string, er
 
 func fingerprintOrderBookFactsManifest(manifest OrderBookFactsManifest) (string, error) {
 	input := orderBookFactsManifestFingerprintInput{
-		CallerRef:     manifest.CallerRef,
-		PurposeCode:   manifest.PurposeCode,
-		Symbol:        manifest.Symbol,
-		ObservedAt:    manifest.ObservedAt,
-		SystemAsOf:    manifest.SystemAsOf,
-		Sources:       manifest.Sources,
+		CallerRef:   manifest.CallerRef,
+		PurposeCode: manifest.PurposeCode,
+		Symbol:      manifest.Symbol,
+		ObservedAt:  manifest.ObservedAt,
+		SystemAsOf:  manifest.SystemAsOf,
+		Sources:     manifest.Sources,
 	}
 	encoded, err := json.Marshal(input)
 	if err != nil {
