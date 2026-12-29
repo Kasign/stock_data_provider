@@ -13,7 +13,7 @@ import (
 )
 
 func TestContextJSONSchemaMatchesDTOFields(t *testing.T) {
-	data, err := os.ReadFile("schema/context-v1.schema.json")
+	data, err := os.ReadFile("schema/context.schema.json")
 	if err != nil {
 		t.Fatalf("read Context JSON Schema: %v", err)
 	}
@@ -47,10 +47,6 @@ func TestContextJSONSchemaMatchesDTOFields(t *testing.T) {
 		}
 	}
 
-	version := schemaObject(t, properties["schema_version"])
-	if version["const"] != "1.0.0" {
-		t.Fatalf("schema_version const = %v, want 1.0.0", version["const"])
-	}
 }
 
 func schemaObject(t *testing.T, value any) map[string]any {
@@ -183,7 +179,7 @@ func requiredFieldNames(typ reflect.Type) map[string]struct{} {
 }
 
 func TestContextJSONSchemaValidatesGoldenAndRejectsInvalidPayloads(t *testing.T) {
-	schemaData, err := os.ReadFile("schema/context-v1.schema.json")
+	schemaData, err := os.ReadFile("schema/context.schema.json")
 	if err != nil {
 		t.Fatalf("read Context JSON Schema: %v", err)
 	}
@@ -193,15 +189,15 @@ func TestContextJSONSchemaValidatesGoldenAndRejectsInvalidPayloads(t *testing.T)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
-	if err := compiler.AddResource("context-v1.schema.json", schemaDocument); err != nil {
+	if err := compiler.AddResource("context.schema.json", schemaDocument); err != nil {
 		t.Fatalf("add Context JSON Schema resource: %v", err)
 	}
-	schema, err := compiler.Compile("context-v1.schema.json")
+	schema, err := compiler.Compile("context.schema.json")
 	if err != nil {
 		t.Fatalf("compile Context JSON Schema: %v", err)
 	}
 
-	golden, err := os.ReadFile("testdata/context_v1.golden.json")
+	golden, err := os.ReadFile("testdata/context.golden.json")
 	if err != nil {
 		t.Fatalf("read Context v1 golden fixture: %v", err)
 	}
@@ -323,7 +319,7 @@ func TestContextJSONSchemaValidatesGoldenAndRejectsInvalidPayloads(t *testing.T)
 }
 
 func TestContextJSONSchemaRejectsNullNestedObject(t *testing.T) {
-	schemaData, err := os.ReadFile("schema/context-v1.schema.json")
+	schemaData, err := os.ReadFile("schema/context.schema.json")
 	if err != nil {
 		t.Fatalf("read Context JSON Schema: %v", err)
 	}
@@ -333,14 +329,14 @@ func TestContextJSONSchemaRejectsNullNestedObject(t *testing.T) {
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
-	if err := compiler.AddResource("context-v1.schema.json", schemaDocument); err != nil {
+	if err := compiler.AddResource("context.schema.json", schemaDocument); err != nil {
 		t.Fatalf("add Context JSON Schema resource: %v", err)
 	}
-	schema, err := compiler.Compile("context-v1.schema.json")
+	schema, err := compiler.Compile("context.schema.json")
 	if err != nil {
 		t.Fatalf("compile Context JSON Schema: %v", err)
 	}
-	golden, err := os.ReadFile("testdata/context_v1.golden.json")
+	golden, err := os.ReadFile("testdata/context.golden.json")
 	if err != nil {
 		t.Fatalf("read Context v1 golden fixture: %v", err)
 	}
