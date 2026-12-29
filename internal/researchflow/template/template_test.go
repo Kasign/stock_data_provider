@@ -38,8 +38,8 @@ func testRetry() RetryPolicy {
 }
 func testTemplate() WorkflowTemplate {
 	return WorkflowTemplate{Ref: "stock_research", Version: "1", ParameterSchemaRef: "stock-research-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
-		{Code: "market", Required: true, Applicability: ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: testRetry(), Propagation: testPolicy()},
-		{Code: "summary", Required: true, Dependencies: []string{"market"}, Applicability: ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: testRetry(), Propagation: testPolicy()},
+		{Code: "market", Required: true, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
+		{Code: "summary", Required: true, Dependencies: []string{"market"}, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
 	}}
 }
 
@@ -229,7 +229,7 @@ func TestResolvePreservesExecutionPolicyInImmutableSnapshot(t *testing.T) {
 
 func TestResolveCanonicalizesDependencySetInSnapshot(t *testing.T) {
 	tmpl := testTemplate()
-	audit := StageDefinition{Code: "audit", Required: false, Applicability: ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: testRetry(), Propagation: testPolicy()}
+	audit := StageDefinition{Code: "audit", Required: false, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()}
 	tmpl.Stages = append(tmpl.Stages, audit)
 	tmpl.Stages[1].Dependencies = []string{"summary", "audit"}
 	// Replace the dependent stage with a valid DAG node that depends on both roots.
@@ -260,7 +260,7 @@ func TestResolveMaterializesNonApplicableOptionalStageAsSkipped(t *testing.T) {
 	tmpl := testTemplate()
 	tmpl.Stages = append(tmpl.Stages, StageDefinition{
 		Code: "optional_news", Required: false,
-		Applicability: ApplicabilityRule{RuleRef: "optional-news", RuleVersion: "v3"},
+		Applicability: ApplicabilityRule{RuleRef: "optional-news"},
 		Retry:         testRetry(), Propagation: testPolicy(),
 	})
 	resolved, err := Resolve(context.Background(), tmpl, json.RawMessage(`{}`), testParameterSchemas{}, testEvaluator{"always": true}, nil)
@@ -286,14 +286,14 @@ func TestResolveExcludesNonApplicableRequiredStage(t *testing.T) {
 	tmpl := testTemplate()
 	tmpl.Stages = append(tmpl.Stages, StageDefinition{
 		Code: "required_optional_dependency", Required: true,
-		Applicability: ApplicabilityRule{RuleRef: "required-off", RuleVersion: "v2"},
+		Applicability: ApplicabilityRule{RuleRef: "required-off"},
 		Retry:         testRetry(), Propagation: testPolicy(),
 	})
 	resolved, err := Resolve(context.Background(), tmpl, json.RawMessage(`{}`), testParameterSchemas{}, testEvaluator{"always": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(resolved.Stages) != 2 || len(resolved.Excluded) != 1 || resolved.Excluded[0].StageCode != "required_optional_dependency" || resolved.Excluded[0].RuleVersion != "v2" {
+	if len(resolved.Stages) != 2 || len(resolved.Excluded) != 1 || resolved.Excluded[0].StageCode != "required_optional_dependency" {
 		t.Fatalf("required non-applicable stage must be excluded from Run DAG: stages=%#v excluded=%#v", resolved.Stages, resolved.Excluded)
 	}
 }
@@ -302,7 +302,7 @@ func TestResolveRejectsApplicableStageDependingOnSkippedOptionalStage(t *testing
 	tmpl := testTemplate()
 	tmpl.Stages = append(tmpl.Stages, StageDefinition{
 		Code: "optional_news", Required: false,
-		Applicability: ApplicabilityRule{RuleRef: "optional-news", RuleVersion: "v3"},
+		Applicability: ApplicabilityRule{RuleRef: "optional-news"},
 		Retry:         testRetry(), Propagation: testPolicy(),
 	})
 	tmpl.Stages[1].Dependencies = []string{"market", "optional_news"}
@@ -319,7 +319,7 @@ func TestResolveSnapshotOwnsCanonicalStageDefinitionSlices(t *testing.T) {
 	tmpl.Stages = append(tmpl.Stages, StageDefinition{
 		Code: "optional_news", Required: false,
 		Dependencies:  []string{"summary", "market"},
-		Applicability: ApplicabilityRule{RuleRef: "optional-news", RuleVersion: "v3"},
+		Applicability: ApplicabilityRule{RuleRef: "optional-news"},
 		Retry:         testRetry(), Propagation: testPolicy(),
 	})
 
