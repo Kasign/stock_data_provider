@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "result_id",
+    "result_type",
+    "batch_snapshot_ref"
+  ],
+  "properties": {
+    "result_id": {
+      "type": "string",
+      "pattern": "^quant_result:sha256:[0-9a-f]{64}$"
+    },
+    "result_type": {
+      "const": "factor_research_series"
+    },
+    "batch_snapshot_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
