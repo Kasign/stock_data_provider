@@ -147,9 +147,9 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:envelope-test-parameters",
-		SystemAsOf:           envelopeTestTime(t),
-		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
+		ParameterFingerprint:    "sha256:envelope-test-parameters",
+		SystemAsOf:              envelopeTestTime(t),
+		InputSnapshotRefs:       []string{"snapshot:envelope-test"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -203,9 +203,9 @@ func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:envelope-test-parameters",
-		SystemAsOf:           envelopeTestTime(t),
-		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
+		ParameterFingerprint:    "sha256:envelope-test-parameters",
+		SystemAsOf:              envelopeTestTime(t),
+		InputSnapshotRefs:       []string{"snapshot:envelope-test"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -243,8 +243,8 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:envelope-test-parameters",
-		SystemAsOf:           envelopeTestTime(t), InputSnapshotRefs: []string{"snapshot:envelope-test"},
+		ParameterFingerprint:    "sha256:envelope-test-parameters",
+		SystemAsOf:              envelopeTestTime(t), InputSnapshotRefs: []string{"snapshot:envelope-test"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -315,9 +315,9 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
 		PayloadAlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:envelope-test-parameters",
-		SystemAsOf:           envelopeTestTime(t),
-		InputSnapshotRefs:    []string{"snapshot:a", "snapshot:b"},
+		ParameterFingerprint:    "sha256:envelope-test-parameters",
+		SystemAsOf:              envelopeTestTime(t),
+		InputSnapshotRefs:       []string{"snapshot:a", "snapshot:b"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
