@@ -79,6 +79,7 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 		}
 		descriptors := []stageport.OutputRegistryDescriptor{
 			quantbootstrap.StrategyEvaluationOutputDescriptor(),
+			quantbootstrap.DailyBacktestOutputDescriptor(),
 		}
 		readers := make(map[string]researchflowStageOutputReadPort, len(descriptors))
 		for _, descriptor := range descriptors {
@@ -95,27 +96,17 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 			if readErr != nil {
 				return nil, fmt.Errorf("create Researchflow %s Stage Output reader: %w", entry.StageCode, readErr)
 			}
+			if entry.StageCode == "quant.backtest" {
+				if owner.researchflow.execution.dailyBarsBacktestAdapter == nil {
+					return nil, errors.New("Quant daily backtest historical Snapshot verifier is unavailable")
+				}
+				service, ok := readPort.(*researchflowRunStageOutputReadService)
+				if !ok {
+					return nil, errors.New("Quant daily backtest Stage Output reader has an unexpected implementation")
+				}
+				service.verifyPayload = owner.researchflow.execution.dailyBarsBacktestAdapter.VerifyPersistedDailyBacktestOutput
+			}
 			readers[entry.StageCode] = readPort
-		}
-		if configuredStages["quant.backtest"] {
-			legacy := quantbootstrap.DailyBacktestOutputLegacyDescriptor()
-			current := quantbootstrap.DailyBacktestOutputDescriptor()
-			entries := append(append([]stageport.OutputEntry(nil), current.Entries...), legacy.Entries...)
-			readPort, readErr := newResearchflowRunStageOutputReadServiceWithEntries(
-				owner.researchflow.getRun, owner.researchflow.execution.stageOutputReader, entries,
-			)
-			if readErr != nil {
-				return nil, fmt.Errorf("create Researchflow quant.backtest multi-version Stage Output reader: %w", readErr)
-			}
-			if owner.researchflow.execution.dailyBarsBacktestAdapter == nil {
-				return nil, errors.New("Quant daily backtest historical Snapshot verifier is unavailable")
-			}
-			service, ok := readPort.(*researchflowRunStageOutputReadService)
-			if !ok {
-				return nil, errors.New("Quant daily backtest Stage Output reader has an unexpected implementation")
-			}
-			service.verifyPayload = owner.researchflow.execution.dailyBarsBacktestAdapter.VerifyPersistedDailyBacktestOutput
-			readers["quant.backtest"] = readPort
 		}
 		if len(readers) > 0 {
 			stageOutputRead = &researchflowStageOutputReadRouter{readers: readers}
