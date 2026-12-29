@@ -63,7 +63,7 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 	// 求值结果也要保留原始 Result ID，便于按规则回查实际使用的证据。
 	evaluator := newTestStrategyEvaluator(t)
 	evaluation, err := evaluator.Evaluate(
-		testStrategyVersion(strategy.CombineAll),
+		testStrategy(strategy.CombineAll),
 		testStrategyInput(inputs...),
 	)
 	if err != nil {

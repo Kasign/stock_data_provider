@@ -10,7 +10,7 @@ import (
 )
 
 // StrategyReader 读取策略当前定义。
-// 这里不暴露 Create、AppendVersion 等编辑能力，评估过程只需要读定义。
+// 评估只读取策略定义；Run 执行使用自身输入快照。
 type StrategyReader interface {
 	Get(context.Context, string) (strategy.Strategy, error)
 }
