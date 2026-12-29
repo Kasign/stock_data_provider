@@ -223,16 +223,16 @@
             },
             "expected_trading_days": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 0
             },
             "requested_limit": {
               "type": "integer",
-              "minimum": 1,
+              "minimum": 0,
               "maximum": 1000
             },
             "minimum_required_bars": {
               "type": "integer",
-              "minimum": 1
+              "minimum": 0
             },
             "coverage_basis": {
               "const": "exchange_calendar"
