@@ -13,13 +13,13 @@ import (
 
 // strategyVersionReader 在创建 Run 时读取策略定义；定义随后写入 Run 输入快照。
 // 后续 Stage 不应再依赖可变的策略管理记录。
-type StrategyVersionReader interface {
+type StrategyReader interface {
 	Get(context.Context, string) (quantstrategy.Strategy, error)
 }
 
 // StrategyRunInputPreparer 将当前策略定义冻结到 Run 输入，并自动派生本次需要生产的指标。
 type StrategyRunInputPreparer struct {
-	versions StrategyVersionReader
+	versions StrategyReader
 }
 
 const (
@@ -28,7 +28,7 @@ const (
 )
 
 // NewStrategyRunInputPreparer 创建策略输入准备器。
-func NewStrategyRunInputPreparer(versions StrategyVersionReader) (*StrategyRunInputPreparer, error) {
+func NewStrategyRunInputPreparer(versions StrategyReader) (*StrategyRunInputPreparer, error) {
 	if versions == nil {
 		return nil, errors.New("Quant strategy version reader is required")
 	}
@@ -74,7 +74,7 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	}
 	var stage strategyRunStageParameters
 	if err := json.Unmarshal(rawStrategy, &stage); err != nil || stage.StrategyRef == "" {
-		return nil, errors.New("quant.research strategy_ref and strategy_version are required")
+		return nil, errors.New("quant.research strategy_ref is required")
 	}
 
 	// Run 创建时读取策略当前定义；不再按前端传入的历史版本选择规则。
@@ -180,7 +180,7 @@ func (p *StrategyRunInputPreparer) prepareBacktestParameters(
 	var selection strategyRunStageParameters
 	if err := json.Unmarshal(parameters, &selection); err != nil ||
 		selection.StrategyRef == "" {
-		return nil, errors.New("quant.backtest strategy_ref and strategy_version are required")
+		return nil, errors.New("quant.backtest strategy_ref is required")
 	}
 	current, err := p.versions.Get(ctx, selection.StrategyRef)
 	if err != nil {

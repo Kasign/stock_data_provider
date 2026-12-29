@@ -152,7 +152,7 @@ func NewStrategyEvaluator(metricRegistry *registry.Registry) (*StrategyEvaluator
 	return &StrategyEvaluator{registry: metricRegistry}, nil
 }
 
-// Evaluate 对指定策略版本执行纯内存求值。调用方必须先通过授权流程取得本次 Run 的 Metric。
+// Evaluate 对当前策略定义执行纯内存求值。调用方必须先通过授权流程取得本次 Run 的 Metric。
 // 缺失或质量不可用会产生 not_evaluable，不会被当成“不满足规则”，也不会用零值补齐。
 func (evaluator *StrategyEvaluator) Evaluate(
 	value strategy.Strategy, input StrategyEvaluationInput,
@@ -163,7 +163,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	if err := validateStrategyEvaluationInput(input); err != nil {
 		return StrategyEvaluationResult{}, err
 	}
-	if err := strategy.ValidateReference(version.StrategyRef); err != nil || version.Number == 0 {
+	if err := strategy.ValidateReference(value.Ref); err != nil {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
 	if value.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
@@ -195,7 +195,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	}
 
 	result := StrategyEvaluationResult{
-		StrategyRef: version.StrategyRef,
+		StrategyRef: value.Ref,
 		SecurityID: input.SecurityID, TradeDate: input.TradeDate, SystemAsOf: input.SystemAsOf,
 		RuleResults: make([]StrategyRuleResult, 0, len(ruleSet.Entry.Rules)+len(ruleSet.Exit.Rules)),
 	}

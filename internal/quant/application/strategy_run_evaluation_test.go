@@ -39,14 +39,14 @@ func newCompletedStrategyRunReader() *strategyRunStageReader {
 	}}
 }
 
-type strategyRunVersionReader struct {
+type strategyRunStrategyReader struct {
 	strategy strategy.Strategy
 	ref     string
 	calls   int
 	err     error
 }
 
-func (reader *strategyRunVersionReader) Get(_ context.Context, ref string) (strategy.Strategy, error) {
+func (reader *strategyRunStrategyReader) Get(_ context.Context, ref string) (strategy.Strategy, error) {
 	reader.ref = ref
 	reader.calls++
 	return reader.strategy, reader.err
@@ -146,9 +146,9 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 	return envelope
 }
 
-func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *testing.T) {
+func TestEvaluateStrategyForRunUsesCurrentStrategyAndAssociatedResults(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{
 		envelopes: []result.Envelope{
 			newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.080000000001"),
@@ -183,7 +183,7 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 
 func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
 		Stages: []RunStageSnapshot{{
@@ -213,7 +213,7 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 
 func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
 		Stages: []RunStageSnapshot{{
@@ -294,7 +294,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{strategy: version}
+			versionReader := &strategyRunStrategyReader{strategy: version}
 			runSet := testCase.run
 			runSet.SystemAsOf = strategyRunSystemAsOf()
 			runReader := &strategyRunStageReader{set: runSet}
@@ -319,7 +319,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 
 func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 		newStrategyRunFactorEnvelope(t, "000001.SZ", testStrategyTradeDate, testStrategySystemAsOf, "0.09"),
@@ -336,7 +336,7 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 // Risk 的业务交易日可以晚于日线指标的最后交易日；有指标时策略日期应以指标结果为准。
 func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunRiskEnvelope(t, testStrategySecurityID, "2026-12-25", testStrategySystemAsOf),
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
@@ -370,7 +370,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{strategy: version}
+			versionReader := &strategyRunStrategyReader{strategy: version}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testCase.tradeDate, testCase.systemAsOf, "0.09"),
@@ -390,7 +390,7 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	for _, status := range []string{"created", "queued", "running", "cancelling", "failed", "cancelled", ""} {
 		t.Run(status, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{strategy: version}
+			versionReader := &strategyRunStrategyReader{strategy: version}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 			}}
@@ -413,7 +413,7 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 
 func TestEvaluateStrategyForRunAllowsPartialTerminalRun(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "partial", SystemAsOf: strategyRunSystemAsOf(),
 	}}
@@ -433,7 +433,7 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 	version := testStrategy(strategy.CombineAll)
 	runReader := &strategyRunStageReader{set: RunStageSet{RunRef: "run_other", RunStatus: "succeeded"}}
 	resultReader := &strategyRunResultReader{}
-	usecase, err := NewEvaluateStrategyForRun(&strategyRunVersionReader{strategy: version}, runReader, resultReader, newTestStrategyEvaluator(t))
+	usecase, err := NewEvaluateStrategyForRun(&strategyRunStrategyReader{strategy: version}, runReader, resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +447,7 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 
 func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	// Result 与 Run 的时点只差一秒，但这已经是另一次研究的 PIT 边界，不能混用。
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate,
@@ -468,7 +468,7 @@ func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testin
 
 func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{RunStatus: "succeeded"}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
@@ -489,7 +489,7 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 
 func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunRiskEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf),
 	}}
@@ -518,7 +518,7 @@ func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *te
 
 func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
@@ -532,7 +532,7 @@ func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *test
 func TestEvaluateStrategyForRunPropagatesResultReadFailure(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	readErr := errors.New("Run result read failed")
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	resultReader := &strategyRunResultReader{err: readErr}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
@@ -545,7 +545,7 @@ func TestEvaluateStrategyForRunPropagatesResultReadFailure(t *testing.T) {
 
 func TestEvaluateStrategyForRunRejectsRepositoryReturningAnotherVersion(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader := &strategyRunStrategyReader{strategy: version}
 	versionReader.strategy.Ref = "another-strategy"
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), &strategyRunResultReader{}, newTestStrategyEvaluator(t))
 	if err != nil {
