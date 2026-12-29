@@ -54,12 +54,12 @@ func (r *AuthorizedLimitPoolFactsSnapshotReader) Read(
 	if err := json.Unmarshal(decision.PolicySnapshot, &policySnapshot); err != nil {
 		return app.LimitPoolFactsSnapshot{}, ErrDataAuthorizationInvalid
 	}
-	if ref.SchemaVersion != "1.0.0" || ref.AuthorizationRef != authorizationRef ||
+	if ref.AuthorizationRef != authorizationRef ||
 		ref.PolicyOwner != "data" || ref.Decision != "allowed" || ref.ContentLevel != "full" ||
 		ref.SubjectRef != subjectRef || ref.ResourceRef != snapshotRef || ref.PurposeCode != purpose ||
 		len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
 		current.Version.PolicyRef != authorization.LimitPoolFactsPolicyRef ||
-		policySnapshot.SchemaVersion != "1.0.0" || policySnapshot.SnapshotRef != ref.PolicyVersion ||
+		policySnapshot.SnapshotRef != ref.PolicyVersion ||
 		len(policySnapshot.Policies) != 1 ||
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.LimitPoolFactsPolicyRef ||
