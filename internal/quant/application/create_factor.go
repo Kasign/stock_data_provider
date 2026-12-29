@@ -209,7 +209,6 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		ResultType: "factor", Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: decimalMetric.Period,
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
-		SchemaVersion: result.EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: entry.AlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
