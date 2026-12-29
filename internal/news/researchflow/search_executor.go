@@ -110,7 +110,7 @@ func (e newsSearchStageExecutor) ExecuteStage(
 	}
 	providerResult := &stageport.ProviderResult{
 		OutputType: output.OutputType,
-		Payload: output.Payload, QualitySummary: output.QualitySummary,
+		Payload:    output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
 	// News 搜索状态在这里映射为 Researchflow 的生命周期状态：
