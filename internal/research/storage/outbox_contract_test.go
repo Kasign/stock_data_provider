@@ -17,11 +17,11 @@ import (
 )
 
 type lifecycleFingerprintInput struct {
-	SourceModule  string          `json:"source_module"`
-	EventType     string          `json:"event_type"`
-	SubjectRef    string          `json:"subject_ref"`
-	OccurredAt    string          `json:"occurred_at"`
-	Payload       json.RawMessage `json:"payload"`
+	SourceModule string          `json:"source_module"`
+	EventType    string          `json:"event_type"`
+	SubjectRef   string          `json:"subject_ref"`
+	OccurredAt   string          `json:"occurred_at"`
+	Payload      json.RawMessage `json:"payload"`
 }
 
 func compileResearchNotificationContract(t *testing.T) *jsonschema.Schema {
