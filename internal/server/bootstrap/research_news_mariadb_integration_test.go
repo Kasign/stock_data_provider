@@ -175,6 +175,7 @@ type newsResearchFixture struct {
 	db          *sql.DB
 	repo        *newsstorage.MySQLRepository
 	query       newscontract.ResearchEvidenceQuery
+	reader      newscontract.EvidenceReader
 	importer    researchbootstrap.EvidenceImporter
 	observation newsdomain.Observation
 	version     newsdomain.NewsItemVersion
@@ -242,15 +243,19 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	if err != nil {
 		t.Fatalf("在真实 MariaDB 上构造 News Evidence Query 失败: %v", err)
 	}
+	reader, err := newsmodulebootstrap.NewResearchEvidenceReader(bootstrapRepository)
+	if err != nil {
+		t.Fatalf("构造 News Evidence Reader 失败: %v", err)
+	}
 	repositories, err := researchbootstrap.NewRepositories(db)
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Repository 失败: %v", err)
 	}
-	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, query, newsResearchCallerRef)
+	researchService, err := researchbootstrap.NewServiceWithClaims(repositories, reader, newsResearchCallerRef)
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Service 失败: %v", err)
 	}
-	importer, err := researchbootstrap.NewEvidenceImporter(query, researchService)
+	importer, err := researchbootstrap.NewEvidenceImporter(reader, researchService)
 	if err != nil {
 		t.Fatalf("构造 Research 测试 Importer 失败: %v", err)
 	}
@@ -324,7 +329,7 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	systemAsOf := time.Now().UTC()
 
 	return &newsResearchFixture{
-		db: db, repo: repo, query: query, importer: importer,
+		db: db, repo: repo, query: query, reader: reader, importer: importer,
 		observation: observation, version: version, systemAsOf: systemAsOf,
 	}
 }
