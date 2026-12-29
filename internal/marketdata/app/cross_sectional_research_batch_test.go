@@ -6,8 +6,8 @@ func TestCrossSectionalResearchBatchSnapshotBindsOrderedChildren(t *testing.T) {
 	first := validCrossSectionalResearchBatchChild(t, "2026-12-24", "2026-12-25")
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
-		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
 		Snapshots:     []CrossSectionalResearchSnapshot{first, second},
 		QualityStatus: QualityValid, Warnings: []string{},
@@ -29,8 +29,8 @@ func TestCrossSectionalResearchBatchRejectsMixedCalendarAndUnorderedDates(t *tes
 	first := validCrossSectionalResearchBatchChild(t, "2026-12-24", "2026-12-25")
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
-		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
 		Snapshots:     []CrossSectionalResearchSnapshot{first, second},
 		QualityStatus: QualityValid, Warnings: []string{},
@@ -59,8 +59,8 @@ func TestCrossSectionalResearchBatchRejectsMixedHistoryScope(t *testing.T) {
 		t.Fatalf("rebuild child with changed history scope: %v", err)
 	}
 	payload := CrossSectionalResearchBatchPayload{
-		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
 		Snapshots:     []CrossSectionalResearchSnapshot{first, rebuilt},
 		QualityStatus: QualityValid, Warnings: []string{},
