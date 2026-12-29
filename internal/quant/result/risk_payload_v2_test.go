@@ -3,7 +3,26 @@ package result
 import (
 	"encoding/json"
 	"testing"
+
+	"example.com/stock-analysis-flow/internal/quant/risk"
 )
+
+func decisionWithExplanation() risk.Decision {
+	ruleRef := "rule:hard_gate"
+	observed := json.RawMessage(`12.5`)
+	expected := "0-10"
+	remediation := "REDUCE_POSITION"
+	return risk.Decision{
+		DecisionID: "risk-current", Status: risk.DecisionReject, RuleSetVersion: "risk-rules",
+		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
+		Reasons: []risk.Reason{{
+			Code: "HARD_GATE", Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
+			SafeMessage: "硬门禁已触发", EvidenceRefs: []string{},
+			RuleRef: &ruleRef, ObservedValue: observed, ExpectedRange: &expected, RemediationCode: &remediation,
+		}},
+		InputRefs: []string{},
+	}
+}
 
 func TestRiskPayloadAcceptsCurrentExplanationFields(t *testing.T) {
 	payload, err := NewRiskPayload(decisionWithExplanation())
@@ -25,8 +44,10 @@ func TestRiskPayloadAcceptsCurrentExplanationFields(t *testing.T) {
 	if !ok {
 		t.Fatalf("decoded payload type = %T, want RiskPayload", decoded)
 	}
-	if len(got.Decision().Reasons) != len(payload.Decision().Reasons) {
-		t.Fatalf("decoded risk reasons = %+v, want %+v", got.Decision().Reasons, payload.Decision().Reasons)
+
+	decision := got.Decision()
+	if len(decision.Reasons) != 1 || decision.Reasons[0].RuleRef == nil || *decision.Reasons[0].RuleRef != "rule:hard_gate" {
+		t.Fatalf("decoded risk explanation fields = %+v", decision.Reasons)
 	}
 	var roundTrip map[string]any
 	if err := json.Unmarshal(raw, &roundTrip); err != nil {
