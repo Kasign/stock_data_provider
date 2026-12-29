@@ -23,11 +23,6 @@ var (
 )
 
 const (
-	// RuleSetVersionV2 是当前唯一可执行的策略规则结构版本；未知版本不能按旧规则解释。
-	RuleSetVersionV2 = "rules.v2"
-	// AlgorithmVersionV2 是当前策略规则解释器的唯一可执行版本。
-	AlgorithmVersionV2 = "strategy-evaluator.v2"
-
 	maxNameBytes        = 120
 	maxDescriptionBytes = 2000
 	maxRulesBytes       = 64 * 1024
@@ -36,23 +31,20 @@ const (
 )
 
 // Definition 是策略的完整定义。规则和参数结构以 JSON 保存，
-// 规则结构版本与解释器版本必须是当前明确支持的版本，避免保存无法执行的策略。
+// 规则结构由当前解析器直接校验，避免保存无法执行的策略。
 type Definition struct {
 	Name              string          `json:"name"`
 	Description       string          `json:"description"`
-	RuleSetVersion    string          `json:"rule_set_version"`
-	AlgorithmVersion  string          `json:"algorithm_version"`
 	Rules             json.RawMessage `json:"rules"`
 	ParameterSchema   json.RawMessage `json:"parameter_schema"`
 	DefaultParameters json.RawMessage `json:"default_parameters"`
 }
 
-// Validate 在写入前检查版本、规则结构和参数对象，避免把无法执行的定义存入仓库。
+// Validate 在写入前检查规则结构和参数对象，避免把无法执行的定义存入仓库。
 // 指标是否已注册、指标版本和精度是否匹配真实 Result，仍由 Evaluator 在运行时检查。
 func (definition Definition) Validate() error {
 	if definition.Name == "" || !utf8.ValidString(definition.Name) ||
 		strings.TrimSpace(definition.Name) != definition.Name || len(definition.Name) > maxNameBytes ||
-		definition.RuleSetVersion != RuleSetVersionV2 || definition.AlgorithmVersion != AlgorithmVersionV2 ||
 		!validJSONObject(definition.ParameterSchema, maxSchemaBytes) ||
 		!validJSONObject(definition.DefaultParameters, maxDefaultsBytes) ||
 		!validRulesObject(definition.Rules) {
