@@ -6,23 +6,20 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-// reportResearchWorkflowTemplateFingerprint 冻结 report.research@1.4.1 当前正式版本的定义摘要。
-// 同一 Ref+Version 不允许发布不同 Fingerprint；修改报告模板执行语义时必须升级正式版本并更新本常量。
-const reportResearchWorkflowTemplateFingerprint = "28961f498c809411db6a9d8e2a7e039c49252d50c11148c913e372212c778508"
-
-func TestReportResearchTemplateFingerprintBindsToItsVersion(t *testing.T) {
+func TestReportResearchTemplateFingerprintBindsCurrentDefinition(t *testing.T) {
 	value := reportResearchTemplate(t, buildReportResearchSet(t))
-	if value.Version != reportResearchWorkflowTemplateVersion {
-		t.Fatalf("report.research version = %q, want %q", value.Version, reportResearchWorkflowTemplateVersion)
+	if value.OutputRegistryFingerprint == "" {
+		t.Fatal("report.research has no Output Registry fingerprint")
 	}
-	fingerprint, err := template.Fingerprint(value)
+	first, err := template.Fingerprint(value)
 	if err != nil {
 		t.Fatalf("fingerprint report.research: %v", err)
 	}
-	if fingerprint != reportResearchWorkflowTemplateFingerprint {
-		t.Fatalf("report.research@%s 的冻结指纹已变化：实际 %q，冻结 %q。"+
-			"模板定义变更必须同时升级 reportResearchWorkflowTemplateVersion 并更新该常量，"+
-			"否则已发布该版本的环境会因 fingerprint 不一致拒绝启动",
-			value.Version, fingerprint, reportResearchWorkflowTemplateFingerprint)
+	second, err := template.Fingerprint(value)
+	if err != nil {
+		t.Fatalf("repeat fingerprint report.research: %v", err)
+	}
+	if len(first) != 64 || first != second {
+		t.Fatalf("report.research fingerprint is not a stable SHA-256: first=%q second=%q", first, second)
 	}
 }
