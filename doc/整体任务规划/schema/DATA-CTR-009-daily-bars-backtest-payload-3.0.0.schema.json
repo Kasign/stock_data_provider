@@ -292,6 +292,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "coverage_trading_calendar_ref": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "allOf": [
@@ -362,6 +366,40 @@
               "start_date",
               "end_date",
               "trading_calendar_ref"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "bars": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "bars"
+            ]
+          },
+          "then": {
+            "required": [
+              "coverage_trading_calendar_ref"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "coverage_trading_calendar_ref"
             ]
           }
         }
