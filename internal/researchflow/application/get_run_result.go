@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 )
 
 // ErrRunResultNotFound means the authorized Run has not reached terminal finalization yet.
@@ -18,7 +17,6 @@ var ErrRunResultNotFound = errors.New("Researchflow RunResult not found")
 type RunResultReadRecord struct {
 	ResultRef     string
 	RunRef        string
-	SchemaVersion string
 	Payload       json.RawMessage
 }
 
@@ -80,19 +78,17 @@ func (s *GetRunResultService) GetRunResult(ctx context.Context, runRef string) (
 		return RunResultReadRecord{}, fmt.Errorf("read Researchflow RunResult: %w", err)
 	}
 	if result.ResultRef != *run.Run.ResultRef || result.RunRef != runRef ||
-		result.SchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
 		len(result.Payload) == 0 || !json.Valid(result.Payload) {
 		return RunResultReadRecord{}, errors.New("Researchflow RunResult reader returned an inconsistent identity")
 	}
 	var identity struct {
-		SchemaVersion     string           `json:"schema_version"`
 		RunRef            string           `json:"run_ref"`
 		ReportStatus      string           `json:"report_status"`
 		RunStatus         domain.RunStatus `json:"run_status"`
 		TerminationReason string           `json:"termination_reason"`
 	}
 	if err := json.Unmarshal(result.Payload, &identity); err != nil ||
-		identity.SchemaVersion != result.SchemaVersion || identity.RunRef != runRef ||
+		identity.RunRef != runRef ||
 		(identity.ReportStatus != "complete" && identity.ReportStatus != "diagnostic") ||
 		(identity.ReportStatus == "diagnostic" &&
 			(identity.RunStatus != run.Run.Status || identity.TerminationReason != run.Run.TerminationReason)) ||
