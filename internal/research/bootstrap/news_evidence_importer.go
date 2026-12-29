@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 )
 
