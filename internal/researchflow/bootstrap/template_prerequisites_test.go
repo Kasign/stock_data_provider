@@ -94,23 +94,23 @@ func TestNewsSearchParameterSchemaRegistryIsStrictAndImmutable(t *testing.T) {
 	}
 }
 
-func TestNewsSearchApplicabilityRuleRequiresExactVersion(t *testing.T) {
+func TestNewsSearchApplicabilityRuleUsesCurrentDefinition(t *testing.T) {
 	evaluator := newsSearchApplicabilityEvaluator{}
 	parameters := json.RawMessage(`{"query":"market","limit":10}`)
 	applicable, reason, err := evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
+		RuleRef: "news.search.unsupported",
 	}, parameters)
 	if err != nil || !applicable || reason != "" {
 		t.Fatalf("exact News Search rule should include the stage: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
 	_, _, err = evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: "9.9.9",
+		RuleRef: newsSearchApplicabilityRuleRef,
 	}, parameters)
 	if !errors.Is(err, errUnsupportedNewsSearchApplicabilityRule) {
-		t.Fatalf("unknown rule version must fail closed, got %v", err)
+		t.Fatalf("unknown rule ref must fail closed, got %v", err)
 	}
 	_, _, err = evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
+		RuleRef: newsSearchApplicabilityRuleRef,
 	}, json.RawMessage(`[]`))
 	if err == nil {
 		t.Fatal("non-object parameters must be rejected")
@@ -166,8 +166,8 @@ func TestResearchflowCompositeSchemaAndApplicabilityRegistrySupportsNewsAndQuant
 	}
 	evaluator := researchflowApplicabilityEvaluator{}
 	for _, rule := range []template.ApplicabilityRule{
-		{RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion},
-		{RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion},
+		{RuleRef: newsSearchApplicabilityRuleRef},
+		{RuleRef: quantSMA20ApplicabilityRuleRef},
 	} {
 		parameters := json.RawMessage(`{"query":"market","limit":10}`)
 		if rule.RuleRef == quantSMA20ApplicabilityRuleRef {
@@ -222,9 +222,9 @@ func TestNewsFeedParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	}
 }
 
-func TestNewsFeedApplicabilityRuleRequiresExactVersionAndEmptyParameters(t *testing.T) {
+func TestNewsFeedApplicabilityRuleUsesCurrentDefinitionAndEmptyParameters(t *testing.T) {
 	evaluator := newsFeedApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: newsFeedApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: newsFeedApplicabilityRuleRef}
 	applicable, reason, err := evaluator.Evaluate(context.Background(), rule, json.RawMessage("{}"))
 	if err != nil || !applicable || reason != "" {
 		t.Fatalf("valid News Feed rule should include Stage: applicable=%v reason=%q err=%v", applicable, reason, err)
@@ -232,7 +232,7 @@ func TestNewsFeedApplicabilityRuleRequiresExactVersionAndEmptyParameters(t *test
 	if _, _, err := evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
 		RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: "9.9.9",
 	}, json.RawMessage("{}")); err == nil {
-		t.Fatal("unknown News Feed applicability version was accepted")
+		t.Fatal("unknown News Feed applicability rule was accepted")
 	}
 	if _, _, err := evaluator.Evaluate(context.Background(), rule, json.RawMessage("{\"source_id\":\"source-a\"}")); err == nil {
 		t.Fatal("News Feed applicability accepted a caller-selected source")
