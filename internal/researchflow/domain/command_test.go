@@ -8,10 +8,8 @@ import (
 
 func commandAt(_ int) CreateRunCommand {
 	return CreateRunCommand{
-		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    "key-1",
 		TemplateRef:       "news-search",
-		TemplateVersion:   "1.0.0",
 		InputSnapshotRefs: []string{"snapshot-b", "snapshot-a"},
 		Parameters:        json.RawMessage(`{"query":"market","limit":20}`),
 	}
@@ -45,13 +43,9 @@ func TestValidateCreateRunCommandBoundaries(t *testing.T) {
 		t.Fatal("duplicate snapshot references accepted")
 	}
 	cmd = commandAt(0)
-	cmd.SchemaVersion = ""
-	if err := ValidateCreateRunCommand(cmd, false); err == nil {
-		t.Fatal("missing request schema version accepted")
-	}
 }
 
-func TestRequestFingerprintCanonicalizesParametersAndIncludesSchemaVersion(t *testing.T) {
+func TestRequestFingerprintCanonicalizesParametersAndCallerScope(t *testing.T) {
 	a, b := commandAt(0), commandAt(1)
 	b.Parameters = json.RawMessage(`{ "limit":20, "query" : "market" }`)
 	fa, err := RequestFingerprint("caller-a", a)
@@ -74,15 +68,6 @@ func TestRequestFingerprintCanonicalizesParametersAndIncludesSchemaVersion(t *te
 	}
 	if err := ValidateIdempotentReplay(fa, fc); !errors.Is(err, ErrIdempotencyConflict) {
 		t.Fatalf("expected idempotency conflict, got %v", err)
-	}
-	b = a
-	b.SchemaVersion = "2.0.0"
-	fd, err := RequestFingerprint("caller-a", b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fa == fd {
-		t.Fatal("request schema version must participate in fingerprint")
 	}
 }
 
