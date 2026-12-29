@@ -20,7 +20,6 @@ import (
 const (
 	CollectFeedsStageCode               = "news.collect_feeds"
 	CollectFeedsOutputType              = "news.feed_collection"
-	CollectFeedsSchemaVersion           = "1.0.0"
 	CollectFeedsPayloadSchemaRef        = "doc/researchflow/schema/news-feed-collection-output-1.0.0.schema.json"
 	CollectFeedsQualitySummarySchemaRef = "doc/researchflow/schema/news-feed-collection-quality-1.0.0.schema.json"
 	defaultFeedEntryLimit               = 200
@@ -68,7 +67,6 @@ type FeedCollectionQualitySummary struct {
 
 type FeedCollectionResult struct {
 	OutputType     string
-	SchemaVersion  string
 	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 	Retryable      bool
