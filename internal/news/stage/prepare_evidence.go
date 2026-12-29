@@ -14,7 +14,6 @@ import (
 const (
 	PrepareEvidenceStageCode               = "news.prepare_evidence"
 	PrepareEvidenceOutputType              = "news.prepare_evidence"
-	PrepareEvidenceSchemaVersion           = "1.0.0"
 	PrepareEvidencePayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-prepare-evidence-payload-1.0.0.schema.json"
 	PrepareEvidenceQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-prepare-evidence-quality-summary-1.0.0.schema.json"
 )
@@ -63,7 +62,6 @@ type PreparedEvidenceQualitySummary struct {
 
 type PreparedEvidenceResult struct {
 	OutputType     string
-	SchemaVersion  string
 	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 }
@@ -116,7 +114,7 @@ func (a *PrepareEvidenceAdapter) ExecuteParameters(ctx context.Context, raw json
 	if err != nil {
 		return PreparedEvidenceResult{}, err
 	}
-	return PreparedEvidenceResult{OutputType: PrepareEvidenceOutputType, SchemaVersion: PrepareEvidenceSchemaVersion, Payload: payload, QualitySummary: summary}, nil
+	return PreparedEvidenceResult{OutputType: PrepareEvidenceOutputType, Payload: payload, QualitySummary: summary}, nil
 }
 
 func ValidatePreparedEvidencePayload(raw json.RawMessage) error {
