@@ -12,7 +12,6 @@ import (
 type EventEnvelope struct {
 	EventID            string          `json:"event_id"`
 	EventType          string          `json:"event_type"`
-	SchemaVersion      string          `json:"schema_version"`
 	SourceModule       string          `json:"source_module"`
 	OccurredAt         string          `json:"occurred_at"`
 	PublishedAt        string          `json:"published_at"`
@@ -25,7 +24,7 @@ type EventEnvelope struct {
 
 func (e EventEnvelope) domainEnvelope() domain.EventEnvelope {
 	return domain.EventEnvelope{
-		EventID: e.EventID, EventType: e.EventType, SchemaVersion: e.SchemaVersion,
+		EventID: e.EventID, EventType: e.EventType,
 		SourceModule: e.SourceModule, OccurredAt: e.OccurredAt, PublishedAt: e.PublishedAt,
 		SubjectRef: e.SubjectRef, IdempotencyKey: e.IdempotencyKey,
 		CorrelationID: e.CorrelationID, PayloadFingerprint: e.PayloadFingerprint,
