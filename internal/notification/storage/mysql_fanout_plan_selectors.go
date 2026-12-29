@@ -43,8 +43,7 @@ func (s *MySQLFanoutChannelConfigSelector) ResolveForFanout(ctx context.Context,
 	return application.LoadChannelConfigSnapshot(ctx, s.repository, subscription.ChannelRef, version)
 }
 
-// MySQLFanoutTemplateVersionSelector selects the greatest template version compatible
-// with the exact event_type and schema_version.
+// MySQLFanoutTemplateVersionSelector selects the greatest current template version for an event type.
 type MySQLFanoutTemplateVersionSelector struct {
 	db         *sql.DB
 	repository template.Repository
@@ -57,16 +56,16 @@ func NewMySQLFanoutTemplateVersionSelector(db *sql.DB, repository template.Repos
 	return &MySQLFanoutTemplateVersionSelector{db: db, repository: repository}, nil
 }
 
-func (s *MySQLFanoutTemplateVersionSelector) ResolveForFanout(ctx context.Context, templateID, eventType, schemaVersion string) (int64, error) {
+func (s *MySQLFanoutTemplateVersionSelector) ResolveForFanout(ctx context.Context, templateID, eventType string) (int64, error) {
 	if s == nil || s.db == nil || s.repository == nil || ctx == nil ||
-		templateID == "" || eventType == "" || schemaVersion == "" {
+		templateID == "" || eventType == "" {
 		return 0, template.ErrUnknownTemplate
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
 	var version int64
-	err := s.db.QueryRowContext(ctx, "SELECT version FROM notification_template_versions WHERE template_id = ? AND event_type = ? AND schema_version = ? ORDER BY version DESC LIMIT 1", templateID, eventType, schemaVersion).Scan(&version)
+	err := s.db.QueryRowContext(ctx, "SELECT version FROM notification_template_versions WHERE template_id = ? AND event_type = ? ORDER BY version DESC LIMIT 1", templateID, eventType).Scan(&version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, template.ErrUnknownTemplate
 	}
@@ -78,7 +77,7 @@ func (s *MySQLFanoutTemplateVersionSelector) ResolveForFanout(ctx context.Contex
 		return 0, err
 	}
 	if !found || definition.TemplateID != templateID || definition.Version != version ||
-		definition.EventType != eventType || definition.SchemaVersion != schemaVersion {
+		definition.EventType != eventType {
 		return 0, template.ErrRepositoryDigestMismatch
 	}
 	return version, nil
