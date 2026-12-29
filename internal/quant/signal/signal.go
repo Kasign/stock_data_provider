@@ -18,9 +18,6 @@ import (
 //
 // 本包只做结构契约与校验，不做策略评估、不做 I/O、不落库、不装配 Stage。
 
-// ContractVersion 是 Signal 契约的版本，必须与 Schema 文件名一致。
-const ContractVersion = "1.0.0"
-
 var ErrInvalidSignal = errors.New("invalid quant signal")
 
 // Direction 是信号方向。v1 只有 long（建立多头候选）与 close（平掉多头候选），
@@ -41,7 +38,7 @@ const (
 	StatusInvalidated Status = "invalidated"
 )
 
-// Signal 是 QNT-CTR-006 Signal 1.0.0 的强类型表示。
+// Signal 是 QNT-CTR-006 Signal 的强类型表示。
 // 证据必须是已授权的 Quant 结果引用（例如 TrendResult/Factor 的 result_id），
 // 由上游保证可解析；本 DTO 只校验引用形状，不校验存在性（存在性属授权读取链路）。
 type Signal struct {
