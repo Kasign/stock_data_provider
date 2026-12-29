@@ -410,7 +410,7 @@ func (h *researchflowHTTPHandler) getStageOutput(w http.ResponseWriter, r *http.
 		return
 	}
 	response := researchflowStageOutputResponse{
-		RunRef: record.RunRef, StageCode: record.StageCode,
+		RunRef:    record.RunRef, StageCode: record.StageCode,
 		OutputType: record.OutputType, Payload: record.Payload,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -448,7 +448,7 @@ func (h *researchflowHTTPHandler) getReport(w http.ResponseWriter, r *http.Reque
 	response := researchflowReportResponse{
 		RunRef: record.RunRef,
 		ResultRef: record.ResultRef,
-		Report: record.Payload,
+		Report:    record.Payload,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
