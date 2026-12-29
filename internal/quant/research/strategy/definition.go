@@ -56,11 +56,6 @@ func (definition Definition) Validate() error {
 	return nil
 }
 
-func validVersion(value string, max int) bool {
-	return value != "" && utf8.ValidString(value) && strings.TrimSpace(value) == value &&
-		len(value) <= max && !strings.ContainsAny(value, "\r\n\t ")
-}
-
 // validJSONObject 确认 JSON 根节点是对象且只包含一个完整 JSON 值。
 func validJSONObject(raw json.RawMessage, max int) bool {
 	if len(raw) == 0 || len(raw) > max || !json.Valid(raw) {
