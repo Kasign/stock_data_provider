@@ -11,7 +11,7 @@ import (
 var ErrInvalidOrderBookFacts = errors.New("invalid order book facts payload")
 
 const (
-	OrderBookFactsPayloadKind          = "order_book"
+	OrderBookFactsPayloadKind = "order_book"
 )
 
 // OrderBookFactsPayload 是日内盘口授权快照的可核验事实载荷。
@@ -47,8 +47,8 @@ func BuildOrderBookFactsPayload(book model.OrderBook) (OrderBookFactsPayload, er
 		return OrderBookFactsPayload{}, err
 	}
 	return OrderBookFactsPayload{
-PayloadKind: OrderBookFactsPayloadKind,
-		Symbol: book.Symbol, ObservedAt: book.ObservedAt.UTC(), SystemObservedAt: book.SystemObservedAt.UTC(),
+		PayloadKind: OrderBookFactsPayloadKind,
+		Symbol:      book.Symbol, ObservedAt: book.ObservedAt.UTC(), SystemObservedAt: book.SystemObservedAt.UTC(),
 		TradableVolumeShares: volume, BidLevels: len(book.Bids), AskLevels: len(book.Asks),
 		Source: book.Source, QualityStatus: quality,
 	}, nil
@@ -67,8 +67,7 @@ func orderBookQuality(status model.QualityStatus) (QualityStatus, error) {
 
 // Validate 校验载荷身份、数量与 PIT 时间语义。
 func (payload OrderBookFactsPayload) Validate() error {
-	if
-		payload.PayloadKind != OrderBookFactsPayloadKind ||
+	if payload.PayloadKind != OrderBookFactsPayloadKind ||
 		payload.Symbol == "" || payload.Source == "" {
 		return ErrInvalidOrderBookFacts
 	}
