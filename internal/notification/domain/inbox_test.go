@@ -8,7 +8,7 @@ import (
 func TestValidateInboxReplay(t *testing.T) {
 	base := EventEnvelope{
 		SourceModule: "quant", EventID: "event-1",
-		EventType: "quant.risk_decision.changed",
+		EventType:  "quant.risk_decision.changed",
 		SubjectRef: "stock:600000", OccurredAt: "2026-11-06T09:00:00Z",
 		PublishedAt: "2026-11-06T09:00:01Z", IdempotencyKey: "publish-1",
 		CorrelationID: "correlation-1", PayloadFingerprint: "fingerprint-a",
