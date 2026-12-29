@@ -51,6 +51,8 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("build full daily-bars backtest input: %w", err)
 	}
+	// 正式区间缺少交易日日线时，也必须切断指标历史，不能把缺口前后的收盘价拼成连续样本。
+	c.recordMissingFormalTradingDays(ctx, query, &input.Payload)
 	// 预热独立读取并保存；任何预热失败都只降低指标可评估性，不阻断正式回测。
 	input.Payload.Warmup = c.buildWarmup(ctx, query, input.Payload.Bars[0].TradeDate)
 	snapshot, err := app.BuildDailyBarsBacktestSnapshot(input, caller, purpose)
@@ -65,6 +67,66 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("snapshot persisted but authorization was not issued: %w", err)
 	}
 	return DailyBarsBacktestSnapshotReferences{SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authRef}, nil
+}
+
+// recordMissingFormalTradingDays 用同一 PIT 日历找出正式区间内完全缺失的交易日日线。
+func (c *DailyBarsBacktestSnapshotCreator) recordMissingFormalTradingDays(
+	ctx context.Context, query app.DailyBarsQuery, payload *app.DailyBarsBacktestPayload,
+) {
+	if payload == nil || len(payload.Bars) == 0 {
+		return
+	}
+	addWarning := func(warning string) {
+		payload.Warnings = append(payload.Warnings, warning)
+		sort.Strings(payload.Warnings)
+		payload.Warnings = uniqueBacktestWarmupDates(payload.Warnings)
+		payload.QualityStatus = app.QualityDegraded
+	}
+	if c.calendarReader == nil || query.SystemObservedAtCutoff == nil || query.SystemObservedAtCutoff.IsZero() {
+		addWarning("formal_trading_calendar_gap_check_unavailable")
+		return
+	}
+	calendar, err := c.calendarReader.GetTradingCalendarAsOf(
+		ctx, query.StartDate, query.EndDate, *query.SystemObservedAtCutoff,
+	)
+	if err != nil || calendar.CalendarRef != payload.TradingCalendarRef ||
+		calendar.StartDate != query.StartDate || calendar.EndDate != query.EndDate {
+		addWarning("formal_trading_calendar_gap_check_unavailable")
+		return
+	}
+	firstDate := payload.Bars[0].TradeDate
+	barDates := make(map[string]bool, len(payload.Bars))
+	for _, bar := range payload.Bars {
+		barDates[bar.TradeDate] = true
+	}
+	excludedDates := make(map[string]bool, len(payload.ExcludedBars))
+	for _, excluded := range payload.ExcludedBars {
+		if excluded.TradeDate != "" {
+			excludedDates[excluded.TradeDate] = true
+		}
+	}
+	missing := make([]string, 0)
+	for _, date := range calendar.TradingDates {
+		parsed, parseErr := time.Parse("2006-01-02", date)
+		if parseErr != nil || parsed.Format("2006-01-02") != date {
+			addWarning("formal_trading_calendar_gap_check_unavailable")
+			return
+		}
+		if date < firstDate || date > query.EndDate || barDates[date] || excludedDates[date] {
+			continue
+		}
+		missing = append(missing, date)
+	}
+	sort.Strings(missing)
+	missing = uniqueBacktestWarmupDates(missing)
+	for _, date := range missing {
+		payload.ExcludedBars = append(payload.ExcludedBars, app.DailyBarsBacktestExcludedBar{
+			TradeDate: date, Reason: "missing_trading_day_bar_absent",
+		})
+	}
+	if len(missing) > 0 {
+		addWarning("formal_trading_days_missing_daily_bars")
+	}
 }
 
 func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery, firstBacktestDate string) app.DailyBarsBacktestWarmup {
