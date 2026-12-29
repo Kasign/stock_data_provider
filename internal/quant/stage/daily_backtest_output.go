@@ -137,7 +137,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 				strings.TrimSpace(output.Warmup.CoverageEvidence.CoverageBasis) == "" ||
 				output.Warmup.CalendarQualityStatus != "valid" ||
 				strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == ""))
-		))
+		)) {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
