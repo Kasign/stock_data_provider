@@ -70,9 +70,9 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		Scope:       application.IdempotencyScope{CallerRef: "researchflow-cancel-test", Operation: "CreateRun", Key: "cancel-" + suffix},
 		Fingerprint: fingerprint,
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "cancel-template", TemplateVersion: "v1",
+			TemplateRef: "cancel-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 			CorrelationID: "cancel-correlation-" + suffix,
 		},
@@ -82,7 +82,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 			{Ref: readyStageRef, RunRef: runRef, Code: "ready", Status: domain.StagePending, Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1", DiagnosticRefs: []string{}, ReasonCodes: []string{}},
 		},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "cancel-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "cancel-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{
 				{Definition: template.StageDefinition{Code: "running"}},
 				{Definition: template.StageDefinition{Code: "fenced"}},
@@ -214,7 +214,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 	}
 	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 3,
-		ResultSummaryRef: "cancel-summary-" + suffix, SummarySchemaVersion: "summary-v1",
+		ResultSummaryRef: "cancel-summary-" + suffix,
 		OutboxRef: "cancel-outbox-" + suffix, TerminalStatus: domain.RunCancelled,
 		TerminationReason: "user_cancelled",
 		Summary: domain.ResultSummary{
