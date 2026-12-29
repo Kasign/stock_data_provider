@@ -132,3 +132,9 @@ test("策略读取错误不会把所有服务端异常误报为 Owner Session �
   assert.match(source, /error\?\.status === 404/);
   assert.match(source, /quant\.strategy_stored_definition_corrupt/);
 });
+
+
+test("回测最近交易日响应使用正确的 YYYY-MM-DD 匹配规则", async () => {
+  const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
+  assert.match(source, /if \(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(date\)\)/);
+});
