@@ -66,7 +66,7 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "deadline-normal-race-template",
+			TemplateRef:         "deadline-normal-race-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "deadline-normal-race-" + suffix,
 		},
@@ -105,12 +105,12 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 	}
 	deadlineInput := application.DeadlineFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "deadline-race-summary-" + suffix,
-		OutboxRef: "deadline-race-outbox-" + suffix,
+		OutboxRef:      "deadline-race-outbox-" + suffix,
 		TerminalStatus: domain.RunFailed, TerminationReason: "deadline_exceeded", Summary: summary,
 	}
 	deadlineInput.ResultRef = "deadline-race-result-" + suffix
 	deadlinePayload, err := json.Marshal(map[string]any{
-"run_ref": runRef, "report_status": "diagnostic",
+		"run_ref": runRef, "report_status": "diagnostic",
 		"run_status": string(domain.RunFailed), "termination_reason": "deadline_exceeded",
 		"report_diagnostic": map[string]string{"reason_code": "deadline_exceeded", "message": "Run Deadline 已结束。"},
 		"result_summary":    summary,
