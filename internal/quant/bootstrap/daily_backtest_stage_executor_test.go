@@ -222,7 +222,8 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 			ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},
 			Warmup: quantcontract.DailyBarsBacktestWarmup{
 				Status: "available", StartDate: "2025-12-01", EndDate: "2025-12-20",
-				TradingCalendarRef: "calendar_backtest_test", CalendarQualityStatus: "valid",
+				TradingCalendarRef: "calendar_backtest_test", CoverageTradingCalendarRef: "coverage_calendar_backtest_test",
+				CalendarQualityStatus: "valid",
 				CalendarQualityReasons: []string{}, TradingDates: warmupDates,
 				CoverageEvidence: warmupCoverage,
 				Sources: []quantcontract.DailyBarsBacktestSource{{
