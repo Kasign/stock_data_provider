@@ -187,8 +187,8 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		}},
 		PayloadFingerprint: strings.Repeat("b", 64),
 		Payload: quantcontract.DailyBarsBacktestPayload{
-			PayloadKind:   quantcontract.DailyBarsBacktestPayloadKind,
-			Symbol:        "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
+			PayloadKind: quantcontract.DailyBarsBacktestPayloadKind,
+			Symbol:      "600036.SH", Interval: "1d", StartDate: "2026-01-01", EndDate: "2026-01-09",
 			AdjustmentBasis: "none", QualityStatus: qualityStatus, Warnings: warnings,
 			CoverageEvidence: coverage, Bars: bars,
 			ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{},

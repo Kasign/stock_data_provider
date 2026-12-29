@@ -251,7 +251,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
-		RunRef:        request.RunRef, StrategyRef: strategyValue.Ref,
+		RunRef: request.RunRef, StrategyRef: strategyValue.Ref,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
@@ -274,8 +274,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_backtest_quality_encoding_failed", err), nil
 	}
 	providerResult := &stageport.ProviderResult{
-		OutputType:    quantstage.DailyBacktestOutputType,
-		Payload:       payload, QualitySummary: qualityJSON,
+		OutputType: quantstage.DailyBacktestOutputType,
+		Payload:    payload, QualitySummary: qualityJSON,
 	}
 	if qualityStatus == "degraded" {
 		return stageport.StageExecutionResult{

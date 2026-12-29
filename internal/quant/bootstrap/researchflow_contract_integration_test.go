@@ -47,7 +47,7 @@ func quantContractAssociationSpecs() []quantContractAssociationSpec {
 		for _, entry := range descriptor.Entries {
 			specs = append(specs, quantContractAssociationSpec{
 				StageCode: entry.StageCode, OutputType: entry.OutputType,
-				PayloadSchemaRef: entry.PayloadSchemaRef,
+				PayloadSchemaRef:        entry.PayloadSchemaRef,
 				QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			})
 		}
