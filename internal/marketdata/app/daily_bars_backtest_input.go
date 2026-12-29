@@ -81,19 +81,19 @@ type DailyBarsBacktestExcludedBar struct {
 
 // DailyBarsBacktestWarmup 独立保存指标预热行情及其 PIT 来源、日历和覆盖证据。
 type DailyBarsBacktestWarmup struct {
-	Status                 string                         `json:"status"`
-	StartDate              string                         `json:"start_date,omitempty"`
-	EndDate                string                         `json:"end_date,omitempty"`
-	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
+	Status                     string                         `json:"status"`
+	StartDate                  string                         `json:"start_date,omitempty"`
+	EndDate                    string                         `json:"end_date,omitempty"`
+	TradingCalendarRef         string                         `json:"trading_calendar_ref,omitempty"`
 	CoverageTradingCalendarRef string                         `json:"coverage_trading_calendar_ref,omitempty"`
-	CalendarQualityStatus  QualityStatus                  `json:"calendar_quality_status"`
-	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
-	TradingDates            []string                       `json:"trading_dates"`
-	CoverageEvidence       DailyBarsBacktestCoverage      `json:"coverage_evidence"`
-	Sources                []DailyBarsBacktestSource      `json:"sources"`
-	Bars                   []DailyBarsBacktestBar         `json:"bars"`
-	ExcludedBars           []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
-	Warnings               []string                       `json:"warnings"`
+	CalendarQualityStatus      QualityStatus                  `json:"calendar_quality_status"`
+	CalendarQualityReasons     []string                       `json:"calendar_quality_reasons"`
+	TradingDates               []string                       `json:"trading_dates"`
+	CoverageEvidence           DailyBarsBacktestCoverage      `json:"coverage_evidence"`
+	Sources                    []DailyBarsBacktestSource      `json:"sources"`
+	Bars                       []DailyBarsBacktestBar         `json:"bars"`
+	ExcludedBars               []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warnings                   []string                       `json:"warnings"`
 }
 
 // DailyBarsBacktestPayload 是单证券、日频、未复权的回测日线输入。
@@ -111,7 +111,7 @@ type DailyBarsBacktestPayload struct {
 	CoverageEvidence   DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
-	Warmup             DailyBarsBacktestWarmup         `json:"warmup"`
+	Warmup             DailyBarsBacktestWarmup        `json:"warmup"`
 }
 
 // MarshalJSON 保留 2.0.0 历史快照的原始字段集合，避免升级结构体后旧指纹失效。
@@ -207,7 +207,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			Status: "unavailable", CalendarQualityStatus: QualityUnknown,
 			CalendarQualityReasons: []string{}, TradingDates: []string{},
 			CoverageEvidence: DailyBarsBacktestCoverage{CalendarQualityStatus: QualityUnknown, Warnings: []string{}},
-			Sources: []DailyBarsBacktestSource{}, Bars: []DailyBarsBacktestBar{},
+			Sources:          []DailyBarsBacktestSource{}, Bars: []DailyBarsBacktestBar{},
 			ExcludedBars: []DailyBarsBacktestExcludedBar{}, Warnings: []string{"warmup_not_requested"},
 		},
 	}
