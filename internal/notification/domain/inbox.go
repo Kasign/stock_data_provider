@@ -21,7 +21,6 @@ func ValidateInboxReplay(existing, incoming EventEnvelope) error {
 		existing.EventID != incoming.EventID ||
 		existing.IdempotencyKey != incoming.IdempotencyKey ||
 		existing.EventType != incoming.EventType ||
-		existing.SchemaVersion != incoming.SchemaVersion ||
 		existing.SubjectRef != incoming.SubjectRef ||
 		existing.OccurredAt != incoming.OccurredAt ||
 		existing.PublishedAt != incoming.PublishedAt ||
