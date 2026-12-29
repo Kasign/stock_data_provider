@@ -16,7 +16,6 @@ import (
 // Quant Risk 模板的冻结身份常量由本模块拥有。
 const (
 	quantRiskWorkflowTemplateRef     = "quant.risk"
-	quantRiskWorkflowTemplateVersion = "2.0.2"
 	quantRiskRetryPolicyRef          = "quant.risk.retry@2.0.1"
 )
 
