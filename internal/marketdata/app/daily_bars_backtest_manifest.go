@@ -71,7 +71,7 @@ func BuildDailyBarsBacktestSnapshot(input DailyBarsBacktestInput, callerRef, pur
 	if err = validateBacktestSourceBinding(payload, sources); err != nil {
 		return DailyBarsBacktestSnapshot{}, err
 	}
-	m := DailyBarsBacktestManifest{SchemaVersion: DailyBarsBacktestManifestSchemaVersion, CallerRef: callerRef, PurposeCode: purpose,
+	m := DailyBarsBacktestManifest{CallerRef: callerRef, PurposeCode: purpose,
 		Symbol: payload.Symbol, StartDate: payload.StartDate, EndDate: payload.EndDate, AdjustmentBasis: payload.AdjustmentBasis,
 		SystemAsOf: input.SystemAsOf.UTC().Format(time.RFC3339Nano), Sources: sources}
 	pf, err := backtestPayloadFingerprint(payload)
