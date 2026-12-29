@@ -48,8 +48,7 @@ func NewRunEvidenceAssociationVerifier(
 	for _, contract := range contracts {
 		if !validEvidenceAssociationRef(contract.StageCode) ||
 			!validEvidenceAssociationRef(contract.OutputType) ||
-			!validEvidenceAssociationRef(contract.SchemaVersion) ||
-			!validEvidenceAssociationRef(contract.PayloadSchemaRef) ||
+				!validEvidenceAssociationRef(contract.PayloadSchemaRef) ||
 			!validEvidenceAssociationRef(contract.QualitySummarySchemaRef) ||
 			contract.PayloadValidator == nil || contract.QualitySummaryValidator == nil ||
 			contract.ExtractEvidenceIDs == nil {
@@ -124,7 +123,7 @@ func (verifier *runEvidenceAssociationVerifier) ListEvidenceIdentities(ctx conte
 		}
 		resource, readErr := verifier.outputs.ReadEvidenceOutput(ctx, runRef, EvidenceOutputExpectation{
 			StageCode: contract.StageCode, OutputType: contract.OutputType,
-			SchemaVersion: contract.SchemaVersion, PayloadSchemaRef: contract.PayloadSchemaRef,
+			PayloadSchemaRef: contract.PayloadSchemaRef,
 			QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
 			ExpectedStageRef:        stage.Ref, ExpectedOutputRef: *stage.OutputRef,
 			ExpectedQualitySummaryRef: *stage.QualitySummaryRef,
