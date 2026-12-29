@@ -41,14 +41,12 @@ type dataAuthorizationRef struct {
 	ExpiresAt           *string  `json:"expires_at"`
 	Conditions          []string `json:"conditions"`
 	DecisionFingerprint string   `json:"decision_fingerprint"`
-	SchemaVersion       string   `json:"schema_version"`
 }
 
 // The nested policy snapshot is re-marshalled from a generic map by the
 // repository, so its keys must already be in lexicographic order.
 type dataAuthorizationPolicySnapshot struct {
 	Policies      []dataAuthorizationPolicyRecord `json:"policies"`
-	SchemaVersion string                          `json:"schema_version"`
 	SnapshotRef   string                          `json:"snapshot_ref"`
 }
 
@@ -125,7 +123,6 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 			PolicyType: current.Version.PolicyType, PolicyRef: current.Version.PolicyRef,
 			PolicyVersion: current.Version.PolicyVersion,
 		}},
-		SchemaVersion: "1.0.0",
 	}
 	snapshotJSON, err := json.Marshal(snapshot)
 	if err != nil {
@@ -189,7 +186,7 @@ func (o *DataAuthorizationOwner) AuthorizeReadFor(ctx context.Context, authoriza
 	if err := json.Unmarshal(decision.AuthorizationRef, &ref); err != nil {
 		return ErrDataAuthorizationInvalid
 	}
-	if ref.SchemaVersion != "1.0.0" || ref.AuthorizationRef != authorizationRef ||
+	if ref.AuthorizationRef != authorizationRef ||
 		ref.PolicyOwner != "data" || ref.Decision != "allowed" || ref.ContentLevel != "full" ||
 		ref.SubjectRef != subjectRef || ref.ResourceRef != snapshotRef || ref.PurposeCode != purpose ||
 		len(ref.Conditions) != 0 {
