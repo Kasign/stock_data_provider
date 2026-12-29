@@ -24,7 +24,7 @@ func testTemplateEvent(payload string) domain.EventEnvelope {
 	event := domain.EventEnvelope{
 		EventID: "event-1", EventType: "quant.risk_decision.changed",
 		SourceModule: "quant",
-		OccurredAt: "2026-11-06T09:00:00Z", PublishedAt: "2026-11-06T09:00:01Z",
+		OccurredAt:   "2026-11-06T09:00:00Z", PublishedAt: "2026-11-06T09:00:01Z",
 		SubjectRef: "risk-subject-1", IdempotencyKey: "publish-1",
 		CorrelationID: "correlation-1", Payload: json.RawMessage(payload),
 	}
