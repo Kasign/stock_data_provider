@@ -62,7 +62,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsCloseSeriesSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.DailyBarsCloseSeriesSnapshot{}, authorization.CurrentPolicy{}, ErrDailyBarsCloseSeriesSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
