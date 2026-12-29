@@ -64,12 +64,12 @@ func (r *MySQLInboxRepository) Accept(
 	defer tx.Rollback()
 
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_inbox (
-		source_module, event_id, idempotency_key, event_type, schema_version,
+		source_module, event_id, idempotency_key, event_type,
 		subject_ref, occurred_at, published_at, correlation_id,
 		payload_fingerprint, payload, received_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		event.SourceModule, event.EventID, event.IdempotencyKey, event.EventType,
-		event.SchemaVersion, event.SubjectRef, event.OccurredAt, event.PublishedAt,
+		event.SubjectRef, event.OccurredAt, event.PublishedAt,
 		event.CorrelationID, event.PayloadFingerprint, payload, receivedAt,
 	)
 	if isMySQLDuplicateKey(err) {
@@ -172,7 +172,7 @@ func (r *MySQLInboxRepository) GetEvent(
 }
 
 const inboxSelect = `SELECT
-	source_module, event_id, idempotency_key, event_type, schema_version,
+	source_module, event_id, idempotency_key, event_type,
 	subject_ref, occurred_at, published_at, correlation_id,
 	payload_fingerprint, payload, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s.%f')
 	FROM notification_inbox`
@@ -187,7 +187,7 @@ func scanInboxRecord(row inboxScanner) (domain.InboxRecord, error) {
 	event := &record.Event
 	if err := row.Scan(
 		&event.SourceModule, &event.EventID, &event.IdempotencyKey,
-		&event.EventType, &event.SchemaVersion, &event.SubjectRef,
+		&event.EventType, &event.SubjectRef,
 		&event.OccurredAt, &event.PublishedAt, &event.CorrelationID,
 		&event.PayloadFingerprint, &payload, &receivedAt,
 	); err != nil {
