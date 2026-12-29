@@ -195,7 +195,7 @@ func (reader *GetStageOutputForRunStage) Read(
 
 func validStageOutputResource(
 	resource StageOutputResource,
-	expectedRef, kind, schemaRef, runRef, templateVersion, stageRef string,
+	expectedRef, kind, schemaRef, runRef, stageRef string,
 	expectation StageOutputExpectation,
 ) bool {
 	return resource.Ref == expectedRef && resource.RunRef == runRef &&

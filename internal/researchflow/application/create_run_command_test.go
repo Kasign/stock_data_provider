@@ -18,7 +18,7 @@ func TestCreateRunCommandDomainConversionPreservesNilAndEmptyCollections(t *test
 		t.Run(test.name, func(t *testing.T) {
 			command := CreateRunCommand{
 				SchemaVersion: "1.0.0", IdempotencyKey: "idem_1",
-				TemplateRef: "daily",
+				TemplateRef:       "daily",
 				InputSnapshotRefs: test.refs, Parameters: json.RawMessage(`{}`),
 			}
 			got := command.domainCommand()

@@ -47,7 +47,7 @@ func (s *ModuleWorkflowSet) TemplateSummaries() []WorkflowTemplateSummary {
 	for _, workflowTemplate := range s.templates {
 		outputKind := workflowTemplate.ResolvedOutputKind()
 		summaries = append(summaries, WorkflowTemplateSummary{
-			Ref: workflowTemplate.Ref,
+			Ref:                   workflowTemplate.Ref,
 			OutputKind:            outputKind,
 			CompleteReport:        outputKind == template.OutputKindCompleteReport,
 			OutputRegistryVersion: workflowTemplate.OutputRegistryVersion,
