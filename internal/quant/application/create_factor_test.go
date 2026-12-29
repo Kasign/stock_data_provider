@@ -319,7 +319,7 @@ func TestDecimalFactorComputationsMatchRegistry(t *testing.T) {
 		if !ok || compute == nil {
 			t.Fatalf("no decimal computation dispatched for %s", code)
 		}
-		entry, err := quantRegistry.LookupActive(code, registry.ProductionFactorSchemaVersion)
+		entry, err := quantRegistry.LookupActive(code)
 		if err != nil {
 			t.Fatalf("LookupActive(%s) error = %v", code, err)
 		}
@@ -341,7 +341,7 @@ func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	base, err := quantRegistry.LookupActive(registry.ProductionMADistanceCode, registry.ProductionFactorSchemaVersion)
+	base, err := quantRegistry.LookupActive(registry.ProductionMADistanceCode)
 	if err != nil {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
@@ -403,8 +403,7 @@ func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
 		t.Fatalf("repeated Execute() wrote %d records or changed result id: first=%s second=%s",
 			len(repository.records), first.Manifest.ResultID, second.Manifest.ResultID)
 	}
-	if first.Manifest.ResultType != "factor" || first.Manifest.PayloadSchemaVersion != "1.0.0" ||
-		first.Manifest.SchemaVersion != result.EnvelopeSchemaVersion || first.Manifest.ResultID == "" {
+	if first.Manifest.ResultType != "factor" || first.Manifest.ResultID == "" {
 		t.Fatalf("Manifest missing persistence-ready metadata: %+v", first.Manifest)
 	}
 	if err := first.Manifest.Verify(); err != nil {
@@ -414,7 +413,7 @@ func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
 	if err := record.Validate(); err != nil {
 		t.Fatalf("persisted Record is not payload-bound: %v", err)
 	}
-	decoded, err := result.DecodePayload(record.Manifest.ResultType, record.Manifest.PayloadSchemaVersion, record.Payload)
+	decoded, err := result.DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		t.Fatalf("DecodePayload() error = %v", err)
 	}
