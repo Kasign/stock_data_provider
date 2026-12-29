@@ -81,7 +81,7 @@ func buildQuantTrendWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantTrendApplicabilityRuleRef,
+				RuleRef: quantTrendApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantTrendRetryPolicyRef,
