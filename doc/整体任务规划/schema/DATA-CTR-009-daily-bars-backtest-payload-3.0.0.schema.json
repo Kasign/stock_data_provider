@@ -235,7 +235,7 @@
               "minimum": 0
             },
             "coverage_basis": {
-              "const": "exchange_calendar"
+              "type": "string"
             },
             "coverage_sufficient": {
               "type": "boolean"
