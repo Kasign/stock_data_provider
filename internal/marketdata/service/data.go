@@ -2268,8 +2268,25 @@ func (s *DataService) SetChipDistributionProviders(providers []provider.ChipDist
 	s.chipDistributionProviders = append([]provider.ChipDistributionProvider(nil), providers...)
 }
 
+// ChipDistributionProviders 返回按名称去重后的筹码分布 Provider。
 func (s *DataService) ChipDistributionProviders() []provider.ChipDistributionProvider {
-	return append([]provider.ChipDistributionProvider(nil), s.chipDistributionProviders...)
+	out := make([]provider.ChipDistributionProvider, 0, len(s.chipDistributionProviders))
+	seen := make(map[string]struct{}, len(s.chipDistributionProviders))
+	for _, p := range s.chipDistributionProviders {
+		if p == nil {
+			continue
+		}
+		name := strings.ToLower(strings.TrimSpace(p.Name()))
+		if name == "" {
+			continue
+		}
+		if _, exists := seen[name]; exists {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, p)
+	}
+	return out
 }
 
 // SetCapitalFlowProviders 注册独立的资金流数据源，避免资金流能力依赖筹码分布接口。
@@ -2433,14 +2450,6 @@ func validateCapitalFlowSnapshotAt(symbol string, item *model.CapitalFlow, now t
 		}
 	}
 	if !hasUsableMetric {
-		for _, observation := range item.History {
-			if observation.MainNetInflow != nil {
-				hasUsableMetric = true
-				break
-			}
-		}
-	}
-	if !hasUsableMetric {
 		return errors.New("capital-flow snapshot contains no usable amount metrics or history")
 	}
 	if len(item.History) > item.Observations {
@@ -2478,19 +2487,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	chipProviders := make([]provider.ChipDistributionProvider, 0, len(s.chipDistributionProviders))
-	seenChipProviders := make(map[string]struct{}, len(s.chipDistributionProviders))
-	for _, p := range s.chipDistributionProviders {
-		if p == nil {
-			continue
-		}
-		providerKey := strings.ToLower(strings.TrimSpace(p.Name()))
-		if _, exists := seenChipProviders[providerKey]; exists {
-			continue
-		}
-		seenChipProviders[providerKey] = struct{}{}
-		chipProviders = append(chipProviders, p)
-	}
+	chipProviders := s.ChipDistributionProviders()
 	if len(chipProviders) == 0 {
 		return nil, false, errors.New("no enabled chip-distribution provider")
 	}
