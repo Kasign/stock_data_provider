@@ -31,9 +31,9 @@ var (
 )
 
 const (
-	contextSectionID  = "news_evidence"
-	contextQuestion   = "权威事实与非权威解释的完整研究报告"
-	contextScope      = "stock"
+	contextSectionID = "news_evidence"
+	contextQuestion  = "权威事实与非权威解释的完整研究报告"
+	contextScope     = "stock"
 
 	ExplanationStatusComplete     = "complete"
 	ExplanationStatusAbsent       = "absent"
@@ -458,7 +458,7 @@ func (p *Projector) produceResearchContext(
 		}
 	}
 	section := researchapp.ContextSectionRef{
-		SectionID: contextSectionID,
+		SectionID:   contextSectionID,
 		SourceOwner: "news", SourceRefs: uniqueSorted(sourceRefs),
 		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: sectionQuality,
 		Required: true, Included: true, AssembledAt: assembledAt, SystemAsOf: systemAsOf,
