@@ -92,7 +92,7 @@ func persistStageOutputResources(
 		_, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 			resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
 			registry_fingerprint, output_type,
-			schema_version, schema_ref, content, created_at
+			schema_ref, content, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ref, runRef, stageRef, attemptRef, kind, output.Envelope.StageCode,
 			output.RegistryFingerprint,
