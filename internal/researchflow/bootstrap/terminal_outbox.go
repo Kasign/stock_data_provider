@@ -10,5 +10,4 @@ type TerminalOutboxPayload struct {
 	FinishedAt        string  `json:"finished_at"`
 	ResultSummaryRef  *string `json:"result_summary_ref"`
 	TemplateRef       string  `json:"template_ref"`
-	TemplateVersion   string  `json:"template_version"`
 }
