@@ -280,7 +280,7 @@ type runBoundEvidenceQuery struct {
 	runSystemAsOf time.Time
 }
 
-func (q runBoundEvidenceQuery) GetEvidence(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
+func (q runBoundEvidenceQuery) Execute(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
 	if q.materializer == nil {
 		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAssociationUnavailable
 	}
