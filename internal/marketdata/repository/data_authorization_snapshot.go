@@ -118,7 +118,7 @@ func (s *Store) ReadDataAuthorizedSecurityTradingStatusFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.SecurityTradingStatusFactsSnapshot{}, authorization.CurrentPolicy{}, ErrSecurityTradingStatusFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -171,7 +171,7 @@ func (s *Store) ReadDataAuthorizedOrderBookFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.OrderBookFactsSnapshot{}, authorization.CurrentPolicy{}, ErrOrderBookFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -224,7 +224,7 @@ func (s *Store) ReadDataAuthorizedLimitPoolFactsSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.LimitPoolFactsSnapshot{}, authorization.CurrentPolicy{}, ErrLimitPoolFactsSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
@@ -270,7 +270,7 @@ func (s *Store) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
 	snapshot.SnapshotRef = snapshotRef
 	snapshot.ManifestFingerprint = row.manifestFingerprint
 	snapshot.PayloadFingerprint = row.payloadFingerprint
-		if err := snapshot.Verify(); err != nil {
+	if err := snapshot.Verify(); err != nil {
 		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: %v", ErrCrossSectionalResearchBatchSnapshotConflict, err)
 	}
 	manifest, payload, err := canonicalCrossSectionalResearchBatchSnapshotJSON(snapshot)
@@ -401,7 +401,7 @@ func (s *Store) ReadDataAuthorizedCrossSectionalResearchSnapshot(
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint || {
+		snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
