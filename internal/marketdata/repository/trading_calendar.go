@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	tradingCalendarSnapshotRefPrefix     = "data_calendar:sha256:"
+	tradingCalendarSnapshotRefPrefix = "data_calendar:sha256:"
 )
 
 var ErrTradingCalendarSnapshotNotFound = errors.New("trading-calendar snapshot not found")
