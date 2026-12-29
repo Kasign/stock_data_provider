@@ -203,9 +203,9 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		ResultType: riskInputResultType, Scope: "stock", SecurityID: parameters.Symbol,
 		TradeDate: parameters.TradeDate, Period: riskPeriod,
 		// quality_status 描述证据质量（两份快照中较差者），不是结论；结论在 decision.Status。
-		QualityStatus:        qualityStatus,
-		ResultStatus:         riskResultStatus(decision.Status),
-		AlgorithmVersion:     riskAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
+		QualityStatus:    qualityStatus,
+		ResultStatus:     riskResultStatus(decision.Status),
+		AlgorithmVersion: riskAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:        request.SystemAsOf,
 		InputSnapshotRefs: inputSnapshotRefs,
 	}
