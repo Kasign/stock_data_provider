@@ -66,7 +66,7 @@ func TestBuildEnvelopeInjectsOrchestratorIdentityAndCopiesProviderData(t *testin
 	payload := json.RawMessage(`{"count":2}`)
 	refs := []string{"diag:1"}
 	envelope, err := BuildEnvelope(identity, ProviderResult{
-		OutputType: "news.collection", SchemaVersion: "1.0.0",
+		OutputType: "news.collection",
 		Payload: payload, QualitySummary: json.RawMessage(`{"status":"complete"}`), DiagnosticRefs: refs,
 	}, time.Date(2026, 11, 16, 8, 0, 0, 0, time.UTC))
 	if err != nil {
@@ -113,7 +113,7 @@ func TestRegistryRejectsDuplicateJSONKeysAndInvalidQualitySummary(t *testing.T) 
 
 func TestRegistryIsDeterministicAndRejectsDuplicateEntries(t *testing.T) {
 	one := Entry{
-		StageCode: "news.collect", OutputType: "news.collection", SchemaVersion: "1.0.0",
+		StageCode: "news.collect", OutputType: "news.collection",
 		PayloadSchemaRef: "schema://payload/1", QualitySummarySchemaRef: "schema://quality/1",
 		PayloadValidator:        ValidatorFunc(func(json.RawMessage) error { return nil }),
 		QualitySummaryValidator: ValidatorFunc(func(json.RawMessage) error { return nil }),
@@ -139,13 +139,13 @@ func TestRegistryIsDeterministicAndRejectsDuplicateEntries(t *testing.T) {
 func TestRegistryRequiresStrongValidatorsAndUTCCompletionTime(t *testing.T) {
 	identity := validIdentity()
 	if _, err := BuildEnvelope(identity, ProviderResult{
-		OutputType: "news.collection", SchemaVersion: "1.0.0",
+		OutputType: "news.collection",
 		Payload: json.RawMessage(`{}`), QualitySummary: json.RawMessage(`{}`),
 	}, time.Date(2026, 11, 16, 16, 0, 0, 0, time.FixedZone("offset", 8*60*60))); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatal("non-UTC location must be rejected")
 	}
 	if _, err := NewRegistry([]Entry{{
-		StageCode: "news.collect", OutputType: "news.collection", SchemaVersion: "1.0.0",
+		StageCode: "news.collect", OutputType: "news.collection",
 		PayloadSchemaRef: "schema://payload/1", QualitySummarySchemaRef: "schema://quality/1",
 	}}); !errors.Is(err, ErrInvalidRegistry) {
 		t.Fatal("missing validators must be rejected")
