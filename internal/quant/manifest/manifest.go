@@ -20,7 +20,6 @@ const resultIDPrefix = "quant_result:sha256:"
 var (
 	ErrInvalidManifest = errors.New("invalid quant result manifest")
 	ErrInvalidPayload  = errors.New("invalid quant result payload")
-	schemaVersionRE    = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 	fingerprintRE      = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	allowedResultTypes = map[string]struct{}{
 		"indicator":              {},
@@ -48,8 +47,6 @@ type Manifest struct {
 	Period               string   `json:"period"`
 	QualityStatus        string   `json:"quality_status"`
 	ResultStatus         string   `json:"result_status"`
-	SchemaVersion        string   `json:"schema_version"`
-	PayloadSchemaVersion string   `json:"payload_schema_version"`
 	AlgorithmVersion     string   `json:"algorithm_version"`
 	ParameterFingerprint string   `json:"parameter_fingerprint"`
 	SystemAsOf           string   `json:"system_as_of"`
@@ -65,8 +62,6 @@ type Input struct {
 	Period               string
 	QualityStatus        string
 	ResultStatus         string
-	SchemaVersion        string
-	PayloadSchemaVersion string
 	AlgorithmVersion     string
 	ParameterFingerprint string
 	SystemAsOf           time.Time
@@ -151,12 +146,6 @@ func Build(input Input) (Manifest, error) {
 	if !validResultStatus(input.ResultStatus) {
 		return Manifest{}, invalid("result_status")
 	}
-	if !schemaVersionRE.MatchString(input.SchemaVersion) {
-		return Manifest{}, invalid("schema_version")
-	}
-	if !schemaVersionRE.MatchString(input.PayloadSchemaVersion) {
-		return Manifest{}, invalid("payload_schema_version")
-	}
 	if !validNonBlank(input.AlgorithmVersion) {
 		return Manifest{}, invalid("algorithm_version")
 	}
@@ -195,8 +184,6 @@ func Build(input Input) (Manifest, error) {
 		Period:               input.Period,
 		QualityStatus:        input.QualityStatus,
 		ResultStatus:         input.ResultStatus,
-		SchemaVersion:        input.SchemaVersion,
-		PayloadSchemaVersion: input.PayloadSchemaVersion,
 		AlgorithmVersion:     input.AlgorithmVersion,
 		ParameterFingerprint: input.ParameterFingerprint,
 		SystemAsOf:           input.SystemAsOf.UTC().Format(time.RFC3339Nano),
@@ -242,12 +229,6 @@ func (m Manifest) Verify() error {
 	}
 	if !validResultStatus(m.ResultStatus) {
 		return invalid("result_status")
-	}
-	if !schemaVersionRE.MatchString(m.SchemaVersion) {
-		return invalid("schema_version")
-	}
-	if !schemaVersionRE.MatchString(m.PayloadSchemaVersion) {
-		return invalid("payload_schema_version")
 	}
 	if !validNonBlank(m.AlgorithmVersion) {
 		return invalid("algorithm_version")
@@ -310,8 +291,6 @@ func (m Manifest) calculateFingerprint() (string, error) {
 		Period:               m.Period,
 		QualityStatus:        m.QualityStatus,
 		ResultStatus:         m.ResultStatus,
-		SchemaVersion:        m.SchemaVersion,
-		PayloadSchemaVersion: m.PayloadSchemaVersion,
 		AlgorithmVersion:     m.AlgorithmVersion,
 		ParameterFingerprint: m.ParameterFingerprint,
 		SystemAsOf:           m.SystemAsOf,
