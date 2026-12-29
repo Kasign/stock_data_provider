@@ -61,9 +61,9 @@ func TestMariaDBExpiredAttemptCandidatesAndReclaim(t *testing.T) {
 			},
 			Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			Run: domain.Run{
-				Ref: runRefs[index], SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+				Ref: runRefs[index], Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "expired-attempt-template", TemplateVersion: "v1",
+				TemplateRef: "expired-attempt-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "expired-attempt-correlation-" + suffix,
 			},
@@ -73,7 +73,7 @@ func TestMariaDBExpiredAttemptCandidatesAndReclaim(t *testing.T) {
 				DiagnosticRefs: []string{}, ReasonCodes: []string{},
 			}},
 			ResolvedTemplate: template.ResolvedTemplate{
-				Ref: "expired-attempt-template", Version: "v1", Fingerprint: templateFingerprint,
+				Ref: "expired-attempt-template", Fingerprint: templateFingerprint,
 				Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}},
 			},
 			Parameters: json.RawMessage("{}"),
