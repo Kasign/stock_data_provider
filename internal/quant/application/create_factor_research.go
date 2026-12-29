@@ -206,8 +206,6 @@ func (service *CreateFactorResearchService) Execute(
 		Period:               fmt.Sprintf("%dd", request.SnapshotRequest.ForwardReturnTradingDays),
 		QualityStatus:        snapshot.QualityStatus,
 		ResultStatus:         resultStatus,
-		SchemaVersion:        result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "3.0.0",
 		AlgorithmVersion:     factorResearchAlgorithmVersion,
 		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:           request.SnapshotRequest.ResearchSystemAsOf,
