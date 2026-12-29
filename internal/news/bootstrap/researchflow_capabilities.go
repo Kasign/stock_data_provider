@@ -121,15 +121,11 @@ func NewResearchflowCapabilitiesWithProviderSet(
 		})
 	}
 
-	registryVersion := NewsSearchStageOutputRegistryVersion
-	if feed != nil {
-		registryVersion = NewsFeedStageOutputRegistryVersion
-	}
 	declaration := stageport.ModuleCapabilities{
 		ModuleCode: "news",
 		Stages:     stages,
 		OutputRegistries: []stageport.OutputRegistryDescriptor{
-			newsStageOutputDescriptor(registryVersion, feed != nil),
+			newsStageOutputDescriptor(feed != nil),
 		},
 		ResourceInventories: inventories,
 	}
