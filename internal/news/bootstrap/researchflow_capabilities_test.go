@@ -120,6 +120,13 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
+	if capabilities.EvidenceReader() == nil {
+		t.Fatal("News Researchflow capabilities must expose the already assembled authorized Evidence reader")
+	}
+	var unavailable *ResearchflowCapabilities
+	if unavailable.EvidenceReader() != nil {
+		t.Fatal("nil News capabilities must not expose an Evidence reader")
+	}
 	declaration := capabilities.Declaration()
 	if declaration.ModuleCode != "news" || len(declaration.Stages) != 2 ||
 		declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
