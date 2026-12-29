@@ -347,18 +347,18 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 
 	cutoff := now
 	contextV1 := researchcontext.Context{
-		SchemaVersion: "1.0.0", ContextID: contextID, ContextVersion: 1,
+		ContextID: contextID, ContextVersion: 1,
 		ResearchQuestion: "integration test", Scope: researchcontext.ScopeStock,
 		SubjectRefs: []string{"600000.SH"}, SystemAsOf: cutoff,
 		SectionRefs: []researchcontext.SectionRef{{
-			SectionID: "profile", SectionVersion: "v1", SourceOwner: researchcontext.SourceOwnerData,
+			SectionID: "profile", SourceOwner: researchcontext.SourceOwnerData,
 			SourceRefs: []string{"data:fixture:1"}, EvidenceRefs: []string{},
 			QualityStatus: researchcontext.QualityValid, Required: true, Included: true,
 			AssembledAt: cutoff, SystemAsOf: cutoff,
 		}},
 		QualitySummary:   researchcontext.QualitySummary{Status: researchcontext.QualityValid, ReasonCodes: []string{}},
 		IncludedSections: []string{"profile"}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "integration-v1", CreatedAt: cutoff,
+		CreatedAt: cutoff,
 	}
 
 	// Seed an orphan immutable row to force a duplicate-key failure after the
