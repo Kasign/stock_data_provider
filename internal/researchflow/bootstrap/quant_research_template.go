@@ -134,7 +134,7 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
+					RuleRef: quantSMA20ApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
 				Propagation: propagation,
@@ -144,7 +144,7 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
+					RuleRef: quantFactorApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
 				Propagation: factorPropagation,
@@ -154,7 +154,7 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
+					RuleRef: quantTrendApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
 				Propagation: propagation,
@@ -164,7 +164,7 @@ func buildQuantResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
+					RuleRef: quantRiskApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
 				Propagation: propagation,
@@ -175,9 +175,9 @@ func buildQuantResearchWorkflowTemplate(
 				Dependencies:            []string{contract.SMAStageCode, contract.FactorStageCode},
 				DependencyFailurePolicy: domain.DependencyFailureContinue,
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantStrategyApplicabilityRuleRef, RuleVersion: quantStrategyApplicabilityVersion,
+					RuleRef: quantStrategyApplicabilityRuleRef,
 				},
-				Retry: quantResearchRetry("quant.strategy.evaluate.retry@1.0.1"),
+				Retry: quantResearchRetry("quant.strategy.evaluate.retry"),
 				Propagation: template.PropagationPolicy{
 					OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateNoImpact,
 					OnFailed: domain.PropagatePartial, OnTimedOut: domain.PropagatePartial,
