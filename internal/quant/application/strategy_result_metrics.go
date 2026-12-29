@@ -40,7 +40,6 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 				ResultType:    envelope.ResultType,
 				SecurityID:    envelope.SecurityID,
 				TradeDate:     envelope.TradeDate,
-				SchemaVersion: envelope.PayloadSchemaVersion,
 				Metric:        source,
 			})
 		}
@@ -52,7 +51,6 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 		input, err := newStrategyMetricInputFromFactor(
 			envelope.SecurityID,
 			envelope.TradeDate,
-			envelope.PayloadSchemaVersion,
 			payload.Metric(),
 		)
 		if err != nil {
