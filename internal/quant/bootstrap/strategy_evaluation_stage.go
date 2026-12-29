@@ -26,7 +26,7 @@ const (
 )
 
 type strategyEvaluationUseCase interface {
-	ExecuteForStage(context.Context, string, string, string, uint64) (quantapplication.StrategyEvaluationResult, error)
+	ExecuteForStageWithDefinition(context.Context, string, string, string, uint64, quantstrategy.Definition) (quantapplication.StrategyEvaluationResult, error)
 }
 
 type strategyEvaluationStageParameters struct {
