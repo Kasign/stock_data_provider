@@ -23,7 +23,7 @@ func validContext() Context {
 		QualitySummary:   QualitySummary{Status: QualityDegraded, MissingOptionalCount: 1, ReasonCodes: []string{"optional_section_omitted"}},
 		IncludedSections: []string{"stock_profile"},
 		OmittedSections:  []OmittedSection{{SectionID: "risk_review", SourceOwner: SourceOwnerResearch, ReasonCode: OmissionNotRequested, Required: false, SourceRefs: []string{}, SafeMessage: "该研究请求未要求风险分区", Retryable: false}},
-		CreatedAt: cutoff,
+		CreatedAt:        cutoff,
 	}
 }
 
