@@ -205,7 +205,7 @@ func TestValidateQualitySummaryJSONEnforcesProviderCountReconciliation(t *testin
 }
 
 func TestSearchCandidatesGoldenMatchesSchemas(t *testing.T) {
-	goldenRaw, err := os.ReadFile("../../../doc/news/golden/NEWS-STAGE-search-candidates-1.0.0.golden.json")
+	goldenRaw, err := os.ReadFile("../../../doc/news/golden/NEWS-STAGE-search-candidates.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,6 +256,6 @@ func TestSearchCandidatesGoldenMatchesSchemas(t *testing.T) {
 			t.Fatalf("schema %s rejected golden: %v", path, err)
 		}
 	}
-	validateSchema("../../../doc/news/schema/NEWS-STAGE-search-candidates-payload-1.0.0.schema.json", golden.Payload)
-	validateSchema("../../../doc/news/schema/NEWS-STAGE-search-candidates-quality-summary-1.0.0.schema.json", golden.QualitySummary)
+	validateSchema("../../../doc/news/schema/NEWS-STAGE-search-candidates-payload.schema.json", golden.Payload)
+	validateSchema("../../../doc/news/schema/NEWS-STAGE-search-candidates-quality-summary.schema.json", golden.QualitySummary)
 }
