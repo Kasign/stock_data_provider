@@ -138,3 +138,11 @@ test("回测最近交易日响应使用正确的 YYYY-MM-DD 匹配规则", async
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
   assert.ok(source.includes(String.raw`if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {`));
 });
+
+
+test("策略列表契约错误提示使用当前 2.0.0 Schema 版本", async () => {
+  const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
+  assert.match(source, /schema_version !== "2\.0\.0"/);
+  assert.match(source, /策略列表响应结构与 2\.0\.0 契约不一致/);
+  assert.doesNotMatch(source, /策略列表响应结构与 1\.0\.0 契约不一致/);
+});

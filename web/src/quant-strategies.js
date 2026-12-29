@@ -70,7 +70,7 @@ export async function readAllQuantStrategies(listPage, settings) {
     const response = await listPage(settings, { limit: 50, ...(cursor === undefined ? {} : { cursor }) });
     if (response?.schema_version !== "2.0.0" || !Array.isArray(response.items) ||
         !(response.next_cursor === null || (typeof response.next_cursor === "string" && response.next_cursor.length > 0 && response.next_cursor.length <= 1024))) {
-      throw new Error("策略列表响应结构与 1.0.0 契约不一致。");
+      throw new Error("策略列表响应结构与 2.0.0 契约不一致。");
     }
     if (response.next_cursor !== null && seenCursors.has(response.next_cursor)) {
       throw new Error("策略列表分页游标没有推进，已停止读取以避免遗漏或循环。");

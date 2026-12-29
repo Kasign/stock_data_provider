@@ -746,7 +746,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.1",
+		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.2",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
