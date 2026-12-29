@@ -45,7 +45,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	var startedAt, originatingRequestID, resultSummaryRef, terminationReason sql.NullString
 	err = tx.QueryRowContext(ctx, `SELECT
 		i.caller_ref,
-		r.run_ref, r.schema_version, r.status, r.version, r.system_as_of, r.deadline_at,
+		r.run_ref, r.status, r.version, r.system_as_of, r.deadline_at,
 		r.template_ref, r.template_fingerprint, r.input_snapshot_refs,
 		r.resolved_template_snapshot, r.parameters_snapshot, r.correlation_id, r.created_at,
 		r.started_at, r.originating_request_id, r.result_summary_ref, r.termination_reason
@@ -55,7 +55,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 		WHERE r.run_ref = ?`, runRef,
 	).Scan(
 		&authenticatedCallerRef,
-		&run.Ref, &run.SchemaVersion, &runStatus, &run.Version, &systemAsOf, &deadlineAt,
+		&run.Ref, &runStatus, &run.Version, &systemAsOf, &deadlineAt,
 		&run.TemplateRef, &run.TemplateFingerprint,
 		&inputRefsJSON, &resolvedJSON, &parametersJSON, &run.CorrelationID, &createdAt,
 		&startedAt, &originatingRequestID, &resultSummaryRef, &terminationReason,
