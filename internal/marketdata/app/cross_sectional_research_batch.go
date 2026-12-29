@@ -12,15 +12,12 @@ import (
 
 const (
 	CrossSectionalResearchBatchPayloadKind           = "cross_sectional_research_panel_batch"
-	CrossSectionalResearchBatchManifestSchemaVersion = "1.0.0"
-	CrossSectionalResearchBatchSchemaVersion         = "1.1.0"
 	MaxCrossSectionalResearchBatchSize               = 500
 )
 
 // CrossSectionalResearchBatchPayload 是 Data 自有的批次父级 Payload。
 // 子快照完整嵌入父级内容，批次只需保存和授权一个父级引用。
 type CrossSectionalResearchBatchPayload struct {
-	SchemaVersion      string                           `json:"schema_version"`
 	PayloadKind        string                           `json:"payload_kind"`
 	CallerRef          string                           `json:"caller_ref"`
 	PurposeCode        string                           `json:"purpose_code"`
@@ -150,7 +147,6 @@ func (s CrossSectionalResearchBatchSnapshot) Verify() error {
 
 func crossSectionalResearchBatchManifestJSON(payload CrossSectionalResearchBatchPayload, payloadFingerprint string) ([]byte, error) {
 	return json.Marshal(struct {
-		SchemaVersion      string `json:"schema_version"`
 		CallerRef          string `json:"caller_ref"`
 		PurposeCode        string `json:"purpose_code"`
 		ResearchSystemAsOf string `json:"research_system_as_of"`
@@ -159,7 +155,7 @@ func crossSectionalResearchBatchManifestJSON(payload CrossSectionalResearchBatch
 		LastDecisionDate   string `json:"last_decision_date"`
 		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{
-		CrossSectionalResearchBatchManifestSchemaVersion, payload.CallerRef, payload.PurposeCode,
+payload.CallerRef, payload.PurposeCode,
 		payload.ResearchSystemAsOf, payload.TradingCalendarRef,
 		payload.Snapshots[0].Payload.DecisionDate,
 		payload.Snapshots[len(payload.Snapshots)-1].Payload.DecisionDate, payloadFingerprint,
