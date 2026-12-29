@@ -37,7 +37,6 @@ func (f ValidatorFunc) ValidateJSON(value json.RawMessage) error { return f(valu
 type Entry struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	PayloadValidator        PayloadValidator
@@ -47,7 +46,6 @@ type Entry struct {
 type fingerprintEntry struct {
 	StageCode               string `json:"stage_code"`
 	OutputType              string `json:"output_type"`
-	SchemaVersion           string `json:"schema_version"`
 	PayloadSchemaRef        string `json:"payload_schema_ref"`
 	QualitySummarySchemaRef string `json:"quality_summary_schema_ref"`
 }
@@ -60,7 +58,6 @@ type Registry struct {
 type entryKey struct {
 	stageCode     string
 	outputType    string
-	schemaVersion string
 }
 
 func NewRegistry(entries []Entry) (*Registry, error) {
@@ -76,25 +73,23 @@ func NewRegistry(entries []Entry) (*Registry, error) {
 		if a.OutputType != b.OutputType {
 			return a.OutputType < b.OutputType
 		}
-		return a.SchemaVersion < b.SchemaVersion
 	})
 	registry := &Registry{entries: make(map[entryKey]Entry, len(copyEntries))}
 	fingerprintEntries := make([]fingerprintEntry, 0, len(copyEntries))
 	for _, entry := range copyEntries {
 		if !codePattern.MatchString(entry.StageCode) || !codePattern.MatchString(entry.OutputType) ||
-			!versionPattern.MatchString(entry.SchemaVersion) || entry.SchemaVersion != strings.TrimSpace(entry.SchemaVersion) ||
 			strings.TrimSpace(entry.PayloadSchemaRef) == "" || entry.PayloadSchemaRef != strings.TrimSpace(entry.PayloadSchemaRef) ||
 			strings.TrimSpace(entry.QualitySummarySchemaRef) == "" || entry.QualitySummarySchemaRef != strings.TrimSpace(entry.QualitySummarySchemaRef) ||
 			entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 			return nil, fmt.Errorf("%w: incomplete entry for stage %q", ErrInvalidRegistry, entry.StageCode)
 		}
-		key := entryKey{entry.StageCode, entry.OutputType, entry.SchemaVersion}
+		key := entryKey{entry.StageCode, entry.OutputType}
 		if _, exists := registry.entries[key]; exists {
 			return nil, fmt.Errorf("%w: duplicate stage/output/schema registration", ErrInvalidRegistry)
 		}
 		registry.entries[key] = entry
 		fingerprintEntries = append(fingerprintEntries, fingerprintEntry{
-			StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+			StageCode: entry.StageCode, OutputType: entry.OutputType,
 			PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 		})
 	}
@@ -118,11 +113,11 @@ func (r *Registry) Fingerprint() string {
 
 // Entry returns a copy of the exact registered discriminator. Validators are
 // immutable ports owned by the Registry configuration.
-func (r *Registry) Entry(stageCode, outputType, schemaVersion string) (Entry, bool) {
+func (r *Registry) Entry(stageCode, outputType string) (Entry, bool) {
 	if r == nil {
 		return Entry{}, false
 	}
-	entry, ok := r.entries[entryKey{stageCode, outputType, schemaVersion}]
+	entry, ok := r.entries[entryKey{stageCode, outputType}]
 	return entry, ok
 }
 
@@ -130,7 +125,6 @@ func (r *Registry) Entry(stageCode, outputType, schemaVersion string) (Entry, bo
 // timing fields are added by BuildEnvelope and cannot be supplied by a provider.
 type ProviderResult struct {
 	OutputType     string
-	SchemaVersion  string
 	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 	DiagnosticRefs []string
@@ -151,7 +145,6 @@ type Envelope struct {
 	AttemptRef     string          `json:"attempt_ref"`
 	StageCode      string          `json:"stage_code"`
 	OutputType     string          `json:"output_type"`
-	SchemaVersion  string          `json:"schema_version"`
 	Payload        json.RawMessage `json:"payload"`
 	QualitySummary json.RawMessage `json:"quality_summary"`
 	DiagnosticRefs []string        `json:"diagnostic_refs"`
@@ -173,7 +166,7 @@ func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedA
 	return Envelope{
 		RunRef: identity.RunRef, StageRef: identity.StageRef, AttemptRef: identity.AttemptRef,
 		StageCode:  identity.StageCode,
-		OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
+		OutputType: result.OutputType,
 		Payload:        append(json.RawMessage(nil), result.Payload...),
 		QualitySummary: append(json.RawMessage(nil), result.QualitySummary...),
 		DiagnosticRefs: refs, CompletedAt: completedAt,
@@ -196,10 +189,10 @@ func (r *Registry) Validate(envelope Envelope, context ValidationContext) error 
 		!isUTC(envelope.CompletedAt) {
 		return fmt.Errorf("%w: execution identity mismatch", ErrInvalidEnvelope)
 	}
-	key := entryKey{envelope.StageCode, envelope.OutputType, envelope.SchemaVersion}
+	key := entryKey{envelope.StageCode, envelope.OutputType}
 	entry, ok := r.entries[key]
 	if !ok {
-		return fmt.Errorf("%w: %s/%s/%s", ErrUnknownOutput, key.stageCode, key.outputType, key.schemaVersion)
+		return fmt.Errorf("%w: %s/%s", ErrUnknownOutput, key.stageCode, key.outputType)
 	}
 	if err := validateJSONObject(envelope.Payload); err != nil {
 		return fmt.Errorf("%w: payload: %v", ErrInvalidEnvelope, err)
