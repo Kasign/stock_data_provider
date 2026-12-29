@@ -118,14 +118,14 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 		}
 		parsedSchemaID, err := url.Parse(schemaID)
 		if err != nil || !parsedSchemaID.IsAbs() {
-			return nil, fmt.Errorf("notification: producer schema %s has an invalid absolute $id", descriptor.EventType, descriptor.Version)
+			return nil, fmt.Errorf("notification: producer schema %s has an invalid absolute $id", descriptor.EventType)
 		}
 		if err := compiler.AddResource(schemaID, document); err != nil {
 			return nil, fmt.Errorf("notification: register producer schema %s: %w", descriptor.EventType, err)
 		}
 		validator, err := compiler.Compile(schemaID)
 		if err != nil {
-			return nil, fmt.Errorf("notification: compile producer schema %s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: compile producer schema %s: %w", descriptor.EventType, err)
 		}
 		sum := sha256.Sum256(canonical)
 		key := descriptor.EventType
