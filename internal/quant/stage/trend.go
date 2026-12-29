@@ -88,14 +88,12 @@ func (adapter *TrendAdapter) Execute(
 		return TrendOutput{}, TrendQualitySummary{}, fmt.Errorf("produce authorized Trend Quant Result: %w", err)
 	}
 	output := TrendOutput{
-		SchemaVersion: TrendSchemaVersion,
 		ResultID:      execution.Manifest.ResultID,
 		SnapshotRef:   execution.SnapshotRef,
 		ResultStatus:  execution.Manifest.ResultStatus,
 		Result:        execution.Result,
 	}
 	quality := TrendQualitySummary{
-		SchemaVersion:         TrendQualitySchemaVersion,
 		TrendCode:             execution.Result.TrendCode,
 		QualityStatus:         execution.InputQualityStatus,
 		ResultQualityStatus:   string(execution.Result.QualityStatus),
