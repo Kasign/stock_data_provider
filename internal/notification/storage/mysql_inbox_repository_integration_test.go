@@ -154,7 +154,7 @@ func TestNotificationMariaDBInboxRepositoryIntegration(t *testing.T) {
 
 func integrationInboxEvent(eventID string) domain.EventEnvelope {
 	event := domain.EventEnvelope{
-		EventID: eventID, EventType: "quant.risk_decision.changed", SchemaVersion: "1.0.0",
+		EventID: eventID, EventType: "quant.risk_decision.changed",
 		SourceModule: "quant", OccurredAt: "2026-11-09T09:00:00Z",
 		PublishedAt: "2026-11-09T09:00:01Z", SubjectRef: "stock:600000",
 		IdempotencyKey: "publish-" + eventID, CorrelationID: "correlation-" + eventID,
