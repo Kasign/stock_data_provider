@@ -17,7 +17,7 @@ func NewQuantOwnerPayloadRegistry() (*Registry, error) {
 	for _, item := range items {
 		resultType := item
 		registrations = append(registrations, PayloadValidatorRegistration{
-			ResultType:           resultType,
+			ResultType: resultType,
 			Validator: PayloadValidatorFunc(func(payload json.RawMessage) error {
 				_, err := quantresult.DecodePayload(resultType, payload)
 				return err
