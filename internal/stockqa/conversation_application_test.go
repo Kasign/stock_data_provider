@@ -92,7 +92,7 @@ func TestConversationApplicationRejectsInvalidRequests(t *testing.T) {
 func TestConversationApplicationDelegatesOwnerScopedOperations(t *testing.T) {
 	repository := &conversationApplicationRepository{
 		listed:   []Conversation{{ID: "conversation-1"}},
-		got:      Conversation{ID: "conversation-1"}},
+		got:      Conversation{ID: "conversation-1"},
 		messages: []Message{{ID: "message-1"}},
 	}
 	application, err := NewConversationApplication(repository)
