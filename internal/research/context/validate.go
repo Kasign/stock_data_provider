@@ -12,9 +12,6 @@ import (
 // 它只校验本地保存的内容，不访问 Data/News 等外部模块；引用是否存在、当前是否有权限，
 // 必须由对应来源 Owner 的读取/授权适配器检查，不能在这里凭字段格式推断。
 func (c Context) Validate() error {
-	if c.SchemaVersion != SchemaVersion {
-		return fmt.Errorf("schema_version must equal the supported version %q", SchemaVersion)
-	}
 	if c.ContextID == "" || c.ContextID != strings.TrimSpace(c.ContextID) {
 		return fmt.Errorf("context_id is required without surrounding whitespace")
 	}
@@ -39,9 +36,6 @@ func (c Context) Validate() error {
 	if c.CreatedAt.IsZero() || !isUTC(c.CreatedAt) {
 		return fmt.Errorf("created_at is required and must use UTC")
 	}
-	if c.BuilderVersion == "" || c.BuilderVersion != strings.TrimSpace(c.BuilderVersion) {
-		return fmt.Errorf("builder_version is required without surrounding whitespace")
-	}
 	if c.SectionRefs == nil || len(c.SectionRefs) == 0 {
 		return fmt.Errorf("section_refs must contain at least one assessed section")
 	}
@@ -58,9 +52,8 @@ func (c Context) Validate() error {
 	omitted := make(map[string]struct{}, len(c.SectionRefs))
 	missingRequired, missingOptional := 0, 0
 	for _, section := range c.SectionRefs {
-		if section.SectionID == "" || section.SectionID != strings.TrimSpace(section.SectionID) ||
-			section.SectionVersion == "" || section.SectionVersion != strings.TrimSpace(section.SectionVersion) {
-			return fmt.Errorf("section_id and section_version are required without surrounding whitespace")
+		if section.SectionID == "" || section.SectionID != strings.TrimSpace(section.SectionID) {
+			return fmt.Errorf("section_id is required without surrounding whitespace")
 		}
 		if _, exists := sections[section.SectionID]; exists {
 			return fmt.Errorf("section_refs contains duplicate section_id %q", section.SectionID)
