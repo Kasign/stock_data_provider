@@ -16,11 +16,6 @@ import (
 // and its model identity metadata never determines report persistability.
 var ErrRunResultNotPersistable = errors.New("Researchflow RunResult is not persistable")
 
-// RunResultPayloadSchemaVersion is the immutable schema version of the
-// persisted RunResult payload. It is separate from Run Schema versions and
-// from the Quant/Research source resource versions.
-const RunResultPayloadSchemaVersion = "2.6.0"
-
 // PersistedLLMFailure contains safe, structured diagnostics for a failed model explanation.
 type PersistedLLMFailure struct {
 	ReasonCode        string `json:"reason_code"`
@@ -121,7 +116,6 @@ type PersistedQuantDetail struct {
 // RiskDecision is an authoritative projection from the Quant risk Envelope,
 // not a copied Quant resource.
 type RunResultPayload struct {
-	SchemaVersion      string                   `json:"schema_version"`
 	ReportStatus       string                   `json:"report_status"`
 	RunRef             string                   `json:"run_ref"`
 	SystemAsOf         string                   `json:"system_as_of"`
@@ -246,7 +240,6 @@ func RunResultFromComposed(composed ComposedResearchResult, trustedRunRef string
 	}
 
 	payload := RunResultPayload{
-		SchemaVersion: RunResultPayloadSchemaVersion,
 		ReportStatus:  "complete",
 		RunRef:        trustedRunRef,
 		SystemAsOf:    composed.SystemAsOf.UTC().Format(time.RFC3339Nano),
