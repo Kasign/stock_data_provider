@@ -10,7 +10,6 @@ import (
 // CreateRunCommand 是 Researchflow Application 接收的创建用例输入。
 // HTTP 与其他跨层调用方不需要依赖 Domain 命令类型。
 type CreateRunCommand struct {
-	SchemaVersion     string
 	IdempotencyKey    string
 	TemplateRef       string
 	InputSnapshotRefs []string
@@ -24,7 +23,6 @@ func (command CreateRunCommand) domainCommand() domain.CreateRunCommand {
 		copy(inputSnapshotRefs, command.InputSnapshotRefs)
 	}
 	return domain.CreateRunCommand{
-		SchemaVersion:     command.SchemaVersion,
 		IdempotencyKey:    command.IdempotencyKey,
 		TemplateRef:       command.TemplateRef,
 		InputSnapshotRefs: inputSnapshotRefs,
