@@ -15,8 +15,6 @@ type backtestWarmupReaderFake struct {
 	calendarErr   error
 	tradingDates       []string
 	maxTradingDays     int
-	minimumRequired    int
-	coverageSufficient bool
 	barQuery           app.DailyBarsQuery
 	cutoff             time.Time
 }
