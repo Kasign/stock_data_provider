@@ -111,7 +111,6 @@ type ResolvedStage struct {
 }
 type ParameterSchemaSnapshot struct {
 	Ref         string
-	Version     string
 	Fingerprint string
 }
 
@@ -300,10 +299,9 @@ func resolvedFingerprint(templateFingerprint string, schema ParameterSchemaSnaps
 	payload := struct {
 		TemplateFingerprint        string `json:"template_fingerprint"`
 		ParameterSchemaRef         string `json:"parameter_schema_ref"`
-		ParameterSchemaVersion     string `json:"parameter_schema_version"`
 		ParameterSchemaFingerprint string `json:"parameter_schema_fingerprint"`
 		ResourcePolicyFingerprint  string `json:"resource_policy_fingerprint"`
-	}{templateFingerprint, schema.Ref, schema.Version, schema.Fingerprint, resourcePolicyFingerprint}
+	}{templateFingerprint, schema.Ref, schema.Fingerprint, resourcePolicyFingerprint}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return "", fmt.Errorf("encode resolved template fingerprint: %w", err)
@@ -435,7 +433,7 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 	if err != nil {
 		return ResolvedTemplate{}, fmt.Errorf("%w: validate parameters against %q: %w", ErrInvalidTemplate, t.ParameterSchemaRef, err)
 	}
-	if parameterSchema.Ref != t.ParameterSchemaRef || strings.TrimSpace(parameterSchema.Version) == "" || len(parameterSchema.Fingerprint) != 64 {
+	if parameterSchema.Ref != t.ParameterSchemaRef || len(parameterSchema.Fingerprint) != 64 {
 		return ResolvedTemplate{}, fmt.Errorf("%w: parameter schema validator returned an incomplete or mismatched immutable snapshot", ErrInvalidTemplate)
 	}
 	if parameterSchema.Fingerprint != strings.ToLower(parameterSchema.Fingerprint) {
