@@ -277,6 +277,6 @@ func workerStageOutputToStorage(input *application.StageOutputCommit) *StageOutp
 	}
 	return &StageOutputCommit{
 		Envelope: input.Envelope, RegistryFingerprint: input.RegistryFingerprint,
-		PayloadSchemaRef:    input.PayloadSchemaRef, QualitySummarySchemaRef: input.QualitySummarySchemaRef,
+		PayloadSchemaRef: input.PayloadSchemaRef, QualitySummarySchemaRef: input.QualitySummarySchemaRef,
 	}
 }
