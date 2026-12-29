@@ -75,7 +75,7 @@ type SecurityTradingStatusFactsPayload struct {
 
 // Validate 校验身份、枚举、顺序与可用性一致性。
 func (payload SecurityTradingStatusFactsPayload) Validate() error {
-	if payload.SchemaVersion != SecurityTradingStatusFactsPayloadSchemaVersion ||
+	if
 		payload.PayloadKind != SecurityTradingStatusFactsPayloadKind {
 		return fmt.Errorf("%w: payload_kind mismatch", ErrInvalidSecurityTradingStatusFacts)
 	}
