@@ -109,7 +109,7 @@ func (e newsSearchStageExecutor) ExecuteStage(
 		return failedNewsStage("news_search_output_invalid"), nil
 	}
 	providerResult := &stageport.ProviderResult{
-		OutputType: output.OutputType, SchemaVersion: output.SchemaVersion,
+		OutputType: output.OutputType,
 		Payload: output.Payload, QualitySummary: output.QualitySummary,
 		DiagnosticRefs: []string{},
 	}
