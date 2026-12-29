@@ -19,12 +19,8 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
 
-// reportProjectionPurpose is the Research purpose code used for every
-// report-time Evidence read and conclusion. It is a trusted in-process constant,
-// never derived from HTTP input.
-// reportProjectionPurpose is the Research purpose code used for every
-// report-time Evidence read and conclusion. It is a trusted in-process constant,
-// never derived from HTTP input, and is validated by the Research owner.
+// reportProjectionPurpose is the trusted Research purpose used for report-time
+// Evidence reads and conclusions; it is never derived from HTTP input.
 const reportProjectionPurpose = "research_analysis"
 
 // runEvidenceMaterializer turns the News identities a Run actually produced into
@@ -65,7 +61,8 @@ func (m *runEvidenceMaterializer) ReadEvidence(ctx context.Context, runRef strin
 	// 新闻是否能进入本次报告，只由 Run 创建时冻结的 SystemAsOf 决定。
 	// Risk.trade_date 用于判断新闻相对交易日的位置，不得提前过滤事后背景新闻。
 	runSystemAsOf, cutoffErr := m.systemAsOf(ctx, runRef)
-	if cutoffErr != nil || runSystemAsOf.IsZero() || runSystemAsOf.Location() != time.UTC {
+	_, cutoffOffset := runSystemAsOf.Zone()
+	if cutoffErr != nil || runSystemAsOf.IsZero() || cutoffOffset != 0 {
 		input.DegradeReasons = append(input.DegradeReasons, "news_evidence_run_cutoff_unavailable")
 		return input, nil
 	}
