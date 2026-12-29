@@ -236,7 +236,6 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	}
 	want := []struct {
 		ref                  string
-		version              string
 		schemaRef            string
 		stageCode            string
 		registryVersion      string
@@ -244,11 +243,11 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		applicabilityVersion string
 		maxAttempts          int
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 2},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 2},
-		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 2},
-		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 2},
-		{quantBacktestWorkflowTemplateRef, quantBacktestWorkflowTemplateVersion, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantBacktestApplicabilityRuleRef, quantBacktestApplicabilityVersion, 2},
+		{quantSMA20WorkflowTemplateRef, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20ApplicabilityRuleRef, quantSMA20ApplicabilityVersion, 2},
+		{quantFactorWorkflowTemplateRef, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorApplicabilityRuleRef, quantFactorApplicabilityVersion, 2},
+		{quantTrendWorkflowTemplateRef, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendApplicabilityRuleRef, quantTrendApplicabilityVersion, 2},
+		{quantRiskWorkflowTemplateRef, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskApplicabilityRuleRef, quantRiskApplicabilityVersion, 2},
+		{quantBacktestWorkflowTemplateRef, quantBacktestParameterSchemaRef, quantstagecontract.DailyBacktestStageCode, "1.0.0", quantBacktestApplicabilityRuleRef, quantBacktestApplicabilityVersion, 2},
 	}
 	for _, tc := range want {
 		value, ok := templates[tc.ref]
@@ -400,12 +399,12 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 	}
 
 	quantCases := []struct {
-		ref, version, schemaRef, stageCode, registryVersion, retryRef string
+		ref, schemaRef, stageCode, registryVersion, retryRef string
 	}{
-		{quantSMA20WorkflowTemplateRef, quantSMA20WorkflowTemplateVersion, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef},
-		{quantFactorWorkflowTemplateRef, quantFactorWorkflowTemplateVersion, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorRetryPolicyRef},
-		{quantTrendWorkflowTemplateRef, quantTrendWorkflowTemplateVersion, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef},
-		{quantRiskWorkflowTemplateRef, quantRiskWorkflowTemplateVersion, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskRetryPolicyRef},
+		{quantSMA20WorkflowTemplateRef, quantSMA20ParameterSchemaRef, quantstagecontract.SMA20StageCode, "1.1.0", quantSMA20RetryPolicyRef},
+		{quantFactorWorkflowTemplateRef, quantFactorParameterSchemaRef, quantstagecontract.FactorStageCode, "2.0.0", quantFactorRetryPolicyRef},
+		{quantTrendWorkflowTemplateRef, quantTrendParameterSchemaRef, quantstagecontract.TrendStageCode, "1.4.0", quantTrendRetryPolicyRef},
+		{quantRiskWorkflowTemplateRef, quantRiskParameterSchemaRef, quantstagecontract.RiskStageCode, "2.0.1", quantRiskRetryPolicyRef},
 	}
 	for _, tc := range quantCases {
 		value, ok := byRef[tc.ref]
