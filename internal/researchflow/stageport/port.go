@@ -49,10 +49,10 @@ type ResourcePolicySnapshot struct {
 
 // 公开 Policy Ref，值必须与内部 resourcepolicy 常量一致。报告组合策略同时携带 Feed 与 DailyBars inventory。
 const (
-	NewsSearchConfiguredProvidersRef = "news.search.configured-providers@1.0.0"
-	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources@1.0.0"
-	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers@1.0.0"
-	ReportResearchCompositeRef       = "report.research.resources@1.0.0"
+	NewsSearchConfiguredProvidersRef = "news.search.configured-providers"
+	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources"
+	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers"
+	ReportResearchCompositeRef       = "report.research.resources"
 )
 
 // ErrInvalidResourcePolicy 表示公开快照不满足模块资源策略约定。
@@ -129,7 +129,6 @@ func validateSourceEndpointRefs(values []string) error {
 // ProviderResult 是 Stage Provider 产出的公开结果，字段与 stageoutput.ProviderResult 一致。
 type ProviderResult struct {
 	OutputType     string
-	SchemaVersion  string
 	Payload        json.RawMessage
 	QualitySummary json.RawMessage
 	DiagnosticRefs []string
@@ -182,7 +181,6 @@ type PayloadValidator func(json.RawMessage) error
 type OutputEntry struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	PayloadValidator        PayloadValidator
