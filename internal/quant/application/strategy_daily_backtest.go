@@ -101,6 +101,8 @@ type StrategyDailyBacktestInput struct {
 	StartDate     string
 	EndDate       string
 	SystemAsOf    string
+	// WarmupBars 只参与指标历史计算，不进入模拟引擎、决策日期或权益账本。
+	WarmupBars    []StrategyDailyBar
 	Bars          []StrategyDailyBar
 	ExcludedDates []string
 	Config        quantbacktest.Config
@@ -133,19 +135,30 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 
 	bars := make([]quantbacktest.Bar, 0, len(input.Bars))
 	evaluations := make([]quantbacktest.RuleGroupEvaluation, 0, len(input.Bars))
-	metricHistory := input.Bars
+	metricHistory := make([]StrategyDailyBar, 0, len(input.WarmupBars)+len(input.Bars))
+	previousDate := ""
+	for index, bar := range input.WarmupBars {
+		if !validDailyBacktestDate(bar.TradeDate) || bar.TradeDate >= input.StartDate ||
+			(index > 0 && input.WarmupBars[index-1].TradeDate >= bar.TradeDate) ||
+			(bar.QualityStatus != "valid" && bar.QualityStatus != "degraded") {
+			return quantbacktest.Result{}, fmt.Errorf("%w: warm-up bars must be valid, ascending and before the requested range", ErrStrategyEvaluationInput)
+		}
+		metricHistory = append(metricHistory, bar)
+		previousDate = bar.TradeDate
+	}
+	metricHistory = append(metricHistory, input.Bars...)
 	excludedDates := append([]string(nil), input.ExcludedDates...)
 	sort.Strings(excludedDates)
 	excludedIndex := 0
 	historyStart := 0
-	previousDate := ""
 	for index, bar := range input.Bars {
 		if err := ctx.Err(); err != nil {
 			return quantbacktest.Result{}, err
 		}
 		if !validDailyBacktestDate(bar.TradeDate) ||
 			bar.TradeDate < input.StartDate || bar.TradeDate > input.EndDate ||
-			(index > 0 && input.Bars[index-1].TradeDate >= bar.TradeDate) {
+			(index > 0 && input.Bars[index-1].TradeDate >= bar.TradeDate) ||
+			(previousDate != "" && previousDate >= bar.TradeDate) {
 			return quantbacktest.Result{}, fmt.Errorf("%w: daily backtest bars are outside the requested range or not ascending", ErrStrategyEvaluationInput)
 		}
 		if bar.QualityStatus != "valid" && bar.QualityStatus != "degraded" {
@@ -162,9 +175,10 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 		bars = append(bars, quantbacktest.Bar{
 			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close,
 		})
+		historyIndex := len(input.WarmupBars) + index
 		evaluation, err := backtester.evaluator.EvaluateDailyBars(
 			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
-			metricHistory[historyStart:index+1],
+			metricHistory[historyStart:historyIndex+1],
 		)
 		if err != nil {
 			return quantbacktest.Result{}, err
