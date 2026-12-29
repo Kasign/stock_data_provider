@@ -19,11 +19,9 @@ var (
 	ErrPayloadValidatorUnavailable = errors.New("Quant payload validator is unavailable")
 )
 
-var schemaVersionRE = regexp.MustCompile(`^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$`)
 var quantResultIDRE = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
 
-// Quant's frozen Envelope 1.0.0 registers indicator, factor, trend and risk
-// payloads. Unknown discriminators still fail closed.
+// Unknown result discriminators fail closed.
 var supportedResultTypes = map[string]struct{}{
 	"indicator": {}, "factor": {}, "trend": {}, "risk": {},
 }
@@ -31,8 +29,6 @@ var supportedResultTypes = map[string]struct{}{
 // QuantResultEnvelope mirrors the Quant-owned Envelope fields used by Researchflow.
 // Payload stays raw until the exact result_type/payload_schema_version validator accepts it.
 type QuantResultEnvelope struct {
-	SchemaVersion        string          `json:"schema_version"`
-	PayloadSchemaVersion string          `json:"payload_schema_version"`
 	ResultID             string          `json:"result_id"`
 	ResultType           string          `json:"result_type"`
 	Scope                string          `json:"scope"`
@@ -61,25 +57,16 @@ func (f PayloadValidatorFunc) ValidatePayload(payload json.RawMessage) error {
 	return f(payload)
 }
 
-type schemaKey struct {
-	resultType string
-	version    string
-}
-
 // Registry binds each supported discriminator pair to one payload validator.
 // Unknown pairs fail closed; no fallback to older schema versions.
 type Registry struct {
 	mu                    sync.RWMutex
-	validators            map[schemaKey]PayloadValidator
-	envelopeSchemaVersion string
+	validators map[string]PayloadValidator
 }
-
-const DefaultQuantEnvelopeSchemaVersion = "1.0.0"
 
 func NewRegistry() *Registry {
 	return &Registry{
-		validators:            make(map[schemaKey]PayloadValidator),
-		envelopeSchemaVersion: DefaultQuantEnvelopeSchemaVersion,
+		validators: make(map[string]PayloadValidator),
 	}
 }
 
@@ -87,46 +74,37 @@ func NewRegistry() *Registry {
 // Researchflow owns common envelope/PIT/quality policy, not Quant's typed payload schemas.
 type PayloadValidatorRegistration struct {
 	ResultType           string
-	PayloadSchemaVersion string
 	Validator            PayloadValidator
 }
 
 // NewQuantPayloadRegistry binds the currently supported result discriminators
 // to owner-supplied validators. The registry never imports Quant implementation packages.
-func NewQuantPayloadRegistry(envelopeSchemaVersion string, registrations ...PayloadValidatorRegistration) (*Registry, error) {
-	if !schemaVersionRE.MatchString(envelopeSchemaVersion) || envelopeSchemaVersion != strings.TrimSpace(envelopeSchemaVersion) {
-		return nil, ErrUnsupportedSchema
-	}
+func NewQuantPayloadRegistry(registrations ...PayloadValidatorRegistration) (*Registry, error) {
 	if len(registrations) == 0 {
 		return nil, ErrPayloadValidatorUnavailable
 	}
 	registry := NewRegistry()
-	registry.envelopeSchemaVersion = envelopeSchemaVersion
 	for _, registration := range registrations {
-		if err := registry.Register(registration.ResultType, registration.PayloadSchemaVersion, registration.Validator); err != nil {
+		if err := registry.Register(registration.ResultType, registration.Validator); err != nil {
 			return nil, err
 		}
 	}
 	return registry, nil
 }
 
-func (r *Registry) Register(resultType, payloadSchemaVersion string, validator PayloadValidator) error {
+func (r *Registry) Register(resultType string, validator PayloadValidator) error {
 	if r == nil || validator == nil {
 		return ErrPayloadValidatorUnavailable
 	}
 	if _, ok := supportedResultTypes[resultType]; !ok {
 		return fmt.Errorf("%w: %q", ErrUnsupportedResultType, resultType)
 	}
-	if !schemaVersionRE.MatchString(payloadSchemaVersion) || payloadSchemaVersion != strings.TrimSpace(payloadSchemaVersion) {
-		return fmt.Errorf("%w: invalid payload schema version", ErrUnsupportedSchema)
-	}
-	key := schemaKey{resultType: resultType, version: payloadSchemaVersion}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, exists := r.validators[key]; exists {
-		return fmt.Errorf("%w: duplicate registration for %s/%s", ErrUnsupportedSchema, resultType, payloadSchemaVersion)
+	if _, exists := r.validators[resultType]; exists {
+		return fmt.Errorf("%w: duplicate registration for %s", ErrUnsupportedSchema, resultType)
 	}
-	r.validators[key] = validator
+	r.validators[resultType] = validator
 	return nil
 }
 
@@ -155,17 +133,11 @@ func (r *Registry) Validate(result QuantResultEnvelope, policy ValidationPolicy)
 	if _, ok := supportedResultTypes[result.ResultType]; !ok {
 		return QuantValidation{}, fmt.Errorf("%w: %q", ErrUnsupportedResultType, result.ResultType)
 	}
-	if result.SchemaVersion != r.envelopeSchemaVersion {
-		return QuantValidation{}, fmt.Errorf("%w: envelope schema %q", ErrUnsupportedSchema, result.SchemaVersion)
-	}
-	if !schemaVersionRE.MatchString(result.PayloadSchemaVersion) || result.PayloadSchemaVersion != strings.TrimSpace(result.PayloadSchemaVersion) {
-		return QuantValidation{}, fmt.Errorf("%w: payload schema %q", ErrUnsupportedSchema, result.PayloadSchemaVersion)
-	}
 	r.mu.RLock()
-	validator, exists := r.validators[schemaKey{resultType: result.ResultType, version: result.PayloadSchemaVersion}]
+	validator, exists := r.validators[result.ResultType]
 	r.mu.RUnlock()
 	if !exists {
-		return QuantValidation{}, fmt.Errorf("%w: %s/%s", ErrUnsupportedSchema, result.ResultType, result.PayloadSchemaVersion)
+		return QuantValidation{}, fmt.Errorf("%w: %s", ErrUnsupportedSchema, result.ResultType)
 	}
 
 	if err := validateEnvelope(result, policy); err != nil {
