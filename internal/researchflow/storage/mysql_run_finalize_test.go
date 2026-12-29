@@ -793,7 +793,7 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		Stages: []domain.Stage{{Ref: stageRef, RunRef: runRef, Code: "context", Status: domain.StagePending,
 			Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1",
 			DiagnosticRefs: []string{}, ReasonCodes: []string{}}},
-		ResolvedTemplate: template.ResolvedTemplate{Ref: "concurrent-template", Version: "v1",
+		ResolvedTemplate: template.ResolvedTemplate{Ref: "concurrent-template",
 			Fingerprint: templateFingerprint, Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}}},
 		Parameters: json.RawMessage(`{}`),
 	}
