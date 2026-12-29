@@ -61,7 +61,7 @@ func (a outboxPublisherAdapter) Publish(ctx context.Context, message application
 	return a.next.Publish(ctx, TerminalOutboxEvent{
 		Ref: message.Ref, RunRef: message.RunRef, EventType: message.EventType,
 		IdempotencyKey: message.IdempotencyKey,
-		CorrelationID: message.CorrelationID,
+		CorrelationID:  message.CorrelationID,
 		Payload: TerminalOutboxPayload{
 			SourceEventRef: payload.SourceEventRef, RunRef: payload.RunRef, Status: payload.Status,
 			TerminationReason: payload.TerminationReason, SystemAsOf: payload.SystemAsOf,
