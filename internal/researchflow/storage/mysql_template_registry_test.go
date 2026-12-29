@@ -149,10 +149,10 @@ func TestMariaDBTemplateRegistryOverwritesCurrentDefinition(t *testing.T) {
 func registryTestTemplate(ref string) template.WorkflowTemplate {
 	return template.WorkflowTemplate{
 		Ref: ref, ParameterSchemaRef: "params-v1",
-		OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1",
+		OutputRegistryFingerprint: "outputs-v1", ResourcePolicyRef: "resource-v1",
 		Stages: []template.StageDefinition{{
 			Code: "market", Required: true,
-			Applicability: template.ApplicabilityRule{RuleRef: "always", RuleVersion: "1"},
+			Applicability: template.ApplicabilityRule{RuleRef: "always"},
 			Retry: template.RetryPolicy{
 				Ref: "retry-v1", MaxAttempts: 2,
 				RetryableReasonCodes: []string{"provider_unavailable"},
