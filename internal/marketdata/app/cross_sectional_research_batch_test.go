@@ -6,7 +6,6 @@ func TestCrossSectionalResearchBatchSnapshotBindsOrderedChildren(t *testing.T) {
 	first := validCrossSectionalResearchBatchChild(t, "2026-12-24", "2026-12-25")
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
-		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
 		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
 		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
@@ -30,7 +29,6 @@ func TestCrossSectionalResearchBatchRejectsMixedCalendarAndUnorderedDates(t *tes
 	first := validCrossSectionalResearchBatchChild(t, "2026-12-24", "2026-12-25")
 	second := validCrossSectionalResearchBatchChild(t, "2026-12-25", "2026-12-26")
 	payload := CrossSectionalResearchBatchPayload{
-		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
 		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
 		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
@@ -61,7 +59,6 @@ func TestCrossSectionalResearchBatchRejectsMixedHistoryScope(t *testing.T) {
 		t.Fatalf("rebuild child with changed history scope: %v", err)
 	}
 	payload := CrossSectionalResearchBatchPayload{
-		SchemaVersion: CrossSectionalResearchBatchSchemaVersion,
 		PayloadKind:   CrossSectionalResearchBatchPayloadKind,
 		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
