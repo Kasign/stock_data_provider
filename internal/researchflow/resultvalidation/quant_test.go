@@ -13,7 +13,6 @@ const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","ph
 func validQuantResult() QuantResultEnvelope {
 	now := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	return QuantResultEnvelope{
-		SchemaVersion: DefaultQuantEnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64), ResultType: "trend",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
 		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "trend-algorithm.v1",
@@ -27,7 +26,7 @@ func validQuantResult() QuantResultEnvelope {
 func TestRegistryValidatesExactDiscriminatorAndStrongPayload(t *testing.T) {
 	registry := NewRegistry()
 	called := false
-	err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(payload json.RawMessage) error {
+	err := registry.Register("trend", PayloadValidatorFunc(func(payload json.RawMessage) error {
 		called = true
 		if string(payload) != validTrendPayload {
 			t.Fatalf("unexpected payload: %s", payload)
@@ -48,29 +47,28 @@ func TestRegistryValidatesExactDiscriminatorAndStrongPayload(t *testing.T) {
 	}
 }
 
-func TestRegistryUsesPayloadSchemaVersionNotEnvelopeSchemaVersion(t *testing.T) {
+func TestRegistryUsesSingleCurrentValidatorPerResultType(t *testing.T) {
 	registry := NewRegistry()
 	called := false
-	if err := registry.Register("trend", "2.0.0", PayloadValidatorFunc(func(json.RawMessage) error {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error {
 		called = true
 		return nil
 	})); err != nil {
 		t.Fatal(err)
 	}
 	result := validQuantResult()
-	result.PayloadSchemaVersion = "2.0.0"
 	validated, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !called || !validated.Usable {
-		t.Fatalf("payload schema version was not used as registry key: called=%v result=%+v", called, validated)
+		t.Fatalf("current payload validator was not used: called=%v result=%+v", called, validated)
 	}
 }
 
 func TestRegistryRejectsUnknownResultTypeAndSchemaWithoutFallback(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	result := validQuantResult()
@@ -84,21 +82,12 @@ func TestRegistryRejectsUnknownResultTypeAndSchemaWithoutFallback(t *testing.T) 
 		t.Fatalf("indicator must be inside the Quant Envelope union, got %v", err)
 	}
 	result = validQuantResult()
-	result.SchemaVersion = "0.9.0"
-	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf}); !errors.Is(err, ErrUnsupportedSchema) {
-		t.Fatalf("unknown envelope schema must not fall back, got %v", err)
-	}
-	result = validQuantResult()
-	result.PayloadSchemaVersion = "2.0.0"
-	if _, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf}); !errors.Is(err, ErrUnsupportedSchema) {
-		t.Fatalf("unknown payload schema must not fall back, got %v", err)
-	}
 }
 
 func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
 	called := 0
-	registry, err := NewQuantPayloadRegistry("1.0.0",
-		PayloadValidatorRegistration{ResultType: "trend", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(payload json.RawMessage) error {
+	registry, err := NewQuantPayloadRegistry(
+		PayloadValidatorRegistration{ResultType: "trend", Validator: PayloadValidatorFunc(func(payload json.RawMessage) error {
 			called++
 			if !json.Valid(payload) || string(payload) == `{"trend_code":"bad"}` {
 				return ErrInvalidQuantPayload
@@ -106,7 +95,7 @@ func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
 			return nil
 		})},
 		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
-		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "2.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
+		PayloadValidatorRegistration{ResultType: "risk", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +116,7 @@ func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
 
 func TestRegistryReturnsNonUsableForDegradedOrIncompleteResults(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	base := validQuantResult()
@@ -160,7 +149,7 @@ func TestRegistryReturnsNonUsableForDegradedOrIncompleteResults(t *testing.T) {
 
 func TestRegistryTreatsRejectedRiskAsAValidDecisionOutcome(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("risk", "1.0.0", PayloadValidatorFunc(func(payload json.RawMessage) error {
+	if err := registry.Register("risk", PayloadValidatorFunc(func(payload json.RawMessage) error {
 		if string(payload) != `{}` {
 			return ErrInvalidQuantPayload
 		}
@@ -186,7 +175,7 @@ func TestRegistryTreatsRejectedRiskAsAValidDecisionOutcome(t *testing.T) {
 	// The exception is Risk-specific: rejected non-Risk outputs remain incomplete.
 	result.ResultType = "trend"
 	result.Payload = json.RawMessage(validTrendPayload)
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	validated, err = registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf, AllowDegraded: true})
@@ -200,7 +189,7 @@ func TestRegistryTreatsRejectedRiskAsAValidDecisionOutcome(t *testing.T) {
 
 func TestRegistryRejectsEnvelopeAndPayloadContractViolations(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	base := validQuantResult()
@@ -216,8 +205,6 @@ func TestRegistryRejectsEnvelopeAndPayloadContractViolations(t *testing.T) {
 		{"missing authorization", func(v *QuantResultEnvelope) { v.AuthorizationRef = "" }, ErrInvalidQuantResult},
 		{"missing input refs", func(v *QuantResultEnvelope) { v.InputSnapshotRefs = nil }, ErrInvalidQuantResult},
 		{"unsorted input refs", func(v *QuantResultEnvelope) { v.InputSnapshotRefs = []string{"snapshot-2", "snapshot-1"} }, ErrInvalidQuantResult},
-		{"invalid envelope schema", func(v *QuantResultEnvelope) { v.SchemaVersion = "latest" }, ErrUnsupportedSchema},
-		{"invalid payload schema", func(v *QuantResultEnvelope) { v.PayloadSchemaVersion = "latest" }, ErrUnsupportedSchema},
 		{"invalid result id", func(v *QuantResultEnvelope) { v.ResultID = "qres-1" }, ErrInvalidQuantResult},
 		{"padded fingerprint", func(v *QuantResultEnvelope) { v.ParameterFingerprint = " padded " }, ErrInvalidQuantResult},
 		{"stock without security", func(v *QuantResultEnvelope) { v.SecurityID = "" }, ErrInvalidQuantResult},
@@ -232,23 +219,23 @@ func TestRegistryRejectsEnvelopeAndPayloadContractViolations(t *testing.T) {
 	}
 }
 
-func TestRegistryRejectsDuplicateRegistrationAndPayloadSchemaFailure(t *testing.T) {
+func TestRegistryRejectsDuplicateRegistrationAndInvalidPayload(t *testing.T) {
 	registry := NewRegistry()
 	validator := PayloadValidatorFunc(func(json.RawMessage) error { return errors.New("schema mismatch") })
-	if err := registry.Register("trend", "1.0.0", validator); err != nil {
+	if err := registry.Register("trend", validator); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Register("trend", "1.0.0", validator); !errors.Is(err, ErrUnsupportedSchema) {
+	if err := registry.Register("trend", validator); !errors.Is(err, ErrUnsupportedSchema) {
 		t.Fatalf("duplicate registration should fail, got %v", err)
 	}
 	if _, err := registry.Validate(validQuantResult(), ValidationPolicy{ExpectedSystemAsOf: validQuantResult().SystemAsOf}); !errors.Is(err, ErrInvalidQuantPayload) {
-		t.Fatalf("schema failure should be rejected, got %v", err)
+		t.Fatalf("payload failure should be rejected, got %v", err)
 	}
 }
 
 func TestRegistryAllowsEmptyInputsOnlyWhenTemplatePolicySaysSo(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	result := validQuantResult()
@@ -269,7 +256,6 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 	for _, resultType := range []string{"indicator", "factor"} {
 		result := validQuantResult()
 		result.ResultType = resultType
-		result.PayloadSchemaVersion = "1.0.0"
 		result.Payload = json.RawMessage(`{}`)
 		_, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
 		if errors.Is(err, ErrUnsupportedResultType) || errors.Is(err, ErrUnsupportedSchema) {
@@ -281,7 +267,7 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 // TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk 验证无授权事实时仅允许明确拒绝的 Risk 结果缺少快照引用。
 func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 	registry := NewRegistry()
-	if err := registry.Register("risk", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("risk", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	base := validQuantResult()
@@ -313,7 +299,7 @@ func TestRegistryAllowsEmptyInputsOnlyForExplicitlyRejectedRisk(t *testing.T) {
 	nonRisk.ResultType = "trend"
 	nonRisk.ResultStatus = "rejected"
 	nonRisk.Payload = json.RawMessage(validTrendPayload)
-	if err := registry.Register("trend", "1.0.0", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := registry.Register("trend", PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := registry.Validate(nonRisk, policy); !errors.Is(err, ErrInvalidQuantResult) {
