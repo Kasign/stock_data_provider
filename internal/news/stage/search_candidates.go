@@ -148,7 +148,7 @@ func (a *SearchCandidatesAdapter) Execute(ctx context.Context, request domain.Se
 		return SearchCandidatesResult{}, fmt.Errorf("marshal News search quality summary: %w", err)
 	}
 	return SearchCandidatesResult{
-		OutputType: SearchCandidatesOutputType, SchemaVersion: SearchCandidatesSchemaVersion,
+		OutputType: SearchCandidatesOutputType,
 		Payload: payload, QualitySummary: summary,
 	}, nil
 }
