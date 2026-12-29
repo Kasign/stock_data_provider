@@ -36,7 +36,7 @@ func buildNewsSearchWorkflowTemplate(
 	if registry.Fingerprint() != searchRegistryFingerprint && registry.Fingerprint() != feedRegistryFingerprint {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Search Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
-	if newsSearchParameterSchemaRef == "" || newsSearchParameterSchemaVersion != "1.0.0" {
+	if newsSearchParameterSchemaRef == "" {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema identity is invalid")
 	}
 	if resourcepolicy.NewsSearchConfiguredProvidersRef != "news.search.configured-providers" {
@@ -54,7 +54,7 @@ func buildNewsSearchWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Search parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != newsSearchParameterSchemaRef || schemaSnapshot.Version != newsSearchParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != newsSearchParameterSchemaRef || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
@@ -66,7 +66,7 @@ func buildNewsSearchWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("News Search applicability rule did not include the required Stage")
 	}
-	entry, ok := registry.Entry(newstagecontract.SearchCandidatesStageCode, newstagecontract.SearchCandidatesOutputType, newstagecontract.SearchCandidatesSchemaVersion)
+	entry, ok := registry.Entry(newstagecontract.SearchCandidatesStageCode, newstagecontract.SearchCandidatesOutputType)
 	if !ok || entry.PayloadSchemaRef != newstagecontract.SearchCandidatesPayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != newstagecontract.SearchCandidatesQualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
