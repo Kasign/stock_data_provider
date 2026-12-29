@@ -306,4 +306,3 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 		t.Fatal("warm-up price differing from its exact source token must be rejected")
 	}
 }
-
