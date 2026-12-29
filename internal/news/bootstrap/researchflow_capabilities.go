@@ -161,6 +161,16 @@ func NewResearchflowCapabilitiesWithProviderSet(
 	return result, nil
 }
 
+// EvidenceReader 返回 News 已装配的授权 Evidence 读取能力，供 Server 的 Run 关联读取复用。
+//
+// Reader 仍由 News 创建和维护；调用方只能通过公开 Contract 读取，不会获得 Repository 或授权器。
+func (c *ResearchflowCapabilities) EvidenceReader() newscontract.EvidenceReader {
+	if c == nil {
+		return nil
+	}
+	return c.evidenceReader
+}
+
 // Declaration returns a defensive copy of the public capability declaration.
 func (c *ResearchflowCapabilities) Declaration() stageport.ModuleCapabilities {
 	if c == nil {
