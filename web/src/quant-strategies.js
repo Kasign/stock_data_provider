@@ -243,7 +243,7 @@ export function bindQuantStrategies({ getSettings }) {
     try {
       const response = await getLatestTradingDay(getSettings());
       const date = [response?.trade_date, response?.trading_day, response?.date].find(value => typeof value === "string") || "";
-      if (/^\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         input.value = date;
         input.max = date;
         const startInput = $("#quant-backtest-start-date");
