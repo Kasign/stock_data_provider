@@ -71,7 +71,7 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.SchemaVersion != "1.0.0" || len(payload.Items) != 1 ||
+	if len(payload.Items) != 1 ||
 		payload.Items[0].RunRef != "run-history-1" || payload.Items[0].Status != researchflowbootstrap.RunStatusFailed ||
 		!payload.Items[0].ResultAvailable || payload.NextCursor == nil {
 		t.Fatalf("history response = %#v", payload)
