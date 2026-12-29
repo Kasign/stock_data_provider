@@ -208,7 +208,6 @@ func invalidDailyBacktestWarmup(output DailyBacktestOutput) bool {
 	return false
 }
 
-
 func validDailyBacktestSymbol(value string) bool {
 	if len(value) != 9 || value[6] != '.' {
 		return false
