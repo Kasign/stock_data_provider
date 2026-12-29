@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quality_status",
+    "result_status",
+    "decision_count",
+    "ic_sample_count"
+  ],
+  "properties": {
+    "quality_status": {
+      "enum": [
+        "valid",
+        "degraded",
+        "invalid",
+        "unknown"
+      ]
+    },
+    "result_status": {
+      "enum": [
+        "completed",
+        "insufficient_data",
+        "insufficient_sample",
+        "rejected",
+        "failed"
+      ]
+    },
+    "decision_count": {
+      "type": "integer",
+      "minimum": 2
+    },
+    "ic_sample_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
