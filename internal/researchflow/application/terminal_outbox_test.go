@@ -15,7 +15,7 @@ func terminalOutboxMessageForTest(t *testing.T, status string) OutboxMessage {
 	payload := TerminalOutboxPayload{
 		SourceEventRef: "run_001", RunRef: "run_001", Status: status,
 		SystemAsOf: "2026-12-02T09:29:00.000000000Z", FinishedAt: "2026-12-02T09:30:00.000000000Z",
-		TemplateRef: "template.test", TemplateVersion: "1.0.0",
+		TemplateRef: "template.test",
 	}
 	if status == "cancelled" {
 		reason := "user_cancelled"

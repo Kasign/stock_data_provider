@@ -65,7 +65,7 @@ func validStageOutputReadFixture() (
 		Status: domain.StageSucceeded, Version: 2, AttemptNo: 1,
 		OutputRef: &outputRef, QualitySummaryRef: &qualityRef,
 	}
-	run := domain.Run{Ref: "run:one", TemplateVersion: "1.0.0", Status: domain.RunRunning}
+	run := domain.Run{Ref: "run:one", Status: domain.RunRunning}
 	aggregate := DomainRunAggregate{Run: run, Stages: []domain.Stage{stage}}
 	attempt := domain.Attempt{
 		Ref: "attempt:one", StageRef: stage.Ref, Number: 1, Status: domain.AttemptSucceeded,
@@ -213,7 +213,7 @@ func TestGetStageOutputForRunStageRejectsPayloadAttemptAndQualityMismatch(t *tes
 			value.Kind = "quality_summary"
 		},
 		"wrong template": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
-			value.TemplateVersion = "2.0.0"
+			value.StageCode = "other_stage"
 		},
 		"wrong output type": func(_ *DomainRunAggregate, _ *domain.Attempt, value *StageOutputResource, _ *StageOutputResource) {
 			value.OutputType = "other"

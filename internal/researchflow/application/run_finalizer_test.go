@@ -358,7 +358,7 @@ type runFinalizerOutputKindSpy struct {
 	err  error
 }
 
-func (f *runFinalizerOutputKindSpy) OutputKind(_ context.Context, _, _ string) (string, error) {
+func (f *runFinalizerOutputKindSpy) OutputKind(_ context.Context, _ string) (string, error) {
 	return f.kind, f.err
 }
 
@@ -442,7 +442,7 @@ type runFinalizerOutputKindsFake struct {
 	callCount int
 }
 
-func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef, templateVersion string) (string, error) {
+func (f runFinalizerOutputKindsFake) OutputKind(_ context.Context, templateRef string) (string, error) {
 	return f.kind, f.err
 }
 
