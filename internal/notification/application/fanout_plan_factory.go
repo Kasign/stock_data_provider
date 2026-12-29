@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/domain"
@@ -33,8 +32,7 @@ type FanoutChannelConfigSelector interface {
 	ResolveForFanout(ctx context.Context, subscription domain.Subscription) (domain.ChannelConfigSnapshot, error)
 }
 
-// FanoutTemplateVersionSelector resolves an immutable template version compatible
-// with the Event's exact event_type and schema_version.
+// FanoutTemplateVersionSelector resolves the current template version for an event type.
 type FanoutTemplateVersionSelector interface {
 	ResolveForFanout(ctx context.Context, templateID, eventType string) (int64, error)
 }
