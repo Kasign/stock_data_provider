@@ -16,7 +16,6 @@ import (
 
 const (
 	factorResearchResultType           = "factor_research"
-	factorResearchPayloadSchemaVersion = "3.0.0"
 )
 
 var ErrInvalidFactorResearchPayload = errors.New("invalid factor research payload")
@@ -73,9 +72,6 @@ func (FactorResearchPayload) resultType() string {
 	return factorResearchResultType
 }
 
-func (FactorResearchPayload) payloadSchemaVersion() string {
-	return factorResearchPayloadSchemaVersion
-}
 
 func (p FactorResearchPayload) validate() error {
 	return validateFactorResearchPayload(p)
