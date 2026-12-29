@@ -6,7 +6,6 @@ package eventcontract
 // Schema document bytes; consumers must not reinterpret producer business rules.
 type PayloadSchema struct {
 	EventType    string
-	Version      string
 	SourceModule string
 	Schema       []byte
 }
