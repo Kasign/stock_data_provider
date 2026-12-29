@@ -113,7 +113,7 @@ func (r *MySQLRunRepository) LoadDeadlineFinalizationSnapshot(ctx context.Contex
 		return application.DeadlineFinalizationSnapshot{}, fmt.Errorf("close Researchflow deadline Attempts: %w", err)
 	}
 	return application.DeadlineFinalizationSnapshot{
-		Run: created.Run, Stages: created.Stages, Attempts: attempts,
+		Run: created.Run, ResolvedTemplate: resolved, Stages: created.Stages, Attempts: attempts,
 		PropagationPolicies: policies, HardRiskStageCodes: hardRiskStages,
 		RequiresHardRiskGate: resolved.RequiresHardRiskGate,
 	}, nil

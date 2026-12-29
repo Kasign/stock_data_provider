@@ -14,6 +14,7 @@ import (
 
 type DeadlineFinalizationSnapshot struct {
 	Run                  domain.Run
+	ResolvedTemplate     template.ResolvedTemplate
 	Stages               []domain.Stage
 	Attempts             []domain.Attempt
 	PropagationPolicies  map[string]template.PropagationPolicy

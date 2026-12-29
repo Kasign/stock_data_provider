@@ -145,7 +145,11 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	}
 	// 每次终结都必须有可读取的报告。完整报告能生成时保存完整内容；
 	// 否则保存明确标记的诊断报告和 ResultSummary，绝不伪造缺失的事实或 Risk。
-	outputKind, outputKindErr := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef)
+	outputKind := snapshot.ResolvedTemplate.ResolvedOutputKind()
+	var outputKindErr error
+	if snapshot.ResolvedTemplate.Ref == "" {
+		outputKind, outputKindErr = f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef)
+	}
 	diagnosticCode := ""
 	diagnosticMessage := ""
 	if outputKindErr != nil {
