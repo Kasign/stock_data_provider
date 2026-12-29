@@ -71,7 +71,7 @@ func TestMariaDBCreateRunAtomicRollsBackPartialWrites(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "rollback-create-template", 
+			TemplateRef:         "rollback-create-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "rollback-create-correlation-" + suffix,
 		},
