@@ -28,7 +28,6 @@ var (
 
 type Definition struct {
 	Ref      string
-	Version  string
 	Document json.RawMessage
 }
 
@@ -58,7 +57,6 @@ type Validator struct {
 }
 
 type compiledSchema struct {
-	version     string
 	fingerprint string
 	schema      *jsonschema.Schema
 }
@@ -91,8 +89,8 @@ func (v *Validator) Validate(ctx context.Context, ref string, parameters json.Ra
 		}
 		return template.ParameterSchemaSnapshot{}, fmt.Errorf("load parameter schema %q: %w", ref, err)
 	}
-	if definition.Ref != ref || strings.TrimSpace(definition.Version) == "" {
-		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: registry returned mismatched ref or empty version", ErrInvalidSchema)
+	if definition.Ref != ref {
+		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: registry returned mismatched ref", ErrInvalidSchema)
 	}
 	document := bytes.TrimSpace(definition.Document)
 	if len(document) == 0 || !json.Valid(document) {
@@ -112,7 +110,7 @@ func (v *Validator) Validate(ctx context.Context, ref string, parameters json.Ra
 	cached, exists := v.compiled[ref]
 	v.mu.RUnlock()
 	if exists {
-		if cached.version != definition.Version || cached.fingerprint != fingerprint {
+		if cached.fingerprint != fingerprint {
 			return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: %s", ErrImmutableSchemaChanged, ref)
 		}
 		return v.validateInstance(ref, fingerprint, cached, trimmed)
@@ -122,10 +120,10 @@ func (v *Validator) Validate(ctx context.Context, ref string, parameters json.Ra
 	if err != nil {
 		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: %s: %v", ErrInvalidSchema, ref, err)
 	}
-	candidate := compiledSchema{version: definition.Version, fingerprint: fingerprint, schema: schema}
+	candidate := compiledSchema{fingerprint: fingerprint, schema: schema}
 	v.mu.Lock()
 	if previous, ok := v.compiled[ref]; ok {
-		if previous.version != definition.Version || previous.fingerprint != fingerprint {
+		if previous.fingerprint != fingerprint {
 			v.mu.Unlock()
 			return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: %s", ErrImmutableSchemaChanged, ref)
 		}
@@ -147,7 +145,7 @@ func (v *Validator) validateInstance(ref, fingerprint string, compiled compiledS
 	if err := compiled.schema.Validate(instance); err != nil {
 		return template.ParameterSchemaSnapshot{}, fmt.Errorf("%w: %v", ErrInvalidParameters, err)
 	}
-	return template.ParameterSchemaSnapshot{Ref: ref, Version: compiled.version, Fingerprint: fingerprint}, nil
+	return template.ParameterSchemaSnapshot{Ref: ref, Fingerprint: fingerprint}, nil
 }
 
 func compileSchema(ctx context.Context, registry Registry, ref string, document []byte) (*jsonschema.Schema, error) {
@@ -170,7 +168,7 @@ func compileSchema(ctx context.Context, registry Registry, ref string, document 
 			return nil, fmt.Errorf("%w: referenced schema %q: %v", ErrInvalidSchema, referenced, err)
 		}
 		referencedDocument := bytes.TrimSpace(definition.Document)
-		if definition.Ref != referenced || strings.TrimSpace(definition.Version) == "" ||
+		if definition.Ref != referenced ||
 			len(referencedDocument) == 0 || !json.Valid(referencedDocument) {
 			return nil, fmt.Errorf("%w: referenced schema %q identity is invalid", ErrInvalidSchema, referenced)
 		}
