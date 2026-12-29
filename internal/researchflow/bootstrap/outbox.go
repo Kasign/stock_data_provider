@@ -13,7 +13,6 @@ type TerminalOutboxEvent struct {
 	Ref            string
 	RunRef         string
 	EventType      string
-	SchemaVersion  string
 	IdempotencyKey string
 	CorrelationID  string
 	Payload        TerminalOutboxPayload
@@ -61,13 +60,13 @@ func (a outboxPublisherAdapter) Publish(ctx context.Context, message application
 	}
 	return a.next.Publish(ctx, TerminalOutboxEvent{
 		Ref: message.Ref, RunRef: message.RunRef, EventType: message.EventType,
-		SchemaVersion: message.SchemaVersion, IdempotencyKey: message.IdempotencyKey,
+		IdempotencyKey: message.IdempotencyKey,
 		CorrelationID: message.CorrelationID,
 		Payload: TerminalOutboxPayload{
 			SourceEventRef: payload.SourceEventRef, RunRef: payload.RunRef, Status: payload.Status,
 			TerminationReason: payload.TerminationReason, SystemAsOf: payload.SystemAsOf,
 			FinishedAt: payload.FinishedAt, ResultSummaryRef: payload.ResultSummaryRef,
-			TemplateRef: payload.TemplateRef, TemplateVersion: payload.TemplateVersion,
+			TemplateRef: payload.TemplateRef,
 		},
 		CreatedAt: message.CreatedAt,
 	})
