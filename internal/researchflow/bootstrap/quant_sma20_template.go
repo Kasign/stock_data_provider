@@ -47,7 +47,7 @@ func buildQuantSMA20WorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
+		RuleRef: quantSMA20ApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant SMA20 applicability rule: %w", err)
@@ -82,7 +82,6 @@ func buildQuantSMA20WorkflowTemplate(
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
 				RuleRef:     quantSMA20ApplicabilityRuleRef,
-				RuleVersion: quantSMA20ApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantSMA20RetryPolicyRef,
