@@ -305,7 +305,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	}
 	if w.Status == "unavailable" {
 		if len(w.Bars) != 0 || len(w.TradingDates) != 0 || len(w.Sources) != 0 ||
-			w.StartDate != "" || w.EndDate != "" || w.TradingCalendarRef != "" {
+			w.StartDate != "" || w.EndDate != "" || w.TradingCalendarRef != "" || w.CoverageTradingCalendarRef != "" {
 			return errors.New("unavailable backtest warm-up must not contain partial data")
 		}
 		return nil
@@ -313,6 +313,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	if !validCloseSeriesDate(w.StartDate) || !validCloseSeriesDate(w.EndDate) ||
 		w.StartDate > w.EndDate || w.EndDate >= p.StartDate ||
 		!validDailyBarsCloseSeriesNonBlank(w.TradingCalendarRef) ||
+		(len(w.Bars) > 0 && !validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) ||
 		!isBacktestQualityReported(w.CalendarQualityStatus) ||
 		len(w.TradingDates) == 0 || len(w.TradingDates) > 20 ||
 		len(w.Bars)+len(w.ExcludedBars) > 20 ||
@@ -383,7 +384,9 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		}
 	}
 	if w.Status == "available" && (len(w.Bars) != len(w.TradingDates) ||
-		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid) {
+		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid ||
+		w.CoverageEvidence.CalendarQualityStatus != QualityValid ||
+		!validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) {
 		return errors.New("available backtest warm-up must have complete valid coverage")
 	}
 	return nil
