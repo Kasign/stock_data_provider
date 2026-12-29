@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	researchLifecycleEventType     = "research.event.lifecycle_changed"
+	researchLifecycleEventType = "research.event.lifecycle_changed"
 )
 
 type researchLifecyclePayload struct {
@@ -34,11 +34,11 @@ type researchLifecyclePayload struct {
 }
 
 type researchLifecycleFingerprintInput struct {
-	SourceModule  string          `json:"source_module"`
-	EventType     string          `json:"event_type"`
-	SubjectRef    string          `json:"subject_ref"`
-	OccurredAt    string          `json:"occurred_at"`
-	Payload       json.RawMessage `json:"payload"`
+	SourceModule string          `json:"source_module"`
+	EventType    string          `json:"event_type"`
+	SubjectRef   string          `json:"subject_ref"`
+	OccurredAt   string          `json:"occurred_at"`
+	Payload      json.RawMessage `json:"payload"`
 }
 
 type researchLifecycleEnvelope struct {
@@ -149,7 +149,7 @@ func buildResearchLifecycleEnvelopeValue(previous *researchevent.ResearchEvent, 
 	envelope := researchLifecycleEnvelope{
 		EventID: eventID, EventType: researchLifecycleEventType,
 		SourceModule: "research",
-		OccurredAt: occurredAt, PublishedAt: publishedAt.UTC().Format(time.RFC3339Nano),
+		OccurredAt:   occurredAt, PublishedAt: publishedAt.UTC().Format(time.RFC3339Nano),
 		SubjectRef:     researchEventRef,
 		IdempotencyKey: fmt.Sprintf("research-event-state:%s:%d", researchEventRef, next.EventVersion),
 		CorrelationID:  correlationID, PayloadFingerprint: hex.EncodeToString(sum[:]),
@@ -386,7 +386,7 @@ func validateStoredOutboxEnvelope(value researchapp.NotificationEventEnvelope) e
 		return fmt.Errorf("%w: stored Research Outbox envelope is invalid", ErrCorruptRecord)
 	}
 	fingerprintInput := researchLifecycleFingerprintInput{
-		SourceModule: value.SourceModule, EventType: value.EventType, 
+		SourceModule: value.SourceModule, EventType: value.EventType,
 		SubjectRef: value.SubjectRef, OccurredAt: value.OccurredAt, Payload: value.Payload,
 	}
 	encoded, err := json.Marshal(fingerprintInput)
