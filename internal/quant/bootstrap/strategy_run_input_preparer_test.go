@@ -127,7 +127,6 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 	reader := &strategyReaderFake{version: quantstrategy.Strategy{
 		Ref: "strategy-2",
-		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"0"}]},
  "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}
@@ -165,7 +164,6 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 	reader := &strategyReaderFake{version: quantstrategy.Strategy{
 		Ref: "strategy-3",
-		Number:      1,
 		Definition: quantstrategy.Definition{Rules: json.RawMessage(`{
  "entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},
  "exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"0"}]}

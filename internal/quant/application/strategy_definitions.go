@@ -86,7 +86,6 @@ func (service *StrategyDefinitionsService) List(ctx context.Context, before *str
 	return service.repository.List(ctx, before, limit)
 }
 
-
 func newStrategyReference() (string, error) {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
