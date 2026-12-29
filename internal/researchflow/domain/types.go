@@ -124,8 +124,8 @@ type Attempt struct {
 }
 
 type ExcludedStage struct {
-	StageCode   string `json:"stage_code"`
-	ReasonCode  string `json:"reason_code"`
+	StageCode  string `json:"stage_code"`
+	ReasonCode string `json:"reason_code"`
 }
 
 type ResultSummary struct {
