@@ -485,8 +485,31 @@
           "items": {
             "type": "string"
           }
+        },
+        "coverage_trading_calendar_ref": {
+          "type": "string",
+          "minLength": 1
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "available"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "coverage_trading_calendar_ref"
+            ]
+          }
+        }
+      ]
     }
   },
   "required": [
