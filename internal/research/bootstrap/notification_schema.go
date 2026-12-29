@@ -6,7 +6,7 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
-//go:embed schema/research-event-lifecycle-changed-1.0.0.schema.json
+//go:embed schema/research-event-lifecycle-changed.schema.json
 var researchEventLifecyclePayloadSchema []byte
 
 // NotificationPayloadSchemas returns Research-owned event payload schemas.
