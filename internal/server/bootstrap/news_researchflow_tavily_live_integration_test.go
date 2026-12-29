@@ -79,7 +79,7 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	if err != nil {
 		t.Fatalf("创建 Server 生产 Researchflow Owner 组合失败: %v", err)
 	}
-	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.newsStage)
+	providerCodes, err := newsSearchProviderCodesFromCapabilities(owner.execution.newsCapabilities)
 	if err != nil {
 		t.Fatalf("读取生产 Provider inventory 失败: %v", err)
 	}
