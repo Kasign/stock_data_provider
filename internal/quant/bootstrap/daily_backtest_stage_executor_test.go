@@ -10,6 +10,7 @@ import (
 	"time"
 
 	quantapplication "example.com/stock-analysis-flow/internal/quant/application"
+	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/registry"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
@@ -262,7 +263,16 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	request := stageport.StageExecutionRequest{
 		RunRef: "run_backtest_test", StageRef: "stage_backtest_test",
 		StageCode: QuantDailyBacktestStageCode, SystemAsOf: asOf,
-		Parameters: json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-09","limit":100,"strategy_ref":"strategy_backtest_test","strategy_version":1,"config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}} `),
+		Parameters: func() json.RawMessage {
+			encoded, _ := json.Marshal(struct {
+				Symbol string `json:"symbol"`; StartDate string `json:"start_date"`; EndDate string `json:"end_date"`; Limit int `json:"limit"`
+				StrategyRef string `json:"strategy_ref"`; StrategyVersion uint64 `json:"strategy_version"`; StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
+				Config quantbacktest.Config `json:"config"`
+			}{Symbol:"600036.SH", StartDate:"2026-01-01", EndDate:"2026-01-09", Limit:100,
+				StrategyRef:"strategy_backtest_test", StrategyVersion:1, StrategyDefinition:version.Definition,
+				Config:quantbacktest.Config{InitialCash:"100000", TradeUnit:100, BuyFeeRate:"0.0003", SellFeeRate:"0.0003", SellTaxRate:"0.0005", SlippageRate:"0.001", MinimumFee:"5"}})
+			return encoded
+		}(),
 		ResourcePolicy: stageport.ResourcePolicySnapshot{
 			PolicyRef: stageport.ReportResearchCompositeRef, PolicyFingerprint: strings.Repeat("c", 64),
 			AllowedProviderCodes:      []string{"eastmoney"},

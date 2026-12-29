@@ -23,8 +23,9 @@ type dailyBacktestStageParameters struct {
 	EndDate         string               `json:"end_date"`
 	Limit           int                  `json:"limit"`
 	StrategyRef     string               `json:"strategy_ref"`
-	StrategyVersion uint64               `json:"strategy_version"`
-	Config          quantbacktest.Config `json:"config"`
+	StrategyVersion   uint64               `json:"strategy_version"`
+	StrategyDefinition json.RawMessage    `json:"strategy_definition"`
+	Config            quantbacktest.Config `json:"config"`
 }
 
 type dailyBacktestApplication interface {
@@ -78,19 +79,22 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if !validPreparationDateRange(parameters.StartDate, parameters.EndDate) ||
 		parameters.Limit < 1 || parameters.Limit > 1000 ||
 		!validQuantBacktestSymbol(parameters.Symbol) ||
-		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 {
-		return quantStageFailed(request, "quant_backtest_invalid_parameters", errors.New("symbol, date range, limit and fixed strategy version are required")), nil
+		parameters.StrategyRef == "" || parameters.StrategyVersion == 0 || len(parameters.StrategyDefinition) == 0 {
+		return quantStageFailed(request, "quant_backtest_invalid_parameters", errors.New("symbol, date range, limit and frozen strategy definition are required")), nil
 	}
 	if request.SystemAsOf.IsZero() {
 		return quantStageFailed(request, "quant_backtest_run_pit_missing", errors.New("Run SystemAsOf is required")), nil
 	}
 
-	version, err := executor.strategies.GetVersion(ctx, parameters.StrategyRef, parameters.StrategyVersion)
-	if err != nil {
-		return quantStageFailed(request, "quant_backtest_strategy_read_failed", err), nil
+	var definition quantstrategy.Definition
+	if err := json.Unmarshal(parameters.StrategyDefinition, &definition); err != nil {
+		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
-	if version.StrategyRef != parameters.StrategyRef || version.Number != parameters.StrategyVersion {
-		return quantStageFailed(request, "quant_backtest_strategy_version_mismatch", errors.New("strategy repository returned another version")), nil
+	version := quantstrategy.Version{
+		StrategyRef: parameters.StrategyRef, Number: parameters.StrategyVersion, Definition: definition,
+	}
+	if err := definition.Validate(); err != nil {
+		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
 	if _, err := quantstrategy.ParseRuleSet(version.Definition.Rules); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil

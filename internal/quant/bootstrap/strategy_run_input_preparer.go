@@ -22,7 +22,10 @@ type StrategyRunInputPreparer struct {
 	versions StrategyVersionReader
 }
 
-const quantResearchTemplateRefForStrategyInputs = "quant.research"
+const (
+	quantResearchTemplateRefForStrategyInputs = "quant.research"
+	quantBacktestTemplateRefForStrategyInputs = "quant.backtest"
+)
 
 // NewStrategyRunInputPreparer 创建策略输入准备器。
 func NewStrategyRunInputPreparer(versions StrategyVersionReader) (*StrategyRunInputPreparer, error) {
@@ -51,6 +54,9 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	}
 	if ctx == nil {
 		return nil, errors.New("Quant strategy Run input preparation context is required")
+	}
+ 	if templateRef == quantBacktestTemplateRefForStrategyInputs {
+		return p.prepareBacktestParameters(ctx, parameters)
 	}
 	if templateRef != quantResearchTemplateRefForStrategyInputs {
 		return append(json.RawMessage(nil), parameters...), nil
@@ -163,6 +169,38 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	prepared, err := json.Marshal(envelope)
 	if err != nil {
 		return nil, fmt.Errorf("encode prepared Quant Run parameters: %w", err)
+	}
+	return prepared, nil
+}
+
+
+func (p *StrategyRunInputPreparer) prepareBacktestParameters(
+	ctx context.Context, parameters json.RawMessage,
+) (json.RawMessage, error) {
+	var values map[string]json.RawMessage
+	if err := json.Unmarshal(parameters, &values); err != nil || values == nil {
+		return nil, errors.New("quant.backtest parameters must be an object")
+	}
+	var selection strategyRunStageParameters
+	if err := json.Unmarshal(parameters, &selection); err != nil ||
+		selection.StrategyRef == "" || selection.StrategyVersion == 0 {
+		return nil, errors.New("quant.backtest strategy_ref and strategy_version are required")
+	}
+	version, err := p.versions.GetVersion(ctx, selection.StrategyRef, selection.StrategyVersion)
+	if err != nil {
+		return nil, fmt.Errorf("load Quant backtest strategy %s/%d: %w", selection.StrategyRef, selection.StrategyVersion, err)
+	}
+	if version.StrategyRef != selection.StrategyRef || version.Number != selection.StrategyVersion {
+		return nil, errors.New("Quant backtest strategy reader returned a mismatched strategy version")
+	}
+	definition, err := json.Marshal(version.Definition)
+	if err != nil {
+		return nil, fmt.Errorf("encode Quant backtest strategy definition: %w", err)
+	}
+	values["strategy_definition"] = definition
+	prepared, err := json.Marshal(values)
+	if err != nil {
+		return nil, fmt.Errorf("encode Quant backtest Run snapshot: %w", err)
 	}
 	return prepared, nil
 }
