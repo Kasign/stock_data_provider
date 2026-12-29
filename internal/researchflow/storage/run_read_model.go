@@ -12,7 +12,6 @@ import (
 func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.RunReadModel {
 	out := application.RunReadModel{
 		Run: application.RunSnapshot{
-			SchemaVersion:        run.SchemaVersion,
 			RunRef:               run.Ref,
 			Status:               string(run.Status),
 			Version:              run.Version,
@@ -35,7 +34,6 @@ func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.R
 	}
 	for _, stage := range stages {
 		out.Stages = append(out.Stages, application.StageSnapshot{
-			SchemaVersion:       "1.0.0",
 			StageRef:            stage.Ref,
 			RunRef:              stage.RunRef,
 			StageCode:           stage.Code,
@@ -79,7 +77,7 @@ func resultSummaryReadModelFromDomain(value *domain.ResultSummary) *application.
 	}
 	for _, item := range value.ExcludedStages {
 		out.ExcludedStages = append(out.ExcludedStages, application.ExcludedStageSnapshot{
-			StageCode: item.StageCode, RuleVersion: item.RuleVersion, ReasonCode: item.ReasonCode,
+			StageCode: item.StageCode, ReasonCode: item.ReasonCode,
 		})
 	}
 	for code, decision := range value.RiskGateDecisions {
