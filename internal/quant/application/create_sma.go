@@ -19,7 +19,6 @@ import (
 
 const (
 	smaMetricCode          = "sma"
-	smaMetricSchemaVersion = "1.0.0"
 	smaPurposeCode         = "quant_analysis"
 	smaSampleCountUnit     = "bar"
 	smaSampleCountRule     = "window_bars"
@@ -141,14 +140,14 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if err := ctx.Err(); err != nil {
 		return SMAExecutionResult{}, err
 	}
-	entry, err := service.registry.LookupActive(smaMetricCode, smaMetricSchemaVersion)
+	entry, err := service.registry.LookupActive(smaMetricCode)
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("lookup active SMA registry entry: %w", err)
 	}
 	if err := validateExactSMRegistryEntry(entry); err != nil {
 		return SMAExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(entry.Code, entry.SchemaVersion, entry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(entry.Code, entry.AlgorithmVersion, request.Parameters); err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateSMARequest, err)
 	}
 	var parameters struct {
@@ -212,7 +211,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("encode SMA QuantMetric: %w", err)
 	}
-	if err := service.registry.ValidateMetric(entry.Code, entry.SchemaVersion, entry.AlgorithmVersion, metricJSON); err != nil {
+	if err := service.registry.ValidateMetric(entry.Code, entry.AlgorithmVersion, metricJSON); err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("validate SMA QuantMetric against active Registry Entry: %w", err)
 	}
 	payload, err := result.NewIndicatorPayload(smaMetricCode, []metric.Metric{item})
@@ -241,7 +240,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 }
 
 func validateExactSMRegistryEntry(entry registry.Entry) error {
-	if entry.Code != smaMetricCode || entry.SchemaVersion != smaMetricSchemaVersion ||
+	if entry.Code != smaMetricCode ||
 		entry.ValueType != registry.ValueTypeDecimalString || entry.Unit != smaUnit ||
 		entry.AlgorithmVersion != smaAlgorithmVersion || entry.Precision.MaxIntegerDigits != smaMaximumDigits ||
 		entry.Precision.MaxFractionDigits != smaMaximumDigits || entry.Precision.RoundingMode != "exact" ||
