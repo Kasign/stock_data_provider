@@ -30,7 +30,7 @@ type EventTypeLookup interface {
 // FilterSchemaValidator validates a constrained filter document for one event type/version.
 // A missing validator must never cause a non-empty filter to be accepted.
 type FilterSchemaValidator interface {
-	ValidateFilter(eventType, schemaVersion string, filters json.RawMessage) error
+	ValidateFilter(eventType string, filters json.RawMessage) error
 }
 
 type Subscription struct {
@@ -39,7 +39,6 @@ type Subscription struct {
 	Version             int64              `json:"version"`
 	Status              SubscriptionStatus `json:"status"`
 	EventType           string             `json:"event_type"`
-	FilterSchemaVersion string             `json:"filter_schema_version"`
 	Filters             json.RawMessage    `json:"filters"`
 	ChannelRef          string             `json:"channel_ref"`
 	TemplateID          string             `json:"template_id"`
@@ -68,13 +67,7 @@ func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator Filte
 
 	filters := bytes.TrimSpace(s.Filters)
 	if len(filters) == 0 || bytes.Equal(filters, []byte("null")) {
-		if s.FilterSchemaVersion != "" {
-			return fmt.Errorf("%w: null filters require null filter_schema_version", ErrInvalidSubscription)
-		}
 		return nil
-	}
-	if s.FilterSchemaVersion == "" {
-		return fmt.Errorf("%w: filters require filter_schema_version", ErrInvalidSubscription)
 	}
 	if err := validateSubscriptionFilterJSON(filters); err != nil {
 		return fmt.Errorf("%w: filters must be a strict JSON object: %v", ErrInvalidSubscription, err)
@@ -82,7 +75,7 @@ func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator Filte
 	if filterValidator == nil {
 		return fmt.Errorf("%w: filter schema validator is unavailable", ErrInvalidSubscription)
 	}
-	if err := filterValidator.ValidateFilter(s.EventType, s.FilterSchemaVersion, filters); err != nil {
+	if err := filterValidator.ValidateFilter(s.EventType, filters); err != nil {
 		return fmt.Errorf("%w: filter schema validation: %v", ErrInvalidSubscription, err)
 	}
 	return nil
