@@ -39,8 +39,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsBacktestSnapshot(ctx context.Context,
 		return app.DataAuthorizationDecision{}, app.DailyBarsBacktestSnapshot{}, authorization.CurrentPolicy{}, ErrDailyBarsBacktestSnapshotConflict
 	}
 	snapshot.PayloadFingerprint = row.payloadFingerprint
-	if snapshot.Manifest.SnapshotRef != snapshotRef || snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint ||
-		false {
+	if snapshot.Manifest.SnapshotRef != snapshotRef || snapshot.Manifest.ManifestFingerprint != row.manifestFingerprint {
 		return app.DataAuthorizationDecision{}, app.DailyBarsBacktestSnapshot{}, authorization.CurrentPolicy{}, ErrDailyBarsBacktestSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
