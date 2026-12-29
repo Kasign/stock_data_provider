@@ -251,3 +251,39 @@ func TestBuildDailyBarsBacktestInputDegradesInvalidOptionalVolumeAndAmount(t *te
 		t.Fatalf("payload with omitted optional fields should pass manifest verification: %v", err)
 	}
 }
+
+
+func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *testing.T) {
+	query, snapshot := validDailyBarsBacktestFixture()
+	input, err := BuildDailyBarsBacktestInput(query, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	warmupBar := input.Payload.Bars[0]
+	warmupBar.TradeDate = "2026-09-30"
+	input.Payload.Warmup = DailyBarsBacktestWarmup{
+		Status: "insufficient", StartDate: "2026-09-30", EndDate: "2026-09-30",
+		TradingCalendarRef: "data_calendar:sha256:" + strings.Repeat("b", 64),
+		CalendarQualityStatus: QualityValid, CalendarQualityReasons: []string{},
+		TradingDates: []string{"2026-09-30"},
+		CoverageEvidence: DailyBarsBacktestCoverage{
+			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 1, RequestedLimit: 1,
+			MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+			CoverageSufficient: true, Warnings: []string{},
+		},
+		Sources: input.Sources, Bars: []DailyBarsBacktestBar{warmupBar},
+		ExcludedBars: []DailyBarsBacktestExcludedBar{}, Warnings: []string{"warmup_history_contains_fewer_than_20_trading_days"},
+	}
+	result, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis")
+	if err != nil {
+		t.Fatalf("snapshot with independently evidenced warm-up should verify: %v", err)
+	}
+	if err := result.Verify(); err != nil {
+		t.Fatalf("Verify() rejected valid warm-up evidence: %v", err)
+	}
+
+	result.Payload.Warmup.Bars[0].Close = "999.00"
+	if err := result.Verify(); err == nil {
+		t.Fatal("warm-up price differing from its exact source token must be rejected")
+	}
+}
