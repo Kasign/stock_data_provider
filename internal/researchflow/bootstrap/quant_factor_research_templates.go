@@ -64,7 +64,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearch Output Registry entry does not match Stage contract")
 	}
 	value := template.WorkflowTemplate{
-		Ref: quantFactorResearchWorkflowTemplateRef,
+		Ref:                  quantFactorResearchWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantFactorResearchParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
@@ -133,7 +133,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearchSeries Output Registry entry does not match Stage contract")
 	}
 	value := template.WorkflowTemplate{
-		Ref: quantFactorResearchSeriesWorkflowTemplateRef,
+		Ref:                  quantFactorResearchSeriesWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantFactorResearchSeriesParameterSchemaRef,
 		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,

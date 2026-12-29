@@ -121,7 +121,7 @@ type CreateRunRequest struct {
 func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
 	return application.CreateRunCommand{
 		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
-		TemplateRef: request.TemplateRef,
+		TemplateRef:       request.TemplateRef,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
 		Parameters:        append(json.RawMessage(nil), request.Parameters...),
 	}
@@ -168,7 +168,7 @@ func RunFromApplication(value application.RunSnapshot) Run {
 	return Run{
 		SchemaVersion: schemaVersion, RunRef: value.RunRef, Status: value.Status,
 		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
-		TemplateRef: value.TemplateRef,
+		TemplateRef:         value.TemplateRef,
 		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
 		ResultSummaryRef:     cloneStringPointer(value.ResultSummaryRef),
 		ResultRef:            cloneStringPointer(value.ResultRef),

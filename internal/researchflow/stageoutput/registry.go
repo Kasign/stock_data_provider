@@ -146,10 +146,10 @@ type ProviderResult struct {
 }
 
 type ExecutionIdentity struct {
-	RunRef          string
-	StageRef        string
-	AttemptRef      string
-	StageCode       string
+	RunRef         string
+	StageRef       string
+	AttemptRef     string
+	StageCode      string
 	RegistryVersion string
 }
 
@@ -160,12 +160,12 @@ type Envelope struct {
 	StageRef        string          `json:"stage_ref"`
 	AttemptRef      string          `json:"attempt_ref"`
 	StageCode       string          `json:"stage_code"`
-	OutputType      string          `json:"output_type"`
-	SchemaVersion   string          `json:"schema_version"`
-	Payload         json.RawMessage `json:"payload"`
-	QualitySummary  json.RawMessage `json:"quality_summary"`
-	DiagnosticRefs  []string        `json:"diagnostic_refs"`
-	CompletedAt     time.Time       `json:"completed_at"`
+	OutputType     string          `json:"output_type"`
+	SchemaVersion  string          `json:"schema_version"`
+	Payload        json.RawMessage `json:"payload"`
+	QualitySummary json.RawMessage `json:"quality_summary"`
+	DiagnosticRefs []string        `json:"diagnostic_refs"`
+	CompletedAt    time.Time       `json:"completed_at"`
 }
 
 func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedAt time.Time) (Envelope, error) {
@@ -183,7 +183,7 @@ func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedA
 	}
 	return Envelope{
 		RunRef: identity.RunRef, StageRef: identity.StageRef, AttemptRef: identity.AttemptRef,
-		StageCode: identity.StageCode,
+		StageCode:  identity.StageCode,
 		OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
 		Payload:        append(json.RawMessage(nil), result.Payload...),
 		QualitySummary: append(json.RawMessage(nil), result.QualitySummary...),

@@ -528,7 +528,6 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 		t.Fatalf("News Search frozen template is invalid: %v", err)
 	}
 	if value.Ref != newsSearchWorkflowTemplateRef ||
-		
 		value.ParameterSchemaRef != newsSearchParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsSearchConfiguredProvidersRef ||
@@ -622,7 +621,6 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 		t.Fatalf("News Feed frozen template is invalid: %v", err)
 	}
 	if value.Ref != newsFeedWorkflowTemplateRef ||
-		
 		value.ParameterSchemaRef != newsFeedParameterSchemaRef ||
 		value.OutputRegistryVersion != registry.Version() ||
 		value.ResourcePolicyRef != resourcepolicy.NewsFeedConfiguredSourcesRef ||
