@@ -34,17 +34,17 @@ type FilterSchemaValidator interface {
 }
 
 type Subscription struct {
-	SubscriptionID      string             `json:"subscription_id"`
-	OwnerRef            string             `json:"owner_ref"`
-	Version             int64              `json:"version"`
-	Status              SubscriptionStatus `json:"status"`
-	EventType           string             `json:"event_type"`
-	Filters             json.RawMessage    `json:"filters"`
-	ChannelRef          string             `json:"channel_ref"`
-	TemplateID          string             `json:"template_id"`
-	CreatedAt           time.Time          `json:"created_at"`
-	UpdatedAt           time.Time          `json:"updated_at"`
-	EffectiveAt         time.Time          `json:"effective_at"`
+	SubscriptionID string             `json:"subscription_id"`
+	OwnerRef       string             `json:"owner_ref"`
+	Version        int64              `json:"version"`
+	Status         SubscriptionStatus `json:"status"`
+	EventType      string             `json:"event_type"`
+	Filters        json.RawMessage    `json:"filters"`
+	ChannelRef     string             `json:"channel_ref"`
+	TemplateID     string             `json:"template_id"`
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+	EffectiveAt    time.Time          `json:"effective_at"`
 }
 
 func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator FilterSchemaValidator) error {
