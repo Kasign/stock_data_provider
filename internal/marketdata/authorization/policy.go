@@ -17,7 +17,6 @@ const (
 	OrderBookFactsPolicyRef         = "order-book-facts-access"
 	LimitPoolFactsPolicyRef         = "limit-pool-facts-access"
 	CrossSectionalResearchPolicyRef = "cross-sectional-research-access"
-	DataAccessPolicySchemaVersion   = "1.0.0"
 )
 
 // dataPolicyRefs 是允许发布与解析的数据类策略引用闭集。
@@ -53,7 +52,6 @@ var (
 // DataAccessPolicy 是 Data Owner 对日线 Snapshot 访问的最小策略对象。
 // 空 AllowedSubjects 或 AllowedPurposes 均不授予访问权限；不存在默认允许。
 type DataAccessPolicy struct {
-	SchemaVersion   string       `json:"schema_version"`
 	Status          PolicyStatus `json:"status"`
 	AllowedSubjects []string     `json:"allowed_subjects"`
 	AllowedPurposes []string     `json:"allowed_purposes"`
