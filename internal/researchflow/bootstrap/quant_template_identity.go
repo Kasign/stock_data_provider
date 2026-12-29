@@ -7,7 +7,6 @@ type quantStageTemplateIdentity struct {
 	RegistryFingerprint     string
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	ProviderCodes           []string
