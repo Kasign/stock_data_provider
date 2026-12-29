@@ -14,7 +14,7 @@ import (
 // evidenceAssociationOutputEntries returns only the News Stage outputs that
 // carry persisted Evidence identities. Search candidates are intentionally excluded.
 func evidenceAssociationOutputEntries() []stageport.OutputEntry {
-	descriptor := newsStageOutputDescriptor(NewsFeedStageOutputRegistryVersion, true)
+	descriptor := newsStageOutputDescriptor(true)
 	entries := make([]stageport.OutputEntry, 0, 2)
 	for _, entry := range descriptor.Entries {
 		if entry.StageCode == NewsPrepareEvidenceStageCode || entry.StageCode == NewsFeedStageCode {
@@ -66,7 +66,7 @@ func NewRunEvidenceAssociationVerifier(
 		entry := entry
 		contracts = append(contracts, newscontract.EvidenceAssociationOutputContract{
 			StageCode: entry.StageCode, OutputType: entry.OutputType,
-			SchemaVersion: entry.SchemaVersion, PayloadSchemaRef: entry.PayloadSchemaRef,
+			PayloadSchemaRef: entry.PayloadSchemaRef,
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator:        entry.PayloadValidator,
 			QualitySummaryValidator: entry.QualitySummaryValidator,
