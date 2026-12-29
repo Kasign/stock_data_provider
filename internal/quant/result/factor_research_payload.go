@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	factorResearchResultType           = "factor_research"
+	factorResearchResultType = "factor_research"
 )
 
 var ErrInvalidFactorResearchPayload = errors.New("invalid factor research payload")
@@ -71,7 +71,6 @@ func (p FactorResearchPayload) Summary() FactorResearchPayload {
 func (FactorResearchPayload) resultType() string {
 	return factorResearchResultType
 }
-
 
 func (p FactorResearchPayload) validate() error {
 	return validateFactorResearchPayload(p)
