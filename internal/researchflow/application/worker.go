@@ -255,7 +255,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		snapshot.Stage.RunRef != runRef || snapshot.Stage.Status != domain.StageRunning ||
 		snapshot.Stage.AttemptNo != attempt.Number || snapshot.Run.Status != domain.RunRunning ||
 		snapshot.Run.DeadlineAt.IsZero() ||
-		snapshot.OutputRegistryFingerprint != policySnapshot.OutputRegistryVersion ||
+		snapshot.OutputRegistryFingerprint != policySnapshot.OutputRegistryFingerprint ||
 		snapshot.AuthenticatedCallerRef != policySnapshot.AuthenticatedCallerRef ||
 		strings.TrimSpace(snapshot.AuthenticatedCallerRef) == "" ||
 		!reflect.DeepEqual(snapshot.RetryPolicy, policySnapshot.RetryPolicy) ||
@@ -426,19 +426,18 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		((result.StageStatus == domain.StageFailed || result.StageStatus == domain.StageRetryWait) && result.ProviderResult != nil) {
 		outputRegistry := w.outputRegistry
 		if w.outputRegistryResolver != nil {
-			outputRegistry, err = w.outputRegistryResolver.Resolve(snapshot.OutputRegistryVersion)
+			outputRegistry, err = w.outputRegistryResolver.Resolve(snapshot.OutputRegistryFingerprint)
 			if err != nil {
-				return WorkerExecution{Attempt: attempt}, fmt.Errorf("resolve Researchflow Stage Output Registry %q: %w", snapshot.OutputRegistryVersion, err)
+				return WorkerExecution{Attempt: attempt}, fmt.Errorf("resolve Researchflow Stage Output Registry %q: %w", snapshot.OutputRegistryFingerprint, err)
 			}
 		}
-		if outputRegistry == nil || outputRegistry.Version() != snapshot.OutputRegistryVersion || strings.TrimSpace(outputRegistry.Fingerprint()) == "" {
+		if outputRegistry == nil || strings.TrimSpace(outputRegistry.Fingerprint()) == "" {
 			return WorkerExecution{Attempt: attempt}, errors.New("Researchflow Stage Output Registry is missing or differs from the persisted template")
 		}
 		providerResult := *result.ProviderResult
 		identity := stageoutput.ExecutionIdentity{
 			RunRef: snapshot.Run.Ref, StageRef: snapshot.Stage.Ref, AttemptRef: attempt.Ref,
 			StageCode:       snapshot.Stage.Code,
-			RegistryVersion: snapshot.OutputRegistryVersion,
 		}
 		envelope, buildErr := stageoutput.BuildEnvelope(identity, providerResult, completedAt.UTC())
 		if buildErr != nil {
