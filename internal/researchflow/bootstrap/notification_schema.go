@@ -6,7 +6,7 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
-//go:embed schema/researchflow-run-terminal-1.0.0.schema.json
+//go:embed schema/researchflow-run-terminal.schema.json
 var researchflowTerminalPayloadSchema []byte
 
 // NotificationPayloadSchemas returns Researchflow-owned event payload schemas.
