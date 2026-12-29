@@ -63,8 +63,8 @@ type ResultSummarySnapshot struct {
 }
 
 type ExcludedStageSnapshot struct {
-	StageCode   string
-	ReasonCode  string
+	StageCode  string
+	ReasonCode string
 }
 
 const (
