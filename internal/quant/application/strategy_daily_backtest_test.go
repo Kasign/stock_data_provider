@@ -22,7 +22,7 @@ func TestEvaluateDailyBarsUsesOnlyBarsThroughEvaluationDate(t *testing.T) {
 		})
 	}
 	result, err := evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-21", testStrategySystemAsOf, bars,
 	)
 	if err != nil {
@@ -45,13 +45,13 @@ func TestEvaluateDailyBarsRejectsFutureOrMismatchedBars(t *testing.T) {
 		{TradeDate: "2026-01-22", Close: "12", QualityStatus: "valid"},
 	}
 	if _, err := evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-21", testStrategySystemAsOf, bars,
 	); err == nil {
 		t.Fatal("future bars must not enter a historical evaluation")
 	}
 	if _, err := evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-19", testStrategySystemAsOf, bars[:1],
 	); err == nil {
 		t.Fatal("evaluation must end on its own trade date")
@@ -65,7 +65,7 @@ func TestEvaluateDailyBarsKeepsWarmupAsNotEvaluable(t *testing.T) {
 		{TradeDate: "2026-01-21", Close: "11", QualityStatus: "valid"},
 	}
 	result, err := evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-21", testStrategySystemAsOf, bars,
 	)
 	if err != nil {
@@ -92,7 +92,7 @@ func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) 
 		})
 	}
 	result, err := evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-22", testStrategySystemAsOf, bars,
 	)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestEvaluateDailyBarsPropagatesQualityFromMetricSampleWindow(t *testing.T) 
 
 	bars[len(bars)-1].QualityStatus = "degraded"
 	result, err = evaluator.EvaluateDailyBars(
-		testStrategyVersion(strategy.CombineAll), testStrategySecurityID,
+		testStrategy(strategy.CombineAll), testStrategySecurityID,
 		"2026-01-22", testStrategySystemAsOf, bars,
 	)
 	if err != nil {
@@ -138,7 +138,7 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 			TradeDate: date, Open: price, Close: price, QualityStatus: "valid",
 		})
 	}
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"999"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"999"}]}}`)
 	input := StrategyDailyBacktestInput{
 		Version: version, SecurityID: testStrategySecurityID,
@@ -179,7 +179,7 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err := backtester.RunDailyBacktest(ctx, StrategyDailyBacktestInput{
-		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		Strategy: testStrategy(strategy.CombineAll), SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-01", SystemAsOf: testStrategySystemAsOf,
 		Bars: []StrategyDailyBar{{TradeDate: "2026-01-01", Open: "10", Close: "10", QualityStatus: "valid"}},
 		Config: quantbacktest.Config{
@@ -194,7 +194,7 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 
 func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.T) {
 	backtester := newTestStrategyBacktester(t)
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-100"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-100"}]}}`)
 	warmup := make([]StrategyDailyBar, 0, 5)
 	for day := 1; day <= 5; day++ {
@@ -240,7 +240,7 @@ func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.
 func TestRunDailyBacktestRejectsWarmupInsideFormalRange(t *testing.T) {
 	backtester := newTestStrategyBacktester(t)
 	_, err := backtester.RunDailyBacktest(context.Background(), StrategyDailyBacktestInput{
-		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		Strategy: testStrategy(strategy.CombineAll), SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-06", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
 		WarmupBars: []StrategyDailyBar{{TradeDate: "2026-01-06", Close: "10", QualityStatus: "valid"}},
 		Bars:       []StrategyDailyBar{{TradeDate: "2026-01-06", Open: "10", Close: "10", QualityStatus: "valid"}},
