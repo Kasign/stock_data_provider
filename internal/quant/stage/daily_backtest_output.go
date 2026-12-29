@@ -110,35 +110,10 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
 		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient ||
 			len(output.ExcludedBars) > 0 || (!legacyOutput && output.Warmup.Status != "available"))) ||
-		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
+		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil ||
+		output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
-		(!legacyOutput && (
-			(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
-				output.Warmup.Status != "degraded" && output.Warmup.Status != "available") ||
-			output.Warmup.TradingDayCount < 0 || output.Warmup.TradingDayCount > 20 ||
-			output.Warmup.UsableBarCount < 0 || output.Warmup.UsableBarCount > output.Warmup.TradingDayCount ||
-			output.Warmup.ExcludedBarCount < 0 || output.Warmup.ExcludedBarCount > output.Warmup.TradingDayCount ||
-			output.Warmup.Warnings == nil || output.Warmup.CoverageEvidence.Warnings == nil ||
-			(output.Warmup.Status == "unavailable" && (output.Warmup.TradingDayCount != 0 ||
-				output.Warmup.UsableBarCount != 0 || output.Warmup.ExcludedBarCount != 0 ||
-				output.Warmup.StartDate != "" || output.Warmup.EndDate != "" ||
-				output.Warmup.TradingCalendarRef != "" || output.Warmup.CoverageTradingCalendarRef != "")) ||
-			(output.Warmup.UsableBarCount > 0 && strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "") ||
-			(output.Warmup.Status != "unavailable" && (!validDailyBacktestDate(output.Warmup.StartDate) ||
-				!validDailyBacktestDate(output.Warmup.EndDate) || output.Warmup.StartDate > output.Warmup.EndDate ||
-				len(output.Result.Daily) == 0 || output.Warmup.EndDate >= output.Result.Daily[0].TradeDate ||
-				strings.TrimSpace(output.Warmup.TradingCalendarRef) == "")) ||
-			(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
-				output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
-				!output.Warmup.CoverageEvidence.CoverageSufficient ||
-				output.Warmup.CoverageEvidence.CalendarQualityStatus != "valid" ||
-				output.Warmup.CoverageEvidence.ExpectedTradingDays != 20 ||
-				output.Warmup.CoverageEvidence.RequestedLimit != 20 ||
-				output.Warmup.CoverageEvidence.MinimumRequiredBars < 1 ||
-				strings.TrimSpace(output.Warmup.CoverageEvidence.CoverageBasis) == "" ||
-				output.Warmup.CalendarQualityStatus != "valid" ||
-				strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == ""))
-		)) {
+		(!legacyOutput && invalidDailyBacktestWarmup(output)) {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
@@ -198,6 +173,42 @@ func validDailyBacktestUTC(value string) bool {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	return err == nil && strings.HasSuffix(value, "Z") && parsed.UTC().Format(time.RFC3339Nano) == value
 }
+
+func invalidDailyBacktestWarmup(output DailyBacktestOutput) bool {
+	warmup := output.Warmup
+	if (warmup.Status != "unavailable" && warmup.Status != "insufficient" &&
+		warmup.Status != "degraded" && warmup.Status != "available") ||
+		warmup.TradingDayCount < 0 || warmup.TradingDayCount > 20 ||
+		warmup.UsableBarCount < 0 || warmup.UsableBarCount > warmup.TradingDayCount ||
+		warmup.ExcludedBarCount < 0 || warmup.ExcludedBarCount > warmup.TradingDayCount ||
+		warmup.Warnings == nil || warmup.CoverageEvidence.Warnings == nil {
+		return true
+	}
+	if warmup.Status == "unavailable" {
+		return warmup.TradingDayCount != 0 || warmup.UsableBarCount != 0 ||
+			warmup.ExcludedBarCount != 0 || warmup.StartDate != "" || warmup.EndDate != "" ||
+			warmup.TradingCalendarRef != "" || warmup.CoverageTradingCalendarRef != ""
+	}
+	if !validDailyBacktestDate(warmup.StartDate) || !validDailyBacktestDate(warmup.EndDate) ||
+		warmup.StartDate > warmup.EndDate || len(output.Result.Daily) == 0 ||
+		warmup.EndDate >= output.Result.Daily[0].TradeDate ||
+		strings.TrimSpace(warmup.TradingCalendarRef) == "" ||
+		(warmup.UsableBarCount > 0 && strings.TrimSpace(warmup.CoverageTradingCalendarRef) == "") {
+		return true
+	}
+	if warmup.Status == "available" {
+		coverage := warmup.CoverageEvidence
+		return warmup.TradingDayCount != 20 || warmup.UsableBarCount != 20 ||
+			warmup.ExcludedBarCount != 0 || !coverage.CoverageSufficient ||
+			coverage.CalendarQualityStatus != "valid" || coverage.ExpectedTradingDays != 20 ||
+			coverage.RequestedLimit != 20 || coverage.MinimumRequiredBars < 1 ||
+			strings.TrimSpace(coverage.CoverageBasis) == "" ||
+			warmup.CalendarQualityStatus != "valid" ||
+			strings.TrimSpace(warmup.CoverageTradingCalendarRef) == ""
+	}
+	return false
+}
+
 
 func validDailyBacktestSymbol(value string) bool {
 	if len(value) != 9 || value[6] != '.' {
