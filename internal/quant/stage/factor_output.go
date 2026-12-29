@@ -16,10 +16,6 @@ import (
 const (
 	FactorStageCode                 = "quant.factor"
 	FactorOutputType                = "quant.factor_result"
-	FactorSchemaVersion             = "1.0.0"
-	FactorQualitySchemaVersion      = "1.0.0"
-	FactorBatchSchemaVersion        = "2.0.0"
-	FactorBatchQualitySchemaVersion = "2.0.0"
 )
 
 var ErrInvalidFactorStageOutput = errors.New("invalid Quant Factor stage output")
@@ -43,7 +39,6 @@ var (
 // FactorOutput 是首批 Decimal 因子的 Researchflow Stage payload。
 // Value 使用 json.RawMessage 是为了严格区分十进制字符串与 JSON null。
 type FactorOutput struct {
-	SchemaVersion      string          `json:"schema_version"`
 	ResultID           string          `json:"result_id"`
 	SnapshotRef        string          `json:"snapshot_ref"`
 	MetricCode         string          `json:"metric_code"`
@@ -63,7 +58,6 @@ type FactorOutput struct {
 // minimum_required_bars 来自 Data CoverageEvidence，不是因子算法窗口；算法有效样本数由
 // FactorOutput.sample_count 表达。observed_bars 不得大于 expected_trading_days。
 type FactorQualitySummary struct {
-	SchemaVersion         string `json:"schema_version"`
 	MetricCode            string `json:"metric_code"`
 	QualityStatus         string `json:"quality_status"`
 	CalendarQualityStatus string `json:"calendar_quality_status"`
@@ -137,13 +131,11 @@ func factorStageOpaqueRef(value string) bool {
 // FactorBatchOutput 保存一次 Factor Stage 计算的全部指标结果。
 // 每个指标仍保留独立的 Manifest ResultID，便于按 Run 读取真实 Quant Result。
 type FactorBatchOutput struct {
-	SchemaVersion string         `json:"schema_version"`
 	Results       []FactorOutput `json:"results"`
 }
 
 // FactorBatchQualitySummary 与批量输出中的指标结果一一对应。
 type FactorBatchQualitySummary struct {
-	SchemaVersion string                 `json:"schema_version"`
 	Results       []FactorQualitySummary `json:"results"`
 }
 
@@ -153,7 +145,7 @@ func ValidateFactorBatchOutputJSON(payload []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&batch); err != nil || ensureJSONEOF(decoder) != nil ||
-		batch.SchemaVersion != FactorBatchSchemaVersion || len(batch.Results) == 0 {
+		len(batch.Results) == 0 {
 		return ErrInvalidFactorStageOutput
 	}
 	codes := make(map[string]struct{}, len(batch.Results))
@@ -181,7 +173,7 @@ func ValidateFactorBatchQualitySummaryJSON(payload []byte) error {
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&batch); err != nil || ensureJSONEOF(decoder) != nil ||
-		batch.SchemaVersion != FactorBatchQualitySchemaVersion || len(batch.Results) == 0 {
+		len(batch.Results) == 0 {
 		return ErrInvalidFactorStageOutput
 	}
 	codes := make(map[string]struct{}, len(batch.Results))
