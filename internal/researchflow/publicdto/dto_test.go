@@ -3,7 +3,7 @@ package publicdto
 import (
 	"bytes"
 	"encoding/json"
-			"strings"
+	"strings"
 	"testing"
 	"time"
 
