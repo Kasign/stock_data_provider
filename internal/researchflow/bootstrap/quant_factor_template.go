@@ -16,7 +16,7 @@ import (
 // Quant Factor 模板的冻结身份常量由本模块拥有。
 const (
 	quantFactorWorkflowTemplateRef = "quant.factor"
-	quantFactorRetryPolicyRef      = "quant.factor.retry@2.0.1"
+	quantFactorRetryPolicyRef      = "quant.factor.retry"
 )
 
 // buildQuantFactorWorkflowTemplate 构建并校验 Quant Factor 冻结工作流模板。
