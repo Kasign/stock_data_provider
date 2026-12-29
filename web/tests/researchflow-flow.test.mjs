@@ -44,7 +44,7 @@ test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", 
   });
 });
 
-test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数", () => {
+test("buildQuantBacktestCommand 拒绝错误日期、策略引用和成本参数", () => {
   const base = {
     idempotencyKey: "backtest-invalid", symbol: "600036.SH",
     startDate: "2026-01-01", endDate: "2026-12-20", limit: 500,
@@ -57,7 +57,7 @@ test("buildQuantBacktestCommand 拒绝错误日期、策略版本和成本参数
   };
   assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-02-30" }), /日期/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, startDate: "2026-12-21" }), /日期/);
-  assert.throws(() => buildQuantBacktestCommand({ ...base, strategyVersion: 0 }), /选择一个策略/);
+  assert.throws(() => buildQuantBacktestCommand({ ...base, strategyRef: "" }), /策略引用/);
   assert.throws(() => buildQuantBacktestCommand({ ...base, config: { ...base.config, buyFeeRate: "NaN" } }), /配置/ );
 });
 
@@ -148,7 +148,7 @@ test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一
   assert.equal(command["Idempotency-Key"], undefined);
 });
 
-test("buildQuantResearchCommand 只接受明确策略引用和不可变版本，并写入可选 Stage", () => {
+test("buildQuantResearchCommand 只接受策略引用，并写入可选 Stage", () => {
   const command = buildQuantResearchCommand({
     symbol: "600519.SH",
     idempotencyKey: "strategy-run",
@@ -164,11 +164,8 @@ test("buildQuantResearchCommand 只接受明确策略引用和不可变版本，
   assert.throws(() => buildQuantResearchCommand({
     symbol: "600519.SH", idempotencyKey: "bad-strategy",
     strategyRef: "strategy_1"
-  }), /策略引用和正整数版本/);
-  assert.throws(() => buildQuantResearchCommand({
-    symbol: "600519.SH", idempotencyKey: "bad-version",
-    strategyRef: "strategy_1", strategyVersion: 0
-  }), /策略引用和正整数版本/);
+  }), /策略引用/);
+  
 });
 
 test("buildQuantResearchCommand 拒绝非法标的格式（fail-closed，不发请求）", () => {

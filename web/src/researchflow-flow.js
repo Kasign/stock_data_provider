@@ -458,7 +458,7 @@ export function projectDailyBacktestView(response) {
   }
 
   return {
-    runRef: payload.run_ref, strategyRef: payload.strategy_ref, strategyVersion: payload.strategy_version,
+    runRef: payload.run_ref, strategyRef: payload.strategy_ref,
     symbol: payload.symbol, startDate: payload.start_date, endDate: payload.end_date,
     qualityStatus: payload.quality_status, snapshotRef: payload.snapshot_ref,
     manifestFingerprint: payload.manifest_fingerprint, payloadFingerprint: payload.payload_fingerprint,

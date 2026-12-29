@@ -790,7 +790,7 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
     const restored = await restoreOwnerSession(settings);
     assert.equal(restored.csrf_token, "restored-csrf-token");
     assert.equal(requests[1].method, "GET");
-    assert.equal(requests[2].method, "PUT");
+    assert.equal(requests[2].method, "POST");
     assert.equal(requests[2].headers["X-CSRF-Token"], undefined);
 
     await rotateOwnerSession(settings);
@@ -1467,7 +1467,7 @@ test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求
     assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "2.0.0", definition });
     assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test");
-    assert.equal(requests[2].method, "POST");
+    assert.equal(requests[2].method, "PUT");
     assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[2].body), {
       schema_version: "2.0.0", definition
