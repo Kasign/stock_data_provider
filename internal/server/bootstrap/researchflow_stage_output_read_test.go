@@ -311,4 +311,3 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 		t.Fatalf("unlisted Stage Output error = %v, want not exposed", err)
 	}
 }
-

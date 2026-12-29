@@ -171,7 +171,7 @@ func newResearchflowRunStageOutputReadService(
 			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
 			SchemaVersion: descriptor.SchemaVersion, SchemaRef: descriptor.PayloadSchemaRef,
 			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
-			PayloadValidator: descriptor.PayloadValidator,
+			PayloadValidator:        descriptor.PayloadValidator,
 			QualitySummaryValidator: descriptor.QualitySummaryValidator,
 		},
 		outputType: descriptor.OutputType, schemaVersion: descriptor.SchemaVersion,
