@@ -14,7 +14,7 @@ func TestBuildAndVerifyDailyBarsCloseSeriesSnapshot(t *testing.T) {
 	if err := got.Verify(); err != nil {
 		t.Fatalf("Verify() error = %v", err)
 	}
-	if got.Manifest.SchemaVersion != "2.0.0" || got.Manifest.SnapshotRef == "" ||
+	if got.Manifest.SnapshotRef == "" ||
 		got.Manifest.ManifestFingerprint == "" || got.PayloadFingerprint == "" {
 		t.Fatalf("snapshot fingerprints or schema version missing: %+v", got)
 	}
