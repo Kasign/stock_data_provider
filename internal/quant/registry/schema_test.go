@@ -20,7 +20,7 @@ func readQuantSchema(t *testing.T, name string) []byte {
 }
 
 func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	entry := validEntry("momentum_20d", "1.0.0")
 	entry.SampleCount.RequiredInMetric = true
 	encoded, err := json.Marshal(entry)
@@ -270,7 +270,7 @@ func compileQuantSchemaFile(t *testing.T, name string) *jsonschema.Schema {
 }
 
 func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 
 	decimalEntry := validEntry("decimal_metric", "1.0.0")
 	decimalEntry.ValueType = ValueTypeDecimalString
@@ -353,7 +353,7 @@ func TestValidateJSONSchemaInstanceRejectsInvalidUTF8(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	cases := []struct {
 		name   string
 		mutate func(*Entry)
@@ -604,7 +604,7 @@ func TestRiskDecisionSchemaValidatesGoldenAndFailClosedStructure(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	cases := []struct {
 		name   string
 		mutate func(*Entry)
@@ -640,7 +640,7 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	entry := validEntry("sample_metric", "1.0.0")
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -660,7 +660,7 @@ func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.
 }
 
 func TestRegistryEntrySchemaValidatesUnavailableConditionItems(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	entry := validEntry("sample_metric", "1.0.0")
 	entry.QualityPolicy.UnavailableConditions = []string{" "}
 	encoded, err := json.Marshal(entry)
@@ -681,7 +681,7 @@ func TestRegistryEntrySchemaValidatesUnavailableConditionItems(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	cases := []struct {
 		name   string
 		mutate func(*Entry)
@@ -720,7 +720,7 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 }
 
 func TestRegistryEntrySchemaRejectsNegativeNumericTolerance(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry-2.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	entry := validEntry("sample_metric", "1.0.0")
 	entry.Precision.Tolerance = json.RawMessage("-0.000001")
 	encoded, err := json.Marshal(entry)
