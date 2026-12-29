@@ -217,18 +217,18 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	warmupInput := snapshot.Payload.Warmup
 	warmupCoverage := quantstage.DailyBacktestCoverage{
 		CalendarQualityStatus: warmupInput.CoverageEvidence.CalendarQualityStatus,
-		ExpectedTradingDays: warmupInput.CoverageEvidence.ExpectedTradingDays,
-		RequestedLimit: warmupInput.CoverageEvidence.RequestedLimit,
-		MinimumRequiredBars: warmupInput.CoverageEvidence.MinimumRequiredBars,
-		CoverageBasis: warmupInput.CoverageEvidence.CoverageBasis,
-		CoverageSufficient: warmupInput.CoverageEvidence.CoverageSufficient,
-		Warnings: append([]string{}, warmupInput.CoverageEvidence.Warnings...),
+		ExpectedTradingDays:   warmupInput.CoverageEvidence.ExpectedTradingDays,
+		RequestedLimit:        warmupInput.CoverageEvidence.RequestedLimit,
+		MinimumRequiredBars:   warmupInput.CoverageEvidence.MinimumRequiredBars,
+		CoverageBasis:         warmupInput.CoverageEvidence.CoverageBasis,
+		CoverageSufficient:    warmupInput.CoverageEvidence.CoverageSufficient,
+		Warnings:              append([]string{}, warmupInput.CoverageEvidence.Warnings...),
 	}
 	warmupSummary := quantstage.DailyBacktestWarmupSummary{
 		Status: warmupInput.Status, StartDate: warmupInput.StartDate, EndDate: warmupInput.EndDate,
-		TradingCalendarRef: warmupInput.TradingCalendarRef,
+		TradingCalendarRef:    warmupInput.TradingCalendarRef,
 		CalendarQualityStatus: string(warmupInput.CalendarQualityStatus),
-		TradingDayCount: len(warmupInput.TradingDates), UsableBarCount: len(warmupInput.Bars),
+		TradingDayCount:       len(warmupInput.TradingDates), UsableBarCount: len(warmupInput.Bars),
 		ExcludedBarCount: len(warmupInput.ExcludedBars), CoverageEvidence: warmupCoverage,
 		Warnings: append([]string{}, warmupInput.Warnings...),
 	}
