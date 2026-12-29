@@ -167,12 +167,12 @@ func (evaluator *StrategyEvaluator) Evaluate(
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
 	if value.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: unsupported strategy evaluator version %q", ErrStrategyEvaluationInput, version.Definition.AlgorithmVersion)
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: unsupported strategy evaluator version %q", ErrStrategyEvaluationInput, value.Definition.AlgorithmVersion)
 	}
-	if err := version.Definition.Validate(); err != nil {
+	if err := value.Definition.Validate(); err != nil {
 		return StrategyEvaluationResult{}, err
 	}
-	ruleSet, err := strategy.ParseRuleSet(version.Definition.Rules)
+	ruleSet, err := strategy.ParseRuleSet(value.Definition.Rules)
 	if err != nil {
 		return StrategyEvaluationResult{}, err
 	}

@@ -9,10 +9,10 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-// StrategyReader 只读取策略的一个不可变版本。
+// StrategyReader 读取策略当前定义。
 // 这里不暴露 Create、AppendVersion 等编辑能力，评估过程只需要读定义。
 type StrategyReader interface {
-	GetVersion(context.Context, string, uint64) (strategy.Version, error)
+	Get(context.Context, string) (strategy.Strategy, error)
 }
 
 // RunQuantResultReader 返回指定 Run 已正式关联、并通过 Quant 读取校验的结果。
@@ -48,13 +48,13 @@ func NewEvaluateStrategyForRun(
 	}, nil
 }
 
-// Execute 按指定策略历史版本评估一个已完成的 Researchflow Run。
+// Execute 使用当前策略定义评估一个已完成的 Researchflow Run。
 // 证券、交易日和 PIT 时点从正式 Result 中读取，调用方不能自行拼造这些身份字段。
 // StrategyEvaluationStageCode 是 Quant 内部策略评估 Stage 的固定身份。
 // 它只用于 Worker 执行期间确认当前 Stage，不作为浏览器可直接调用的 API。
 const StrategyEvaluationStageCode = "quant.strategy.evaluate"
 
-// Execute 按指定策略历史版本评估一个已经结束的 Researchflow Run。
+// Execute 使用当前策略定义评估一个已经结束的 Researchflow Run。
 // Owner 读取权限仍由 Server 的 GetRun 负责；本用例只处理 Quant 内部计算。
 func (usecase *EvaluateStrategyForRun) Execute(
 	ctx context.Context,
@@ -133,7 +133,7 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStageWithDefinition(
 	ctx context.Context, runRef, stageRef, strategyRef string,
 	definition strategy.Definition,
 ) (StrategyEvaluationResult, error) {
-	if err := usecase.validateRequest(ctx, runRef, strategyRef,  ); err != nil {
+	if err := usecase.validateRequest(ctx, runRef, strategyRef); err != nil {
 		return StrategyEvaluationResult{}, err
 	}
 	if !validText(stageRef) || definition.Validate() != nil {
@@ -189,7 +189,7 @@ func (usecase *EvaluateStrategyForRun) validateRequest(
 	return nil
 }
 
-// evaluate 只负责读取固定策略版本、可信 Run Results 并执行确定性规则比较。
+// evaluate 只负责读取当前策略定义、可信 Run Results 并执行确定性规则比较。
 // Execute 与 ExecuteForStage 共用这一段，确保历史重评和 Stage 内评估使用相同算法。
 func (usecase *EvaluateStrategyForRun) evaluate(
 	ctx context.Context, runRef, strategyRef string, runSystemAsOf time.Time,
