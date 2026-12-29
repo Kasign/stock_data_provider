@@ -192,7 +192,6 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 	}
 }
 
-
 func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.T) {
 	backtester := newTestStrategyBacktester(t)
 	version := testStrategyVersion(strategy.CombineAll)
@@ -244,7 +243,7 @@ func TestRunDailyBacktestRejectsWarmupInsideFormalRange(t *testing.T) {
 		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-06", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
 		WarmupBars: []StrategyDailyBar{{TradeDate: "2026-01-06", Close: "10", QualityStatus: "valid"}},
-		Bars: []StrategyDailyBar{{TradeDate: "2026-01-06", Open: "10", Close: "10", QualityStatus: "valid"}},
+		Bars:       []StrategyDailyBar{{TradeDate: "2026-01-06", Open: "10", Close: "10", QualityStatus: "valid"}},
 		Config: quantbacktest.Config{
 			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
 			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
