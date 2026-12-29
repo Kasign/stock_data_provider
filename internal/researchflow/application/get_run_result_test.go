@@ -47,9 +47,9 @@ func terminalRunWithResultRef() DomainRunAggregate {
 
 func validRunResultReadRecord() RunResultReadRecord {
 	return RunResultReadRecord{
-		ResultRef:     "result-1",
-		RunRef:        "run-1",
-		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"run-1"}`),
+		ResultRef: "result-1",
+		RunRef:    "run-1",
+		Payload:   json.RawMessage(`{"report_status":"complete","run_ref":"run-1"}`),
 	}
 }
 
