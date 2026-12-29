@@ -4,7 +4,6 @@
   "end_date": "2026-10-30",
   "limit": 100,
   "strategy_ref": "strategy_0123456789abcdef",
-  "strategy_version": 1,
   "config": {
     "initial_cash": "100000",
     "trade_unit": 100,

@@ -1,7 +1,9 @@
 {
   "stages": {
     "quant.factor": {
-      "factor_codes": ["momentum_5d"],
+      "factor_codes": [
+        "momentum_5d"
+      ],
       "symbol": "600036.SH",
       "start_date": "2026-10-01",
       "end_date": "2026-10-30",
