@@ -214,8 +214,8 @@ func TestMarketCapitalFlowPrefersValidOverEarlierDegraded(t *testing.T) {
 
 func TestMarketCapitalFlowPrefersLatestObservationBeforeLongerHistory(t *testing.T) {
 	olderLong := &model.MarketCapitalFlowSnapshot{
-		Total: 3,
-		Items: []model.MarketCapitalFlowItem{
+		Total:     3,
+		Items:     []model.MarketCapitalFlowItem{
 			{TradeDate: "2026-10-16"},
 			{TradeDate: "2026-10-19"},
 			{TradeDate: "2026-10-20"},
@@ -223,8 +223,8 @@ func TestMarketCapitalFlowPrefersLatestObservationBeforeLongerHistory(t *testing
 		FetchedAt: time.Now().UTC(),
 	}
 	newerShort := &model.MarketCapitalFlowSnapshot{
-		Total: 1,
-		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29"}},
+		Total:     1,
+		Items:     []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29"}},
 		FetchedAt: time.Now().UTC(),
 	}
 	if !betterMarketCapitalFlowSnapshot(newerShort, olderLong) {
