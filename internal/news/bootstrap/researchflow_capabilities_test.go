@@ -133,8 +133,7 @@ func TestResearchflowCapabilitiesExposeSearchWhenFeedIsNotConfigured(t *testing.
 		declaration.Stages[1].Registration.StageCode != NewsPrepareEvidenceStageCode {
 		t.Fatalf("unconfigured Feed must expose Search and Prepare Evidence capabilities: %+v", declaration)
 	}
-	if len(declaration.OutputRegistries) != 1 ||
-		declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
+	if len(declaration.OutputRegistries) != 1 || len(declaration.OutputRegistries[0].Entries) != 2 {
 		t.Fatalf("Search-only output registry declaration = %+v", declaration.OutputRegistries)
 	}
 	if err := capabilities.PublishPolicies(context.Background(), newRepositoryForTest(&newsstorage.MySQLRepository{})); err != nil {
@@ -158,8 +157,7 @@ func TestResearchflowCapabilitiesDeclareFeedAndReturnDefensiveCopies(t *testing.
 		declaration.Stages[2].Registration.StageCode != NewsFeedStageCode {
 		t.Fatalf("Feed-enabled capability registrations = %+v", declaration.Stages)
 	}
-	if len(declaration.OutputRegistries) != 1 ||
-		declaration.OutputRegistries[0].Version != NewsFeedStageOutputRegistryVersion {
+	if len(declaration.OutputRegistries) != 1 || len(declaration.OutputRegistries[0].Entries) != 3 {
 		t.Fatalf("Feed-enabled output registry declaration = %+v", declaration.OutputRegistries)
 	}
 	if len(declaration.ResourceInventories) != 2 ||
@@ -229,7 +227,7 @@ func TestResearchflowCapabilitiesRequireSharedHTTPClientForConfiguredSearchProvi
 	declaration := capabilities.Declaration()
 	if len(declaration.Stages) != 2 || declaration.Stages[0].Registration.StageCode != NewsSearchStageCode ||
 		declaration.Stages[1].Registration.StageCode != NewsPrepareEvidenceStageCode ||
-		len(declaration.OutputRegistries) != 1 || declaration.OutputRegistries[0].Version != NewsSearchStageOutputRegistryVersion {
+		len(declaration.OutputRegistries) != 1 || len(declaration.OutputRegistries[0].Entries) != 2 {
 		t.Fatalf("configured Search capabilities lost the exact News contract: %+v", declaration)
 	}
 }
