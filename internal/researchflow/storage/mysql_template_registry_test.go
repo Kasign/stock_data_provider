@@ -16,7 +16,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-func TestMariaDBTemplateRegistryPublishesImmutableExactVersions(t *testing.T) {
+func TestMariaDBTemplateRegistryOverwritesCurrentDefinition(t *testing.T) {
 	if os.Getenv("PLATFORM_STORAGE_INTEGRATION") != "1" {
 		t.Skip("set PLATFORM_STORAGE_INTEGRATION=1 to run Researchflow MariaDB integration tests")
 	}
@@ -50,23 +50,22 @@ func TestMariaDBTemplateRegistryPublishesImmutableExactVersions(t *testing.T) {
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	value := registryTestTemplate("registry-"+suffix, "v1")
+	value := registryTestTemplate("registry-"+suffix)
 	if err := registry.Publish(ctx, value); err != nil {
 		t.Fatalf("publish workflow template: %v", err)
 	}
-	// Re-publishing identical semantic content is idempotent.
 	if err := registry.Publish(ctx, value); err != nil {
 		t.Fatalf("repeat identical workflow template publication: %v", err)
 	}
-	loaded, err := registry.Get(ctx, value.Ref, value.Version)
+	loaded, err := registry.Get(ctx, value.Ref)
 	if err != nil {
-		t.Fatalf("get exact workflow template: %v", err)
+		t.Fatalf("get current workflow template: %v", err)
 	}
-	if loaded.Ref != value.Ref || loaded.Version != value.Version || loaded.Fingerprint == "" {
+	if loaded.Ref != value.Ref || loaded.Fingerprint == "" {
 		t.Fatalf("loaded template identity/fingerprint mismatch: %#v", loaded)
 	}
 	loaded.Stages[0].Retry.RetryableReasonCodes[0] = "caller_mutation"
-	again, err := registry.Get(ctx, value.Ref, value.Version)
+	again, err := registry.Get(ctx, value.Ref)
 	if err != nil {
 		t.Fatalf("reload workflow template: %v", err)
 	}
@@ -74,102 +73,82 @@ func TestMariaDBTemplateRegistryPublishesImmutableExactVersions(t *testing.T) {
 		t.Fatal("caller mutation changed persisted template definition")
 	}
 
-	changed := registryTestTemplate(value.Ref, value.Version)
+	changed := registryTestTemplate(value.Ref)
 	changed.Stages[0].Priority++
-	if err := registry.Publish(ctx, changed); !errors.Is(err, ErrWorkflowTemplateConflict) {
-		t.Fatalf("changed same-version publication error = %v, want immutable version conflict", err)
+	if err := registry.Publish(ctx, changed); err != nil {
+		t.Fatalf("overwrite current workflow template: %v", err)
 	}
-	if _, err := registry.Get(ctx, value.Ref, "missing"); !errors.Is(err, ErrWorkflowTemplateNotFound) {
-		t.Fatalf("missing exact version error = %v, want ErrWorkflowTemplateNotFound", err)
+	updated, err := registry.Get(ctx, value.Ref)
+	if err != nil {
+		t.Fatalf("read overwritten workflow template: %v", err)
+	}
+	if updated.Stages[0].Priority != changed.Stages[0].Priority || updated.Fingerprint == loaded.Fingerprint {
+		t.Fatalf("current template was not overwritten: %+v", updated)
+	}
+	if _, err := registry.Get(ctx, "missing-"+suffix); !errors.Is(err, ErrWorkflowTemplateNotFound) {
+		t.Fatalf("missing current template error = %v, want ErrWorkflowTemplateNotFound", err)
 	}
 
-	corrupt := registryTestTemplate(value.Ref, "v2")
+	corrupt := registryTestTemplate("registry-corrupt-"+suffix)
 	if err := registry.Publish(ctx, corrupt); err != nil {
 		t.Fatalf("publish corruption fixture: %v", err)
 	}
-	if _, err := db.ExecContext(ctx, "UPDATE researchflow_workflow_templates SET definition = JSON_SET(definition, '$.unexpected_field', 'unexpected') WHERE template_ref = ? AND version = ?", corrupt.Ref, corrupt.Version); err != nil {
+	if _, err := db.ExecContext(ctx, "UPDATE researchflow_workflow_templates SET definition = JSON_SET(definition, '$.unexpected_field', 'unexpected') WHERE template_ref = ?", corrupt.Ref); err != nil {
 		t.Fatalf("corrupt template fixture: %v", err)
 	}
-	if _, err := registry.Get(ctx, corrupt.Ref, corrupt.Version); !errors.Is(err, ErrWorkflowTemplateCorrupt) {
+	if _, err := registry.Get(ctx, corrupt.Ref); !errors.Is(err, ErrWorkflowTemplateCorrupt) {
 		t.Fatalf("corrupt template error = %v, want ErrWorkflowTemplateCorrupt", err)
 	}
-	if err := registry.Publish(ctx, corrupt); !errors.Is(err, ErrWorkflowTemplateCorrupt) {
-		t.Fatalf("re-publishing corrupt immutable version error = %v, want ErrWorkflowTemplateCorrupt", err)
+	if err := registry.Publish(ctx, corrupt); err != nil {
+		t.Fatalf("publishing current definition should repair corrupt row: %v", err)
+	}
+	if _, err := registry.Get(ctx, corrupt.Ref); err != nil {
+		t.Fatalf("read repaired current template: %v", err)
 	}
 
-	// Concurrent publication of identical content must converge to one
-	// immutable row and remain idempotent for every publisher.
-	identical := registryTestTemplate("registry-concurrent-identical-"+suffix, "v1")
-	const publishers = 8
-	var identicalWait sync.WaitGroup
-	identicalErrors := make(chan error, publishers)
-	for i := 0; i < publishers; i++ {
-		identicalWait.Add(1)
-		go func() {
-			defer identicalWait.Done()
-			identicalErrors <- registry.Publish(ctx, identical)
-		}()
-	}
-	identicalWait.Wait()
-	close(identicalErrors)
-	for publishErr := range identicalErrors {
-		if publishErr != nil {
-			t.Fatalf("concurrent identical publication failed: %v", publishErr)
-		}
-	}
-
-	// Concurrent different definitions for one identity must have exactly
-	// one winner; the losing publisher must observe an immutable conflict.
-	conflictRef := "registry-concurrent-conflict-" + suffix
-	conflictA := registryTestTemplate(conflictRef, "v1")
-	conflictB := registryTestTemplate(conflictRef, "v1")
-	conflictB.Stages[0].Priority++
-	fingerprintA, err := template.Fingerprint(conflictA)
+	// Concurrent publications are last-write-wins for the same stable ref;
+	// each writer replaces the one current row instead of creating history.
+	concurrentRef := "registry-concurrent-" + suffix
+	candidateA := registryTestTemplate(concurrentRef)
+	candidateB := registryTestTemplate(concurrentRef)
+	candidateB.Stages[0].Priority++
+	fingerprintA, err := template.Fingerprint(candidateA)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fingerprintB, err := template.Fingerprint(conflictB)
+	fingerprintB, err := template.Fingerprint(candidateB)
 	if err != nil {
 		t.Fatal(err)
 	}
-	conflictResults := make(chan error, 2)
-	var conflictWait sync.WaitGroup
-	for _, candidate := range []template.WorkflowTemplate{conflictA, conflictB} {
+	results := make(chan error, 2)
+	var wait sync.WaitGroup
+	for _, candidate := range []template.WorkflowTemplate{candidateA, candidateB} {
 		candidate := candidate
-		conflictWait.Add(1)
+		wait.Add(1)
 		go func() {
-			defer conflictWait.Done()
-			conflictResults <- registry.Publish(ctx, candidate)
+			defer wait.Done()
+			results <- registry.Publish(ctx, candidate)
 		}()
 	}
-	conflictWait.Wait()
-	close(conflictResults)
-	published, conflicted := 0, 0
-	for publishErr := range conflictResults {
-		switch {
-		case publishErr == nil:
-			published++
-		case errors.Is(publishErr, ErrWorkflowTemplateConflict):
-			conflicted++
-		default:
-			t.Fatalf("unexpected concurrent conflicting publication error: %v", publishErr)
+	wait.Wait()
+	close(results)
+	for publishErr := range results {
+		if publishErr != nil {
+			t.Fatalf("concurrent current-template publication failed: %v", publishErr)
 		}
 	}
-	if published != 1 || conflicted != 1 {
-		t.Fatalf("concurrent conflicting publications: success=%d conflict=%d, want 1/1", published, conflicted)
-	}
-	winner, err := registry.Get(ctx, conflictRef, "v1")
+	winner, err := registry.Get(ctx, concurrentRef)
 	if err != nil {
-		t.Fatalf("read concurrent publication winner: %v", err)
+		t.Fatalf("read concurrent publication result: %v", err)
 	}
 	if winner.Fingerprint != fingerprintA && winner.Fingerprint != fingerprintB {
-		t.Fatal("persisted concurrent publication is neither submitted definition")
+		t.Fatal("persisted current template is neither submitted definition")
 	}
 }
 
-func registryTestTemplate(ref, version string) template.WorkflowTemplate {
+func registryTestTemplate(ref string) template.WorkflowTemplate {
 	return template.WorkflowTemplate{
-		Ref: ref, Version: version, ParameterSchemaRef: "params-v1",
+		Ref: ref, ParameterSchemaRef: "params-v1",
 		OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1",
 		Stages: []template.StageDefinition{{
 			Code: "market", Required: true,
@@ -177,7 +156,7 @@ func registryTestTemplate(ref, version string) template.WorkflowTemplate {
 			Retry: template.RetryPolicy{
 				Ref: "retry-v1", MaxAttempts: 2,
 				RetryableReasonCodes: []string{"provider_unavailable"},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,
