@@ -214,6 +214,25 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		Warnings:           append([]string{}, coverageInput.Warnings...),
 	}
 	warnings = append(warnings, coverage.Warnings...)
+	warmupInput := snapshot.Payload.Warmup
+	warmupCoverage := quantstage.DailyBacktestCoverage{
+		CalendarQualityStatus: warmupInput.CoverageEvidence.CalendarQualityStatus,
+		ExpectedTradingDays: warmupInput.CoverageEvidence.ExpectedTradingDays,
+		RequestedLimit: warmupInput.CoverageEvidence.RequestedLimit,
+		MinimumRequiredBars: warmupInput.CoverageEvidence.MinimumRequiredBars,
+		CoverageBasis: warmupInput.CoverageEvidence.CoverageBasis,
+		CoverageSufficient: warmupInput.CoverageEvidence.CoverageSufficient,
+		Warnings: append([]string{}, warmupInput.CoverageEvidence.Warnings...),
+	}
+	warmupSummary := quantstage.DailyBacktestWarmupSummary{
+		Status: warmupInput.Status, StartDate: warmupInput.StartDate, EndDate: warmupInput.EndDate,
+		TradingCalendarRef: warmupInput.TradingCalendarRef,
+		CalendarQualityStatus: string(warmupInput.CalendarQualityStatus),
+		TradingDayCount: len(warmupInput.TradingDates), UsableBarCount: len(warmupInput.Bars),
+		ExcludedBarCount: len(warmupInput.ExcludedBars), CoverageEvidence: warmupCoverage,
+		Warnings: append([]string{}, warmupInput.Warnings...),
+	}
+	warnings = append(warnings, warmupSummary.Warnings...)
 	excludedBars := make([]quantstage.DailyBacktestExcludedBar, 0, len(snapshot.Payload.ExcludedBars))
 	for _, excluded := range snapshot.Payload.ExcludedBars {
 		excludedBars = append(excludedBars, quantstage.DailyBacktestExcludedBar{
@@ -227,7 +246,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			ProviderInterfaceVersion: source.ProviderInterfaceVersion,
 		})
 	}
-	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || missingSourceVersion {
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || missingSourceVersion ||
+		warmupSummary.Status != "available" {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
@@ -237,8 +257,8 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
 		Sources: sources, AdjustmentBasis: snapshot.AdjustmentBasis, QualityStatus: qualityStatus,
-		CoverageEvidence: coverage,
-		ExcludedBars:     excludedBars, Warnings: warnings,
+		CoverageEvidence: coverage, Warmup: warmupSummary,
+		ExcludedBars: excludedBars, Warnings: warnings,
 		Config: parameters.Config, Result: result,
 	}
 	payload, err := json.Marshal(output)
