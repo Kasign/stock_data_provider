@@ -53,7 +53,6 @@ type Subscription struct {
 	Version             int64              `json:"version"`
 	Status              SubscriptionStatus `json:"status"`
 	EventType           string             `json:"event_type"`
-	FilterSchemaVersion string             `json:"filter_schema_version"`
 	Filters             json.RawMessage    `json:"filters"`
 	ChannelRef          string             `json:"channel_ref"`
 	TemplateID          string             `json:"template_id"`
@@ -200,7 +199,7 @@ func subscriptionFromDomain(value domain.Subscription) Subscription {
 	return Subscription{
 		SubscriptionID: value.SubscriptionID, OwnerRef: value.OwnerRef, Version: value.Version,
 		Status: SubscriptionStatus(value.Status), EventType: value.EventType,
-		FilterSchemaVersion: value.FilterSchemaVersion, Filters: append(json.RawMessage(nil), value.Filters...),
+		Filters: append(json.RawMessage(nil), value.Filters...),
 		ChannelRef: value.ChannelRef, TemplateID: value.TemplateID,
 		CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, EffectiveAt: value.EffectiveAt,
 	}
