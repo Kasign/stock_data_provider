@@ -310,7 +310,6 @@ func (p *Projector) ProjectRunResult(
 	}
 	return &application.RunResultProjection{
 		ResultRef:     request.RunRef,
-		SchemaVersion: resultvalidation.RunResultPayloadSchemaVersion,
 		Payload:       raw,
 	}, nil
 }
