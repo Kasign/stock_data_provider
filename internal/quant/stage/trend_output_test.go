@@ -57,9 +57,9 @@ func trendOutputFixture(
 	t.Helper()
 	strength := (*float64)(nil)
 	return TrendOutput{
-		ResultID:      factorStageTestResultID,
-		SnapshotRef:   "snapshot:trend-stage-schema",
-		ResultStatus:  resultStatus,
+		ResultID:     factorStageTestResultID,
+		SnapshotRef:  "snapshot:trend-stage-schema",
+		ResultStatus: resultStatus,
 		Result: trend.Result{
 			TrendCode:        trend.CloseTrendCode,
 			Direction:        direction,
