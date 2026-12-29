@@ -55,7 +55,7 @@ func TestSearchCandidatesAdapterBuildsPayloadAndMeasuredQualitySummary(t *testin
 		t.Fatalf("candidate attribution/observation missing: %+v", payload.Candidates[0])
 	}
 	if payload.Candidates[0].ProviderSummary != "provider supplied summary" {
-		t.Fatalf("Provider summary must remain part of the versioned StageOutput payload: %+v", payload.Candidates[0])
+		t.Fatalf("Provider summary must remain part of the current StageOutput payload: %+v", payload.Candidates[0])
 	}
 	if payload.Outcomes[1].Status != domain.ProviderFailed || !payload.Outcomes[1].Retryable {
 		t.Fatalf("provider outcome was not preserved: %+v", payload.Outcomes[1])
