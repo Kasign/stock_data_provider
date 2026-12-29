@@ -15,9 +15,9 @@ var ErrRunResultNotFound = errors.New("Researchflow RunResult not found")
 
 // RunResultReadRecord is the Storage-neutral persisted complete or diagnostic report.
 type RunResultReadRecord struct {
-	ResultRef     string
-	RunRef        string
-	Payload       json.RawMessage
+	ResultRef string
+	RunRef    string
+	Payload   json.RawMessage
 }
 
 // RunResultReader is the read-side port for Researchflow-owned RunResults.
