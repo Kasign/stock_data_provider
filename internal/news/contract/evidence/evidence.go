@@ -97,7 +97,6 @@ type RunEvidenceStageReader interface {
 type EvidenceOutputExpectation struct {
 	StageCode                 string
 	OutputType                string
-	SchemaVersion             string
 	PayloadSchemaRef          string
 	QualitySummarySchemaRef   string
 	ExpectedStageRef          string
@@ -118,7 +117,6 @@ type EvidenceOutputReader interface {
 type EvidenceAssociationOutputContract struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	PayloadValidator        func(json.RawMessage) error
