@@ -78,11 +78,11 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 			resultRef = "missing-result-" + suffix
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
-			run_ref, schema_version, status, version, system_as_of, deadline_at,
+			run_ref, status, version, system_as_of, deadline_at,
 			template_ref, template_fingerprint, input_snapshot_refs,
 			resolved_template_snapshot, parameters_snapshot, correlation_id,
 			result_summary_ref, result_ref, created_at
-		) VALUES (?, '1.0.0', ?, 1, ?, ?, 'quant.research', ?, '[]', '{}', '{}', ?, ?, ?, ?)`,
+		) VALUES (?, ?, 1, ?, ?, 'quant.research', ?, '[]', '{}', '{}', ?, ?, ?, ?)`,
 			runRef, status, systemAsOf, formatResearchflowTimeValue(created.Add(time.Hour)),
 			"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			"history-correlation-"+suffix, summaryRef, resultRef, createdText)
@@ -105,8 +105,8 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	// Run 级结果引用必须能解析到真实持久化记录，不能只凭非空引用报为可用。
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_result_summaries (
-		result_summary_ref, run_ref, schema_version, payload, created_at
-	) VALUES (?, ?, '1.0.0', '{}', ?)`, "summary-"+suffix, runRefs[1], createdText); err != nil {
+		result_summary_ref, run_ref, payload, created_at
+	) VALUES (?, ?, '{}', ?)`, "summary-"+suffix, runRefs[1], createdText); err != nil {
 		t.Fatalf("insert test Run result summary: %v", err)
 	}
 	// Run 只有 Stage Output（没有 RunResult/ResultSummary）时，历史列表也必须标记结果可用。
@@ -132,10 +132,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-		registry_version, registry_fingerprint, output_type,
-		schema_version, schema_ref, content, created_at
-	) VALUES (?, ?, ?, ?, 'payload', 'quant.backtest', '1.0.0', ?, 'quant.daily_backtest',
-		'1.0.0', 'daily-backtest.schema.json', '{}', ?)`,
+		registry_fingerprint, output_type, schema_ref, content, created_at
+	) VALUES (?, ?, ?, ?, 'payload', 'quant.backtest', ?, 'quant.daily_backtest',
+		'daily-backtest.schema.json', '{}', ?)`,
 		outputRef, runRefs[0], stageRef, attemptRef,
 		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", createdText); err != nil {
 		t.Fatalf("insert test Stage Output: %v", err)
@@ -144,8 +143,8 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
 		registry_version, registry_fingerprint, output_type,
 		schema_version, schema_ref, content, created_at
-	) VALUES (?, ?, ?, ?, 'quality_summary', 'quant.backtest', '1.0.0', ?, 'quant.daily_backtest',
-		'1.0.0', 'daily-backtest-quality.schema.json', '{}', ?)`,
+	) VALUES (?, ?, ?, ?, 'quality_summary', 'quant.backtest', ?, 'quant.daily_backtest',
+		'daily-backtest-quality.schema.json', '{}', ?)`,
 		qualityRef, runRefs[0], stageRef, attemptRef,
 		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", createdText); err != nil {
 		t.Fatalf("insert test Stage Output quality summary: %v", err)
