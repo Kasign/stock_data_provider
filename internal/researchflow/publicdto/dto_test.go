@@ -37,7 +37,7 @@ func TestRunDTOUsesPublicNamesAndExplicitNulls(t *testing.T) {
 
 func TestStageAndAttemptDTOUseStablePublicFieldNames(t *testing.T) {
 	stage := StageFromApplication(application.StageSnapshot{StageRef: "stage_1", RunRef: "run_1", StageCode: "quote", Status: string(domain.StageReady)})
-	attempt := AttemptFromDomain(domain.Attempt{Ref: "attempt_1", StageRef: "stage_1", Number: 1, Status: domain.AttemptRunning})
+	attempt := AttemptFromDomain(domain.Attempt{Ref: "attempt_1", StageRef: "stage_1", Number: 1, Status: domain.AttemptRunning}, "run_1")
 	sraw, _ := json.Marshal(stage)
 	araw, _ := json.Marshal(attempt)
 	var s, a map[string]any
@@ -83,7 +83,7 @@ func TestPublicDTOTimeFieldsAreCanonicalUTC(t *testing.T) {
 	})
 	attempt := AttemptFromDomain(domain.Attempt{
 		LeaseExpiresAt: &leaseUntil, StartedAt: local, FinishedAt: &finished,
-	})
+	}, "run_1")
 
 	assertUTC := func(name string, value any, fields ...string) {
 		t.Helper()
@@ -112,7 +112,7 @@ func TestPublicDTOTimeFieldsAreCanonicalUTC(t *testing.T) {
 
 func TestAttemptDTOClonesNullableTimePointers(t *testing.T) {
 	finished := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	got := AttemptFromDomain(domain.Attempt{FinishedAt: &finished})
+	got := AttemptFromDomain(domain.Attempt{FinishedAt: &finished}, "run_1")
 	*got.FinishedAt = got.FinishedAt.Add(time.Hour)
 	if !finished.Equal(time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)) {
 		t.Fatal("DTO must not share nullable time pointer with domain")
@@ -124,7 +124,7 @@ func timePointer(v time.Time) *time.Time { return &v }
 func applicationRunSummaryForTest() *application.ResultSummarySnapshot {
 	return &application.ResultSummarySnapshot{
 		StageOutcomes:     map[string]string{"quote": "degraded"},
-		ExcludedStages:    []application.ExcludedStageSnapshot{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}},
+		ExcludedStages:    []application.ExcludedStageSnapshot{{StageCode: "optional_news", ReasonCode: "market_closed"}},
 		MissingStageCodes: []string{"risk"}, DegradedStageCodes: []string{"quote"},
 		BlockedStageCodes: []string{}, ReasonCodes: []string{"source_partial"},
 		Coverage: 0.5, QualityStatus: "incomplete", RiskGateDecisions: map[string]string{"risk": "unknown"},
@@ -150,7 +150,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 		Run: application.RunSnapshot{
 			RunRef: "run_aggregate", Status: string(domain.RunPartial),
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
-			TemplateVersion: "1.0.0", CreatedAt: now,
+			CreatedAt: now,
 		},
 		Stages: []application.StageSnapshot{{
 			StageRef: "stage_aggregate", RunRef: "run_aggregate", StageCode: "quant.sma20",
