@@ -116,7 +116,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		output.Warmup.TradingDayCount < 0 || output.Warmup.TradingDayCount > 20 ||
 		output.Warmup.UsableBarCount < 0 || output.Warmup.UsableBarCount > output.Warmup.TradingDayCount ||
 		output.Warmup.ExcludedBarCount < 0 || output.Warmup.ExcludedBarCount > output.Warmup.TradingDayCount ||
-		output.Warmup.Warnings == nil ||
+		output.Warmup.Warnings == nil || output.Warmup.CoverageEvidence.Warnings == nil ||
 		(output.Warmup.Status == "unavailable" && (output.Warmup.TradingDayCount != 0 ||
 			output.Warmup.UsableBarCount != 0 || output.Warmup.ExcludedBarCount != 0 ||
 			output.Warmup.StartDate != "" || output.Warmup.EndDate != "" ||
@@ -128,6 +128,11 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		(output.Warmup.Status == "available" && (output.Warmup.TradingDayCount != 20 ||
 			output.Warmup.UsableBarCount != 20 || output.Warmup.ExcludedBarCount != 0 ||
 			!output.Warmup.CoverageEvidence.CoverageSufficient ||
+			output.Warmup.CoverageEvidence.CalendarQualityStatus != "valid" ||
+			output.Warmup.CoverageEvidence.ExpectedTradingDays != 20 ||
+			output.Warmup.CoverageEvidence.RequestedLimit != 20 ||
+			output.Warmup.CoverageEvidence.MinimumRequiredBars < 1 ||
+			strings.TrimSpace(output.Warmup.CoverageEvidence.CoverageBasis) == "" ||
 			output.Warmup.CalendarQualityStatus != "valid" ||
 			strings.TrimSpace(output.Warmup.CoverageTradingCalendarRef) == "")) {
 		return errors.New("daily backtest output identity or input evidence is invalid")
