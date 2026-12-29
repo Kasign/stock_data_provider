@@ -34,10 +34,10 @@ func testPolicy() PropagationPolicy {
 	return PropagationPolicy{OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
 }
 func testRetry() RetryPolicy {
-	return RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000}}
+	return RetryPolicy{Ref: "retry", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000}}
 }
 func testTemplate() WorkflowTemplate {
-	return WorkflowTemplate{Ref: "stock_research", Version: "1", ParameterSchemaRef: "stock-research-params-v1", OutputRegistryFingerprint: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
+	return WorkflowTemplate{Ref: "stock_research", ParameterSchemaRef: "stock-research-params", OutputRegistryFingerprint: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []StageDefinition{
 		{Code: "market", Required: true, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
 		{Code: "summary", Required: true, Dependencies: []string{"market"}, Applicability: ApplicabilityRule{RuleRef: "always"}, Retry: testRetry(), Propagation: testPolicy()},
 	}}
@@ -154,7 +154,7 @@ func TestResolveRequiresImmutableParameterSchemaSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved.ParameterSchema.Ref != tmpl.ParameterSchemaRef || resolved.ParameterSchema.Version != "1" || resolved.ParameterSchema.Fingerprint == "" {
+	if resolved.ParameterSchema.Ref != tmpl.ParameterSchemaRef || resolved.ParameterSchema.Fingerprint == "" {
 		t.Fatalf("parameter schema snapshot not preserved: %#v", resolved.ParameterSchema)
 	}
 	_, err = Resolve(context.Background(), tmpl, json.RawMessage("{}"), nil, testEvaluator{"always": true}, nil)
@@ -166,7 +166,7 @@ func TestResolveRequiresImmutableParameterSchemaSnapshot(t *testing.T) {
 type mismatchedParameterSchemas struct{}
 
 func (mismatchedParameterSchemas) Validate(_ context.Context, _ string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
-	return ParameterSchemaSnapshot{Ref: "other-schema", Version: "1", Fingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, nil
+	return ParameterSchemaSnapshot{Ref: "other-schema", Fingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, nil
 }
 
 func TestResolveRejectsMismatchedParameterSchemaRef(t *testing.T) {
@@ -176,34 +176,30 @@ func TestResolveRejectsMismatchedParameterSchemaRef(t *testing.T) {
 	}
 }
 
-type versionedParameterSchemas struct{ version, fingerprint string }
+type fingerprintedParameterSchemas struct{ fingerprint string }
 
-func (s versionedParameterSchemas) Validate(_ context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
-	return ParameterSchemaSnapshot{Ref: ref, Version: s.version, Fingerprint: s.fingerprint}, nil
+func (s fingerprintedParameterSchemas) Validate(_ context.Context, ref string, _ json.RawMessage) (ParameterSchemaSnapshot, error) {
+	return ParameterSchemaSnapshot{Ref: ref, Fingerprint: s.fingerprint}, nil
 }
 
-func TestResolvedFingerprintBindsParameterSchemaVersionAndDigest(t *testing.T) {
+func TestResolvedFingerprintBindsParameterSchemaDigest(t *testing.T) {
 	tmpl := testTemplate()
-	base := versionedParameterSchemas{"1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	base := fingerprintedParameterSchemas{"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 	first, err := Resolve(context.Background(), tmpl, json.RawMessage("{}"), base, testEvaluator{"always": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := Resolve(context.Background(), tmpl, json.RawMessage("{}"), versionedParameterSchemas{"2", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, testEvaluator{"always": true}, nil)
+	third, err := Resolve(context.Background(), tmpl, json.RawMessage("{}"), fingerprintedParameterSchemas{"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, testEvaluator{"always": true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	third, err := Resolve(context.Background(), tmpl, json.RawMessage("{}"), versionedParameterSchemas{"1", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}, testEvaluator{"always": true}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.Fingerprint == second.Fingerprint || first.Fingerprint == third.Fingerprint {
-		t.Fatal("resolved template fingerprint must change when immutable schema version or content digest changes")
+	if first.Fingerprint == third.Fingerprint {
+		t.Fatal("resolved template fingerprint must change when schema content fingerprint changes")
 	}
 }
 
 func TestResolveRejectsNonHexSchemaFingerprint(t *testing.T) {
-	schemas := versionedParameterSchemas{"1", "not-a-sha256"}
+	schemas := fingerprintedParameterSchemas{"not-a-sha256"}
 	_, err := Resolve(context.Background(), testTemplate(), json.RawMessage("{}"), schemas, testEvaluator{"always": true}, nil)
 	if err == nil {
 		t.Fatal("non-hex schema fingerprint accepted")
@@ -370,7 +366,7 @@ type mutatingParameterSchemas struct{}
 
 func (mutatingParameterSchemas) Validate(_ context.Context, ref string, parameters json.RawMessage) (ParameterSchemaSnapshot, error) {
 	parameters[0] = '['
-	return ParameterSchemaSnapshot{Ref: ref, Version: "1", Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+	return ParameterSchemaSnapshot{Ref: ref, Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
 }
 
 type mutatingApplicabilityEvaluator struct{ calls int }
