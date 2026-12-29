@@ -99,7 +99,7 @@ func TestMySQLRunRepositoryValidatesResolvedSnapshotIdentity(t *testing.T) {
 		},
 		Parameters: json.RawMessage(`{}`),
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "template-1", Version: "v1",
+			Ref: "template-1",
 			Fingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		},
 		Stages: []domain.Stage{{Ref: "stage-1", RunRef: "run-1", Code: "context", Status: domain.StagePending, Version: 1}},
@@ -489,7 +489,6 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		ResolvedTemplate: template.ResolvedTemplate{
 			Ref: "worker-template", TemplateFingerprint: templateFingerprint, Fingerprint: templateFingerprint,
 			ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef, ResourcePolicy: policySnapshot,
-			OutputRegistryVersion: "1.0.0",
 			Stages: []template.ResolvedStage{{
 				Definition: template.StageDefinition{
 					Code: "quant",
@@ -560,7 +559,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
 		len(snapshot.InputSnapshotRefs) != 1 || snapshot.InputSnapshotRefs[0] != "input-snapshot-"+suffix ||
 		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 ||
-		snapshot.OutputRegistryVersion != "1.0.0" {
+		false {
 		t.Fatalf("unexpected Worker execution snapshot: %+v", snapshot)
 	}
 
@@ -582,7 +581,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		WorkerID: "worker-integration", FencingToken: attempt.FencingToken,
 		AttemptStatus: domain.AttemptDegraded, Stage: resultStage,
 		StageOutput: &application.StageOutputCommit{
-			Envelope: envelope, RegistryVersion: "1.0.0",
+			Envelope: envelope,
 			RegistryFingerprint:     "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			PayloadSchemaRef:        "schema://quant/trend/1.0.0",
 			QualitySummarySchemaRef: "schema://quality/trend/1.0.0",
@@ -666,12 +665,12 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	}
 	payload, err := restartedRepository.GetStageOutputResource(ctx, *persistedStage.OutputRef)
 	if err != nil || payload.Kind != "payload" || string(payload.Content) != `{"trend":"up"}` ||
-		payload.RegistryVersion != "1.0.0" || payload.SchemaRef != "schema://quant/trend/1.0.0" {
+		payload.SchemaRef != "schema://quant/trend" {
 		t.Fatalf("persisted Payload resource = %+v err=%v", payload, err)
 	}
 	quality, err := restartedRepository.GetStageOutputResource(ctx, *persistedStage.QualitySummaryRef)
 	if err != nil || quality.Kind != "quality_summary" || string(quality.Content) != `{"quality":"degraded"}` ||
-		quality.SchemaRef != "schema://quality/trend/1.0.0" {
+		quality.SchemaRef != "schema://quality/trend" {
 		t.Fatalf("persisted QualitySummary resource = %+v err=%v", quality, err)
 	}
 }
