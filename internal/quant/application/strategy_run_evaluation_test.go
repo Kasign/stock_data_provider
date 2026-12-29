@@ -40,16 +40,16 @@ func newCompletedStrategyRunReader() *strategyRunStageReader {
 }
 
 type strategyRunVersionReader struct {
-	version strategy.Version
+	strategy strategy.Strategy
 	ref     string
-	number  uint64
+	calls   int
 	err     error
 }
 
-func (reader *strategyRunVersionReader) GetVersion(_ context.Context, ref string, number uint64) (strategy.Version, error) {
+func (reader *strategyRunVersionReader) Get(_ context.Context, ref string) (strategy.Strategy, error) {
 	reader.ref = ref
-	reader.number = number
-	return reader.version, reader.err
+	reader.calls++
+	return reader.strategy, reader.err
 }
 
 type strategyRunResultReader struct {
@@ -147,8 +147,8 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 }
 
 func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{
 		envelopes: []result.Envelope{
 			newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.080000000001"),
@@ -159,16 +159,16 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number)
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	if versionReader.ref != version.StrategyRef || versionReader.number != version.Number ||
+	if versionReader.ref != version.Ref || versionReader.calls != 1 ||
 		resultReader.runRef != "run_123" {
 		t.Fatalf("use case did not read the requested strategy version and Run: strategy=%+v resultRun=%q", versionReader, resultReader.runRef)
 	}
-	if evaluation.RunRef != "run_123" || evaluation.StrategyRef != version.StrategyRef ||
-		evaluation.StrategyVersion != version.Number || evaluation.Status != StrategyEvaluationMatched {
+	if evaluation.RunRef != "run_123" || evaluation.StrategyRef != version.Ref ||
+		evaluation.Status != StrategyEvaluationMatched {
 		t.Fatalf("unexpected Run strategy evaluation: %+v", evaluation)
 	}
 	if len(evaluation.RuleResults) != 2 ||
@@ -182,8 +182,8 @@ func TestEvaluateStrategyForRunUsesExactStrategyVersionAndAssociatedResults(t *t
 }
 
 func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
 		Stages: []RunStageSnapshot{{
@@ -200,7 +200,7 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 	}
 
 	evaluation, err := usecase.ExecuteForStage(
-		context.Background(), "run_123", "stage_strategy_1", version.StrategyRef, version.Number,
+		context.Background(), "run_123", "stage_strategy_1", version.Ref ,
 	)
 	if err != nil {
 		t.Fatalf("ExecuteForStage() error = %v", err)
@@ -212,8 +212,8 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
 		Stages: []RunStageSnapshot{{
@@ -231,22 +231,22 @@ func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *test
 
 	evaluation, err := usecase.ExecuteForStageWithDefinition(
 		context.Background(), "run_123", "stage_strategy_snapshot",
-		version.StrategyRef, version.Number, version.Definition,
+		version.Ref, version.Definition,
 	)
 	if err != nil {
 		t.Fatalf("ExecuteForStageWithDefinition() error = %v", err)
 	}
-	if versionReader.ref != "" || versionReader.number != 0 {
+	if versionReader.calls != 0 {
 		t.Fatalf("frozen Stage evaluation unexpectedly read strategy repository: %+v", versionReader)
 	}
-	if evaluation.RunRef != "run_123" || evaluation.StrategyRef != version.StrategyRef ||
+	if evaluation.RunRef != "run_123" || evaluation.StrategyRef != version.Ref ||
 		evaluation.Status != StrategyEvaluationMatched {
 		t.Fatalf("frozen strategy definition was not evaluated: %+v", evaluation)
 	}
 }
 
 func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	cases := []struct {
 		name string
 		run  RunStageSet
@@ -294,7 +294,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{version: version}
+			versionReader := &strategyRunVersionReader{strategy: version}
 			runSet := testCase.run
 			runSet.SystemAsOf = strategyRunSystemAsOf()
 			runReader := &strategyRunStageReader{set: runSet}
@@ -306,7 +306,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := usecase.ExecuteForStage(
-				context.Background(), "run_123", testCase.ref, version.StrategyRef, version.Number,
+				context.Background(), "run_123", testCase.ref, version.Ref ,
 			); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("ExecuteForStage() error = %v, want ErrStrategyEvaluationInput", err)
 			}
@@ -318,8 +318,8 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 		newStrategyRunFactorEnvelope(t, "000001.SZ", testStrategyTradeDate, testStrategySystemAsOf, "0.09"),
@@ -328,15 +328,15 @@ func TestEvaluateStrategyForRunRejectsMixedSecurityContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("mixed security error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
 
 // Risk 的业务交易日可以晚于日线指标的最后交易日；有指标时策略日期应以指标结果为准。
 func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunRiskEnvelope(t, testStrategySecurityID, "2026-12-25", testStrategySystemAsOf),
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
@@ -348,7 +348,7 @@ func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number)
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
 	if err != nil {
 		t.Fatalf("Risk date must not override the actual metric date: %v", err)
 	}
@@ -359,7 +359,7 @@ func TestEvaluateStrategyForRunUsesMetricDateWhenRiskDateDiffers(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	cases := []struct {
 		name       string
 		tradeDate  string
@@ -370,7 +370,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{version: version}
+			versionReader := &strategyRunVersionReader{strategy: version}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testCase.tradeDate, testCase.systemAsOf, "0.09"),
@@ -379,7 +379,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("mixed context error = %v, want ErrStrategyEvaluationInput", err)
 			}
 		})
@@ -387,10 +387,10 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	for _, status := range []string{"created", "queued", "running", "cancelling", "failed", "cancelled", ""} {
 		t.Run(status, func(t *testing.T) {
-			versionReader := &strategyRunVersionReader{version: version}
+			versionReader := &strategyRunVersionReader{strategy: version}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 			}}
@@ -401,7 +401,7 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+			if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("Run status %q error = %v, want ErrStrategyEvaluationInput", status, err)
 			}
 			if resultReader.runRef != "" {
@@ -412,8 +412,8 @@ func TestEvaluateStrategyForRunRejectsNonTerminalAndFailedRuns(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunAllowsPartialTerminalRun(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "partial", SystemAsOf: strategyRunSystemAsOf(),
 	}}
@@ -424,20 +424,20 @@ func TestEvaluateStrategyForRunAllowsPartialTerminalRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); err != nil {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); err != nil {
 		t.Fatalf("partial terminal Run should be evaluable when required metrics are present: %v", err)
 	}
 }
 
 func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	runReader := &strategyRunStageReader{set: RunStageSet{RunRef: "run_other", RunStatus: "succeeded"}}
 	resultReader := &strategyRunResultReader{}
-	usecase, err := NewEvaluateStrategyForRun(&strategyRunVersionReader{version: version}, runReader, resultReader, newTestStrategyEvaluator(t))
+	usecase, err := NewEvaluateStrategyForRun(&strategyRunVersionReader{strategy: version}, runReader, resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("wrong Run identity error = %v, want ErrStrategyEvaluationInput", err)
 	}
 	if resultReader.runRef != "" {
@@ -446,8 +446,8 @@ func TestEvaluateStrategyForRunRejectsRunReaderReturningAnotherRun(t *testing.T)
 }
 
 func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	// Result 与 Run 的时点只差一秒，但这已经是另一次研究的 PIT 边界，不能混用。
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate,
@@ -460,15 +460,15 @@ func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testin
 		t.Fatal(err)
 	}
 	if _, err := usecase.Execute(
-		context.Background(), "run_123", version.StrategyRef, version.Number,
+		context.Background(), "run_123", version.Ref ,
 	); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("mismatched Run/Result SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
 
 func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	runReader := &strategyRunStageReader{set: RunStageSet{RunStatus: "succeeded"}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
@@ -478,7 +478,7 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := usecase.Execute(
-		context.Background(), "run_123", version.StrategyRef, version.Number,
+		context.Background(), "run_123", version.Ref ,
 	); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("missing Run SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
 	}
@@ -488,8 +488,8 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 }
 
 func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunRiskEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf),
 	}}
@@ -498,7 +498,7 @@ func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *te
 		t.Fatal(err)
 	}
 
-	evaluation, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number)
+	evaluation, err := usecase.Execute(context.Background(), "run_123", version.Ref )
 	if err != nil {
 		t.Fatalf("missing Indicator/Factor results should degrade to not_evaluable: %v", err)
 	}
@@ -517,41 +517,41 @@ func TestEvaluateStrategyForRunReturnsNotEvaluableWhenOnlyRiskResultExists(t *te
 }
 
 func TestEvaluateStrategyForRunRejectsRunWithoutIndicatorOrFactorResults(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("empty metric result error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
 
 func TestEvaluateStrategyForRunPropagatesResultReadFailure(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	readErr := errors.New("Run result read failed")
-	versionReader := &strategyRunVersionReader{version: version}
+	versionReader := &strategyRunVersionReader{strategy: version}
 	resultReader := &strategyRunResultReader{err: readErr}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), resultReader, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, readErr) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, readErr) {
 		t.Fatalf("result read error = %v, want original error", err)
 	}
 }
 
 func TestEvaluateStrategyForRunRejectsRepositoryReturningAnotherVersion(t *testing.T) {
-	version := testStrategyVersion(strategy.CombineAll)
-	versionReader := &strategyRunVersionReader{version: version}
-	versionReader.version.Number++
+	version := testStrategy(strategy.CombineAll)
+	versionReader := &strategyRunVersionReader{strategy: version}
+	versionReader.strategy.Ref = "another-strategy"
 	usecase, err := NewEvaluateStrategyForRun(versionReader, newCompletedStrategyRunReader(), &strategyRunResultReader{}, newTestStrategyEvaluator(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := usecase.Execute(context.Background(), "run_123", version.StrategyRef, version.Number); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := usecase.Execute(context.Background(), "run_123", version.Ref ); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("wrong strategy version error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
