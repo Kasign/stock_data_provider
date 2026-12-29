@@ -13,7 +13,6 @@ import (
 
 var (
 	ErrInvalidResultRef = errors.New("invalid quant result reference")
-	refSchemaVersionRE  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 	tradeDateRE         = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 )
 
@@ -48,7 +47,6 @@ const (
 // Ref 是 QuantResult 的轻量引用投影，不包含 payload。
 // result_id、result_type、system_as_of 和 input_snapshot_refs 均从已验证 Manifest 派生。
 type Ref struct {
-	SchemaVersion        string        `json:"schema_version"`
 	ResultID             string        `json:"result_id"`
 	ResultType           string        `json:"result_type"`
 	Scope                Scope         `json:"scope"`
@@ -66,8 +64,6 @@ type Ref struct {
 }
 
 type RefInput struct {
-	// SchemaVersion 是 QuantResultRef DTO 自身版本，不是 Manifest 的 payload schema_version。
-	SchemaVersion    string
 	AuthorizationRef string
 	CreatedAt        time.Time
 }
@@ -77,15 +73,13 @@ func BuildRef(input RefInput, source manifest.Manifest) (Ref, error) {
 	if err := source.Verify(); err != nil {
 		return Ref{}, fmt.Errorf("%w: manifest: %v", ErrInvalidResultRef, err)
 	}
-	if !refSchemaVersionRE.MatchString(input.SchemaVersion) ||
-		!validText(input.AuthorizationRef) ||
+	if !validText(input.AuthorizationRef) ||
 		!validSnapshotRefsUTF8(source.InputSnapshotRefs) ||
 		input.CreatedAt.IsZero() {
 		return Ref{}, ErrInvalidResultRef
 	}
 
 	return Ref{
-		SchemaVersion:        input.SchemaVersion,
 		ResultID:             source.ResultID,
 		ResultType:           source.ResultType,
 		Scope:                Scope(source.Scope),
