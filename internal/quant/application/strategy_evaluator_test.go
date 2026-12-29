@@ -37,7 +37,7 @@ func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 			Name:              "动量策略",
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
-			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`),
+			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`),
 		},
 	}
 }
@@ -47,7 +47,6 @@ func testStrategyMetric(value string) StrategyMetricInput {
 	return StrategyMetricInput{
 		SecurityID:    testStrategySecurityID,
 		TradeDate:     testStrategyTradeDate,
-		SchemaVersion: "1.0.0",
 		Metric: metric.Metric{
 			MetricCode:         "momentum_20d",
 			Value:              json.RawMessage(`"` + value + `"`),
@@ -142,7 +141,7 @@ func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T)
 	}
 }
 
-func TestStrategyEvaluatorRejectsVersionMismatchAsNotEvaluable(t *testing.T) {
+func TestStrategyEvaluatorRejectsAlgorithmMismatchAsNotEvaluable(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	input := testStrategyMetric("0.08")
 	input.Metric.CalculationVersion = "2.0.0"
@@ -176,7 +175,7 @@ func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
 func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.0500000000001"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.0500000000001"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
@@ -190,7 +189,7 @@ func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) 
 func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 	input := testStrategyMetric("0.08")
 	input.Metric.MetricCode = "momentum_60d"
 	input.Metric.SampleCount = intPointer(61)
@@ -218,7 +217,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	makeStrategy := func(combination strategy.RuleCombination) strategy.Strategy {
 		version := testStrategy(combination)
-		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 		return version
 	}
 	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
@@ -339,7 +338,7 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
@@ -356,7 +355,7 @@ func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(
 func TestStrategyEvaluatorOverallStatusDoesNotHideUnknownRuleGroup(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_known_false","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_missing","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_known_false","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_missing","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 
 	// 入场组已确定不匹配，但退出组缺少指标；总体质量不能把未知信息压成普通未命中。
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
