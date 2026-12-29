@@ -94,7 +94,6 @@ func TestNewQuantPayloadRegistryUsesInjectedOwnerValidators(t *testing.T) {
 			}
 			return nil
 		})},
-		PayloadValidatorRegistration{ResultType: "risk", PayloadSchemaVersion: "1.0.0", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
 		PayloadValidatorRegistration{ResultType: "risk", Validator: PayloadValidatorFunc(func(json.RawMessage) error { called++; return nil })},
 	)
 	if err != nil {
