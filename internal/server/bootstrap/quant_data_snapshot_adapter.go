@@ -140,13 +140,6 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	}, nil
 }
 
-func valueOrEmpty(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
 func cloneStringPointer(value *string) *string {
 	if value == nil {
 		return nil
