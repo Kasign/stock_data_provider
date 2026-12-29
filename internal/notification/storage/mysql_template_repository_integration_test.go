@@ -34,7 +34,7 @@ func TestNotificationMariaDBTemplateRepositoryIntegration(t *testing.T) {
 	}
 	definition := template.Definition{
 		TemplateID: fmt.Sprintf("template-%d", time.Now().UnixNano()), Version: 1,
-		EventType: "quant.risk_decision.changed", SchemaVersion: "1.0.0",
+		EventType: "quant.risk_decision.changed",
 		Format:           template.FormatText,
 		SubjectTemplate:  "Risk {{.status}}",
 		BodyTemplate:     "Decision: {{.message}}",
