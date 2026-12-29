@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quality_status",
+    "result_status",
+    "rank_ic_status",
+    "group_return_status",
+    "sample_count",
+    "excluded_count"
+  ],
+  "properties": {
+    "quality_status": {
+      "enum": [
+        "valid",
+        "degraded",
+        "invalid",
+        "unknown"
+      ]
+    },
+    "result_status": {
+      "enum": [
+        "completed",
+        "insufficient_data",
+        "insufficient_sample",
+        "rejected",
+        "failed"
+      ]
+    },
+    "rank_ic_status": {
+      "enum": [
+        "completed",
+        "undefined",
+        "insufficient_sample",
+        "insufficient_data"
+      ]
+    },
+    "group_return_status": {
+      "enum": [
+        "completed",
+        "undefined",
+        "insufficient_sample",
+        "insufficient_data"
+      ]
+    },
+    "sample_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "excluded_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
