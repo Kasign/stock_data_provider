@@ -119,9 +119,9 @@ func TestMySQLRunRepositoryValidatesResolvedSnapshotIdentity(t *testing.T) {
 	if err := repository.validateRecord(forgedStage); err == nil {
 		t.Fatal("CreateRun accepted Stage AttemptNo owned by ClaimAttempt")
 	}
-	record.ResolvedTemplate.Version = "v2"
+	record.ResolvedTemplate.Fingerprint = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 	if err := repository.validateRecord(record); err == nil {
-		t.Fatal("expected mismatched resolved-template version to be rejected")
+		t.Fatal("expected mismatched resolved-template fingerprint to be rejected")
 	}
 }
 
