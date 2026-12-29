@@ -98,7 +98,7 @@ func warmupEvidence(value string) *app.DailyBarDecimalEvidence {
 func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.T) {
 	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
 	reader := &backtestWarmupReaderFake{cutoff: cutoff}
-	creator := &DailyBarsBacktestSnapshotCreator{reader: reader}
+	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
 	query := app.DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-11-01", EndDate: "2026-12-29",
 		Limit: 100, AdjustmentBasis: app.AdjustmentNone,
@@ -128,7 +128,7 @@ func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.
 func TestDailyBarsBacktestSnapshotCreatorDegradesWhenCalendarUnavailable(t *testing.T) {
 	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
 	reader := &backtestWarmupReaderFake{cutoff: cutoff, calendarErr: errors.New("calendar unavailable")}
-	creator := &DailyBarsBacktestSnapshotCreator{reader: reader}
+	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
 	query := app.DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-12-29", EndDate: "2026-12-29",
 		Limit: 100, AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
