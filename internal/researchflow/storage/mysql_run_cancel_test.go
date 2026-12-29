@@ -72,7 +72,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "cancel-template",
+			TemplateRef:         "cancel-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 			CorrelationID: "cancel-correlation-" + suffix,
 		},
@@ -215,7 +215,7 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 3,
 		ResultSummaryRef: "cancel-summary-" + suffix,
-		OutboxRef: "cancel-outbox-" + suffix, TerminalStatus: domain.RunCancelled,
+		OutboxRef:        "cancel-outbox-" + suffix, TerminalStatus: domain.RunCancelled,
 		TerminationReason: "user_cancelled",
 		Summary: domain.ResultSummary{
 			StageOutcomes: map[string]domain.StageStatus{
