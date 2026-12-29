@@ -558,8 +558,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		snapshot.Stage.AttemptNo != attempt.Number ||
 		string(snapshot.Parameters) != `{"symbol":"AAA"}` ||
 		len(snapshot.InputSnapshotRefs) != 1 || snapshot.InputSnapshotRefs[0] != "input-snapshot-"+suffix ||
-		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 ||
-		false {
+		snapshot.RetryPolicy.Ref != "retry-v1" || snapshot.RetryPolicy.MaxAttempts != 3 {
 		t.Fatalf("unexpected Worker execution snapshot: %+v", snapshot)
 	}
 
@@ -583,8 +582,8 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		StageOutput: &application.StageOutputCommit{
 			Envelope: envelope,
 			RegistryFingerprint:     "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			PayloadSchemaRef:        "schema://quant/trend/1.0.0",
-			QualitySummarySchemaRef: "schema://quality/trend/1.0.0",
+			PayloadSchemaRef:        "schema://quant/trend",
+			QualitySummarySchemaRef: "schema://quality/trend",
 		},
 	}
 
