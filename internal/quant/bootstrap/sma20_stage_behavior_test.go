@@ -40,7 +40,6 @@ func TestQuantSMA20StageExecutorUsesImmutableProviderPolicyAndPersistsOutputCont
 	policy := validQuantSMA20StagePolicy()
 	adapter := &quantSMA20StageAdapterStub{
 		output: quantstage.SMA20Output{
-			SchemaVersion: quantstage.SMA20SchemaVersion,
 			ResultID:      "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			SnapshotRef:   "data_snapshot:sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 			MetricCode:    "sma", Value: json.RawMessage(`"43.1200"`), Unit: "CNY/share", Period: "20d",
@@ -48,7 +47,6 @@ func TestQuantSMA20StageExecutorUsesImmutableProviderPolicyAndPersistsOutputCont
 			SystemAsOf: "2026-11-20T08:00:00Z", QualityStatus: "valid", ResultStatus: "completed",
 		},
 		quality: quantstage.SMA20QualitySummary{
-			SchemaVersion: quantstage.SMA20QualitySchema,
 			QualityStatus: "valid", CalendarQualityStatus: "valid",
 			ExpectedTradingDays: 20, ObservedBars: 20, MinimumRequiredBars: 20, CoverageSufficient: true,
 		},

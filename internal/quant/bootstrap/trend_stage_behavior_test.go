@@ -78,7 +78,6 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 	t.Helper()
 	return &quantTrendStageAdapterStub{
 		output: quantstage.TrendOutput{
-			SchemaVersion: quantstage.TrendSchemaVersion,
 			ResultID:      quantTrendTestResultID,
 			SnapshotRef:   quantTrendTestSnapshotRef,
 			ResultStatus:  "completed",
@@ -96,7 +95,6 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 			},
 		},
 		quality: quantstage.TrendQualitySummary{
-			SchemaVersion: quantstage.TrendQualitySchemaVersion,
 			TrendCode:     trend.CloseTrendCode,
 			QualityStatus: "valid", ResultQualityStatus: "valid", CalendarQualityStatus: "valid",
 			ExpectedTradingDays: 61, ObservedBars: 61, MinimumRequiredBars: 20, CoverageSufficient: true,
@@ -130,9 +128,8 @@ func TestQuantTrendStageExecutorPersistsOutputContract(t *testing.T) {
 		len(result.ReasonCodes) != 0 || result.ProviderResult == nil {
 		t.Fatalf("unexpected successful Trend Stage result: %+v", result)
 	}
-	if result.ProviderResult.OutputType != quantstage.TrendOutputType ||
-		result.ProviderResult.SchemaVersion != quantstage.TrendSchemaVersion {
-		t.Fatalf("Trend Stage Output type/version drifted: %+v", result.ProviderResult)
+	if result.ProviderResult.OutputType != quantstage.TrendOutputType {
+		t.Fatalf("Trend Stage Output type drifted: %+v", result.ProviderResult)
 	}
 	if err := quantstage.ValidateTrendStageOutputJSON(result.ProviderResult.Payload); err != nil {
 		t.Fatalf("Trend Stage payload failed its validator: %v", err)
