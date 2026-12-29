@@ -8,10 +8,10 @@ import (
 )
 
 type conversationApplicationRepository struct {
-	created Conversation
-	listed  []Conversation
-	got     Conversation
-	deleted bool
+	created  Conversation
+	listed   []Conversation
+	got      Conversation
+	deleted  bool
 	messages []Message
 }
 
