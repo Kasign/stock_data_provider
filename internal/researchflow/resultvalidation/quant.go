@@ -27,7 +27,7 @@ var supportedResultTypes = map[string]struct{}{
 }
 
 // QuantResultEnvelope mirrors the Quant-owned Envelope fields used by Researchflow.
-// Payload stays raw until the exact result_type/payload_schema_version validator accepts it.
+// Payload stays raw until the Quant owner validator for result_type accepts it.
 type QuantResultEnvelope struct {
 	ResultID             string          `json:"result_id"`
 	ResultType           string          `json:"result_type"`
@@ -45,7 +45,7 @@ type QuantResultEnvelope struct {
 	Payload              json.RawMessage `json:"payload"`
 }
 
-// PayloadValidator validates one exact result_type/payload_schema_version payload.
+// PayloadValidator validates the current payload contract for one result type.
 // Implementations must not accept arbitrary object properties or perform remote schema resolution.
 type PayloadValidator interface {
 	ValidatePayload(payload json.RawMessage) error
@@ -57,8 +57,8 @@ func (f PayloadValidatorFunc) ValidatePayload(payload json.RawMessage) error {
 	return f(payload)
 }
 
-// Registry binds each supported discriminator pair to one payload validator.
-// Unknown pairs fail closed; no fallback to older schema versions.
+// Registry binds each supported result type to one current payload validator.
+// Unknown result types fail closed.
 type Registry struct {
 	mu         sync.RWMutex
 	validators map[string]PayloadValidator
