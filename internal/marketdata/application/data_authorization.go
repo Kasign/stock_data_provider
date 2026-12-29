@@ -129,7 +129,7 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 		return "", ErrDataAuthorizationUnavailable
 	}
 	ref := dataAuthorizationRef{
-		SchemaVersion: "1.0.0", AuthorizationRef: authorizationRef,
+		AuthorizationRef: authorizationRef,
 		PolicyOwner: "data", PolicyVersion: current.Version.PolicyVersion,
 		Decision: "allowed", PurposeCode: purpose, ContentLevel: "full",
 		SubjectRef: subjectRef, ResourceRef: snapshotRef,
