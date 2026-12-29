@@ -128,7 +128,7 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 	writeQuantStrategyJSON(w, http.StatusOK, response)
 }
 
-// create 创建策略的第一个不可变版本；策略引用由 Quant 服务端生成。
+// create 创建当前策略定义；策略引用由 Quant 服务端生成。
 func (h *quantStrategyHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 	var input quantStrategyCreateRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
