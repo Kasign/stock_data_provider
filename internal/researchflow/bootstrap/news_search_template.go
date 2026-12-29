@@ -82,12 +82,8 @@ func buildNewsSearchWorkflowTemplate(
 		OnTimedOut: domain.PropagateFail,
 		OnBlocked:  domain.PropagateFail,
 	}
-	if registry.Version() == feedRegistryVersion {
-		templateVersion = newsSearchWorkflowTemplateWithFeedVersion
-	}
 	value := template.WorkflowTemplate{
 		Ref:                   newsSearchWorkflowTemplateRef,
-		Version:               templateVersion,
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    newsSearchParameterSchemaRef,
