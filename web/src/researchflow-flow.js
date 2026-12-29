@@ -122,7 +122,7 @@ function validateWindow(window) {
  * 构造量化四阶段的参数子树。quant.research 与 report.research 共用同一份
  * 约束（report 模板直接 $ref 复用这些 $defs），因此只实现一次。
  */
-function buildQuantStageParameters({ symbol, factorCodes = [DEFAULT_FACTOR_CODE], asOfDate, window = {}, strategyRef, strategyVersion }) {
+function buildQuantStageParameters({ symbol, factorCodes = [DEFAULT_FACTOR_CODE], asOfDate, window = {}, strategyRef }) {
   if (typeof symbol !== "string" || !SYMBOL_PATTERN.test(symbol)) {
     throw fail("标的格式无效，需为六位代码加 .SH/.SZ/.BJ 后缀");
   }
@@ -168,12 +168,12 @@ function buildQuantStageParameters({ symbol, factorCodes = [DEFAULT_FACTOR_CODE]
       trade_date: w.riskTradeDate
     }
   };
-  if (strategyRef !== undefined || strategyVersion !== undefined) {
+  if (strategyRef !== undefined) {
     const ref = typeof strategyRef === "string" ? strategyRef.trim() : "";
-    if (!ref || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
-      throw fail("策略引用和正整数版本必须同时提供");
+    if (!ref) {
+      throw fail("必须提供策略引用");
     }
-    stages["quant.strategy.evaluate"] = { strategy_ref: ref, strategy_version: strategyVersion };
+    stages["quant.strategy.evaluate"] = { strategy_ref: ref };
   }
   return stages;
 }
@@ -327,10 +327,7 @@ export function buildQuantBacktestCommand(input = {}) {
     throw fail("回测日线数量必须在 1–1000 之间");
   }
   const strategyRef = typeof input.strategyRef === "string" ? input.strategyRef.trim() : "";
-  const strategyVersion = input.strategyVersion;
-  if (!strategyRef || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
-    throw fail("必须选择一个固定策略版本");
-  }
+  if (!strategyRef) throw fail("必须选择一个策略");
   const config = input.config;
   const decimal = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
   const money = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
@@ -350,7 +347,7 @@ export function buildQuantBacktestCommand(input = {}) {
     input_snapshot_refs: [],
     parameters: {
       symbol, start_date: startDate, end_date: endDate, limit: input.limit,
-      strategy_ref: strategyRef, strategy_version: strategyVersion,
+      strategy_ref: strategyRef,
       config: {
         initial_cash: config.initialCash, trade_unit: config.tradeUnit,
         buy_fee_rate: config.buyFeeRate, sell_fee_rate: config.sellFeeRate,
@@ -373,7 +370,6 @@ export function projectDailyBacktestView(response) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
       payload.schema_version !== response.output_schema_version || payload.run_ref !== response.run_ref ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
-      !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
       typeof payload.symbol !== "string" || !SYMBOL_PATTERN.test(payload.symbol) ||
       typeof payload.start_date !== "string" || !DATE_PATTERN.test(payload.start_date) ||
       typeof payload.end_date !== "string" || !DATE_PATTERN.test(payload.end_date) ||
@@ -673,7 +669,6 @@ export function projectStrategyEvaluationView(response) {
       payload.schema_version !== "2.0.0" || payload.run_ref !== response.run_ref ||
       !["matched", "not_matched", "not_evaluable"].includes(payload.status) ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
-      !Number.isSafeInteger(payload.strategy_version) || payload.strategy_version < 1 ||
       typeof payload.security_id !== "string" || typeof payload.trade_date !== "string" ||
       typeof payload.system_as_of !== "string" || !Array.isArray(payload.rule_results)) {
     throw fail("策略评估结果结构无效");
@@ -692,7 +687,6 @@ export function projectStrategyEvaluationView(response) {
   return {
     runRef: response.run_ref,
     strategyRef: payload.strategy_ref,
-    strategyVersion: payload.strategy_version,
     securityId: payload.security_id || "",
     tradeDate: payload.trade_date || "",
     systemAsOf: payload.system_as_of || "",

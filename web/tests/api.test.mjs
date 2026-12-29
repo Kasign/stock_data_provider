@@ -13,7 +13,7 @@ import {
   createQuantResearchRun,
   getQuantStrategies,
   createQuantStrategy,
-  appendQuantStrategyVersion,
+  updateQuantStrategy,
   getQuantResearchRunView,
   getQuantResearchResultsView,
   getQuantResearchStrategyEvaluationView,
@@ -790,7 +790,7 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
     const restored = await restoreOwnerSession(settings);
     assert.equal(restored.csrf_token, "restored-csrf-token");
     assert.equal(requests[1].method, "GET");
-    assert.equal(requests[2].method, "POST");
+    assert.equal(requests[2].method, "PUT");
     assert.equal(requests[2].headers["X-CSRF-Token"], undefined);
 
     await rotateOwnerSession(settings);
@@ -1432,7 +1432,7 @@ test("Quant 策略列表支持不透明游标并走 Owner Session GET", async ()
   }
 });
 
-test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求契约", async () => {
+test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求契约", async () => {
   const originalFetch = globalThis.fetch;
   const requests = [];
   clearOwnerSessionMemory();
@@ -1442,7 +1442,7 @@ test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求
     if (request.url === "/api/v1/owner/session" && request.method === "POST") {
       return jsonResponse({ csrf_token: "quant-strategy-csrf" });
     }
-    return jsonResponse({ strategy_ref: "strategy_test", version: request.url.endsWith("/versions") ? 2 : 1 });
+    return jsonResponse({ strategy_ref: "strategy_test" });
   };
   try {
     const settings = { analysisBase: "/" };
@@ -1460,17 +1460,17 @@ test("Quant 策略创建和追加版本使用 Owner Session CSRF 与固定请求
       default_parameters: {}
     };
     await createQuantStrategy(settings, definition);
-    await appendQuantStrategyVersion(settings, "strategy_test", 1, definition);
+    await updateQuantStrategy(settings, "strategy_test", definition);
 
     assert.equal(requests[1].url, "/api/v1/owner/quant/strategies");
     assert.equal(requests[1].method, "POST");
     assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "2.0.0", definition });
-    assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test/versions");
+    assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test");
     assert.equal(requests[2].method, "POST");
     assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[2].body), {
-      schema_version: "2.0.0", expected_version: 1, definition
+      schema_version: "2.0.0", definition
     });
     assert.ok(requests.every(request => request.headers.Authorization === undefined));
   } finally {
