@@ -24,7 +24,7 @@ type fanoutTemplateSelectorStub struct {
 	err     error
 }
 
-func (s fanoutTemplateSelectorStub) ResolveForFanout(context.Context, string, string, string) (int64, error) {
+func (s fanoutTemplateSelectorStub) ResolveForFanout(context.Context, string, string) (int64, error) {
 	return s.version, s.err
 }
 
@@ -105,7 +105,6 @@ func TestProductionFanoutPlanFactoryDoesNotRequireFilterMatcherForNullFilters(t 
 func TestProductionFanoutPlanFactoryFailsClosedWhenFilterMatcherMissing(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
 	subscription.Filters = []byte(`{"status":"reject"}`)
-	subscription.FilterSchemaVersion = "1.0.0"
 	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +118,6 @@ func TestProductionFanoutPlanFactoryFailsClosedWhenFilterMatcherMissing(t *testi
 func TestProductionFanoutPlanFactoryReturnsUnmatchedForFilterMismatch(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
 	subscription.Filters = []byte(`{"status":"reject"}`)
-	subscription.FilterSchemaVersion = "1.0.0"
 	matcher := &fanoutFilterMatcherStub{matched: false}
 	factory, err := NewProductionFanoutPlanFactory(matcher, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
 	if err != nil {
@@ -143,7 +141,6 @@ func TestProductionFanoutPlanFactoryPreservesDependencyFailure(t *testing.T) {
 
 func TestProductionFanoutPlanFactoryRejectsInvalidSubscription(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
-	subscription.FilterSchemaVersion = "1.0.0"
 	factory, _ := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
 	if _, err := factory.Build(context.Background(), event, subscription); !errors.Is(err, domain.ErrInvalidSubscription) {
 		t.Fatalf("expected invalid subscription, got %v", err)
