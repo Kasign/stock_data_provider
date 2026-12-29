@@ -117,13 +117,13 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 
 	var runStatus string
 	var runVersion uint64
-	var correlationID, systemAsOf, templateRef, templateVersion string
+	var correlationID, systemAsOf, templateRef string
 	var existingSummaryRef sql.NullString
 	var existingReason sql.NullString
 	if err := tx.QueryRowContext(ctx, `SELECT status, version, correlation_id,
-		system_as_of, template_ref, template_version, result_summary_ref, termination_reason
+		system_as_of, template_ref, result_summary_ref, termination_reason
 		FROM researchflow_runs WHERE run_ref = ? FOR UPDATE`, input.RunRef,
-	).Scan(&runStatus, &runVersion, &correlationID, &systemAsOf, &templateRef, &templateVersion, &existingSummaryRef, &existingReason); err != nil {
+	).Scan(&runStatus, &runVersion, &correlationID, &systemAsOf, &templateRef, &existingSummaryRef, &existingReason); err != nil {
 		return false, fmt.Errorf("lock Researchflow finalization Run: %w", err)
 	}
 	if domain.RunStatus(runStatus).Terminal() {
@@ -286,13 +286,12 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 		FinishedAt        string           `json:"finished_at"`
 		ResultSummaryRef  *string          `json:"result_summary_ref"`
 		TemplateRef       string           `json:"template_ref"`
-		TemplateVersion   string           `json:"template_version"`
 	}{
 		SourceEventRef: input.RunRef, RunRef: input.RunRef, Status: input.TerminalStatus,
 		TerminationReason: terminationReasonValue,
 		SystemAsOf:        systemAsOfTime.UTC().Format("2006-01-02T15:04:05.000000000Z"),
 		FinishedAt:        finishedAt, ResultSummaryRef: resultSummaryRefValue,
-		TemplateRef: templateRef, TemplateVersion: templateVersion,
+		TemplateRef: templateRef,
 	})
 	if err != nil {
 		return false, fmt.Errorf("encode Researchflow terminal event: %w", err)
