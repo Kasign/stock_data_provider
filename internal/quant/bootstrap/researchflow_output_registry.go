@@ -40,7 +40,6 @@ func sma20StageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Entries: []stageport.OutputEntry{{
 			StageCode: quantstage.SMA20StageCode, OutputType: quantstage.SMA20OutputType,
-			SchemaVersion:    quantstage.SMA20SchemaVersion,
 			PayloadSchemaRef: SMA20PayloadSchemaRef, QualitySummarySchemaRef: SMA20QualitySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateSMA20OutputJSON(value) }),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateSMA20QualitySummaryJSON(value) }),
@@ -52,7 +51,6 @@ func factorStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Entries: []stageport.OutputEntry{{
 			StageCode: quantstage.FactorStageCode, OutputType: quantstage.FactorOutputType,
-			SchemaVersion:    quantstage.FactorBatchSchemaVersion,
 			PayloadSchemaRef: FactorPayloadSchemaRef, QualitySummarySchemaRef: FactorQualitySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorBatchOutputJSON(value) }),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateFactorBatchQualitySummaryJSON(value) }),
@@ -64,7 +62,6 @@ func trendStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Entries: []stageport.OutputEntry{{
 			StageCode: quantstage.TrendStageCode, OutputType: quantstage.TrendOutputType,
-			SchemaVersion:    quantstage.TrendSchemaVersion,
 			PayloadSchemaRef: TrendPayloadSchemaRef, QualitySummarySchemaRef: TrendQualitySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateTrendStageOutputJSON(value) }),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateTrendQualitySummaryJSON(value) }),
@@ -76,7 +73,6 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Entries: []stageport.OutputEntry{{
 			StageCode: quantstage.RiskStageCode, OutputType: quantstage.RiskOutputType,
-			SchemaVersion:    quantstage.RiskSchemaVersion,
 			PayloadSchemaRef: RiskPayloadSchemaRef, QualitySummarySchemaRef: RiskQualitySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateRiskStageOutputJSON(value) }),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error { return quantstage.ValidateRiskQualitySummaryJSON(value) }),
@@ -87,7 +83,6 @@ func riskStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchStageCode, OutputType: quantstage.FactorResearchOutputType,
-		SchemaVersion:    quantstage.FactorResearchStageOutputSchemaVersion,
 		PayloadSchemaRef: FactorResearchPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateFactorResearchStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchQualitySummaryJSON,
@@ -97,7 +92,6 @@ func factorResearchStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 func factorResearchSeriesStageOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{Entries: []stageport.OutputEntry{{
 		StageCode: quantstage.FactorResearchSeriesStageCode, OutputType: quantstage.FactorResearchSeriesOutputType,
-		SchemaVersion:    quantstage.FactorResearchSeriesStageOutputSchemaVersion,
 		PayloadSchemaRef: FactorResearchSeriesPayloadSchemaRef, QualitySummarySchemaRef: FactorResearchSeriesQualitySchemaRef,
 		PayloadValidator:        quantstage.ValidateFactorResearchSeriesStageOutputJSON,
 		QualitySummaryValidator: quantstage.ValidateFactorResearchSeriesQualitySummaryJSON,
