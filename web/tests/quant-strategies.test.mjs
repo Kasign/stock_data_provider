@@ -18,8 +18,6 @@ test("策略定义分别保存入场和退出规则组", () => {
     exitCombination: "any",
     exitRules: [rule("exit_mom", "momentum_20d", "lt", "-0.02")]
   });
-  assert.equal(definition.rule_set_version, "rules.v2");
-  assert.equal(definition.algorithm_version, "strategy-evaluator.v2");
   assert.equal(definition.rules.entry.combination, "all");
   assert.equal(definition.rules.exit.combination, "any");
   assert.deepEqual(definition.rules.entry.rules.map(value => value.rule_id), ["entry_ma", "entry_mom"]);
@@ -101,7 +99,7 @@ test("策略页面使用入场和退出两个独立编辑器", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   assert.match(source, /quant-strategy-entry-rules/);
   assert.match(source, /quant-strategy-exit-rules/);
-  assert.match(source, /rule_set_version: "rules.v2"/);
+  assert.doesNotMatch(source, /rule_set_version: "rules\.v2"|strategy-evaluator\.v2/);
   assert.match(html, /id="quant-strategy-entry-combination"/);
   assert.match(html, /id="quant-strategy-exit-combination"/);
 });
