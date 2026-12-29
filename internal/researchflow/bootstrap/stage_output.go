@@ -50,7 +50,7 @@ func (r stageOutputAssociationReader) Read(
 	}
 	resource, err := r.next.Read(ctx, runRef, application.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
-		SchemaRef: expectation.SchemaRef,
+		SchemaRef:                 expectation.SchemaRef,
 		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
 		ExpectedStageRef:          expectation.ExpectedStageRef,
 		ExpectedOutputRef:         expectation.ExpectedOutputRef,

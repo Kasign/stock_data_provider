@@ -45,8 +45,8 @@ func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 func testStrategyMetric(value string) StrategyMetricInput {
 	sampleCount := 21
 	return StrategyMetricInput{
-		SecurityID:    testStrategySecurityID,
-		TradeDate:     testStrategyTradeDate,
+		SecurityID: testStrategySecurityID,
+		TradeDate:  testStrategyTradeDate,
 		Metric: metric.Metric{
 			MetricCode:         "momentum_20d",
 			Value:              json.RawMessage(`"` + value + `"`),

@@ -200,7 +200,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 			},
 		},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref:                   "claim-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "claim-template", Version: "v1", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}, {Definition: template.StageDefinition{Code: "quant"}}, {Definition: template.StageDefinition{Code: "research"}}, {Definition: template.StageDefinition{Code: "report"}}, {Definition: template.StageDefinition{Code: "budget"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
@@ -343,7 +343,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 				DiagnosticRefs: []string{}, CompletedAt: second.StartedAt.UTC(),
 			},
 			RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			PayloadSchemaRef: "schema://quant/trend", QualitySummarySchemaRef: "schema://quality/trend",
+			PayloadSchemaRef:    "schema://quant/trend", QualitySummarySchemaRef: "schema://quality/trend",
 		},
 	}
 	// Storage must enforce retry scheduling metadata independently of Application.
@@ -364,7 +364,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 	mismatchedOutput := currentCommit
 	mismatchedOutput.StageOutput = &StageOutputCommit{
 		Envelope:                currentCommit.StageOutput.Envelope,
-				RegistryFingerprint:     currentCommit.StageOutput.RegistryFingerprint,
+		RegistryFingerprint:     currentCommit.StageOutput.RegistryFingerprint,
 		PayloadSchemaRef:        currentCommit.StageOutput.PayloadSchemaRef,
 		QualitySummarySchemaRef: currentCommit.StageOutput.QualitySummarySchemaRef,
 	}

@@ -5,20 +5,20 @@ package stagecontract
 import quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 
 const (
-	SMA20StageCode                               = quantstage.SMA20StageCode
-	SMA20OutputType                              = quantstage.SMA20OutputType
-	FactorStageCode                              = quantstage.FactorStageCode
-	FactorOutputType                             = quantstage.FactorOutputType
-	TrendStageCode                               = quantstage.TrendStageCode
-	TrendOutputType                              = quantstage.TrendOutputType
-	RiskStageCode                                = quantstage.RiskStageCode
-	RiskOutputType                               = quantstage.RiskOutputType
-	DailyBacktestStageCode                       = quantstage.DailyBacktestStageCode
-	DailyBacktestOutputType                      = quantstage.DailyBacktestOutputType
-	StrategyEvaluationStageCode                  = quantstage.StrategyEvaluationStageCode
-	StrategyEvaluationOutputType                 = quantstage.StrategyEvaluationOutputType
-	FactorResearchStageCode                      = quantstage.FactorResearchStageCode
-	FactorResearchOutputType                     = quantstage.FactorResearchOutputType
-	FactorResearchSeriesStageCode                = quantstage.FactorResearchSeriesStageCode
-	FactorResearchSeriesOutputType               = quantstage.FactorResearchSeriesOutputType
+	SMA20StageCode                 = quantstage.SMA20StageCode
+	SMA20OutputType                = quantstage.SMA20OutputType
+	FactorStageCode                = quantstage.FactorStageCode
+	FactorOutputType               = quantstage.FactorOutputType
+	TrendStageCode                 = quantstage.TrendStageCode
+	TrendOutputType                = quantstage.TrendOutputType
+	RiskStageCode                  = quantstage.RiskStageCode
+	RiskOutputType                 = quantstage.RiskOutputType
+	DailyBacktestStageCode         = quantstage.DailyBacktestStageCode
+	DailyBacktestOutputType        = quantstage.DailyBacktestOutputType
+	StrategyEvaluationStageCode    = quantstage.StrategyEvaluationStageCode
+	StrategyEvaluationOutputType   = quantstage.StrategyEvaluationOutputType
+	FactorResearchStageCode        = quantstage.FactorResearchStageCode
+	FactorResearchOutputType       = quantstage.FactorResearchOutputType
+	FactorResearchSeriesStageCode  = quantstage.FactorResearchSeriesStageCode
+	FactorResearchSeriesOutputType = quantstage.FactorResearchSeriesOutputType
 )

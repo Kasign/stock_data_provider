@@ -19,11 +19,11 @@ var ErrStrategyEvaluationInput = errors.New("invalid Quant strategy evaluation i
 // StrategyMetricInput 是调用方从已授权 Quant Result 中提取的一项指标及其证券、交易日身份。
 // Evaluator 不负责签发授权，也不接受没有明确 PIT 上下文的裸数值。
 type StrategyMetricInput struct {
-	ResultID      string        // 来源 Quant Result 的稳定 ID；由 Result Payload 转换器原样保留。
-	ResultType    string        // 来源 Result 类型，便于定位指标来自 Indicator 还是 Factor。
-	SecurityID    string        // 证券身份；必须与本次评估的证券一致。
-	TradeDate     string        // 指标所属交易日；不能拿其他日期的结果代替。
-	Metric        metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
+	ResultID   string        // 来源 Quant Result 的稳定 ID；由 Result Payload 转换器原样保留。
+	ResultType string        // 来源 Result 类型，便于定位指标来自 Indicator 还是 Factor。
+	SecurityID string        // 证券身份；必须与本次评估的证券一致。
+	TradeDate  string        // 指标所属交易日；不能拿其他日期的结果代替。
+	Metric     metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
 }
 
 // newStrategyMetricInputFromFactor 把正式 Factor Decimal Payload 转成 Evaluator 使用的统一 Metric DTO。
@@ -51,8 +51,8 @@ func newStrategyMetricInputFromFactor(
 	}
 	sampleCount := source.SampleCount
 	return StrategyMetricInput{
-		SecurityID:    securityID,
-		TradeDate:     tradeDate,
+		SecurityID: securityID,
+		TradeDate:  tradeDate,
 		Metric: metric.Metric{
 			MetricCode:         source.MetricCode,
 			Value:              value,

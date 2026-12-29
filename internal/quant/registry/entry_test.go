@@ -11,9 +11,9 @@ import (
 
 func validEntry(code, algorithmVersion string) Entry {
 	return Entry{
-		Code:          code,
-		ValueType:     ValueTypeNumber,
-		Unit:          "ratio",
+		Code:      code,
+		ValueType: ValueTypeNumber,
+		Unit:      "ratio",
 		Precision: Precision{
 			MaxIntegerDigits:  8,
 			MaxFractionDigits: 6,

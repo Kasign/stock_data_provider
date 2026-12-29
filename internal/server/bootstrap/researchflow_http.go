@@ -46,9 +46,9 @@ type researchflowResultReadPort interface {
 // 它显式声明 result_ref 语义：这是已授权领域结果的可读投影，不是完整研究报告；
 // results 是受限 DTO，不含 Stage Output 内容、Attempt 明细或 RiskDecision 原始结构。
 type researchflowResultReadResponse struct {
-	RunRef        string                       `json:"run_ref"`
-	ResourceKind  string                       `json:"resource_kind"`
-	Results       []researchflowResultReadItem `json:"results"`
+	RunRef       string                       `json:"run_ref"`
+	ResourceKind string                       `json:"resource_kind"`
+	Results      []researchflowResultReadItem `json:"results"`
 }
 
 func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
@@ -169,8 +169,8 @@ type researchflowHistoryItemResponse struct {
 }
 
 type researchflowHistoryResponse struct {
-	Items         []researchflowHistoryItemResponse `json:"items"`
-	NextCursor    *string                           `json:"next_cursor"`
+	Items      []researchflowHistoryItemResponse `json:"items"`
+	NextCursor *string                           `json:"next_cursor"`
 }
 
 // list 返回当前 Owner 创建的 Run 历史摘要。
@@ -209,7 +209,7 @@ func (h *researchflowHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response := researchflowHistoryResponse{
-		Items:         make([]researchflowHistoryItemResponse, 0, len(page.Items)),
+		Items: make([]researchflowHistoryItemResponse, 0, len(page.Items)),
 	}
 	for _, item := range page.Items {
 		response.Items = append(response.Items, researchflowHistoryItemResponse{
@@ -364,9 +364,9 @@ func (h *researchflowHTTPHandler) getResults(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	response := researchflowResultReadResponse{
-		RunRef:        runRef,
-		ResourceKind:  "authorized_domain_results",
-		Results:       make([]researchflowResultReadItem, 0, len(envelopes)),
+		RunRef:       runRef,
+		ResourceKind: "authorized_domain_results",
+		Results:      make([]researchflowResultReadItem, 0, len(envelopes)),
 	}
 	for _, envelope := range envelopes {
 		item, projectErr := projectQuantResultForRead(envelope)

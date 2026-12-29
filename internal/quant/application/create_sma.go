@@ -18,14 +18,14 @@ import (
 )
 
 const (
-	smaMetricCode          = "sma"
-	smaPurposeCode         = "quant_analysis"
-	smaSampleCountUnit     = "bar"
-	smaSampleCountRule     = "window_bars"
-	smaAlgorithmVersion    = "sma20-decimal-exact-v1"
-	smaUnit                = "CNY/share"
-	smaWindow              = 20
-	smaMaximumDigits       = 128
+	smaMetricCode       = "sma"
+	smaPurposeCode      = "quant_analysis"
+	smaSampleCountUnit  = "bar"
+	smaSampleCountRule  = "window_bars"
+	smaAlgorithmVersion = "sma20-decimal-exact-v1"
+	smaUnit             = "CNY/share"
+	smaWindow           = 20
+	smaMaximumDigits    = 128
 )
 
 var (

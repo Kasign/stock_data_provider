@@ -100,7 +100,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "finalize-template", 
+			TemplateRef:         "finalize-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "finalize-correlation-" + suffix,
 		},
@@ -134,8 +134,8 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 
 	input := RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "summary-" + suffix, 
-		OutboxRef: "outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
+		ResultSummaryRef: "summary-" + suffix,
+		OutboxRef:        "outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
@@ -305,7 +305,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsRunResultAndReadsItBack(t *testing.
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "result-template",  TemplateFingerprint: templateFingerprint,
+			TemplateRef: "result-template", TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs: []string{}, CorrelationID: "result-correlation-" + suffix,
 		},
 		Stages: []domain.Stage{{
@@ -372,7 +372,7 @@ func TestFinalizeRunRejectsIncompleteSummaryBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	_, err := repository.FinalizeRun(context.Background(), RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
-		OutboxRef: "outbox-1",
+		OutboxRef:      "outbox-1",
 		TerminalStatus: domain.RunSucceeded,
 	})
 	if err == nil {
@@ -393,9 +393,9 @@ func completeFinalizationForTest() RunFinalization {
 	}
 	payload, _ := json.Marshal(map[string]any{
 		"run_ref": "run-1", "report_status": "diagnostic",
-		"run_status": "succeeded",
+		"run_status":        "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary": summary,
+		"result_summary":    summary,
 	})
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
@@ -409,28 +409,32 @@ func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFi
 	input.ResultRef = "run-result-" + input.RunRef
 	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 		payload := map[string]any{
-			"run_ref": input.RunRef,
-			"report_status": "diagnostic",
-			"run_status": string(input.TerminalStatus),
+			"run_ref":            input.RunRef,
+			"report_status":      "diagnostic",
+			"run_status":         string(input.TerminalStatus),
 			"termination_reason": input.TerminationReason,
 			"report_diagnostic": map[string]string{
 				"reason_code": "terminal_run_diagnostic",
-				"message": "Run 已终结，保存执行诊断摘要。",
+				"message":     "Run 已终结，保存执行诊断摘要。",
 			},
 			"result_summary": input.Summary,
 		}
 		encoded, err := json.Marshal(payload)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		input.ResultPayload = encoded
 		return input
 	}
 	payload := map[string]string{
-		"run_ref": input.RunRef,
+		"run_ref":       input.RunRef,
 		"report_status": "complete",
-		"system_as_of": "2026-11-09T10:00:00Z",
+		"system_as_of":  "2026-11-09T10:00:00Z",
 	}
 	encoded, err := json.Marshal(payload)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	input.ResultPayload = encoded
 	return input
 }
@@ -439,7 +443,7 @@ func TestFinalizeRunRejectsIncompleteRunResultBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	input := completeFinalizationForTest()
 	input.ResultRef = "result-1"
-		input.ResultPayload = nil
+	input.ResultPayload = nil
 	_, err := repository.FinalizeRun(context.Background(), input)
 	if err == nil || errors.Is(err, sql.ErrConnDone) {
 		t.Fatalf("partial RunResult identity reached database or passed: %v", err)
@@ -522,7 +526,7 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "finalize-cancel-template", 
+			TemplateRef:         "finalize-cancel-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "finalize-cancel-correlation-" + suffix,
 		},
@@ -554,8 +558,8 @@ func TestMariaDBFinalizeCancellationRunAtomicallyPersistsSummaryAndOutbox(t *tes
 
 	input := application.CancellationFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "summary-cancel-" + suffix, 
-		OutboxRef: "outbox-cancel-" + suffix, TerminalStatus: domain.RunCancelled,
+		ResultSummaryRef: "summary-cancel-" + suffix,
+		OutboxRef:        "outbox-cancel-" + suffix, TerminalStatus: domain.RunCancelled,
 		TerminationReason: "user_cancelled",
 		Summary: domain.ResultSummary{
 			StageOutcomes:     map[string]domain.StageStatus{"context": domain.StageCancelled},
@@ -654,7 +658,7 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "rollback-template", 
+			TemplateRef:         "rollback-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "rollback-correlation-" + suffix,
 		},
@@ -697,8 +701,8 @@ func TestMariaDBFinalizeRunRollsBackWhenOutboxInsertFails(t *testing.T) {
 
 	input := RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "rollback-summary-" + suffix, 
-		OutboxRef: "rollback-outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
+		ResultSummaryRef: "rollback-summary-" + suffix,
+		OutboxRef:        "rollback-outbox-" + suffix, TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
@@ -784,7 +788,7 @@ func TestMariaDBFinalizeRunConcurrentCAS(t *testing.T) {
 		Fingerprint: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
 		Run: domain.Run{Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "concurrent-template",  TemplateFingerprint: templateFingerprint,
+			TemplateRef: "concurrent-template", TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs: []string{}, CorrelationID: "concurrent-finalize-" + suffix},
 		Stages: []domain.Stage{{Ref: stageRef, RunRef: runRef, Code: "context", Status: domain.StagePending,
 			Version: 1, Required: true, Dependencies: []string{}, RetryPolicyRef: "retry-v1",

@@ -50,10 +50,10 @@ type RuleSet struct {
 // Rule 描述一条可重复执行的比较规则。
 // 指标使用 Registry 当前可用定义；策略只声明指标和业务阈值。
 type Rule struct {
-	ID               string             `json:"rule_id"`
-	MetricCode       string             `json:"metric_code"`
-	Operator         ComparisonOperator `json:"operator"`
-	Threshold        string             `json:"threshold"`
+	ID         string             `json:"rule_id"`
+	MetricCode string             `json:"metric_code"`
+	Operator   ComparisonOperator `json:"operator"`
+	Threshold  string             `json:"threshold"`
 }
 
 var ruleDecimalPattern = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)

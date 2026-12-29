@@ -82,9 +82,9 @@ func TestResearchflowReportRouteReturnsPersistedReportVerbatim(t *testing.T) {
 		t.Fatalf("report use case calls = %d refs = %v", stub.calls, stub.runRefs)
 	}
 	var body struct {
-		RunRef              string          `json:"run_ref"`
-		ResultRef           string          `json:"result_ref"`
-		Report              json.RawMessage `json:"report"`
+		RunRef    string          `json:"run_ref"`
+		ResultRef string          `json:"result_ref"`
+		Report    json.RawMessage `json:"report"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v; body=%s", err, response.Body.String())

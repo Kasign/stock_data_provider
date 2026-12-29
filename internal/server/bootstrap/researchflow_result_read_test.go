@@ -259,9 +259,9 @@ func TestResultReadHTTPHandlerProjectsOnlyRestrictedFields(t *testing.T) {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 	var body struct {
-		RunRef        string                       `json:"run_ref"`
-		ResourceKind  string                       `json:"resource_kind"`
-		Results       []researchflowResultReadItem `json:"results"`
+		RunRef       string                       `json:"run_ref"`
+		ResourceKind string                       `json:"resource_kind"`
+		Results      []researchflowResultReadItem `json:"results"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode response: %v", err)

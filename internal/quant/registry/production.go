@@ -15,9 +15,9 @@ const productionSMA20ParametersSchema = "{\"$schema\":\"https://json-schema.org/
 func NewProductionRegistry() (*Registry, error) {
 	registry := New()
 	entry := Entry{
-		Code:          ProductionSMA20Code,
-		ValueType:     ValueTypeDecimalString,
-		Unit:          ProductionSMA20Unit,
+		Code:      ProductionSMA20Code,
+		ValueType: ValueTypeDecimalString,
+		Unit:      ProductionSMA20Unit,
 		Precision: Precision{
 			MaxIntegerDigits:  128,
 			MaxFractionDigits: 128,

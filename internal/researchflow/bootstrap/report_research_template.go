@@ -142,7 +142,7 @@ func buildReportResearchOutputRegistry(
 	entries := make([]stageport.OutputEntry, 0, 5)
 	entries = append(entries, stageport.OutputEntry{
 		StageCode: prepareEntry.StageCode, OutputType: prepareEntry.OutputType,
-		PayloadSchemaRef: prepareEntry.PayloadSchemaRef,
+		PayloadSchemaRef:        prepareEntry.PayloadSchemaRef,
 		QualitySummarySchemaRef: prepareEntry.QualitySummarySchemaRef,
 		PayloadValidator:        func(raw json.RawMessage) error { return prepareEntry.PayloadValidator.ValidateJSON(raw) },
 		QualitySummaryValidator: func(raw json.RawMessage) error { return prepareEntry.QualitySummaryValidator.ValidateJSON(raw) },

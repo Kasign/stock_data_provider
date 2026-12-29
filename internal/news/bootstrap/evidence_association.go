@@ -66,7 +66,7 @@ func NewRunEvidenceAssociationVerifier(
 		entry := entry
 		contracts = append(contracts, newscontract.EvidenceAssociationOutputContract{
 			StageCode: entry.StageCode, OutputType: entry.OutputType,
-			PayloadSchemaRef: entry.PayloadSchemaRef,
+			PayloadSchemaRef:        entry.PayloadSchemaRef,
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 			PayloadValidator:        entry.PayloadValidator,
 			QualitySummaryValidator: entry.QualitySummaryValidator,

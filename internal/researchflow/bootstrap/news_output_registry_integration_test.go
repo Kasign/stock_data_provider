@@ -49,7 +49,7 @@ func (e registryTestNewsExecutor) ExecuteStage(
 		StageStatus:   stageport.StageSucceeded,
 		ProviderResult: &stageport.ProviderResult{
 			OutputType: result.OutputType,
-			Payload: result.Payload, QualitySummary: result.QualitySummary,
+			Payload:    result.Payload, QualitySummary: result.QualitySummary,
 		},
 	}, nil
 }

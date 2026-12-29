@@ -93,7 +93,7 @@ func TestMySQLRunRepositoryValidatesResolvedSnapshotIdentity(t *testing.T) {
 		Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Run: domain.Run{
 			Ref: "run-1", Status: domain.RunCreated, Version: 1,
-			TemplateRef: "template-1", 
+			TemplateRef:         "template-1",
 			TemplateFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 			CorrelationID:       "corr-1",
 		},
@@ -171,7 +171,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 			Run: domain.Run{
 				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-				TemplateRef: "integration-template", 
+				TemplateRef:         "integration-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 				CorrelationID: "correlation-" + suffix,
 			},
@@ -476,7 +476,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "worker-template", 
+			TemplateRef:         "worker-template",
 			TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs:   []string{"input-snapshot-" + suffix},
 			CorrelationID:       "worker-correlation-" + suffix,
@@ -573,8 +573,8 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	resultStage.FinishedAt = nil // Storage assigns the authoritative database timestamp.
 	envelope := stageoutput.Envelope{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref, StageCode: "quant",
-		 OutputType: "trend", 
-		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"degraded"}`),
+		OutputType: "trend",
+		Payload:    json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"degraded"}`),
 		DiagnosticRefs: []string{`{"source":"test","detail":"fallback used"}`}, CompletedAt: attempt.StartedAt.UTC(),
 	}
 	commitInput := application.WorkerResultCommit{

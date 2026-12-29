@@ -445,7 +445,7 @@ func (r *MySQLRunRepository) GetRunResult(ctx context.Context, runRef string) (a
 		return application.RunResultReadRecord{}, errors.New("Researchflow RunResult reader returned an invalid identity")
 	}
 	var identity struct {
-		RunRef        string `json:"run_ref"`
+		RunRef string `json:"run_ref"`
 	}
 	if err := json.Unmarshal(record.Payload, &identity); err != nil ||
 		identity.RunRef != runRef {
