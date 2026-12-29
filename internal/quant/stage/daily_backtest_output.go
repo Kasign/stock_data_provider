@@ -106,7 +106,8 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		strings.TrimSpace(output.PayloadFingerprint) == "" ||
 		output.AdjustmentBasis != "none" ||
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
-		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient || len(output.ExcludedBars) > 0)) ||
+		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient ||
+			len(output.ExcludedBars) > 0 || output.Warmup.Status != "available")) ||
 		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil || output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
 		(output.Warmup.Status != "unavailable" && output.Warmup.Status != "insufficient" &&
