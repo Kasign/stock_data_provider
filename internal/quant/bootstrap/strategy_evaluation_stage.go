@@ -57,8 +57,12 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 	}
 
 	// ExecuteForStage 会检查当前 Stage 属于这个 Run 且正在执行，再读取可信 Quant Result。
-	evaluation, err := executor.evaluator.ExecuteForStage(
-		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, parameters.StrategyVersion,
+	var definition quantstrategy.Definition
+	if len(parameters.StrategyDefinition) == 0 || json.Unmarshal(parameters.StrategyDefinition, &definition) != nil {
+		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_definition snapshot is required")), nil
+	}
+	evaluation, err := executor.evaluator.ExecuteForStageWithDefinition(
+		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, parameters.StrategyVersion, definition,
 	)
 	if err != nil {
 		return quantStageFailed(request, "quant_strategy_evaluation_failed", err), nil

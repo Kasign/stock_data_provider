@@ -130,6 +130,40 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion, run.SystemAsOf)
 }
 
+
+// ExecuteForStageWithDefinition 使用创建 Run 时冻结的策略定义执行，不再读取可变策略仓库。
+func (usecase *EvaluateStrategyForRun) ExecuteForStageWithDefinition(
+	ctx context.Context, runRef, stageRef, strategyRef string,
+	strategyVersion uint64, definition strategy.Definition,
+) (StrategyEvaluationResult, error) {
+	if err := usecase.validateRequest(ctx, runRef, strategyRef, strategyVersion); err != nil {
+		return StrategyEvaluationResult{}, err
+	}
+	if !validText(stageRef) || definition.Validate() != nil {
+		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
+	}
+	run, err := usecase.runs.GetRunStages(ctx, runRef)
+	if err != nil {
+		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state for strategy Stage: %w", err)
+	}
+	if run.RunRef != runRef || run.RunStatus != "running" || !validStrategyRunSystemAsOf(run.SystemAsOf) {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage requires its own running Run with frozen SystemAsOf", ErrStrategyEvaluationInput)
+	}
+	matchedStage := false
+	for _, stage := range run.Stages {
+		if stage.Ref != stageRef { continue }
+		if matchedStage || stage.RunRef != runRef || stage.Code != StrategyEvaluationStageCode ||
+			stage.Status != "running" || stage.OutputRef != nil || stage.QualitySummaryRef != nil {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: current Stage is not the running Quant strategy evaluation Stage", ErrStrategyEvaluationInput)
+		}
+		matchedStage = true
+	}
+	if !matchedStage {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage does not belong to Run", ErrStrategyEvaluationInput)
+	}
+	return usecase.evaluateWithDefinition(ctx, runRef, strategyRef, strategyVersion, run.SystemAsOf, definition)
+}
+
 func validStrategyRunSystemAsOf(value time.Time) bool {
 	// Run Read Model 必须是有效 UTC 时刻；只判断实际偏移，不依赖 Go Location 对象身份。
 	if value.IsZero() {
@@ -165,18 +199,29 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	strategyVersion uint64,
 	runSystemAsOf time.Time,
 ) (StrategyEvaluationResult, error) {
+	return usecase.evaluateWithDefinition(ctx, runRef, strategyRef, strategyVersion, runSystemAsOf, strategy.Definition{})
+}
+
+func (usecase *EvaluateStrategyForRun) evaluateWithDefinition(
+	ctx context.Context, runRef, strategyRef string, strategyVersion uint64,
+	runSystemAsOf time.Time, frozenDefinition strategy.Definition,
+) (StrategyEvaluationResult, error) {
 	if !validStrategyRunSystemAsOf(runSystemAsOf) {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
 	// Result 的 PIT 时点必须与 Run 创建时冻结的时点完全相同，不能仅检查多份 Result 彼此相同。
 	expectedSystemAsOf := runSystemAsOf.UTC().Format(time.RFC3339Nano)
-	// 先固定策略版本，再读取 Run 的结果。策略后来追加新版本，不会改变本次评估规则。
-	version, err := usecase.strategies.GetVersion(ctx, strategyRef, strategyVersion)
-	if err != nil {
-		return StrategyEvaluationResult{}, fmt.Errorf("read Quant strategy version: %w", err)
-	}
-	if version.StrategyRef != strategyRef || version.Number != strategyVersion {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy repository returned another version", ErrStrategyEvaluationInput)
+	// Stage 执行优先使用创建 Run 时冻结的定义；普通历史评估入口暂时保留仓库读取。
+	version := strategy.Version{StrategyRef: strategyRef, Number: strategyVersion, Definition: frozenDefinition}
+	if len(frozenDefinition.Rules) == 0 {
+		var err error
+		version, err = usecase.strategies.GetVersion(ctx, strategyRef, strategyVersion)
+		if err != nil {
+			return StrategyEvaluationResult{}, fmt.Errorf("read Quant strategy version: %w", err)
+		}
+		if version.StrategyRef != strategyRef || version.Number != strategyVersion {
+			return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy repository returned another version", ErrStrategyEvaluationInput)
+		}
 	}
 
 	// 结果读取器只返回这个 Run 的持久化 Stage 已关联的 Quant Result。
