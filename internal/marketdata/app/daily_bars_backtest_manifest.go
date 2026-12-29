@@ -314,7 +314,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		return nil
 	}
 	if !validCloseSeriesDate(w.StartDate) || !validCloseSeriesDate(w.EndDate) ||
-		w.StartDate > w.EndDate || w.EndDate >= p.StartDate ||
+		w.StartDate > w.EndDate || len(p.Bars) == 0 || w.EndDate >= p.Bars[0].TradeDate ||
 		!validDailyBarsCloseSeriesNonBlank(w.TradingCalendarRef) ||
 		(len(w.Bars) > 0 && !validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) ||
 		!isBacktestQualityReported(w.CalendarQualityStatus) ||
@@ -331,7 +331,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	previous := ""
 	for _, date := range w.TradingDates {
 		if !validCloseSeriesDate(date) || date < w.StartDate || date > w.EndDate ||
-			date >= p.StartDate || (previous != "" && date <= previous) {
+			date >= p.Bars[0].TradeDate || (previous != "" && date <= previous) {
 			return errors.New("backtest warm-up trading dates are invalid or unordered")
 		}
 		previous = date
@@ -361,7 +361,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	previous = ""
 	for index, bar := range w.Bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < w.StartDate || bar.TradeDate > w.EndDate ||
-			bar.TradeDate >= p.StartDate || !tradingDateSet[bar.TradeDate] ||
+			bar.TradeDate >= p.Bars[0].TradeDate || !tradingDateSet[bar.TradeDate] ||
 			(previous != "" && bar.TradeDate <= previous) {
 			return fmt.Errorf("backtest warm-up bar %d date is invalid or unordered", index)
 		}
