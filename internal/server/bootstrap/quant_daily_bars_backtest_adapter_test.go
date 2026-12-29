@@ -53,6 +53,23 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		"end_date":             snapshot.Manifest.EndDate,
 		"system_as_of":         snapshot.Manifest.SystemAsOf,
 		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
+		"warmup": map[string]any{
+			"status": snapshot.Payload.Warmup.Status,
+			"calendar_quality_status": string(snapshot.Payload.Warmup.CalendarQualityStatus),
+			"trading_day_count": len(snapshot.Payload.Warmup.TradingDates),
+			"usable_bar_count": len(snapshot.Payload.Warmup.Bars),
+			"excluded_bar_count": len(snapshot.Payload.Warmup.ExcludedBars),
+			"coverage_evidence": map[string]any{
+				"calendar_quality_status": string(snapshot.Payload.Warmup.CoverageEvidence.CalendarQualityStatus),
+				"expected_trading_days": snapshot.Payload.Warmup.CoverageEvidence.ExpectedTradingDays,
+				"requested_limit": snapshot.Payload.Warmup.CoverageEvidence.RequestedLimit,
+				"minimum_required_bars": snapshot.Payload.Warmup.CoverageEvidence.MinimumRequiredBars,
+				"coverage_basis": snapshot.Payload.Warmup.CoverageEvidence.CoverageBasis,
+				"coverage_sufficient": snapshot.Payload.Warmup.CoverageEvidence.CoverageSufficient,
+				"warnings": []string{},
+			},
+			"warnings": snapshot.Payload.Warmup.Warnings,
+		},
 		"result": map[string]any{
 			"daily": []map[string]string{
 				{"trade_date": "2026-10-13", "close": "10.50"},
@@ -82,6 +99,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		{name: "daily date tampered", field: "trade_date", value: "2026-10-14"},
 		{name: "duplicate daily date replaces a snapshot day", field: "trade_date", value: "2026-10-13", rowIndex: 1},
 		{name: "trade reference open tampered", field: "reference_open", value: "10.01"},
+		{name: "warmup status tampered", field: "warmup_status", value: "available"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			changed, err := json.Marshal(output)
@@ -92,13 +110,17 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 			if err := json.Unmarshal(changed, &decoded); err != nil {
 				t.Fatal(err)
 			}
-			result := decoded["result"].(map[string]any)
-			key := "daily"
-			if testCase.field == "reference_open" {
-				key = "trades"
+			if testCase.field == "warmup_status" {
+				decoded["warmup"].(map[string]any)["status"] = testCase.value
+			} else {
+				result := decoded["result"].(map[string]any)
+				key := "daily"
+				if testCase.field == "reference_open" {
+					key = "trades"
+				}
+				rows := result[key].([]any)
+				rows[testCase.rowIndex].(map[string]any)[testCase.field] = testCase.value
 			}
-			rows := result[key].([]any)
-			rows[testCase.rowIndex].(map[string]any)[testCase.field] = testCase.value
 			changed, err = json.Marshal(decoded)
 			if err != nil {
 				t.Fatal(err)
