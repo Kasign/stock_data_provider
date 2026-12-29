@@ -22,7 +22,6 @@ var (
 type EventEnvelope struct {
 	EventID            string          `json:"event_id"`
 	EventType          string          `json:"event_type"`
-	SchemaVersion      string          `json:"schema_version"`
 	SourceModule       string          `json:"source_module"`
 	OccurredAt         string          `json:"occurred_at"`
 	PublishedAt        string          `json:"published_at"`
@@ -35,7 +34,6 @@ type EventEnvelope struct {
 
 type fingerprintInput struct {
 	EventType     string          `json:"event_type"`
-	SchemaVersion string          `json:"schema_version"`
 	SourceModule  string          `json:"source_module"`
 	SubjectRef    string          `json:"subject_ref"`
 	OccurredAt    string          `json:"occurred_at"`
@@ -50,7 +48,7 @@ func (e EventEnvelope) CalculatePayloadFingerprint() (string, error) {
 	}
 
 	input := fingerprintInput{
-		EventType: e.EventType, SchemaVersion: e.SchemaVersion,
+		EventType: e.EventType,
 		SourceModule: e.SourceModule, SubjectRef: e.SubjectRef,
 		OccurredAt: e.OccurredAt, Payload: e.Payload,
 	}
