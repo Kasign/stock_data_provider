@@ -13,9 +13,12 @@ import (
 type backtestWarmupReaderFake struct {
 	calendarCalls int
 	calendarErr   error
-	tradingDates  []string
-	barQuery      app.DailyBarsQuery
-	cutoff        time.Time
+	tradingDates       []string
+	maxTradingDays     int
+	minimumRequired    int
+	coverageSufficient bool
+	barQuery           app.DailyBarsQuery
+	cutoff             time.Time
 }
 
 func (f *backtestWarmupReaderFake) GetTradingCalendarAsOf(_ context.Context, startDate, endDate string, _ time.Time) (app.TradingCalendarSnapshot, error) {
@@ -29,6 +32,9 @@ func (f *backtestWarmupReaderFake) GetTradingCalendarAsOf(_ context.Context, sta
 	count := 10
 	if span > 45 {
 		count = 20
+	}
+	if f.maxTradingDays > 0 && count > f.maxTradingDays {
+		count = f.maxTradingDays
 	}
 	dates := make([]string, 0, count)
 	for day := end; !day.Before(start) && len(dates) < count; day = day.AddDate(0, 0, -1) {
@@ -122,6 +128,20 @@ func TestDailyBarsBacktestSnapshotCreatorFindsRecent20PITTradingDays(t *testing.
 		!reader.barQuery.SystemObservedAtCutoff.Equal(cutoff) ||
 		len(reader.barQuery.AllowedProviderCodes) != 1 {
 		t.Fatalf("warm-up bars query did not preserve the exact selected PIT range and policy: %+v", reader.barQuery)
+	}
+}
+
+func TestDailyBarsBacktestSnapshotCreatorKeepsPartialWarmupBelowCoverageThreshold(t *testing.T) {
+	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
+	reader := &backtestWarmupReaderFake{cutoff: cutoff, maxTradingDays: 10}
+	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
+	query := app.DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-12-29", EndDate: "2026-12-29",
+		Limit: 100, AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+	}
+	warmup := creator.buildWarmup(context.Background(), query, "2026-12-29")
+	if warmup.Status != "insufficient" || len(warmup.TradingDates) != 10 || len(warmup.Bars) != 10 {
+		t.Fatalf("partial warm-up should retain usable bars while reporting insufficient history: %+v", warmup)
 	}
 }
 
