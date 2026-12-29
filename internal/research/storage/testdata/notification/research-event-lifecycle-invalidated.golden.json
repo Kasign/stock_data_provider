@@ -1,14 +1,13 @@
 {
   "event_id": "ntf_evt_research_002",
   "event_type": "research.event.lifecycle_changed",
-  "schema_version": "1.0.0",
   "source_module": "research",
   "occurred_at": "2026-11-06T04:50:00Z",
   "published_at": "2026-11-06T04:50:01Z",
   "subject_ref": "research_event_001",
   "idempotency_key": "research-event-state:research_event_001:4",
   "correlation_id": "corr_20261106_006",
-  "payload_fingerprint": "ea05b352eb33a467ba610d2535a2904314ec6b912a0452f757f46b37b1bb53ff",
+  "payload_fingerprint": "f7e5fa5272873e15b748432a42e0f5aeaa50f5cbf5e4d4ddae68a35da3c6a1ba",
   "payload": {
     "source_event_ref": "research_event_version_004",
     "research_event_ref": "research_event_001",
