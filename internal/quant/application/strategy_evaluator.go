@@ -269,24 +269,23 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	// ResultID 本身不是授权凭证；授权仍由上游 Researchflow Run/Stage 读取链路保证。
 	result.ResultID = input.ResultID
 	result.ResultType = input.ResultType
-	if input.Metric.CalculationVersion != rule.AlgorithmVersion {
-		result.Status = StrategyRuleNotEvaluable
-		result.Reason = "metric_version_mismatch"
-		return result, nil
-	}
-
 	if !isPublishedStrategyMetric(rule.MetricCode) {
 		result.Status = StrategyRuleNotEvaluable
 		result.Reason = "metric_not_strategy_supported"
 		return result, nil
 	}
-	entry, err := evaluator.registry.LookupVersion(rule.MetricCode, rule.AlgorithmVersion)
+	entry, err := evaluator.registry.LookupActive(rule.MetricCode)
 	if err != nil || entry.ValueType != registry.ValueTypeDecimalString {
 		result.Status = StrategyRuleNotEvaluable
-		result.Reason = "metric_version_not_registered"
+		result.Reason = "metric_not_registered"
 		return result, nil
 	}
 
+	if input.Metric.CalculationVersion != entry.AlgorithmVersion {
+		result.Status = StrategyRuleNotEvaluable
+		result.Reason = "metric_calculation_mismatch"
+		return result, nil
+	}
 	// 指标没有可用数值时不能参与比较；degraded 但数值有效的指标可以参与，质量状态会在结果原因中保留。
 	if input.Metric.MetricStatus != metric.StatusAvailable {
 		result.Status = StrategyRuleNotEvaluable
@@ -309,7 +308,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	if err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: encode metric: %v", ErrStrategyEvaluationInput, err)
 	}
-	if err := evaluator.registry.ValidateMetric(rule.MetricCode, rule.AlgorithmVersion, raw); err != nil {
+	if err := evaluator.registry.ValidateMetric(rule.MetricCode, entry.AlgorithmVersion, raw); err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: metric validation failed: %v", ErrStrategyEvaluationInput, err)
 	}
 	var actual string
