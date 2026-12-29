@@ -25,7 +25,7 @@ func (subscriptionIntegrationEventTypes) HasEventType(eventType string) bool {
 type subscriptionIntegrationFilterValidator struct{}
 
 func (subscriptionIntegrationFilterValidator) ValidateFilter(eventType string, filters json.RawMessage) error {
-	if eventType != "quant.risk_decision.changed" || schemaVersion != "1.0.0" || !json.Valid(filters) {
+	if eventType != "quant.risk_decision.changed" || !json.Valid(filters) {
 		return errors.New("unsupported integration filter")
 	}
 	return nil
