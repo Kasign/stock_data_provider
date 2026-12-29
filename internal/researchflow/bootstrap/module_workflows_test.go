@@ -27,9 +27,9 @@ func (workflowTestStageExecutor) ExecuteStage(ctx context.Context, request stage
 	return workflowTestExecutor(ctx, request)
 }
 
-func workflowTestEntry(stageCode, outputType, schemaVersion, payloadRef, qualityRef string) stageport.OutputEntry {
+func workflowTestEntry(stageCode, outputType, payloadRef, qualityRef string) stageport.OutputEntry {
 	return stageport.OutputEntry{
-		StageCode: stageCode, OutputType: outputType, SchemaVersion: schemaVersion,
+		StageCode: stageCode, OutputType: outputType,
 		PayloadSchemaRef: payloadRef, QualitySummarySchemaRef: qualityRef,
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
@@ -45,12 +45,8 @@ func workflowTestNewsCapabilities(withFeed bool) stageport.ModuleCapabilities {
 		{Registration: stageport.Registration{StageCode: newsstagecontract.PrepareEvidenceStageCode, Executor: workflowTestStageExecutor{}}},
 	}
 	entries := []stageport.OutputEntry{
-		workflowTestEntry(newsstagecontract.SearchCandidatesStageCode, newsstagecontract.SearchCandidatesOutputType,
-			newsstagecontract.SearchCandidatesSchemaVersion, newsstagecontract.SearchCandidatesPayloadSchemaRef,
-			newsstagecontract.SearchCandidatesQualitySummarySchemaRef),
-		workflowTestEntry(newsstagecontract.PrepareEvidenceStageCode, newsstagecontract.PrepareEvidenceOutputType,
-			newsstagecontract.PrepareEvidenceSchemaVersion, newsstagecontract.PrepareEvidencePayloadSchemaRef,
-			newsstagecontract.PrepareEvidenceQualitySummarySchemaRef),
+		workflowTestEntry(newsstagecontract.SearchCandidatesStageCode, newsstagecontract.SearchCandidatesOutputType, newsstagecontract.SearchCandidatesPayloadSchemaRef, newsstagecontract.SearchCandidatesQualitySummarySchemaRef),
+		workflowTestEntry(newsstagecontract.PrepareEvidenceStageCode, newsstagecontract.PrepareEvidenceOutputType, newsstagecontract.PrepareEvidencePayloadSchemaRef, newsstagecontract.PrepareEvidenceQualitySummarySchemaRef),
 	}
 	inventories := []stageport.ResourceInventory{{
 		PolicyRef: stageport.NewsSearchConfiguredProvidersRef, Kind: stageport.ResourceInventoryProviderCodes,
@@ -91,12 +87,6 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		"quant.strategy_evaluation", quantstage.DailyBacktestOutputType,
 		quantstagecontract.FactorResearchOutputType, quantstagecontract.FactorResearchSeriesOutputType,
 	}
-	schemaVersions := []string{
-		quantstagecontract.SMA20SchemaVersion, quantstage.FactorBatchSchemaVersion,
-		quantstagecontract.TrendSchemaVersion, quantstagecontract.RiskSchemaVersion,
-		"2.0.0", quantstage.DailyBacktestSchemaVersion,
-		quantstagecontract.FactorResearchStageOutputSchemaVersion, quantstagecontract.FactorResearchSeriesStageOutputSchemaVersion,
-	}
 	payloadRefs := []string{
 		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
 		"doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json",
@@ -125,7 +115,7 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 			ResourcePolicyRefs: []string{stageport.QuantDailyBarsProvidersRef},
 		})
 		descriptors = append(descriptors, stageport.OutputRegistryDescriptor{
-			Entries: []stageport.OutputEntry{workflowTestEntry(code, outputTypes[i], schemaVersions[i], payloadRefs[i], qualityRefs[i])},
+			Entries: []stageport.OutputEntry{workflowTestEntry(code, outputTypes[i], payloadRefs[i], qualityRefs[i])},
 		})
 	}
 	return stageport.ModuleCapabilities{
@@ -473,26 +463,22 @@ func workflowTestQuantTemplateInputs(t *testing.T, stageCode string) (*stageOutp
 	case quantstagecontract.SMA20StageCode:
 		identity.StageCode = quantbootstrap.QuantSMA20StageCode
 		identity.OutputType = quantbootstrap.SMA20OutputType
-		identity.SchemaVersion = quantbootstrap.SMA20SchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.SMA20PayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.SMA20QualitySchemaRef
 		identity.ProviderCodes = []string{"eastmoney"}
 	case quantstagecontract.FactorStageCode:
 		identity.StageCode = quantbootstrap.QuantFactorStageCode
 		identity.OutputType = quantbootstrap.FactorOutputType
-		identity.SchemaVersion = quantstage.FactorBatchSchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.FactorPayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.FactorQualitySchemaRef
 	case quantstagecontract.TrendStageCode:
 		identity.StageCode = quantbootstrap.QuantTrendStageCode
 		identity.OutputType = quantbootstrap.TrendOutputType
-		identity.SchemaVersion = quantbootstrap.TrendSchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.TrendPayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.TrendQualitySchemaRef
 	case quantstagecontract.RiskStageCode:
 		identity.StageCode = quantbootstrap.QuantRiskStageCode
 		identity.OutputType = quantbootstrap.RiskOutputType
-		identity.SchemaVersion = quantbootstrap.RiskSchemaVersion
 		identity.PayloadSchemaRef = quantbootstrap.RiskPayloadSchemaRef
 		identity.QualitySummarySchemaRef = quantbootstrap.RiskQualitySchemaRef
 	default:
@@ -729,13 +715,13 @@ func TestBuildQuantRiskWorkflowTemplateFreezesItsModuleContract(t *testing.T) {
 
 func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndResolvesByFingerprint(t *testing.T) {
 	declaration := workflowTestQuantCapabilities()
-	discriminators := make([][3]string, 0, len(declaration.OutputRegistries))
+	discriminators := make([][2]string, 0, len(declaration.OutputRegistries))
 	for _, descriptor := range declaration.OutputRegistries {
 		if len(descriptor.Entries) != 1 {
 			t.Fatalf("Quant Stage descriptor has %d entries, want 1", len(descriptor.Entries))
 		}
 		entry := descriptor.Entries[0]
-		discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
+		discriminators = append(discriminators, [2]string{entry.StageCode, entry.OutputType})
 	}
 	combined, err := buildQuantResearchOutputRegistry(declaration.OutputRegistries, discriminators)
 	if err != nil {
@@ -746,8 +732,8 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndResolvesByFinger
 	}
 	for _, descriptor := range declaration.OutputRegistries {
 		entry := descriptor.Entries[0]
-		if _, ok := combined.Entry(entry.StageCode, entry.OutputType, entry.SchemaVersion); !ok {
-			t.Fatalf("combined Registry is missing %s/%s@%s", entry.StageCode, entry.OutputType, entry.SchemaVersion)
+		if _, ok := combined.Entry(entry.StageCode, entry.OutputType); !ok {
+			t.Fatalf("combined Registry is missing %s/%s", entry.StageCode, entry.OutputType)
 		}
 	}
 
