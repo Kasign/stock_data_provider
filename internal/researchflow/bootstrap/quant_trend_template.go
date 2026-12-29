@@ -42,8 +42,7 @@ func buildQuantTrendWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant Trend parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != quantTrendParameterSchemaRef ||
-		schemaSnapshot.Version != quantTrendParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != quantTrendParameterSchemaRef || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
@@ -55,7 +54,7 @@ func buildQuantTrendWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend applicability preflight did not accept the validated parameters")
 	}
-	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType)
 	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
