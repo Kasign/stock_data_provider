@@ -12,9 +12,9 @@ import (
 // report. The payload stays raw so no layer between Storage and HTTP can
 // reshape or re-serialize the frozen RunResult contract.
 type RunResultRecord struct {
-	ResultRef     string
-	RunRef        string
-	Payload       json.RawMessage
+	ResultRef string
+	RunRef    string
+	Payload   json.RawMessage
 }
 
 // GetRunResultUseCase is the authorized read of one Run's complete report.
@@ -39,8 +39,8 @@ func (u getRunResultUseCase) GetRunResult(ctx context.Context, runRef string) (R
 		return RunResultRecord{}, errors.New("stored Researchflow RunResult is incomplete")
 	}
 	return RunResultRecord{
-		ResultRef:     record.ResultRef,
-		RunRef:        record.RunRef,
-		Payload:       append(json.RawMessage(nil), record.Payload...),
+		ResultRef: record.ResultRef,
+		RunRef:    record.RunRef,
+		Payload:   append(json.RawMessage(nil), record.Payload...),
 	}, nil
 }
