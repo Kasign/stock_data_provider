@@ -97,8 +97,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return errors.New("daily backtest output contains trailing JSON")
 	}
-	legacyOutput := output.SchemaVersion == "1.0.0"
-	if (output.SchemaVersion != DailyBacktestSchemaVersion && !legacyOutput) ||
+	if output.SchemaVersion != DailyBacktestSchemaVersion ||
 		strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
 		output.StrategyVersion == 0 || !validDailyBacktestSymbol(output.Symbol) ||
 		!validDailyBacktestDate(output.StartDate) || !validDailyBacktestDate(output.EndDate) ||
@@ -109,11 +108,11 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		output.AdjustmentBasis != "none" ||
 		(output.QualityStatus != "valid" && output.QualityStatus != "degraded") ||
 		(output.QualityStatus == "valid" && (!output.CoverageEvidence.CoverageSufficient ||
-			len(output.ExcludedBars) > 0 || (!legacyOutput && output.Warmup.Status != "available"))) ||
+			len(output.ExcludedBars) > 0 || output.Warmup.Status != "available")) ||
 		output.Sources == nil || len(output.Sources) == 0 || output.ExcludedBars == nil ||
 		output.Warnings == nil || output.CoverageEvidence.Warnings == nil ||
 		strings.TrimSpace(output.CoverageEvidence.CoverageBasis) == "" ||
-		(!legacyOutput && invalidDailyBacktestWarmup(output)) {
+		invalidDailyBacktestWarmup(output) {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {

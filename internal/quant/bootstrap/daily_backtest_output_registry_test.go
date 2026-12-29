@@ -56,17 +56,14 @@ func TestValidateDailyBacktestQualitySummaryKeepsStatusConsistentWithCoverage(t 
 	}
 }
 
-func TestDailyBacktestOutputRegistryRetainsLegacyAndCurrentVersions(t *testing.T) {
-	legacy := DailyBacktestOutputLegacyDescriptor()
+func TestDailyBacktestOutputRegistryUsesCurrentVersionOnly(t *testing.T) {
 	current := DailyBacktestOutputDescriptor()
-	if legacy.Version != "1.0.0" || current.Version != "1.1.0" ||
-		len(legacy.Entries) != 1 || len(current.Entries) != 1 {
-		t.Fatalf("unexpected backtest output registry versions: legacy=%+v current=%+v", legacy, current)
+	if current.Version != "1.1.0" || len(current.Entries) != 1 {
+		t.Fatalf("unexpected backtest output registry: %+v", current)
 	}
-	if legacy.Entries[0].SchemaVersion != "1.0.0" ||
-		legacy.Entries[0].PayloadSchemaRef != "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json" ||
-		current.Entries[0].SchemaVersion != "1.1.0" ||
-		current.Entries[0].PayloadSchemaRef != "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.1.0.schema.json" {
-		t.Fatalf("legacy and current schema bindings must remain immutable: legacy=%+v current=%+v", legacy, current)
+	entry := current.Entries[0]
+	if entry.SchemaVersion != "1.1.0" ||
+		entry.PayloadSchemaRef != "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.1.0.schema.json" {
+		t.Fatalf("backtest output registry must publish only the current schema: %+v", entry)
 	}
 }

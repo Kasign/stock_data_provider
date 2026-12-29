@@ -95,6 +95,9 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 	if err := json.Unmarshal(raw, &output); err != nil {
 		return fmt.Errorf("decode persisted daily backtest output: %w", err)
 	}
+	if output.SchemaVersion != "1.1.0" {
+		return errors.New("persisted daily backtest output schema version is unsupported")
+	}
 	if output.SnapshotRef == "" || output.ManifestFingerprint == "" || output.PayloadFingerprint == "" ||
 		output.Symbol == "" || output.StartDate == "" || output.EndDate == "" || output.SystemAsOf == "" ||
 		output.AdjustmentBasis != "none" || len(output.Result.Daily) == 0 {
@@ -114,29 +117,25 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		m.SystemAsOf != output.SystemAsOf || string(m.AdjustmentBasis) != output.AdjustmentBasis {
 		return errors.New("persisted daily backtest output does not match its original Data Snapshot")
 	}
-	if output.SchemaVersion == "1.1.0" {
-		warmup := snapshot.Payload.Warmup
-		coverage := warmup.CoverageEvidence
-		if output.Warmup.Status != warmup.Status ||
-			output.Warmup.StartDate != warmup.StartDate || output.Warmup.EndDate != warmup.EndDate ||
-			output.Warmup.TradingCalendarRef != warmup.TradingCalendarRef ||
-			output.Warmup.CoverageTradingCalendarRef != warmup.CoverageTradingCalendarRef ||
-			output.Warmup.CalendarQualityStatus != string(warmup.CalendarQualityStatus) ||
-			output.Warmup.TradingDayCount != len(warmup.TradingDates) ||
-			output.Warmup.UsableBarCount != len(warmup.Bars) ||
-			output.Warmup.ExcludedBarCount != len(warmup.ExcludedBars) ||
-			output.Warmup.CoverageEvidence.CalendarQualityStatus != string(coverage.CalendarQualityStatus) ||
-			output.Warmup.CoverageEvidence.ExpectedTradingDays != coverage.ExpectedTradingDays ||
-			output.Warmup.CoverageEvidence.RequestedLimit != coverage.RequestedLimit ||
-			output.Warmup.CoverageEvidence.MinimumRequiredBars != coverage.MinimumRequiredBars ||
-			output.Warmup.CoverageEvidence.CoverageBasis != coverage.CoverageBasis ||
-			output.Warmup.CoverageEvidence.CoverageSufficient != coverage.CoverageSufficient ||
-			!reflect.DeepEqual(output.Warmup.CoverageEvidence.Warnings, coverage.Warnings) ||
-			!reflect.DeepEqual(output.Warmup.Warnings, warmup.Warnings) {
-			return errors.New("persisted daily backtest warm-up summary does not match its original Data Snapshot")
-		}
-	} else if output.SchemaVersion != "1.0.0" {
-		return errors.New("persisted daily backtest output schema version is unsupported")
+	warmup := snapshot.Payload.Warmup
+	coverage := warmup.CoverageEvidence
+	if output.Warmup.Status != warmup.Status ||
+		output.Warmup.StartDate != warmup.StartDate || output.Warmup.EndDate != warmup.EndDate ||
+		output.Warmup.TradingCalendarRef != warmup.TradingCalendarRef ||
+		output.Warmup.CoverageTradingCalendarRef != warmup.CoverageTradingCalendarRef ||
+		output.Warmup.CalendarQualityStatus != string(warmup.CalendarQualityStatus) ||
+		output.Warmup.TradingDayCount != len(warmup.TradingDates) ||
+		output.Warmup.UsableBarCount != len(warmup.Bars) ||
+		output.Warmup.ExcludedBarCount != len(warmup.ExcludedBars) ||
+		output.Warmup.CoverageEvidence.CalendarQualityStatus != string(coverage.CalendarQualityStatus) ||
+		output.Warmup.CoverageEvidence.ExpectedTradingDays != coverage.ExpectedTradingDays ||
+		output.Warmup.CoverageEvidence.RequestedLimit != coverage.RequestedLimit ||
+		output.Warmup.CoverageEvidence.MinimumRequiredBars != coverage.MinimumRequiredBars ||
+		output.Warmup.CoverageEvidence.CoverageBasis != coverage.CoverageBasis ||
+		output.Warmup.CoverageEvidence.CoverageSufficient != coverage.CoverageSufficient ||
+		!reflect.DeepEqual(output.Warmup.CoverageEvidence.Warnings, coverage.Warnings) ||
+		!reflect.DeepEqual(output.Warmup.Warnings, warmup.Warnings) {
+		return errors.New("persisted daily backtest warm-up summary does not match its original Data Snapshot")
 	}
 	if len(output.Result.Daily) != len(snapshot.Payload.Bars) {
 		return errors.New("persisted daily backtest equity ledger does not cover the original Data Snapshot")

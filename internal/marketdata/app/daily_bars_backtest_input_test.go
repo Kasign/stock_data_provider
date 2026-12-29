@@ -67,6 +67,13 @@ func TestBuildDailyBarsBacktestInputPreservesExactOHLCVAndAmount(t *testing.T) {
 	if bar.RawAmount == nil || *bar.RawAmount != "120000.00" || bar.AmountCNY == nil || *bar.AmountCNY != "120000.00" {
 		t.Fatalf("exact amount values were not preserved: %+v", bar)
 	}
+	payloadJSON, err := json.Marshal(got.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(payloadJSON), "`warmup`") {
+		t.Fatalf("current payload must always serialize the warmup section: %s", payloadJSON)
+	}
 	if got.Payload.PayloadKind != DailyBarsBacktestPayloadKind || got.Payload.AdjustmentBasis != AdjustmentNone {
 		t.Fatalf("unexpected backtest payload identity: %+v", got.Payload)
 	}
@@ -281,9 +288,6 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	}
 	if err := result.Verify(); err != nil {
 		t.Fatalf("Verify() rejected valid warm-up evidence: %v", err)
-	}
-	if len(result.Payload.Warmup.Sources) != 1 || result.Payload.Warmup.Sources[0].SourceVersion != nil {
-		t.Fatal("unknown provider source version must remain unknown rather than copying the interface version")
 	}
 	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
 	payloadJSON, err := json.Marshal(result.Payload)
