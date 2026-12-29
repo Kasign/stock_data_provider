@@ -508,6 +508,7 @@
     "excluded_bars",
     "warnings",
     "config",
-    "result"
+    "result",
+    "warmup"
   ]
 }
