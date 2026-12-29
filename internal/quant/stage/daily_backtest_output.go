@@ -15,7 +15,6 @@ import (
 const (
 	DailyBacktestStageCode     = "quant.backtest"
 	DailyBacktestOutputType    = "quant.daily_backtest"
-	DailyBacktestSchemaVersion = "1.1.0"
 )
 
 // DailyBacktestSource 保留回测输入的行情来源证据。
@@ -60,7 +59,6 @@ type DailyBacktestWarmupSummary struct {
 
 // DailyBacktestOutput 是一次完整日线模拟的持久化结果，不把快照输入误报成 Quant Result。
 type DailyBacktestOutput struct {
-	SchemaVersion       string                     `json:"schema_version"`
 	RunRef              string                     `json:"run_ref"`
 	StrategyRef         string                     `json:"strategy_ref"`
 	Symbol              string                     `json:"symbol"`
@@ -96,8 +94,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return errors.New("daily backtest output contains trailing JSON")
 	}
-	if output.SchemaVersion != DailyBacktestSchemaVersion ||
-		strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
+	if strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
 		!validDailyBacktestSymbol(output.Symbol) ||
 		!validDailyBacktestDate(output.StartDate) || !validDailyBacktestDate(output.EndDate) ||
 		output.StartDate > output.EndDate || !validDailyBacktestUTC(output.SystemAsOf) ||
