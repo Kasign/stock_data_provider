@@ -34,11 +34,11 @@ type StageExecutionSnapshot struct {
 	// ParameterScope is the immutable template parameter scope persisted at Run
 	// creation. The empty value means template scope, which matches every Run
 	// created before the field existed.
-	ParameterScope        string
-	InputSnapshotRefs     []string
-	RetryPolicy           template.RetryPolicy
+	ParameterScope            string
+	InputSnapshotRefs         []string
+	RetryPolicy               template.RetryPolicy
 	OutputRegistryFingerprint string
-	ResourcePolicy        resourcepolicy.Snapshot
+	ResourcePolicy            resourcepolicy.Snapshot
 }
 
 type WorkerResultCommit struct {
@@ -437,7 +437,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		providerResult := *result.ProviderResult
 		identity := stageoutput.ExecutionIdentity{
 			RunRef: snapshot.Run.Ref, StageRef: snapshot.Stage.Ref, AttemptRef: attempt.Ref,
-			StageCode:       snapshot.Stage.Code,
+			StageCode: snapshot.Stage.Code,
 		}
 		envelope, buildErr := stageoutput.BuildEnvelope(identity, providerResult, completedAt.UTC())
 		if buildErr != nil {
@@ -453,7 +453,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		}
 		result.DiagnosticRefs = append([]string(nil), envelope.DiagnosticRefs...)
 		stageOutput = &StageOutputCommit{
-			Envelope: envelope,
+			Envelope:            envelope,
 			RegistryFingerprint: outputRegistry.Fingerprint(),
 			PayloadSchemaRef:    entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 		}
