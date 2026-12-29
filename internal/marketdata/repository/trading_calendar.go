@@ -120,9 +120,6 @@ FROM market_data_trading_calendar_snapshots WHERE calendar_ref=?`, calendarRef).
 	if err := json.Unmarshal([]byte(canonical), &payload); err != nil {
 		return nil, fmt.Errorf("decode immutable trading-calendar snapshot %s: %w", calendarRef, err)
 	}
-	if payload.SchemaVersion != tradingCalendarSnapshotSchemaVersion {
-		return nil, fmt.Errorf("unsupported trading-calendar snapshot schema version %q", payload.SchemaVersion)
-	}
 	snapshot := &model.TradingCalendarSnapshot{
 		Market: payload.Market, StartDate: payload.StartDate, EndDate: payload.EndDate,
 		TotalDays: payload.TotalDays, TradingDays: payload.TradingDays,
