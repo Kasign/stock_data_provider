@@ -261,7 +261,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 		stage := value.Stages[0]
 		if stage.Code != tc.stageCode || !stage.Required ||
 			stage.Applicability.RuleRef != tc.applicabilityRef ||
-						stage.Retry.MaxAttempts != tc.maxAttempts ||
+			stage.Retry.MaxAttempts != tc.maxAttempts ||
 			len(stage.Retry.RetryableReasonCodes) != 0 {
 			t.Errorf("%s has unexpected Stage contract: %+v", tc.ref, stage)
 		}
@@ -280,7 +280,7 @@ func TestBuildModuleWorkflowSetPreservesQuantTemplateContracts(t *testing.T) {
 	if combined.Ref != quantResearchWorkflowTemplateRef ||
 		combined.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		combined.ParameterScope != template.ParameterScopePerStage ||
-		combined.OutputRegistryFingerprint == '' ||
+		combined.OutputRegistryFingerprint == "" ||
 		combined.RequiresHardRiskGate || len(combined.Stages) != 5 {
 		t.Fatalf("quant.research has unexpected frozen template contract: %+v", combined)
 	}
@@ -406,7 +406,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 			t.Fatalf("module workflow set is missing %q", tc.ref)
 		}
 		if value.ParameterSchemaRef != tc.schemaRef ||
-			value.OutputRegistryFingerprint == '' ||
+			value.OutputRegistryFingerprint == "" ||
 			value.ResourcePolicyRef != resourcepolicy.QuantDailyBarsProvidersRef ||
 			!value.AllowEmptyInputs || value.RequiresHardRiskGate || len(value.Stages) != 1 {
 			t.Errorf("%s frozen template drifted: %+v", tc.ref, value)
@@ -530,7 +530,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.SearchCandidatesStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
-				stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
+			stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -563,7 +563,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesCurrentCombinedRegistry(t *testing.T
 		t.Fatal(err)
 	}
 	if value.OutputRegistryFingerprint != registry.Fingerprint() {
-		t.Fatalf("combined News Registry must publish the immutable Search template version: %+v", value)
+		t.Fatalf("combined News Registry must publish the current Search template fingerprint: %+v", value)
 	}
 }
 
@@ -622,7 +622,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	stage := value.Stages[0]
 	if stage.Code != newsstagecontract.CollectFeedsStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
-				stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
+			stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
 		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
@@ -759,14 +759,19 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndResolvesByFinger
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, version := range []string{"1.1.0", "2.0.0", "1.4.0", "2.0.1", "2.1.0", "1.0.0", "1.0.1", "1.0.2", quantResearchCombinedOutputRegistryFingerprint} {
-		registry, resolveErr := set.outputRegistries.Resolve(version)
-		if resolveErr != nil {
-			t.Fatalf("Registry Set cannot resolve %q: %v", version, resolveErr)
+	outputs, err := buildModuleOutputRegistries(declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, registry := range outputs.all() {
+		resolved, resolveErr := set.outputRegistries.Resolve(registry.Fingerprint())
+		if resolveErr != nil || resolved.Fingerprint() != registry.Fingerprint() {
+			t.Fatalf("Registry Set cannot resolve current fingerprint %q: %v", registry.Fingerprint(), resolveErr)
 		}
-		if registry.Fingerprint() != version {
-			t.Fatalf("resolved Registry version = %q, want %q", registry.Fingerprint(), version)
-		}
+	}
+	resolvedCombined, resolveErr := set.outputRegistries.Resolve(combined.Fingerprint())
+	if resolveErr != nil || resolvedCombined.Fingerprint() != combined.Fingerprint() {
+		t.Fatalf("Registry Set cannot resolve combined fingerprint %q: %v", combined.Fingerprint(), resolveErr)
 	}
 }
 
@@ -793,7 +798,7 @@ func TestQuantResearchWorkflowTemplatePreservesShapeAndPropagation(t *testing.T)
 	if value.Ref != quantResearchWorkflowTemplateRef ||
 		value.ParameterSchemaRef != quantResearchParameterSchemaRef ||
 		value.ParameterScope != template.ParameterScopePerStage ||
-		value.OutputRegistryFingerprint == '' ||
+		value.OutputRegistryFingerprint == "" ||
 		value.RequiresHardRiskGate || len(value.Stages) != 5 {
 		t.Fatalf("quant.research frozen template shape drifted: %+v", *value)
 	}
