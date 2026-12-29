@@ -193,7 +193,7 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		}
 		previous = b.TradeDate
 		if !isBacktestQualityUsable(b.QualityStatus) || !validDailyBarsCloseSeriesNonBlank(b.SourceRef) ||
-			!validDailyBarsCloseSeriesNonBlank(b.SourceVersion) || !validDailyBarsCloseSeriesNonBlank(b.NormalizationVersion) {
+			!validDailyBarsCloseSeriesNonBlank(b.SourceVersion) {
 			return fmt.Errorf("backtest bar %d source or quality metadata is invalid", i)
 		}
 		for _, ts := range []*string{b.FetchedAt, b.NormalizedAt, b.RecordedAt, b.SystemObservedAt} {
@@ -386,8 +386,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		}
 		version, ok := declared[bar.SourceRef]
 		if !ok || version != bar.SourceVersion ||
-			!isBacktestQualityUsable(bar.QualityStatus) ||
-			!validDailyBarsCloseSeriesNonBlank(bar.NormalizationVersion) {
+			!isBacktestQualityUsable(bar.QualityStatus) {
 			return fmt.Errorf("backtest warm-up bar %d source or quality metadata is invalid", index)
 		}
 		for _, value := range []struct {
