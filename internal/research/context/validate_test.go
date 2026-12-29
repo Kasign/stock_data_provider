@@ -13,17 +13,17 @@ import (
 func validContext() Context {
 	cutoff := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	return Context{
-		SchemaVersion: "1.0.0", ContextID: "ctx-001", ContextVersion: 1,
+		ContextID: "ctx-001", ContextVersion: 1,
 		ResearchQuestion: "分析证券 600000.SH 的趋势", Scope: ScopeStock,
 		SubjectRefs: []string{"600000.SH"}, SystemAsOf: cutoff,
 		SectionRefs: []SectionRef{
-			{SectionID: "stock_profile", SectionVersion: "v1", SourceOwner: SourceOwnerData, SourceRefs: []string{"data:snapshot:001"}, EvidenceRefs: []string{}, QualityStatus: QualityValid, Required: true, Included: true, AssembledAt: cutoff, SystemAsOf: cutoff},
-			{SectionID: "risk_review", SectionVersion: "v1", SourceOwner: SourceOwnerResearch, SourceRefs: []string{}, EvidenceRefs: []string{}, QualityStatus: QualityUnknown, Required: false, Included: false, AssembledAt: cutoff, SystemAsOf: cutoff},
+			{SectionID: "stock_profile", SourceOwner: SourceOwnerData, SourceRefs: []string{"data:snapshot:001"}, EvidenceRefs: []string{}, QualityStatus: QualityValid, Required: true, Included: true, AssembledAt: cutoff, SystemAsOf: cutoff},
+			{SectionID: "risk_review", SourceOwner: SourceOwnerResearch, SourceRefs: []string{}, EvidenceRefs: []string{}, QualityStatus: QualityUnknown, Required: false, Included: false, AssembledAt: cutoff, SystemAsOf: cutoff},
 		},
 		QualitySummary:   QualitySummary{Status: QualityDegraded, MissingOptionalCount: 1, ReasonCodes: []string{"optional_section_omitted"}},
 		IncludedSections: []string{"stock_profile"},
 		OmittedSections:  []OmittedSection{{SectionID: "risk_review", SourceOwner: SourceOwnerResearch, ReasonCode: OmissionNotRequested, Required: false, SourceRefs: []string{}, SafeMessage: "该研究请求未要求风险分区", Retryable: false}},
-		BuilderVersion:   "research-context-v1", CreatedAt: cutoff,
+		CreatedAt: cutoff,
 	}
 }
 
@@ -39,8 +39,6 @@ func TestContextValidateRejectsInvalidStructure(t *testing.T) {
 		mutate func(*Context)
 		want   string
 	}{
-		{"invalid schema version", func(c *Context) { c.SchemaVersion = "v1" }, "schema_version"},
-		{"schema version leading zero", func(c *Context) { c.SchemaVersion = "01.0.0" }, "schema_version"},
 		{"padded subject ref", func(c *Context) { c.SubjectRefs = []string{" 600000.SH"} }, "whitespace-padded"},
 		{"padded section id", func(c *Context) { c.SectionRefs[0].SectionID = " stock_profile" }, "without surrounding whitespace"},
 		{"missing id", func(c *Context) { c.ContextID = " " }, "context_id"},
@@ -202,13 +200,12 @@ func TestContextGoldenJSONV1(t *testing.T) {
 	}
 }
 
-func TestContextValidateRejectsUnsupportedSchemaVersionAndNonUTCTimes(t *testing.T) {
+func TestContextValidateRejectsNonUTCTimes(t *testing.T) {
 	tests := []struct {
 		name   string
 		mutate func(*Context)
 		want   string
 	}{
-		{"unsupported schema version", func(c *Context) { c.SchemaVersion = "1.0.1" }, "supported version"},
 		{"non UTC context cutoff", func(c *Context) { c.SystemAsOf = c.SystemAsOf.In(time.FixedZone("UTC+8", 8*60*60)) }, "system_as_of"},
 		{"non UTC created time", func(c *Context) { c.CreatedAt = c.CreatedAt.In(time.FixedZone("UTC+8", 8*60*60)) }, "created_at"},
 		{"non UTC section assembled time", func(c *Context) {
