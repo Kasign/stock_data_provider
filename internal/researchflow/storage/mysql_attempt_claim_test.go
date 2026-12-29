@@ -168,7 +168,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "claim-template", 
+			TemplateRef:         "claim-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 			CorrelationID: "claim-correlation-" + suffix,
 		},
@@ -338,8 +338,8 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 		StageOutput: &StageOutputCommit{
 			Envelope: stageoutput.Envelope{
 				RunRef: runRef, StageRef: stageRef, AttemptRef: second.Ref, StageCode: "context",
-				OutputType: "trend", 
-				Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
+				OutputType: "trend",
+				Payload:    json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"valid"}`),
 				DiagnosticRefs: []string{}, CompletedAt: second.StartedAt.UTC(),
 			},
 			RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -674,7 +674,7 @@ func TestMariaDBGlobalWorkerCapacitySerializesClaimsAcrossRuns(t *testing.T) {
 			Run: domain.Run{
 				Ref: target.runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-				TemplateRef: "global-capacity-template", 
+				TemplateRef:         "global-capacity-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "global-capacity-correlation-" + suffix,
 			},
