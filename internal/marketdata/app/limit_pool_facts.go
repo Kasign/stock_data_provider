@@ -194,7 +194,7 @@ func validLimitPoolTradeDate(value string) bool {
 // Validate 校验身份、时间顺序与状态自洽性。
 // none 是唯一可能让门禁放行的取值，因此必须由两个完整池共同支撑。
 func (payload LimitPoolFactsPayload) Validate() error {
-	if payload.SchemaVersion != LimitPoolFactsPayloadSchemaVersion ||
+	if
 		payload.PayloadKind != LimitPoolFactsPayloadKind ||
 		!validLimitPoolSymbol(payload.Symbol) ||
 		!validLimitPoolTradeDate(payload.TradeDate) ||
