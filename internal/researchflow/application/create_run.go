@@ -18,8 +18,7 @@ import (
 
 var (
 	ErrUnauthenticated         = errors.New("authenticated caller is required")
-	ErrTemplateVersionMismatch = errors.New("template registry returned a different version")
-	// ErrReportProjectionUnavailable means the requested template declares a
+		// ErrReportProjectionUnavailable means the requested template declares a
 	// complete report but this deployment assembled no RunResult projector.
 	// The Run is refused at admission instead of failing after every Stage ran.
 	ErrReportProjectionUnavailable = errors.New("complete report projection is not available in this deployment")
@@ -42,7 +41,7 @@ type IDGenerator interface {
 }
 
 type TemplateRegistry interface {
-	Get(context.Context, string, string) (template.WorkflowTemplate, error)
+	Get(context.Context, string) (template.WorkflowTemplate, error)
 }
 
 type ResourcePolicyResolver interface {
@@ -99,7 +98,7 @@ func runDeadlineFromContext(ctx context.Context) (time.Time, bool) {
 // CreateRunInputPreparer 在创建 Run 前准备外部输入。
 // SystemAsOf 和幂等键由 CreateRun 统一提供，避免准备器自行计算时间或身份。
 type CreateRunInputPreparer interface {
-	PrepareCreateRunParameters(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
+	PrepareCreateRunParameters(context.Context, time.Time, string, string, json.RawMessage) (json.RawMessage, error)
 }
 
 type CreateRunService struct {
@@ -206,7 +205,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	if s.inputPreparer != nil {
 		inputParameters := append(json.RawMessage(nil), command.Parameters...)
 		prepared, prepareErr := s.inputPreparer.PrepareCreateRunParameters(
-			ctx, systemAsOf, command.IdempotencyKey, command.TemplateRef, command.TemplateVersion, inputParameters,
+			ctx, systemAsOf, command.IdempotencyKey, command.TemplateRef, inputParameters,
 		)
 		if prepareErr != nil {
 			return CreateRunResult{}, fmt.Errorf("prepare CreateRun inputs: %w", prepareErr)
@@ -222,16 +221,16 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 
 	// 根据模板编号和版本读取分析流程定义。模板决定本次研究有哪些步骤、步骤之间有什么依赖。
 	// 后面会把解析后的模板版本和指纹保存进 Run，保证历史 Run 不会被后来升级的模板改变。
-	tmpl, err := s.templates.Get(ctx, command.TemplateRef, command.TemplateVersion)
+	tmpl, err := s.templates.Get(ctx, command.TemplateRef)
 	if err != nil {
-		return CreateRunResult{}, fmt.Errorf("load workflow template %q version %q: %w", command.TemplateRef, command.TemplateVersion, err)
+		return CreateRunResult{}, fmt.Errorf("load current workflow template %q: %w", command.TemplateRef, err)
 	}
-	if tmpl.Ref != command.TemplateRef || tmpl.Version != command.TemplateVersion {
-		return CreateRunResult{}, ErrTemplateVersionMismatch
+	if tmpl.Ref != command.TemplateRef {
+		return CreateRunResult{}, fmt.Errorf("%w: template registry returned another ref", template.ErrInvalidTemplate)
 	}
 	if tmpl.ResolvedOutputKind() == template.OutputKindCompleteReport && !s.completeReports {
 		return CreateRunResult{}, fmt.Errorf("%w: %w: template %q version %q", domain.ErrInvalidCommand,
-			ErrReportProjectionUnavailable, command.TemplateRef, command.TemplateVersion)
+			ErrReportProjectionUnavailable, command.TemplateRef)
 	}
 	if err := domain.ValidateCreateRunCommand(command, tmpl.AllowEmptyInputs); err != nil {
 		return CreateRunResult{}, err
@@ -335,7 +334,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 	run := domain.Run{
 		Ref: runRef, SchemaVersion: command.SchemaVersion, Status: domain.RunCreated, Version: 1,
 		SystemAsOf: systemAsOf, DeadlineAt: deadlineAt,
-		TemplateRef: resolved.Ref, TemplateVersion: resolved.Version, TemplateFingerprint: resolved.Fingerprint,
+		TemplateRef: resolved.Ref, TemplateFingerprint: resolved.Fingerprint,
 		ExcludedStages:       cloneExcludedStages(resolved.Excluded),
 		InputSnapshotRefs:    append([]string{}, command.InputSnapshotRefs...),
 		OriginatingRequestID: originatingRequestID, CorrelationID: correlationID,

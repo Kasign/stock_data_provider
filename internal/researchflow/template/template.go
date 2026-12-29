@@ -81,7 +81,6 @@ const (
 
 type WorkflowTemplate struct {
 	Ref                   string            `json:"template_ref"`
-	Version               string            `json:"version"`
 	RequiresHardRiskGate  bool              `json:"requires_hard_risk_gate"`
 	AllowEmptyInputs      bool              `json:"allow_empty_inputs"`
 	ParameterSchemaRef    string            `json:"parameter_schema_ref"`
@@ -123,7 +122,6 @@ type ParameterSchemaValidator interface {
 
 type ResolvedTemplate struct {
 	Ref                   string
-	Version               string
 	TemplateFingerprint   string `json:"template_fingerprint"`
 	Fingerprint           string
 	RequiresHardRiskGate  bool
@@ -147,7 +145,7 @@ const maxRetryDelayMS = int64(1<<63-1) / int64(time.Millisecond)
 // 如果模板要求硬性 Risk Gate，Risk Stage 必须真实注册，而且失败时必须按失败处理。
 // 这里检查的是“流程定义是否合法”，不是检查本次股票的数据是否齐全。
 func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
-	if strings.TrimSpace(t.Ref) == "" || strings.TrimSpace(t.Version) == "" || len(t.Stages) == 0 ||
+	if strings.TrimSpace(t.Ref) == "" || len(t.Stages) == 0 ||
 		strings.TrimSpace(t.ParameterSchemaRef) == "" || strings.TrimSpace(t.OutputRegistryVersion) == "" ||
 		strings.TrimSpace(t.ResourcePolicyRef) == "" {
 		return fmt.Errorf("%w: template identity, schemas, resource policy and stages are required", ErrInvalidTemplate)
@@ -456,7 +454,7 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 		return ResolvedTemplate{}, err
 	}
 	resolved := ResolvedTemplate{
-		Ref: t.Ref, Version: t.Version, TemplateFingerprint: templateFingerprint, Fingerprint: fingerprint,
+		Ref: t.Ref, TemplateFingerprint: templateFingerprint, Fingerprint: fingerprint,
 		RequiresHardRiskGate: t.RequiresHardRiskGate, AllowEmptyInputs: t.AllowEmptyInputs,
 		ParameterScope: t.ParameterScope, OutputKind: t.OutputKind,
 		OutputRegistryVersion: t.OutputRegistryVersion, ResourcePolicyRef: t.ResourcePolicyRef,

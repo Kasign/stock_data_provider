@@ -16,7 +16,7 @@ type GetWorkflowTemplateResult struct {
 	Fingerprint string
 }
 
-// GetWorkflowTemplateService exposes exact immutable template versions.
+// GetWorkflowTemplateService exposes the current workflow template definition.
 // It deliberately has no "latest" lookup or fallback behavior.
 type GetWorkflowTemplateService struct {
 	registry TemplateRegistry
@@ -29,19 +29,19 @@ func NewGetWorkflowTemplateService(registry TemplateRegistry) (*GetWorkflowTempl
 	return &GetWorkflowTemplateService{registry: registry}, nil
 }
 
-func (s *GetWorkflowTemplateService) GetWorkflowTemplate(ctx context.Context, ref, version string) (GetWorkflowTemplateResult, error) {
+func (s *GetWorkflowTemplateService) GetWorkflowTemplate(ctx context.Context, ref string) (GetWorkflowTemplateResult, error) {
 	if s == nil || s.registry == nil {
 		return GetWorkflowTemplateResult{}, errors.New("Researchflow GetWorkflowTemplate service is not configured")
 	}
-	if !validTemplateIdentity(ref) || !validTemplateVersion(version) {
-		return GetWorkflowTemplateResult{}, fmt.Errorf("%w: exact template ref and version are required", template.ErrInvalidTemplate)
+	if !validTemplateIdentity(ref) {
+		return GetWorkflowTemplateResult{}, fmt.Errorf("%w: template ref is required", template.ErrInvalidTemplate)
 	}
-	tmpl, err := s.registry.Get(ctx, ref, version)
+	tmpl, err := s.registry.Get(ctx, ref)
 	if err != nil {
-		return GetWorkflowTemplateResult{}, fmt.Errorf("load Researchflow workflow template %q version %q: %w", ref, version, err)
+		return GetWorkflowTemplateResult{}, fmt.Errorf("load current Researchflow workflow template %q: %w", ref, err)
 	}
-	if tmpl.Ref != ref || tmpl.Version != version {
-		return GetWorkflowTemplateResult{}, ErrTemplateVersionMismatch
+	if tmpl.Ref != ref {
+		return GetWorkflowTemplateResult{}, fmt.Errorf("%w: template registry returned another ref", template.ErrInvalidTemplate)
 	}
 	fingerprint, err := template.Fingerprint(tmpl)
 	if err != nil {
@@ -55,9 +55,7 @@ func (s *GetWorkflowTemplateService) GetWorkflowTemplate(ctx context.Context, re
 	return GetWorkflowTemplateResult{Template: tmpl, Fingerprint: fingerprint}, nil
 }
 
-func validTemplateVersion(value string) bool {
-	return strings.TrimSpace(value) != "" && strings.TrimSpace(value) == value && len(value) <= 64
-}
+
 
 func validTemplateIdentity(value string) bool {
 	return strings.TrimSpace(value) != "" && strings.TrimSpace(value) == value && len(value) <= 255

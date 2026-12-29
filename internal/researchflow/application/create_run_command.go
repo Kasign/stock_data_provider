@@ -13,7 +13,6 @@ type CreateRunCommand struct {
 	SchemaVersion     string
 	IdempotencyKey    string
 	TemplateRef       string
-	TemplateVersion   string
 	InputSnapshotRefs []string
 	Parameters        json.RawMessage
 }
@@ -28,7 +27,6 @@ func (command CreateRunCommand) domainCommand() domain.CreateRunCommand {
 		SchemaVersion:     command.SchemaVersion,
 		IdempotencyKey:    command.IdempotencyKey,
 		TemplateRef:       command.TemplateRef,
-		TemplateVersion:   command.TemplateVersion,
 		InputSnapshotRefs: inputSnapshotRefs,
 		Parameters:        append(json.RawMessage(nil), command.Parameters...),
 	}
