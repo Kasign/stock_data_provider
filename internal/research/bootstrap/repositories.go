@@ -52,21 +52,6 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 	return &Repositories{contexts: contexts, evidence: evidence, claims: claims}, nil
 }
 
-// newsEvidenceQueryAdapter keeps the News Application Port translation inside Research.
-type newsEvidenceQueryAdapter struct {
-	reader newscontract.EvidenceReader
-}
-
-func (adapter newsEvidenceQueryAdapter) GetEvidence(
-	ctx context.Context,
-	request newscontract.GetEvidenceRequest,
-) (newscontract.ResearchEvidenceRecord, error) {
-	if adapter.reader == nil {
-		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAuthorizationUnavailable
-	}
-	return adapter.reader.Execute(ctx, request)
-}
-
 // NewServiceWithClaims assembles Research-owned repositories, News Evidence authorization,
 // and the Research Context authorization policy. callerRef must come from a trusted
 // Principal supplied by the Root; News authorization adaptation remains inside Research.
@@ -80,7 +65,7 @@ func NewServiceWithClaims(
 		callerRef == "" || callerRef != strings.TrimSpace(callerRef) {
 		return nil, errors.New("Research Application dependencies are incomplete")
 	}
-	authorizer, err := researchnews.NewAuthorizer(newsEvidenceQueryAdapter{reader: newsReader})
+	authorizer, err := researchnews.NewAuthorizer(newsReader)
 	if err != nil {
 		return nil, err
 	}
