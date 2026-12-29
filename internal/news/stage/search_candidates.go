@@ -1,4 +1,4 @@
-// Package stage adapts News Application use cases to versioned Researchflow outputs
+// Package stage adapts News Application use cases to Researchflow Stage outputs
 // without introducing a dependency from News to Researchflow.
 package stage
 
