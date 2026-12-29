@@ -162,12 +162,20 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	if read.TradingCalendarRef != nil {
 		warmup.CoverageTradingCalendarRef = *read.TradingCalendarRef
 	}
+	coverageCalendarQuality := read.CoverageEvidence.CalendarQualityStatus
+	if coverageCalendarQuality == "" {
+		coverageCalendarQuality = app.QualityUnknown
+	}
+	coverageBasis := read.CoverageEvidence.CoverageBasis
+	if coverageBasis == "" {
+		coverageBasis = "not_evaluated"
+	}
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
-		CalendarQualityStatus: read.CoverageEvidence.CalendarQualityStatus,
+		CalendarQualityStatus: coverageCalendarQuality,
 		ExpectedTradingDays: read.CoverageEvidence.ExpectedTradingDays,
 		RequestedLimit: len(warmup.TradingDates),
 		MinimumRequiredBars: read.CoverageEvidence.MinimumRequiredBars,
-		CoverageBasis: read.CoverageEvidence.CoverageBasis,
+		CoverageBasis: coverageBasis,
 		CoverageSufficient: read.CoverageEvidence.CoverageSufficient,
 		Warnings: append([]string{}, read.CoverageEvidence.Warnings...),
 	}
