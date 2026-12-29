@@ -164,3 +164,36 @@ func TestStrategyRunInputPreparerRejectsNilContext(t *testing.T) {
 		t.Fatal("nil context must not silently bypass strategy input preparation")
 	}
 }
+
+func TestStrategyRunInputPreparerRejectsMismatchedVersionIdentity(t *testing.T) {
+	cases := []struct {
+		name    string
+		version quantstrategy.Version
+	}{
+		{
+			name: "different strategy",
+			version: quantstrategy.Version{StrategyRef: "another-strategy", Number: 7},
+		},
+		{
+			name: "different version",
+			version: quantstrategy.Version{StrategyRef: "strategy-1", Number: 8},
+		},
+	}
+	input := json.RawMessage(`{"stages":{
+		"quant.factor":{"factor_codes":[],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
+		"quant.strategy.evaluate":{"strategy_ref":"strategy-1","strategy_version":7}
+	}}`)
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			preparer, err := NewStrategyRunInputPreparer(&strategyVersionReaderFake{version: testCase.version})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := preparer.PrepareCreateRunParameters(
+				context.Background(), time.Time{}, "", "quant.research", "", input,
+			); err == nil {
+				t.Fatal("mismatched strategy version identity must be rejected")
+			}
+		})
+	}
+}
