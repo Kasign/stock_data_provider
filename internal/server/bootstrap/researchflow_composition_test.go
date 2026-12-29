@@ -43,7 +43,7 @@ func TestResearchflowOwnerCompositionBuildsInternalOwnerServices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if composition.newsStage == nil || composition.createRun == nil || composition.getRun == nil || composition.cancelRun == nil {
+	if composition.execution == nil || composition.execution.newsCapabilities == nil || composition.createRun == nil || composition.getRun == nil || composition.cancelRun == nil {
 		t.Fatal("internal CreateRun/GetRun/CancelRun services must be composed together")
 	}
 	if composition.execution == nil || composition.execution.workflowSet == nil ||
