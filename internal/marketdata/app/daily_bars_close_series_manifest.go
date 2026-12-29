@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	dailyBarsCloseSeriesSnapshotRefPrefix     = "data_snapshot:sha256:"
+	dailyBarsCloseSeriesSnapshotRefPrefix = "data_snapshot:sha256:"
 )
 
 // DailyBarsCloseSeriesManifest 是 DATA-CTR-008 2.0.0 Manifest。
@@ -78,7 +78,7 @@ func BuildDailyBarsCloseSeriesSnapshot(input DailyBarsCloseSeriesInput, callerRe
 		return DailyBarsCloseSeriesSnapshot{}, err
 	}
 	manifest := DailyBarsCloseSeriesManifest{
-CallerRef:       callerRef,
+		CallerRef:       callerRef,
 		PurposeCode:     purposeCode,
 		Symbol:          input.Payload.Symbol,
 		StartDate:       input.Payload.StartDate,
@@ -115,7 +115,7 @@ CallerRef:       callerRef,
 // Verify 重新计算 PayloadFingerprint、ManifestFingerprint 和组合 SnapshotRef，拒绝任何内容漂移。
 func (snapshot DailyBarsCloseSeriesSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("daily-bars snapshot manifest caller or purpose is invalid")
 	}
 	if !validCloseSeriesDate(manifest.StartDate) || !validCloseSeriesDate(manifest.EndDate) || manifest.StartDate > manifest.EndDate {
