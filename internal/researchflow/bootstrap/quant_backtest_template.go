@@ -65,9 +65,9 @@ func buildQuantBacktestWorkflowTemplate(
 	value := template.WorkflowTemplate{
 		Ref:                  quantBacktestWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
-		ParameterSchemaRef:    quantBacktestParameterSchemaRef,
+		ParameterSchemaRef:        quantBacktestParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{},
 			Applicability: template.ApplicabilityRule{
