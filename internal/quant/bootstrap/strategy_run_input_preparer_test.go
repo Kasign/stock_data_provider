@@ -171,11 +171,11 @@ func TestStrategyRunInputPreparerRejectsMismatchedVersionIdentity(t *testing.T) 
 		version quantstrategy.Version
 	}{
 		{
-			name: "different strategy",
+			name:    "different strategy",
 			version: quantstrategy.Version{StrategyRef: "another-strategy", Number: 7},
 		},
 		{
-			name: "different version",
+			name:    "different version",
 			version: quantstrategy.Version{StrategyRef: "strategy-1", Number: 8},
 		},
 	}
