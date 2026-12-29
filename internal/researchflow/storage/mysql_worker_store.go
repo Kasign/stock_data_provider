@@ -46,7 +46,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	err = tx.QueryRowContext(ctx, `SELECT
 		i.caller_ref,
 		r.run_ref, r.schema_version, r.status, r.version, r.system_as_of, r.deadline_at,
-		r.template_ref, r.template_version, r.template_fingerprint, r.input_snapshot_refs,
+		r.template_ref, r.template_fingerprint, r.input_snapshot_refs,
 		r.resolved_template_snapshot, r.parameters_snapshot, r.correlation_id, r.created_at,
 		r.started_at, r.originating_request_id, r.result_summary_ref, r.termination_reason
 		FROM researchflow_runs r
@@ -56,7 +56,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	).Scan(
 		&authenticatedCallerRef,
 		&run.Ref, &run.SchemaVersion, &runStatus, &run.Version, &systemAsOf, &deadlineAt,
-		&run.TemplateRef, &run.TemplateVersion, &run.TemplateFingerprint,
+		&run.TemplateRef, &run.TemplateFingerprint,
 		&inputRefsJSON, &resolvedJSON, &parametersJSON, &run.CorrelationID, &createdAt,
 		&startedAt, &originatingRequestID, &resultSummaryRef, &terminationReason,
 	)
@@ -109,7 +109,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	if err := json.Unmarshal([]byte(resolvedJSON), &resolved); err != nil {
 		return application.StageExecutionSnapshot{}, fmt.Errorf("decode Researchflow resolved template snapshot: %w", err)
 	}
-	if resolved.Ref != run.TemplateRef || resolved.Version != run.TemplateVersion ||
+	if resolved.Ref != run.TemplateRef ||
 		resolved.Fingerprint != run.TemplateFingerprint {
 		return application.StageExecutionSnapshot{}, errors.New("Researchflow resolved template identity differs from Run")
 	}
@@ -136,7 +136,7 @@ func (r *MySQLRunRepository) LoadStageExecutionSnapshot(
 	}
 	return application.StageExecutionSnapshot{
 		Run: run, Stage: stage, AuthenticatedCallerRef: authenticatedCallerRef,
-		OutputRegistryVersion: resolved.OutputRegistryVersion,
+		OutputRegistryFingerprint: resolved.OutputRegistryFingerprint,
 		// Parameter scope comes from the persisted resolved template, never from
 		// the mutable registry, so a template edit cannot change how an existing
 		// Run's parameters are routed.
@@ -276,8 +276,7 @@ func workerStageOutputToStorage(input *application.StageOutputCommit) *StageOutp
 		return nil
 	}
 	return &StageOutputCommit{
-		Envelope: input.Envelope, RegistryVersion: input.RegistryVersion,
-		RegistryFingerprint: input.RegistryFingerprint,
+		Envelope: input.Envelope, RegistryFingerprint: input.RegistryFingerprint,
 		PayloadSchemaRef:    input.PayloadSchemaRef, QualitySummarySchemaRef: input.QualitySummarySchemaRef,
 	}
 }

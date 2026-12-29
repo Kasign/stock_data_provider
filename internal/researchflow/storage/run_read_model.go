@@ -19,7 +19,6 @@ func runReadModelFromDomain(run domain.Run, stages []domain.Stage) application.R
 			SystemAsOf:           run.SystemAsOf.UTC(),
 			DeadlineAt:           run.DeadlineAt.UTC(),
 			TemplateRef:          run.TemplateRef,
-			TemplateVersion:      run.TemplateVersion,
 			TemplateFingerprint:  run.TemplateFingerprint,
 			InputSnapshotRefs:    readModelStrings(run.InputSnapshotRefs),
 			ResultSummaryRef:     readModelStringPointer(run.ResultSummaryRef),

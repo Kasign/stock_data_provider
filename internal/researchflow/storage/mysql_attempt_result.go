@@ -158,8 +158,7 @@ func (r *MySQLRunRepository) CommitAttemptResult(ctx context.Context, input Atte
 		}
 		if envelope.RunRef != input.RunRef || envelope.StageRef != input.StageRef ||
 			envelope.AttemptRef != input.AttemptRef || envelope.StageCode != stageCode ||
-			envelope.TemplateVersion != templateVersion || resolved.Version != templateVersion ||
-			resolved.OutputRegistryVersion != input.StageOutput.RegistryVersion ||
+			resolved.OutputRegistryFingerprint != input.StageOutput.RegistryFingerprint ||
 			envelope.CompletedAt.After(now) || envelope.CompletedAt.Before(startedAt) {
 			return errors.New("Researchflow Stage Output envelope identity differs from locked execution records")
 		}

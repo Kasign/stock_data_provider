@@ -106,7 +106,7 @@ func (r *MySQLRunRepository) CreateRunAtomic(
 		return application.CreateRunResult{}, err
 	}
 	var existingRunRef, existingFingerprint string
-	err = tx.QueryRowContext(ctx, `SELECT run_ref, request_fingerprint
+	err = queryer.QueryRowContext(ctx, `SELECT run_ref, request_fingerprint
 		FROM researchflow_run_idempotency
 		WHERE caller_ref = ? AND operation = ? AND idempotency_key = ?`,
 		record.Scope.CallerRef, record.Scope.Operation, record.Scope.Key,
@@ -917,7 +917,9 @@ func insertResearchflowStage(ctx context.Context, tx *sql.Tx, stage domain.Stage
 	return nil
 }
 
-func readDatabaseUTC(tx *sql.Tx, ctx context.Context) (time.Time, error) {
+func readDatabaseUTC(queryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, ctx context.Context) (time.Time, error) {
 	return mariadbtime.ReadUTC(ctx, tx)
 }
 

@@ -134,7 +134,6 @@ type Dependencies struct {
 	QuantStageResultTypes map[string]string
 	NewsStageCode         string
 	TemplateRef           string
-	TemplateVersion       string
 	// CallerRef is the trusted service principal under which the Run executes.
 	CallerRef string
 	Purpose   string
@@ -156,7 +155,6 @@ func NewProjector(deps Dependencies) (*Projector, error) {
 		deps.IDs == nil || deps.NowUTC == nil || deps.QuantRules == nil || !validQuantStageResultTypes(deps.QuantStageResultTypes) ||
 		strings.TrimSpace(deps.NewsStageCode) == "" || deps.NewsStageCode != strings.TrimSpace(deps.NewsStageCode) ||
 		strings.TrimSpace(deps.TemplateRef) == "" || deps.TemplateRef != strings.TrimSpace(deps.TemplateRef) ||
-		strings.TrimSpace(deps.TemplateVersion) == "" || deps.TemplateVersion != strings.TrimSpace(deps.TemplateVersion) ||
 		strings.TrimSpace(deps.CallerRef) == "" || strings.TrimSpace(deps.Purpose) == "" {
 		return nil, ErrProjectorConfig
 	}
@@ -182,7 +180,7 @@ func (p *Projector) ProjectRunResult(
 	request application.RunResultProjectionRequest,
 ) (*application.RunResultProjection, error) {
 	if p == nil || ctx == nil ||
-		request.TemplateRef != p.deps.TemplateRef || request.TemplateVersion != p.deps.TemplateVersion ||
+		request.TemplateRef != p.deps.TemplateRef ||
 		strings.TrimSpace(request.RunRef) == "" || request.SystemAsOf.IsZero() ||
 		request.SystemAsOf.Location() != time.UTC || request.DeadlineAt.IsZero() ||
 		request.DeadlineAt.Location() != time.UTC {
