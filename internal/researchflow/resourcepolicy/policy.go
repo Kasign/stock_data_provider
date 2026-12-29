@@ -13,16 +13,12 @@ import (
 )
 
 const (
-	NewsSearchConfiguredProvidersRef = "news.search.configured-providers@1.0.0"
-	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources@1.0.0"
-	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers@1.0.0"
+	NewsSearchConfiguredProvidersRef = "news.search.configured-providers"
+	NewsFeedConfiguredSourcesRef     = "news.feed.configured-sources"
+	QuantDailyBarsProvidersRef       = "quant.daily-bars.configured-providers"
 	// ReportResearchCompositeRef authorizes one report-bearing Run to use the
 	// trusted Feed sources and the DailyBars providers together.
-	ReportResearchCompositeRef  = "report.research.resources@1.0.0"
-	newsSearchPolicyVersion     = "1.0.0"
-	newsFeedPolicyVersion       = "1.0.0"
-	quantDailyBarsPolicyVersion = "1.0.0"
-	reportResearchPolicyVersion = "1.0.0"
+	ReportResearchCompositeRef  = "report.research.resources"
 	maxSourceEndpointRefs       = 32
 )
 
@@ -48,7 +44,6 @@ type Snapshot struct {
 
 type definition struct {
 	Ref          string `json:"ref"`
-	Version      string `json:"version"`
 	ResourceType string `json:"resource_type"`
 	Selection    string `json:"selection"`
 }
@@ -61,22 +56,22 @@ type Registry struct {
 func NewRegistry() (*Registry, error) {
 	definitions := []definition{
 		{
-			Ref: NewsSearchConfiguredProvidersRef, Version: newsSearchPolicyVersion,
+			Ref: NewsSearchConfiguredProvidersRef,
 			ResourceType: "news.provider",
 			Selection:    "server_successfully_assembled_provider_set_at_run_creation",
 		},
 		{
-			Ref: NewsFeedConfiguredSourcesRef, Version: newsFeedPolicyVersion,
+			Ref: NewsFeedConfiguredSourcesRef,
 			ResourceType: "news.feed_catalog",
 			Selection:    "server_successfully_assembled_trusted_feed_source_catalog_at_run_creation",
 		},
 		{
-			Ref: QuantDailyBarsProvidersRef, Version: quantDailyBarsPolicyVersion,
+			Ref: QuantDailyBarsProvidersRef,
 			ResourceType: "marketdata.daily_bars_provider",
 			Selection:    "server_successfully_assembled_daily_bars_provider_set_at_run_creation",
 		},
 		{
-			Ref: ReportResearchCompositeRef, Version: reportResearchPolicyVersion,
+			Ref: ReportResearchCompositeRef,
 			ResourceType: "composite.report_research_resources",
 			Selection:    "server_successfully_assembled_feed_catalog_and_daily_bars_providers_at_run_creation",
 		},
@@ -96,7 +91,7 @@ func NewRegistry() (*Registry, error) {
 	return registry, nil
 }
 
-// Resolve snapshots the successfully assembled Provider inventory for one exact policy version.
+// Resolve snapshots the successfully assembled Provider inventory for the current policy definition.
 func (r *Registry) Resolve(ref string, providerCodes []string) (Snapshot, error) {
 	if r == nil {
 		return Snapshot{}, ErrPolicyNotFound
