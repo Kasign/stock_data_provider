@@ -200,10 +200,25 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	warmup.Sources = warmupInput.Sources
 	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.Warnings...)
 	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.CoverageEvidence.Warnings...)
+	selectedDates := make(map[string]bool, len(warmup.TradingDates))
+	for _, date := range warmup.TradingDates {
+		selectedDates[date] = true
+	}
+	calendarMismatch := false
+	for _, bar := range warmup.Bars {
+		if !selectedDates[bar.TradeDate] {
+			calendarMismatch = true
+			break
+		}
+	}
+	if calendarMismatch {
+		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_calendar_date_mismatch")
+	}
 	if len(warmup.TradingDates) < 20 {
 		warmup.Status = "insufficient"
 	} else if len(warmup.Bars) == len(warmup.TradingDates) &&
-		len(warmup.ExcludedBars) == 0 && warmupInput.Payload.QualityStatus == app.QualityValid &&
+		len(warmup.ExcludedBars) == 0 && !calendarMismatch &&
+		warmupInput.Payload.QualityStatus == app.QualityValid &&
 		warmup.CoverageEvidence.ExpectedTradingDays == len(warmup.TradingDates) &&
 		warmup.CoverageEvidence.CoverageSufficient &&
 		warmup.CalendarQualityStatus == app.QualityValid &&
