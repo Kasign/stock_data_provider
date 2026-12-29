@@ -96,11 +96,11 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 
 // StrategyDailyBacktestInput 是单证券日频回测的应用输入；Bars 必须来自调用方已授权读取的 Data Snapshot。
 type StrategyDailyBacktestInput struct {
-	Version       strategy.Version
-	SecurityID    string
-	StartDate     string
-	EndDate       string
-	SystemAsOf    string
+	Version    strategy.Version
+	SecurityID string
+	StartDate  string
+	EndDate    string
+	SystemAsOf string
 	// WarmupBars 只参与指标历史计算，不进入模拟引擎、决策日期或权益账本。
 	WarmupBars    []StrategyDailyBar
 	Bars          []StrategyDailyBar
