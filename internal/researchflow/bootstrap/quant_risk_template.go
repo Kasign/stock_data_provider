@@ -76,7 +76,7 @@ func buildQuantRiskWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantRiskApplicabilityRuleRef,
+				RuleRef: quantRiskApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantRiskRetryPolicyRef,
