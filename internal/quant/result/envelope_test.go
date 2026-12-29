@@ -179,12 +179,12 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 	}
 }
 
-func TestDecodePayloadRejectsUnregisteredTypeAndVersion(t *testing.T) {
+func TestDecodePayloadRejectsUnregisteredTypeAndInvalidPayload(t *testing.T) {
 	valid := json.RawMessage(`{"trend_code":"x"}`)
 	if _, err := DecodePayload("stock", valid); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unregistered result_type error = %v", err)
 	}
-	if _, err := DecodePayload("trend", valid); !errors.Is(err, ErrUnsupportedPayload) {
+	if _, err := DecodePayload("trend", valid); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("unexpected trend payload decode error = %v", err)
 	}
 	unknownField := json.RawMessage(`{"trend_code":"x","unknown":"value"}`)
