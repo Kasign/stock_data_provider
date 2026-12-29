@@ -15,7 +15,6 @@ const LimitPoolFactsManifestSchemaVersion = "2.0.0"
 // trade_date 是该池所属交易日，observed_at 是来源数据就绪时刻，
 // system_as_of 是绑定当前 Run 的研究截止时刻；本地采集观察时间保留在 Payload.SystemObservedAt。
 type LimitPoolFactsManifest struct {
-	SchemaVersion       string                       `json:"schema_version"`
 	SnapshotRef         string                       `json:"snapshot_ref"`
 	ManifestFingerprint string                       `json:"manifest_fingerprint"`
 	CallerRef           string                       `json:"caller_ref"`
@@ -35,7 +34,6 @@ type LimitPoolFactsSnapshot struct {
 }
 
 type limitPoolFactsManifestFingerprintInput struct {
-	SchemaVersion string                       `json:"schema_version"`
 	CallerRef     string                       `json:"caller_ref"`
 	PurposeCode   string                       `json:"purpose_code"`
 	Symbol        string                       `json:"symbol"`
@@ -76,8 +74,7 @@ func BuildLimitPoolFactsSnapshot(
 		return LimitPoolFactsSnapshot{}, err
 	}
 	manifest := LimitPoolFactsManifest{
-		SchemaVersion: LimitPoolFactsManifestSchemaVersion,
-		CallerRef:     callerRef, PurposeCode: purposeCode,
+CallerRef:     callerRef, PurposeCode: purposeCode,
 		Symbol: payload.Symbol, TradeDate: payload.TradeDate,
 		ObservedAt: payload.ObservedAt.UTC().Format(time.RFC3339Nano),
 		SystemAsOf: systemAsOf.UTC().Format(time.RFC3339Nano),
@@ -109,10 +106,7 @@ func BuildLimitPoolFactsSnapshot(
 // Verify 重新计算三个指纹并校验身份、交易日与时间绑定。
 func (snapshot LimitPoolFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-	if manifest.SchemaVersion != LimitPoolFactsManifestSchemaVersion {
-		return errors.New("limit-pool facts manifest schema_version mismatch")
-	}
-	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("limit-pool facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -175,7 +169,6 @@ func fingerprintLimitPoolFactsPayload(payload LimitPoolFactsPayload) (string, er
 
 func fingerprintLimitPoolFactsManifest(manifest LimitPoolFactsManifest) (string, error) {
 	input := limitPoolFactsManifestFingerprintInput{
-		SchemaVersion: manifest.SchemaVersion,
 		CallerRef:     manifest.CallerRef, PurposeCode: manifest.PurposeCode,
 		Symbol: manifest.Symbol, TradeDate: manifest.TradeDate,
 		ObservedAt: manifest.ObservedAt, SystemAsOf: manifest.SystemAsOf,
