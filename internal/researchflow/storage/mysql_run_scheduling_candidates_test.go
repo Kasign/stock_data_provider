@@ -64,7 +64,7 @@ func TestMariaDBListSchedulableRunRefsUsesKeysetAndSkipsInactiveRuns(t *testing.
 			Run: domain.Run{
 				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "scheduler-candidate-template",
+				TemplateRef:         "scheduler-candidate-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "scheduler-candidate-correlation-" + suffix,
 			},
