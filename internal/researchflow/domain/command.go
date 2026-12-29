@@ -19,9 +19,9 @@ var (
 )
 
 func ValidateCreateRunCommand(cmd CreateRunCommand, allowEmptyInputs bool) error {
-	if strings.TrimSpace(cmd.SchemaVersion) == "" || strings.TrimSpace(cmd.IdempotencyKey) == "" ||
+	if strings.TrimSpace(cmd.IdempotencyKey) == "" ||
 		len(cmd.IdempotencyKey) > 128 || strings.TrimSpace(cmd.TemplateRef) == "" {
-		return fmt.Errorf("%w: schema, idempotency key and exact template identity are required", ErrInvalidCommand)
+		return fmt.Errorf("%w: idempotency key and exact template identity are required", ErrInvalidCommand)
 	}
 	if _, err := canonicalInputSnapshotRefs(cmd.InputSnapshotRefs, allowEmptyInputs); err != nil {
 		return err
@@ -75,11 +75,10 @@ func RequestFingerprint(callerRef string, cmd CreateRunCommand) (string, error) 
 	payload := struct {
 		CallerRef         string          `json:"caller_ref"`
 		Operation         string          `json:"operation"`
-		SchemaVersion     string          `json:"schema_version"`
 		TemplateRef       string          `json:"template_ref"`
 		InputSnapshotRefs []string        `json:"input_snapshot_refs"`
 		Parameters        json.RawMessage `json:"parameters"`
-	}{callerRef, "CreateRun", cmd.SchemaVersion, cmd.TemplateRef, refs, bytes.TrimSpace(cmd.Parameters)}
+	}{callerRef, "CreateRun", cmd.TemplateRef, refs, bytes.TrimSpace(cmd.Parameters)}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return "", fmt.Errorf("encode create run fingerprint: %w", err)
