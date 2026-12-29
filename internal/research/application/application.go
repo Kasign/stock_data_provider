@@ -37,15 +37,15 @@ type IDGenerator interface {
 // Public DTOs deliberately use Application-owned scalar/enumeration fields.
 // No Domain Entity or Repository type crosses this boundary.
 type ContextSectionRef struct {
-	SectionID      string    `json:"section_id"`
-	SourceOwner    string    `json:"source_owner"`
-	SourceRefs     []string  `json:"source_refs"`
-	EvidenceRefs   []string  `json:"evidence_refs"`
-	QualityStatus  string    `json:"quality_status"`
-	Required       bool      `json:"required"`
-	Included       bool      `json:"included"`
-	AssembledAt    time.Time `json:"assembled_at"`
-	SystemAsOf     time.Time `json:"system_as_of"`
+	SectionID     string    `json:"section_id"`
+	SourceOwner   string    `json:"source_owner"`
+	SourceRefs    []string  `json:"source_refs"`
+	EvidenceRefs  []string  `json:"evidence_refs"`
+	QualityStatus string    `json:"quality_status"`
+	Required      bool      `json:"required"`
+	Included      bool      `json:"included"`
+	AssembledAt   time.Time `json:"assembled_at"`
+	SystemAsOf    time.Time `json:"system_as_of"`
 }
 type ContextOmittedSection struct {
 	SectionID   string   `json:"section_id"`
