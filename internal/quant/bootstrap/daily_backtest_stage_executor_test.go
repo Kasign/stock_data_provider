@@ -262,14 +262,14 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		StageCode: QuantDailyBacktestStageCode, SystemAsOf: asOf,
 		Parameters: func() json.RawMessage {
 			encoded, _ := json.Marshal(struct {
-				Symbol             string                    `json:"symbol"`
-				StartDate          string                    `json:"start_date"`
-				EndDate            string                    `json:"end_date"`
-				Limit              int                       `json:"limit"`
-				StrategyRef        string                    `json:"strategy_ref"`
-				StrategyVersion    uint64                    `json:"strategy_version"`
-				StrategyDefinition quantstrategy.Definition  `json:"strategy_definition"`
-				Config             quantbacktest.Config      `json:"config"`
+				Symbol             string                   `json:"symbol"`
+				StartDate          string                   `json:"start_date"`
+				EndDate            string                   `json:"end_date"`
+				Limit              int                      `json:"limit"`
+				StrategyRef        string                   `json:"strategy_ref"`
+				StrategyVersion    uint64                   `json:"strategy_version"`
+				StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
+				Config             quantbacktest.Config     `json:"config"`
 			}{
 				Symbol: "600036.SH", StartDate: "2026-01-01", EndDate: "2026-01-09", Limit: 100,
 				StrategyRef: "strategy_backtest_test", StrategyVersion: 1,

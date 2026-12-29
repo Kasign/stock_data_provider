@@ -18,14 +18,14 @@ import (
 const QuantDailyBacktestStageCode = quantstage.DailyBacktestStageCode
 
 type dailyBacktestStageParameters struct {
-	Symbol          string               `json:"symbol"`
-	StartDate       string               `json:"start_date"`
-	EndDate         string               `json:"end_date"`
-	Limit           int                  `json:"limit"`
-	StrategyRef     string               `json:"strategy_ref"`
-	StrategyVersion   uint64               `json:"strategy_version"`
-	StrategyDefinition json.RawMessage    `json:"strategy_definition"`
-	Config            quantbacktest.Config `json:"config"`
+	Symbol             string               `json:"symbol"`
+	StartDate          string               `json:"start_date"`
+	EndDate            string               `json:"end_date"`
+	Limit              int                  `json:"limit"`
+	StrategyRef        string               `json:"strategy_ref"`
+	StrategyVersion    uint64               `json:"strategy_version"`
+	StrategyDefinition json.RawMessage      `json:"strategy_definition"`
+	Config             quantbacktest.Config `json:"config"`
 }
 
 type dailyBacktestApplication interface {

@@ -172,7 +172,6 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	return prepared, nil
 }
 
-
 func (p *StrategyRunInputPreparer) prepareBacktestParameters(
 	ctx context.Context, parameters json.RawMessage,
 ) (json.RawMessage, error) {

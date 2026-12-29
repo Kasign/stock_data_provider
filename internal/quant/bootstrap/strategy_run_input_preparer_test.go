@@ -92,26 +92,29 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	}
 }
 
-
 func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.T) {
 	definition := quantstrategy.Definition{
 		Name: "backtest snapshot", RuleSetVersion: quantstrategy.RuleSetVersionV2,
 		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
-		Rules: json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
-		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
+		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
+		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
 	reader := &strategyVersionReaderFake{version: quantstrategy.Version{
 		StrategyRef: "strategy-backtest", Number: 3, Definition: definition,
 	}}
 	preparer, err := NewStrategyRunInputPreparer(reader)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	input := json.RawMessage(`{"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy-backtest","strategy_version":3,"config":{"initial_cash":"100000"}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.backtest", "", input)
 	if err != nil { t.Fatal(err) }
 	var got struct {
 		StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
 	}
-	if err := json.Unmarshal(prepared, &got); err != nil { t.Fatal(err) }
+	if err := json.Unmarshal(prepared, &got); err != nil {
+		t.Fatal(err)
+	}
 	if got.StrategyDefinition.Name != definition.Name ||
 		string(got.StrategyDefinition.Rules) != string(definition.Rules) {
 		t.Fatalf("standalone backtest did not freeze its strategy definition: %+v", got.StrategyDefinition)
@@ -120,7 +123,6 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 		t.Fatalf("backtest preparer did not load the current strategy: %+v", reader)
 	}
 }
-
 
 func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 	reader := &strategyVersionReaderFake{version: quantstrategy.Version{

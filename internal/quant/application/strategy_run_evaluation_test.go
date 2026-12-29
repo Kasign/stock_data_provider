@@ -211,7 +211,6 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 	}
 }
 
-
 func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)
 	versionReader := &strategyRunVersionReader{version: version}
@@ -226,13 +225,17 @@ func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *test
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.080000000001"),
 	}}
 	usecase, err := NewEvaluateStrategyForRun(versionReader, runReader, resultReader, newTestStrategyEvaluator(t))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	evaluation, err := usecase.ExecuteForStageWithDefinition(
 		context.Background(), "run_123", "stage_strategy_snapshot",
 		version.StrategyRef, version.Number, version.Definition,
 	)
-	if err != nil { t.Fatalf("ExecuteForStageWithDefinition() error = %v", err) }
+	if err != nil {
+		t.Fatalf("ExecuteForStageWithDefinition() error = %v", err)
+	}
 	if versionReader.ref != "" || versionReader.number != 0 {
 		t.Fatalf("frozen Stage evaluation unexpectedly read strategy repository: %+v", versionReader)
 	}
@@ -241,7 +244,6 @@ func TestEvaluateStrategyForRunUsesFrozenDefinitionWithoutRepositoryRead(t *test
 		t.Fatalf("frozen strategy definition was not evaluated: %+v", evaluation)
 	}
 }
-
 
 func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	version := testStrategyVersion(strategy.CombineAll)

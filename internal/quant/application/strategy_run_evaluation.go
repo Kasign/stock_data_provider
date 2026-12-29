@@ -130,7 +130,6 @@ func (usecase *EvaluateStrategyForRun) ExecuteForStage(
 	return usecase.evaluate(ctx, runRef, strategyRef, strategyVersion, run.SystemAsOf)
 }
 
-
 // ExecuteForStageWithDefinition 使用创建 Run 时冻结的策略定义执行，不再读取可变策略仓库。
 func (usecase *EvaluateStrategyForRun) ExecuteForStageWithDefinition(
 	ctx context.Context, runRef, stageRef, strategyRef string,
