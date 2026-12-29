@@ -15,7 +15,7 @@ import (
 )
 
 // quantStrategyHTTPHandler 只负责把 Owner 的 HTTP 请求转换为 Quant 策略定义用例。
-// 规则校验、版本追加和持久化都由 Quant Application/Repository 完成，Server 不复制领域逻辑。
+// 定义校验、覆盖更新和持久化都由 Quant Application/Repository 完成，Server 不复制领域逻辑。
 type quantStrategyHTTPHandler struct {
 	authenticator ownerSessionRequestAuthenticator
 	cookieName    string

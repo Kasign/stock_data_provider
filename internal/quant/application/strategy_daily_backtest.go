@@ -24,7 +24,7 @@ type StrategyDailyBar struct {
 	QualityStatus string
 }
 
-// EvaluateDailyBars 使用指定交易日及其之前的日线收盘价评估固定策略版本。
+// EvaluateDailyBars 使用指定交易日及其之前的日线收盘价评估当前策略定义。
 // 调用方必须只传入截至 tradeDate 的有效日线；历史回测不能把未来 K 线传入本方法。
 func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 	value strategy.Strategy,

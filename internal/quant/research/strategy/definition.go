@@ -14,7 +14,6 @@ import (
 
 // ErrInvalidDefinition 表示策略规则或参数文档不符合当前基础结构。
 // ErrInvalidReference 表示策略引用不符合数据库主键格式。
-// ErrNotFound 表示指定策略或版本不存在。
 // ErrNotFound 表示指定策略不存在。
 var (
 	ErrInvalidDefinition       = errors.New("invalid Quant strategy definition")
