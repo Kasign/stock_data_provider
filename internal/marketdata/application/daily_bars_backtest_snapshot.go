@@ -19,22 +19,21 @@ type DailyBarsBacktestSnapshotReferences struct {
 }
 
 // DailyBarsBacktestSnapshotCreator 在同一 Run PIT 截止时间下读取正式与预热行情，再构建不可变快照并签发授权。
-type dailyBarsBacktestReader interface {
-	app.DailyBarsV2Reader
-	app.TradingCalendarReader
-}
-
 type DailyBarsBacktestSnapshotCreator struct {
-	reader     dailyBarsBacktestReader
-	repository snapshotport.DailyBarsBacktestSnapshotRepository
-	owner      *DataAuthorizationOwner
+	reader         app.DailyBarsV2Reader
+	calendarReader app.TradingCalendarReader
+	repository     snapshotport.DailyBarsBacktestSnapshotRepository
+	owner          *DataAuthorizationOwner
 }
 
-func NewDailyBarsBacktestSnapshotCreator(reader dailyBarsBacktestReader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
+func NewDailyBarsBacktestSnapshotCreator(reader app.DailyBarsV2Reader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
 	if reader == nil || repository == nil || owner == nil {
 		return nil, errors.New("daily-bars backtest snapshot creator unavailable")
 	}
-	return &DailyBarsBacktestSnapshotCreator{reader: reader, repository: repository, owner: owner}, nil
+	calendarReader, _ := reader.(app.TradingCalendarReader)
+	return &DailyBarsBacktestSnapshotCreator{
+		reader: reader, calendarReader: calendarReader, repository: repository, owner: owner,
+	}, nil
 }
 func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app.DailyBarsQuery, purpose string) (DailyBarsBacktestSnapshotReferences, error) {
 	if c == nil || c.reader == nil || c.repository == nil || c.owner == nil || ctx == nil {
@@ -77,6 +76,10 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		Sources:          []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
 		ExcludedBars: []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
 	}
+	if c.calendarReader == nil {
+		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_reader_unavailable")
+		return warmup
+	}
 	if cutoff == nil || cutoff.IsZero() {
 		warmup.Warnings = append(warmup.Warnings, "warmup_pit_cutoff_unavailable")
 		return warmup
@@ -92,7 +95,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	foundCalendar := false
 	for spanDays <= 365 {
 		rangeStart := end.AddDate(0, 0, -spanDays+1).Format("2006-01-02")
-		candidate, readErr := c.reader.GetTradingCalendarAsOf(ctx, rangeStart, end.Format("2006-01-02"), *cutoff)
+		candidate, readErr := c.calendarReader.GetTradingCalendarAsOf(ctx, rangeStart, end.Format("2006-01-02"), *cutoff)
 		if readErr != nil {
 			warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_unavailable: "+readErr.Error())
 			break
