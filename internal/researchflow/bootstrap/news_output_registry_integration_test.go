@@ -48,7 +48,7 @@ func (e registryTestNewsExecutor) ExecuteStage(
 		AttemptStatus: stageport.AttemptSucceeded,
 		StageStatus:   stageport.StageSucceeded,
 		ProviderResult: &stageport.ProviderResult{
-			OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
+			OutputType: result.OutputType,
 			Payload: result.Payload, QualitySummary: result.QualitySummary,
 		},
 	}, nil
