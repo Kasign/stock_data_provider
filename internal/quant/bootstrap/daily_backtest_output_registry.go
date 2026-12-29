@@ -16,8 +16,8 @@ func DailyBacktestOutputDescriptor() stageport.OutputRegistryDescriptor {
 		Entries: []stageport.OutputEntry{{
 			StageCode:               QuantDailyBacktestStageCode,
 			OutputType:              quantstage.DailyBacktestOutputType,
-			PayloadSchemaRef:        "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.1.0.schema.json",
-			QualitySummarySchemaRef: "doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
+			PayloadSchemaRef:        "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output.schema.json",
+			QualitySummarySchemaRef: "doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary.schema.json",
 			PayloadValidator: stageport.PayloadValidator(func(value json.RawMessage) error {
 				return quantstage.ValidateDailyBacktestOutputJSON(value)
 			}),
