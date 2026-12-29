@@ -81,7 +81,7 @@ func (newsSearchApplicabilityEvaluator) Evaluate(
 		return false, "", err
 	}
 	if rule.RuleRef != newsSearchApplicabilityRuleRef {
-		return false, "", fmt.Errorf("%w: %s@%s", errUnsupportedNewsSearchApplicabilityRule, rule.RuleRef, rule.RuleVersion)
+		return false, "", fmt.Errorf("%w: %s", errUnsupportedNewsSearchApplicabilityRule, rule.RuleRef)
 	}
 	// This rule is intentionally unconditional: the first production workflow
 	// represented by this rule is a News Search workflow, so its News discovery
