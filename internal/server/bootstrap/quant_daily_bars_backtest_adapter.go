@@ -60,6 +60,20 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		EndDate             string `json:"end_date"`
 		SystemAsOf          string `json:"system_as_of"`
 		AdjustmentBasis     string `json:"adjustment_basis"`
+		CoverageEvidence struct {
+			CalendarQualityStatus string   `json:"calendar_quality_status"`
+			ExpectedTradingDays   int      `json:"expected_trading_days"`
+			RequestedLimit        int      `json:"requested_limit"`
+			MinimumRequiredBars   int      `json:"minimum_required_bars"`
+			CoverageBasis         string   `json:"coverage_basis"`
+			CoverageSufficient    bool     `json:"coverage_sufficient"`
+			Warnings              []string `json:"warnings"`
+		} `json:"coverage_evidence"`
+		ExcludedBars []struct {
+			TradeDate string `json:"trade_date"`
+			SourceRef string `json:"source_ref"`
+			Reason    string `json:"reason"`
+		} `json:"excluded_bars"`
 		Warmup              struct {
 			Status                     string `json:"status"`
 			StartDate                  string `json:"start_date"`
@@ -136,6 +150,25 @@ func (a *quantDailyBarsBacktestAdapter) VerifyPersistedDailyBacktestOutput(ctx c
 		!reflect.DeepEqual(output.Warmup.CoverageEvidence.Warnings, coverage.Warnings) ||
 		!reflect.DeepEqual(output.Warmup.Warnings, warmup.Warnings) {
 		return errors.New("persisted daily backtest warm-up summary does not match its original Data Snapshot")
+	}
+	coverage := snapshot.Payload.CoverageEvidence
+	if output.CoverageEvidence.CalendarQualityStatus != string(coverage.CalendarQualityStatus) ||
+		output.CoverageEvidence.ExpectedTradingDays != coverage.ExpectedTradingDays ||
+		output.CoverageEvidence.RequestedLimit != coverage.RequestedLimit ||
+		output.CoverageEvidence.MinimumRequiredBars != coverage.MinimumRequiredBars ||
+		output.CoverageEvidence.CoverageBasis != coverage.CoverageBasis ||
+		output.CoverageEvidence.CoverageSufficient != coverage.CoverageSufficient ||
+		!reflect.DeepEqual(output.CoverageEvidence.Warnings, coverage.Warnings) {
+		return errors.New("persisted daily backtest coverage evidence does not match its original Data Snapshot")
+	}
+	if len(output.ExcludedBars) != len(snapshot.Payload.ExcludedBars) {
+		return errors.New("persisted daily backtest excluded-date evidence does not match its original Data Snapshot")
+	}
+	for index, excluded := range output.ExcludedBars {
+		original := snapshot.Payload.ExcludedBars[index]
+		if excluded.TradeDate != original.TradeDate || excluded.SourceRef != original.SourceRef || excluded.Reason != original.Reason {
+			return fmt.Errorf("persisted daily backtest excluded-date evidence %d does not match its original Data Snapshot", index)
+		}
 	}
 	if len(output.Result.Daily) != len(snapshot.Payload.Bars) {
 		return errors.New("persisted daily backtest equity ledger does not cover the original Data Snapshot")

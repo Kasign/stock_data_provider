@@ -54,6 +54,18 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		"end_date":             snapshot.Manifest.EndDate,
 		"system_as_of":         snapshot.Manifest.SystemAsOf,
 		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
+		"coverage_evidence": map[string]any{
+			"calendar_quality_status": string(snapshot.Payload.CoverageEvidence.CalendarQualityStatus),
+			"expected_trading_days": snapshot.Payload.CoverageEvidence.ExpectedTradingDays,
+			"requested_limit": snapshot.Payload.CoverageEvidence.RequestedLimit,
+			"minimum_required_bars": snapshot.Payload.CoverageEvidence.MinimumRequiredBars,
+			"coverage_basis": snapshot.Payload.CoverageEvidence.CoverageBasis,
+			"coverage_sufficient": snapshot.Payload.CoverageEvidence.CoverageSufficient,
+			"warnings": snapshot.Payload.CoverageEvidence.Warnings,
+		},
+		"excluded_bars": []map[string]string{
+			{"trade_date": "2026-10-15", "reason": "missing_trading_day_bar_absent"},
+		},
 		"warmup": map[string]any{
 			"status":                  snapshot.Payload.Warmup.Status,
 			"calendar_quality_status": string(snapshot.Payload.Warmup.CalendarQualityStatus),
@@ -101,6 +113,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		{name: "duplicate daily date replaces a snapshot day", field: "trade_date", value: "2026-10-13", rowIndex: 1},
 		{name: "trade reference open tampered", field: "reference_open", value: "10.01"},
 		{name: "warmup status tampered", field: "warmup_status", value: "available"},
+		{name: "excluded trading day tampered", field: "excluded_trade_date", value: "2026-10-16"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			changed, err := json.Marshal(output)
@@ -113,6 +126,8 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 			}
 			if testCase.field == "warmup_status" {
 				decoded["warmup"].(map[string]any)["status"] = testCase.value
+			} else if testCase.field == "excluded_trade_date" {
+				decoded["excluded_bars"].([]any)[0].(map[string]any)["trade_date"] = testCase.value
 			} else {
 				result := decoded["result"].(map[string]any)
 				key := "daily"
@@ -183,6 +198,10 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 	if err != nil {
 		t.Fatalf("BuildDailyBarsBacktestInput: %v", err)
 	}
+	input.Payload.QualityStatus = marketdataapp.QualityDegraded
+	input.Payload.ExcludedBars = append(input.Payload.ExcludedBars, marketdataapp.DailyBarsBacktestExcludedBar{
+		TradeDate: "2026-10-15", Reason: "missing_trading_day_bar_absent",
+	})
 	snapshot, err := marketdataapp.BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis")
 	if err != nil {
 		t.Fatalf("BuildDailyBarsBacktestSnapshot: %v", err)
