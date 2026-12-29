@@ -148,8 +148,9 @@ var (
 type researchflowRunStageOutputReadService struct {
 	runs          researchflowGetRunUseCase
 	reader        researchflowbootstrap.StageOutputAssociationReader
-	expectations  []researchflowbootstrap.StageOutputExpectation
+	expectation   researchflowbootstrap.StageOutputExpectation
 	outputType    string
+	schemaVersion string
 	verifyPayload func(context.Context, json.RawMessage) error
 }
 
@@ -158,42 +159,22 @@ func newResearchflowRunStageOutputReadService(
 	reader researchflowbootstrap.StageOutputAssociationReader,
 	descriptor stageport.OutputEntry,
 ) (researchflowStageOutputReadPort, error) {
-	return newResearchflowRunStageOutputReadServiceWithEntries(runs, reader, []stageport.OutputEntry{descriptor})
-}
-
-// newResearchflowRunStageOutputReadServiceWithEntries 按持久化输出的真实 Schema 版本读取，
-// 供需要跨版本读取历史输出的 Stage 使用；每个版本仍由 Researchflow 单独完成关联与 Schema 校验。
-func newResearchflowRunStageOutputReadServiceWithEntries(
-	runs researchflowGetRunUseCase,
-	reader researchflowbootstrap.StageOutputAssociationReader,
-	entries []stageport.OutputEntry,
-) (researchflowStageOutputReadPort, error) {
-	if runs == nil || reader == nil || len(entries) == 0 {
+	if runs == nil || reader == nil || descriptor.StageCode == "" ||
+		descriptor.OutputType == "" || descriptor.SchemaVersion == "" ||
+		descriptor.PayloadSchemaRef == "" || descriptor.QualitySummarySchemaRef == "" ||
+		descriptor.PayloadValidator == nil || descriptor.QualitySummaryValidator == nil {
 		return nil, errResearchflowStageOutputReadUnavailable
-	}
-	stageCode, outputType := entries[0].StageCode, entries[0].OutputType
-	if stageCode == "" || outputType == "" {
-		return nil, errResearchflowStageOutputReadUnavailable
-	}
-	expectations := make([]researchflowbootstrap.StageOutputExpectation, 0, len(entries))
-	seenVersions := make(map[string]bool, len(entries))
-	for _, entry := range entries {
-		if entry.StageCode != stageCode || entry.OutputType != outputType ||
-			entry.SchemaVersion == "" || entry.PayloadSchemaRef == "" ||
-			entry.QualitySummarySchemaRef == "" || entry.PayloadValidator == nil ||
-			entry.QualitySummaryValidator == nil || seenVersions[entry.SchemaVersion] {
-			return nil, errResearchflowStageOutputReadUnavailable
-		}
-		seenVersions[entry.SchemaVersion] = true
-		expectations = append(expectations, researchflowbootstrap.StageOutputExpectation{
-			StageCode: entry.StageCode, OutputType: entry.OutputType,
-			SchemaVersion: entry.SchemaVersion, SchemaRef: entry.PayloadSchemaRef,
-			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-			PayloadValidator:        entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
-		})
 	}
 	return &researchflowRunStageOutputReadService{
-		runs: runs, reader: reader, expectations: expectations, outputType: outputType,
+		runs: runs, reader: reader,
+		expectation: researchflowbootstrap.StageOutputExpectation{
+			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
+			SchemaVersion: descriptor.SchemaVersion, SchemaRef: descriptor.PayloadSchemaRef,
+			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
+			PayloadValidator: descriptor.PayloadValidator,
+			QualitySummaryValidator: descriptor.QualitySummaryValidator,
+		},
+		outputType: descriptor.OutputType, schemaVersion: descriptor.SchemaVersion,
 	}, nil
 }
 
@@ -203,7 +184,7 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 	if service == nil || service.runs == nil || service.reader == nil || ctx == nil {
 		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputReadUnavailable
 	}
-	if len(service.expectations) == 0 || stageCode != service.expectations[0].StageCode {
+	if stageCode != service.expectation.StageCode {
 		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotExposed
 	}
 	// GetRun 内部会检查 Owner Session 身份和 Run 归属；授权失败时不会触达 Stage Output Reader。
@@ -227,32 +208,21 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 		selected.OutputRef == nil || selected.QualitySummaryRef == nil {
 		return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotReady
 	}
-	var lastErr error
-	for _, baseExpectation := range service.expectations {
-		expectation := baseExpectation
-		expectation.ExpectedStageRef = selected.StageRef
-		expectation.ExpectedOutputRef = *selected.OutputRef
-		expectation.ExpectedQualitySummaryRef = *selected.QualitySummaryRef
-		resource, readErr := service.reader.Read(ctx, runRef, expectation)
-		if readErr != nil {
-			lastErr = readErr
-			if errors.Is(readErr, researchflowbootstrap.ErrStageOutputIntegrity) {
-				continue
-			}
-			return researchflowStageOutputReadRecord{}, readErr
-		}
-		if service.verifyPayload != nil {
-			if verifyErr := service.verifyPayload(ctx, resource.Content); verifyErr != nil {
-				return researchflowStageOutputReadRecord{}, fmt.Errorf("%w: %v", researchflowbootstrap.ErrStageOutputIntegrity, verifyErr)
-			}
-		}
-		return researchflowStageOutputReadRecord{
-			RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,
-			SchemaVersion: expectation.SchemaVersion, Payload: append(json.RawMessage(nil), resource.Content...),
-		}, nil
+	expectation := service.expectation
+	expectation.ExpectedStageRef = selected.StageRef
+	expectation.ExpectedOutputRef = *selected.OutputRef
+	expectation.ExpectedQualitySummaryRef = *selected.QualitySummaryRef
+	resource, err := service.reader.Read(ctx, runRef, expectation)
+	if err != nil {
+		return researchflowStageOutputReadRecord{}, err
 	}
-	if lastErr != nil {
-		return researchflowStageOutputReadRecord{}, lastErr
+	if service.verifyPayload != nil {
+		if err := service.verifyPayload(ctx, resource.Content); err != nil {
+			return researchflowStageOutputReadRecord{}, fmt.Errorf("%w: %v", researchflowbootstrap.ErrStageOutputIntegrity, err)
+		}
 	}
-	return researchflowStageOutputReadRecord{}, errResearchflowStageOutputNotReady
+	return researchflowStageOutputReadRecord{
+		RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,
+		SchemaVersion: service.schemaVersion, Payload: append(json.RawMessage(nil), resource.Content...),
+	}, nil
 }
