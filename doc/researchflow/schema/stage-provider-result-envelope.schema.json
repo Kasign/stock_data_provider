@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kasign.dev/schemas/researchflow/stage-provider-result-envelope.schema.json",
+  "title": "Researchflow Stage Provider Result Envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_ref",
+    "stage_ref",
+    "attempt_ref",
+    "stage_code",
+    "output_type",
+    "payload",
+    "quality_summary",
+    "diagnostic_refs",
+    "completed_at"
+  ],
+  "properties": {
+    "run_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stage_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attempt_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stage_code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+    },
+    "output_type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "quality_summary": {
+      "type": "object"
+    },
+    "diagnostic_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
