@@ -108,10 +108,10 @@ func (r *MySQLTemplateRepository) Create(ctx context.Context, definition templat
 		return "", false, fmt.Errorf("notification storage: encode template bindings: %w", err)
 	}
 	_, err = r.db.ExecContext(ctx, `INSERT INTO notification_template_versions (
-		template_id, version, event_type, schema_version, format,
+		template_id, version, event_type, format,
 		subject_template, body_template, variable_bindings, digest
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		definition.TemplateID, definition.Version, definition.EventType, definition.SchemaVersion,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		definition.TemplateID, definition.Version, definition.EventType,
 		string(definition.Format), definition.SubjectTemplate, definition.BodyTemplate, bindings, digest,
 	)
 	if err == nil {
@@ -145,10 +145,10 @@ func (r *MySQLTemplateRepository) Get(ctx context.Context, templateID string, ve
 	var format string
 	var bindings []byte
 	var storedDigest string
-	err := r.db.QueryRowContext(ctx, `SELECT template_id, version, event_type, schema_version,
+	err := r.db.QueryRowContext(ctx, `SELECT template_id, version, event_type,
 		format, subject_template, body_template, variable_bindings, digest
 		FROM notification_template_versions WHERE template_id = ? AND version = ?`, templateID, version,
-	).Scan(&result.TemplateID, &result.Version, &result.EventType, &result.SchemaVersion,
+	).Scan(&result.TemplateID, &result.Version, &result.EventType,
 		&format, &result.SubjectTemplate, &result.BodyTemplate, &bindings, &storedDigest)
 	if errors.Is(err, sql.ErrNoRows) {
 		return template.Definition{}, "", false, nil
@@ -176,7 +176,7 @@ func (r *MySQLTemplateRepository) Get(ctx context.Context, templateID string, ve
 
 func equalTemplateDefinitions(left, right template.Definition) bool {
 	if left.TemplateID != right.TemplateID || left.Version != right.Version ||
-		left.EventType != right.EventType || left.SchemaVersion != right.SchemaVersion ||
+		left.EventType != right.EventType ||
 		left.Format != right.Format || left.SubjectTemplate != right.SubjectTemplate ||
 		left.BodyTemplate != right.BodyTemplate || len(left.VariableBindings) != len(right.VariableBindings) {
 		return false
