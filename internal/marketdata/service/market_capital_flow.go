@@ -117,6 +117,17 @@ func betterMarketCapitalFlowSnapshot(candidate, current *model.MarketCapitalFlow
 	if current == nil {
 		return true
 	}
+	candidateLatest, currentLatest := "", ""
+	if len(candidate.Items) > 0 {
+		candidateLatest = candidate.Items[len(candidate.Items)-1].TradeDate
+	}
+	if len(current.Items) > 0 {
+		currentLatest = current.Items[len(current.Items)-1].TradeDate
+	}
+	// 先保证结果覆盖到更近的交易日，再比较区间长度和字段完整度。
+	if candidateLatest != currentLatest {
+		return candidateLatest > currentLatest
+	}
 	if candidate.Total != current.Total {
 		return candidate.Total > current.Total
 	}
@@ -139,16 +150,6 @@ func betterMarketCapitalFlowSnapshot(candidate, current *model.MarketCapitalFlow
 	}
 	if candidateCoverage, currentCoverage := coverage(candidate), coverage(current); candidateCoverage != currentCoverage {
 		return candidateCoverage > currentCoverage
-	}
-	candidateLatest, currentLatest := "", ""
-	if len(candidate.Items) > 0 {
-		candidateLatest = candidate.Items[len(candidate.Items)-1].TradeDate
-	}
-	if len(current.Items) > 0 {
-		currentLatest = current.Items[len(current.Items)-1].TradeDate
-	}
-	if candidateLatest != currentLatest {
-		return candidateLatest > currentLatest
 	}
 	return candidate.FetchedAt.After(current.FetchedAt)
 }
