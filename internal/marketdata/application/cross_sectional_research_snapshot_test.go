@@ -204,7 +204,6 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 
 func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
 	payload := app.CrossSectionalResearchPayload{
-		SchemaVersion:                  app.CrossSectionalResearchPayloadSchemaVersion,
 		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
 		DecisionDate:                   "2026-12-24",
 		DecisionAsOf:                   "2026-12-24T08:00:00Z",
