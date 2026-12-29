@@ -31,7 +31,6 @@ type SourceCapabilities struct {
 	CapitalFlow           []provider.CapitalFlowProvider
 	MarketCapitalFlow     []provider.MarketCapitalFlowProvider
 	HotRankings           []provider.HotRankingProvider
-	Supplements           []provider.SupplementProvider
 }
 
 func sourceProviderNames[T interface{ Name() string }](providers []T) []string {
@@ -86,7 +85,7 @@ func BuildSourceStatuses(capabilities SourceCapabilities) []model.SourceStatus {
 	}
 	sort.Strings(names)
 
-	sources := make([]model.SourceStatus, 0, len(names)+len(capabilities.Supplements))
+	sources := make([]model.SourceStatus, 0, len(names))
 	for _, name := range names {
 		sources = append(sources, model.SourceStatus{
 			Name: name, Enabled: true, QuoteCapable: quoteEnabled[name], DailyBarCapable: barsEnabled[name],
@@ -100,11 +99,6 @@ func BuildSourceStatuses(capabilities SourceCapabilities) []model.SourceStatus {
 			ChipCapable:                        chipEnabled[name], CapitalFlowCapable: capitalFlowEnabled[name],
 			MarketCapitalFlowCapable: marketCapitalFlowEnabled[name], HotRankingCapable: hotRankingEnabled[name],
 			DragonTigerCapable: dragonTigerEnabled[name], AnnouncementsCapable: announcementsEnabled[name],
-		})
-	}
-	for _, p := range capabilities.Supplements {
-		sources = append(sources, model.SourceStatus{
-			Name: p.Name(), Enabled: true, ChipCapable: true, CapitalFlowCapable: true,
 		})
 	}
 	return sources

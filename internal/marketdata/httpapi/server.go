@@ -123,7 +123,6 @@ func NewWithCapabilityInterfaces(defaultAdjustment string, svc *service.DataServ
 		capabilities.CapitalFlow = svc.CapitalFlowProviders()
 		capabilities.MarketCapitalFlow = svc.MarketCapitalFlowProviders()
 		capabilities.HotRankings = svc.HotRankingProviders()
-		capabilities.Supplements = svc.SupplementProviders()
 		apps = ApplicationDependencies{
 			Quotes: svc, MarketOverview: svc, Securities: svc, Fundamentals: svc,
 			Index: svc, Trading: svc, Diagnostics: svc,

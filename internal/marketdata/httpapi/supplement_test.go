@@ -41,9 +41,10 @@ func testSupplementHandler() http.Handler {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ds := service.NewWithCapabilities(nil, nil, nil, cache.NewDisabled(), nil,
 		time.Second, time.Minute, 120, 1000, service.ResilienceConfig{}, logger)
-	ds.SetSupplementProviders([]provider.SupplementProvider{supplementHTTPFake{}})
+	ds.SetChipDistributionProviders([]provider.ChipDistributionProvider{supplementHTTPFake{}})
+	ds.SetCapitalFlowProviders([]provider.CapitalFlowProvider{supplementHTTPFake{}})
 	return NewWithCapabilityInterfaces("forward_adjusted", ds,
-		nil, nil, nil, 1000, time.Second, logger).InProcessHandler()
+		[]provider.NamedProvider{supplementHTTPFake{}}, nil, nil, 1000, time.Second, logger).InProcessHandler()
 }
 
 func TestSupplementEndpointsAndDataSourceCapability(t *testing.T) {

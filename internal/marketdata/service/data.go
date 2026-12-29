@@ -26,11 +26,6 @@ import (
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 )
 
-type chipDistributionSource interface {
-	provider.NamedProvider
-	FetchChipDistribution(context.Context, string) (*model.ChipDistribution, error)
-}
-
 type DataService struct {
 	providers                      []provider.NamedProvider
 	quoteProviders                 []provider.QuoteProvider
@@ -57,7 +52,6 @@ type DataService struct {
 	capitalFlowProviders           []provider.CapitalFlowProvider
 	marketCapitalFlowProviders     []provider.MarketCapitalFlowProvider
 	hotRankingProviders            []provider.HotRankingProvider
-	supplementProviders            []provider.SupplementProvider
 	maxBars                        int
 	retries                        int
 	breaker                        *circuitBreaker
@@ -2278,16 +2272,6 @@ func (s *DataService) ChipDistributionProviders() []provider.ChipDistributionPro
 	return append([]provider.ChipDistributionProvider(nil), s.chipDistributionProviders...)
 }
 
-// SetSupplementProviders 注册显式启用的非价格类补充数据源。
-// 此类 Provider 不会被加入实时行情或日 K 的兜底链。
-func (s *DataService) SetSupplementProviders(providers []provider.SupplementProvider) {
-	s.supplementProviders = append([]provider.SupplementProvider(nil), providers...)
-}
-
-func (s *DataService) SupplementProviders() []provider.SupplementProvider {
-	return append([]provider.SupplementProvider(nil), s.supplementProviders...)
-}
-
 // SetCapitalFlowProviders 注册独立的资金流数据源，避免资金流能力依赖筹码分布接口。
 func (s *DataService) SetCapitalFlowProviders(providers []provider.CapitalFlowProvider) {
 	s.capitalFlowProviders = append([]provider.CapitalFlowProvider(nil), providers...)
@@ -2298,26 +2282,23 @@ func hasIdentifiableSourceVersion(value string) bool {
 	return validation.IsIdentifiableSourceVersion(value)
 }
 
-// CapitalFlowProviders 合并独立资金流 Provider 与旧版 SupplementProvider，按名称去重。
+// CapitalFlowProviders 返回按名称去重后的个股资金流 Provider。
 func (s *DataService) CapitalFlowProviders() []provider.CapitalFlowProvider {
-	out := make([]provider.CapitalFlowProvider, 0, len(s.capitalFlowProviders)+len(s.supplementProviders))
-	seen := make(map[string]struct{}, len(s.capitalFlowProviders)+len(s.supplementProviders))
-	appendUnique := func(p provider.CapitalFlowProvider) {
+	out := make([]provider.CapitalFlowProvider, 0, len(s.capitalFlowProviders))
+	seen := make(map[string]struct{}, len(s.capitalFlowProviders))
+	for _, p := range s.capitalFlowProviders {
 		if p == nil {
-			return
+			continue
 		}
 		name := strings.ToLower(strings.TrimSpace(p.Name()))
+		if name == "" {
+			continue
+		}
 		if _, exists := seen[name]; exists {
-			return
+			continue
 		}
 		seen[name] = struct{}{}
 		out = append(out, p)
-	}
-	for _, p := range s.capitalFlowProviders {
-		appendUnique(p)
-	}
-	for _, p := range s.supplementProviders {
-		appendUnique(p)
 	}
 	return out
 }
@@ -2497,20 +2478,9 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	chipProviders := make([]chipDistributionSource, 0, len(s.chipDistributionProviders)+len(s.supplementProviders))
-	seenChipProviders := make(map[string]struct{}, len(s.chipDistributionProviders)+len(s.supplementProviders))
+	chipProviders := make([]provider.ChipDistributionProvider, 0, len(s.chipDistributionProviders))
+	seenChipProviders := make(map[string]struct{}, len(s.chipDistributionProviders))
 	for _, p := range s.chipDistributionProviders {
-		if p == nil {
-			continue
-		}
-		providerKey := strings.ToLower(strings.TrimSpace(p.Name()))
-		if _, exists := seenChipProviders[providerKey]; exists {
-			continue
-		}
-		seenChipProviders[providerKey] = struct{}{}
-		chipProviders = append(chipProviders, p)
-	}
-	for _, p := range s.supplementProviders {
 		if p == nil {
 			continue
 		}

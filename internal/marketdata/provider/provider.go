@@ -213,13 +213,6 @@ type CapitalFlowProvider interface {
 	FetchCapitalFlow(ctx context.Context, symbol string) (*model.CapitalFlow, error)
 }
 
-// SupplementProvider 聚合提供筹码分布和个股资金流两项补充能力，不参与实时行情或日 K 的 Provider 回退链。
-type SupplementProvider interface {
-	NamedProvider
-	FetchChipDistribution(ctx context.Context, symbol string) (*model.ChipDistribution, error)
-	FetchCapitalFlow(ctx context.Context, symbol string) (*model.CapitalFlow, error)
-}
-
 // MarketCapitalFlowProvider 获取指定日期范围内的全市场资金流序列。
 type MarketCapitalFlowProvider interface {
 	NamedProvider

@@ -586,16 +586,16 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 			stockUniverseProviders = append(stockUniverseProviders, universeProvider)
 		}
 	}
-	ds := service.NewWithCapabilities(allProviders, quoteProviders, barProviders, c, store, cfg.QuoteCacheTTL, cfg.BarsCacheTTL, cfg.DefaultDailyBars, cfg.MaxDailyBars, service.ResilienceConfig{Retries: cfg.ProviderRetries, CircuitFailureThreshold: cfg.CircuitFailureThreshold, CircuitCooldown: cfg.CircuitCooldown}, logger)
-	supplementProviders := make([]provider.SupplementProvider, 0, 1)
 	if cfg.MXEnabled {
 		mx, mxErr := provider.NewMiaoXiangWithHTTPDoer(cfg.MXAPIKey, cfg.MXAPIURL, cfg.MXAPITimeout, deps.miaoXiangHTTPDoer)
 		if mxErr != nil {
-			return fmt.Errorf("configure MiaoXiang supplemental provider: %w", mxErr)
+			return fmt.Errorf("configure MiaoXiang provider: %w", mxErr)
 		}
-		supplementProviders = append(supplementProviders, mx)
+		allProviders = append(allProviders, mx)
+		chipDistributionProviders = append(chipDistributionProviders, mx)
+		capitalFlowProviders = append(capitalFlowProviders, mx)
 	}
-	ds.SetSupplementProviders(supplementProviders)
+	ds := service.NewWithCapabilities(allProviders, quoteProviders, barProviders, c, store, cfg.QuoteCacheTTL, cfg.BarsCacheTTL, cfg.DefaultDailyBars, cfg.MaxDailyBars, service.ResilienceConfig{Retries: cfg.ProviderRetries, CircuitFailureThreshold: cfg.CircuitFailureThreshold, CircuitCooldown: cfg.CircuitCooldown}, logger)
 	ds.SetStockBasicProviders(stockBasicProviders)
 	ds.SetStockSearchProviders(stockSearchProviders)
 	ds.SetStockUniverseProviders(stockUniverseProviders)
@@ -638,7 +638,6 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		Valuations: valuationProviders, IndexCatalog: indexCatalogProviders,
 		ChipDistribution: chipDistributionProviders, CapitalFlow: capitalFlowProviders,
 		MarketCapitalFlow: marketCapitalFlowProviders, HotRankings: hotRankingProviders,
-		Supplements: supplementProviders,
 	})
 	handler := httpapi.NewWithApplication(cfg.Adjustment, httpapi.ApplicationDependencies{
 		Quotes: ds, MarketOverview: ds, Securities: ds, Fundamentals: ds,
