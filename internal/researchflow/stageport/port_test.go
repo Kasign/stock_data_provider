@@ -198,12 +198,11 @@ func TestStatusStringsMatchFrozenEnums(t *testing.T) {
 func TestProviderResultFieldsAreProtocolOwned(t *testing.T) {
 	result := ProviderResult{
 		OutputType:     "news.search_candidates",
-		SchemaVersion:  "1.0.0",
 		Payload:        []byte(`{"status":"success"}`),
 		QualitySummary: []byte(`{"quality_status":"valid"}`),
 		DiagnosticRefs: []string{"diag-1"},
 	}
-	if result.OutputType == "" || result.SchemaVersion == "" || len(result.Payload) == 0 ||
+	if result.OutputType == "" || len(result.Payload) == 0 ||
 		len(result.QualitySummary) == 0 || len(result.DiagnosticRefs) == 0 {
 		t.Fatalf("ProviderResult fields not preserved: %+v", result)
 	}
