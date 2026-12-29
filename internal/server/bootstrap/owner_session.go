@@ -107,6 +107,8 @@ type ownerSessionComposition struct {
 	answerGenerator stockqaapp.QuestionAnswerGenerator
 	// 会话历史由 StockQA Repository 保存，底层复用 Root Server 的 MariaDB。
 	stockqaRepositories *stockqabootstrap.Repositories
+	// conversationApplication 负责会话历史用例；HTTP Handler 不直接访问 StockQA Repository。
+	conversationApplication *stockqaapp.ConversationApplication
 	// questionApplication 将用户提问、受控读取、模型回答和两条消息持久化为一次服务端用例。
 	questionApplication *stockqaapp.QuestionApplication
 	cookie              platformsecurity.SessionCookieConfig
@@ -220,9 +222,14 @@ func newOwnerSessionComposition(
 	if err != nil {
 		return nil, fmt.Errorf("创建 StockQA 会话 Repository 失败: %w", err)
 	}
+	conversationApplication, err := stockqaapp.NewConversationApplication(stockqaRepositories.Conversations)
+	if err != nil {
+		return nil, fmt.Errorf("创建 StockQA 会话应用失败: %w", err)
+	}
 	return &ownerSessionComposition{
 		lifecycle: lifecycle, credentials: credentials, resetState: resetState,
 		authenticator: authenticator, cookie: cfg.Cookie,
 		stockqaRepositories: stockqaRepositories,
+		conversationApplication: conversationApplication,
 	}, nil
 }
