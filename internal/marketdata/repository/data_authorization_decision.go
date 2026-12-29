@@ -41,7 +41,6 @@ type storedDataAuthorizationRef struct {
 	ExpiresAt           *string  `json:"expires_at"`
 	Conditions          []string `json:"conditions"`
 	DecisionFingerprint string   `json:"decision_fingerprint"`
-	SchemaVersion       string   `json:"schema_version"`
 }
 
 // AppendDataAuthorizationDecision 保存完整 GOV-CTR-006 决策对象；重复写入必须逐字节等价。
@@ -145,7 +144,7 @@ func validateDataAuthorizationDecision(value DataAuthorizationDecision) (storedD
 		!validDataAuthorizationPurpose(ref.PurposeCode) || ref.ContentLevel != "full" ||
 		!validDataAuthorizationOpaque(ref.PolicyVersion) || !strings.HasPrefix(ref.SubjectRef, "principal:") ||
 		!validDataAuthorizationOpaque(ref.SubjectRef) || !strings.HasPrefix(ref.ResourceRef, "data_snapshot:sha256:") ||
-		!validDataAuthorizationOpaque(ref.ResourceRef) || ref.SchemaVersion != "1.0.0" ||
+		!validDataAuthorizationOpaque(ref.ResourceRef) ||
 		ref.Conditions == nil || len(ref.Conditions) != 0 || !validDataAuthorizationFingerprint(ref.DecisionFingerprint) {
 		return ref, time.Time{}, nil, nil, nil, "", ErrDataAuthorizationDecisionInvalid
 	}
