@@ -36,7 +36,7 @@ const (
 	productionFactorTolerance = `"0.000000000001"`
 )
 
-const productionFactorParametersSchema = "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:kasign:quant:factor:1.0.0\",\"type\":\"object\",\"additionalProperties\":false,\"maxProperties\":0}"
+const productionFactorParametersSchema = "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:kasign:quant:factor\",\"type\":\"object\",\"additionalProperties\":false,\"maxProperties\":0}"
 
 // productionFactorEntries 返回首批比率因子的不可变 Entry 定义。
 // 三项均复用 Data 已授权的 Close Series Snapshot（精确十进制 Close），不依赖通用 OHLC DTO。
