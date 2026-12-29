@@ -15,12 +15,12 @@ func TestApplicationReadModelProjectionPreservesPublicJSONShape(t *testing.T) {
 	local := time.Date(2026, 12, 2, 15, 0, 0, 123, time.FixedZone("UTC+8", 8*60*60))
 	got := RunAggregateFromApplication(application.RunReadModel{
 		Run: application.RunSnapshot{
-			SchemaVersion: "1.0.0", RunRef: "run_1", Status: "created", Version: 1,
+			RunRef: "run_1", Status: "created", Version: 1,
 			SystemAsOf: local, DeadlineAt: local.Add(time.Hour), TemplateRef: "daily", TemplateFingerprint: "fingerprint",
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_1", CreatedAt: local,
 		},
 		Stages: []application.StageSnapshot{{
-			SchemaVersion: "1.0.0", StageRef: "stage_1", RunRef: "run_1",
+			StageRef: "stage_1", RunRef: "run_1",
 			StageCode: "quote", Status: "pending", Version: 1, Required: true,
 			DependencyStageRefs: []string{}, RetryPolicyRef: "retry_v1",
 			DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: local,
@@ -66,14 +66,14 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 	now := parseTime("2026-11-06T01:00:00Z")
 	readModel := application.RunReadModel{
 		Run: application.RunSnapshot{
-			SchemaVersion: "1.0.0", RunRef: "run_01JBY000000000000000000001",
+			RunRef: "run_01JBY000000000000000000001",
 			Status: application.RunStatusCreated, Version: 1, SystemAsOf: now,
 			DeadlineAt: parseTime("2026-11-06T02:00:00Z"), TemplateRef: "daily_stock_research",
 			TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_01", CreatedAt: now,
 		},
 		Stages: []application.StageSnapshot{{
-			SchemaVersion: "1.0.0", StageRef: "stage_01", RunRef: "run_01",
+			StageRef: "stage_01", RunRef: "run_01",
 			StageCode: "quote_snapshot", Status: application.StageStatusReady, Version: 1,
 			Required: true, DependencyStageRefs: []string{}, RetryPolicyRef: "retry_default_v1",
 			DiagnosticRefs: []string{}, ReasonCodes: []string{}, CreatedAt: now,
@@ -88,7 +88,7 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 		},
 	}
 	aggregate := RunAggregateFromApplication(readModel)
-	if aggregate.SchemaVersion != RunAggregateSchemaVersion || len(aggregate.Stages) != 1 {
+	if len(aggregate.Stages) != 1 {
 		t.Fatalf("unexpected aggregate shape: %+v", aggregate)
 	}
 	assertGolden := func(name string, value any) {
