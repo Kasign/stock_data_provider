@@ -99,8 +99,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 
 func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.T) {
 	definition := quantstrategy.Definition{
-		Name: "backtest snapshot", RuleSetVersion: quantstrategy.RuleSetVersionV2,
-		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
+		Name: "backtest snapshot",
 		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`),
 		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
