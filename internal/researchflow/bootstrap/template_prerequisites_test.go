@@ -230,7 +230,7 @@ func TestNewsFeedApplicabilityRuleUsesCurrentDefinitionAndEmptyParameters(t *tes
 		t.Fatalf("valid News Feed rule should include Stage: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
 	if _, _, err := evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsFeedApplicabilityRuleRef, RuleVersion: "9.9.9",
+		RuleRef: "news.feed.unsupported",
 	}, json.RawMessage("{}")); err == nil {
 		t.Fatal("unknown News Feed applicability rule was accepted")
 	}
