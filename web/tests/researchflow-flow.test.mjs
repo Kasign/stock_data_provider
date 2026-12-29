@@ -560,3 +560,53 @@ test("projectResultsView accepts authorized single-date and series factor resear
   assert.deepEqual(view.items.map(item => item.resultType), ["factor_research", "factor_research_series"]);
   assert.ok(view.items.every(item => item.hasPayload));
 });
+
+
+test("projectDailyBacktestView 接受 1.1.0 预热摘要并校验覆盖证据", () => {
+  const payload = {
+    schema_version: "1.1.0", run_ref: "run-backtest-warmup",
+    strategy_ref: "strategy_0123456789abcdef", strategy_version: 2,
+    symbol: "600036.SH", start_date: "2025-01-01", end_date: "2026-12-20",
+    system_as_of: "2026-12-21T00:00:00Z", adjustment_basis: "none",
+    snapshot_ref: "snapshot-warmup", manifest_fingerprint: "manifest-warmup",
+    payload_fingerprint: "payload-warmup", quality_status: "valid",
+    sources: [{ source_ref: "eastmoney", provider_interface_version: "1.0.0" }],
+    coverage_evidence: {
+      calendar_quality_status: "valid", expected_trading_days: 240, requested_limit: 500,
+      minimum_required_bars: 1, coverage_basis: "calendar", coverage_sufficient: true, warnings: []
+    },
+    excluded_bars: [], config: {}, warnings: [],
+    warmup: {
+      status: "available", start_date: "2025-12-01", end_date: "2025-12-31",
+      trading_calendar_ref: "calendar-selection", coverage_trading_calendar_ref: "calendar-coverage",
+      calendar_quality_status: "valid", trading_day_count: 20, usable_bar_count: 20,
+      excluded_bar_count: 0,
+      coverage_evidence: {
+        calendar_quality_status: "valid", expected_trading_days: 20, requested_limit: 20,
+        minimum_required_bars: 16, coverage_basis: "exchange_calendar",
+        coverage_sufficient: true, warnings: []
+      },
+      warnings: []
+    },
+    result: {
+      daily: [{ trade_date: "2026-01-01", cash: "100000.00", position: 0, close: "10.00", market_value: "0.00", equity: "100000.00" }],
+      trades: [], decision_outcomes: [], limitations: [],
+      final_equity: "101000.00", realized_net_pnl: "1000.00", final_position: 0
+    }
+  };
+  const response = {
+    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-warmup", output_schema_version: "1.1.0", payload
+  };
+  const view = projectDailyBacktestView(response);
+  assert.equal(view.warmup.status, "available");
+  assert.equal(view.warmup.usable_bar_count, 20);
+  assert.throws(() => projectDailyBacktestView({
+    ...response,
+    payload: { ...payload, warmup: { ...payload.warmup, coverage_trading_calendar_ref: "" } }
+  }), /预热/);
+  assert.throws(() => projectDailyBacktestView({
+    ...response,
+    payload: { ...payload, schema_version: "1.0.0" }
+  }), /结构/);
+});
