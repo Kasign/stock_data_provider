@@ -33,7 +33,7 @@ func baselineTemplate() WorkflowTemplate {
 	}
 	return WorkflowTemplate{
 		Ref: "daily", ParameterSchemaRef: "daily-params-v1",
-		ResourcePolicyRef: "resource-v1",
+		OutputRegistryFingerprint: "outputs-current", ResourcePolicyRef: "resource-policy",
 		Stages: []StageDefinition{{
 			Code: "quote", Required: true,
 			Applicability: ApplicabilityRule{RuleRef: "always"},
