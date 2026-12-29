@@ -18,7 +18,6 @@ import (
 	mariadbtime "example.com/stock-analysis-flow/internal/platform/time/mariadb"
 	"example.com/stock-analysis-flow/internal/researchflow/application"
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
-	"example.com/stock-analysis-flow/internal/researchflow/resultvalidation"
 	"example.com/stock-analysis-flow/internal/researchflow/state"
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
@@ -174,12 +173,12 @@ func (r *MySQLRunRepository) CreateRunAtomic(
 	}
 	createdAt := formatResearchflowTimeValue(dbNow)
 	_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
-		run_ref, schema_version, status, version, system_as_of, deadline_at,
+		run_ref, status, version, system_as_of, deadline_at,
 		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, originating_request_id,
 		correlation_id, result_summary_ref, termination_reason, created_at, started_at, finished_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		record.Run.Ref, record.Run.SchemaVersion, string(record.Run.Status), record.Run.Version,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		record.Run.Ref, string(record.Run.Status), record.Run.Version,
 		systemAsOf, deadlineAt, record.Run.TemplateRef, record.Run.TemplateFingerprint, string(inputRefs), string(resolvedSnapshot),
 		string(record.Parameters), nullableString(record.Run.OriginatingRequestID),
 		record.Run.CorrelationID, nullableString(record.Run.ResultSummaryRef),
@@ -435,23 +434,21 @@ func (r *MySQLRunRepository) GetRunResult(ctx context.Context, runRef string) (a
 	}
 	var record application.RunResultReadRecord
 	var payload string
-	if err := r.db.QueryRowContext(ctx, `SELECT result_ref, run_ref, schema_version, payload
+	if err := r.db.QueryRowContext(ctx, `SELECT result_ref, run_ref, payload
 		FROM researchflow_run_results WHERE run_ref = ?`, runRef,
-	).Scan(&record.ResultRef, &record.RunRef, &record.SchemaVersion, &payload); err != nil {
+	).Scan(&record.ResultRef, &record.RunRef, &payload); err != nil {
 		return application.RunResultReadRecord{}, fmt.Errorf("load Researchflow RunResult for run %q: %w", runRef, err)
 	}
 	record.Payload = json.RawMessage(payload)
 	if strings.TrimSpace(record.ResultRef) == "" || record.RunRef != runRef ||
-		record.SchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
 		len(record.Payload) == 0 || !json.Valid(record.Payload) {
 		return application.RunResultReadRecord{}, errors.New("Researchflow RunResult reader returned an invalid identity")
 	}
 	var identity struct {
-		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
 	}
 	if err := json.Unmarshal(record.Payload, &identity); err != nil ||
-		identity.SchemaVersion != record.SchemaVersion || identity.RunRef != runRef {
+		identity.RunRef != runRef {
 		return application.RunResultReadRecord{}, errors.New("Researchflow RunResult payload is not bound to its Run")
 	}
 	return record, nil
@@ -639,13 +636,13 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 	var inputRefs, resolvedSnapshot string
 	var requestID, resultSummaryRef, resultRef, terminationReason, startedAt, finishedAt sql.NullString
 	err := r.db.QueryRowContext(ctx, `SELECT
-		run_ref, schema_version, status, version, system_as_of, deadline_at,
+		run_ref, status, version, system_as_of, deadline_at,
 		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, originating_request_id, correlation_id,
 		result_summary_ref, result_ref, termination_reason, created_at, started_at, finished_at
 		FROM researchflow_runs WHERE run_ref = ?`, runRef,
 	).Scan(
-		&run.Ref, &run.SchemaVersion, &status, &run.Version, &systemAsOf, &deadlineAt,
+		&run.Ref, &status, &run.Version, &systemAsOf, &deadlineAt,
 		&run.TemplateRef, &run.TemplateFingerprint, &inputRefs,
 		&resolvedSnapshot, &requestID, &run.CorrelationID, &resultSummaryRef, &resultRef,
 		&terminationReason, &createdAt, &startedAt, &finishedAt,
@@ -795,16 +792,13 @@ func (r *MySQLRunRepository) loadResultSummary(
 	if summaryRef == nil {
 		return nil, nil
 	}
-	var schemaVersion, payload string
-	err := r.db.QueryRowContext(ctx, `SELECT schema_version, payload
+	var payload string
+	err := r.db.QueryRowContext(ctx, `SELECT payload
 		FROM researchflow_result_summaries
 		WHERE result_summary_ref = ? AND run_ref = ?`, *summaryRef, runRef,
-	).Scan(&schemaVersion, &payload)
+	).Scan(&payload)
 	if err != nil {
 		return nil, fmt.Errorf("load Researchflow ResultSummary %q: %w", *summaryRef, err)
-	}
-	if strings.TrimSpace(schemaVersion) == "" {
-		return nil, fmt.Errorf("Researchflow ResultSummary %q has no schema version", *summaryRef)
 	}
 	summary, err := decodeResultSummary([]byte(payload))
 	if err != nil {
@@ -853,7 +847,7 @@ func (r *MySQLRunRepository) validateRecord(record application.CreateRunRecord) 
 		return err
 	}
 	if !validSHA256Fingerprint(record.Fingerprint) ||
-		record.Run.Ref == "" || record.Run.SchemaVersion == "" || record.Run.TemplateRef == "" ||
+		record.Run.Ref == "" || record.Run.TemplateRef == "" ||
 		!validSHA256Fingerprint(record.Run.TemplateFingerprint) ||
 		record.Run.CorrelationID == "" || record.Run.Version != 1 || record.Run.Status != domain.RunCreated {
 		return errors.New("Researchflow create-run record is incomplete")
