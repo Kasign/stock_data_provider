@@ -20,8 +20,6 @@ import (
 const (
 	RiskStageCode            = "quant.risk"
 	RiskOutputType           = "quant.risk_result"
-	RiskSchemaVersion        = "4.0.0"
-	RiskQualitySchemaVersion = "1.0.2"
 
 	// RiskPurposeCode 是风险门禁读取交易事实的用途，必须与 Data 侧允许用途一致。
 	RiskPurposeCode = quantcontract.RiskPurposeCode
@@ -55,7 +53,6 @@ var riskBlockingFactOrder = map[string]struct{}{
 // 内嵌 risk.Decision 使 payload 与 QNT-CTR-004 RiskDecision 字段语义完全一致，
 // 额外只补 Stage 层必需的结果身份与机器可读的缺项清单。
 type RiskOutput struct {
-	SchemaVersion      string   `json:"schema_version"`
 	ResultID           string   `json:"result_id"`
 	ResultStatus       string   `json:"result_status"`
 	MissingFacts       []string `json:"missing_facts"`
@@ -69,7 +66,6 @@ type RiskOutput struct {
 // quality_status 是输入事实的质量，decision_status 是结论；两者分开表达，
 // 避免"输入降级"被读成"结论不确定"，也避免"结论拒绝"被读成"输入有问题"。
 type RiskQualitySummary struct {
-	SchemaVersion      string   `json:"schema_version"`
 	RuleSetVersion     string   `json:"rule_set_version"`
 	QualityStatus      string   `json:"quality_status"`
 	DecisionStatus     string   `json:"decision_status"`
@@ -86,8 +82,7 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if output.SchemaVersion != RiskSchemaVersion ||
-		!riskStageResultIDPattern.MatchString(output.ResultID) ||
+	if 		!riskStageResultIDPattern.MatchString(output.ResultID) ||
 		output.RuleSetVersion != risk.TradabilityRuleSetVersion {
 		return ErrInvalidRiskStageOutput
 	}
@@ -191,8 +186,7 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if summary.SchemaVersion != RiskQualitySchemaVersion ||
-		summary.RuleSetVersion != risk.TradabilityRuleSetVersion ||
+	if 		summary.RuleSetVersion != risk.TradabilityRuleSetVersion ||
 		(summary.QualityStatus != "valid" && summary.QualityStatus != "degraded") {
 		return ErrInvalidRiskStageOutput
 	}
