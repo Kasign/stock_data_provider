@@ -45,16 +45,16 @@ type DailyBacktestExcludedBar struct {
 
 // DailyBacktestWarmupSummary 记录指标预热是否可用；完整行情与证据由 Data Snapshot 指纹保护。
 type DailyBacktestWarmupSummary struct {
-	Status                 string               `json:"status"`
-	StartDate              string               `json:"start_date,omitempty"`
-	EndDate                string               `json:"end_date,omitempty"`
-	TradingCalendarRef     string               `json:"trading_calendar_ref,omitempty"`
-	CalendarQualityStatus  string               `json:"calendar_quality_status"`
-	TradingDayCount        int                  `json:"trading_day_count"`
-	UsableBarCount         int                  `json:"usable_bar_count"`
-	ExcludedBarCount       int                  `json:"excluded_bar_count"`
-	CoverageEvidence       DailyBacktestCoverage `json:"coverage_evidence"`
-	Warnings               []string             `json:"warnings"`
+	Status                string                `json:"status"`
+	StartDate             string                `json:"start_date,omitempty"`
+	EndDate               string                `json:"end_date,omitempty"`
+	TradingCalendarRef    string                `json:"trading_calendar_ref,omitempty"`
+	CalendarQualityStatus string                `json:"calendar_quality_status"`
+	TradingDayCount       int                   `json:"trading_day_count"`
+	UsableBarCount        int                   `json:"usable_bar_count"`
+	ExcludedBarCount      int                   `json:"excluded_bar_count"`
+	CoverageEvidence      DailyBacktestCoverage `json:"coverage_evidence"`
+	Warnings              []string              `json:"warnings"`
 }
 
 // DailyBacktestOutput 是一次完整日线模拟的持久化结果，不把快照输入误报成 Quant Result。
@@ -74,7 +74,7 @@ type DailyBacktestOutput struct {
 	AdjustmentBasis     string                     `json:"adjustment_basis"`
 	QualityStatus       string                     `json:"quality_status"`
 	CoverageEvidence    DailyBacktestCoverage      `json:"coverage_evidence"`
-	Warmup              DailyBacktestWarmupSummary  `json:"warmup"`
+	Warmup              DailyBacktestWarmupSummary `json:"warmup"`
 	ExcludedBars        []DailyBacktestExcludedBar `json:"excluded_bars"`
 	Warnings            []string                   `json:"warnings"`
 	Config              backtest.Config            `json:"config"`
