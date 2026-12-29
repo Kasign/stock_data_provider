@@ -54,16 +54,16 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 // 只暴露 Envelope 的元数据与被允许的强类型 Payload；不含 StageOutputResource.Content、
 // domain.Run 内部字段、Attempt 明细与 RiskDecision 原始结构（D6）。
 type researchflowResultReadItem struct {
-	ResultID             string          `json:"result_id"`
-	ResultType           string          `json:"result_type"`
-	Scope                string          `json:"scope"`
-	SecurityID           string          `json:"security_id,omitempty"`
-	SystemAsOf           string          `json:"system_as_of"`
-	TradeDate            string          `json:"trade_date,omitempty"`
-	QualityStatus        string          `json:"quality_status"`
-	ResultStatus         string          `json:"result_status"`
-	AuthorizationRef     string          `json:"authorization_ref"`
-	Payload              json.RawMessage `json:"payload,omitempty"`
+	ResultID         string          `json:"result_id"`
+	ResultType       string          `json:"result_type"`
+	Scope            string          `json:"scope"`
+	SecurityID       string          `json:"security_id,omitempty"`
+	SystemAsOf       string          `json:"system_as_of"`
+	TradeDate        string          `json:"trade_date,omitempty"`
+	QualityStatus    string          `json:"quality_status"`
+	ResultStatus     string          `json:"result_status"`
+	AuthorizationRef string          `json:"authorization_ref"`
+	Payload          json.RawMessage `json:"payload,omitempty"`
 }
 
 // projectQuantResultForRead 把已授权 Envelope 投影为受限公开 DTO。
@@ -81,15 +81,15 @@ func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchf
 			errResearchflowResultTypeNotExposed, envelope.ResultType)
 	}
 	item := researchflowResultReadItem{
-		ResultID:             envelope.ResultID,
-		ResultType:           envelope.ResultType,
-		Scope:                envelope.Scope,
-		SecurityID:           envelope.SecurityID,
-		SystemAsOf:           envelope.SystemAsOf,
-		TradeDate:            envelope.TradeDate,
-		QualityStatus:        envelope.QualityStatus,
-		ResultStatus:         envelope.ResultStatus,
-		AuthorizationRef:     envelope.AuthorizationRef,
+		ResultID:         envelope.ResultID,
+		ResultType:       envelope.ResultType,
+		Scope:            envelope.Scope,
+		SecurityID:       envelope.SecurityID,
+		SystemAsOf:       envelope.SystemAsOf,
+		TradeDate:        envelope.TradeDate,
+		QualityStatus:    envelope.QualityStatus,
+		ResultStatus:     envelope.ResultStatus,
+		AuthorizationRef: envelope.AuthorizationRef,
 	}
 	if envelope.ResultType != "risk" {
 		payload, err := json.Marshal(envelope.Payload)
@@ -125,10 +125,10 @@ func (router *researchflowStageOutputReadRouter) ReadStageOutput(
 }
 
 type researchflowStageOutputReadRecord struct {
-	RunRef        string
-	StageCode     string
-	OutputType    string
-	Payload       json.RawMessage
+	RunRef     string
+	StageCode  string
+	OutputType string
+	Payload    json.RawMessage
 }
 
 var (
@@ -163,7 +163,7 @@ func newResearchflowRunStageOutputReadService(
 		runs: runs, reader: reader,
 		expectation: researchflowbootstrap.StageOutputExpectation{
 			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
-				QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
+			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
 			PayloadValidator:        descriptor.PayloadValidator,
 			QualitySummaryValidator: descriptor.QualitySummaryValidator,
 		},
