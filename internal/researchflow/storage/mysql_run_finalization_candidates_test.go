@@ -77,7 +77,7 @@ func TestMariaDBListFinalizableRunRefsSelectsOnlyFullyStoppedRuns(t *testing.T) 
 			Run: domain.Run{
 				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Hour),
-				TemplateRef: "finalize-candidate-template",
+				TemplateRef:         "finalize-candidate-template",
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 				CorrelationID: "finalize-candidate-correlation-" + suffix,
 			},
