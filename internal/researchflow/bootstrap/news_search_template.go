@@ -27,8 +27,8 @@ func buildNewsSearchWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	searchRegistryVersion string,
-	feedRegistryVersion string,
+	searchRegistryFingerprint string,
+	feedRegistryFingerprint string,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || policies == nil || schemas == nil || applicability == nil {
 		return template.WorkflowTemplate{}, errors.New("News Search template prerequisites are incomplete")
