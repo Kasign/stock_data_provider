@@ -21,7 +21,7 @@ func TestCalculateRetryAtUsesAllowlistAndAttemptLimit(t *testing.T) {
 	policy := template.RetryPolicy{
 		MaxAttempts:          3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 5000},
 	}
 	got, allowed, err := CalculateRetryAt(policy, 1, []string{"provider_unavailable"}, now, fixedRetryJitter(250*time.Millisecond))
 	if err != nil || !allowed || !got.Equal(now.Add(250*time.Millisecond)) {
@@ -42,7 +42,7 @@ func TestCalculateRetryAtCapsExponentialBackoff(t *testing.T) {
 	policy := template.RetryPolicy{
 		MaxAttempts:          8,
 		RetryableReasonCodes: []string{"temporary"},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 3000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 3000},
 	}
 	got, allowed, err := CalculateRetryAt(policy, 4, []string{"temporary"}, now, fixedRetryJitter(0))
 	if err != nil || !allowed || !got.Equal(now) {
@@ -58,7 +58,7 @@ func TestCalculateRetryAtNeverRetriesMissingPersistedStageParameters(t *testing.
 			"provider_unavailable",
 		},
 		Backoff: template.BackoffPolicy{
-			Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000,
+			Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 5000,
 		},
 	}
 
