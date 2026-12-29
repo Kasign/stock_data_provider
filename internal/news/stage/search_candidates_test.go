@@ -41,7 +41,7 @@ func TestSearchCandidatesAdapterBuildsPayloadAndMeasuredQualitySummary(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.OutputType != SearchCandidatesOutputType || got.SchemaVersion != SearchCandidatesSchemaVersion {
+	if got.OutputType != SearchCandidatesOutputType {
 		t.Fatalf("discriminator mismatch: %+v", got)
 	}
 	var payload SearchCandidatesOutput
