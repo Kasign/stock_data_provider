@@ -11,7 +11,6 @@ import (
 // Run is the public representation. Nullable fields are emitted as explicit nulls.
 type ExcludedStage struct {
 	StageCode   string `json:"stage_code"`
-	RuleVersion string `json:"rule_version"`
 	ReasonCode  string `json:"reason_code"`
 }
 
@@ -187,7 +186,7 @@ func ResultSummaryFromApplication(value *application.ResultSummarySnapshot) *Res
 	}
 	for _, item := range value.ExcludedStages {
 		out.ExcludedStages = append(out.ExcludedStages, ExcludedStage{
-			StageCode: item.StageCode, RuleVersion: item.RuleVersion, ReasonCode: item.ReasonCode,
+			StageCode: item.StageCode, ReasonCode: item.ReasonCode,
 		})
 	}
 	for code, decision := range value.RiskGateDecisions {
