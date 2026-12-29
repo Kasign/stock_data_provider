@@ -132,6 +132,9 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	}
 	warmup.TradingCalendarRef = calendar.CalendarRef
 	warmup.CalendarQualityStatus = calendar.QualityStatus
+	if warmup.CalendarQualityStatus == "" {
+		warmup.CalendarQualityStatus = app.QualityUnknown
+	}
 	warmup.CalendarQualityReasons = append([]string{}, calendar.QualityReasons...)
 	warmup.StartDate = warmup.TradingDates[0]
 	warmup.EndDate = warmup.TradingDates[len(warmup.TradingDates)-1]
