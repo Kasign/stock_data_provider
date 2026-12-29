@@ -578,19 +578,34 @@ func (s *DataService) buildProviderProbeJobs(
 			if err != nil {
 				return model.QualityUnknown, "", nil, err
 			}
-			if v == nil || v.Symbol != barsSymbol || v.Source == "" || v.FetchedAt.IsZero() {
-				return model.QualityInvalid, "", nil, errors.New("capital-flow response missing requested symbol/source/fetched_at")
+			if v == nil {
+				return model.QualityInvalid, "", nil, errors.New("capital-flow response is empty")
 			}
-			for _, value := range []*float64{v.MainNetInflow, v.Inflow5D, v.Inflow10D} {
-				if value != nil && (math.IsNaN(*value) || math.IsInf(*value, 0)) {
-					return model.QualityInvalid, v.SourceVersion, nil, errors.New("capital-flow response contains non-finite amount")
-				}
+			candidate := *v
+			symbol, symbolErr := normalize.NormalizeSymbol(candidate.Symbol)
+			if symbolErr != nil || symbol != barsSymbol {
+				return model.QualityInvalid, candidate.SourceVersion, nil, errors.New("capital-flow response symbol does not match the requested security")
 			}
-			if v.Observations < 0 {
-				return model.QualityInvalid, v.SourceVersion, nil, errors.New("capital-flow response has negative observation count")
+			candidate.Symbol = barsSymbol
+			if candidate.Source != "" && candidate.Source != p.Name() {
+				return model.QualityInvalid, candidate.SourceVersion, nil, errors.New("capital-flow response source does not match the configured provider")
 			}
-			recordProviderProbeEvidence(probeCtx, barsSymbol, v.ProviderDate, v.Observations, v.Observations, nil)
-			return v.QualityStatus, v.SourceVersion, append([]string(nil), v.QualityReasons...), nil
+			if candidate.Source == "" {
+				candidate.Source = p.Name()
+				candidate.QualityStatus = model.QualityDegraded
+				candidate.QualityReasons = appendReason(candidate.QualityReasons, "provider_source_missing_assumed_from_provider_name")
+			}
+			if candidate.QualityStatus == "" {
+				candidate.QualityStatus = model.QualityDegraded
+				candidate.QualityReasons = appendReason(candidate.QualityReasons, "provider_quality_status_missing")
+			}
+			// 与正式请求保持相同语义：FetchedAt 记录服务收到回包的时刻。
+			candidate.FetchedAt = s.nowUTC()
+			if err := validateCapitalFlowSnapshotAt(barsSymbol, &candidate, s.nowUTC()); err != nil {
+				return model.QualityInvalid, candidate.SourceVersion, nil, err
+			}
+			recordProviderProbeEvidence(probeCtx, barsSymbol, candidate.ProviderDate, candidate.Observations, candidate.Observations, nil)
+			return candidate.QualityStatus, candidate.SourceVersion, append([]string(nil), candidate.QualityReasons...), nil
 		}
 	}
 	probeChipDistribution := func(p provider.ChipDistributionProvider) providerProbeFunc {
@@ -599,23 +614,43 @@ func (s *DataService) buildProviderProbeJobs(
 			if err != nil {
 				return model.QualityUnknown, "", nil, err
 			}
-			if v == nil || v.Symbol != barsSymbol || v.Source == "" || v.FetchedAt.IsZero() {
-				return model.QualityInvalid, "", nil, errors.New("chip-distribution response missing requested symbol/source/fetched_at")
+			if v == nil {
+				return model.QualityInvalid, "", nil, errors.New("chip-distribution response is empty")
 			}
-			if math.IsNaN(v.AverageCost) || math.IsInf(v.AverageCost, 0) || v.AverageCost < 0 {
-				return model.QualityInvalid, v.SourceVersion, nil, errors.New("chip-distribution response has invalid average cost")
+			candidate := *v
+			symbol, symbolErr := normalize.NormalizeSymbol(candidate.Symbol)
+			if symbolErr != nil || symbol != barsSymbol {
+				return model.QualityInvalid, candidate.SourceVersion, nil, errors.New("chip-distribution response symbol does not match the requested security")
 			}
-			if v.Cost90Low != nil && v.Cost90High != nil && *v.Cost90Low > *v.Cost90High {
-				return model.QualityInvalid, v.SourceVersion, nil, errors.New("chip-distribution 90-percent cost range is inverted")
+			candidate.Symbol = barsSymbol
+			if candidate.Source != "" && candidate.Source != p.Name() {
+				return model.QualityInvalid, candidate.SourceVersion, nil, errors.New("chip-distribution response source does not match the configured provider")
 			}
-			recordProviderProbeEvidence(probeCtx, barsSymbol, v.ProviderDate, 1, 1, nil)
-			return v.QualityStatus, v.SourceVersion, append([]string(nil), v.QualityReasons...), nil
+			if candidate.Source == "" {
+				candidate.Source = p.Name()
+				candidate.QualityStatus = model.QualityDegraded
+				candidate.QualityReasons = appendReason(candidate.QualityReasons, "provider_source_missing_assumed_from_provider_name")
+			}
+			if candidate.QualityStatus == "" {
+				candidate.QualityStatus = model.QualityDegraded
+				candidate.QualityReasons = appendReason(candidate.QualityReasons, "provider_quality_status_missing")
+			}
+			candidate.FetchedAt = s.nowUTC()
+			if err := validateChipDistributionSnapshotAt(barsSymbol, &candidate, s.nowUTC()); err != nil {
+				return model.QualityInvalid, candidate.SourceVersion, nil, err
+			}
+			tradeDate := candidate.ProviderDate
+			if tradeDate == "" {
+				tradeDate = candidate.Date
+			}
+			recordProviderProbeEvidence(probeCtx, barsSymbol, tradeDate, 1, 1, nil)
+			return candidate.QualityStatus, candidate.SourceVersion, append([]string(nil), candidate.QualityReasons...), nil
 		}
 	}
-	for _, p := range s.capitalFlowProviders {
+	for _, p := range s.CapitalFlowProviders() {
 		add(p.Name(), "capital_flow", probeCapitalFlow(p))
 	}
-	for _, p := range s.chipDistributionProviders {
+	for _, p := range s.ChipDistributionProviders() {
 		add(p.Name(), "chip_distribution", probeChipDistribution(p))
 	}
 	return jobs
