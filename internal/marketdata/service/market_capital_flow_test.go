@@ -139,6 +139,32 @@ func TestMarketCapitalFlowRejectsUnorderedOrOutOfRangeRows(t *testing.T) {
 	}
 }
 
+func TestMarketCapitalFlowRejectsRowsWithoutCapitalFlowMetrics(t *testing.T) {
+	close := 3200.0
+	snapshot := &model.MarketCapitalFlowSnapshot{
+		StartDate: "2026-10-29", EndDate: "2026-10-29", Total: 1,
+		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", CloseSH: &close}},
+		Source: "tushare", SourceVersion: "tushare-moneyflow-mkt-dc-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+	}
+	if err := validateMarketCapitalFlowSnapshot("2026-10-29", "2026-10-29", snapshot); err == nil {
+		t.Fatal("market prices without any capital-flow metric must not be accepted as a capital-flow snapshot")
+	}
+}
+
+func TestMarketCapitalFlowAcceptsPartialCapitalFlowMetrics(t *testing.T) {
+	rate := 0.25
+	snapshot := &model.MarketCapitalFlowSnapshot{
+		StartDate: "2026-10-29", EndDate: "2026-10-29", Total: 1,
+		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29", NetAmountRatePercent: &rate}},
+		Source: "tushare", SourceVersion: "tushare-moneyflow-mkt-dc-v1",
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+	}
+	if err := validateMarketCapitalFlowSnapshot("2026-10-29", "2026-10-29", snapshot); err != nil {
+		t.Fatalf("a partial but usable capital-flow metric should remain available: %v", err)
+	}
+}
+
 func TestMarketCapitalFlowRejectsFutureFetchedAt(t *testing.T) {
 	amount := 1.0
 	snapshot := &model.MarketCapitalFlowSnapshot{
