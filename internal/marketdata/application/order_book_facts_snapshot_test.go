@@ -138,7 +138,6 @@ func orderBookApplicationSnapshot(t *testing.T) (app.OrderBookFactsSnapshot, *mo
 func newOrderBookTestOwner(t *testing.T, now time.Time, policyRef string) (*DataAuthorizationOwner, *orderBookPolicyStoreStub, *dataAuthorizationDecisionStoreFake) {
 	t.Helper()
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:quant"},
 		AllowedPurposes: []string{"risk_review"},
