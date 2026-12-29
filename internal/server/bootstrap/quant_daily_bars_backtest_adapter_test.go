@@ -45,6 +45,7 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		t.Fatal(err)
 	}
 	output := map[string]any{
+		"schema_version":       "1.1.0",
 		"snapshot_ref":         snapshot.Manifest.SnapshotRef,
 		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
 		"payload_fingerprint":  snapshot.PayloadFingerprint,
