@@ -84,6 +84,7 @@ type DailyBarsBacktestWarmup struct {
 	StartDate              string                         `json:"start_date,omitempty"`
 	EndDate                string                         `json:"end_date,omitempty"`
 	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
+	CoverageTradingCalendarRef string                         `json:"coverage_trading_calendar_ref,omitempty"`
 	CalendarQualityStatus  QualityStatus                  `json:"calendar_quality_status"`
 	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
 	TradingDates            []string                       `json:"trading_dates"`
