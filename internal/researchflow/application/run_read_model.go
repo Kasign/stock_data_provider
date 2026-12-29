@@ -64,7 +64,6 @@ type ResultSummarySnapshot struct {
 
 type ExcludedStageSnapshot struct {
 	StageCode   string
-	RuleVersion string
 	ReasonCode  string
 }
 
