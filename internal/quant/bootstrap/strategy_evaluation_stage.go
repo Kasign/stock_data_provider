@@ -30,8 +30,9 @@ type strategyEvaluationUseCase interface {
 }
 
 type strategyEvaluationStageParameters struct {
-	StrategyRef     string `json:"strategy_ref"`
-	StrategyVersion uint64 `json:"strategy_version"`
+	StrategyRef       string          `json:"strategy_ref"`
+	StrategyVersion   uint64          `json:"strategy_version"`
+	StrategyDefinition json.RawMessage `json:"strategy_definition"`
 }
 
 type strategyEvaluationStageExecutor struct {
