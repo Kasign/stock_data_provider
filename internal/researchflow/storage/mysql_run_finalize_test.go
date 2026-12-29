@@ -188,8 +188,7 @@ func TestMariaDBFinalizeRunAtomicallyPersistsSummaryAndOutbox(t *testing.T) {
 	if terminalPayload.SourceEventRef != runRef || terminalPayload.RunRef != runRef ||
 		terminalPayload.Status != domain.RunSucceeded || terminalPayload.TerminationReason != nil ||
 		terminalPayload.ResultSummaryRef == nil || *terminalPayload.ResultSummaryRef != input.ResultSummaryRef ||
-		terminalPayload.TemplateRef != record.Run.TemplateRef ||
-		false {
+		terminalPayload.TemplateRef != record.Run.TemplateRef {
 		t.Fatalf("Researchflow terminal event payload does not match finalized Run: %+v", terminalPayload)
 	}
 	if _, err := repository.FinalizeRun(ctx, input); !errors.Is(err, ErrRunAlreadyFinalized) {
