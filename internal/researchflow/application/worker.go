@@ -83,7 +83,7 @@ type StageOutputCommit struct {
 type StageOutputRegistry interface {
 	Fingerprint() string
 	Validate(stageoutput.Envelope, stageoutput.ValidationContext) error
-	Entry(string, string, string) (stageoutput.Entry, bool)
+	Entry(string, string) (stageoutput.Entry, bool)
 }
 
 type StageOutputRegistryResolver interface {
@@ -447,7 +447,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		if validateErr := outputRegistry.Validate(envelope, validationContext); validateErr != nil {
 			return WorkerExecution{Attempt: attempt}, fmt.Errorf("validate Researchflow Stage Provider Envelope: %w", validateErr)
 		}
-		entry, ok := outputRegistry.Entry(envelope.StageCode, envelope.OutputType, envelope.SchemaVersion)
+		entry, ok := outputRegistry.Entry(envelope.StageCode, envelope.OutputType)
 		if !ok {
 			return WorkerExecution{Attempt: attempt}, errors.New("validated Researchflow Stage Output Registry entry disappeared")
 		}
