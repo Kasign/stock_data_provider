@@ -175,7 +175,7 @@ func TestFactorResearchRecordRejectsManifestMismatch(t *testing.T) {
 
 func TestFactorResearchPayloadMatchesGolden(t *testing.T) {
 	payload := validFactorResearchPayload(t)
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-group-returns-3.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-group-returns.golden.json")
 	content, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read factor research golden: %v", err)
