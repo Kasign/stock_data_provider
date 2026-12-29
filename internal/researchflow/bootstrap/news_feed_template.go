@@ -36,7 +36,7 @@ func buildNewsFeedWorkflowTemplate(
 	if registry.Fingerprint() == "" {
 		return template.WorkflowTemplate{}, fmt.Errorf("News Feed Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
-	if newsFeedParameterSchemaRef == "" || newsFeedParameterSchemaVersion != "1.0.0" {
+	if newsFeedParameterSchemaRef == "" {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema identity is invalid")
 	}
 	if resourcepolicy.NewsFeedConfiguredSourcesRef != "news.feed.configured-sources" {
@@ -51,7 +51,7 @@ func buildNewsFeedWorkflowTemplate(
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("validate registered News Feed parameter Schema: %w", err)
 	}
-	if schemaSnapshot.Ref != newsFeedParameterSchemaRef || schemaSnapshot.Version != newsFeedParameterSchemaVersion || len(schemaSnapshot.Fingerprint) != 64 {
+	if schemaSnapshot.Ref != newsFeedParameterSchemaRef || len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("News Feed parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
@@ -63,7 +63,7 @@ func buildNewsFeedWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("News Feed applicability rule did not include the configured-source Stage")
 	}
-	entry, ok := registry.Entry(newstagecontract.CollectFeedsStageCode, newstagecontract.CollectFeedsOutputType, newstagecontract.CollectFeedsSchemaVersion)
+	entry, ok := registry.Entry(newstagecontract.CollectFeedsStageCode, newstagecontract.CollectFeedsOutputType)
 	if !ok || entry.PayloadSchemaRef != newstagecontract.CollectFeedsPayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != newstagecontract.CollectFeedsQualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
