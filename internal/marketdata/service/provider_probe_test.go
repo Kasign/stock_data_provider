@@ -1952,9 +1952,11 @@ func TestBuildProviderProbeCheckResultsCarriesProviderErrorMessage(t *testing.T)
 	}
 }
 
-type probeChipAndCapitalFlowFake struct{}
+type probeChipAndCapitalFlowFake struct {
+	name string
+}
 
-func (probeChipAndCapitalFlowFake) Name() string { return "chip-capital-flow-fake" }
+func (p probeChipAndCapitalFlowFake) Name() string { return p.name }
 
 func (probeChipAndCapitalFlowFake) FetchChipDistribution(_ context.Context, symbol string) (*model.ChipDistribution, error) {
 	return &model.ChipDistribution{
@@ -1964,18 +1966,23 @@ func (probeChipAndCapitalFlowFake) FetchChipDistribution(_ context.Context, symb
 }
 
 func (probeChipAndCapitalFlowFake) FetchCapitalFlow(_ context.Context, symbol string) (*model.CapitalFlow, error) {
+	amount := 123.0
 	return &model.CapitalFlow{
 		Symbol: symbol, Source: "chip-capital-flow-fake", SourceVersion: "test-v1",
-		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
+		ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"),
+		FetchedAt: time.Now().UTC(), MainNetInflow: &amount, Observations: 1,
+		QualityStatus: model.QualityDegraded,
 	}, nil
 }
 
 // 资金流和筹码作为独立能力注册后，探测应分别覆盖对应 Provider。
 func TestProviderProbeIncludesIndependentChipAndCapitalFlowProviders(t *testing.T) {
-	fake := probeChipAndCapitalFlowFake{}
+	fake := probeChipAndCapitalFlowFake{name: "chip-capital-flow-fake"}
+	duplicate := probeChipAndCapitalFlowFake{name: " CHIP-CAPITAL-FLOW-FAKE "}
+	unnamed := probeChipAndCapitalFlowFake{name: " "}
 	ds := NewWithCapabilities([]provider.NamedProvider{fake}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
-	ds.SetChipDistributionProviders([]provider.ChipDistributionProvider{fake})
-	ds.SetCapitalFlowProviders([]provider.CapitalFlowProvider{fake})
+	ds.SetChipDistributionProviders([]provider.ChipDistributionProvider{nil, fake, duplicate, unnamed})
+	ds.SetCapitalFlowProviders([]provider.CapitalFlowProvider{nil, fake, duplicate, unnamed})
 	run, err := ds.ProbeProviderCapabilitiesWithOptions(context.Background(), ProviderProbeOptions{
 		Scope: "all", Capabilities: []string{"chip_distribution", "capital_flow"}, TimeoutSeconds: 5,
 	})
@@ -1985,6 +1992,18 @@ func TestProviderProbeIncludesIndependentChipAndCapitalFlowProviders(t *testing.
 	for _, capability := range []string{"chip_distribution", "capital_flow"} {
 		if _, found := findProbeItem(run.Items, fake.Name(), capability); !found {
 			t.Fatalf("independent capability provider must be probed for %s: %+v", capability, run.Items)
+		}
+		count := 0
+		for _, item := range run.Items {
+			if item.Provider == fake.Name() && item.Capability == capability {
+				count++
+			}
+			if item.Provider == "" && item.Capability == capability {
+				t.Fatalf("unnamed provider must not enter %s probe jobs: %+v", capability, run.Items)
+			}
+		}
+		if count != 1 {
+			t.Fatalf("duplicate providers must be probed once for %s, got %d", capability, count)
 		}
 	}
 }
