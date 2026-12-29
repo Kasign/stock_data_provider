@@ -30,8 +30,6 @@ import (
 //     池不完整只能记缺失；不得把 unknown 当成可交易，也不得推导涨跌幅比例。
 const (
 	riskPurposeCode      = TradingFactsPurposeCode
-	riskSchemaVersion    = result.EnvelopeSchemaVersion
-	riskPayloadVersion   = "1.0.0"
 	riskInputResultType  = "risk"
 	riskPeriod           = "1d"
 	riskAlgorithmVersion = "1.0.0"
@@ -207,8 +205,6 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		// quality_status 描述证据质量（两份快照中较差者），不是结论；结论在 decision.Status。
 		QualityStatus:        qualityStatus,
 		ResultStatus:         riskResultStatus(decision.Status),
-		SchemaVersion:        riskSchemaVersion,
-		PayloadSchemaVersion: riskPayloadVersion,
 		AlgorithmVersion:     riskAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:        request.SystemAsOf,
 		InputSnapshotRefs: inputSnapshotRefs,
