@@ -297,6 +297,15 @@ func validateBacktestSourceBinding(p DailyBarsBacktestPayload, sources []DailyBa
 	return nil
 }
 
+func allBacktestWarmupBarsValid(bars []DailyBarsBacktestBar) bool {
+	for _, bar := range bars {
+		if bar.QualityStatus != QualityValid {
+			return false
+		}
+	}
+	return true
+}
+
 func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	w := p.Warmup
 	if w.Status != "unavailable" && w.Status != "insufficient" && w.Status != "degraded" && w.Status != "available" {
@@ -402,6 +411,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	}
 	if w.Status == "available" && (len(w.Bars) != len(w.TradingDates) ||
 		len(w.ExcludedBars) != 0 || w.CoverageEvidence.ExpectedTradingDays != len(w.TradingDates) ||
+		len(w.Bars) == 0 || !allBacktestWarmupBarsValid(w.Bars) ||
 		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid ||
 		w.CoverageEvidence.CalendarQualityStatus != QualityValid ||
 		!validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) {
