@@ -8,7 +8,7 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/domain"
 )
 
-// Run is the versioned public representation. Nullable fields are emitted as explicit nulls.
+// Run is the public representation. Nullable fields are emitted as explicit nulls.
 type ExcludedStage struct {
 	StageCode   string `json:"stage_code"`
 	RuleVersion string `json:"rule_version"`
@@ -29,7 +29,6 @@ type ResultSummary struct {
 }
 
 type Run struct {
-	SchemaVersion        string     `json:"schema_version"`
 	RunRef               string     `json:"run_ref"`
 	Status               string     `json:"status"`
 	Version              uint64     `json:"version"`
@@ -49,7 +48,6 @@ type Run struct {
 }
 
 type Stage struct {
-	SchemaVersion       string   `json:"schema_version"`
 	StageRef            string   `json:"stage_ref"`
 	RunRef              string   `json:"run_ref"`
 	StageCode           string   `json:"stage_code"`
@@ -71,7 +69,6 @@ type Stage struct {
 
 // RunAttempt 是面向 WebUI 的 Attempt 历史投影，不包含 Worker 租约和 fencing 内部字段。
 type RunAttempt struct {
-	SchemaVersion  string     `json:"schema_version"`
 	AttemptRef     string     `json:"attempt_ref"`
 	RunRef         string     `json:"run_ref"`
 	StageRef       string     `json:"stage_ref"`
@@ -86,18 +83,15 @@ type RunAttempt struct {
 }
 
 type RunAttemptsResponse struct {
-	SchemaVersion string       `json:"schema_version"`
 	RunRef        string       `json:"run_ref"`
 	Attempts      []RunAttempt `json:"attempts"`
 }
 
-const RunAttemptsSchemaVersion = "1.1.0"
-
 func RunAttemptsFromApplication(runRef string, values []application.AttemptSnapshot) RunAttemptsResponse {
-	out := RunAttemptsResponse{SchemaVersion: RunAttemptsSchemaVersion, RunRef: runRef, Attempts: make([]RunAttempt, 0, len(values))}
+	out := RunAttemptsResponse{RunRef: runRef, Attempts: make([]RunAttempt, 0, len(values))}
 	for _, value := range values {
 		out.Attempts = append(out.Attempts, RunAttempt{
-			SchemaVersion: RunAttemptsSchemaVersion, AttemptRef: value.AttemptRef, RunRef: value.RunRef,
+			AttemptRef: value.AttemptRef, RunRef: value.RunRef,
 			StageRef: value.StageRef, AttemptNo: value.AttemptNo, Status: value.Status,
 			StartedAt: value.StartedAt.UTC(), FinishedAt: cloneTimePointer(value.FinishedAt),
 			FaultRef: cloneStringPointer(value.FaultRef), OutputRef: cloneStringPointer(value.OutputRef),
@@ -107,10 +101,9 @@ func RunAttemptsFromApplication(runRef string, values []application.AttemptSnaps
 	return out
 }
 
-// CreateRunRequest is the versioned HTTP input contract. It is deliberately
+// CreateRunRequest is the HTTP input contract. It is deliberately
 // independent from the Researchflow Domain command type.
 type CreateRunRequest struct {
-	SchemaVersion     string          `json:"schema_version"`
 	IdempotencyKey    string          `json:"idempotency_key"`
 	TemplateRef       string          `json:"template_ref"`
 	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
@@ -120,30 +113,23 @@ type CreateRunRequest struct {
 // ToApplicationCommand returns an isolated Application command after public JSON decoding.
 func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
 	return application.CreateRunCommand{
-		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
+		IdempotencyKey: request.IdempotencyKey,
 		TemplateRef:       request.TemplateRef,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
 		Parameters:        append(json.RawMessage(nil), request.Parameters...),
 	}
 }
 
-const (
-	RunAggregateSchemaVersion = "1.0.0"
-	StageSchemaVersion        = "1.0.0"
-)
-
 // RunAggregate is the stable public response for an authorized Run read.
 type RunAggregate struct {
-	SchemaVersion string         `json:"schema_version"`
 	Run           Run            `json:"run"`
 	Stages        []Stage        `json:"stages"`
 	ResultSummary *ResultSummary `json:"result_summary"`
 }
 
-// RunAggregateFromApplication projects the Application Read Model into the versioned HTTP contract.
+// RunAggregateFromApplication projects the Application Read Model into the HTTP contract.
 func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
 	out := RunAggregate{
-		SchemaVersion: RunAggregateSchemaVersion,
 		Run:           RunFromApplication(value.Run),
 		Stages:        make([]Stage, 0, len(value.Stages)),
 		ResultSummary: ResultSummaryFromApplication(value.ResultSummary),
@@ -154,19 +140,9 @@ func RunAggregateFromApplication(value application.RunReadModel) RunAggregate {
 	return out
 }
 
-// RunSchemaVersionWithResult is emitted only when the projection actually carries
-// result_ref. Run 1.1.0 is additive over the frozen 1.0.0, and a frozen 1.0.0
-// payload cannot express a report reference at all, so the version follows the
-// payload instead of drifting silently for Runs without a report.
-const RunSchemaVersionWithResult = "1.1.0"
-
 func RunFromApplication(value application.RunSnapshot) Run {
-	schemaVersion := value.SchemaVersion
-	if value.ResultRef != nil {
-		schemaVersion = RunSchemaVersionWithResult
-	}
 	return Run{
-		SchemaVersion: schemaVersion, RunRef: value.RunRef, Status: value.Status,
+		RunRef: value.RunRef, Status: value.Status,
 		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
 		TemplateRef:         value.TemplateRef,
 		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
@@ -181,7 +157,7 @@ func RunFromApplication(value application.RunSnapshot) Run {
 
 func StageFromApplication(value application.StageSnapshot) Stage {
 	return Stage{
-		SchemaVersion: value.SchemaVersion, StageRef: value.StageRef, RunRef: value.RunRef,
+		StageRef: value.StageRef, RunRef: value.RunRef,
 		StageCode: value.StageCode, Status: value.Status, Version: value.Version, Required: value.Required,
 		DependencyStageRefs: cloneStrings(value.DependencyStageRefs), RetryPolicyRef: value.RetryPolicyRef,
 		RetryAt: cloneTimePointer(value.RetryAt), OutputRef: cloneStringPointer(value.OutputRef),
@@ -221,7 +197,6 @@ func ResultSummaryFromApplication(value *application.ResultSummarySnapshot) *Res
 }
 
 type Attempt struct {
-	SchemaVersion  string     `json:"schema_version"`
 	AttemptRef     string     `json:"attempt_ref"`
 	StageRef       string     `json:"stage_ref"`
 	AttemptNo      int        `json:"attempt_no"`
@@ -235,8 +210,8 @@ type Attempt struct {
 	OutputRef      *string    `json:"output_ref"`
 }
 
-func AttemptFromDomain(v domain.Attempt, schemaVersion string) Attempt {
-	return Attempt{SchemaVersion: schemaVersion, AttemptRef: v.Ref, StageRef: v.StageRef, AttemptNo: v.Number, Status: string(v.Status), LeaseOwner: stringPointer(v.LeaseOwner), LeaseExpiresAt: cloneTimePointer(v.LeaseExpiresAt), FencingToken: v.FencingToken, StartedAt: v.StartedAt.UTC(), FinishedAt: cloneTimePointer(v.FinishedAt), FaultRef: cloneStringPointer(v.FaultRef), OutputRef: cloneStringPointer(v.OutputRef)}
+func AttemptFromDomain(v domain.Attempt, _ string) Attempt {
+	return Attempt{AttemptRef: v.Ref, StageRef: v.StageRef, AttemptNo: v.Number, Status: string(v.Status), LeaseOwner: stringPointer(v.LeaseOwner), LeaseExpiresAt: cloneTimePointer(v.LeaseExpiresAt), FencingToken: v.FencingToken, StartedAt: v.StartedAt.UTC(), FinishedAt: cloneTimePointer(v.FinishedAt), FaultRef: cloneStringPointer(v.FaultRef), OutputRef: cloneStringPointer(v.OutputRef)}
 }
 func cloneOptionalStrings(v []string) []string {
 	if v == nil {
