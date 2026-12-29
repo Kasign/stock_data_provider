@@ -22,14 +22,14 @@ var (
 	ErrUnsupportedPayload = errors.New("unsupported quant result payload")
 )
 
-// Payload 是已注册的强类型 Payload 联合；未注册的 result_type/schema 组合必须拒绝。
+// Payload 是已注册的强类型 Payload 联合；未注册的 result_type/payload 组合必须拒绝。
 type Payload interface {
 	resultType() string
 	validate() error
 	marshalPayload() ([]byte, error)
 }
 
-// TrendPayload 是 trend/1.0.0 的强类型载荷。
+// TrendPayload 是 trend 的强类型载荷。
 type TrendPayload struct {
 	value trend.Result
 }
@@ -49,7 +49,7 @@ func (p TrendPayload) marshalPayload() ([]byte, error) { return json.Marshal(p.v
 func (p TrendPayload) MarshalJSON() ([]byte, error)    { return p.marshalPayload() }
 
 // RiskPayload 是 risk Payload 的强类型载荷。
-// 1.0.0 冻结且不含解释字段；2.0.0 将四个解释字段纳入权威 Decision 结构。
+// Risk Decision 的当前解释字段由权威 Decision 结构统一定义。
 type RiskPayload struct {
 	value risk.Decision
 }
@@ -70,7 +70,7 @@ func (p RiskPayload) marshalPayload() ([]byte, error) {
 }
 func (p RiskPayload) MarshalJSON() ([]byte, error) { return p.marshalPayload() }
 
-// indicatorPayloadValue 是 IndicatorResultPayload 1.0.0 的 JSON 结构。
+// indicatorPayloadValue 是 IndicatorResultPayload 的 JSON 结构。
 // 此结构校验只负责容器、映射和跨字段一致性；metric_code 的单位、精度、值域、
 // sample_count 计数语义仍必须由正式 Registry Entry 校验。
 type indicatorPayloadValue struct {
@@ -84,7 +84,7 @@ type IndicatorPayload struct {
 	value indicatorPayloadValue
 }
 
-// NewIndicatorPayload 构造并校验 IndicatorResultPayload 1.0.0。
+// NewIndicatorPayload 构造并校验 IndicatorResultPayload。
 func NewIndicatorPayload(indicatorCode string, metrics []metric.Metric) (IndicatorPayload, error) {
 	value := indicatorPayloadValue{
 		IndicatorCode: indicatorCode,
