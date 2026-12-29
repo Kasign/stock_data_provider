@@ -23,14 +23,13 @@ type StrategyMetricInput struct {
 	ResultType    string        // 来源 Result 类型，便于定位指标来自 Indicator 还是 Factor。
 	SecurityID    string        // 证券身份；必须与本次评估的证券一致。
 	TradeDate     string        // 指标所属交易日；不能拿其他日期的结果代替。
-	SchemaVersion string        // Metric DTO 的 Schema 版本；不能从 Registry 活动版本猜测。
 	Metric        metric.Metric // 已完成 Quant 领域计算的指标，不在 Evaluator 中重新计算。
 }
 
 // newStrategyMetricInputFromFactor 把正式 Factor Decimal Payload 转成 Evaluator 使用的统一 Metric DTO。
 // 转换只搬运字段和精确十进制字符串，不经过 float64；调用方仍须保证源结果已通过授权读取。
 func newStrategyMetricInputFromFactor(
-	securityID, tradeDate, schemaVersion string, source factor.DecimalQuantMetric,
+	securityID, tradeDate string, source factor.DecimalQuantMetric,
 ) (StrategyMetricInput, error) {
 	if err := source.Validate(); err != nil {
 		return StrategyMetricInput{}, fmt.Errorf("%w: invalid factor metric: %v", ErrStrategyEvaluationInput, err)
@@ -54,7 +53,6 @@ func newStrategyMetricInputFromFactor(
 	return StrategyMetricInput{
 		SecurityID:    securityID,
 		TradeDate:     tradeDate,
-		SchemaVersion: schemaVersion,
 		Metric: metric.Metric{
 			MetricCode:         source.MetricCode,
 			Value:              value,
@@ -271,8 +269,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	// ResultID 本身不是授权凭证；授权仍由上游 Researchflow Run/Stage 读取链路保证。
 	result.ResultID = input.ResultID
 	result.ResultType = input.ResultType
-	if input.SchemaVersion != rule.SchemaVersion ||
-		input.Metric.CalculationVersion != rule.AlgorithmVersion {
+	if input.Metric.CalculationVersion != rule.AlgorithmVersion {
 		result.Status = StrategyRuleNotEvaluable
 		result.Reason = "metric_version_mismatch"
 		return result, nil
@@ -283,7 +280,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		result.Reason = "metric_not_strategy_supported"
 		return result, nil
 	}
-	entry, err := evaluator.registry.LookupVersion(rule.MetricCode, rule.SchemaVersion, rule.AlgorithmVersion)
+	entry, err := evaluator.registry.LookupVersion(rule.MetricCode, rule.AlgorithmVersion)
 	if err != nil || entry.ValueType != registry.ValueTypeDecimalString {
 		result.Status = StrategyRuleNotEvaluable
 		result.Reason = "metric_version_not_registered"
@@ -312,7 +309,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	if err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: encode metric: %v", ErrStrategyEvaluationInput, err)
 	}
-	if err := evaluator.registry.ValidateMetric(rule.MetricCode, rule.SchemaVersion, rule.AlgorithmVersion, raw); err != nil {
+	if err := evaluator.registry.ValidateMetric(rule.MetricCode, rule.AlgorithmVersion, raw); err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: metric validation failed: %v", ErrStrategyEvaluationInput, err)
 	}
 	var actual string
