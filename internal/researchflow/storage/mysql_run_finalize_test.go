@@ -394,13 +394,13 @@ func completeFinalizationForTest() RunFinalization {
 	}
 	payload, _ := json.Marshal(map[string]any{
 		"run_ref": "run-1", "report_status": "diagnostic",
-		"run_status":        "succeeded",
+		"run_status": "succeeded",
 		"report_diagnostic": map[string]string{"reason_code": "test_diagnostic", "message": "测试诊断报告"},
-		"result_summary":    summary,
+		"result_summary": summary,
 	})
 	return RunFinalization{
 		RunRef: "run-1", ExpectedVersion: 1, ResultSummaryRef: "summary-1",
-		SummarySchemaOutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
+		OutboxRef: "outbox-1", TerminalStatus: domain.RunSucceeded,
 		Summary: summary, ResultRef: "result-1", ResultPayload: payload,
 	}
 }
@@ -408,35 +408,30 @@ func completeFinalizationForTest() RunFinalization {
 func withRunResultForFinalizationTest(t *testing.T, input RunFinalization) RunFinalization {
 	t.Helper()
 	input.ResultRef = "run-result-" + input.RunRef
-	input.	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
+	if input.TerminalStatus == domain.RunFailed || input.TerminalStatus == domain.RunCancelled {
 		payload := map[string]any{
-			"schema_version":     input.ResultSchemaVersion,
-			"run_ref":            input.RunRef,
-			"report_status":      "diagnostic",
-			"run_status":         string(input.TerminalStatus),
+			"run_ref": input.RunRef,
+			"report_status": "diagnostic",
+			"run_status": string(input.TerminalStatus),
 			"termination_reason": input.TerminationReason,
 			"report_diagnostic": map[string]string{
 				"reason_code": "terminal_run_diagnostic",
-				"message":     "Run 已终结，保存执行诊断摘要。",
+				"message": "Run 已终结，保存执行诊断摘要。",
 			},
 			"result_summary": input.Summary,
 		}
 		encoded, err := json.Marshal(payload)
-		if err != nil {
-			t.Fatal(err)
-		}
+		if err != nil { t.Fatal(err) }
 		input.ResultPayload = encoded
 		return input
 	}
 	payload := map[string]string{
-				"run_ref":        input.RunRef,
-		"report_status":  "complete",
-		"system_as_of":   "2026-11-09T10:00:00Z",
+		"run_ref": input.RunRef,
+		"report_status": "complete",
+		"system_as_of": "2026-11-09T10:00:00Z",
 	}
 	encoded, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	input.ResultPayload = encoded
 	return input
 }
@@ -465,7 +460,7 @@ func TestFinalizeRunRejectsMismatchedDiagnosticTerminationReasonBeforeTransactio
 func TestFinalizeRunRejectsUnboundRunResultPayloadBeforeTransaction(t *testing.T) {
 	repository := &MySQLRunRepository{db: &sql.DB{}}
 	for name, payload := range map[string]json.RawMessage{
-		"wrong_run":     json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
+		"wrong_run":     json.RawMessage(`{"report_status":"complete","run_ref":"run-2","system_as_of":"2026-12-20T00:00:00Z"}`),
 		"not_an_object": json.RawMessage(`[]`),
 		"invalid_json":  json.RawMessage(`{"report_status":`),
 	} {
