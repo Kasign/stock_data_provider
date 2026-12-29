@@ -27,7 +27,7 @@ func buildNewsFeedWorkflowTemplate(
 	policies *resourcepolicy.Registry,
 	schemas *parameterschema.Validator,
 	applicability template.ApplicabilityEvaluator,
-	
+
 	resourceRefs []string,
 ) (template.WorkflowTemplate, error) {
 	if registry == nil || policies == nil || schemas == nil || applicability == nil || len(resourceRefs) == 0 {
