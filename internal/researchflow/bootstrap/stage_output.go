@@ -11,7 +11,6 @@ import (
 type StageOutputExpectation struct {
 	StageCode                 string
 	OutputType                string
-	SchemaVersion             string
 	SchemaRef                 string
 	QualitySummarySchemaRef   string
 	ExpectedStageRef          string
@@ -51,7 +50,7 @@ func (r stageOutputAssociationReader) Read(
 	}
 	resource, err := r.next.Read(ctx, runRef, application.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
-		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.SchemaRef,
+		SchemaRef: expectation.SchemaRef,
 		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
 		ExpectedStageRef:          expectation.ExpectedStageRef,
 		ExpectedOutputRef:         expectation.ExpectedOutputRef,
