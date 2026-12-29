@@ -11,7 +11,7 @@ import (
 
 // DailyBarsBacktestPayloadKind 与 SMA Close Series 分开，明确这是完整日线输入。
 const (
-	DailyBarsBacktestPayloadSchemaVersion = "2.0.0"
+	DailyBarsBacktestPayloadSchemaVersion = "3.0.0"
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
 )
 
@@ -78,6 +78,22 @@ type DailyBarsBacktestExcludedBar struct {
 	Reason    string `json:"reason"`
 }
 
+// DailyBarsBacktestWarmup 独立保存指标预热行情及其 PIT 来源、日历和覆盖证据。
+type DailyBarsBacktestWarmup struct {
+	Status                 string                         `json:"status"`
+	StartDate              string                         `json:"start_date,omitempty"`
+	EndDate                string                         `json:"end_date,omitempty"`
+	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
+	CalendarQualityStatus  QualityStatus                  `json:"calendar_quality_status"`
+	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
+	TradingDates            []string                       `json:"trading_dates"`
+	CoverageEvidence       DailyBarsBacktestCoverage      `json:"coverage_evidence"`
+	Sources                []DailyBarsBacktestSource      `json:"sources"`
+	Bars                   []DailyBarsBacktestBar         `json:"bars"`
+	ExcludedBars           []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warnings               []string                       `json:"warnings"`
+}
+
 // DailyBarsBacktestPayload 是单证券、日频、未复权的回测日线输入。
 type DailyBarsBacktestPayload struct {
 	SchemaVersion      string                         `json:"schema_version"`
@@ -93,6 +109,7 @@ type DailyBarsBacktestPayload struct {
 	CoverageEvidence   DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warmup             DailyBarsBacktestWarmup         `json:"warmup"`
 }
 
 // DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
@@ -167,6 +184,13 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		},
 		Bars:         make([]DailyBarsBacktestBar, 0, len(snapshot.Bars)),
 		ExcludedBars: make([]DailyBarsBacktestExcludedBar, 0),
+		Warmup: DailyBarsBacktestWarmup{
+			Status: "unavailable", CalendarQualityStatus: QualityUnknown,
+			CalendarQualityReasons: []string{}, TradingDates: []string{},
+			CoverageEvidence: DailyBarsBacktestCoverage{CalendarQualityStatus: QualityUnknown, Warnings: []string{}},
+			Sources: []DailyBarsBacktestSource{}, Bars: []DailyBarsBacktestBar{},
+			ExcludedBars: []DailyBarsBacktestExcludedBar{}, Warnings: []string{"warmup_not_requested"},
+		},
 	}
 	if coverage.CalendarQualityStatus != QualityValid || !coverage.CoverageSufficient ||
 		snapshot.QualityStatus != QualityValid {
