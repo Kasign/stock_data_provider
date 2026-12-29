@@ -36,7 +36,7 @@ type DailyBacktestCoverage struct {
 	Warnings              []string `json:"warnings"`
 }
 
-// DailyBacktestExcludedBar 记录未进入回测的日线及排除原因。
+// DailyBacktestExcludedBar 记录未进入指标历史的正式交易日，包括无效日线和缺失日线。
 type DailyBacktestExcludedBar struct {
 	TradeDate string `json:"trade_date,omitempty"`
 	SourceRef string `json:"source_ref,omitempty"`
