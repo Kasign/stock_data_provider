@@ -45,7 +45,6 @@ type RunStageReader interface {
 type StageOutputExpectation struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	ExpectedStageRef        string
@@ -101,7 +100,7 @@ func newResultOutputCatalog(contracts []ResultOutputContract) (*resultOutputCata
 	}
 	for _, contract := range contracts {
 		if !validText(contract.StageCode) || !validText(contract.OutputType) ||
-			!validText(contract.SchemaVersion) || !validText(contract.PayloadSchemaRef) ||
+			!validText(contract.PayloadSchemaRef) ||
 			!validText(contract.QualitySummarySchemaRef) || contract.PayloadValidator == nil ||
 			contract.QualitySummaryValidator == nil || contract.ExtractResultIDs == nil {
 			return nil, ErrInvalidResultAssociationRead
@@ -117,7 +116,7 @@ func newResultOutputCatalog(contracts []ResultOutputContract) (*resultOutputCata
 func (contract ResultOutputContract) expectation(stage RunStageSnapshot) StageOutputExpectation {
 	return StageOutputExpectation{
 		StageCode: contract.StageCode, OutputType: contract.OutputType,
-		SchemaVersion: contract.SchemaVersion, PayloadSchemaRef: contract.PayloadSchemaRef,
+		PayloadSchemaRef: contract.PayloadSchemaRef,
 		QualitySummarySchemaRef: contract.QualitySummarySchemaRef,
 		ExpectedStageRef:        stage.Ref, ExpectedOutputRef: *stage.OutputRef, ExpectedQualityRef: *stage.QualitySummaryRef,
 		PayloadValidator: contract.PayloadValidator, QualitySummaryValidator: contract.QualitySummaryValidator,
