@@ -16,7 +16,7 @@ import (
 
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
-	reportResearchPrepareEvidenceRetryPolicyRef = "report.research.news_prepare_evidence.retry@1.0.0"
+	reportResearchPrepareEvidenceRetryPolicyRef = "report.research.news_prepare_evidence.retry"
 )
 
 // reportResearchPropagation 将独立 Stage 的非成功状态限定为 Run partial；完整报告的 Risk 必要性由 Projector 单独校验。
@@ -65,7 +65,7 @@ func buildReportResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: newsSearchApplicabilityRuleRef, RuleVersion: newsSearchApplicabilityVersion,
+					RuleRef: newsSearchApplicabilityRuleRef,
 				},
 				Retry: template.RetryPolicy{
 					Ref:                  reportResearchPrepareEvidenceRetryPolicyRef,
@@ -80,7 +80,7 @@ func buildReportResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantSMA20ApplicabilityRuleRef, RuleVersion: quantSMA20ApplicabilityVersion,
+					RuleRef: quantSMA20ApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantSMA20RetryPolicyRef),
 				Propagation: reportResearchPropagation(),
@@ -90,7 +90,7 @@ func buildReportResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion,
+					RuleRef: quantFactorApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantFactorRetryPolicyRef),
 				Propagation: reportResearchPropagation(),
@@ -100,7 +100,7 @@ func buildReportResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
+					RuleRef: quantTrendApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantTrendRetryPolicyRef),
 				Propagation: reportResearchPropagation(),
@@ -110,7 +110,7 @@ func buildReportResearchWorkflowTemplate(
 				Required:     false,
 				Dependencies: []string{},
 				Applicability: template.ApplicabilityRule{
-					RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion,
+					RuleRef: quantRiskApplicabilityRuleRef,
 				},
 				Retry:       quantResearchRetry(quantRiskRetryPolicyRef),
 				Propagation: reportResearchPropagation(),
