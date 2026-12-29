@@ -365,7 +365,7 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running",
-		Stages: []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
+		Stages:    []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
 	}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
