@@ -6,10 +6,10 @@ import (
 )
 
 const (
-	NewsPrepareEvidenceStageCode         = newsstage.PrepareEvidenceStageCode
-	NewsSearchStageCode                  = newsstage.SearchCandidatesStageCode
-	NewsFeedStageCode                    = newsstage.CollectFeedsStageCode
-	NewsFeedConfiguredSourcesRef         = stageport.NewsFeedConfiguredSourcesRef
+	NewsPrepareEvidenceStageCode = newsstage.PrepareEvidenceStageCode
+	NewsSearchStageCode          = newsstage.SearchCandidatesStageCode
+	NewsFeedStageCode            = newsstage.CollectFeedsStageCode
+	NewsFeedConfiguredSourcesRef = stageport.NewsFeedConfiguredSourcesRef
 )
 
 // newsStageOutputDescriptor 声明 News Stage 的公开输出契约。
