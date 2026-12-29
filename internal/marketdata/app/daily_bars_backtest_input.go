@@ -224,8 +224,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 			continue
 		}
 		if strings.TrimSpace(bar.Source) == "" || bar.Source != strings.TrimSpace(bar.Source) ||
-			strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) ||
-			strings.TrimSpace(bar.NormalizationVersion) == "" {
+			strings.TrimSpace(bar.SourceVersion) == "" || bar.SourceVersion != strings.TrimSpace(bar.SourceVersion) {
 			excludeBar(bar, "source_version_missing")
 			continue
 		}
