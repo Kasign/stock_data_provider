@@ -10,7 +10,7 @@ import (
 func validIdentity() ExecutionIdentity {
 	return ExecutionIdentity{
 		RunRef: "run:1", StageRef: "stage:1", AttemptRef: "attempt:1",
-		StageCode: "news.collect", TemplateVersion: "1.0.0", RegistryVersion: "1.0.0",
+		StageCode: "news.collect", RegistryVersion: "1.0.0",
 	}
 }
 

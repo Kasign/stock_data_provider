@@ -150,7 +150,6 @@ type ExecutionIdentity struct {
 	StageRef        string
 	AttemptRef      string
 	StageCode       string
-	TemplateVersion string
 	RegistryVersion string
 }
 
@@ -161,7 +160,6 @@ type Envelope struct {
 	StageRef        string          `json:"stage_ref"`
 	AttemptRef      string          `json:"attempt_ref"`
 	StageCode       string          `json:"stage_code"`
-	TemplateVersion string          `json:"template_version"`
 	OutputType      string          `json:"output_type"`
 	SchemaVersion   string          `json:"schema_version"`
 	Payload         json.RawMessage `json:"payload"`
@@ -173,7 +171,6 @@ type Envelope struct {
 func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedAt time.Time) (Envelope, error) {
 	if strings.TrimSpace(identity.RunRef) == "" || strings.TrimSpace(identity.StageRef) == "" ||
 		strings.TrimSpace(identity.AttemptRef) == "" || !codePattern.MatchString(identity.StageCode) ||
-		strings.TrimSpace(identity.TemplateVersion) == "" || identity.TemplateVersion != strings.TrimSpace(identity.TemplateVersion) ||
 		!versionPattern.MatchString(identity.RegistryVersion) ||
 		!isUTC(completedAt) {
 		return Envelope{}, fmt.Errorf("%w: invalid orchestrator execution identity", ErrInvalidEnvelope)
@@ -186,7 +183,7 @@ func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedA
 	}
 	return Envelope{
 		RunRef: identity.RunRef, StageRef: identity.StageRef, AttemptRef: identity.AttemptRef,
-		StageCode: identity.StageCode, TemplateVersion: identity.TemplateVersion,
+		StageCode: identity.StageCode,
 		OutputType: result.OutputType, SchemaVersion: result.SchemaVersion,
 		Payload:        append(json.RawMessage(nil), result.Payload...),
 		QualitySummary: append(json.RawMessage(nil), result.QualitySummary...),
@@ -207,7 +204,7 @@ func (r *Registry) Validate(envelope Envelope, context ValidationContext) error 
 	id := context.Identity
 	if envelope.RunRef != id.RunRef || envelope.StageRef != id.StageRef ||
 		envelope.AttemptRef != id.AttemptRef || envelope.StageCode != id.StageCode ||
-		envelope.TemplateVersion != id.TemplateVersion || id.RegistryVersion != r.version ||
+		id.RegistryVersion != r.version ||
 		!isUTC(envelope.CompletedAt) {
 		return fmt.Errorf("%w: execution identity or registry version mismatch", ErrInvalidEnvelope)
 	}
