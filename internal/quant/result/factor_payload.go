@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	factorResultType           = "factor"
+	factorResultType = "factor"
 )
 
 // FactorPayload 是 factor/1.0.0 的强类型载荷，由 DEC-PLAT-002-058 授权注册进
@@ -38,7 +38,6 @@ func (p FactorPayload) Metric() factor.DecimalQuantMetric {
 func (FactorPayload) resultType() string {
 	return factorResultType
 }
-
 
 func (p FactorPayload) validate() error {
 	if err := p.value.Validate(); err != nil {
