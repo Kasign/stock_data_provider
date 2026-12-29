@@ -18,7 +18,7 @@ import (
 
 var (
 	ErrUnauthenticated         = errors.New("authenticated caller is required")
-		// ErrReportProjectionUnavailable means the requested template declares a
+	// ErrReportProjectionUnavailable means the requested template declares a
 	// complete report but this deployment assembled no RunResult projector.
 	// The Run is refused at admission instead of failing after every Stage ran.
 	ErrReportProjectionUnavailable = errors.New("complete report projection is not available in this deployment")

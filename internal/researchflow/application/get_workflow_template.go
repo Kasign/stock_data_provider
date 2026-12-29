@@ -56,7 +56,6 @@ func (s *GetWorkflowTemplateService) GetWorkflowTemplate(ctx context.Context, re
 }
 
 
-
 func validTemplateIdentity(value string) bool {
 	return strings.TrimSpace(value) != "" && strings.TrimSpace(value) == value && len(value) <= 255
 }

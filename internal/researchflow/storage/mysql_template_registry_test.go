@@ -50,7 +50,7 @@ func TestMariaDBTemplateRegistryOverwritesCurrentDefinition(t *testing.T) {
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	value := registryTestTemplate("registry-"+suffix)
+	value := registryTestTemplate("registry-" + suffix)
 	if err := registry.Publish(ctx, value); err != nil {
 		t.Fatalf("publish workflow template: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestMariaDBTemplateRegistryOverwritesCurrentDefinition(t *testing.T) {
 		t.Fatalf("missing current template error = %v, want ErrWorkflowTemplateNotFound", err)
 	}
 
-	corrupt := registryTestTemplate("registry-corrupt-"+suffix)
+	corrupt := registryTestTemplate("registry-corrupt-" + suffix)
 	if err := registry.Publish(ctx, corrupt); err != nil {
 		t.Fatalf("publish corruption fixture: %v", err)
 	}
@@ -156,7 +156,7 @@ func registryTestTemplate(ref string) template.WorkflowTemplate {
 			Retry: template.RetryPolicy{
 				Ref: "retry-v1", MaxAttempts: 2,
 				RetryableReasonCodes: []string{"provider_unavailable"},
-				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,

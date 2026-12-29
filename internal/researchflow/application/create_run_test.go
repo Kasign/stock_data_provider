@@ -59,8 +59,8 @@ func (s *idsStub) NewRef(_ context.Context, kind string) (string, error) {
 }
 
 type templatesStub struct {
-	value                   template.WorkflowTemplate
-	calls                   int
+	value               template.WorkflowTemplate
+	calls               int
 	returnMismatchedRef bool
 }
 
@@ -106,7 +106,7 @@ func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult 
 		Run: RunSnapshot{
 			SchemaVersion: run.SchemaVersion, RunRef: run.Ref, Status: string(run.Status),
 			Version: run.Version, SystemAsOf: run.SystemAsOf, DeadlineAt: run.DeadlineAt,
-			TemplateRef: run.TemplateRef, 
+			TemplateRef:          run.TemplateRef,
 			TemplateFingerprint:  run.TemplateFingerprint,
 			InputSnapshotRefs:    append([]string{}, run.InputSnapshotRefs...),
 			ResultSummaryRef:     cloneString(run.ResultSummaryRef),
