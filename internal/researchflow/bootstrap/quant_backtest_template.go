@@ -15,7 +15,7 @@ import (
 
 const (
 	quantBacktestWorkflowTemplateRef = "quant.backtest"
-	quantBacktestRetryPolicyRef      = "quant.backtest.retry@1.0.1"
+	quantBacktestRetryPolicyRef      = "quant.backtest.retry"
 )
 
 // buildQuantBacktestWorkflowTemplate 为单证券日线模拟创建独立模板，不强迫普通策略研究同时执行回测。
@@ -48,7 +48,7 @@ func buildQuantBacktestWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant backtest parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion,
+		RuleRef: quantBacktestApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant backtest applicability: %w", err)
@@ -71,7 +71,7 @@ func buildQuantBacktestWorkflowTemplate(
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{},
 			Applicability: template.ApplicabilityRule{
-				RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion,
+				RuleRef: quantBacktestApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
 				Ref: quantBacktestRetryPolicyRef, MaxAttempts: 2,
