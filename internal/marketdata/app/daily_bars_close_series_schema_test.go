@@ -19,7 +19,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 		t.Fatalf("BuildDailyBarsCloseSeriesSnapshot() error = %v", err)
 	}
 
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.5.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +28,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 		t.Fatalf("Builder Payload violates DATA-CTR-007 Schema: %v; JSON: %s", err, payloadJSON)
 	}
 
-	manifestSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-008-snapshot-manifest-2.0.0.schema.json")
+	manifestSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-008-snapshot-manifest.schema.json")
 	manifestJSON, err := json.Marshal(snapshot.Manifest)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 }
 
 func TestDailyBarsCloseSeriesPayloadSchemaRejectsNonValidQuality(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.5.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {
@@ -109,7 +109,7 @@ func validateDailyBarsCloseSeriesSchemaInstance(schema *jsonschema.Schema, encod
 }
 
 func TestDailyBarsCloseSeriesPayloadSchemaAllowsMissingLocalAuditTimestamps(t *testing.T) {
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload-1.5.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-007-daily-bars-close-series-payload.schema.json")
 	input := closeSeriesSnapshotTestInput(t)
 	snapshot, err := BuildDailyBarsCloseSeriesSnapshot(input, "principal:test-user", "quant_analysis")
 	if err != nil {
