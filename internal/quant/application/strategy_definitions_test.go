@@ -62,7 +62,9 @@ func TestStrategyDefinitionsServiceCreatesServerGeneratedReference(t *testing.T)
 func TestStrategyDefinitionsServiceRejectsInvalidDefinitionBeforeStorage(t *testing.T) {
 	repository := &strategyRepositoryStub{}
 	service, err := NewStrategyDefinitionsService(repository, time.Now)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	definition := applicationStrategyDefinition()
 	definition.Rules = []byte(`{}`)
 	if _, err := service.Create(context.Background(), definition); !errors.Is(err, strategy.ErrInvalidDefinition) {
@@ -76,7 +78,9 @@ func TestStrategyDefinitionsServiceRejectsInvalidDefinitionBeforeStorage(t *test
 func TestStrategyDefinitionsServiceOverwritesCurrentDefinition(t *testing.T) {
 	repository := &strategyRepositoryStub{}
 	service, err := NewStrategyDefinitionsService(repository, time.Now)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	definition := applicationStrategyDefinition()
 	definition.Name = "更新后的策略"
 	updated, err := service.Update(context.Background(), "strategy_0123456789abcdef", definition)

@@ -40,7 +40,7 @@ type strategyRunInputEnvelope struct {
 }
 
 type strategyRunStageParameters struct {
-	StrategyRef     string `json:"strategy_ref"`
+	StrategyRef string `json:"strategy_ref"`
 }
 
 // PrepareCreateRunParameters 将策略定义复制到 Run 输入快照，并用快照规则覆盖前端传入的 factor_codes。

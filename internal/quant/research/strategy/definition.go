@@ -96,14 +96,11 @@ func validRulesObject(raw json.RawMessage) bool {
 
 // Strategy 是当前可编辑策略定义。
 type Strategy struct {
-	Ref            string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	Ref       string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	Definition
 }
-
-
-
 
 // Cursor 使用创建时间和策略引用组成稳定排序键，避免翻页时仅按时间造成重复或遗漏。
 type Cursor struct {

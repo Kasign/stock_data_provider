@@ -41,9 +41,9 @@ func newCompletedStrategyRunReader() *strategyRunStageReader {
 
 type strategyRunStrategyReader struct {
 	strategy strategy.Strategy
-	ref   string
-	calls int
-	err   error
+	ref      string
+	calls    int
+	err      error
 }
 
 func (reader *strategyRunStrategyReader) Get(_ context.Context, ref string) (strategy.Strategy, error) {
