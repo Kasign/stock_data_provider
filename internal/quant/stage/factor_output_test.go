@@ -91,7 +91,7 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 	mutations := []struct {
 		name   string
 		mutate func(*FactorOutput)
-	}{		{"derived result id", func(o *FactorOutput) { o.ResultID = "factor-result-1" }},
+	}{{"derived result id", func(o *FactorOutput) { o.ResultID = "factor-result-1" }},
 		{"blank snapshot ref", func(o *FactorOutput) { o.SnapshotRef = " snapshot " }},
 		{"unsupported metric code", func(o *FactorOutput) { o.MetricCode = "momentum_60d" }},
 		{"wrong period", func(o *FactorOutput) { o.Period = "20d" }},
