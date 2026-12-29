@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	SMA20StageCode     = "quant.sma20"
-	SMA20OutputType    = "quant.sma20_result"
-	SMA20Window        = 20
+	SMA20StageCode  = "quant.sma20"
+	SMA20OutputType = "quant.sma20_result"
+	SMA20Window     = 20
 
 	// QuantPurposeCode 与 SMA20PurposeCode 是 Quant 消费 Data Close Series 的审计用途码；
 	// 这里不再声明 Provider 码：可消费来源由 Data inventory 决定，Stage 只校验 allowlist 规范。
@@ -170,7 +170,7 @@ func ValidateSMA20OutputJSON(payload []byte) error {
 	if err := ensureJSONEOF(decoder); err != nil {
 		return ErrInvalidSMA20StageOutput
 	}
-	if 		strings.TrimSpace(output.ResultID) == "" || strings.TrimSpace(output.SnapshotRef) == "" ||
+	if strings.TrimSpace(output.ResultID) == "" || strings.TrimSpace(output.SnapshotRef) == "" ||
 		output.MetricCode != "sma" || output.Unit != "CNY/share" || output.Period != "20d" ||
 		output.QualityStatus != "valid" || !validISODate(output.TradeDate) ||
 		!validCanonicalUTC(output.SystemAsOf) || output.SampleCount < 1 || output.SampleCount > SMA20Window {
