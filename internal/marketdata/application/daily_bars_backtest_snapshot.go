@@ -18,7 +18,7 @@ type DailyBarsBacktestSnapshotReferences struct {
 	AuthorizationRef string
 }
 
-// DailyBarsBacktestSnapshotCreator 串起同一次 PIT 读取、精确输入构建、不可变存储和授权签发。
+// DailyBarsBacktestSnapshotCreator 在同一 Run PIT 截止时间下读取正式与预热行情，再构建不可变快照并签发授权。
 type dailyBarsBacktestReader interface {
 	app.DailyBarsV2Reader
 	app.TradingCalendarReader
