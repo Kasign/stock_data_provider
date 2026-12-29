@@ -45,7 +45,6 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		t.Fatal(err)
 	}
 	output := map[string]any{
-		"schema_version":       "1.1.0",
 		"snapshot_ref":         snapshot.Manifest.SnapshotRef,
 		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
 		"payload_fingerprint":  snapshot.PayloadFingerprint,
@@ -169,7 +168,7 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 		AdjustmentBasis: marketdataapp.AdjustmentNone,
 		Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 		FetchedAt: cutoff.Add(-time.Hour), NormalizedAt: observed,
-		SystemObservedAt: &observed, NormalizationVersion: "4",
+		SystemObservedAt: &observed,
 		QualityStatus: marketdataapp.QualityValid,
 		ExactValues: &marketdataapp.DailyBarExactValues{
 			Open: "10.00", High: "11.00", Low: "9.50", Close: "10.50",
@@ -223,7 +222,6 @@ func TestQuantDailyBarsBacktestAdapterRejectsLegacyOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy := map[string]any{
-		"schema_version":       "1.0.0",
 		"snapshot_ref":         snapshot.Manifest.SnapshotRef,
 		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
 		"payload_fingerprint":  snapshot.PayloadFingerprint,
