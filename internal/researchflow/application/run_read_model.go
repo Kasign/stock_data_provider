@@ -11,7 +11,6 @@ type RunReadModel struct {
 }
 
 type RunSnapshot struct {
-	SchemaVersion        string
 	RunRef               string
 	Status               string
 	Version              uint64
@@ -31,7 +30,6 @@ type RunSnapshot struct {
 }
 
 type StageSnapshot struct {
-	SchemaVersion       string
 	StageRef            string
 	RunRef              string
 	StageCode           string
