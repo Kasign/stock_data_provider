@@ -27,13 +27,13 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := buildStrategyTestEnvelope(t, "indicator", "1.0.0", "sma20-decimal-exact-v1", "20d", "completed", payload)
+	envelope := buildStrategyTestEnvelope(t, "indicator", "sma20-decimal-exact-v1", "20d", "completed", payload)
 	inputs, err := strategyMetricInputsFromResult(envelope)
 	if err != nil {
 		t.Fatalf("strategyMetricInputsFromResult() error = %v", err)
 	}
 	if len(inputs) != 1 || inputs[0].SecurityID != testStrategySecurityID ||
-		inputs[0].TradeDate != testStrategyTradeDate || inputs[0].SchemaVersion != "1.0.0" ||
+		inputs[0].TradeDate != testStrategyTradeDate ||
 		inputs[0].Metric.MetricCode != "sma" || inputs[0].ResultID != envelope.ResultID ||
 		inputs[0].ResultType != "indicator" || string(inputs[0].Metric.Value) != `"12.345678901234"` {
 		t.Fatalf("converted Indicator input lost source identity or exact value: %+v", inputs)
@@ -51,7 +51,7 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "completed", payload)
+	envelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "20d", "completed", payload)
 	inputs, err := strategyMetricInputsFromResult(envelope)
 	if err != nil {
 		t.Fatalf("strategyMetricInputsFromResult() error = %v", err)
@@ -86,7 +86,7 @@ func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	unavailableEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "insufficient_data", unavailable)
+	unavailableEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "20d", "insufficient_data", unavailable)
 	unavailableInputs, err := strategyMetricInputsFromResult(unavailableEnvelope)
 	if err != nil {
 		t.Fatalf("convert unavailable Factor result: %v", err)
@@ -107,7 +107,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := buildStrategyTestEnvelope(t, "trend", "1.0.0", "trend-algorithm.v1", "20d", "completed", payload)
+	envelope := buildStrategyTestEnvelope(t, "trend", "trend-algorithm.v1", "20d", "completed", payload)
 	if _, err := strategyMetricInputsFromResult(envelope); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("unsupported Trend payload error = %v, want ErrStrategyEvaluationInput", err)
 	}
@@ -122,7 +122,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	stockEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "1.0.0", "20d", "completed", factorPayload)
+	stockEnvelope := buildStrategyTestEnvelope(t, "factor", "1.0.0", "20d", "completed", factorPayload)
 	stockEnvelope.Scope = "market"
 	if _, err := strategyMetricInputsFromResult(stockEnvelope); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("non-stock result error = %v, want ErrStrategyEvaluationInput", err)
@@ -130,7 +130,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 }
 
 func buildStrategyTestEnvelope(
-	t *testing.T, resultType, payloadSchema, algorithmVersion, period, resultStatus string, payload result.Payload,
+	t *testing.T, resultType, algorithmVersion, period, resultStatus string, payload result.Payload,
 ) result.Envelope {
 	t.Helper()
 	payloadJSON, err := json.Marshal(payload)
@@ -144,8 +144,7 @@ func buildStrategyTestEnvelope(
 	source, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: resultType, Scope: "stock", SecurityID: testStrategySecurityID,
 		TradeDate: testStrategyTradeDate, Period: period, QualityStatus: "valid",
-		ResultStatus: resultStatus, SchemaVersion: result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: payloadSchema, AlgorithmVersion: algorithmVersion,
+		ResultStatus: resultStatus, AlgorithmVersion: algorithmVersion,
 		ParameterFingerprint: "sha256:strategy-result-fixture",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
 	}, payloadJSON)
