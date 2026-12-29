@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	dailyBarsBacktestSnapshotRefPrefix     = "data_snapshot:sha256:"
+	dailyBarsBacktestSnapshotRefPrefix = "data_snapshot:sha256:"
 )
 
 // DailyBarsBacktestManifest 将输入内容、调用身份、用途和 PIT 时点绑定。
@@ -141,7 +141,7 @@ func (s DailyBarsBacktestSnapshot) Verify() error {
 }
 
 func validateBacktestPayload(p DailyBarsBacktestPayload) error {
-	if 		p.PayloadKind != DailyBarsBacktestPayloadKind ||
+	if p.PayloadKind != DailyBarsBacktestPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.Symbol) || p.Interval != "1d" || !validCloseSeriesDate(p.StartDate) ||
 		!validCloseSeriesDate(p.EndDate) || p.StartDate > p.EndDate || p.AdjustmentBasis != AdjustmentNone ||
 		!validDailyBarsCloseSeriesNonBlank(p.TradingCalendarRef) || (p.QualityStatus != QualityValid && p.QualityStatus != QualityDegraded) {
