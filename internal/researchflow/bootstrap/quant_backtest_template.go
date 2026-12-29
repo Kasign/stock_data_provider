@@ -43,7 +43,6 @@ func buildQuantBacktestWorkflowTemplate(
 		return template.WorkflowTemplate{}, fmt.Errorf("validate Quant backtest parameter Schema: %w", err)
 	}
 	if schemaSnapshot.Ref != quantBacktestParameterSchemaRef ||
-		schemaSnapshot.Version != quantBacktestParameterSchemaVersion ||
 		len(schemaSnapshot.Fingerprint) != 64 {
 		return template.WorkflowTemplate{}, errors.New("Quant backtest parameter Schema returned an inconsistent immutable snapshot")
 	}
@@ -56,7 +55,7 @@ func buildQuantBacktestWorkflowTemplate(
 	if !applicable || reason != "" {
 		return template.WorkflowTemplate{}, errors.New("Quant backtest applicability preflight did not accept valid parameters")
 	}
-	entry, ok := registry.Entry(identity.StageCode, identity.OutputType, identity.SchemaVersion)
+	entry, ok := registry.Entry(identity.StageCode, identity.OutputType)
 	if !ok || entry.PayloadSchemaRef != identity.PayloadSchemaRef ||
 		entry.QualitySummarySchemaRef != identity.QualitySummarySchemaRef ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
