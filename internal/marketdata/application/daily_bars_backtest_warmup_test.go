@@ -133,7 +133,7 @@ func TestDailyBarsBacktestSnapshotCreatorDegradesWhenCalendarUnavailable(t *test
 		Symbol: "600036.SH", StartDate: "2026-12-29", EndDate: "2026-12-29",
 		Limit: 100, AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	warmup := creator.buildWarmup(context.Background(), query)
+	warmup := creator.buildWarmup(context.Background(), query, "2026-12-29")
 	if warmup.Status != "unavailable" || len(warmup.Bars) != 0 || len(warmup.TradingDates) != 0 ||
 		len(warmup.Warnings) == 0 {
 		t.Fatalf("missing calendar must leave warm-up unavailable without blocking formal bars: %+v", warmup)
