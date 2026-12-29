@@ -87,7 +87,6 @@ func TestDailyBacktestStageExecutorStopsBeforeResourcePolicyWhenContextIsCancell
 	executor := dailyBacktestStageExecutor{
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
-		strategies: uncalledDailyBacktestStrategies{},
 		backtester: newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(ctx, stageport.StageExecutionRequest{
