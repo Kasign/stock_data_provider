@@ -19,8 +19,8 @@ import (
 // Quant 的 tradability 门禁据此把任一项 unavailable 视为不可验证并阻断。
 
 const (
-	SecurityTradingStatusFactsPayloadKind           = "security_trading_status_facts"
-	dailyTradingStatusFactsSnapshotRefPrefix        = "data_snapshot:sha256:"
+	SecurityTradingStatusFactsPayloadKind    = "security_trading_status_facts"
+	dailyTradingStatusFactsSnapshotRefPrefix = "data_snapshot:sha256:"
 )
 
 var (
@@ -75,8 +75,7 @@ type SecurityTradingStatusFactsPayload struct {
 
 // Validate 校验身份、枚举、顺序与可用性一致性。
 func (payload SecurityTradingStatusFactsPayload) Validate() error {
-	if
-		payload.PayloadKind != SecurityTradingStatusFactsPayloadKind {
+	if payload.PayloadKind != SecurityTradingStatusFactsPayloadKind {
 		return fmt.Errorf("%w: payload_kind mismatch", ErrInvalidSecurityTradingStatusFacts)
 	}
 	if !validDailyBarsCloseSeriesNonBlank(payload.Symbol) || !validCloseSeriesDate(payload.TradeDate) {
@@ -137,13 +136,13 @@ type SecurityTradingStatusFactsSnapshot struct {
 }
 
 type tradingStatusFactsManifestFingerprintInput struct {
-	CallerRef     string                       `json:"caller_ref"`
-	PurposeCode   string                       `json:"purpose_code"`
-	Symbol        string                       `json:"symbol"`
-	TradeDate     string                       `json:"trade_date"`
-	AvailableAt   string                       `json:"available_at"`
-	SystemAsOf    string                       `json:"system_as_of"`
-	Sources       []DailyBarsCloseSeriesSource `json:"sources"`
+	CallerRef   string                       `json:"caller_ref"`
+	PurposeCode string                       `json:"purpose_code"`
+	Symbol      string                       `json:"symbol"`
+	TradeDate   string                       `json:"trade_date"`
+	AvailableAt string                       `json:"available_at"`
+	SystemAsOf  string                       `json:"system_as_of"`
+	Sources     []DailyBarsCloseSeriesSource `json:"sources"`
 }
 
 type tradingStatusFactsSnapshotRefInput struct {
@@ -181,13 +180,13 @@ func BuildSecurityTradingStatusFactsSnapshot(
 	}
 
 	manifest := SecurityTradingStatusFactsManifest{
-CallerRef:     callerRef,
-		PurposeCode:   purposeCode,
-		Symbol:        payload.Symbol,
-		TradeDate:     payload.TradeDate,
-		AvailableAt:   availableAt.UTC().Format(time.RFC3339Nano),
-		SystemAsOf:    systemAsOf.UTC().Format(time.RFC3339Nano),
-		Sources:       canonicalSources,
+		CallerRef:   callerRef,
+		PurposeCode: purposeCode,
+		Symbol:      payload.Symbol,
+		TradeDate:   payload.TradeDate,
+		AvailableAt: availableAt.UTC().Format(time.RFC3339Nano),
+		SystemAsOf:  systemAsOf.UTC().Format(time.RFC3339Nano),
+		Sources:     canonicalSources,
 	}
 	payloadFingerprint, err := fingerprintTradingStatusFactsPayload(payload)
 	if err != nil {
@@ -218,7 +217,7 @@ CallerRef:     callerRef,
 // Verify 重新计算三个指纹并校验 Manifest 与 Payload 的身份绑定。
 func (snapshot SecurityTradingStatusFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("trading-status facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -284,13 +283,13 @@ func fingerprintTradingStatusFactsPayload(payload SecurityTradingStatusFactsPayl
 
 func fingerprintTradingStatusFactsManifest(manifest SecurityTradingStatusFactsManifest) (string, error) {
 	input := tradingStatusFactsManifestFingerprintInput{
-		CallerRef:     manifest.CallerRef,
-		PurposeCode:   manifest.PurposeCode,
-		Symbol:        manifest.Symbol,
-		TradeDate:     manifest.TradeDate,
-		AvailableAt:   manifest.AvailableAt,
-		SystemAsOf:    manifest.SystemAsOf,
-		Sources:       manifest.Sources,
+		CallerRef:   manifest.CallerRef,
+		PurposeCode: manifest.PurposeCode,
+		Symbol:      manifest.Symbol,
+		TradeDate:   manifest.TradeDate,
+		AvailableAt: manifest.AvailableAt,
+		SystemAsOf:  manifest.SystemAsOf,
+		Sources:     manifest.Sources,
 	}
 	encoded, err := json.Marshal(input)
 	if err != nil {
