@@ -279,7 +279,6 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 	}
 
 	payload := app.CrossSectionalResearchPayload{
-		SchemaVersion:                  app.CrossSectionalResearchPayloadSchemaVersion,
 		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
 		DecisionDate:                   request.DecisionDate,
 		DecisionAsOf:                   request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
