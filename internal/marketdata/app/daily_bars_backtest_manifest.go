@@ -152,9 +152,15 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		return errors.New("daily-bars backtest payload identity or quality is invalid")
 	}
 	c := p.CoverageEvidence
+	missingTradingDayCount := 0
+	for _, excluded := range p.ExcludedBars {
+		if excluded.Reason == "missing_trading_day_bar_absent" {
+			missingTradingDayCount++
+		}
+	}
 	if !isBacktestQualityReported(c.CalendarQualityStatus) || c.CoverageBasis == "" ||
 		c.ExpectedTradingDays <= 0 || c.RequestedLimit <= 0 || c.RequestedLimit > 1000 || c.MinimumRequiredBars <= 0 || c.MinimumRequiredBars > c.RequestedLimit ||
-		len(p.Bars) == 0 || len(p.Bars)+len(p.ExcludedBars) > c.RequestedLimit {
+		len(p.Bars) == 0 || len(p.Bars)+len(p.ExcludedBars)-missingTradingDayCount > c.RequestedLimit {
 		return errors.New("daily-bars backtest coverage is insufficient")
 	}
 	if _, err := canonicalDailyBarsCloseSeriesStringSet(p.Warnings); err != nil {
@@ -170,7 +176,8 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 		return err
 	}
 	for i, excluded := range p.ExcludedBars {
-		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) {
+		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) ||
+			(excluded.Reason == "missing_trading_day_bar_absent" && (excluded.TradeDate == "" || excluded.SourceRef != "")) {
 			return fmt.Errorf("excluded backtest bar %d has invalid date or reason", i)
 		}
 	}

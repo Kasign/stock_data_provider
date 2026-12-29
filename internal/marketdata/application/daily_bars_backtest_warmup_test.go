@@ -144,6 +144,32 @@ func TestDailyBarsBacktestSnapshotCreatorKeepsPartialWarmupBelowCoverageThreshol
 	}
 }
 
+func TestDailyBarsBacktestSnapshotCreatorRecordsMissingFormalTradingDays(t *testing.T) {
+	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
+	reader := &backtestWarmupReaderFake{cutoff: cutoff}
+	creator := &DailyBarsBacktestSnapshotCreator{reader: reader, calendarReader: reader}
+	payload := &app.DailyBarsBacktestPayload{
+		TradingCalendarRef: "calendar-selection-ref",
+		QualityStatus: app.QualityValid,
+		Warnings: []string{},
+		Bars: []app.DailyBarsBacktestBar{
+			{TradeDate: "2026-01-01"},
+			{TradeDate: "2026-01-05"},
+		},
+		ExcludedBars: []app.DailyBarsBacktestExcludedBar{},
+	}
+	query := app.DailyBarsQuery{
+		Symbol: "600036.SH", StartDate: "2026-01-01", EndDate: "2026-01-05",
+		Limit: 100, AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
+	}
+	creator.recordMissingFormalTradingDays(context.Background(), query, payload)
+	if payload.QualityStatus != app.QualityDegraded || len(payload.ExcludedBars) != 1 ||
+		payload.ExcludedBars[0].TradeDate != "2026-01-02" ||
+		payload.ExcludedBars[0].Reason != "missing_trading_day_bar_absent" {
+		t.Fatalf("missing formal trading day must be recorded and degrade the snapshot: %+v", payload)
+	}
+}
+
 func TestDailyBarsBacktestSnapshotCreatorDegradesWhenCalendarUnavailable(t *testing.T) {
 	cutoff := time.Date(2026, 12, 29, 8, 0, 0, 0, time.UTC)
 	reader := &backtestWarmupReaderFake{cutoff: cutoff, calendarErr: errors.New("calendar unavailable")}
