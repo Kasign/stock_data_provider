@@ -51,14 +51,14 @@ func buildReportResearchWorkflowTemplate(
 	}
 
 	value := template.WorkflowTemplate{
-		Ref:                   reportResearchWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    reportResearchParameterSchemaRef,
-		ParameterScope:        template.ParameterScopePerStage,
-		OutputKind:            template.OutputKindCompleteReport,
+		Ref:                       reportResearchWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        reportResearchParameterSchemaRef,
+		ParameterScope:            template.ParameterScopePerStage,
+		OutputKind:                template.OutputKindCompleteReport,
 		OutputRegistryFingerprint: combined.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{
 				Code:         newsstagecontract.PrepareEvidenceStageCode,
