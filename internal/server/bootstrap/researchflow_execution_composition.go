@@ -261,14 +261,14 @@ func newResearchflowCompositionWithDependencies(
 		return nil, fmt.Errorf("publish News Feed policy snapshots: %w", err)
 	}
 
-	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。GetEvidence 复用组合根
-	// 已持有的 newsRepository，不改 News 授权读取内核，也不改 bootstrap.go 的装配顺序。
+	// News Evidence 侧与 Quant 同构的关联校验 + 授权读取。
+	// 复用 News Capabilities 已创建的授权 Reader，不重复装配 Application Service。
 	// 与 Quant 分开：身份模型（NewsID 对内容寻址 result_id）、策略锁表与授权主体都不同。
 	// News Evidence 使用 News 自己的授权读取逻辑。这里再增加 Run 与 Evidence 的关联验证，
 	// 确保报告只能读取当前 Run 实际关联的新闻证据，而不是数据库里任意一条新闻。
-	getNewsEvidence, err := newsmodulebootstrap.NewResearchEvidenceReader(newsRepository)
-	if err != nil {
-		return nil, fmt.Errorf("create News authorized Evidence reader: %w", err)
+	getNewsEvidence := newsCapabilities.EvidenceReader()
+	if getNewsEvidence == nil {
+		return nil, errors.New("News Researchflow capabilities did not expose the authorized Evidence reader")
 	}
 	newsEvidenceVerifier, err := newsmodulebootstrap.NewRunEvidenceAssociationVerifier(
 		newsEvidenceRunStageReaderAdapter{runs: runRepository},
