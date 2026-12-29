@@ -11,15 +11,14 @@ import (
 )
 
 func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload-1.0.0.schema.json")
-	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload-1.0.0.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read Indicator Payload Golden: %v", err)
 	}
 	var golden struct {
 		FixtureKind   string `json:"fixture_kind"`
-		SchemaVersion string `json:"schema_version"`
 		Cases         []struct {
 			Name    string          `json:"name"`
 			Payload json.RawMessage `json:"payload"`
@@ -28,7 +27,7 @@ func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
 	if err := json.Unmarshal(document, &golden); err != nil {
 		t.Fatalf("decode Indicator Payload Golden: %v", err)
 	}
-	if golden.FixtureKind != "synthetic_structure_only" || golden.SchemaVersion != "1.0.0" || len(golden.Cases) != 8 {
+	if golden.FixtureKind != "synthetic_structure_only" || len(golden.Cases) != 8 {
 		t.Fatalf("unexpected Indicator Payload Golden metadata: %+v", golden)
 	}
 	for _, tc := range golden.Cases {
@@ -49,8 +48,8 @@ func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
 }
 
 func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload-1.0.0.schema.json")
-	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload-1.0.0.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatal(err)
@@ -235,10 +234,9 @@ func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t 
 }
 
 func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	count := 5
 	instance := map[string]any{
-		"schema_version":         "1.0.0",
 		"result_id":              "quant_result:sha256:" + strings.Repeat("a", 64),
 		"result_type":            "indicator",
 		"scope":                  "stock",
@@ -251,7 +249,6 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 		"quality_status":         "valid",
 		"result_status":          "completed",
 		"authorization_ref":      "authorization-ref:current",
-		"payload_schema_version": "1.0.0",
 		"payload": map[string]any{
 			"indicator_code": "sma",
 			"metrics": []any{map[string]any{
