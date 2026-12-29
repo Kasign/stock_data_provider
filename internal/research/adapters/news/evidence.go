@@ -35,19 +35,12 @@ type ImportRequest struct {
 	IdempotencyKey string
 }
 
-// EvidenceQuery is the single-item News read the Research adapter needs. It is
-// deliberately narrower than the full News query port: importing or
-// re-authorizing one Evidence must never require the cursor-signed page API.
-type EvidenceQuery interface {
-	GetEvidence(context.Context, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
-}
-
 type Importer struct {
-	query    EvidenceQuery
+	query    newscontract.EvidenceReader
 	research researchapp.Port
 }
 
-func NewImporter(query EvidenceQuery, research researchapp.Port) (*Importer, error) {
+func NewImporter(query newscontract.EvidenceReader, research researchapp.Port) (*Importer, error) {
 	if query == nil || research == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -67,7 +60,7 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 	if err := ctx.Err(); err != nil {
 		return researchapp.EvidenceRecord{}, err
 	}
-	record, err := i.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
+	record, err := i.query.Execute(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             request.CallerRef,
 		PurposeCode:           newscontract.EvidencePurposeCode(request.PurposeCode),
 		RequestedContentLevel: newscontract.EvidenceContentLevel(request.RequestedContentLevel),
@@ -93,10 +86,10 @@ func (i *Importer) ImportEvidence(ctx context.Context, request ImportRequest) (r
 
 // Authorizer rechecks current News policy authorization for every Research Evidence read/write.
 type Authorizer struct {
-	query EvidenceQuery
+	query newscontract.EvidenceReader
 }
 
-func NewAuthorizer(query EvidenceQuery) (*Authorizer, error) {
+func NewAuthorizer(query newscontract.EvidenceReader) (*Authorizer, error) {
 	if query == nil {
 		return nil, ErrInvalidRequest
 	}
@@ -117,7 +110,7 @@ func (a *Authorizer) AuthorizeEvidence(ctx context.Context, callerRef string, pu
 	if !newsPublicationPITSafe(value.PublishedAt, value.PublishedDate, value.SystemAsOf) {
 		return researchapp.NewAuthorizationError(researchapp.AuthorizationDenied, ErrEvidenceNotPITSafe)
 	}
-	record, err := a.query.GetEvidence(ctx, newscontract.GetEvidenceRequest{
+	record, err := a.query.Execute(ctx, newscontract.GetEvidenceRequest{
 		CallerRef:             callerRef,
 		PurposeCode:           newscontract.EvidencePurposeCode(purpose),
 		RequestedContentLevel: newscontract.EvidenceContentLevel(value.ContentLevel),
