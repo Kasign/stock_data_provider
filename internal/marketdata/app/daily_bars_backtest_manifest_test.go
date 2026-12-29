@@ -27,6 +27,22 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesManifestAndPayload(t *testing.T) 
 	}
 }
 
+func TestBuildDailyBarsBacktestSnapshotKeepsMissingTradingDatesOutsideBarLimit(t *testing.T) {
+	query, read := validDailyBarsBacktestFixture()
+	query.Limit = 1
+	input, err := BuildDailyBarsBacktestInput(query, read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Payload.QualityStatus = QualityDegraded
+	input.Payload.ExcludedBars = append(input.Payload.ExcludedBars, DailyBarsBacktestExcludedBar{
+		TradeDate: "2026-10-13", Reason: "missing_trading_day_bar_absent",
+	})
+	if _, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis"); err != nil {
+		t.Fatalf("missing calendar dates must not consume the requested bar limit: %v", err)
+	}
+}
+
 func TestDailyBarsBacktestSnapshotVerifyRejectsContentMutation(t *testing.T) {
 	query, read := validDailyBarsBacktestFixture()
 	input, err := BuildDailyBarsBacktestInput(query, read)
