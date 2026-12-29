@@ -555,7 +555,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	}
 }
 
-func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *testing.T) {
+func TestBuildNewsSearchWorkflowTemplateUsesCurrentCombinedRegistry(t *testing.T) {
 	registry := workflowTestNewsOutputRegistry(t, true)
 	policies, err := resourcepolicy.NewRegistry()
 	if err != nil {
@@ -571,8 +571,7 @@ func TestBuildNewsSearchWorkflowTemplateUsesNewVersionForCombinedRegistry(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if value.OutputRegistryVersion != registry.Version() ||
-		{
+	if value.OutputRegistryVersion != registry.Version() {
 		t.Fatalf("combined News Registry must publish the immutable Search template version: %+v", value)
 	}
 }
