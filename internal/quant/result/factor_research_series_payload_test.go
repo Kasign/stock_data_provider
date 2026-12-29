@@ -103,7 +103,6 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 	record, err := BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "factor-research-series.v1",
 		ParameterFingerprint: "sha256:factor-research-series-parameters",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.BatchSnapshotRef},
@@ -216,7 +215,6 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 	_, err := BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
 		SystemAsOf: asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
