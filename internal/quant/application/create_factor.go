@@ -30,7 +30,6 @@ import (
 //     持久化复用 SMA 用例同一写入端口，不复制 Repository 逻辑。
 //   - 本层不签发 Data 授权、不建立 Run 关联、不装配 Server；Factor Stage Provider 属后续工作组。
 const (
-	factorSchemaVersion  = registry.ProductionFactorSchemaVersion
 	factorPurposeCode    = "quant_analysis"
 	factorMaxIntDigits   = 128
 	factorToleranceJSON  = `"0.000000000001"`
@@ -127,14 +126,14 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		return FactorExecutionResult{}, err
 	}
 
-	entry, err := service.registry.LookupActive(request.FactorCode, factorSchemaVersion)
+	entry, err := service.registry.LookupActive(request.FactorCode)
 	if err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("lookup active Factor registry entry: %w", err)
 	}
 	if err := validateDecimalFactorRegistryEntry(entry); err != nil {
 		return FactorExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(entry.Code, entry.SchemaVersion, entry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(entry.Code, entry.AlgorithmVersion, request.Parameters); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateFactorRequest, err)
 	}
 	if err := validateFactorParameters(request.Parameters); err != nil {
@@ -197,7 +196,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("encode Factor QuantMetric: %w", err)
 	}
-	if err := service.registry.ValidateMetric(entry.Code, entry.SchemaVersion, entry.AlgorithmVersion, registryMetricJSON); err != nil {
+	if err := service.registry.ValidateMetric(entry.Code, entry.AlgorithmVersion, registryMetricJSON); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("validate Factor QuantMetric against active Registry Entry: %w", err)
 	}
 
@@ -233,8 +232,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 // validateDecimalFactorRegistryEntry 断言活动 Entry 就是本 Facade 支持的 Decimal 精度策略。
 // 任一字段漂移都拒绝执行，避免"Registry 改精度但计算层不变"的静默不一致。
 func validateDecimalFactorRegistryEntry(entry registry.Entry) error {
-	if entry.SchemaVersion != factorSchemaVersion ||
-		entry.ValueType != registry.ValueTypeDecimalString ||
+	if entry.ValueType != registry.ValueTypeDecimalString ||
 		entry.Unit != registry.ProductionFactorUnit ||
 		entry.Precision.MaxIntegerDigits != factorMaxIntDigits ||
 		entry.Precision.MaxFractionDigits != factor.DecimalFactorScale ||
