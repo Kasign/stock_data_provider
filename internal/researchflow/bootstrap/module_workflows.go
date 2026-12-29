@@ -265,8 +265,7 @@ func BuildModuleWorkflowSet(
 			contract := quantResearchTemplateContract{
 				SMAOutputRegistryFingerprint: versions[0], FactorOutputRegistryFingerprint: versions[1],
 				TrendOutputRegistryFingerprint: versions[2], RiskOutputRegistryFingerprint: versions[3], StrategyOutputRegistryFingerprint: versions[4],
-				CombinedRegistryVersion: quantResearchCombinedOutputRegistryFingerprint,
-				SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
+								SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3], StrategyStageCode: requiredCodes[4],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
 			}

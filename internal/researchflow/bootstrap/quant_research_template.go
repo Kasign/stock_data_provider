@@ -34,7 +34,6 @@ type quantResearchTemplateContract struct {
 	TrendOutputRegistryFingerprint    string
 	RiskOutputRegistryFingerprint     string
 	StrategyOutputRegistryFingerprint string
-	CombinedRegistryFingerprint       string
 	SMAStageCode                  string
 	FactorStageCode               string
 	TrendStageCode                string
@@ -50,7 +49,6 @@ type quantResearchTemplateContract struct {
 func buildQuantResearchOutputRegistry(
 	descriptors []stageport.OutputRegistryDescriptor,
 	discriminators [][3]string,
-	
 ) (*stageoutput.Registry, error) {
 	entries := make([]stageport.OutputEntry, 0, len(descriptors))
 	for i, descriptor := range descriptors {
@@ -99,7 +97,7 @@ func quantResearchRetry(ref string) template.RetryPolicy {
 // buildQuantResearchWorkflowTemplate 构建 Quant 研究模板；策略 Stage 等待 SMA20 和 Factor 结束，
 // 但它们是可选指标来源，不要求两个 Stage 都成功。
 // preflight 的 stage 携带已构造好的单 Stage Registry；合并 Registry 在此构造，
-// 模板引用其版本。四个基础 Quant Stage 与策略 Stage 都已装配时才生成该模板。
+// 模板引用其内容指纹。四个基础 Quant Stage 与策略 Stage 都已装配时才生成该模板。
 func buildQuantResearchWorkflowTemplate(
 	sma, factor, trend, risk, strategy *stageoutput.Registry,
 	policies *resourcepolicy.Registry,

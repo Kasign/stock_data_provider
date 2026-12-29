@@ -16,7 +16,6 @@ import (
 
 const (
 	reportResearchWorkflowTemplateRef           = "report.research"
-	reportResearchCombinedOutputRegistryVersion = "3.2.0"
 	reportResearchPrepareEvidenceRetryPolicyRef = "report.research.news_prepare_evidence.retry@1.0.0"
 )
 
@@ -58,7 +57,7 @@ func buildReportResearchWorkflowTemplate(
 		ParameterSchemaRef:    reportResearchParameterSchemaRef,
 		ParameterScope:        template.ParameterScopePerStage,
 		OutputKind:            template.OutputKindCompleteReport,
-		OutputRegistryVersion: combined.Version(),
+		OutputRegistryFingerprint: combined.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{
@@ -156,7 +155,6 @@ func buildReportResearchOutputRegistry(
 		entries = append(entries, descriptor.Entries[0])
 	}
 	registry, err := application.BuildStageOutputRegistry(stageport.OutputRegistryDescriptor{
-		Version: reportResearchCombinedOutputRegistryVersion,
 		Entries: entries,
 	})
 	if err != nil {

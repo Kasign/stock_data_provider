@@ -31,8 +31,8 @@ func buildQuantTrendWorkflowTemplate(
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Trend template prerequisites are incomplete")
 	}
-	if registry.Version() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry version mismatch: %q", registry.Version())
+	if registry.Fingerprint() != identity.RegistryFingerprint {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry version mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
@@ -73,7 +73,7 @@ func buildQuantTrendWorkflowTemplate(
 		RequiresHardRiskGate:  false,
 		AllowEmptyInputs:      true,
 		ParameterSchemaRef:    quantTrendParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(),
+		OutputRegistryFingerprint: registry.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:         identity.StageCode,
