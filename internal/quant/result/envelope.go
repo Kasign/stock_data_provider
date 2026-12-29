@@ -17,8 +17,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/trend"
 )
 
-const EnvelopeSchemaVersion = "1.0.0"
-
 var (
 	ErrInvalidEnvelope    = errors.New("invalid quant result envelope")
 	ErrUnsupportedPayload = errors.New("unsupported quant result payload")
@@ -27,7 +25,6 @@ var (
 // Payload 是已注册的强类型 Payload 联合；未注册的 result_type/schema 组合必须拒绝。
 type Payload interface {
 	resultType() string
-	payloadSchemaVersion() string
 	validate() error
 	marshalPayload() ([]byte, error)
 }
@@ -47,7 +44,6 @@ func NewTrendPayload(value trend.Result) (TrendPayload, error) {
 
 func (p TrendPayload) Result() trend.Result            { return cloneTrendResult(p.value) }
 func (TrendPayload) resultType() string                { return "trend" }
-func (TrendPayload) payloadSchemaVersion() string      { return "1.0.0" }
 func (p TrendPayload) validate() error                 { return p.value.Validate() }
 func (p TrendPayload) marshalPayload() ([]byte, error) { return json.Marshal(p.value) }
 func (p TrendPayload) MarshalJSON() ([]byte, error)    { return p.marshalPayload() }
@@ -55,48 +51,19 @@ func (p TrendPayload) MarshalJSON() ([]byte, error)    { return p.marshalPayload
 // RiskPayload 是 risk Payload 的强类型载荷。
 // 1.0.0 冻结且不含解释字段；2.0.0 将四个解释字段纳入权威 Decision 结构。
 type RiskPayload struct {
-	value   risk.Decision
-	version string
+	value risk.Decision
 }
 
 func NewRiskPayload(value risk.Decision) (RiskPayload, error) {
-	return newRiskPayloadAtVersion(value, "1.0.0")
-}
-
-// NewRiskPayloadV2 构造 risk/2.0.0 Payload，允许携带 2.0.0 的解释字段。
-func NewRiskPayloadV2(value risk.Decision) (RiskPayload, error) {
-	return newRiskPayloadAtVersion(value, "2.0.0")
-}
-
-func newRiskPayloadAtVersion(value risk.Decision, version string) (RiskPayload, error) {
 	copyValue := cloneRiskDecision(value)
 	if err := copyValue.Validate(); err != nil {
 		return RiskPayload{}, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
 	}
-	if version == "1.0.0" && hasExplanationFields(copyValue) {
-		return RiskPayload{}, fmt.Errorf("%w: risk/1.0.0 cannot carry 2.0.0 explanation fields", ErrInvalidEnvelope)
-	}
-	return RiskPayload{value: copyValue, version: version}, nil
-}
-
-func hasExplanationFields(value risk.Decision) bool {
-	for _, reason := range value.Reasons {
-		if reason.RuleRef != nil || len(reason.ObservedValue) != 0 ||
-			reason.ExpectedRange != nil || reason.RemediationCode != nil {
-			return true
-		}
-	}
-	return false
+	return RiskPayload{value: copyValue}, nil
 }
 
 func (p RiskPayload) Decision() risk.Decision { return cloneRiskDecision(p.value) }
 func (RiskPayload) resultType() string        { return "risk" }
-func (p RiskPayload) payloadSchemaVersion() string {
-	if p.version == "" {
-		return "1.0.0"
-	}
-	return p.version
-}
 func (p RiskPayload) validate() error { return p.value.Validate() }
 func (p RiskPayload) marshalPayload() ([]byte, error) {
 	return json.Marshal(p.value)
@@ -141,9 +108,6 @@ func (IndicatorPayload) resultType() string {
 	return "indicator"
 }
 
-func (IndicatorPayload) payloadSchemaVersion() string {
-	return "1.0.0"
-}
 
 func (p IndicatorPayload) validate() error {
 	return validateIndicatorPayload(p.value)
@@ -231,39 +195,33 @@ func sameMetricSampleCount(left, right *int) bool {
 	return *left == *right
 }
 
-func DecodePayload(resultType, schemaVersion string, raw json.RawMessage) (Payload, error) {
+func DecodePayload(resultType string, raw json.RawMessage) (Payload, error) {
 	if _, err := manifest.FingerprintPayload(raw); err != nil {
 		return nil, fmt.Errorf("%w: payload JSON is invalid: %v", ErrInvalidEnvelope, err)
 	}
-	switch {
-	case resultType == "indicator" && schemaVersion == "1.0.0":
+	switch resultType {
+	case "indicator":
 		return DecodeIndicatorPayload(raw)
-	case resultType == factorResultType && schemaVersion == factorPayloadSchemaVersion:
+	case factorResultType:
 		return DecodeFactorPayload(raw)
-	case resultType == "trend" && schemaVersion == "1.0.0":
+	case "trend":
 		var value trend.Result
 		if err := decodeStrictPayload(raw, &value); err != nil {
 			return nil, fmt.Errorf("%w: trend payload: %v", ErrInvalidEnvelope, err)
 		}
 		return NewTrendPayload(value)
-	case resultType == "risk" && schemaVersion == "1.0.0":
+	case "risk":
 		var value risk.Decision
 		if err := decodeStrictPayload(raw, &value); err != nil {
 			return nil, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
 		}
 		return NewRiskPayload(value)
-	case resultType == factorResearchResultType && schemaVersion == factorResearchPayloadSchemaVersion:
+	case factorResearchResultType:
 		return DecodeFactorResearchPayload(raw)
-	case resultType == factorResearchSeriesResultType && schemaVersion == factorResearchSeriesPayloadSchemaVersion:
+	case factorResearchSeriesResultType:
 		return DecodeFactorResearchSeriesPayload(raw)
-	case resultType == "risk" && schemaVersion == "2.0.0":
-		var value risk.Decision
-		if err := decodeStrictPayload(raw, &value); err != nil {
-			return nil, fmt.Errorf("%w: risk payload: %v", ErrInvalidEnvelope, err)
-		}
-		return NewRiskPayloadV2(value)
 	default:
-		return nil, fmt.Errorf("%w: %s/%s", ErrUnsupportedPayload, resultType, schemaVersion)
+		return nil, fmt.Errorf("%w: %s", ErrUnsupportedPayload, resultType)
 	}
 }
 
@@ -283,7 +241,6 @@ func decodeStrictPayload(raw []byte, target any) error {
 // Envelope 是 Quant Application 返回给 Researchflow 的完整结果。
 // 业务元数据投影自不可变 Manifest；AuthorizationRef 是本次请求的授权结果引用。
 type Envelope struct {
-	SchemaVersion        string   `json:"schema_version"`
 	ResultID             string   `json:"result_id"`
 	ResultType           string   `json:"result_type"`
 	Scope                string   `json:"scope"`
@@ -297,7 +254,6 @@ type Envelope struct {
 	QualityStatus        string   `json:"quality_status"`
 	ResultStatus         string   `json:"result_status"`
 	AuthorizationRef     string   `json:"authorization_ref"`
-	PayloadSchemaVersion string   `json:"payload_schema_version"`
 	Payload              Payload  `json:"payload"`
 }
 
@@ -311,7 +267,6 @@ func BuildEnvelope(source manifest.Manifest, authorizationRef string, payload Pa
 		snapshotRefs = append([]string{}, source.InputSnapshotRefs...)
 	}
 	envelope := Envelope{
-		SchemaVersion:        EnvelopeSchemaVersion,
 		ResultID:             source.ResultID,
 		ResultType:           source.ResultType,
 		Scope:                source.Scope,
@@ -325,7 +280,6 @@ func BuildEnvelope(source manifest.Manifest, authorizationRef string, payload Pa
 		QualityStatus:        source.QualityStatus,
 		ResultStatus:         source.ResultStatus,
 		AuthorizationRef:     authorizationRef,
-		PayloadSchemaVersion: source.PayloadSchemaVersion,
 		Payload:              payload,
 	}
 	if err := envelope.ValidateAgainstManifest(source); err != nil {
@@ -337,7 +291,6 @@ func BuildEnvelope(source manifest.Manifest, authorizationRef string, payload Pa
 // Validate 检查 Envelope 自身结构及 Payload/Envelope 的跨字段约束。
 // 资源身份和内容指纹还必须通过 ValidateAgainstManifest 验证。
 func (envelope Envelope) Validate() error {
-	if envelope.SchemaVersion != EnvelopeSchemaVersion ||
 		!validEnvelopeResultID(envelope.ResultID) ||
 		!validEnvelopeScope(envelope.Scope) ||
 		(envelope.Scope == "stock" && !validEnvelopeText(envelope.SecurityID)) ||
@@ -353,7 +306,6 @@ func (envelope Envelope) Validate() error {
 		!validEnvelopeText(envelope.AuthorizationRef) ||
 		!supportedPayloadValue(envelope.Payload) ||
 		envelope.Payload.resultType() != envelope.ResultType ||
-		envelope.Payload.payloadSchemaVersion() != envelope.PayloadSchemaVersion ||
 		envelope.Payload.validate() != nil {
 		return ErrInvalidEnvelope
 	}
@@ -412,7 +364,6 @@ func (envelope Envelope) ValidateAgainstManifest(source manifest.Manifest) error
 		envelope.ParameterFingerprint != source.ParameterFingerprint ||
 		envelope.QualityStatus != source.QualityStatus ||
 		envelope.ResultStatus != source.ResultStatus ||
-		envelope.PayloadSchemaVersion != source.PayloadSchemaVersion ||
 		!sameSnapshotRefs(envelope.InputSnapshotRefs, source.InputSnapshotRefs) {
 		return ErrInvalidEnvelope
 	}
@@ -443,7 +394,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("%w: envelope JSON is invalid: %v", ErrInvalidEnvelope, err)
 	}
 	var wire struct {
-		SchemaVersion        string          `json:"schema_version"`
 		ResultID             string          `json:"result_id"`
 		ResultType           string          `json:"result_type"`
 		Scope                string          `json:"scope"`
@@ -457,7 +407,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		QualityStatus        string          `json:"quality_status"`
 		ResultStatus         string          `json:"result_status"`
 		AuthorizationRef     string          `json:"authorization_ref"`
-		PayloadSchemaVersion string          `json:"payload_schema_version"`
 		Payload              json.RawMessage `json:"payload"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -469,7 +418,7 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return ErrInvalidEnvelope
 	}
-	payload, err := DecodePayload(wire.ResultType, wire.PayloadSchemaVersion, wire.Payload)
+	payload, err := DecodePayload(wire.ResultType, wire.Payload)
 	if err != nil {
 		return err
 	}
@@ -478,7 +427,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		snapshotRefs = append([]string{}, wire.InputSnapshotRefs...)
 	}
 	decoded := Envelope{
-		SchemaVersion:        wire.SchemaVersion,
 		ResultID:             wire.ResultID,
 		ResultType:           wire.ResultType,
 		Scope:                wire.Scope,
@@ -492,7 +440,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		QualityStatus:        wire.QualityStatus,
 		ResultStatus:         wire.ResultStatus,
 		AuthorizationRef:     wire.AuthorizationRef,
-		PayloadSchemaVersion: wire.PayloadSchemaVersion,
 		Payload:              payload,
 	}
 	if err := decoded.Validate(); err != nil {
