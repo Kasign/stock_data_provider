@@ -29,8 +29,6 @@ type quantStrategyDefinitionResponse struct {
 	UpdatedAt         *time.Time      `json:"updated_at,omitempty"`
 	Name              string          `json:"name"`
 	Description       string          `json:"description"`
-	RuleSetVersion    string          `json:"rule_set_version"`
-	AlgorithmVersion  string          `json:"algorithm_version"`
 	Rules             json.RawMessage `json:"rules"`
 	ParameterSchema   json.RawMessage `json:"parameter_schema"`
 	DefaultParameters json.RawMessage `json:"default_parameters"`
@@ -232,7 +230,6 @@ func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyD
 		SchemaVersion: "2.0.0", StrategyRef: value.Ref,
 		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
-		RuleSetVersion: value.RuleSetVersion, AlgorithmVersion: value.AlgorithmVersion,
 		Rules:             append(json.RawMessage(nil), value.Rules...),
 		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
 		DefaultParameters: append(json.RawMessage(nil), value.DefaultParameters...),
