@@ -381,7 +381,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 			return fmt.Errorf("backtest warm-up bar %d source or quality metadata is invalid", index)
 		}
 		for _, value := range []struct {
-			value string
+			value    string
 			evidence DailyBarsBacktestDecimalEvidence
 		}{{bar.Open, bar.OpenEvidence}, {bar.High, bar.HighEvidence}, {bar.Low, bar.LowEvidence}, {bar.Close, bar.CloseEvidence}} {
 			e := value.evidence
