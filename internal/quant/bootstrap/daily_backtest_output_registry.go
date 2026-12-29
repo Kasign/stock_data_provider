@@ -21,13 +21,46 @@ func DailyBacktestOutputDescriptor() stageport.OutputRegistryDescriptor {
 			PayloadSchemaRef:        "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.1.0.schema.json",
 			QualitySummarySchemaRef: "doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
 			PayloadValidator: stageport.PayloadValidator(func(value json.RawMessage) error {
-				return quantstage.ValidateDailyBacktestOutputJSON(value)
+				return validateDailyBacktestOutputSchemaVersion(value, "1.1.0")
 			}),
 			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error {
 				return validateDailyBacktestQualitySummary(value)
 			}),
 		}},
 	}
+}
+
+// DailyBacktestOutputLegacyDescriptor 保留旧版 1.0.0 Registry，供历史 Run 读取不可变输出。
+func DailyBacktestOutputLegacyDescriptor() stageport.OutputRegistryDescriptor {
+	return stageport.OutputRegistryDescriptor{
+		Version: "1.0.0",
+		Entries: []stageport.OutputEntry{{
+			StageCode:               QuantDailyBacktestStageCode,
+			OutputType:              quantstage.DailyBacktestOutputType,
+			SchemaVersion:           "1.0.0",
+			PayloadSchemaRef:        "doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json",
+			QualitySummarySchemaRef: "doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
+			PayloadValidator: stageport.PayloadValidator(func(value json.RawMessage) error {
+				return validateDailyBacktestOutputSchemaVersion(value, "1.0.0")
+			}),
+			QualitySummaryValidator: stageport.PayloadValidator(func(value json.RawMessage) error {
+				return validateDailyBacktestQualitySummary(value)
+			}),
+		}},
+	}
+}
+
+func validateDailyBacktestOutputSchemaVersion(raw json.RawMessage, expected string) error {
+	var header struct {
+		SchemaVersion string `json:"schema_version"`
+	}
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return err
+	}
+	if header.SchemaVersion != expected {
+		return errors.New("daily backtest output schema version does not match its registry entry")
+	}
+	return quantstage.ValidateDailyBacktestOutputJSON(raw)
 }
 
 type dailyBacktestQualitySummaryValidation struct {
