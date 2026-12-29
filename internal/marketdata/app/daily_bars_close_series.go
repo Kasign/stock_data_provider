@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadSchemaVersion = "1.5.0"
 	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
 )
 
@@ -24,7 +23,6 @@ var (
 // DailyBarsCloseSeriesPayload 是首批 SMA 使用的窄化、可内容寻址输入。
 // 只接收未复权日线的精确 Close，不从 float64 反向生成 Decimal。
 type DailyBarsCloseSeriesPayload struct {
-	SchemaVersion      string                               `json:"schema_version"`
 	PayloadKind        string                               `json:"payload_kind"`
 	Symbol             string                               `json:"symbol"`
 	Interval           string                               `json:"interval"`
@@ -166,7 +164,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 	}
 
 	payload := DailyBarsCloseSeriesPayload{
-		SchemaVersion:      DailyBarsCloseSeriesPayloadSchemaVersion,
 		PayloadKind:        DailyBarsCloseSeriesPayloadKind,
 		Symbol:             snapshot.Symbol,
 		Interval:           snapshot.Interval,
