@@ -26,13 +26,11 @@ type DeadlineFinalizationRecord struct {
 	RunRef               string
 	ExpectedVersion      uint64
 	ResultSummaryRef     string
-	SummarySchemaVersion string
 	OutboxRef            string
 	TerminalStatus       domain.RunStatus
 	TerminationReason    string
 	Summary              domain.ResultSummary
 	ResultRef            string
-	ResultSchemaVersion  string
 	ResultPayload        json.RawMessage
 }
 
@@ -42,7 +40,6 @@ type DeadlineFinalizationStore interface {
 }
 
 type DeadlineFinalizerConfig struct {
-	SummarySchemaVersion string
 }
 
 type DeadlineFinalizationResult struct {
@@ -61,7 +58,7 @@ type DeadlineFinalizer struct {
 }
 
 func NewDeadlineFinalizer(store DeadlineFinalizationStore, clock DatabaseClock, ids IDGenerator, config DeadlineFinalizerConfig) (*DeadlineFinalizer, error) {
-	if store == nil || clock == nil || ids == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+	if store == nil || clock == nil || ids == nil {
 		return nil, errors.New("Researchflow deadline finalizer dependencies or configuration are invalid")
 	}
 	return &DeadlineFinalizer{store: store, clock: clock, ids: ids, config: config}, nil
@@ -106,7 +103,7 @@ func (f *DeadlineFinalizer) Finalize(ctx context.Context, runRef string) (Deadli
 	}
 	record := DeadlineFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
-		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
+		ResultSummaryRef: summaryRef,
 		OutboxRef: outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
@@ -119,7 +116,7 @@ func (f *DeadlineFinalizer) Finalize(ctx context.Context, runRef string) (Deadli
 	if err != nil {
 		return DeadlineFinalizationResult{}, fmt.Errorf("generate deadline diagnostic RunResult reference: %w", err)
 	}
-	record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+	record.ResultRef = resultRef
 	record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 
 	finalized, err := f.store.FinalizeDeadlineRun(ctx, record)
