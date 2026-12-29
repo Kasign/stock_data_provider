@@ -161,12 +161,11 @@ func TestCreateContextAssignsIdentityAndPersistsValidatedSnapshot(t *testing.T) 
 	command := CreateContextCommand{
 		ResearchQuestion: "盈利能力变化是否持续", Scope: string(researchcontext.ScopeStock), SubjectRefs: []string{"security:600000"},
 		SystemAsOf: now, SectionRefs: []ContextSectionRef{{
-			SectionID: "financials", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerData),
+			SectionID: "financials", SourceOwner: string(researchcontext.SourceOwnerData),
 			SourceRefs: []string{"data:snapshot:1"}, EvidenceRefs: []string{}, QualityStatus: string(researchcontext.QualityValid),
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
 		}}, QualitySummary: ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
-		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}, BuilderVersion: "1.0.0",
-	}
+		IncludedSections: []string{"financials"}, OmittedSections: []ContextOmittedSection{}, }
 	got, err := service.CreateContext(context.Background(), command)
 	if err != nil {
 		t.Fatalf("CreateContext() error = %v, cause = %v", err, errors.Unwrap(err))
@@ -200,14 +199,14 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 		ResearchQuestion: "Run 级上下文幂等性", Scope: string(researchcontext.ScopeStock),
 		SubjectRefs: []string{"run:run-idempotent"}, SystemAsOf: now,
 		SectionRefs: []ContextSectionRef{{
-			SectionID: "news_evidence", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerNews),
+			SectionID: "news_evidence", SourceOwner: string(researchcontext.SourceOwnerNews),
 			SourceRefs: []string{"news:source:1"}, EvidenceRefs: []string{"ev:1"},
 			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
 			AssembledAt: now, SystemAsOf: now,
 		}},
 		QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
-		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-idempotent",
+		IdempotencyKey: "reportprojector:context:run-idempotent",
 	}
 	first, err := service.CreateContext(context.Background(), command)
 	if err != nil {
@@ -236,16 +235,16 @@ func TestCreateContextUsesStableIdempotencyIdentityAcrossRetries(t *testing.T) {
 func TestGetContextRequiresTrustedCurrentVisibilityAuthorization(t *testing.T) {
 	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	value := researchcontext.Context{
-		SchemaVersion: researchcontext.SchemaVersion, ContextID: "ctx-protected", ContextVersion: 1,
+		ContextID: "ctx-protected", ContextVersion: 1,
 		ResearchQuestion: "受控 Context", Scope: researchcontext.ScopeStock, SubjectRefs: []string{"security:600000"},
 		SystemAsOf: now, SectionRefs: []researchcontext.SectionRef{{
-			SectionID: "overview", SectionVersion: "1", SourceOwner: researchcontext.SourceOwnerResearch,
+			SectionID: "overview", SourceOwner: researchcontext.SourceOwnerResearch,
 			SourceRefs: []string{}, EvidenceRefs: []string{}, QualityStatus: researchcontext.QualityValid,
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
 		}},
 		QualitySummary:   researchcontext.QualitySummary{Status: researchcontext.QualityValid, ReasonCodes: []string{}},
 		IncludedSections: []string{"overview"}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "1.0.0", CreatedAt: now,
+		CreatedAt: now,
 	}
 	repo := &contextRepoFake{value: value}
 	request := ContextReadRequest{Ref: ContextRef{ContextID: value.ContextID, ContextVersion: value.ContextVersion}, CallerRef: "researchflow:worker", PurposeCode: string(researchevidence.PurposeResearchAnalysis)}
@@ -290,24 +289,21 @@ func TestCreateContextPreservesFixedDataNewsEvidenceAndOmissionFixture(t *testin
 		SystemAsOf:       now,
 		SectionRefs: []ContextSectionRef{
 			{
-				SectionID: "daily_bars", SectionVersion: "snapshot-v2",
-				SourceOwner:   string(researchcontext.SourceOwnerData),
+				SectionID: "daily_bars", SourceOwner:   string(researchcontext.SourceOwnerData),
 				SourceRefs:    []string{"data:snapshot:daily:600000:2026-11-11"},
 				EvidenceRefs:  []string{"ev_data_daily_001"},
 				QualityStatus: string(researchcontext.QualityDegraded),
 				Required:      true, Included: true, AssembledAt: now, SystemAsOf: now,
 			},
 			{
-				SectionID: "news_evidence", SectionVersion: "news-page-v1",
-				SourceOwner:   string(researchcontext.SourceOwnerNews),
+				SectionID: "news_evidence", SourceOwner:   string(researchcontext.SourceOwnerNews),
 				SourceRefs:    []string{"news:snapshot:news_001:v3"},
 				EvidenceRefs:  []string{"ev_news_001"},
 				QualityStatus: string(researchcontext.QualityValid),
 				Required:      true, Included: true, AssembledAt: now, SystemAsOf: now,
 			},
 			{
-				SectionID: "quant_evaluation", SectionVersion: "evaluation-request-v1",
-				SourceOwner:   string(researchcontext.SourceOwnerQuant),
+				SectionID: "quant_evaluation", SourceOwner:   string(researchcontext.SourceOwnerQuant),
 				SourceRefs:    []string{"quant:request:evaluation:600000"},
 				EvidenceRefs:  []string{},
 				QualityStatus: string(researchcontext.QualityUnknown),
@@ -328,8 +324,7 @@ func TestCreateContextPreservesFixedDataNewsEvidenceAndOmissionFixture(t *testin
 			SafeMessage: "Quant evaluation is unavailable at the Run cutoff",
 			Retryable:   true,
 		}},
-		BuilderVersion: "researchflow-context-fixture/1.0.0",
-	}
+		}
 	got, err := service.CreateContext(context.Background(), command)
 	if err != nil {
 		t.Fatalf("CreateContext() rejected valid fixed fixture: %v", err)
@@ -900,13 +895,13 @@ func (f *mismatchedClaimRepo) GetVersion(context.Context, string, int) (research
 func TestApplicationRejectsRepositoryIdentityMismatch(t *testing.T) {
 	now := time.Date(2026, 11, 9, 3, 0, 0, 0, time.UTC)
 	contextRepo := &mismatchedContextRepo{contextRepoFake: contextRepoFake{value: researchcontext.Context{
-		SchemaVersion: researchcontext.SchemaVersion, ContextID: "ctx_other", ContextVersion: 1,
+		ContextID: "ctx_other", ContextVersion: 1,
 		ResearchQuestion: "identity mismatch", Scope: researchcontext.ScopeStock,
 		SubjectRefs: []string{"security:600000"}, SystemAsOf: now,
 		SectionRefs: []researchcontext.SectionRef{}, QualitySummary: researchcontext.QualitySummary{
 			Status: researchcontext.QualityValid, ReasonCodes: []string{},
 		}, IncludedSections: []string{}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "test", CreatedAt: now,
+		CreatedAt: now,
 	}}}
 	service, err := NewService(contextRepo, &evidenceRepoFake{}, &authorizerFake{}, nil, nil, &contextAuthorizerFake{})
 	if err != nil {
@@ -1189,17 +1184,17 @@ func (r *contractContextRepository) GetVersion(_ context.Context, id string, ver
 func validContextForApplicationContract() researchcontext.Context {
 	now := time.Date(2026, 11, 12, 1, 0, 0, 0, time.UTC)
 	return researchcontext.Context{
-		SchemaVersion: researchcontext.SchemaVersion, ContextID: "ctx-contract", ContextVersion: 3,
+		ContextID: "ctx-contract", ContextVersion: 3,
 		ResearchQuestion: "验证 Context 访问边界", Scope: researchcontext.ScopeStock,
 		SubjectRefs: []string{"security:600000"}, SystemAsOf: now,
 		SectionRefs: []researchcontext.SectionRef{{
-			SectionID: "overview", SectionVersion: "v3", SourceOwner: researchcontext.SourceOwnerResearch,
+			SectionID: "overview", SourceOwner: researchcontext.SourceOwnerResearch,
 			SourceRefs: []string{}, EvidenceRefs: []string{}, QualityStatus: researchcontext.QualityValid,
 			Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
 		}},
 		QualitySummary:   researchcontext.QualitySummary{Status: researchcontext.QualityValid, ReasonCodes: []string{}},
 		IncludedSections: []string{"overview"}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "contract-test/1.0.0", CreatedAt: now,
+		CreatedAt: now,
 	}
 }
 
@@ -1371,14 +1366,14 @@ func TestCreateContextResolvesConcurrentIdempotentAppend(t *testing.T) {
 		ResearchQuestion: "并发重试复用同一 Context", Scope: string(researchcontext.ScopeStock),
 		SubjectRefs: []string{"run:run-race"}, SystemAsOf: now,
 		SectionRefs: []ContextSectionRef{{
-			SectionID: "news_evidence", SectionVersion: "1", SourceOwner: string(researchcontext.SourceOwnerNews),
+			SectionID: "news_evidence", SourceOwner: string(researchcontext.SourceOwnerNews),
 			SourceRefs: []string{"news:source:1"}, EvidenceRefs: []string{"ev:1"},
 			QualityStatus: string(researchcontext.QualityValid), Required: false, Included: true,
 			AssembledAt: now, SystemAsOf: now,
 		}},
 		QualitySummary:   ContextQualitySummary{Status: string(researchcontext.QualityValid), ReasonCodes: []string{}},
 		IncludedSections: []string{"news_evidence"}, OmittedSections: []ContextOmittedSection{},
-		BuilderVersion: "reportprojector/1.0.0", IdempotencyKey: "reportprojector:context:run-race",
+		IdempotencyKey: "reportprojector:context:run-race",
 	}
 	got, err := service.CreateContext(context.Background(), command)
 	if err != nil {
