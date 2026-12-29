@@ -179,7 +179,7 @@ func TestAggregateHardRiskActionabilityDistinguishesExecutionFailureFromDecision
 func TestAggregateMarksExcludedRequiredStageAsPartial(t *testing.T) {
 	now := time.Date(2026, 11, 18, 10, 0, 0, 0, time.UTC)
 	run := domain.Run{Status: domain.RunRunning, ExcludedStages: []domain.ExcludedStage{{
-		StageCode: "quant.risk", RuleVersion: "v1", ReasonCode: "risk_not_applicable",
+		StageCode: "quant.risk", ReasonCode: "risk_not_applicable",
 	}}}
 	stages := []domain.Stage{{Code: "quant.sma20", Required: false, Status: domain.StageSucceeded}}
 	policies := map[string]template.PropagationPolicy{"quant.sma20": {OnFailed: domain.PropagatePartial}}
@@ -672,7 +672,7 @@ func TestWorkerClaimRequiresPositiveFencingToken(t *testing.T) {
 
 func TestRunAggregationAndCancellationPreserveExcludedStageEvidence(t *testing.T) {
 	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
-	excluded := []domain.ExcludedStage{{StageCode: "optional_news", RuleVersion: "v2", ReasonCode: "market_closed"}}
+	excluded := []domain.ExcludedStage{{StageCode: "optional_news", ReasonCode: "market_closed"}}
 	policy := template.PropagationPolicy{OnFailed: domain.PropagateFail}
 	run := domain.Run{Status: domain.RunRunning, ExcludedStages: excluded}
 	aggregated, err := AggregateRun(run, []domain.Stage{{Code: "quote", Status: domain.StageSucceeded}}, nil, map[string]template.PropagationPolicy{"quote": policy}, nil, false, now)
@@ -912,7 +912,7 @@ func TestResultSummaryCoverageExcludesApplicabilityExcludedStages(t *testing.T) 
 	run := domain.Run{
 		Status: domain.RunRunning,
 		ExcludedStages: []domain.ExcludedStage{{
-			StageCode: "optional_news", RuleVersion: "v1", ReasonCode: "market_closed",
+			StageCode: "optional_news", ReasonCode: "market_closed",
 		}},
 	}
 	stages := []domain.Stage{
