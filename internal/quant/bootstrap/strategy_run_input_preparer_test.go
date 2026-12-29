@@ -66,10 +66,10 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 	if err := json.Unmarshal(strategySnapshot.Definition.Rules, &gotRules); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(reader.version.Definition.Rules, &wantRules); err != nil {
+	if err := json.Unmarshal(reader.strategy.Definition.Rules, &wantRules); err != nil {
 		t.Fatal(err)
 	}
-	if strategySnapshot.Definition.Name != reader.version.Definition.Name || !reflect.DeepEqual(gotRules, wantRules) {
+	if strategySnapshot.Definition.Name != reader.strategy.Definition.Name || !reflect.DeepEqual(gotRules, wantRules) {
 		t.Fatalf("Run did not freeze the strategy definition: %+v", strategySnapshot.Definition)
 	}
 	var factor struct {
@@ -234,7 +234,7 @@ func TestStrategyRunInputPreparerRejectsMismatchedStrategyIdentity(t *testing.T)
 	}}`)
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			preparer, err := NewStrategyRunInputPreparer(&strategyReaderFake{version: testCase.version})
+			preparer, err := NewStrategyRunInputPreparer(&strategyReaderFake{strategy: testCase.strategy})
 			if err != nil {
 				t.Fatal(err)
 			}
