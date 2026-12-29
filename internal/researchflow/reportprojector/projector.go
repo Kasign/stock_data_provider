@@ -32,8 +32,6 @@ var (
 
 const (
 	contextSectionID  = "news_evidence"
-	contextSectionVer = "1"
-	contextBuilderVer = "reportprojector/1.0.0"
 	contextQuestion   = "权威事实与非权威解释的完整研究报告"
 	contextScope      = "stock"
 
@@ -460,7 +458,7 @@ func (p *Projector) produceResearchContext(
 		}
 	}
 	section := researchapp.ContextSectionRef{
-		SectionID: contextSectionID, SectionVersion: contextSectionVer,
+		SectionID: contextSectionID,
 		SourceOwner: "news", SourceRefs: uniqueSorted(sourceRefs),
 		EvidenceRefs: uniqueSorted(evidenceRefs), QualityStatus: sectionQuality,
 		Required: true, Included: true, AssembledAt: assembledAt, SystemAsOf: systemAsOf,
@@ -499,9 +497,8 @@ func (p *Projector) produceResearchContext(
 		SectionRefs:      []researchapp.ContextSectionRef{section},
 		QualitySummary:   qualitySummary,
 		IncludedSections: includedSections, OmittedSections: omittedSections,
-		BuilderVersion: contextBuilderVer,
 		IdempotencyKey: fmt.Sprintf("reportprojector:context:%s:%s:%s",
-			runRef, systemAsOf.UTC().Format(time.RFC3339Nano), contextBuilderVer),
+			runRef, systemAsOf.UTC().Format(time.RFC3339Nano)),
 	})
 	if err != nil {
 		return researchapp.ResearchContext{}, fmt.Errorf("create Research Context: %w", err)
