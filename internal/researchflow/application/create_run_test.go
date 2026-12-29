@@ -317,7 +317,6 @@ func TestCreateRunRejectsIdempotencyConflictBeforeTemplateLookup(t *testing.T) {
 func TestCreateRunFailsClosedForTemplateRefMismatch(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
-	tmpl.Version = "2.0.0"
 	repo := &repositoryStub{}
 	reader := &templatesStub{value: tmpl, returnMismatchedRef: true}
 	service, err := newService(t, repo, &idsStub{}, reader, now)
