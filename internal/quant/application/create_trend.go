@@ -103,14 +103,14 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	}
 
 	// momentum_60d 是最长窗口：它的 Entry 同时定义趋势输入的最小样本与覆盖率门禁。
-	longEntry, err := service.registry.LookupActive(registry.ProductionMomentum60Code, factorSchemaVersion)
+	longEntry, err := service.registry.LookupActive(registry.ProductionMomentum60Code)
 	if err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("lookup active momentum_60d registry entry: %w", err)
 	}
 	if err := validateDecimalFactorRegistryEntry(longEntry); err != nil {
 		return TrendExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(longEntry.Code, longEntry.SchemaVersion, longEntry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(longEntry.Code, longEntry.AlgorithmVersion, request.Parameters); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateTrendRequest, err)
 	}
 	if err := validateFactorParameters(request.Parameters); err != nil {
@@ -163,7 +163,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	if err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("encode momentum_60d evidence: %w", err)
 	}
-	if err := service.registry.ValidateMetric(longEntry.Code, longEntry.SchemaVersion, longEntry.AlgorithmVersion, longEvidenceJSON); err != nil {
+	if err := service.registry.ValidateMetric(longEntry.Code, longEntry.AlgorithmVersion, longEvidenceJSON); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("validate momentum_60d evidence against its registry entry: %w", err)
 	}
 	assessed, err := trend.Assess(trend.AssessmentInput{SystemAsOf: systemAsOf, Evidence: evidence})
