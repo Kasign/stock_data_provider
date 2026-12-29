@@ -15,7 +15,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/platform/security"
 	"example.com/stock-analysis-flow/internal/stockqa"
-	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 )
 
 type stockQAHTTPTestAuthenticator struct {
@@ -138,12 +137,16 @@ func (repository *stockQAHTTPTestRepository) ListRecentMessages(_ context.Contex
 
 func newStockQAConversationTestHandler(t *testing.T, repository stockqa.ConversationRepository) http.Handler {
 	t.Helper()
+	conversationApplication, err := stockqa.NewConversationApplication(repository)
+	if err != nil {
+		t.Fatal(err)
+	}
 	owner := &ownerSessionComposition{
 		authenticator: stockQAHTTPTestAuthenticator{principal: security.Principal{
 			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
 		}},
-		cookie:              security.SessionCookieConfig{Name: "owner_session"},
-		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+		cookie:                  security.SessionCookieConfig{Name: "owner_session"},
+		conversationApplication: conversationApplication,
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
 	if err != nil {
