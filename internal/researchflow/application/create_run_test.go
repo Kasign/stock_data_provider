@@ -30,7 +30,7 @@ type inputPreparerStub struct {
 	lastSystemAsOf     time.Time
 }
 
-func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, systemAsOf time.Time, key, _, _ string, _ json.RawMessage) (json.RawMessage, error) {
+func (s *inputPreparerStub) PrepareCreateRunParameters(_ context.Context, systemAsOf time.Time, key, _ string, _ json.RawMessage) (json.RawMessage, error) {
 	s.calls++
 	s.lastIdempotencyKey = key
 	s.lastSystemAsOf = systemAsOf
@@ -64,18 +64,22 @@ type templatesStub struct {
 	returnMismatchedRef bool
 }
 
-func (s *templatesStub) Get(_ context.Context, ref, version string) (template.WorkflowTemplate, error) {
+func (s *templatesStub) Get(_ context.Context, ref string) (template.WorkflowTemplate, error) {
 	s.calls++
-	if ref != s.value.Ref || (version != s.value.Version && !s.returnMismatchedRef) {
+	if ref != s.value.Ref {
 		return template.WorkflowTemplate{}, errors.New("not found")
 	}
-	return s.value, nil
+	value := s.value
+	if s.returnMismatchedRef {
+		value.Ref += ".mismatch"
+	}
+	return value, nil
 }
 
 type schemasStub struct{}
 
 func (schemasStub) Validate(_ context.Context, ref string, _ json.RawMessage) (template.ParameterSchemaSnapshot, error) {
-	return template.ParameterSchemaSnapshot{Ref: ref, Version: "1", Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
+	return template.ParameterSchemaSnapshot{Ref: ref, Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}, nil
 }
 
 type applicabilityStub struct{}
