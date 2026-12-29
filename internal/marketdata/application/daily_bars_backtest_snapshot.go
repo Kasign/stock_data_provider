@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
@@ -18,13 +19,18 @@ type DailyBarsBacktestSnapshotReferences struct {
 }
 
 // DailyBarsBacktestSnapshotCreator 串起同一次 PIT 读取、精确输入构建、不可变存储和授权签发。
+type dailyBarsBacktestReader interface {
+	app.DailyBarsV2Reader
+	app.TradingCalendarReader
+}
+
 type DailyBarsBacktestSnapshotCreator struct {
-	reader     app.DailyBarsV2Reader
+	reader     dailyBarsBacktestReader
 	repository snapshotport.DailyBarsBacktestSnapshotRepository
 	owner      *DataAuthorizationOwner
 }
 
-func NewDailyBarsBacktestSnapshotCreator(reader app.DailyBarsV2Reader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
+func NewDailyBarsBacktestSnapshotCreator(reader dailyBarsBacktestReader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
 	if reader == nil || repository == nil || owner == nil {
 		return nil, errors.New("daily-bars backtest snapshot creator unavailable")
 	}
@@ -46,6 +52,8 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("build full daily-bars backtest input: %w", err)
 	}
+	// 预热独立读取并保存；任何预热失败都只降低指标可评估性，不阻断正式回测。
+	input.Payload.Warmup = c.buildWarmup(ctx, query)
 	snapshot, err := app.BuildDailyBarsBacktestSnapshot(input, caller, purpose)
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("build daily-bars backtest snapshot: %w", err)
@@ -58,6 +66,142 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("snapshot persisted but authorization was not issued: %w", err)
 	}
 	return DailyBarsBacktestSnapshotReferences{SnapshotRef: snapshot.Manifest.SnapshotRef, AuthorizationRef: authRef}, nil
+}
+
+
+func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery) app.DailyBarsBacktestWarmup {
+	cutoff := query.SystemObservedAtCutoff
+	warmup := app.DailyBarsBacktestWarmup{
+		Status: "unavailable", CalendarQualityStatus: app.QualityUnknown,
+		CalendarQualityReasons: []string{}, TradingDates: []string{},
+		CoverageEvidence: app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
+		Sources: []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
+		ExcludedBars: []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
+	}
+	if cutoff == nil || cutoff.IsZero() {
+		warmup.Warnings = append(warmup.Warnings, "warmup_pit_cutoff_unavailable")
+		return warmup
+	}
+	start, err := time.Parse("2006-01-02", query.StartDate)
+	if err != nil {
+		warmup.Warnings = append(warmup.Warnings, "warmup_start_date_invalid")
+		return warmup
+	}
+	end := start.AddDate(0, 0, -1)
+	spanDays := 45
+	var calendar app.TradingCalendarSnapshot
+	foundCalendar := false
+	for spanDays <= 3650 {
+		rangeStart := end.AddDate(0, 0, -spanDays+1).Format("2006-01-02")
+		candidate, readErr := c.reader.GetTradingCalendarAsOf(ctx, rangeStart, end.Format("2006-01-02"), *cutoff)
+		if readErr != nil {
+			warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_unavailable: "+readErr.Error())
+			break
+		}
+		calendar = candidate
+		foundCalendar = true
+		dates := make([]string, 0, len(candidate.TradingDates))
+		for _, date := range candidate.TradingDates {
+			parsed, parseErr := time.Parse("2006-01-02", date)
+			if parseErr == nil && parsed.Format("2006-01-02") == date && date < query.StartDate && date >= rangeStart && date <= end.Format("2006-01-02") {
+				dates = append(dates, date)
+			}
+		}
+		sort.Strings(dates)
+		dates = uniqueBacktestWarmupDates(dates)
+		if len(dates) >= 20 || spanDays == 3650 {
+			warmup.TradingDates = append([]string(nil), dates...)
+			if len(warmup.TradingDates) > 20 {
+				warmup.TradingDates = warmup.TradingDates[len(warmup.TradingDates)-20:]
+			}
+			break
+		}
+		spanDays *= 2
+		if spanDays > 3650 {
+			spanDays = 3650
+		}
+	}
+	if !foundCalendar || len(warmup.TradingDates) == 0 {
+		warmup.Warnings = append(warmup.Warnings, "warmup_trading_days_unavailable")
+		return warmup
+	}
+	warmup.TradingCalendarRef = calendar.CalendarRef
+	warmup.CalendarQualityStatus = calendar.QualityStatus
+	warmup.CalendarQualityReasons = append([]string{}, calendar.QualityReasons...)
+	warmup.StartDate = warmup.TradingDates[0]
+	warmup.EndDate = warmup.TradingDates[len(warmup.TradingDates)-1]
+	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
+		CalendarQualityStatus: calendar.QualityStatus,
+		ExpectedTradingDays: len(warmup.TradingDates), RequestedLimit: len(warmup.TradingDates),
+		MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+		CoverageSufficient: false, Warnings: []string{},
+	}
+	if len(warmup.TradingDates) < 20 {
+		warmup.Warnings = append(warmup.Warnings, "warmup_history_contains_fewer_than_20_trading_days")
+	}
+	if calendar.QualityStatus != app.QualityValid {
+		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_quality_degraded")
+	}
+	warmupQuery := app.DailyBarsQuery{
+		Symbol: query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
+		Limit: len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
+		SystemObservedAtCutoff: cutoff,
+		AllowedProviderCodes: append([]string(nil), query.AllowedProviderCodes...),
+	}
+	read, readErr := c.reader.GetDailyBarsV2(ctx, warmupQuery)
+	if readErr != nil {
+		warmup.Status = "insufficient"
+		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_unavailable: "+readErr.Error())
+		return warmup
+	}
+	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
+		CalendarQualityStatus: read.CoverageEvidence.CalendarQualityStatus,
+		ExpectedTradingDays: read.CoverageEvidence.ExpectedTradingDays,
+		RequestedLimit: len(warmup.TradingDates),
+		MinimumRequiredBars: read.CoverageEvidence.MinimumRequiredBars,
+		CoverageBasis: read.CoverageEvidence.CoverageBasis,
+		CoverageSufficient: read.CoverageEvidence.CoverageSufficient,
+		Warnings: append([]string{}, read.CoverageEvidence.Warnings...),
+	}
+	if len(read.Bars) == 0 {
+		warmup.Status = "insufficient"
+		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_empty")
+		return warmup
+	}
+	warmupInput, buildErr := app.BuildDailyBarsBacktestInput(warmupQuery, read)
+	if buildErr != nil {
+		warmup.Status = "insufficient"
+		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_not_usable: "+buildErr.Error())
+		return warmup
+	}
+	warmup.Bars = warmupInput.Payload.Bars
+	warmup.ExcludedBars = warmupInput.Payload.ExcludedBars
+	warmup.Sources = warmupInput.Sources
+	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.Warnings...)
+	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.CoverageEvidence.Warnings...)
+	if len(warmup.Bars) == len(warmup.TradingDates) &&
+		len(warmup.ExcludedBars) == 0 && warmup.CoverageEvidence.CoverageSufficient &&
+		warmup.CalendarQualityStatus == app.QualityValid &&
+		warmup.CoverageEvidence.CalendarQualityStatus == app.QualityValid {
+		warmup.Status = "available"
+	} else {
+		warmup.Status = "degraded"
+		warmup.Warnings = append(warmup.Warnings, "warmup_bars_or_coverage_incomplete")
+	}
+	return warmup
+}
+
+func uniqueBacktestWarmupDates(dates []string) []string {
+	if len(dates) < 2 {
+		return dates
+	}
+	out := dates[:1]
+	for _, date := range dates[1:] {
+		if date != out[len(out)-1] {
+			out = append(out, date)
+		}
+	}
+	return out
 }
 
 var ErrAuthorizedDailyBarsBacktestSnapshotUnavailable = errors.New("authorized daily-bars backtest snapshot reader unavailable")
