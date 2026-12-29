@@ -79,7 +79,6 @@ func TestStagePortAdapterPreservesResultFields(t *testing.T) {
 		StageStatus:   stageport.StageDegraded,
 		ProviderResult: &stageport.ProviderResult{
 			OutputType:     "news.search_candidates",
-			SchemaVersion:  "1.0.0",
 			Payload:        json.RawMessage(`{"status":"partial"}`),
 			QualitySummary: json.RawMessage(`{"quality_status":"degraded"}`),
 			DiagnosticRefs: []string{"diag-1"},
@@ -102,7 +101,6 @@ func TestStagePortAdapterPreservesResultFields(t *testing.T) {
 		t.Fatalf("result status fields not preserved: %+v", got)
 	}
 	if got.ProviderResult == nil || got.ProviderResult.OutputType != "news.search_candidates" ||
-		got.ProviderResult.SchemaVersion != "1.0.0" ||
 		string(got.ProviderResult.Payload) != `{"status":"partial"}` ||
 		string(got.ProviderResult.QualitySummary) != `{"quality_status":"degraded"}` ||
 		len(got.ProviderResult.DiagnosticRefs) != 1 {
@@ -125,11 +123,9 @@ func TestStagePortAdapterPropagatesExecutorError(t *testing.T) {
 func TestBuildStageOutputRegistryPreservesDescriptor(t *testing.T) {
 	validator := stageport.PayloadValidator(func(json.RawMessage) error { return nil })
 	registry, err := BuildStageOutputRegistry(stageport.OutputRegistryDescriptor{
-		Version: "1.0.0",
 		Entries: []stageport.OutputEntry{{
 			StageCode:               "news.search_candidates",
 			OutputType:              "news.search_candidates",
-			SchemaVersion:           "1.0.0",
 			PayloadSchemaRef:        "doc/schema.json",
 			QualitySummarySchemaRef: "doc/quality.json",
 			PayloadValidator:        validator,
@@ -139,7 +135,7 @@ func TestBuildStageOutputRegistryPreservesDescriptor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry, ok := registry.Entry("news.search_candidates", "news.search_candidates", "1.0.0")
+	entry, ok := registry.Entry("news.search_candidates", "news.search_candidates")
 	if !ok || entry.PayloadSchemaRef != "doc/schema.json" || entry.QualitySummarySchemaRef != "doc/quality.json" ||
 		entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 		t.Fatalf("descriptor not preserved: ok=%v entry=%+v", ok, entry)
