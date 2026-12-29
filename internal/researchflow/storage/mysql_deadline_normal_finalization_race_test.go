@@ -122,7 +122,7 @@ func TestMariaDBDeadlineFinalizationWinsAgainstStaleNormalFinalizer(t *testing.T
 	deadlineInput.ResultPayload = deadlinePayload
 	normalInput := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2, ResultSummaryRef: "normal-race-summary-" + suffix,
-		OutboxRef: "normal-race-outbox-" + suffix,
+		OutboxRef:      "normal-race-outbox-" + suffix,
 		TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
