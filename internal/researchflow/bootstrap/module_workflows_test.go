@@ -349,7 +349,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		searchStage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
 				searchStage.Retry.Ref != newsSearchRetryPolicyRef ||
 		searchStage.Retry.MaxAttempts != 2 ||
-		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		searchStage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		searchStage.Retry.Backoff.BaseDelayMS != 100 ||
 		searchStage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(searchStage.Retry.RetryableReasonCodes) != 1 ||
@@ -377,7 +377,7 @@ func TestBuildModuleWorkflowSetFreezesNewsAndQuantRetryContracts(t *testing.T) {
 		feedStage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
 				feedStage.Retry.Ref != newsFeedRetryPolicyRef ||
 		feedStage.Retry.MaxAttempts != 3 ||
-		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		feedStage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		feedStage.Retry.Backoff.BaseDelayMS != 1000 ||
 		feedStage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(feedStage.Retry.RetryableReasonCodes) != 1 ||
@@ -531,7 +531,7 @@ func TestBuildNewsSearchWorkflowTemplateFreezesRetryAndPropagationContract(t *te
 	if stage.Code != newsstagecontract.SearchCandidatesStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsSearchApplicabilityRuleRef ||
 				stage.Retry.Ref != newsSearchRetryPolicyRef || stage.Retry.MaxAttempts != 2 ||
-		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 100 || stage.Retry.Backoff.MaxDelayMS != 1000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
 		stage.Retry.RetryableReasonCodes[0] != "news_provider_retryable_failure" {
@@ -623,7 +623,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	if stage.Code != newsstagecontract.CollectFeedsStageCode || !stage.Required ||
 		stage.Applicability.RuleRef != newsFeedApplicabilityRuleRef ||
 				stage.Retry.Ref != newsFeedRetryPolicyRef || stage.Retry.MaxAttempts != 3 ||
-		stage.Retry.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+		stage.Retry.Backoff.Algorithm != "exponential_full_jitter" ||
 		stage.Retry.Backoff.BaseDelayMS != 1000 || stage.Retry.Backoff.MaxDelayMS != 30000 ||
 		len(stage.Retry.RetryableReasonCodes) != 1 ||
 		stage.Retry.RetryableReasonCodes[0] != "news_feed_retryable_source_failure" {
