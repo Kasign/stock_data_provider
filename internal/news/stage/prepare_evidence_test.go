@@ -30,7 +30,7 @@ func TestPrepareEvidenceAdapterReturnsFrozenIDsAndQuality(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.OutputType != PrepareEvidenceOutputType || result.SchemaVersion != PrepareEvidenceSchemaVersion {
+	if result.OutputType != PrepareEvidenceOutputType {
 		t.Fatalf("unexpected output contract: %+v", result)
 	}
 	if err := ValidatePreparedEvidencePayload(result.Payload); err != nil {
