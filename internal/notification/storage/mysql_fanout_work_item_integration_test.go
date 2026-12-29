@@ -148,7 +148,6 @@ func TestNotificationMariaDBSubscriptionRevisionSnapshotIntegration(t *testing.T
 		Version:             1,
 		Status:              domain.SubscriptionActive,
 		EventType:           "quant.risk_decision.changed",
-		FilterSchemaVersion: "1.0.0",
 		Filters:             []byte(`{"min_severity":"high"}`),
 		ChannelRef:          "channel-snapshot",
 		TemplateID:          "template-snapshot",
