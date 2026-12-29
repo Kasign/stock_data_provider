@@ -100,7 +100,7 @@ func TestDecisionValidateAllowsPresentEmptyInputRefs(t *testing.T) {
 }
 
 func TestDecisionMatchesGoldenJSON(t *testing.T) {
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "risk-decision-1.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "risk-decision.golden.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read RiskDecision Golden: %v", err)
