@@ -15,9 +15,8 @@ import (
 func testPayloadSchemas() []eventcontract.PayloadSchema {
 	return []eventcontract.PayloadSchema{{
 		EventType:    "quant.risk_decision.changed",
-		Version:      "1.0.0",
 		SourceModule: "quant",
-		Schema:       []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:quant-risk-decision:1.0.0","type":"object","required":["decision_id"],"properties":{"decision_id":{"type":"string"}}}`),
+		Schema:       []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:test:quant-risk-decision","type":"object","required":["decision_id"],"properties":{"decision_id":{"type":"string"}}}`),
 	}}
 }
 
@@ -67,7 +66,7 @@ func TestRejectsFingerprintMismatch(t *testing.T) {
 	}
 }
 
-func TestRejectsUnknownSchemaVersion(t *testing.T) {
+func TestRejectsUnknownEventType(t *testing.T) {
 	registry := newTestRegistry(t)
 	raw, err := fs.ReadFile(os.DirFS("../../../doc/notification/golden"), "quant-risk-decision-first-evaluation.golden.json")
 	if err != nil {
@@ -77,7 +76,7 @@ func TestRejectsUnknownSchemaVersion(t *testing.T) {
 	if err := json.Unmarshal(raw, &event); err != nil {
 		t.Fatal(err)
 	}
-	event["schema_version"] = "2.0.0"
+	event["event_type"] = "quant.risk_decision.changed.v2"
 	raw, _ = json.Marshal(event)
 	if _, err := registry.ValidateEvent(raw); !errors.Is(err, ErrUnknownSchema) {
 		t.Fatalf("expected unknown schema error, got %v", err)
@@ -111,12 +110,12 @@ func TestRejectsDuplicateEnvelopeKeys(t *testing.T) {
 
 func TestSchemaDigestIsImmutable(t *testing.T) {
 	registry := newTestRegistry(t)
-	key := SchemaKey{EventType: "quant.risk_decision.changed", Version: "1.0.0"}
-	digest, ok := registry.SchemaDigest(key)
+	key := SchemaKey{EventType: "quant.risk_decision.changed"}
+	digest, ok := registry.SchemaDigest(key.EventType)
 	if !ok || len(digest) != 64 {
 		t.Fatalf("expected registered SHA-256 digest, got %q", digest)
 	}
-	if err := registry.registerDigest(key, "quant", strings.Repeat("0", 64), nil); !errors.Is(err, ErrSchemaImmutable) {
+	if err := registry.registerDigest(key.EventType, "quant", strings.Repeat("0", 64), nil); !errors.Is(err, ErrSchemaImmutable) {
 		t.Fatalf("expected immutable schema error, got %v", err)
 	}
 }
