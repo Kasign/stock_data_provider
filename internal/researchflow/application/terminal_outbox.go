@@ -33,7 +33,7 @@ func ValidateTerminalOutboxMessage(message OutboxMessage) (TerminalOutboxPayload
 	var payload TerminalOutboxPayload
 	if message.Ref == "" || strings.TrimSpace(message.Ref) != message.Ref ||
 		message.RunRef == "" || strings.TrimSpace(message.RunRef) != message.RunRef ||
-		message.EventType != "researchflow.run.terminal" || message.SchemaVersion != "1.0.0" ||
+		message.EventType != "researchflow.run.terminal" ||
 		message.IdempotencyKey == "" || strings.TrimSpace(message.IdempotencyKey) != message.IdempotencyKey ||
 		message.CorrelationID == "" || strings.TrimSpace(message.CorrelationID) != message.CorrelationID ||
 		message.CreatedAt.IsZero() || message.Payload == "" {
