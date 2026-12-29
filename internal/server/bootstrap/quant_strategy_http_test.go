@@ -109,8 +109,8 @@ func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
 	return quantcontract.StrategyDefinition{
 		Name: "均线策略", Description: "测试策略",
 		RuleSetVersion: "rules.v2", AlgorithmVersion: "strategy-evaluator.v2",
-		Rules: json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"8"}]}}`),
-		ParameterSchema: json.RawMessage(`{"type":"object"}`),
+		Rules:             json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"8"}]}}`),
+		ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
 }

@@ -48,12 +48,12 @@ type Signal struct {
 	SignalID string `json:"signal_id"`
 	Symbol   string `json:"symbol"`
 	// Direction 与 Status 独立取值：契约不允许由方向推出状态或反之。
-	Direction    Direction   `json:"direction"`
-	Status       Status      `json:"status"`
-	StrategyRef  string      `json:"strategy_ref"`
-	SystemAsOf   string      `json:"system_as_of"`
-	TradeDate    string      `json:"trade_date"`
-	EvidenceRefs []string    `json:"evidence_refs"`
+	Direction    Direction `json:"direction"`
+	Status       Status    `json:"status"`
+	StrategyRef  string    `json:"strategy_ref"`
+	SystemAsOf   string    `json:"system_as_of"`
+	TradeDate    string    `json:"trade_date"`
+	EvidenceRefs []string  `json:"evidence_refs"`
 	// StrategyRuleSetVersion 是产出该信号的策略规则集版本；与 RiskDecision 的
 	// rule_set_version 属不同语义层，禁止互相填充或直接转换。
 	StrategyRuleSetVersion string `json:"strategy_rule_set_version"`

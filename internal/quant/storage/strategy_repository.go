@@ -143,7 +143,7 @@ const strategyQuery = `SELECT strategy_ref, created_at, updated_at, name, descri
 	rule_set_version, algorithm_version, rules_json, parameter_schema_json, default_parameters_json
 	FROM quant_strategies`
 
-type rowScanner interface { Scan(dest ...any) error }
+type rowScanner interface{ Scan(dest ...any) error }
 
 func scanStrategy(row rowScanner) (strategy.Strategy, error) {
 	var value strategy.Strategy

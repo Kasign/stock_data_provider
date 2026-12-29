@@ -33,11 +33,11 @@ func readSignalGolden(t *testing.T) []byte {
 
 func validSignal() Signal {
 	return Signal{
-		SignalID:  "signal-quant-trend-20261126-0001",
-		Symbol:    "600000.SH",
-		Direction: DirectionLong,
-		Status:    StatusCandidate,
-		StrategyRef: "quant.trend.close_only",
+		SignalID:               "signal-quant-trend-20261126-0001",
+		Symbol:                 "600000.SH",
+		Direction:              DirectionLong,
+		Status:                 StatusCandidate,
+		StrategyRef:            "quant.trend.close_only",
 		SystemAsOf:             "2026-11-26T07:05:00Z",
 		TradeDate:              "2026-11-26",
 		EvidenceRefs:           []string{"quant_result:trend:sha256:0a1b2c3d"},
@@ -88,19 +88,19 @@ func TestSignalDTOSerializationMatchesSchema(t *testing.T) {
 func TestSignalValidateMatchesSchemaOnStructuralViolations(t *testing.T) {
 	schema := compileSignalSchema(t)
 	mutations := map[string]func(*Signal){
-		"blank signal_id":          func(s *Signal) { s.SignalID = " " },
-		"padding in symbol":        func(s *Signal) { s.Symbol = " 600000.SH " },
-		"unknown direction":        func(s *Signal) { s.Direction = "short" },
-		"unknown status":           func(s *Signal) { s.Status = "pending" },
+		"blank signal_id":            func(s *Signal) { s.SignalID = " " },
+		"padding in symbol":          func(s *Signal) { s.Symbol = " 600000.SH " },
+		"unknown direction":          func(s *Signal) { s.Direction = "short" },
+		"unknown status":             func(s *Signal) { s.Status = "pending" },
 		"missing strategy reference": func(s *Signal) { s.StrategyRef = "" },
-		"offset timestamp":         func(s *Signal) { s.SystemAsOf = "2026-11-26T15:05:00+08:00" },
-		"trailing zero fraction":   func(s *Signal) { s.SystemAsOf = "2026-11-26T07:05:00.120Z" },
-		"date-time in trade_date":  func(s *Signal) { s.TradeDate = "2026-11-26T00:00:00Z" },
-		"empty evidence":           func(s *Signal) { s.EvidenceRefs = []string{} },
-		"nil evidence":             func(s *Signal) { s.EvidenceRefs = nil },
-		"duplicate evidence":       func(s *Signal) { s.EvidenceRefs = []string{"ref", "ref"} },
-		"blank evidence":           func(s *Signal) { s.EvidenceRefs = []string{""} },
-		"missing rule set version": func(s *Signal) { s.StrategyRuleSetVersion = "" },
+		"offset timestamp":           func(s *Signal) { s.SystemAsOf = "2026-11-26T15:05:00+08:00" },
+		"trailing zero fraction":     func(s *Signal) { s.SystemAsOf = "2026-11-26T07:05:00.120Z" },
+		"date-time in trade_date":    func(s *Signal) { s.TradeDate = "2026-11-26T00:00:00Z" },
+		"empty evidence":             func(s *Signal) { s.EvidenceRefs = []string{} },
+		"nil evidence":               func(s *Signal) { s.EvidenceRefs = nil },
+		"duplicate evidence":         func(s *Signal) { s.EvidenceRefs = []string{"ref", "ref"} },
+		"blank evidence":             func(s *Signal) { s.EvidenceRefs = []string{""} },
+		"missing rule set version":   func(s *Signal) { s.StrategyRuleSetVersion = "" },
 	}
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {
