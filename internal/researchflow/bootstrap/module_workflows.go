@@ -362,7 +362,3 @@ func resourceInventory(
 	}
 	return nil, false
 }
-
-// quantResearchCombinedOutputRegistryFingerprint is the next immutable combined
-// Registry version. Existing frozen versions are never replaced in place.
-const quantResearchCombinedOutputRegistryFingerprint = "1.10.0"
