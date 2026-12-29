@@ -58,7 +58,6 @@ func TestLatestMXObservationRowWithoutDatesPrefersValidAverageCost(t *testing.T)
 	}
 }
 
-
 func TestLatestMXObservationRowPrefersValidUndatedRowWhenDatedRowsAreInvalid(t *testing.T) {
 	rows := []map[string]string{
 		{"_date": "2026-12-26", "平均成本": "bad"},
