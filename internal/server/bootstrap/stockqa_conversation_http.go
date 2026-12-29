@@ -158,7 +158,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 	}
 	items, err := h.conversations.ListConversations(r.Context(), ownerSubject, cursor, limit+1)
 	if err != nil {
-		h.writeRepositoryError(w, r, err)
+		h.writeConversationError(w, r, err)
 		return
 	}
 	hasMore := len(items) > limit
@@ -229,7 +229,7 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 	}
 	conversation, err := h.conversations.CreateConversation(r.Context(), ownerSubject, title)
 	if err != nil {
-		h.writeRepositoryError(w, r, err)
+		h.writeConversationError(w, r, err)
 		return
 	}
 	h.writeJSON(w, http.StatusCreated, struct {
@@ -252,7 +252,7 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 	}
 	conversation, err := h.conversations.GetConversation(r.Context(), ownerSubject, conversationID)
 	if err != nil {
-		h.writeRepositoryError(w, r, err)
+		h.writeConversationError(w, r, err)
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
@@ -299,7 +299,7 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 	}
 	messages, err := h.conversations.ListMessages(r.Context(), ownerSubject, conversationID, afterSequence, limit)
 	if err != nil {
-		h.writeRepositoryError(w, r, err)
+		h.writeConversationError(w, r, err)
 		return
 	}
 	response := struct {
@@ -428,14 +428,14 @@ func (h *stockQAConversationHTTPHandler) delete(w http.ResponseWriter, r *http.R
 		return
 	}
 	if err := h.conversations.DeleteConversation(r.Context(), ownerSubject, conversationID); err != nil {
-		h.writeRepositoryError(w, r, err)
+		h.writeConversationError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// writeRepositoryError 将领域不存在/校验错误映射为公开 HTTP 错误，不泄露数据库细节。
-func (h *stockQAConversationHTTPHandler) writeRepositoryError(w http.ResponseWriter, r *http.Request, err error) {
+// writeConversationError 将领域不存在/校验错误映射为公开 HTTP 错误，不泄露数据库细节。
+func (h *stockQAConversationHTTPHandler) writeConversationError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, stockqa.ErrConversationNotFound) {
 		writePublicError(w, r, http.StatusNotFound, publicError{
 			Class: "not_found", Code: "stockqa.conversation_not_found",
