@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "QNT-CTR-007-factor-research-series-payload-1.0.0",
+  "$id": "QNT-CTR-007-factor-research-series-payload",
   "title": "Quant Factor Research Series Payload",
   "type": "object",
   "additionalProperties": false,
