@@ -8,26 +8,26 @@ import (
 )
 
 const (
-	SMA20PayloadSchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json"
-	SMA20QualitySchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json"
+	SMA20PayloadSchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-stage-output.schema.json"
+	SMA20QualitySchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary.schema.json"
 	SMA20OutputType       = quantstage.SMA20OutputType
 
-	FactorPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json"
-	FactorQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json"
+	FactorPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-factor-stage-output.schema.json"
+	FactorQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-factor-quality-summary.schema.json"
 	FactorOutputType       = quantstage.FactorOutputType
 
-	TrendPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json"
-	TrendQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json"
+	TrendPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-trend-stage-output.schema.json"
+	TrendQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-trend-quality-summary.schema.json"
 	TrendOutputType       = quantstage.TrendOutputType
 
-	RiskPayloadSchemaRef = "doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json"
-	RiskQualitySchemaRef = "doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json"
+	RiskPayloadSchemaRef = "doc/quant/schema/quant-risk-stage-output.schema.json"
+	RiskQualitySchemaRef = "doc/quant/schema/quant-risk-quality-summary.schema.json"
 	RiskOutputType       = quantstage.RiskOutputType
 
-	FactorResearchPayloadSchemaRef       = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
-	FactorResearchQualitySchemaRef       = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
-	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json"
-	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json"
+	FactorResearchPayloadSchemaRef       = "doc/quant/schema/quant-factor-research-stage-output.schema.json"
+	FactorResearchQualitySchemaRef       = "doc/quant/schema/quant-factor-research-quality-summary.schema.json"
+	FactorResearchSeriesPayloadSchemaRef = "doc/quant/schema/quant-factor-research-series-stage-output.schema.json"
+	FactorResearchSeriesQualitySchemaRef = "doc/quant/schema/quant-factor-research-series-quality-summary.schema.json"
 )
 
 // 这些内部函数构造 Quant Stage 输出契约；统一由 NewResearchflowCapabilities 发布。
