@@ -12,8 +12,6 @@
     "period",
     "quality_status",
     "result_status",
-    "schema_version",
-    "payload_schema_version",
     "algorithm_version",
     "parameter_fingerprint",
     "system_as_of",
@@ -45,14 +43,6 @@
         "factor_research",
         "factor_research_series"
       ]
-    },
-    "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
-    },
-    "payload_schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
     },
     "algorithm_version": {
       "type": "string",
