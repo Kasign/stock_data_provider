@@ -165,8 +165,15 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 }
 
 func TestValidateDailyBacktestOutputJSONRejectsMissingSnapshotEvidence(t *testing.T) {
-	raw := json.RawMessage(`{"schema_version":"1.0.0","run_ref":"run_test","strategy_ref":"strategy_0123456789abcdef","strategy_version":1,"symbol":"600036.SH","start_date":"2026-01-05","end_date":"2026-01-06","system_as_of":"2026-01-07T00:00:00Z","adjustment_basis":"none","quality_status":"valid"}`)
+	raw := json.RawMessage(`{"schema_version":"1.1.0","run_ref":"run_test","strategy_ref":"strategy_0123456789abcdef","strategy_version":1,"symbol":"600036.SH","start_date":"2026-01-05","end_date":"2026-01-06","system_as_of":"2026-01-07T00:00:00Z","adjustment_basis":"none","quality_status":"valid"}`)
 	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
 		t.Fatal("output without authorized snapshot evidence must be rejected")
+	}
+}
+
+func TestValidateDailyBacktestOutputJSONRejectsLegacySchemaVersion(t *testing.T) {
+	raw := json.RawMessage(`{"schema_version":"1.0.0"}`)
+	if err := ValidateDailyBacktestOutputJSON(raw); err == nil {
+		t.Fatal("legacy 1.0 output must be rejected")
 	}
 }
