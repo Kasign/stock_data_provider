@@ -1,3 +1,16 @@
+## 2026-12-29 跨模块边界复核续记与 CI 验证收口
+
+- **代码基线**：本轮开始时 `repair_all` HEAD 为 `c538cb4f312df73a0780b2d5cad536cd38148fd0`。
+- **CI 收口**：该 HEAD 的 Required Checks Run `52435801312`、Integration CI Run `52435801485`、Go Test Suite Run `52435801472` 均已完成且成功。Root Go module 的 gofmt、依赖下载、测试、race detector、go vet 全部成功；Research / Researchflow、MarketData、News、Notification、WorkerStore 的相关测试和 MariaDB 集成任务成功；Compose 校验及镜像构建成功。
+- **Quant ↔ Researchflow 结果读取复核**：确认 Owner 结果读取先经 Researchflow `GetRun` 完成 Owner 身份和 Run 归属授权，再进入 Quant `GetResultsForRun`；Quant 从持久化 Run/Stage 集合发现已登记的 Quant Output，校验 Run/Stage/Output/Attempt 身份、Output 类型和 Schema，再经带内部 Worker 身份的 `GetResult` 读取不可变结果。Server 的 ResultType 白名单和 Risk Payload 隐藏投影仍独立执行。当前未发现可证明的越权或重复协议问题，不修改这条链。
+- **Researchflow Stage Output 复核**：Bootstrap Reader 负责重新读取 Run/Stage、核对预期 Stage/Output/Quality 引用、验证 payload 与 quality schema，并核对 Attempt 状态、编号、FencingToken 和 OutputRef。Server 不直接读取 Storage；Owner GetRun 授权与 Stage Output 读取分层明确。当前未发现应删除的必要关联校验。
+- **Data → Quant 复核**：Data 的公开 Application Port 不暴露 Provider/Repository；Quant Snapshot Adapter 通过 Data Bootstrap 能力创建并授权读取快照，校验 Snapshot 内容、引用、Purpose 和 PayloadKind 后显式映射 DTO。横截面研究的单日/批次扩展保持可选接口，未把批次能力强加给单日 Port。当前未发现应新增统一 Snapshot Contract 或重复 Data 校验的理由。
+- **StockQA → Data / LLM 复核**：StockQA 通过 Data Quote、DailyBarsV2、Security Search 和 Platform Time Port 读取数据；问股 Application 串联准备、受控读取、回答生成和消息持久化。LLM Provider 由 Server 组合根创建一次，解释器和回答生成器共享 Provider，但用途、提示词、超时和请求参数各自独立；回答生成不开放工具调用。HTTP Handler 不直接访问 Conversation Repository。
+- **本轮修改判断**：上述边界均有实际消费者和明确职责，未发现值得为“统一接口”而改造的具体问题；因此没有改动生产代码，也没有增加重复校验。此前测试装配修复已包含在 `c538cb4f` 并由完整 CI 验证。
+- **下一步**：继续检查 Research、News、Report 的 Evidence 读取/授权链与 Server 的 Run-bound 适配器，随后检查各模块 Bootstrap 是否有未被消费的 Port、重复装配或 Server 越界调用。只对可复现、影响实际行为的问题修改；真实 NAS 部署和真实 Provider/LLM/Run 验收仍单独记录，不能由 CI 替代。
+
+---
+
 ## 2026-12-29 模块间调用边界第一轮审查与收敛
 
 - **基线**：开始时 `repair_all` HEAD 为 `e7381ce76ecd826fb09c3caa0919974bcecfb3b8`；当前代码 HEAD 以分支引用为准。
