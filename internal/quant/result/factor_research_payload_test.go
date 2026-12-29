@@ -54,7 +54,7 @@ func TestFactorResearchPayloadIsRegisteredAndRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := DecodePayload("factor_research", "3.0.0", raw)
+	decoded, err := DecodePayload("factor_research", raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestFactorResearchPayloadIsRegisteredAndRoundTrips(t *testing.T) {
 		got.Summary().RankIC == nil || *got.Summary().RankIC != 0.625 {
 		t.Fatalf("decoded factor research payload = %#v", decoded)
 	}
-	if _, err := DecodePayload("factor_research", "9.9.9", raw); !errors.Is(err, ErrUnsupportedPayload) {
+	if _, err := DecodePayload("unknown", raw); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unsupported schema error = %v", err)
 	}
 }
@@ -81,8 +81,6 @@ func TestFactorResearchRecordPersistsThroughExistingResultRepositoryPort(t *test
 		Period:               "5d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "3.0.0",
 		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: "sha256:factor-research-params",
 		SystemAsOf:           asOf,
@@ -165,8 +163,6 @@ func TestFactorResearchRecordRejectsManifestMismatch(t *testing.T) {
 		Period:               "10d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "rank-ic.v1",
 		ParameterFingerprint: "sha256:factor-research-params",
 		SystemAsOf:           time.Date(2026, 11, 30, 16, 0, 0, 0, time.UTC),
