@@ -86,7 +86,7 @@ type WorkflowTemplate struct {
 	ParameterSchemaRef        string            `json:"parameter_schema_ref"`
 	ParameterScope            string            `json:"parameter_scope,omitempty"`
 	OutputKind                string            `json:"output_kind,omitempty"`
-	OutputRegistryFingerprint string            `json:"output_registry_version"`
+	OutputRegistryFingerprint string            `json:"output_registry_fingerprint"`
 	ResourcePolicyRef         string            `json:"resource_policy_ref"`
 	Stages                    []StageDefinition `json:"stages"`
 	Fingerprint               string            `json:"fingerprint,omitempty"`
@@ -128,7 +128,7 @@ type ResolvedTemplate struct {
 	AllowEmptyInputs      bool
 	ParameterScope        string `json:"parameter_scope,omitempty"`
 	OutputKind            string `json:"output_kind,omitempty"`
-	OutputRegistryVersion string
+	OutputRegistryFingerprint string
 	ResourcePolicyRef     string
 	ResourcePolicy        resourcepolicy.Snapshot `json:"resource_policy_snapshot"`
 	ParameterSchema       ParameterSchemaSnapshot
