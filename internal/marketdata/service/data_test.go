@@ -2627,7 +2627,8 @@ func TestSupplementRejectsMismatchedSourceAndFallsBack(t *testing.T) {
 		flow: &model.CapitalFlow{Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), MainNetInflow: &mainInflow, Observations: 1, Source: "tushare", SourceVersion: "tushare-v1", FetchedAt: now, QualityStatus: model.QualityDegraded},
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{first, second}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
-	svc.SetSupplementProviders([]provider.SupplementProvider{first, second})
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{first, second})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{first, second})
 	chip, hit, err := svc.ChipDistribution(context.Background(), "600519.SH")
 	if err != nil || hit || chip == nil || chip.Source != "tushare" {
 		t.Fatalf("chip source mismatch must trigger fallback: got=%+v hit=%v err=%v", chip, hit, err)
@@ -2646,7 +2647,8 @@ func TestSupplementMissingSourceIsExplicitlyDegraded(t *testing.T) {
 		flow: &model.CapitalFlow{Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), MainNetInflow: &mainInflow, Observations: 1, SourceVersion: "test-v1", FetchedAt: now, QualityStatus: model.QualityDegraded},
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
-	svc.SetSupplementProviders([]provider.SupplementProvider{p})
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 	chip, hit, err := svc.ChipDistribution(context.Background(), "600519.SH")
 	if err != nil || hit || chip == nil || chip.Source != p.Name() || chip.QualityStatus != model.QualityDegraded ||
 		!hasStockSearchReason(chip.QualityReasons, "provider_source_missing_assumed_from_provider_name") {
@@ -2708,7 +2710,8 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 		}}
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-		svc.SetSupplementProviders([]provider.SupplementProvider{p})
+		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.ChipDistribution(context.Background(), "600519")
 		if err != nil || hit || p.chipCalls != 1 {
 			t.Fatalf("invalid cached chip ratio should trigger provider refresh: hit=%v calls=%d err=%v", hit, p.chipCalls, err)
@@ -2736,7 +2739,8 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 		}}
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-		svc.SetSupplementProviders([]provider.SupplementProvider{p})
+		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.CapitalFlow(context.Background(), "600519")
 		if err != nil || hit || p.flowCalls != 1 {
 			t.Fatalf("incomplete cached five-day sum should trigger provider refresh: hit=%v calls=%d err=%v", hit, p.flowCalls, err)
@@ -2763,7 +2767,8 @@ func TestSupplementQualityPreservesProviderValidityWithoutExactPublicationTime(t
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-	svc.SetSupplementProviders([]provider.SupplementProvider{p})
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 
 	chip, _, err := svc.ChipDistribution(context.Background(), "600519")
 	if err != nil {
@@ -2802,7 +2807,8 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 		p := &supplementCountingFakeProvider{chip: fresh}
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-		svc.SetSupplementProviders([]provider.SupplementProvider{p})
+		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.ChipDistribution(context.Background(), "600519")
 		if err != nil || hit || p.chipCalls != 1 || got.QualityStatus != model.QualityDegraded {
 			t.Fatalf("legacy valid chip cache must be refreshed and downgraded: hit=%v calls=%d got=%+v err=%v", hit, p.chipCalls, got, err)
@@ -2826,7 +2832,8 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 		p := &supplementCountingFakeProvider{flow: fresh}
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-		svc.SetSupplementProviders([]provider.SupplementProvider{p})
+		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.CapitalFlow(context.Background(), "600519")
 		if err != nil || hit || p.flowCalls != 1 || got.QualityStatus != model.QualityDegraded {
 			t.Fatalf("legacy valid capital-flow cache must be refreshed and downgraded: hit=%v calls=%d got=%+v err=%v", hit, p.flowCalls, got, err)
@@ -3003,7 +3010,8 @@ func TestSupplementFetchedAtUsesServiceReceiveTime(t *testing.T) {
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-	svc.SetSupplementProviders([]provider.SupplementProvider{p})
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 
 	start := time.Now().UTC()
 	chip, _, err := svc.ChipDistribution(context.Background(), "600519")
@@ -3037,7 +3045,8 @@ func TestChipDistributionRejectsFutureProviderDate(t *testing.T) {
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-	svc.SetSupplementProviders([]provider.SupplementProvider{p})
+	svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
+	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 
 	if _, _, err := svc.ChipDistribution(context.Background(), "600519"); err == nil || !strings.Contains(err.Error(), "provider date is in the future") {
 		t.Fatalf("future chip-distribution date must be rejected, got %v", err)
