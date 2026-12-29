@@ -16,8 +16,7 @@ func TestApplicationReadModelProjectionPreservesPublicJSONShape(t *testing.T) {
 	got := RunAggregateFromApplication(application.RunReadModel{
 		Run: application.RunSnapshot{
 			SchemaVersion: "1.0.0", RunRef: "run_1", Status: "created", Version: 1,
-			SystemAsOf: local, DeadlineAt: local.Add(time.Hour), TemplateRef: "daily",
-			TemplateVersion: "1.0.0", TemplateFingerprint: "fingerprint",
+			SystemAsOf: local, DeadlineAt: local.Add(time.Hour), TemplateRef: "daily", TemplateFingerprint: "fingerprint",
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_1", CreatedAt: local,
 		},
 		Stages: []application.StageSnapshot{{
@@ -70,7 +69,6 @@ func TestApplicationProjectionMatchesFrozenPublicGoldens(t *testing.T) {
 			SchemaVersion: "1.0.0", RunRef: "run_01JBY000000000000000000001",
 			Status: application.RunStatusCreated, Version: 1, SystemAsOf: now,
 			DeadlineAt: parseTime("2026-11-06T02:00:00Z"), TemplateRef: "daily_stock_research",
-			TemplateVersion:     "1.0.0",
 			TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_01", CreatedAt: now,
 		},

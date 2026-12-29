@@ -79,10 +79,10 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
 			run_ref, schema_version, status, version, system_as_of, deadline_at,
-			template_ref, template_version, template_fingerprint, input_snapshot_refs,
+			template_ref, template_fingerprint, input_snapshot_refs,
 			resolved_template_snapshot, parameters_snapshot, correlation_id,
 			result_summary_ref, result_ref, created_at
-		) VALUES (?, '1.0.0', ?, 1, ?, ?, 'quant.research', '1.0.0', ?, '[]', '{}', '{}', ?, ?, ?, ?)`,
+		) VALUES (?, '1.0.0', ?, 1, ?, ?, 'quant.research', ?, '[]', '{}', '{}', ?, ?, ?, ?)`,
 			runRef, status, systemAsOf, formatResearchflowTimeValue(created.Add(time.Hour)),
 			"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			"history-correlation-"+suffix, summaryRef, resultRef, createdText)
@@ -132,9 +132,9 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_stage_output_resources (
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-		template_version, registry_version, registry_fingerprint, output_type,
+		registry_version, registry_fingerprint, output_type,
 		schema_version, schema_ref, content, created_at
-	) VALUES (?, ?, ?, ?, 'payload', 'quant.backtest', '1.0.0', '1.0.0', ?, 'quant.daily_backtest',
+	) VALUES (?, ?, ?, ?, 'payload', 'quant.backtest', '1.0.0', ?, 'quant.daily_backtest',
 		'1.0.0', 'daily-backtest.schema.json', '{}', ?)`,
 		outputRef, runRefs[0], stageRef, attemptRef,
 		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", createdText); err != nil {
@@ -144,7 +144,7 @@ func TestMariaDBListRunsForCallerUsesStableCursor(t *testing.T) {
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
 		template_version, registry_version, registry_fingerprint, output_type,
 		schema_version, schema_ref, content, created_at
-	) VALUES (?, ?, ?, ?, 'quality_summary', 'quant.backtest', '1.0.0', '1.0.0', ?, 'quant.daily_backtest',
+	) VALUES (?, ?, ?, ?, 'quality_summary', 'quant.backtest', '1.0.0', ?, 'quant.daily_backtest',
 		'1.0.0', 'daily-backtest-quality.schema.json', '{}', ?)`,
 		qualityRef, runRefs[0], stageRef, attemptRef,
 		"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", createdText); err != nil {

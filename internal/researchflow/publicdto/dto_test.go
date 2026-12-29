@@ -17,7 +17,7 @@ import (
 
 func TestRunDTOUsesPublicNamesAndExplicitNulls(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
-	got := RunFromApplication(application.RunSnapshot{RunRef: "run_1", SchemaVersion: "1.0.0", Status: string(domain.RunCreated), SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1", CreatedAt: now})
+	got := RunFromApplication(application.RunSnapshot{RunRef: "run_1", SchemaVersion: "1.0.0", Status: string(domain.RunCreated), SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", CreatedAt: now})
 	raw, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestApplicationProjectionsValidateAgainstTheirPublicSchemas(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	run := RunFromApplication(application.RunSnapshot{
 		RunRef: "run_schema", SchemaVersion: "1.0.0", Status: string(domain.RunPartial), Version: 2,
-		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily", TemplateVersion: "1.0.0",
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
 		StartedAt: &now, FinishedAt: timePointer(now.Add(time.Minute)),
@@ -368,7 +368,7 @@ func TestRunV11SchemaRejectsResultRefOnNonReportTerminals(t *testing.T) {
 func TestCreateRunRequestPreservesMissingSnapshotListAsNil(t *testing.T) {
 	request := CreateRunRequest{
 		SchemaVersion: "1.0.0", IdempotencyKey: "idem_missing_refs",
-		TemplateRef: "daily", TemplateVersion: "1.0.0",
+		TemplateRef: "daily",
 		Parameters: json.RawMessage(`{}`),
 	}
 	command := request.ToApplicationCommand()
@@ -425,7 +425,7 @@ func TestRunAggregateFromApplicationUsesPublicProjectionForEveryNestedObject(t *
 func TestCreateRunRequestMapsToIsolatedApplicationCommand(t *testing.T) {
 	request := CreateRunRequest{
 		SchemaVersion: "1.0.0", IdempotencyKey: "idem_1",
-		TemplateRef: "daily", TemplateVersion: "1.0.0",
+		TemplateRef: "daily",
 		InputSnapshotRefs: []string{"snapshot_1"},
 		Parameters:        json.RawMessage(`{"symbol":"600036.SH"}`),
 	}
@@ -452,7 +452,7 @@ func TestRunDTOExposesResultRefOnlyOnReportBearingTerminals(t *testing.T) {
 	summaryRef := "summary_01"
 	reporting := RunFromApplication(application.RunSnapshot{
 		SchemaVersion: "1.0.0", RunRef: "run_report", Status: string(domain.RunSucceeded), Version: 3,
-		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research", TemplateVersion: "1.0.0",
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		InputSnapshotRefs:   []string{"snapshot_1"}, CorrelationID: "corr_1", CreatedAt: now,
 		ResultSummaryRef: &summaryRef, ResultRef: &resultRef,
@@ -464,7 +464,7 @@ func TestRunDTOExposesResultRefOnlyOnReportBearingTerminals(t *testing.T) {
 
 	plain := RunFromApplication(application.RunSnapshot{
 		SchemaVersion: "1.0.0", RunRef: "run_plain", Status: string(domain.RunRunning), Version: 2,
-		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "quant.research", TemplateVersion: "2.0.0",
+		SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "quant.research",
 		TemplateFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		InputSnapshotRefs:   []string{}, CorrelationID: "corr_2", CreatedAt: now,
 	})

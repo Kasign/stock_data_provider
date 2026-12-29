@@ -13,7 +13,6 @@ func TestCreateRunRequestBuildsIndependentApplicationCommand(t *testing.T) {
 		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    "idem_1",
 		TemplateRef:       "daily",
-		TemplateVersion:   "1.0.0",
 		InputSnapshotRefs: []string{"snapshot_1"},
 		Parameters:        json.RawMessage(`{"symbol":"600000"}`),
 	}
@@ -21,7 +20,6 @@ func TestCreateRunRequestBuildsIndependentApplicationCommand(t *testing.T) {
 	if command.SchemaVersion != request.SchemaVersion ||
 		command.IdempotencyKey != request.IdempotencyKey ||
 		command.TemplateRef != request.TemplateRef ||
-		command.TemplateVersion != request.TemplateVersion ||
 		len(command.InputSnapshotRefs) != 1 ||
 		!bytes.Equal(command.Parameters, request.Parameters) {
 		t.Fatalf("Application command does not preserve request values: %#v", command)
