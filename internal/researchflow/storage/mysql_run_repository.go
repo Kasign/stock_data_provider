@@ -175,7 +175,7 @@ func (r *MySQLRunRepository) CreateRunAtomic(
 	createdAt := formatResearchflowTimeValue(dbNow)
 	_, err = tx.ExecContext(ctx, `INSERT INTO researchflow_runs (
 		run_ref, schema_version, status, version, system_as_of, deadline_at,
-		template_ref, template_version, template_fingerprint, input_snapshot_refs,
+		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, originating_request_id,
 		correlation_id, result_summary_ref, termination_reason, created_at, started_at, finished_at
 	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -647,7 +647,7 @@ func (r *MySQLRunRepository) loadRunDomain(ctx context.Context, runRef string) (
 		FROM researchflow_runs WHERE run_ref = ?`, runRef,
 	).Scan(
 		&run.Ref, &run.SchemaVersion, &status, &run.Version, &systemAsOf, &deadlineAt,
-		&run.TemplateRef, &run.TemplateVersion, &run.TemplateFingerprint, &inputRefs,
+		&run.TemplateRef, &run.TemplateFingerprint, &inputRefs,
 		&resolvedSnapshot, &requestID, &run.CorrelationID, &resultSummaryRef, &resultRef,
 		&terminationReason, &createdAt, &startedAt, &finishedAt,
 	)
@@ -855,7 +855,7 @@ func (r *MySQLRunRepository) validateRecord(record application.CreateRunRecord) 
 	}
 	if !validSHA256Fingerprint(record.Fingerprint) ||
 		record.Run.Ref == "" || record.Run.SchemaVersion == "" || record.Run.TemplateRef == "" ||
-		record.Run.TemplateVersion == "" || !validSHA256Fingerprint(record.Run.TemplateFingerprint) ||
+		!validSHA256Fingerprint(record.Run.TemplateFingerprint) ||
 		record.Run.CorrelationID == "" || record.Run.Version != 1 || record.Run.Status != domain.RunCreated {
 		return errors.New("Researchflow create-run record is incomplete")
 	}
@@ -867,7 +867,6 @@ func (r *MySQLRunRepository) validateRecord(record application.CreateRunRecord) 
 	parameters := bytes.TrimSpace(record.Parameters)
 	if len(parameters) == 0 || !json.Valid(parameters) || parameters[0] != '{' ||
 		record.ResolvedTemplate.Ref != record.Run.TemplateRef ||
-		record.ResolvedTemplate.Version != record.Run.TemplateVersion ||
 		record.ResolvedTemplate.Fingerprint != record.Run.TemplateFingerprint {
 		return errors.New("Researchflow create-run snapshots must be valid and match the run identity")
 	}

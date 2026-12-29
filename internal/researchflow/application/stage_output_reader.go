@@ -20,7 +20,6 @@ type StageOutputResource struct {
 	AttemptRef          string
 	Kind                string
 	StageCode           string
-	TemplateVersion     string
 	RegistryVersion     string
 	RegistryFingerprint string
 	OutputType          string
@@ -112,7 +111,7 @@ func (reader *GetStageOutputForRunStage) Read(
 	if err != nil {
 		return StageOutputResource{}, fmt.Errorf("read Researchflow Run for Stage Output association: %w", err)
 	}
-	if aggregate.Run.Ref != runRef || !validStageOutputText(aggregate.Run.TemplateVersion) || len(aggregate.Stages) == 0 {
+	if aggregate.Run.Ref != runRef || len(aggregate.Stages) == 0 {
 		return StageOutputResource{}, ErrStageOutputIntegrity
 	}
 	var selected *domain.Stage
@@ -153,7 +152,7 @@ func (reader *GetStageOutputForRunStage) Read(
 		return StageOutputResource{}, err
 	}
 	if !validStageOutputResource(payload, *selected.OutputRef, "payload", expectation.SchemaRef,
-		runRef, aggregate.Run.TemplateVersion, selected.Ref, expectation) ||
+		runRef, selected.Ref, expectation) ||
 		expectation.PayloadValidator(json.RawMessage(payload.Content)) != nil {
 		return StageOutputResource{}, ErrStageOutputIntegrity
 	}
@@ -202,7 +201,6 @@ func validStageOutputResource(
 	return resource.Ref == expectedRef && resource.RunRef == runRef &&
 		resource.StageRef == stageRef && validStageOutputText(resource.AttemptRef) &&
 		resource.Kind == kind && resource.StageCode == expectation.StageCode &&
-		resource.TemplateVersion == templateVersion &&
 		validStageOutputText(resource.RegistryVersion) && validStageOutputFingerprint(resource.RegistryFingerprint) &&
 		resource.OutputType == expectation.OutputType &&
 		resource.SchemaVersion == expectation.SchemaVersion && resource.SchemaRef == schemaRef &&

@@ -35,12 +35,12 @@ func (r *MySQLRunRepository) GetStageOutputResource(ctx context.Context, ref str
 	var resource application.StageOutputResource
 	err := r.db.QueryRowContext(ctx, `SELECT
 		resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
-		template_version, registry_version, registry_fingerprint, output_type,
+		registry_version, registry_fingerprint, output_type,
 		schema_version, schema_ref, content, created_at
 		FROM researchflow_stage_output_resources WHERE resource_ref = ?`, ref,
 	).Scan(
 		&resource.Ref, &resource.RunRef, &resource.StageRef, &resource.AttemptRef,
-		&resource.Kind, &resource.StageCode, &resource.TemplateVersion,
+		&resource.Kind, &resource.StageCode,
 		&resource.RegistryVersion, &resource.RegistryFingerprint, &resource.OutputType,
 		&resource.SchemaVersion, &resource.SchemaRef, &resource.Content, &resource.CreatedAt,
 	)
@@ -96,7 +96,7 @@ func persistStageOutputResources(
 			schema_version, schema_ref, content, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ref, runRef, stageRef, attemptRef, kind, output.Envelope.StageCode,
-			output.Envelope.TemplateVersion, output.RegistryVersion, output.RegistryFingerprint,
+			output.RegistryVersion, output.RegistryFingerprint,
 			output.Envelope.OutputType, output.Envelope.SchemaVersion, schemaRef, string(content), createdAt)
 		return err
 	}

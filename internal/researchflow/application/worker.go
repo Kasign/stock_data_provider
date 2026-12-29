@@ -439,7 +439,7 @@ func (w *Worker) Execute(ctx context.Context, runRef, stageRef, attemptRef strin
 		providerResult := *result.ProviderResult
 		identity := stageoutput.ExecutionIdentity{
 			RunRef: snapshot.Run.Ref, StageRef: snapshot.Stage.Ref, AttemptRef: attempt.Ref,
-			StageCode: snapshot.Stage.Code, TemplateVersion: snapshot.Run.TemplateVersion,
+			StageCode: snapshot.Stage.Code,
 			RegistryVersion: snapshot.OutputRegistryVersion,
 		}
 		envelope, buildErr := stageoutput.BuildEnvelope(identity, providerResult, completedAt.UTC())

@@ -11,7 +11,7 @@ import (
 var requiredResearchflowSchemaColumns = map[string][]string{
 	"researchflow_runs": {
 		"run_ref", "schema_version", "status", "version", "system_as_of", "deadline_at",
-		"template_ref", "template_version", "template_fingerprint", "input_snapshot_refs",
+		"template_ref", "template_fingerprint", "input_snapshot_refs",
 		"resolved_template_snapshot", "parameters_snapshot", "originating_request_id",
 		"correlation_id", "result_summary_ref", "result_ref", "termination_reason", "created_at",
 		"started_at", "finished_at",
@@ -43,14 +43,14 @@ var requiredResearchflowSchemaColumns = map[string][]string{
 		"attempt_count", "last_error_code",
 	},
 	"researchflow_workflow_templates": {
-		"template_ref", "version", "fingerprint", "definition", "created_at",
+		"template_ref", "fingerprint", "definition", "updated_at",
 	},
 	"researchflow_capacity_guard": {
 		"guard_id",
 	},
 	"researchflow_stage_output_resources": {
 		"resource_ref", "run_ref", "stage_ref", "attempt_ref", "resource_kind",
-		"stage_code", "template_version", "registry_version", "registry_fingerprint",
+		"stage_code", "registry_version", "registry_fingerprint",
 		"output_type", "schema_version", "schema_ref", "content", "created_at",
 	},
 	"researchflow_run_evidence": {
@@ -94,7 +94,7 @@ var requiredResearchflowSchemaIndexes = []researchflowSchemaIndexDefinition{
 	{table: "researchflow_outbox", name: "uq_researchflow_outbox_idempotency", unique: true, columns: []string{"idempotency_key"}},
 	{table: "researchflow_outbox", name: "idx_researchflow_outbox_pending", columns: []string{"published_at", "created_at"}},
 	{table: "researchflow_outbox", name: "idx_researchflow_outbox_claim", columns: []string{"published_at", "next_attempt_at", "lease_expires_at", "created_at"}},
-	{table: "researchflow_workflow_templates", name: "PRIMARY", unique: true, columns: []string{"template_ref", "version"}},
+	{table: "researchflow_workflow_templates", name: "PRIMARY", unique: true, columns: []string{"template_ref"}},
 	{table: "researchflow_workflow_templates", name: "idx_researchflow_templates_fingerprint", columns: []string{"fingerprint"}},
 	{table: "researchflow_capacity_guard", name: "PRIMARY", unique: true, columns: []string{"guard_id"}},
 	{table: "researchflow_stage_output_resources", name: "PRIMARY", unique: true, columns: []string{"resource_ref"}},
