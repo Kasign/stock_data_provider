@@ -264,6 +264,7 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	input.Payload.Warmup = DailyBarsBacktestWarmup{
 		Status: "insufficient", StartDate: "2026-09-30", EndDate: "2026-09-30",
 		TradingCalendarRef: "data_calendar:sha256:" + strings.Repeat("b", 64),
+		CoverageTradingCalendarRef: "data_calendar:sha256:" + strings.Repeat("c", 64),
 		CalendarQualityStatus: QualityValid, CalendarQualityReasons: []string{},
 		TradingDates: []string{"2026-09-30"},
 		CoverageEvidence: DailyBarsBacktestCoverage{
