@@ -64,12 +64,12 @@ func buildQuantRiskWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Risk Output Registry entry does not match its Stage contract")
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   quantRiskWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantRiskParameterSchemaRef,
+		Ref:                       quantRiskWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        quantRiskParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:         identity.StageCode,
 			Required:     true,
