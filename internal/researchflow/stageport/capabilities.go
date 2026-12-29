@@ -173,7 +173,7 @@ func (c ModuleCapabilities) Validate() error {
 			if _, exists := entries[entry.StageCode]; exists {
 				return invalid("module %q OutputRegistry[%d] repeats Stage %q", c.ModuleCode, index, entry.StageCode)
 			}
-			if !isTrimmedNonEmpty(entry.OutputType) || !isTrimmedNonEmpty(entry.SchemaVersion) ||
+			if !isTrimmedNonEmpty(entry.OutputType) ||
 				!isTrimmedNonEmpty(entry.PayloadSchemaRef) || !isTrimmedNonEmpty(entry.QualitySummarySchemaRef) ||
 				entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 				return invalid("module %q OutputRegistry[%d] Stage %q has an incomplete output contract", c.ModuleCode, index, entry.StageCode)
