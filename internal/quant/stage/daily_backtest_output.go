@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	DailyBacktestStageCode     = "quant.backtest"
-	DailyBacktestOutputType    = "quant.daily_backtest"
+	DailyBacktestStageCode  = "quant.backtest"
+	DailyBacktestOutputType = "quant.daily_backtest"
 )
 
 // DailyBacktestSource 保留回测输入的行情来源证据。
