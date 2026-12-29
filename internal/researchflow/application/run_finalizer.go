@@ -226,7 +226,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 		if idErr != nil {
 			return RunFinalizationResult{}, fmt.Errorf("generate Researchflow diagnostic RunResult reference: %w", idErr)
 		}
-		record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+		record.ResultRef = resultRef
 		record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 	}
 	record.TerminalStatus, record.Summary = run.Status, *run.ResultSummary
