@@ -26,7 +26,7 @@ func (r *MySQLRunRepository) ListRuns(
 		return nil, errors.New("Researchflow Run history query arguments are invalid")
 	}
 	query := `SELECT
-		r.run_ref, r.status, r.template_ref, r.template_version,
+		r.run_ref, r.status, r.template_ref,
 		r.system_as_of, r.created_at, r.started_at, r.finished_at,
 		(EXISTS (
 			SELECT 1 FROM researchflow_run_results rr
@@ -43,7 +43,6 @@ func (r *MySQLRunRepository) ListRuns(
 				AND payload.run_ref = s.run_ref
 				AND payload.stage_ref = s.stage_ref
 				AND payload.stage_code = s.stage_code
-				AND payload.template_version = r.template_version
 			INNER JOIN researchflow_attempts a
 				ON a.attempt_ref = payload.attempt_ref
 				AND a.run_ref = s.run_ref
@@ -58,7 +57,6 @@ func (r *MySQLRunRepository) ListRuns(
 				AND quality.stage_ref = s.stage_ref
 				AND quality.attempt_ref = payload.attempt_ref
 				AND quality.stage_code = payload.stage_code
-				AND quality.template_version = payload.template_version
 				AND quality.registry_version = payload.registry_version
 				AND quality.registry_fingerprint = payload.registry_fingerprint
 				AND quality.output_type = payload.output_type
@@ -100,7 +98,7 @@ func (r *MySQLRunRepository) ListRuns(
 		var status, systemAsOf, createdAt string
 		var startedAt, finishedAt, terminationReason sql.NullString
 		if err := rows.Scan(
-			&item.RunRef, &status, &item.TemplateRef, &item.TemplateVersion,
+			&item.RunRef, &status, &item.TemplateRef,
 			&systemAsOf, &createdAt, &startedAt, &finishedAt,
 			&item.ResultAvailable, &terminationReason,
 		); err != nil {

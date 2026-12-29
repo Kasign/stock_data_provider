@@ -36,7 +36,6 @@ type Run struct {
 	SystemAsOf           time.Time  `json:"system_as_of"`
 	DeadlineAt           time.Time  `json:"deadline_at"`
 	TemplateRef          string     `json:"template_ref"`
-	TemplateVersion      string     `json:"template_version"`
 	TemplateFingerprint  string     `json:"template_fingerprint"`
 	InputSnapshotRefs    []string   `json:"input_snapshot_refs"`
 	ResultSummaryRef     *string    `json:"result_summary_ref"`
@@ -114,7 +113,6 @@ type CreateRunRequest struct {
 	SchemaVersion     string          `json:"schema_version"`
 	IdempotencyKey    string          `json:"idempotency_key"`
 	TemplateRef       string          `json:"template_ref"`
-	TemplateVersion   string          `json:"template_version"`
 	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
 	Parameters        json.RawMessage `json:"parameters"`
 }
@@ -123,7 +121,7 @@ type CreateRunRequest struct {
 func (request CreateRunRequest) ToApplicationCommand() application.CreateRunCommand {
 	return application.CreateRunCommand{
 		SchemaVersion: request.SchemaVersion, IdempotencyKey: request.IdempotencyKey,
-		TemplateRef: request.TemplateRef, TemplateVersion: request.TemplateVersion,
+		TemplateRef: request.TemplateRef,
 		InputSnapshotRefs: cloneOptionalStrings(request.InputSnapshotRefs),
 		Parameters:        append(json.RawMessage(nil), request.Parameters...),
 	}
@@ -170,7 +168,7 @@ func RunFromApplication(value application.RunSnapshot) Run {
 	return Run{
 		SchemaVersion: schemaVersion, RunRef: value.RunRef, Status: value.Status,
 		Version: value.Version, SystemAsOf: value.SystemAsOf.UTC(), DeadlineAt: value.DeadlineAt.UTC(),
-		TemplateRef: value.TemplateRef, TemplateVersion: value.TemplateVersion,
+		TemplateRef: value.TemplateRef,
 		TemplateFingerprint: value.TemplateFingerprint, InputSnapshotRefs: cloneStrings(value.InputSnapshotRefs),
 		ResultSummaryRef:     cloneStringPointer(value.ResultSummaryRef),
 		ResultRef:            cloneStringPointer(value.ResultRef),
