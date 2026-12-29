@@ -125,7 +125,7 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, originating_request_id,
 		correlation_id, result_summary_ref, termination_reason, created_at, started_at, finished_at
-	) VALUES (?, '1.0.0', ?, 3, ?, ?, ?, ?, ?, '[]', '{}', '{}', NULL, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, 3, ?, ?, ?, ?, '[]', '{}', '{}', NULL, ?, ?, ?, ?, ?, ?)`,
 		runRef, terminalStatus, systemAsOf, deadlineAt, payload.TemplateRef,
 		strings.Repeat("a", 64), correlationID, summaryRef, terminationReasonValue, createdAt, createdAt, finishedAt)
 	if err != nil {
