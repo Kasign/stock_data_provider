@@ -18,7 +18,7 @@ var requiredQuantSchemaColumns = map[string][]string{
 		"decision", "reason_code", "authorization_ref", "occurred_at",
 	},
 	"quant_strategies": {
-		"strategy_ref", "name", "description", "rule_set_version", "algorithm_version",
+		"strategy_ref", "name", "description",
 		"rules_json", "parameter_schema_json", "default_parameters_json", "created_at", "updated_at",
 	},
 }
