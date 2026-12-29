@@ -23,15 +23,15 @@ type DeadlineFinalizationSnapshot struct {
 }
 
 type DeadlineFinalizationRecord struct {
-	RunRef               string
-	ExpectedVersion      uint64
-	ResultSummaryRef     string
-	OutboxRef            string
-	TerminalStatus       domain.RunStatus
-	TerminationReason    string
-	Summary              domain.ResultSummary
-	ResultRef            string
-	ResultPayload        json.RawMessage
+	RunRef            string
+	ExpectedVersion   uint64
+	ResultSummaryRef  string
+	OutboxRef         string
+	TerminalStatus    domain.RunStatus
+	TerminationReason string
+	Summary           domain.ResultSummary
+	ResultRef         string
+	ResultPayload     json.RawMessage
 }
 
 type DeadlineFinalizationStore interface {
@@ -104,7 +104,7 @@ func (f *DeadlineFinalizer) Finalize(ctx context.Context, runRef string) (Deadli
 	record := DeadlineFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
 		ResultSummaryRef: summaryRef,
-		OutboxRef: outboxRef, TerminalStatus: run.Status,
+		OutboxRef:        outboxRef, TerminalStatus: run.Status,
 		TerminationReason: snapshot.Run.TerminationReason, Summary: *run.ResultSummary,
 	}
 	// Deadline 路径不再尝试完整报告，但必须持久化可读取的执行诊断报告。
