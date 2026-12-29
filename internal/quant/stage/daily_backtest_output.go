@@ -63,7 +63,6 @@ type DailyBacktestOutput struct {
 	SchemaVersion       string                     `json:"schema_version"`
 	RunRef              string                     `json:"run_ref"`
 	StrategyRef         string                     `json:"strategy_ref"`
-	StrategyVersion     uint64                     `json:"strategy_version"`
 	Symbol              string                     `json:"symbol"`
 	StartDate           string                     `json:"start_date"`
 	EndDate             string                     `json:"end_date"`
@@ -99,7 +98,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	}
 	if output.SchemaVersion != DailyBacktestSchemaVersion ||
 		strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
-		output.StrategyVersion == 0 || !validDailyBacktestSymbol(output.Symbol) ||
+!validDailyBacktestSymbol(output.Symbol) ||
 		!validDailyBacktestDate(output.StartDate) || !validDailyBacktestDate(output.EndDate) ||
 		output.StartDate > output.EndDate || !validDailyBacktestUTC(output.SystemAsOf) ||
 		strings.TrimSpace(output.SnapshotRef) == "" ||

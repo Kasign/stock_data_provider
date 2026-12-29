@@ -29,7 +29,6 @@ var (
 type StrategyEvaluationOutput struct {
 	RunRef          string                         `json:"run_ref"`
 	StrategyRef     string                         `json:"strategy_ref"`
-	StrategyVersion uint64                         `json:"strategy_version"`
 	SecurityID      string                         `json:"security_id"`
 	TradeDate       string                         `json:"trade_date"`
 	SystemAsOf      string                         `json:"system_as_of"`
@@ -67,7 +66,6 @@ func ValidateStrategyEvaluationOutputJSON(payload []byte) error {
 	}
 	if !factorStageOpaqueRef(output.RunRef) ||
 		strategy.ValidateReference(output.StrategyRef) != nil ||
-		output.StrategyVersion == 0 ||
 		!factorStageOpaqueRef(output.SecurityID) ||
 		!validISODate(output.TradeDate) ||
 		!validCanonicalUTC(output.SystemAsOf) ||

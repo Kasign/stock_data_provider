@@ -255,7 +255,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	output := quantstage.DailyBacktestOutput{
 		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
-		RunRef:        request.RunRef, StrategyRef: version.StrategyRef, StrategyVersion: 1,
+		RunRef:        request.RunRef, StrategyRef: version.StrategyRef,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,

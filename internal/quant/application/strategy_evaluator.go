@@ -129,7 +129,6 @@ type StrategyRuleResult struct {
 type StrategyEvaluationResult struct {
 	RunRef          string                   `json:"run_ref,omitempty"`
 	StrategyRef     string                   `json:"strategy_ref"`
-	StrategyVersion uint64                   `json:"strategy_version"`
 	SecurityID      string                   `json:"security_id"`
 	TradeDate       string                   `json:"trade_date"`
 	SystemAsOf      string                   `json:"system_as_of"`
@@ -196,7 +195,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	}
 
 	result := StrategyEvaluationResult{
-		StrategyRef: version.StrategyRef, StrategyVersion: version.Number,
+		StrategyRef: version.StrategyRef,
 		SecurityID: input.SecurityID, TradeDate: input.TradeDate, SystemAsOf: input.SystemAsOf,
 		RuleResults: make([]StrategyRuleResult, 0, len(ruleSet.Entry.Rules)+len(ruleSet.Exit.Rules)),
 	}
