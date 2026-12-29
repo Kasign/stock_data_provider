@@ -123,7 +123,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 	if err != nil {
 		return fmt.Errorf("create Quant strategy Evaluator: %w", err)
 	}
-	useCase, err := quantapplication.NewEvaluateStrategyForRun(definitions, runs, results, evaluator)
+	useCase, err := quantapplication.NewEvaluateStrategyForRun(runs, results, evaluator)
 	if err != nil {
 		return fmt.Errorf("create Quant Run strategy evaluation use case: %w", err)
 	}

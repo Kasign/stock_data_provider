@@ -9,12 +9,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-// StrategyReader 读取策略当前定义。
-// 评估只读取策略定义；Run 执行使用自身输入快照。
-type StrategyReader interface {
-	Get(context.Context, string) (strategy.Strategy, error)
-}
-
 // RunQuantResultReader 返回指定 Run 已正式关联、并通过 Quant 读取校验的结果。
 type RunQuantResultReader interface {
 	Execute(context.Context, string) ([]result.Envelope, error)
@@ -23,7 +17,6 @@ type RunQuantResultReader interface {
 // EvaluateStrategyForRun 把策略版本、Run 结果和纯规则 Evaluator 组合成一次实际评估。
 // 它不自己读取数据库，也不接受浏览器传来的指标数值；结果只能来自可信 Run 结果读取入口。
 type EvaluateStrategyForRun struct {
-	strategies StrategyReader
 	runs       RunStageReader
 	results    RunQuantResultReader
 	evaluator  *StrategyEvaluator
@@ -32,103 +25,20 @@ type EvaluateStrategyForRun struct {
 // NewEvaluateStrategyForRun 创建策略评估用例。
 // 个人研究场景只需要三个现有能力：读取策略版本、读取 Run 结果、执行规则比较。
 func NewEvaluateStrategyForRun(
-	strategies StrategyReader,
 	runs RunStageReader,
 	results RunQuantResultReader,
 	evaluator *StrategyEvaluator,
 ) (*EvaluateStrategyForRun, error) {
-	if strategies == nil || runs == nil || results == nil || evaluator == nil {
+	if runs == nil || results == nil || evaluator == nil {
 		return nil, ErrStrategyDefinitionsUnavailable
 	}
-	return &EvaluateStrategyForRun{
-		strategies: strategies,
-		runs:       runs,
-		results:    results,
-		evaluator:  evaluator,
-	}, nil
+	return &EvaluateStrategyForRun{runs: runs, results: results, evaluator: evaluator}, nil
 }
 
-// Execute 使用当前策略定义评估一个已完成的 Researchflow Run。
-// 证券、交易日和 PIT 时点从正式 Result 中读取，调用方不能自行拼造这些身份字段。
 // StrategyEvaluationStageCode 是 Quant 内部策略评估 Stage 的固定身份。
-// 它只用于 Worker 执行期间确认当前 Stage，不作为浏览器可直接调用的 API。
 const StrategyEvaluationStageCode = "quant.strategy.evaluate"
 
-// Execute 使用当前策略定义评估一个已经结束的 Researchflow Run。
-// Owner 读取权限仍由 Server 的 GetRun 负责；本用例只处理 Quant 内部计算。
-func (usecase *EvaluateStrategyForRun) Execute(
-	ctx context.Context,
-	runRef, strategyRef string,
-) (StrategyEvaluationResult, error) {
-	if err := usecase.validateRequest(ctx, runRef, strategyRef); err != nil {
-		return StrategyEvaluationResult{}, err
-	}
-
-	// Run 已结束后才允许通过普通入口重新评估，避免读取到尚未完成的 Stage 集合。
-	run, err := usecase.runs.GetRunStages(ctx, runRef)
-	if err != nil {
-		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state: %w", err)
-	}
-	if run.RunRef != runRef {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: Researchflow Run reader returned another Run", ErrStrategyEvaluationInput)
-	}
-	if run.RunStatus != "succeeded" && run.RunStatus != "partial" {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run status %q is not eligible for strategy evaluation", ErrStrategyEvaluationInput, run.RunStatus)
-	}
-	if !validStrategyRunSystemAsOf(run.SystemAsOf) {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no valid frozen SystemAsOf", ErrStrategyEvaluationInput)
-	}
-	return usecase.evaluate(ctx, runRef, strategyRef, run.SystemAsOf)
-}
-
-// ExecuteForStage 是 Quant Strategy Stage 专用入口。
-// Worker 调用时 Run 仍处于 running，因此不能复用要求终态的 Execute；
-// 这里必须确认当前 StageRef 确实属于该 Run，且当前正在执行策略评估 Stage。
-// Stage 前置依赖由冻结的 Researchflow Workflow Template 保证，ResultReader 仍负责
-// 校验此前已完成 Stage 的 Output 关联和 Worker 身份。
-func (usecase *EvaluateStrategyForRun) ExecuteForStage(
-	ctx context.Context,
-	runRef, stageRef, strategyRef string,
-) (StrategyEvaluationResult, error) {
-	if err := usecase.validateRequest(ctx, runRef, strategyRef); err != nil {
-		return StrategyEvaluationResult{}, err
-	}
-	if !validText(stageRef) {
-		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
-	}
-
-	run, err := usecase.runs.GetRunStages(ctx, runRef)
-	if err != nil {
-		return StrategyEvaluationResult{}, fmt.Errorf("read Researchflow Run state for strategy Stage: %w", err)
-	}
-	if run.RunRef != runRef || run.RunStatus != "running" {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage requires its own running Run", ErrStrategyEvaluationInput)
-	}
-	if !validStrategyRunSystemAsOf(run.SystemAsOf) {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: Run has no valid frozen SystemAsOf", ErrStrategyEvaluationInput)
-	}
-
-	// 不能只凭调用方传来的 StageRef 就信任执行上下文，必须回查数据库中的当前 Stage。
-	matchedStage := false
-	for _, stage := range run.Stages {
-		if stage.Ref != stageRef {
-			continue
-		}
-		if matchedStage || stage.RunRef != runRef ||
-			stage.Code != StrategyEvaluationStageCode || stage.Status != "running" ||
-			stage.OutputRef != nil || stage.QualitySummaryRef != nil {
-			return StrategyEvaluationResult{}, fmt.Errorf("%w: current Stage is not the running Quant strategy evaluation Stage", ErrStrategyEvaluationInput)
-		}
-		matchedStage = true
-	}
-	if !matchedStage {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy Stage does not belong to Run", ErrStrategyEvaluationInput)
-	}
-
-	return usecase.evaluate(ctx, runRef, strategyRef, run.SystemAsOf)
-}
-
-// ExecuteForStageWithDefinition 使用创建 Run 时冻结的策略定义执行，不再读取可变策略仓库。
+// ExecuteForStageWithDefinition 使用创建 Run 时冻结的策略定义执行，不读取可变策略仓库。
 func (usecase *EvaluateStrategyForRun) ExecuteForStageWithDefinition(
 	ctx context.Context, runRef, stageRef, strategyRef string,
 	definition strategy.Definition,
@@ -176,7 +86,7 @@ func (usecase *EvaluateStrategyForRun) validateRequest(
 	ctx context.Context,
 	runRef, strategyRef string,
 ) error {
-	if usecase == nil || usecase.strategies == nil || usecase.runs == nil || usecase.results == nil ||
+	if usecase == nil || usecase.runs == nil || usecase.results == nil ||
 		usecase.evaluator == nil || ctx == nil || !validText(runRef) {
 		return ErrStrategyEvaluationInput
 	}
@@ -187,21 +97,6 @@ func (usecase *EvaluateStrategyForRun) validateRequest(
 		return err
 	}
 	return nil
-}
-
-// evaluate 只负责读取当前策略定义、可信 Run Results 并执行确定性规则比较。
-// Execute 与 ExecuteForStage 共用这一段，确保历史重评和 Stage 内评估使用相同算法。
-func (usecase *EvaluateStrategyForRun) evaluate(
-	ctx context.Context, runRef, strategyRef string, runSystemAsOf time.Time,
-) (StrategyEvaluationResult, error) {
-	value, err := usecase.strategies.Get(ctx, strategyRef)
-	if err != nil {
-		return StrategyEvaluationResult{}, fmt.Errorf("read current Quant strategy: %w", err)
-	}
-	if value.Ref != strategyRef {
-		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy repository returned another strategy", ErrStrategyEvaluationInput)
-	}
-	return usecase.evaluateWithDefinition(ctx, runRef, strategyRef, runSystemAsOf, value.Definition)
 }
 
 func (usecase *EvaluateStrategyForRun) evaluateWithDefinition(
