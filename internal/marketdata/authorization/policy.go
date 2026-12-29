@@ -111,8 +111,7 @@ func DecodePolicyVersionFor(value PolicyVersion, expectedRef string) (DataAccess
 }
 
 func ValidatePolicy(policy DataAccessPolicy) error {
-	if policy.SchemaVersion != DataAccessPolicySchemaVersion ||
-		(policy.Status != PolicyApproved && policy.Status != PolicyRevoked) ||
+	if (policy.Status != PolicyApproved && policy.Status != PolicyRevoked) ||
 		policy.EffectiveAt.IsZero() || policy.EffectiveAt.Location() != time.UTC {
 		return ErrPolicyInvalid
 	}
