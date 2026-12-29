@@ -424,11 +424,9 @@ func (h *researchflowHTTPHandler) getStageOutput(w http.ResponseWriter, r *http.
 // body is never re-serialized from a Go struct: the frozen RunResult schema stays
 // the single authority for its content.
 type researchflowReportResponse struct {
-	SchemaVersion       string          `json:"schema_version"`
-	RunRef              string          `json:"run_ref"`
-	ResultRef           string          `json:"result_ref"`
-	ResultSchemaVersion string          `json:"result_schema_version"`
-	Report              json.RawMessage `json:"report"`
+	RunRef    string          `json:"run_ref"`
+	ResultRef string          `json:"result_ref"`
+	Report    json.RawMessage `json:"report"`
 }
 
 // getReport serves the authorized complete report of one Run. Authorization is
@@ -448,11 +446,9 @@ func (h *researchflowHTTPHandler) getReport(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	response := researchflowReportResponse{
-		SchemaVersion:       "1.0.0",
-		RunRef:              record.RunRef,
-		ResultRef:           record.ResultRef,
-		ResultSchemaVersion: record.SchemaVersion,
-		Report:              record.Payload,
+		RunRef: record.RunRef,
+		ResultRef: record.ResultRef,
+		Report: record.Payload,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
