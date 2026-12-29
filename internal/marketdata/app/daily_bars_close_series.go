@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	DailyBarsCloseSeriesPayloadKind          = "daily_bars_close_series"
+	DailyBarsCloseSeriesPayloadKind = "daily_bars_close_series"
 )
 
 var (
