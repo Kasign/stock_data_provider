@@ -142,7 +142,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 
 	hasDegradedBar := false
-	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars))
+	excludedDates := make([]string, 0, len(snapshot.Payload.ExcludedBars)+len(snapshot.Payload.Warmup.ExcludedBars))
 	metricHistory := make([]quantapplication.StrategyDailyBar, len(snapshot.Payload.Bars))
 	for index, bar := range snapshot.Payload.Bars {
 		metricHistory[index] = quantapplication.StrategyDailyBar{
@@ -150,6 +150,25 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		}
 		if bar.QualityStatus == "degraded" {
 			hasDegradedBar = true
+		}
+	}
+	warmupHistory := make([]quantapplication.StrategyDailyBar, len(snapshot.Payload.Warmup.Bars))
+	warmupDatesWithBars := make(map[string]bool, len(snapshot.Payload.Warmup.Bars))
+	for index, bar := range snapshot.Payload.Warmup.Bars {
+		warmupHistory[index] = quantapplication.StrategyDailyBar{
+			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close, QualityStatus: bar.QualityStatus,
+		}
+		warmupDatesWithBars[bar.TradeDate] = true
+	}
+	// 日历中存在但没有可用 OHLC 的日期同样会切断指标窗口，避免跨缺失交易日拼接。
+	for _, date := range snapshot.Payload.Warmup.TradingDates {
+		if !warmupDatesWithBars[date] {
+			excludedDates = append(excludedDates, date)
+		}
+	}
+	for _, excluded := range snapshot.Payload.Warmup.ExcludedBars {
+		if excluded.TradeDate != "" {
+			excludedDates = append(excludedDates, excluded.TradeDate)
 		}
 	}
 	for _, excluded := range snapshot.Payload.ExcludedBars {
@@ -160,7 +179,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	result, err := executor.backtester.RunDailyBacktest(ctx, quantapplication.StrategyDailyBacktestInput{
 		Version: version, SecurityID: parameters.Symbol,
 		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
-		SystemAsOf: snapshot.SystemAsOf, Bars: metricHistory,
+		SystemAsOf: snapshot.SystemAsOf, WarmupBars: warmupHistory, Bars: metricHistory,
 		ExcludedDates: excludedDates, Config: parameters.Config,
 	})
 	if err != nil {
@@ -178,7 +197,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	// 当前日线快照只冻结 Run SystemAsOf，不能伪称已还原每个历史日的首次可见版本。
 	result.Limitations = append(result.Limitations,
 		"历史日线使用本次 Run 的统一 SystemAsOf 快照，未还原每个历史交易日的首次可见版本；事后修订可能影响历史信号。",
-		"指标预热仅使用请求区间内的日线；区间开始时不足指标窗口的交易日会保持不可评估，不会自动补取区间之前的行情。",
+		"指标预热使用独立保存的区间前 PIT 日线；预热行情只参与指标计算，不生成区间外决策、成交或权益账本。预热不足时相关指标保持不可评估。",
 		"回测只模拟策略规则，不生成 RiskDecision 或真实交易授权；风险门槛不能被策略评分或回测收益替代。")
 
 	qualityStatus := snapshot.Payload.QualityStatus
