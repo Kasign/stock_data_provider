@@ -89,8 +89,8 @@ func trendQualityFixture(resultQuality string) TrendQualitySummary {
 }
 
 func TestTrendStageOutputSchemaAndValidatorAcceptAllGoldenCases(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output-1.0.0.schema.json")
-	qualitySchema := compileStageSchema(t, "QNT-CTR-003-trend-quality-summary-1.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output.schema.json")
+	qualitySchema := compileStageSchema(t, "QNT-CTR-003-trend-quality-summary.schema.json")
 	cases := []struct {
 		name         string
 		ma           string
@@ -128,7 +128,7 @@ func TestTrendStageOutputSchemaAndValidatorAcceptAllGoldenCases(t *testing.T) {
 }
 
 func TestTrendStageOutputSchemaAndValidatorAcceptUnknownDirection(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output-1.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output.schema.json")
 	evidence := trendEvidenceFixture(t, "", "", "", "", false)
 	// 全部证据都不可用：样本数必须低于各自下限，否则运行时 Validator 会拒绝。
 	for index := range evidence {
@@ -148,8 +148,8 @@ func TestTrendStageOutputSchemaAndValidatorAcceptUnknownDirection(t *testing.T) 
 // 文档化 Schema 必须与运行时 Validator 对同一漂移给出同样结论：
 // 数值型 value、具体 phase、非 null strength、缺失的 result_quality_status。
 func TestTrendStageDocumentedSchemaRejectsSameDriftAsValidator(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output-1.0.0.schema.json")
-	qualitySchema := compileStageSchema(t, "QNT-CTR-003-trend-quality-summary-1.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-CTR-003-trend-stage-output.schema.json")
+	qualitySchema := compileStageSchema(t, "QNT-CTR-003-trend-quality-summary.schema.json")
 	evidence := trendEvidenceFixture(t, "0.0325", "0.011", "0.048", "0.092", true)
 	baseline := mustMarshalStageJSON(t, trendOutputFixture(t, evidence, trend.DirectionBullish, trend.QualityValid, "completed"))
 	qualityBaseline := mustMarshalStageJSON(t, trendQualityFixture("valid"))
