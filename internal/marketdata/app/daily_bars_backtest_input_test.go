@@ -71,7 +71,7 @@ func TestBuildDailyBarsBacktestInputPreservesExactOHLCVAndAmount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(payloadJSON), "`warmup`") {
+	if !strings.Contains(string(payloadJSON), "\"warmup\"") {
 		t.Fatalf("current payload must always serialize the warmup section: %s", payloadJSON)
 	}
 	if got.Payload.PayloadKind != DailyBarsBacktestPayloadKind || got.Payload.AdjustmentBasis != AdjustmentNone {
