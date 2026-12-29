@@ -79,9 +79,6 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	snapshot.SnapshotRef = snapshotRef
 	snapshot.ManifestFingerprint = manifestFingerprint
 	snapshot.PayloadFingerprint = payloadFingerprint
-	if false {
-		return app.CrossSectionalResearchBatchSnapshot{}, ErrCrossSectionalResearchBatchSnapshotConflict
-	}
 	if err := snapshot.Verify(); err != nil {
 		return app.CrossSectionalResearchBatchSnapshot{}, fmt.Errorf("%w: %v", ErrCrossSectionalResearchBatchSnapshotConflict, err)
 	}
@@ -94,7 +91,6 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 
 func crossSectionalResearchBatchManifestJSON(payload app.CrossSectionalResearchBatchPayload, payloadFingerprint string) ([]byte, error) {
 	return json.Marshal(struct {
-		SchemaVersion      string `json:"schema_version"`
 		CallerRef          string `json:"caller_ref"`
 		PurposeCode        string `json:"purpose_code"`
 		ResearchSystemAsOf string `json:"research_system_as_of"`
@@ -103,7 +99,6 @@ func crossSectionalResearchBatchManifestJSON(payload app.CrossSectionalResearchB
 		LastDecisionDate   string `json:"last_decision_date"`
 		PayloadFingerprint string `json:"payload_fingerprint"`
 	}{
-		app.CrossSectionalResearchBatchManifestSchemaVersion,
 		payload.CallerRef, payload.PurposeCode, payload.ResearchSystemAsOf, payload.TradingCalendarRef,
 		payload.Snapshots[0].Payload.DecisionDate,
 		payload.Snapshots[len(payload.Snapshots)-1].Payload.DecisionDate,
