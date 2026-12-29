@@ -1,5 +1,4 @@
 {
-  "schema_version": "1.0.0",
   "stage_ref": "stage_01",
   "run_ref": "run_01",
   "stage_code": "quote_snapshot",
