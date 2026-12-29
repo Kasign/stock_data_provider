@@ -81,7 +81,7 @@ func buildQuantFactorWorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantFactorApplicabilityRuleRef,
+				RuleRef: quantFactorApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantFactorRetryPolicyRef,
