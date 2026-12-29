@@ -10,7 +10,7 @@ func TestNewProductionRegistryFreezesExactSMA20Entry(t *testing.T) {
 	if !registry.IsFrozen() {
 		t.Fatal("production Quant Registry must be frozen")
 	}
-	entry, err := registry.LookupActive(ProductionSMA20Code, ProductionSMA20SchemaVersion)
+	entry, err := registry.LookupActive(ProductionSMA20Code)
 	if err != nil {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
