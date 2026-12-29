@@ -11,22 +11,18 @@ const (
 	SMA20PayloadSchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json"
 	SMA20QualitySchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json"
 	SMA20OutputType       = quantstage.SMA20OutputType
-	SMA20SchemaVersion    = quantstage.SMA20SchemaVersion
 
 	FactorPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json"
 	FactorQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json"
 	FactorOutputType       = quantstage.FactorOutputType
-	FactorSchemaVersion    = quantstage.FactorSchemaVersion
 
 	TrendPayloadSchemaRef = "doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json"
 	TrendQualitySchemaRef = "doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json"
 	TrendOutputType       = quantstage.TrendOutputType
-	TrendSchemaVersion    = quantstage.TrendSchemaVersion
 
 	RiskPayloadSchemaRef = "doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json"
 	RiskQualitySchemaRef = "doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json"
 	RiskOutputType       = quantstage.RiskOutputType
-	RiskSchemaVersion    = quantstage.RiskSchemaVersion
 
 	FactorResearchPayloadSchemaRef       = "doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json"
 	FactorResearchQualitySchemaRef       = "doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json"
