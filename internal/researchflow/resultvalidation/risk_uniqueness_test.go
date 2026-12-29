@@ -32,7 +32,6 @@ func riskEnvelopeV2(t *testing.T, decision risk.Decision) QuantResultEnvelope {
 		resultStatus = "failed"
 	}
 	return QuantResultEnvelope{
-		SchemaVersion: quantresult.EnvelopeSchemaVersion, PayloadSchemaVersion: "2.0.0",
 		ResultID: "quant_result:sha256:" + strings.Repeat("c", 64), ResultType: "risk",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
 		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "risk-evaluator.v1",
@@ -121,11 +120,10 @@ func TestComposeResultProjectsRiskFromEnvelope(t *testing.T) {
 	}
 }
 
-// TestComposeResultRejectsRiskPayloadSchemaMismatch 证明 1.0.0 risk payload
-// 声明不能悄悄升级为 2.0.0；版本由 Envelope 严格绑定。
-func TestComposeResultRejectsRiskPayloadSchemaMismatch(t *testing.T) {
+// TestComposeResultRejectsInvalidRiskPayload ensures malformed owner payloads fail closed.
+func TestComposeResultRejectsInvalidRiskPayload(t *testing.T) {
 	envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
-	envelope.PayloadSchemaVersion = "1.0.0"
+	envelope.Payload = json.RawMessage(`{`)
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), envelope}
 	registry, err := NewQuantOwnerPayloadRegistry()
