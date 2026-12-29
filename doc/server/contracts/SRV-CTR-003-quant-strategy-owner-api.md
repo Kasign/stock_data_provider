@@ -7,9 +7,9 @@
 
 ## 1. 职责边界
 
-该 API 只管理策略定义和不可变版本，不执行策略、不返回策略 Run 结果。策略评估由 Researchflow 的可选 `quant.strategy.evaluate` Stage 执行；当前 Evaluator 分别输出 entry/exit 状态，不从单个 matched 状态推导买卖。结果读取遵循 SRV-CTR-001 的 Run/Stage Output 契约。
+该 API 只管理策略当前定义，不执行策略、不返回策略 Run 结果。策略评估由 Researchflow 的可选 `quant.strategy.evaluate` Stage 执行；当前 Evaluator 分别输出 entry/exit 状态，不从单个 matched 状态推导买卖。结果读取遵循 SRV-CTR-001 的 Run/Stage Output 契约。
 
-策略版本创建后不可修改或删除。修改策略必须追加新版本，并通过 `expected_version` 做并发冲突检查。Server 从固定的 `strategy_ref/strategy_version` 读取规则，不信任浏览器提交的指标集合。
+策略编辑直接覆盖当前定义，不保留历史版本。Run 创建时将当前定义复制到 Run 输入快照；Worker 执行时只读取该快照，不受后续编辑影响。Server 不信任浏览器提交的指标集合。
 
 ## 2. 认证与响应约束
 
@@ -26,12 +26,9 @@
 | 方法 | 路径 | 用途 | 成功状态 |
 |---|---|---|---:|
 | GET | `/api/v1/owner/quant/strategies` | 策略列表与游标分页 | 200 |
-| POST | `/api/v1/owner/quant/strategies` | 创建策略及首个不可变版本 | 201 |
-| GET | `/api/v1/owner/quant/strategies/{strategy_ref}` | 读取策略当前版本摘要 | 200 |
-| GET | `/api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}` | 读取指定不可变版本 | 200 |
-| POST | `/api/v1/owner/quant/strategies/{strategy_ref}/versions` | 追加不可变版本 | 201 |
-
-当前没有更新、覆盖或删除策略版本的 HTTP 路由。
+| POST | `/api/v1/owner/quant/strategies` | 创建策略 | 201 |
+| GET | `/api/v1/owner/quant/strategies/{strategy_ref}` | 读取当前策略定义 | 200 |
+| PUT | `/api/v1/owner/quant/strategies/{strategy_ref}` | 覆盖当前策略定义 | 200 |
 
 ## 4. 请求与领域结构
 
@@ -84,25 +81,24 @@
 - `rules` 必须是严格 RuleSet 对象，包含 `entry` 与 `exit` 两个 RuleGroup；每组独立设置 `combination`（`all` 或 `any`）和至少一条规则。每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`；两组的 `rule_id` 必须全局唯一。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
 - `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
-- 追加版本请求还必须包含正整数 `expected_version`，表示客户端读取到的当前版本。所有写请求使用 `Content-Type: application/json`；请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
+- 更新请求使用 PUT，并提交完整的 `definition`；服务端直接覆盖当前策略定义。所有写请求使用 `Content-Type: application/json`；请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
 
 ## 5. 查询与响应
 
 - 列表 `limit` 默认 20，范围 1–50；`cursor` 是服务端生成的不透明游标，客户端不得解析、拼接或自行构造。
 - 列表响应包含 `items` 和 `next_cursor`；没有下一页时 `next_cursor` 为 null。
-- 策略摘要响应包含 `current_version`；指定版本响应包含 `version`。二者均返回策略定义、规则、参数对象和创建时间。
+- 创建、读取和更新均返回当前策略定义，包括规则、参数对象和创建/更新时间；响应不包含策略版本号。
 - 时间字段使用 RFC3339 时间格式。
-- 创建和追加版本返回完整版本响应；读取策略根路径返回当前版本摘要。
+- 创建和更新返回完整策略响应；读取策略根路径返回当前定义。
 
 ## 6. 错误语义
 
 | HTTP | 典型错误码 | 含义 |
 |---:|---|---|
-| 400 | `quant.strategy_invalid_request`、`quant.strategy_invalid_definition`、`quant.strategy_invalid_reference`、`quant.strategy_invalid_limit`、`quant.strategy_invalid_cursor`、`quant.strategy_invalid_version`、`quant.strategy_invalid_version_request` | 请求、定义、分页参数或游标无效 |
+| 400 | `quant.strategy_invalid_request`、`quant.strategy_invalid_definition`、`quant.strategy_invalid_reference`、`quant.strategy_invalid_limit`、`quant.strategy_invalid_cursor`、`quant.strategy_invalid_request` | 请求、定义、分页参数或游标无效 |
 | 401 | Owner Session 未认证 | 缺失、过期或无效的 Session |
 | 403 | `server.quant_strategy_owner_session_required` 或 CSRF/Origin 校验失败 | 当前请求不满足 Owner 写入条件 |
-| 404 | `quant.strategy_not_found` | 策略或指定版本不存在 |
-| 409 | `quant.strategy_version_conflict` | `expected_version` 与当前版本不一致 |
+| 404 | `quant.strategy_not_found` | 策略不存在 |
 | 413 | `server.request_too_large` | 请求体超过 Root Server 全局大小限制 |
 | 500 | `server.quant_strategy_request_failed` | 服务端处理失败 |
 | 503 | `server.overloaded` | HTTP 并发请求达到配置上限，响应带 `Retry-After: 1` |

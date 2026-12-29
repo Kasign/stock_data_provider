@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SRV-CTR-003 Quant Strategy Owner API
   version: 2.0.0
-  description: 策略定义、不可变版本和 Owner Session 管理接口；策略求值结果由 SRV-CTR-001 提供。
+  description: 当前策略定义和 Owner Session 管理接口；Run 输入快照负责冻结执行定义，策略求值结果由 SRV-CTR-001 提供。
 servers:
   - url: /
 security: []
@@ -48,7 +48,7 @@ paths:
           $ref: '#/components/responses/Timeout'
     post:
       operationId: createQuantStrategy
-      summary: 创建策略及首个不可变版本
+      summary: 创建策略
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
@@ -63,11 +63,11 @@ paths:
               $ref: '#/components/schemas/CreateStrategyRequest'
       responses:
         '201':
-          description: 策略首个版本已创建
+          description: 策略已创建
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StrategyVersion'
+                $ref: '#/components/schemas/StrategySummary'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -83,6 +83,45 @@ paths:
         '504':
           $ref: '#/components/responses/Timeout'
   /api/v1/owner/quant/strategies/{strategy_ref}:
+    put:
+      operationId: updateQuantStrategy
+      summary: 覆盖当前策略定义
+      security:
+        - OwnerSessionCookie: []
+          OwnerSessionCSRF: []
+      parameters:
+        - $ref: '#/components/parameters/StrategyRef'
+        - $ref: '#/components/parameters/WriteOrigin'
+      requestBody:
+        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStrategyRequest'
+      responses:
+        '200':
+          description: 当前策略定义已覆盖
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StrategySummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/RequestTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
     get:
       operationId: getQuantStrategy
       summary: 查询策略当前版本摘要
@@ -105,83 +144,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-        '504':
-          $ref: '#/components/responses/Timeout'
-  /api/v1/owner/quant/strategies/{strategy_ref}/versions/{version}:
-    get:
-      operationId: getQuantStrategyVersion
-      summary: 查询指定不可变策略版本
-      security:
-        - OwnerSessionCookie: []
-      parameters:
-        - $ref: '#/components/parameters/StrategyRef'
-        - name: version
-          in: path
-          required: true
-          schema:
-            type: integer
-            minimum: 1
-      responses:
-        '200':
-          description: 指定策略版本
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StrategyVersion'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
-        '504':
-          $ref: '#/components/responses/Timeout'
-  /api/v1/owner/quant/strategies/{strategy_ref}/versions:
-    post:
-      operationId: appendQuantStrategyVersion
-      summary: 追加不可变策略版本
-      security:
-        - OwnerSessionCookie: []
-          OwnerSessionCSRF: []
-      parameters:
-        - $ref: '#/components/parameters/StrategyRef'
-        - $ref: '#/components/parameters/WriteOrigin'
-      requestBody:
-        description: 请求体受 Root Server HTTP_MAX_REQUEST_BYTES 限制（默认 4 MiB，可配置为 1 KiB–64 MiB）。
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AppendStrategyVersionRequest'
-      responses:
-        '201':
-          description: 新版本已追加
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StrategyVersion'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '413':
-          $ref: '#/components/responses/RequestTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -236,13 +198,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorEnvelope'
     NotFound:
-      description: 策略或版本不存在
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorEnvelope'
-    Conflict:
-      description: expected_version 与当前版本不一致
+      description: 策略不存在
       content:
         application/json:
           schema:
@@ -355,29 +311,14 @@ components:
           const: '2.0.0'
         definition:
           $ref: '#/components/schemas/StrategyDefinition'
-    AppendStrategyVersionRequest:
-      type: object
-      additionalProperties: false
-      required: [schema_version, expected_version, definition]
-      properties:
-        schema_version:
-          const: '2.0.0'
-        expected_version:
-          type: integer
-          minimum: 1
-        definition:
-          $ref: '#/components/schemas/StrategyDefinition'
     StrategySummary:
       type: object
-      required: [schema_version, strategy_ref, current_version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at, updated_at]
+      required: [schema_version, strategy_ref, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at, updated_at]
       properties:
         schema_version:
           const: '2.0.0'
         strategy_ref:
           type: string
-        current_version:
-          type: integer
-          minimum: 1
         name:
           type: string
         description:
@@ -396,34 +337,6 @@ components:
           type: string
           format: date-time
         updated_at:
-          type: string
-          format: date-time
-    StrategyVersion:
-      type: object
-      required: [schema_version, strategy_ref, version, name, description, rule_set_version, algorithm_version, rules, parameter_schema, default_parameters, created_at]
-      properties:
-        schema_version:
-          const: '2.0.0'
-        strategy_ref:
-          type: string
-        version:
-          type: integer
-          minimum: 1
-        name:
-          type: string
-        description:
-          type: string
-        rule_set_version:
-          const: rules.v2
-        algorithm_version:
-          const: strategy-evaluator.v2
-        rules:
-          $ref: '#/components/schemas/RuleSet'
-        parameter_schema:
-          type: object
-        default_parameters:
-          type: object
-        created_at:
           type: string
           format: date-time
     StrategyListResponse:
