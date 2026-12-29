@@ -386,7 +386,7 @@ func (r *MySQLRunRepository) FinalizeRunResult(ctx context.Context, record appli
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
 		ResultSummaryRef: record.ResultSummaryRef,
-		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
+		OutboxRef:        record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
 		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
@@ -401,7 +401,7 @@ func (r *MySQLRunRepository) FinalizeCancellationRun(ctx context.Context, record
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
 		ResultSummaryRef: record.ResultSummaryRef,
-		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
+		OutboxRef:        record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
 		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
