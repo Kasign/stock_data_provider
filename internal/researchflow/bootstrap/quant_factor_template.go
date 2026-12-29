@@ -31,7 +31,7 @@ func buildQuantFactorWorkflowTemplate(
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant Factor template prerequisites are incomplete")
 	}
-	if registry.Fingerprint() != identity.RegistryVersion {
+	if registry.Fingerprint() != identity.RegistryFingerprint {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant Factor Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
