@@ -55,7 +55,10 @@ func (m *Module) CreateDailyBarsBacktestSnapshot(ctx context.Context, query mark
 	if m == nil || m.store == nil || m.application == nil {
 		return application.DailyBarsBacktestSnapshotReferences{}, errors.New("Market Data backtest Snapshot persistence is unavailable")
 	}
-	reader, ok := m.application.(app.DailyBarsV2Reader)
+	reader, ok := m.application.(interface {
+		app.DailyBarsV2Reader
+		app.TradingCalendarReader
+	})
 	if !ok {
 		return application.DailyBarsBacktestSnapshotReferences{}, errors.New("Market Data V2 Reader is unavailable")
 	}
