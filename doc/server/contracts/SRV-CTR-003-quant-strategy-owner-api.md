@@ -40,8 +40,6 @@
   "definition": {
     "name": "动量策略",
     "description": "",
-    "rule_set_version": "rules.v2",
-    "algorithm_version": "strategy-evaluator.v2",
     "rules": {
       "entry": {
         "combination": "all",
@@ -77,7 +75,6 @@
 ```
 
 - `definition.name` 必填，最多 120 字节；`description` 最多 2000 字节。
-- `rule_set_version` 当前只支持 `rules.v2`；`algorithm_version` 当前只支持 `strategy-evaluator.v2`。未知版本在保存时拒绝，不能保存后等到运行时才失败。
 - `rules` 必须是严格 RuleSet 对象，包含 `entry` 与 `exit` 两个 RuleGroup；每组独立设置 `combination`（`all` 或 `any`）和至少一条规则。每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`；两组的 `rule_id` 必须全局唯一。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
 - `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
