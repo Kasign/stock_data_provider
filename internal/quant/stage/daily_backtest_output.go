@@ -98,7 +98,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 	}
 	if output.SchemaVersion != DailyBacktestSchemaVersion ||
 		strings.TrimSpace(output.RunRef) == "" || strings.TrimSpace(output.StrategyRef) == "" ||
-!validDailyBacktestSymbol(output.Symbol) ||
+		!validDailyBacktestSymbol(output.Symbol) ||
 		!validDailyBacktestDate(output.StartDate) || !validDailyBacktestDate(output.EndDate) ||
 		output.StartDate > output.EndDate || !validDailyBacktestUTC(output.SystemAsOf) ||
 		strings.TrimSpace(output.SnapshotRef) == "" ||

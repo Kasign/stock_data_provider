@@ -7,14 +7,14 @@ import (
 
 func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 	return StrategyEvaluationOutput{
-		RunRef:          "run_strategy_123",
-		StrategyRef:     "strategy_0123456789abcdef",
-		SecurityID:      "600036.SH",
-		TradeDate:       "2026-12-22",
-		SystemAsOf:      "2026-12-22T15:00:00Z",
-		Status:          "matched",
-		EntryStatus:     "matched",
-		ExitStatus:      "matched",
+		RunRef:      "run_strategy_123",
+		StrategyRef: "strategy_0123456789abcdef",
+		SecurityID:  "600036.SH",
+		TradeDate:   "2026-12-22",
+		SystemAsOf:  "2026-12-22T15:00:00Z",
+		Status:      "matched",
+		EntryStatus: "matched",
+		ExitStatus:  "matched",
 		RuleResults: []StrategyEvaluationRuleOutput{
 			{
 				Group: "entry", RuleID: "momentum_20d_up",
