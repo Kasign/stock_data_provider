@@ -6,7 +6,7 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 )
 
-//go:embed schema/quant-risk-decision-changed-1.0.0.schema.json
+//go:embed schema/quant-risk-decision-changed.schema.json
 var quantRiskDecisionPayloadSchema []byte
 
 // NotificationPayloadSchemas returns Quant-owned event payload schemas.
