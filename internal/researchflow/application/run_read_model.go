@@ -18,7 +18,6 @@ type RunSnapshot struct {
 	SystemAsOf           time.Time
 	DeadlineAt           time.Time
 	TemplateRef          string
-	TemplateVersion      string
 	TemplateFingerprint  string
 	InputSnapshotRefs    []string
 	ResultSummaryRef     *string

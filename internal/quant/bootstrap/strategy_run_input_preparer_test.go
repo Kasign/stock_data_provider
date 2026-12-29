@@ -45,7 +45,7 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 		"quant.strategy.evaluate":{"strategy_ref":"strategy-1"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
-		context.Background(), time.Time{}, "idem-1", "quant.research", "1.3.0", input,
+		context.Background(), time.Time{}, "idem-1", "quant.research", input,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestStrategyRunInputPreparerAllowsSMAOnlyStrategy(t *testing.T) {
 		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
 		"quant.strategy.evaluate":{"strategy_ref":"strategy-2"}
 	}}`)
-	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input)
+	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestStrategyRunInputPreparerRejectsMetricsWithoutProducer(t *testing.T) {
 		"quant.factor":{"factor_codes":["momentum_5d"],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
 		"quant.strategy.evaluate":{"strategy_ref":"strategy-3"}
 	}}`)
-	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
+	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", input); err == nil {
 		t.Fatal("metric without a published producer must not be silently omitted")
 	}
 }
@@ -199,7 +199,7 @@ func TestStrategyRunInputPreparerPropagatesRepositoryReadError(t *testing.T) {
 		"quant.factor":{"factor_codes":[],"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20},
 		"quant.strategy.evaluate":{"strategy_ref":"strategy-4"}
 	}}`)
-	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", "1.3.0", input); err == nil {
+	if _, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.research", input); err == nil {
 		t.Fatal("strategy lookup error was ignored")
 	}
 }
@@ -209,7 +209,7 @@ func TestStrategyRunInputPreparerRejectsNilContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := preparer.PrepareCreateRunParameters(nil, time.Time{}, "", "quant.research", "1.3.0", json.RawMessage(`{}`)); err == nil {
+	if _, err := preparer.PrepareCreateRunParameters(nil, time.Time{}, "", "quant.research", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("nil context must not silently bypass strategy input preparation")
 	}
 }

@@ -57,7 +57,6 @@ type CreateRunCommand struct {
 	SchemaVersion     string          `json:"schema_version"`
 	IdempotencyKey    string          `json:"idempotency_key"`
 	TemplateRef       string          `json:"template_ref"`
-	TemplateVersion   string          `json:"template_version"`
 	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
 	Parameters        json.RawMessage `json:"parameters"`
 }
@@ -70,7 +69,6 @@ type Run struct {
 	SystemAsOf           time.Time       `json:"system_as_of"`
 	DeadlineAt           time.Time       `json:"deadline_at"`
 	TemplateRef          string          `json:"template_ref"`
-	TemplateVersion      string          `json:"template_version"`
 	TemplateFingerprint  string          `json:"template_fingerprint"`
 	InputSnapshotRefs    []string        `json:"input_snapshot_refs"`
 	ResultSummary        *ResultSummary  `json:"result_summary,omitempty"`

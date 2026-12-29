@@ -20,7 +20,6 @@ type RunHistoryItem struct {
 	RunRef          string
 	Status          string
 	TemplateRef     string
-	TemplateVersion string
 	SystemAsOf      time.Time
 	CreatedAt       time.Time
 	StartedAt       *time.Time
@@ -121,7 +120,7 @@ func validateRunHistoryItems(items []RunHistoryItem) error {
 	for index, item := range items {
 		if strings.TrimSpace(item.RunRef) == "" || item.RunRef != strings.TrimSpace(item.RunRef) ||
 			len(item.RunRef) > 255 || !validRunStatus(item.Status) ||
-			strings.TrimSpace(item.TemplateRef) == "" || strings.TrimSpace(item.TemplateVersion) == "" ||
+			strings.TrimSpace(item.TemplateRef) == "" ||
 			item.SystemAsOf.IsZero() || item.CreatedAt.IsZero() {
 			return errors.New("Researchflow Run history reader returned an invalid summary")
 		}
