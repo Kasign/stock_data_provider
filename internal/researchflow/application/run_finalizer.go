@@ -28,13 +28,11 @@ type RunFinalizationRecord struct {
 	RunRef               string
 	ExpectedVersion      uint64
 	ResultSummaryRef     string
-	SummarySchemaVersion string
 	OutboxRef            string
 	TerminalStatus       domain.RunStatus
 	TerminationReason    string
 	Summary              domain.ResultSummary
 	ResultRef            string
-	ResultSchemaVersion  string
 	ResultPayload        json.RawMessage
 }
 
@@ -55,7 +53,6 @@ type RunResultProjectionRequest struct {
 // empty-shell RunResult.
 type RunResultProjection struct {
 	ResultRef     string
-	SchemaVersion string
 	Payload       json.RawMessage
 }
 
@@ -72,7 +69,6 @@ type TemplateOutputKindReader interface {
 }
 
 type RunFinalizerConfig struct {
-	SummarySchemaVersion string
 }
 
 type RunFinalizationResult struct {
@@ -92,7 +88,7 @@ type RunFinalizer struct {
 }
 
 func NewRunFinalizer(store RunFinalizationSnapshotStore, clock DatabaseClock, ids IDGenerator, projector RunResultProjector, outputKinds TemplateOutputKindReader, config RunFinalizerConfig) (*RunFinalizer, error) {
-	if store == nil || clock == nil || ids == nil || outputKinds == nil || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+	if store == nil || clock == nil || ids == nil || outputKinds == nil {
 		return nil, errors.New("Researchflow run finalizer dependencies or configuration are invalid")
 	}
 	return &RunFinalizer{store: store, clock: clock, ids: ids, projector: projector, outputKinds: outputKinds, config: config}, nil
@@ -140,7 +136,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	}
 	record := RunFinalizationRecord{
 		RunRef: runRef, ExpectedVersion: snapshot.Run.Version,
-		ResultSummaryRef: summaryRef, SummarySchemaVersion: f.config.SummarySchemaVersion,
+		ResultSummaryRef: summaryRef,
 		OutboxRef: outboxRef, TerminalStatus: run.Status, Summary: *run.ResultSummary,
 	}
 	// 每次终结都必须有可读取的报告。完整报告能生成时保存完整内容；
@@ -206,7 +202,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 				if idErr != nil {
 					return RunFinalizationResult{}, fmt.Errorf("generate Researchflow RunResult reference: %w", idErr)
 				}
-				record.ResultRef, record.ResultSchemaVersion = resultRef, projection.SchemaVersion
+				record.ResultRef = resultRef
 				record.ResultPayload = append(json.RawMessage(nil), projection.Payload...)
 			} else {
 				slog.Warn("Researchflow complete report projection failed; persisting diagnostic report",
@@ -321,19 +317,17 @@ func validateRunResultProjection(projection *RunResultProjection, trustedRunRef 
 		return errors.New("Researchflow RunResult projector returned no projection")
 	}
 	if strings.TrimSpace(projection.ResultRef) == "" || projection.ResultRef != strings.TrimSpace(projection.ResultRef) ||
-		projection.SchemaVersion != resultvalidation.RunResultPayloadSchemaVersion ||
 		len(projection.Payload) == 0 || !json.Valid(projection.Payload) ||
 		expectedSystemAsOf.IsZero() || expectedSystemAsOf.Location() != time.UTC {
 		return errors.New("Researchflow RunResult projection is incomplete or invalid")
 	}
 	var identity struct {
-		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
 		SystemAsOf    string `json:"system_as_of"`
 		ReportStatus  string `json:"report_status"`
 	}
 	if err := json.Unmarshal(projection.Payload, &identity); err != nil ||
-		identity.SchemaVersion != projection.SchemaVersion || identity.RunRef != trustedRunRef ||
+		identity.RunRef != trustedRunRef ||
 		identity.SystemAsOf != expectedSystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		identity.ReportStatus != "complete" {
 		return errors.New("Researchflow RunResult payload is not bound to the finalizing Run and its SystemAsOf")
