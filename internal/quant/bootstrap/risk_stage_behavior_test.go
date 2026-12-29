@@ -67,7 +67,7 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 		},
 		quality: quantstage.RiskQualitySummary{
 			RuleSetVersion: risk.TradabilityRuleSetVersion,
-			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			QualityStatus:  "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, MissingFactReasons: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}

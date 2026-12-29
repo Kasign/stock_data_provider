@@ -42,20 +42,20 @@ func TestExtractResultIDsUsesStageOwnedOutputDTO(t *testing.T) {
 	const resultID = "quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	payload := json.RawMessage(`{"result_id":"` + resultID + `"}`)
 	factorPayload, err := json.Marshal(quantstage.FactorBatchOutput{
-		Results:       []quantstage.FactorOutput{{ResultID: resultID}},
+		Results: []quantstage.FactorOutput{{ResultID: resultID}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	factorResearchPayload, err := json.Marshal(quantstage.FactorResearchStageOutput{
-		ResultID:      resultID, ResultType: "factor_research",
+		ResultID: resultID, ResultType: "factor_research",
 		SnapshotRef: "snapshot_ref_1",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	factorResearchSeriesPayload, err := json.Marshal(quantstage.FactorResearchSeriesStageOutput{
-		ResultID:      resultID, ResultType: "factor_research_series",
+		ResultID: resultID, ResultType: "factor_research_series",
 		BatchSnapshotRef: "batch_snapshot_ref_1",
 	})
 	if err != nil {
