@@ -366,7 +366,7 @@ export function projectDailyBacktestView(response) {
       response.schema_version !== "1.1.0" || response.stage_code !== "quant.backtest" ||
       response.output_type !== "quant.daily_backtest" ||
       typeof response.run_ref !== "string" || !response.run_ref.trim() ||
-      !["1.0.0", "1.1.0"].includes(response.output_schema_version)) {
+      response.output_schema_version !== "1.1.0") {
     throw fail("日线回测 Stage Output 响应身份无效");
   }
   const payload = response.payload;
