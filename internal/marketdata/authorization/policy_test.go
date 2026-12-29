@@ -13,7 +13,6 @@ func TestEvaluateRequiresExplicitSubjectPurposeAndScope(t *testing.T) {
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	expiresAt := now.Add(time.Hour)
 	policy := DataAccessPolicy{
-		SchemaVersion:   DataAccessPolicySchemaVersion,
 		Status:          PolicyApproved,
 		AllowedSubjects: []string{"principal:service:researchflow"},
 		AllowedPurposes: []string{"research_analysis"},
