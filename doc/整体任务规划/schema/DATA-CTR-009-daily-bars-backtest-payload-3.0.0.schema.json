@@ -319,7 +319,14 @@
                 "maxItems": 0
               },
               "bars": {
-                "maxItems": 0
+                "maxItems": 0,
+                "items": {
+                  "properties": {
+                    "quality_status": {
+                      "const": "valid"
+                    }
+                  }
+                }
               },
               "excluded_bars": {
                 "maxItems": 0
