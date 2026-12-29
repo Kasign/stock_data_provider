@@ -41,7 +41,6 @@ func allAvailableFacts() []SecurityTradingStatusFact {
 
 func validTradingFactsPayload() SecurityTradingStatusFactsPayload {
 	return SecurityTradingStatusFactsPayload{
-		SchemaVersion: SecurityTradingStatusFactsPayloadSchemaVersion,
 		PayloadKind:   SecurityTradingStatusFactsPayloadKind,
 		Symbol:        "600000.SH",
 		TradeDate:     "2026-11-26",
