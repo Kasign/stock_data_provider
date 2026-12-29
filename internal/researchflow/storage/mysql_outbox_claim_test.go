@@ -66,7 +66,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "outbox-claim-template", TemplateVersion: "v1",
+			TemplateRef: "outbox-claim-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "outbox-claim-correlation-" + suffix,
 		},
@@ -99,7 +99,7 @@ func TestMariaDBClaimOutboxConcurrentWorkersNeverShareOneMessage(t *testing.T) {
 	}
 	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef: "outbox-claim-summary-" + suffix, SummarySchemaVersion: "summary-v1",
+		ResultSummaryRef: "outbox-claim-summary-" + suffix,
 		OutboxRef: "outbox-claim-event-" + suffix, TerminalStatus: domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
