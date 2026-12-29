@@ -21,7 +21,7 @@ func validRiskStageOutput() RiskOutput {
 		limitPoolRef, limitPoolAuthorizationRef,
 	}
 	return RiskOutput{
-ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
+		ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultStatus:       "rejected",
 		MissingFacts:       []string{"price_limit"},
 		MissingFactReasons: []string{},
@@ -29,7 +29,7 @@ ResultID:           "quant_result:sha256:" + strings.Repeat("b", 64),
 		Decision: risk.Decision{
 			DecisionID:     "risk_decision_1",
 			Status:         risk.DecisionReject,
-			RuleSetVersion: risk.TradabilityRuleSetVersion,
+					RuleSetVersion: risk.TradabilityRuleSetVersion,
 			EvaluatedAt:    "2026-11-25T15:00:00Z",
 			SystemAsOf:     "2026-11-25T15:00:00Z",
 			Reasons: []risk.Reason{{
@@ -126,7 +126,7 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
 RuleSetVersion: risk.TradabilityRuleSetVersion,
-		QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
+		QualityStatus:  "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
 	payload, err := json.Marshal(valid)
@@ -209,49 +209,3 @@ func TestRiskStageOutputValidatesStableMissingFactReasons(t *testing.T) {
 	}
 }
 
-// The published JSON Schemas must agree with the runtime DTO versions and accepted facts.
-func TestRiskJSONSchemasMatchRuntimeContract(t *testing.T) {
-	type schemaProperty struct {
-		Const string `json:"const"`
-		Items struct {
-			Enum []string `json:"enum"`
-		} `json:"items"`
-	}
-	type schemaDocument struct {
-		Properties map[string]schemaProperty `json:"properties"`
-	}
-	tests := []struct {
-		path         string
-		versionField string
-		wantVersion  string
-		wantBlocking bool
-	}{
-	}
-	for _, test := range tests {
-		t.Run(test.path, func(t *testing.T) {
-			raw, err := os.ReadFile(test.path)
-			if err != nil {
-				t.Fatalf("read schema: %v", err)
-			}
-			var schema schemaDocument
-			if err := json.Unmarshal(raw, &schema); err != nil {
-				t.Fatalf("decode schema: %v", err)
-			}
-			if got := schema.Properties[test.versionField].Const; got != test.wantVersion {
-				t.Fatalf("schema version const = %q, want %q", got, test.wantVersion)
-			}
-			if test.wantBlocking {
-				found := false
-				for _, value := range schema.Properties["blocking_facts"].Items.Enum {
-					if value == "price_limit" {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Fatal("blocking_facts schema does not allow price_limit")
-				}
-			}
-		})
-	}
-}
