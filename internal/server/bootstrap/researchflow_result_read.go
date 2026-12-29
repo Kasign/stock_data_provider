@@ -189,7 +189,7 @@ func newResearchflowRunStageOutputReadServiceWithEntries(
 			StageCode: entry.StageCode, OutputType: entry.OutputType,
 			SchemaVersion: entry.SchemaVersion, SchemaRef: entry.PayloadSchemaRef,
 			QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
-			PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
+			PayloadValidator:        entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
 		})
 	}
 	return &researchflowRunStageOutputReadService{
