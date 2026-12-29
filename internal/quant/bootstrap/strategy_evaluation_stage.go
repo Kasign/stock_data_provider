@@ -150,7 +150,7 @@ func (c *ResearchflowCapabilities) ConfigureStrategyEvaluation(
 				StageCode: QuantDailyBacktestStageCode,
 				Executor: dailyBacktestStageExecutor{
 					creator: c.dailyBarsBacktestCreator, reader: c.dailyBarsBacktestReader,
-					strategies: definitions, backtester: backtester,
+					backtester: backtester,
 				},
 			},
 			ServiceIdentity: &stageport.ServiceIdentityRequirement{

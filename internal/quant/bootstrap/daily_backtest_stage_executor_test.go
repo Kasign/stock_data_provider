@@ -52,7 +52,6 @@ func TestDailyBacktestStageExecutorRejectsMissingResourcePolicyBeforeExternalRea
 	executor := dailyBacktestStageExecutor{
 		creator:    uncalledDailyBacktestCreator{},
 		reader:     uncalledDailyBacktestReader{},
-		strategies: uncalledDailyBacktestStrategies{},
 		backtester: newTestDailyBacktestApplication(t),
 	}
 	result, err := executor.ExecuteStage(context.Background(), stageport.StageExecutionRequest{
@@ -257,7 +256,6 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 	fixture := &dailyBacktestStageFixture{snapshot: snapshot}
 	executor := dailyBacktestStageExecutor{
 		creator: fixture, reader: fixture,
-		strategies: &dailyBacktestStrategyDefinitionsStub{version: version},
 		backtester: backtester,
 	}
 	request := stageport.StageExecutionRequest{

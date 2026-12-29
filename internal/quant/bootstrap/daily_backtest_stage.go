@@ -35,7 +35,6 @@ type dailyBacktestApplication interface {
 type dailyBacktestStageExecutor struct {
 	creator    quantcontract.DailyBarsBacktestSnapshotCreator
 	reader     quantcontract.DailyBarsBacktestSnapshotReader
-	strategies quantcontract.StrategyDefinitions
 	backtester dailyBacktestApplication
 }
 
@@ -54,7 +53,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	ctx context.Context, request stageport.StageExecutionRequest,
 ) (stageport.StageExecutionResult, error) {
 	if ctx == nil || executor.creator == nil || executor.reader == nil ||
-		executor.strategies == nil || executor.backtester == nil ||
+		executor.backtester == nil ||
 		request.StageCode != QuantDailyBacktestStageCode {
 		return stageport.StageExecutionResult{}, errors.New("Quant daily backtest Stage is unavailable")
 	}
