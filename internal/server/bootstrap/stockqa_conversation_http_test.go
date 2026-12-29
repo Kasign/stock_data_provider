@@ -377,7 +377,7 @@ func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testin
 			Kind: security.IdentityOwner, AuthMethod: security.AuthMethodOwnerSession, Subject: "owner",
 		}},
 		cookie:              security.SessionCookieConfig{Name: "owner_session"},
-		stockqaRepositories: &stockqabootstrap.Repositories{Conversations: repository},
+		conversationApplication: newStockQAConversationApplicationForTest(t, repository),
 		questionApplication: application,
 	}
 	handler, err := newStockQAConversationHTTPHandler(owner)
