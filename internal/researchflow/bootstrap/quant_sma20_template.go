@@ -31,7 +31,7 @@ func buildQuantSMA20WorkflowTemplate(
 	if registry == nil || schemas == nil || applicability == nil || policies == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant SMA20 template prerequisites are incomplete")
 	}
-	if registry.Fingerprint() != identity.RegistryVersion {
+	if registry.Fingerprint() != identity.RegistryFingerprint {
 		return template.WorkflowTemplate{}, fmt.Errorf("Quant SMA20 Output Registry version mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
