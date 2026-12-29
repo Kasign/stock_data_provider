@@ -113,7 +113,6 @@ func (s *Service) BuildEvidenceCheck(ctx context.Context, ref EvidenceRef, runAs
 // toDomainContext 将 Application DTO 转换为独立的 Domain 快照，供领域诊断器校验。
 func toDomainContext(value ResearchContext) researchcontext.Context {
 	return researchcontext.Context{
-		SchemaVersion:    value.SchemaVersion,
 		ContextID:        value.ContextID,
 		ContextVersion:   value.ContextVersion,
 		ResearchQuestion: value.ResearchQuestion,
@@ -124,7 +123,6 @@ func toDomainContext(value ResearchContext) researchcontext.Context {
 		QualitySummary:   toDomainQuality(value.QualitySummary),
 		IncludedSections: cloneStrings(value.IncludedSections),
 		OmittedSections:  toDomainOmitted(value.OmittedSections),
-		BuilderVersion:   value.BuilderVersion,
 		CreatedAt:        value.CreatedAt,
 	}
 }
