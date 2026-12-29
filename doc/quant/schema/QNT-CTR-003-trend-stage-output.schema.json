@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "QNT-CTR-003-trend-stage-output-1.0.0",
+  "$id": "QNT-CTR-003-trend-stage-output",
   "title": "Quant Trend Stage Output",
   "description": "close-only 趋势状态 Stage payload（D1 周期集合 5/20/60、D2 纯符号方向、D3 phase=unknown、D4 strength=null、D5 只产出 TrendResult）。证据 Metric 顺序固定为 ma20_distance、momentum_5d、momentum_20d、momentum_60d。",
   "type": "object",
