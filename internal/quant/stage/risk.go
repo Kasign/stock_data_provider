@@ -195,7 +195,6 @@ func (adapter *RiskAdapter) Execute(
 	// Risk Application 已经把三类事实的可用性、缺失原因和规则决策汇总为一个权威结果。
 	// Stage 这里只负责把它映射到 Researchflow 契约，不在这里重新计算风险或覆盖决策。
 	output := RiskOutput{
-		SchemaVersion:      RiskSchemaVersion,
 		ResultID:           execution.Manifest.ResultID,
 		ResultStatus:       execution.Manifest.ResultStatus,
 		MissingFacts:       riskFactNames(execution.MissingFacts),
@@ -211,7 +210,6 @@ func (adapter *RiskAdapter) Execute(
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
 	quality := RiskQualitySummary{
-		SchemaVersion:      RiskQualitySchemaVersion,
 		RuleSetVersion:     execution.RuleSetVersion,
 		QualityStatus:      execution.Manifest.QualityStatus,
 		DecisionStatus:     string(execution.Decision.Status),
