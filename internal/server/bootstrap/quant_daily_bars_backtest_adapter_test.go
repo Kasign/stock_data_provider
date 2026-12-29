@@ -198,17 +198,17 @@ func TestQuantDailyBarsBacktestAdapterRejectsLegacyOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy := map[string]any{
-		"schema_version": "1.0.0",
-		"snapshot_ref": snapshot.Manifest.SnapshotRef,
+		"schema_version":       "1.0.0",
+		"snapshot_ref":         snapshot.Manifest.SnapshotRef,
 		"manifest_fingerprint": snapshot.Manifest.ManifestFingerprint,
-		"payload_fingerprint": snapshot.PayloadFingerprint,
-		"symbol": snapshot.Manifest.Symbol,
-		"start_date": snapshot.Manifest.StartDate,
-		"end_date": snapshot.Manifest.EndDate,
-		"system_as_of": snapshot.Manifest.SystemAsOf,
-		"adjustment_basis": string(snapshot.Manifest.AdjustmentBasis),
+		"payload_fingerprint":  snapshot.PayloadFingerprint,
+		"symbol":               snapshot.Manifest.Symbol,
+		"start_date":           snapshot.Manifest.StartDate,
+		"end_date":             snapshot.Manifest.EndDate,
+		"system_as_of":         snapshot.Manifest.SystemAsOf,
+		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
 		"result": map[string]any{
-			"daily": []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
+			"daily":  []map[string]string{{"trade_date": "2026-10-13", "close": "10.50"}},
 			"trades": []map[string]string{},
 		},
 	}
