@@ -10,14 +10,14 @@ import (
 func validIdentity() ExecutionIdentity {
 	return ExecutionIdentity{
 		RunRef: "run:1", StageRef: "stage:1", AttemptRef: "attempt:1",
-		StageCode: "news.collect", RegistryVersion: "1.0.0",
+		StageCode: "news.collect",
 	}
 }
 
 func validRegistry(t *testing.T) *Registry {
 	t.Helper()
-	registry, err := NewRegistry("1.0.0", []Entry{{
-		StageCode: "news.collect", OutputType: "news.collection", SchemaVersion: "1.0.0",
+	registry, err := NewRegistry([]Entry{{
+		StageCode: "news.collect", OutputType: "news.collection",
 		PayloadSchemaRef:        "schema://news.collection/1.0.0",
 		QualitySummarySchemaRef: "schema://news.collection.quality/1.0.0",
 		PayloadValidator: ValidatorFunc(func(value json.RawMessage) error {
@@ -50,7 +50,7 @@ func validEnvelope(t *testing.T) (*Registry, Envelope, ValidationContext) {
 	registry := validRegistry(t)
 	identity := validIdentity()
 	envelope, err := BuildEnvelope(identity, ProviderResult{
-		OutputType: "news.collection", SchemaVersion: "1.0.0",
+		OutputType: "news.collection",
 		Payload:        json.RawMessage(`{"count":2}`),
 		QualitySummary: json.RawMessage(`{"status":"complete"}`),
 		DiagnosticRefs: []string{"diag:1"},
@@ -90,16 +90,11 @@ func TestRegistryValidatesExactEntryAndSchemas(t *testing.T) {
 	}
 }
 
-func TestRegistryRejectsIdentityAndVersionTampering(t *testing.T) {
+func TestRegistryRejectsIdentityTampering(t *testing.T) {
 	registry, envelope, context := validEnvelope(t)
 	envelope.StageRef = "stage:other"
 	if !errors.Is(registry.Validate(envelope, context), ErrInvalidEnvelope) {
 		t.Fatal("provider must not override orchestrator stage identity")
-	}
-	_, envelope, context = validEnvelope(t)
-	context.Identity.RegistryVersion = "2.0.0"
-	if !errors.Is(registry.Validate(envelope, context), ErrInvalidEnvelope) {
-		t.Fatal("registry version mismatch must fail closed")
 	}
 }
 
@@ -125,18 +120,18 @@ func TestRegistryIsDeterministicAndRejectsDuplicateEntries(t *testing.T) {
 	}
 	two := one
 	two.StageCode = "news.publish"
-	a, err := NewRegistry("1.0.0", []Entry{one, two})
+	a, err := NewRegistry([]Entry{one, two})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := NewRegistry("1.0.0", []Entry{two, one})
+	b, err := NewRegistry([]Entry{two, one})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Fingerprint() != b.Fingerprint() {
 		t.Fatal("registry fingerprint must not depend on registration order")
 	}
-	if _, err := NewRegistry("1.0.0", []Entry{one, one}); !errors.Is(err, ErrInvalidRegistry) {
+	if _, err := NewRegistry([]Entry{one, one}); !errors.Is(err, ErrInvalidRegistry) {
 		t.Fatal("duplicate registry entry must be rejected")
 	}
 }
@@ -149,7 +144,7 @@ func TestRegistryRequiresStrongValidatorsAndUTCCompletionTime(t *testing.T) {
 	}, time.Date(2026, 11, 16, 16, 0, 0, 0, time.FixedZone("offset", 8*60*60))); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatal("non-UTC location must be rejected")
 	}
-	if _, err := NewRegistry("1.0.0", []Entry{{
+	if _, err := NewRegistry([]Entry{{
 		StageCode: "news.collect", OutputType: "news.collection", SchemaVersion: "1.0.0",
 		PayloadSchemaRef: "schema://payload/1", QualitySummarySchemaRef: "schema://quality/1",
 	}}); !errors.Is(err, ErrInvalidRegistry) {
