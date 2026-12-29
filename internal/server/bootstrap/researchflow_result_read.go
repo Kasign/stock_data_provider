@@ -54,7 +54,6 @@ func (s *researchflowRunResultReadService) ReadRunResults(
 // 只暴露 Envelope 的元数据与被允许的强类型 Payload；不含 StageOutputResource.Content、
 // domain.Run 内部字段、Attempt 明细与 RiskDecision 原始结构（D6）。
 type researchflowResultReadItem struct {
-	SchemaVersion        string          `json:"schema_version"`
 	ResultID             string          `json:"result_id"`
 	ResultType           string          `json:"result_type"`
 	Scope                string          `json:"scope"`
@@ -64,7 +63,6 @@ type researchflowResultReadItem struct {
 	QualityStatus        string          `json:"quality_status"`
 	ResultStatus         string          `json:"result_status"`
 	AuthorizationRef     string          `json:"authorization_ref"`
-	PayloadSchemaVersion string          `json:"payload_schema_version"`
 	Payload              json.RawMessage `json:"payload,omitempty"`
 }
 
@@ -83,7 +81,6 @@ func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchf
 			errResearchflowResultTypeNotExposed, envelope.ResultType)
 	}
 	item := researchflowResultReadItem{
-		SchemaVersion:        envelope.SchemaVersion,
 		ResultID:             envelope.ResultID,
 		ResultType:           envelope.ResultType,
 		Scope:                envelope.Scope,
@@ -93,7 +90,6 @@ func projectQuantResultForRead(envelope quantcontract.ResultEnvelope) (researchf
 		QualityStatus:        envelope.QualityStatus,
 		ResultStatus:         envelope.ResultStatus,
 		AuthorizationRef:     envelope.AuthorizationRef,
-		PayloadSchemaVersion: envelope.PayloadSchemaVersion,
 	}
 	if envelope.ResultType != "risk" {
 		payload, err := json.Marshal(envelope.Payload)
@@ -132,7 +128,6 @@ type researchflowStageOutputReadRecord struct {
 	RunRef        string
 	StageCode     string
 	OutputType    string
-	SchemaVersion string
 	Payload       json.RawMessage
 }
 
@@ -150,7 +145,6 @@ type researchflowRunStageOutputReadService struct {
 	reader        researchflowbootstrap.StageOutputAssociationReader
 	expectation   researchflowbootstrap.StageOutputExpectation
 	outputType    string
-	schemaVersion string
 	verifyPayload func(context.Context, json.RawMessage) error
 }
 
@@ -160,7 +154,7 @@ func newResearchflowRunStageOutputReadService(
 	descriptor stageport.OutputEntry,
 ) (researchflowStageOutputReadPort, error) {
 	if runs == nil || reader == nil || descriptor.StageCode == "" ||
-		descriptor.OutputType == "" || descriptor.SchemaVersion == "" ||
+		descriptor.OutputType == "" ||
 		descriptor.PayloadSchemaRef == "" || descriptor.QualitySummarySchemaRef == "" ||
 		descriptor.PayloadValidator == nil || descriptor.QualitySummaryValidator == nil {
 		return nil, errResearchflowStageOutputReadUnavailable
@@ -169,12 +163,10 @@ func newResearchflowRunStageOutputReadService(
 		runs: runs, reader: reader,
 		expectation: researchflowbootstrap.StageOutputExpectation{
 			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
-			SchemaVersion: descriptor.SchemaVersion, SchemaRef: descriptor.PayloadSchemaRef,
-			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
+				QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
 			PayloadValidator:        descriptor.PayloadValidator,
 			QualitySummaryValidator: descriptor.QualitySummaryValidator,
 		},
-		outputType: descriptor.OutputType, schemaVersion: descriptor.SchemaVersion,
 	}, nil
 }
 
@@ -223,6 +215,5 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 	}
 	return researchflowStageOutputReadRecord{
 		RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,
-		SchemaVersion: service.schemaVersion, Payload: append(json.RawMessage(nil), resource.Content...),
 	}, nil
 }
