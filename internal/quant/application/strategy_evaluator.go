@@ -127,15 +127,15 @@ type StrategyRuleResult struct {
 
 // StrategyEvaluationResult 分别保存入场与退出组状态；Status 仅作整体质量摘要。
 type StrategyEvaluationResult struct {
-	RunRef          string                   `json:"run_ref,omitempty"`
-	StrategyRef     string                   `json:"strategy_ref"`
-	SecurityID      string                   `json:"security_id"`
-	TradeDate       string                   `json:"trade_date"`
-	SystemAsOf      string                   `json:"system_as_of"`
-	Status          StrategyEvaluationStatus `json:"status"`
-	EntryStatus     StrategyEvaluationStatus `json:"entry_status"`
-	ExitStatus      StrategyEvaluationStatus `json:"exit_status"`
-	RuleResults     []StrategyRuleResult     `json:"rule_results"`
+	RunRef      string                   `json:"run_ref,omitempty"`
+	StrategyRef string                   `json:"strategy_ref"`
+	SecurityID  string                   `json:"security_id"`
+	TradeDate   string                   `json:"trade_date"`
+	SystemAsOf  string                   `json:"system_as_of"`
+	Status      StrategyEvaluationStatus `json:"status"`
+	EntryStatus StrategyEvaluationStatus `json:"entry_status"`
+	ExitStatus  StrategyEvaluationStatus `json:"exit_status"`
+	RuleResults []StrategyRuleResult     `json:"rule_results"`
 }
 
 // StrategyEvaluator 只负责把已保存的策略规则与本次明确提供的 Quant Metric 做确定性比较。
@@ -196,7 +196,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 
 	result := StrategyEvaluationResult{
 		StrategyRef: value.Ref,
-		SecurityID: input.SecurityID, TradeDate: input.TradeDate, SystemAsOf: input.SystemAsOf,
+		SecurityID:  input.SecurityID, TradeDate: input.TradeDate, SystemAsOf: input.SystemAsOf,
 		RuleResults: make([]StrategyRuleResult, 0, len(ruleSet.Entry.Rules)+len(ruleSet.Exit.Rules)),
 	}
 	result.EntryStatus, result.RuleResults, err = evaluator.evaluateRuleGroup("entry", ruleSet.Entry, metrics, result.RuleResults)

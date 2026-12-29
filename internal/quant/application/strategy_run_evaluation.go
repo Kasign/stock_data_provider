@@ -195,8 +195,12 @@ func (usecase *EvaluateStrategyForRun) evaluate(
 	ctx context.Context, runRef, strategyRef string, runSystemAsOf time.Time,
 ) (StrategyEvaluationResult, error) {
 	value, err := usecase.strategies.Get(ctx, strategyRef)
-	if err != nil { return StrategyEvaluationResult{}, fmt.Errorf("read current Quant strategy: %w", err) }
-	if value.Ref != strategyRef { return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy repository returned another strategy", ErrStrategyEvaluationInput) }
+	if err != nil {
+		return StrategyEvaluationResult{}, fmt.Errorf("read current Quant strategy: %w", err)
+	}
+	if value.Ref != strategyRef {
+		return StrategyEvaluationResult{}, fmt.Errorf("%w: strategy repository returned another strategy", ErrStrategyEvaluationInput)
+	}
 	return usecase.evaluateWithDefinition(ctx, runRef, strategyRef, runSystemAsOf, value.Definition)
 }
 
@@ -209,7 +213,9 @@ func (usecase *EvaluateStrategyForRun) evaluateWithDefinition(
 	// Result 的 PIT 时点必须与 Run 创建时冻结的时点完全相同，不能仅检查多份 Result 彼此相同。
 	expectedSystemAsOf := runSystemAsOf.UTC().Format(time.RFC3339Nano)
 	value := strategy.Strategy{Ref: strategyRef, Definition: frozenDefinition}
-	if err := value.Definition.Validate(); err != nil { return StrategyEvaluationResult{}, err }
+	if err := value.Definition.Validate(); err != nil {
+		return StrategyEvaluationResult{}, err
+	}
 
 	// 结果读取器只返回这个 Run 的持久化 Stage 已关联的 Quant Result。
 	// 不在这里读取 Stage JSON，也不接受调用方提交的 ResultID 或 Metric。

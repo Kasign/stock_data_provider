@@ -10,10 +10,10 @@ import (
 )
 
 type strategyRepositoryStub struct {
-	created strategy.Strategy
-	updated strategy.Strategy
-	createErr error
-	updateErr error
+	created     strategy.Strategy
+	updated     strategy.Strategy
+	createErr   error
+	updateErr   error
 	createCalls int
 	updateCalls int
 }
@@ -38,7 +38,7 @@ func (stub *strategyRepositoryStub) List(context.Context, *strategy.Cursor, int)
 func applicationStrategyDefinition() strategy.Definition {
 	return strategy.Definition{
 		Name: "趋势策略", RuleSetVersion: "rules.v2", AlgorithmVersion: StrategyEvaluatorAlgorithmVersion,
-		Rules: []byte(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
+		Rules:           []byte(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
 		ParameterSchema: []byte(`{"type":"object"}`), DefaultParameters: []byte(`{}`),
 	}
 }
@@ -47,9 +47,13 @@ func TestStrategyDefinitionsServiceCreatesServerGeneratedReference(t *testing.T)
 	repository := &strategyRepositoryStub{}
 	now := time.Date(2026, 12, 22, 1, 2, 3, 0, time.FixedZone("UTC+8", 8*60*60))
 	service, err := NewStrategyDefinitionsService(repository, func() time.Time { return now })
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	created, err := service.Create(context.Background(), applicationStrategyDefinition())
-	if err != nil { t.Fatalf("Create() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
 	if repository.createCalls != 1 || len(created.Ref) != len("strategy_")+32 || created.CreatedAt.Location() != time.UTC {
 		t.Fatalf("created strategy identity/time mismatch: %+v", created)
 	}
@@ -64,7 +68,9 @@ func TestStrategyDefinitionsServiceRejectsInvalidDefinitionBeforeStorage(t *test
 	if _, err := service.Create(context.Background(), definition); !errors.Is(err, strategy.ErrInvalidDefinition) {
 		t.Fatalf("Create() error = %v, want ErrInvalidDefinition", err)
 	}
-	if repository.createCalls != 0 { t.Fatal("invalid strategy definition reached Repository") }
+	if repository.createCalls != 0 {
+		t.Fatal("invalid strategy definition reached Repository")
+	}
 }
 
 func TestStrategyDefinitionsServiceOverwritesCurrentDefinition(t *testing.T) {
@@ -74,7 +80,9 @@ func TestStrategyDefinitionsServiceOverwritesCurrentDefinition(t *testing.T) {
 	definition := applicationStrategyDefinition()
 	definition.Name = "更新后的策略"
 	updated, err := service.Update(context.Background(), "strategy_0123456789abcdef", definition)
-	if err != nil { t.Fatalf("Update() error = %v", err) }
+	if err != nil {
+		t.Fatalf("Update() error = %v", err)
+	}
 	if repository.updateCalls != 1 || updated.Definition.Name != definition.Name {
 		t.Fatalf("Update() did not overwrite current definition: %+v", updated)
 	}

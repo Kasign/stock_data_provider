@@ -41,9 +41,9 @@ func newCompletedStrategyRunReader() *strategyRunStageReader {
 
 type strategyRunStrategyReader struct {
 	strategy strategy.Strategy
-	ref     string
-	calls   int
-	err     error
+	ref   string
+	calls int
+	err   error
 }
 
 func (reader *strategyRunStrategyReader) Get(_ context.Context, ref string) (strategy.Strategy, error) {
@@ -200,7 +200,7 @@ func TestEvaluateStrategyForRunExecutesInsideItsRunningStage(t *testing.T) {
 	}
 
 	evaluation, err := usecase.ExecuteForStage(
-		context.Background(), "run_123", "stage_strategy_1", version.Ref ,
+		context.Background(), "run_123", "stage_strategy_1", version.Ref,
 	)
 	if err != nil {
 		t.Fatalf("ExecuteForStage() error = %v", err)
@@ -306,7 +306,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := usecase.ExecuteForStage(
-				context.Background(), "run_123", testCase.ref, version.Ref ,
+				context.Background(), "run_123", testCase.ref, version.Ref,
 			); !errors.Is(err, ErrStrategyEvaluationInput) {
 				t.Fatalf("ExecuteForStage() error = %v, want ErrStrategyEvaluationInput", err)
 			}
@@ -460,7 +460,7 @@ func TestEvaluateStrategyForRunRejectsResultOutsideFrozenRunSystemAsOf(t *testin
 		t.Fatal(err)
 	}
 	if _, err := usecase.Execute(
-		context.Background(), "run_123", version.Ref ,
+		context.Background(), "run_123", version.Ref,
 	); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("mismatched Run/Result SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
 	}
@@ -478,7 +478,7 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := usecase.Execute(
-		context.Background(), "run_123", version.Ref ,
+		context.Background(), "run_123", version.Ref,
 	); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("missing Run SystemAsOf error = %v, want ErrStrategyEvaluationInput", err)
 	}
