@@ -17,7 +17,6 @@ const (
 func newsStageOutputDescriptor(includeFeed bool) stageport.OutputRegistryDescriptor {
 	entries := []stageport.OutputEntry{{
 		StageCode: newsstage.SearchCandidatesStageCode, OutputType: newsstage.SearchCandidatesOutputType,
-		SchemaVersion:           newsstage.SearchCandidatesSchemaVersion,
 		PayloadSchemaRef:        newsstage.SearchCandidatesPayloadSchemaRef,
 		QualitySummarySchemaRef: newsstage.SearchCandidatesQualitySummarySchemaRef,
 		PayloadValidator:        stageport.PayloadValidator(newsstage.ValidatePayloadJSON),
@@ -25,7 +24,6 @@ func newsStageOutputDescriptor(includeFeed bool) stageport.OutputRegistryDescrip
 	}}
 	entries = append(entries, stageport.OutputEntry{
 		StageCode: newsstage.PrepareEvidenceStageCode, OutputType: newsstage.PrepareEvidenceOutputType,
-		SchemaVersion:           newsstage.PrepareEvidenceSchemaVersion,
 		PayloadSchemaRef:        newsstage.PrepareEvidencePayloadSchemaRef,
 		QualitySummarySchemaRef: newsstage.PrepareEvidenceQualitySummarySchemaRef,
 		PayloadValidator:        stageport.PayloadValidator(newsstage.ValidatePreparedEvidencePayload),
@@ -34,7 +32,6 @@ func newsStageOutputDescriptor(includeFeed bool) stageport.OutputRegistryDescrip
 	if includeFeed {
 		entries = append(entries, stageport.OutputEntry{
 			StageCode: newsstage.CollectFeedsStageCode, OutputType: newsstage.CollectFeedsOutputType,
-			SchemaVersion:           newsstage.CollectFeedsSchemaVersion,
 			PayloadSchemaRef:        newsstage.CollectFeedsPayloadSchemaRef,
 			QualitySummarySchemaRef: newsstage.CollectFeedsQualitySummarySchemaRef,
 			PayloadValidator:        stageport.PayloadValidator(newsstage.ValidateFeedCollectionPayload),
