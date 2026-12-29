@@ -204,7 +204,6 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch requires one valid calendar covering the full range")
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
-		SchemaVersion: app.CrossSectionalResearchBatchSchemaVersion,
 		PayloadKind:   app.CrossSectionalResearchBatchPayloadKind,
 		CallerRef:     callerRef, PurposeCode: purpose,
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
