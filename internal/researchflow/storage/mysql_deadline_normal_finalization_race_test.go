@@ -249,7 +249,7 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(time.Minute),
-			TemplateRef: "expired-normal-finalization-template",
+			TemplateRef:         "expired-normal-finalization-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "expired-normal-finalization-" + suffix,
 		},
@@ -277,12 +277,12 @@ func TestMariaDBNormalFinalizationCannotCommitAfterUnmarkedDeadline(t *testing.T
 	}
 
 	input := withRunResultForFinalizationTest(t, RunFinalization{
-		RunRef:               runRef,
-		ExpectedVersion:      2,
-		ResultSummaryRef:     "expired-normal-summary-" + suffix,
-		OutboxRef:            "expired-normal-outbox-" + suffix,
-		TerminalStatus:       domain.RunSucceeded,
-		ResultRef:            "expired-normal-result-" + suffix,
+		RunRef:           runRef,
+		ExpectedVersion:  2,
+		ResultSummaryRef: "expired-normal-summary-" + suffix,
+		OutboxRef:        "expired-normal-outbox-" + suffix,
+		TerminalStatus:   domain.RunSucceeded,
+		ResultRef:        "expired-normal-result-" + suffix,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"context": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
