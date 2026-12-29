@@ -236,7 +236,10 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 		resource, readErr := service.reader.Read(ctx, runRef, expectation)
 		if readErr != nil {
 			lastErr = readErr
-			continue
+			if errors.Is(readErr, researchflowbootstrap.ErrStageOutputIntegrity) {
+				continue
+			}
+			return researchflowStageOutputReadRecord{}, readErr
 		}
 		if service.verifyPayload != nil {
 			if verifyErr := service.verifyPayload(ctx, resource.Content); verifyErr != nil {
