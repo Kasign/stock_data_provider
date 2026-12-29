@@ -13,10 +13,10 @@ import (
 )
 
 const (
-	FactorResearchStageCode                      = "quant.factor.research"
-	FactorResearchSeriesStageCode                = "quant.factor.research.series"
-	FactorResearchOutputType                     = "quant.factor_research_result"
-	FactorResearchSeriesOutputType               = "quant.factor_research_series_result"
+	FactorResearchStageCode        = "quant.factor.research"
+	FactorResearchSeriesStageCode  = "quant.factor.research.series"
+	FactorResearchOutputType       = "quant.factor_research_result"
+	FactorResearchSeriesOutputType = "quant.factor_research_series_result"
 )
 
 var (
@@ -38,16 +38,16 @@ type FactorResearchSeriesStageRequest struct {
 
 // FactorResearchStageOutput 只保存 Quant Result 的稳定关联，不复制研究 Payload。
 type FactorResearchStageOutput struct {
-	ResultID             string `json:"result_id"`
-	ResultType           string `json:"result_type"`
-	SnapshotRef          string `json:"snapshot_ref"`
+	ResultID    string `json:"result_id"`
+	ResultType  string `json:"result_type"`
+	SnapshotRef string `json:"snapshot_ref"`
 }
 
 // FactorResearchSeriesStageOutput 只保存父级 Batch Result 的稳定关联。
 type FactorResearchSeriesStageOutput struct {
 	ResultID             string `json:"result_id"`
 	ResultType           string `json:"result_type"`
-	BatchSnapshotRef     string `json:"batch_snapshot_ref"`
+	BatchSnapshotRef string `json:"batch_snapshot_ref"`
 }
 
 type FactorResearchQualitySummary struct {
@@ -108,9 +108,9 @@ func (a *FactorResearchAdapter) Execute(
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchStageOutput{
-			ResultID:             execution.Manifest.ResultID,
-			ResultType:           execution.Manifest.ResultType,
-			SnapshotRef:          execution.Manifest.InputSnapshotRefs[0],
+			ResultID:    execution.Manifest.ResultID,
+			ResultType:  execution.Manifest.ResultType,
+			SnapshotRef: execution.Manifest.InputSnapshotRefs[0],
 		}, FactorResearchQualitySummary{
 			QualityStatus:     execution.Manifest.QualityStatus,
 			ResultStatus:      execution.Manifest.ResultStatus,
@@ -148,7 +148,7 @@ func (a *FactorResearchSeriesAdapter) Execute(
 	return FactorResearchSeriesStageOutput{
 			ResultID:             execution.Manifest.ResultID,
 			ResultType:           execution.Manifest.ResultType,
-			BatchSnapshotRef:     execution.Manifest.InputSnapshotRefs[0],
+			BatchSnapshotRef: execution.Manifest.InputSnapshotRefs[0],
 		}, FactorResearchSeriesQualitySummary{
 			QualityStatus: execution.Manifest.QualityStatus,
 			ResultStatus:  execution.Manifest.ResultStatus,
@@ -160,9 +160,9 @@ func (a *FactorResearchSeriesAdapter) Execute(
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
 	var output FactorResearchStageOutput
 	if decodeFactorResearchStageJSON(raw, &output) != nil ||
-				!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
+		!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
 		output.ResultType != "factor_research" ||
-				output.SnapshotRef == "" {
+		output.SnapshotRef == "" {
 		return ErrInvalidFactorResearchStageRequest
 	}
 	return nil
@@ -173,7 +173,7 @@ func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 	if decodeFactorResearchStageJSON(raw, &output) != nil ||
 				!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
 		output.ResultType != "factor_research_series" ||
-				output.BatchSnapshotRef == "" {
+		output.BatchSnapshotRef == "" {
 		return ErrInvalidFactorResearchStageRequest
 	}
 	return nil
@@ -182,7 +182,7 @@ func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 func ValidateFactorResearchQualitySummaryJSON(raw json.RawMessage) error {
 	var summary FactorResearchQualitySummary
 	if decodeFactorResearchStageJSON(raw, &summary) != nil ||
-				!validFactorResearchQualityStatus(summary.QualityStatus) ||
+		!validFactorResearchQualityStatus(summary.QualityStatus) ||
 		!validFactorResearchResultStatus(summary.ResultStatus) ||
 		!validFactorResearchMetricStatus(summary.RankICStatus) ||
 		!validFactorResearchMetricStatus(summary.GroupReturnStatus) ||
