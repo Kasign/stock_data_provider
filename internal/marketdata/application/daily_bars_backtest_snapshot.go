@@ -255,13 +255,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_empty")
 		return warmup
 	}
-	// 预热历史可能不足 20 根，但仍可能满足较短指标窗口；不要因覆盖门槛高于实际读取数量而丢弃可用日线。
-	buildQuery := warmupQuery
-	if read.CoverageEvidence.MinimumRequiredBars > buildQuery.Limit &&
-		read.CoverageEvidence.MinimumRequiredBars <= 1000 {
-		buildQuery.Limit = read.CoverageEvidence.MinimumRequiredBars
-	}
-	warmupInput, buildErr := app.BuildDailyBarsBacktestInput(buildQuery, read)
+	warmupInput, buildErr := app.BuildDailyBarsBacktestInput(warmupQuery, read)
 	if buildErr != nil {
 		warmup.Status = "insufficient"
 		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_not_usable: "+buildErr.Error())

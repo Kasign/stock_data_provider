@@ -73,14 +73,15 @@ func (f *backtestWarmupReaderFake) GetDailyBarsV2(_ context.Context, query app.D
 		})
 	}
 	calendarRef := "calendar-coverage-ref"
+	minimumRequired := (len(f.tradingDates)*65 + 99) / 100
 	return app.DailyBarsV2Snapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: app.AdjustmentNone,
 		QualityStatus: app.QualityValid, SystemObservedAtCutoff: &f.cutoff,
 		TradingCalendarRef: &calendarRef,
 		CoverageEvidence: app.DailyBarCoverageEvidence{
 			CalendarQualityStatus: app.QualityValid, ExpectedTradingDays: len(f.tradingDates),
-			MinimumRequiredBars: 16, CoverageBasis: "exchange_calendar",
-			CoverageSufficient: len(f.tradingDates) >= 16, Warnings: []string{},
+			MinimumRequiredBars: minimumRequired, CoverageBasis: "exchange_calendar",
+			CoverageSufficient: len(bars) >= minimumRequired, Warnings: []string{},
 		},
 		Bars: bars,
 	}, nil
