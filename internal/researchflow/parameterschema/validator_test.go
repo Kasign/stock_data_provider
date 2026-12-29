@@ -21,7 +21,7 @@ func (r memoryRegistry) Get(_ context.Context, _ string) (Definition, error) {
 
 func testDefinition() Definition {
 	return Definition{
-		Ref: "stock-research-params",
+		Ref:      "stock-research-params",
 		Document: json.RawMessage("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"symbol\":{\"type\":\"string\",\"minLength\":6,\"maxLength\":6},\"lookback_days\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":250}},\"required\":[\"symbol\"],\"additionalProperties\":false}"),
 	}
 }
@@ -137,11 +137,11 @@ func referencedSchemas() mapRegistry {
 	refPrefix := "https://researchflow.invalid/parameter-schemas/"
 	return mapRegistry{
 		"parent-params": {
-			Ref: "parent-params",
+			Ref:      "parent-params",
 			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"stages":{"$ref":"` + refPrefix + `child-params"}},"required":["stages"]}`),
 		},
 		"child-params": {
-			Ref: "child-params",
+			Ref:      "child-params",
 			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"symbol":{"type":"string","minLength":6}},"required":["symbol"]}`),
 		},
 	}
@@ -163,7 +163,7 @@ func TestValidatorResolvesSameRegistrySchemaReferences(t *testing.T) {
 func TestValidatorRejectsExternalSchemaReferences(t *testing.T) {
 	registry := mapRegistry{
 		"parent-params": {
-			Ref: "parent-params",
+			Ref:      "parent-params",
 			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"stages":{"$ref":"https://example.invalid/schema.json"}},"required":["stages"]}`),
 		},
 	}
@@ -188,11 +188,11 @@ func TestValidatorHandlesRecursiveSchemaReferencesWithoutHanging(t *testing.T) {
 	refPrefix := "https://researchflow.invalid/parameter-schemas/"
 	registry := mapRegistry{
 		"a-params": {
-			Ref: "a-params",
+			Ref:      "a-params",
 			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"next":{"$ref":"` + refPrefix + `b-params"}}}`),
 		},
 		"b-params": {
-			Ref: "b-params",
+			Ref:      "b-params",
 			Document: json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"next":{"$ref":"` + refPrefix + `a-params"}}}`),
 		},
 	}
