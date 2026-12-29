@@ -208,8 +208,6 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		Period:               fmt.Sprintf("%dd", firstRequest.ForwardReturnTradingDays),
 		QualityStatus:        batch.QualityStatus,
 		ResultStatus:         resultStatus,
-		SchemaVersion:        result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     factorResearchSeriesAlgorithmVersion,
 		ParameterFingerprint: fingerprint,
 		SystemAsOf:           firstRequest.ResearchSystemAsOf,
