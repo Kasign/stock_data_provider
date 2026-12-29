@@ -27,8 +27,8 @@ func buildQuantFactorResearchWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearch template prerequisites are incomplete")
 	}
-	if registry.Version() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearch Output Registry version mismatch: %q", registry.Version())
+	if registry.Fingerprint() != identity.RegistryVersion {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearch Output Registry version mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
@@ -65,7 +65,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 		Ref:                  quantFactorResearchWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantFactorResearchParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
+		OutputRegistryFingerprint: registry.Fingerprint(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
 			Applicability: template.ApplicabilityRule{
@@ -96,8 +96,8 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant FactorResearchSeries template prerequisites are incomplete")
 	}
-	if registry.Version() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearchSeries Output Registry version mismatch: %q", registry.Version())
+	if registry.Fingerprint() != identity.RegistryVersion {
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant FactorResearchSeries Output Registry version mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)
@@ -134,7 +134,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 		Ref:                  quantFactorResearchSeriesWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantFactorResearchSeriesParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
+		OutputRegistryFingerprint: registry.Fingerprint(), ResourcePolicyRef: resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{}, Priority: 0,
 			Applicability: template.ApplicabilityRule{

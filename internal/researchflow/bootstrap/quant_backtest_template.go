@@ -31,7 +31,7 @@ func buildQuantBacktestWorkflowTemplate(
 	if registry == nil || policies == nil || schemas == nil || applicability == nil {
 		return template.WorkflowTemplate{}, errors.New("Quant backtest template prerequisites are incomplete")
 	}
-	if registry.Version() != identity.RegistryVersion {
+	if registry.Fingerprint() != identity.RegistryVersion {
 		return template.WorkflowTemplate{}, errors.New("Quant backtest Output Registry version mismatch")
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
@@ -66,7 +66,7 @@ func buildQuantBacktestWorkflowTemplate(
 		Ref:                  quantBacktestWorkflowTemplateRef,
 		RequiresHardRiskGate: false, AllowEmptyInputs: true,
 		ParameterSchemaRef:    quantBacktestParameterSchemaRef,
-		OutputRegistryVersion: registry.Version(),
+		OutputRegistryFingerprint: registry.Fingerprint(),
 		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code: identity.StageCode, Required: true, Dependencies: []string{},
