@@ -348,7 +348,7 @@ func (a *FeedCollectionAdapter) Execute(
 	}
 	return FeedCollectionResult{
 		OutputType: CollectFeedsOutputType,
-		Payload: payload, QualitySummary: quality,
+		Payload:    payload, QualitySummary: quality,
 		Retryable:   retryableFailureCount > 0 && retryableFailureCount == output.FailedSourceCount && output.SkippedSourceCount == 0,
 		ReasonCodes: reasons,
 	}, nil
