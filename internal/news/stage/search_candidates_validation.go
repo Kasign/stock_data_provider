@@ -11,12 +11,12 @@ import (
 )
 
 const (
-	SearchCandidatesPayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-search-candidates-payload-1.1.0.schema.json"
-	SearchCandidatesQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-search-candidates-quality-summary-1.0.0.schema.json"
+	SearchCandidatesPayloadSchemaRef        = "doc/news/schema/NEWS-STAGE-search-candidates-payload.schema.json"
+	SearchCandidatesQualitySummarySchemaRef = "doc/news/schema/NEWS-STAGE-search-candidates-quality-summary.schema.json"
 )
 
 // ValidatePayloadJSON is the immutable, local validator registered by the
-// Server composition root for this exact News output schema version.
+// Server composition root for the current News output contract.
 func ValidatePayloadJSON(raw json.RawMessage) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
