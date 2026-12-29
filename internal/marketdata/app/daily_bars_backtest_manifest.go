@@ -317,8 +317,10 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 		len(w.TradingDates) == 0 || len(w.TradingDates) > 20 ||
 		len(w.Bars)+len(w.ExcludedBars) > 20 ||
 		w.CoverageEvidence.RequestedLimit != len(w.TradingDates) ||
-		w.CoverageEvidence.ExpectedTradingDays <= 0 ||
-		w.CoverageEvidence.MinimumRequiredBars <= 0 ||
+		w.CoverageEvidence.ExpectedTradingDays < 0 ||
+		w.CoverageEvidence.MinimumRequiredBars < 0 ||
+		(w.Status != "insufficient" && (w.CoverageEvidence.ExpectedTradingDays == 0 ||
+			w.CoverageEvidence.MinimumRequiredBars == 0)) ||
 		strings.TrimSpace(w.CoverageEvidence.CoverageBasis) == "" {
 		return errors.New("backtest warm-up range or coverage evidence is invalid")
 	}
