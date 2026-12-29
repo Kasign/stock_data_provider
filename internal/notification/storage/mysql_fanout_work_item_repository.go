@@ -85,7 +85,7 @@ func (r *MySQLFanoutWorkItemRepository) ClaimDue(
 		w.fencing_token, DATE_FORMAT(w.next_attempt_at, '%Y-%m-%d %H:%i:%s.%f'),
 		w.last_error_code, DATE_FORMAT(w.created_at, '%Y-%m-%d %H:%i:%s.%f'),
 		DATE_FORMAT(w.updated_at, '%Y-%m-%d %H:%i:%s.%f'),
-		i.source_module, i.event_id, i.idempotency_key, i.event_type, i.schema_version,
+		i.source_module, i.event_id, i.idempotency_key, i.event_type,
 		i.subject_ref, i.occurred_at, i.published_at, i.correlation_id,
 		i.payload_fingerprint, i.payload
 		FROM notification_fanout_work_items w
@@ -101,7 +101,7 @@ func (r *MySQLFanoutWorkItemRepository) ClaimDue(
 		&snapshotRevision, &work.CursorSubscriptionID, &work.Status, &work.AttemptCount,
 		&leaseWorkerID, &leaseExpiresAt, &work.FencingToken, &nextAttemptAt,
 		&lastErrorCode, &createdAt, &updatedAt,
-		&event.SourceModule, &event.EventID, &event.IdempotencyKey, &event.EventType, &event.SchemaVersion,
+		&event.SourceModule, &event.EventID, &event.IdempotencyKey, &event.EventType,
 		&event.SubjectRef, &event.OccurredAt, &event.PublishedAt, &event.CorrelationID,
 		&event.PayloadFingerprint, &payload,
 	)
