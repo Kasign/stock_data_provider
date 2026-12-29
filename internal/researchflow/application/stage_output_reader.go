@@ -200,7 +200,7 @@ func validStageOutputResource(
 	return resource.Ref == expectedRef && resource.RunRef == runRef &&
 		resource.StageRef == stageRef && validStageOutputText(resource.AttemptRef) &&
 		resource.Kind == kind && resource.StageCode == expectation.StageCode &&
-validStageOutputFingerprint(resource.RegistryFingerprint) &&
+		validStageOutputFingerprint(resource.RegistryFingerprint) &&
 		resource.OutputType == expectation.OutputType &&
 		resource.SchemaVersion == expectation.SchemaVersion && resource.SchemaRef == schemaRef &&
 		validStageOutputCreatedAt(resource.CreatedAt) &&
