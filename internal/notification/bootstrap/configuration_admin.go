@@ -209,7 +209,7 @@ func subscriptionToDomain(value Subscription) domain.Subscription {
 	return domain.Subscription{
 		SubscriptionID: value.SubscriptionID, OwnerRef: value.OwnerRef, Version: value.Version,
 		Status: domain.SubscriptionStatus(value.Status), EventType: value.EventType,
-		Filters: append(json.RawMessage(nil), value.Filters...),
+		Filters:    append(json.RawMessage(nil), value.Filters...),
 		ChannelRef: value.ChannelRef, TemplateID: value.TemplateID,
 		CreatedAt: value.CreatedAt, UpdatedAt: value.UpdatedAt, EffectiveAt: value.EffectiveAt,
 	}
