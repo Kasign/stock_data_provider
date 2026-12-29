@@ -56,12 +56,12 @@ func TestQuantDailyBarsBacktestAdapterVerifiesHistoricalLedgerAgainstOriginalSna
 		"adjustment_basis":     string(snapshot.Manifest.AdjustmentBasis),
 		"coverage_evidence": map[string]any{
 			"calendar_quality_status": string(snapshot.Payload.CoverageEvidence.CalendarQualityStatus),
-			"expected_trading_days": snapshot.Payload.CoverageEvidence.ExpectedTradingDays,
-			"requested_limit": snapshot.Payload.CoverageEvidence.RequestedLimit,
-			"minimum_required_bars": snapshot.Payload.CoverageEvidence.MinimumRequiredBars,
-			"coverage_basis": snapshot.Payload.CoverageEvidence.CoverageBasis,
-			"coverage_sufficient": snapshot.Payload.CoverageEvidence.CoverageSufficient,
-			"warnings": snapshot.Payload.CoverageEvidence.Warnings,
+			"expected_trading_days":   snapshot.Payload.CoverageEvidence.ExpectedTradingDays,
+			"requested_limit":         snapshot.Payload.CoverageEvidence.RequestedLimit,
+			"minimum_required_bars":   snapshot.Payload.CoverageEvidence.MinimumRequiredBars,
+			"coverage_basis":          snapshot.Payload.CoverageEvidence.CoverageBasis,
+			"coverage_sufficient":     snapshot.Payload.CoverageEvidence.CoverageSufficient,
+			"warnings":                snapshot.Payload.CoverageEvidence.Warnings,
 		},
 		"excluded_bars": []map[string]string{
 			{"trade_date": "2026-10-15", "reason": "missing_trading_day_bar_absent"},
