@@ -62,7 +62,7 @@ func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.
 func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.T) {
 	now := time.Date(2026, time.November, 23, 7, 0, 0, 0, time.UTC)
 	run := researchflowbootstrap.RunSnapshot{
-		RunRef: "run_test", SchemaVersion: "1.0.0", Status: researchflowbootstrap.RunStatusCreated, Version: 1,
+		RunRef: "run_test", Status: researchflowbootstrap.RunStatusCreated, Version: 1,
 		SystemAsOf: now, DeadlineAt: now.Add(30 * time.Minute), TemplateRef: "news.search",
 		TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 		InputSnapshotRefs: []string{}, CorrelationID: "cor_test", CreatedAt: now,
@@ -92,7 +92,7 @@ func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.
 	if payload["result_summary"] != nil {
 		t.Fatal("non-terminal Run must expose a null top-level result_summary")
 	}
-	for _, field := range []string{"schema_version", "retry_at", "output_ref", "quality_summary_ref", "diagnostic_refs"} {
+	for _, field := range []string{"retry_at", "output_ref", "quality_summary_ref", "diagnostic_refs"} {
 		if _, exists := stagePayload[field]; !exists {
 			t.Fatalf("Stage response is missing required schema field %q", field)
 		}
@@ -211,7 +211,7 @@ func newResearchflowHTTPRouteTestHandler(t *testing.T) (http.Handler, *http.Cook
 	now := time.Date(2026, time.December, 2, 7, 0, 0, 0, time.UTC)
 	run := func(ref, status string) researchflowbootstrap.RunSnapshot {
 		return researchflowbootstrap.RunSnapshot{
-			SchemaVersion: "1.0.0", RunRef: ref, Status: status, Version: 1,
+			RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
 			TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
 			InputSnapshotRefs: []string{}, CorrelationID: "corr_http", CreatedAt: now,
@@ -278,7 +278,7 @@ func assertResearchflowRunResponse(t *testing.T, response *httptest.ResponseReco
 func TestResearchflowHTTPRoutesExecuteApplicationUseCases(t *testing.T) {
 	handler, cookie, create, get, cancel := newResearchflowHTTPRouteTestHandler(t)
 
-	createBody := `{"schema_version":"1.0.0","idempotency_key":"idem_http","template_ref":"daily","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{}}`
+	createBody := `{"idempotency_key":"idem_http","template_ref":"daily","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{}}`
 	createRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(createBody))
 	createRequest.Header.Set("Content-Type", "application/json")
 	addResearchflowOwnerCookie(createRequest, cookie)
@@ -316,10 +316,10 @@ func TestResearchflowCreateRouteRejectsInvalidJSONRequests(t *testing.T) {
 		contentType string
 		body        string
 	}{
-		{name: "missing content type", body: `{"schema_version":"1.0.0"}`},
-		{name: "unknown field", contentType: "application/json", body: `{"schema_version":"1.0.0","unknown":true}`},
-		{name: "invalid JSON", contentType: "application/json", body: `{"schema_version":`},
-		{name: "multiple JSON values", contentType: "application/json", body: `{"schema_version":"1.0.0"} {"schema_version":"1.0.0"}`},
+		{name: "missing content type", body: `{"idempotency_key":"idem"}`},
+		{name: "unknown field", contentType: "application/json", body: `{"unknown":true}`},
+		{name: "invalid JSON", contentType: "application/json", body: `{"idempotency_key":`},
+		{name: "multiple JSON values", contentType: "application/json", body: `{"idempotency_key":"idem"} {"idempotency_key":"idem"}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -425,7 +425,7 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -452,7 +452,7 @@ func TestResearchflowCreateContinuesWhenRiskFactPreparationFails(t *testing.T) {
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -479,7 +479,7 @@ func TestResearchflowCreateContinuesWhenProviderPreparationDeadlineIsLocal(t *te
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_provider_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"idempotency_key":"idem_preflight_provider_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -503,7 +503,7 @@ func TestResearchflowCreateStopsWhenRunContextIsCancelled(t *testing.T) {
 			createRun: create, prepareRunInputs: preparer,
 		},
 	}
-	body := `{"schema_version":"1.1.0","idempotency_key":"idem_preflight_cancelled","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
+	body := `{"idempotency_key":"idem_preflight_cancelled","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body)).WithContext(ctx)
@@ -540,7 +540,7 @@ func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T)
 	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_1","strategy_version":2,"security_id":"600000.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T08:00:00Z","status":"matched","rule_results":[]}`)
 	reader := &researchflowHTTPStageOutputReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
-		OutputType: "quant.strategy_evaluation", SchemaVersion: "2.0.0", Payload: payload,
+		OutputType: "quant.strategy_evaluation", Payload: payload,
 	}}
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 	request := httptest.NewRequest(http.MethodGet,
@@ -565,9 +565,9 @@ func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T)
 	if reader.calls != 1 || reader.runRef != "run_strategy" || reader.stageCode != "quant.strategy.evaluate" {
 		t.Fatalf("Stage Output reader request = %+v", reader)
 	}
-	if result.SchemaVersion != "1.1.0" || result.RunRef != "run_strategy" ||
+	if result.RunRef != "run_strategy" ||
 		result.StageCode != "quant.strategy.evaluate" || result.OutputType != "quant.strategy_evaluation" ||
-		result.OutputSchemaVersion != "2.0.0" || string(result.Payload) != string(payload) {
+		string(result.Payload) != string(payload) {
 		t.Fatalf("Stage Output HTTP projection = %+v", result)
 	}
 }
