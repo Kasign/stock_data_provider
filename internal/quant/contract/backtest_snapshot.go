@@ -4,7 +4,6 @@ import "context"
 
 const (
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
-	DailyBarsBacktestPayloadSchemaVersion = "3.0.0"
 )
 
 // DailyBarsBacktestDecimalEvidence 是跨模块传递的精确十进制来源证据。
@@ -49,7 +48,6 @@ type DailyBarsBacktestBar struct {
 	AmountUnit           string                            `json:"amount_unit,omitempty"`
 	SourceRef            string                            `json:"source_ref"`
 	SourceVersion        string                            `json:"source_version"`
-	NormalizationVersion string                            `json:"normalization_version"`
 	FetchedAt            *string                           `json:"fetched_at,omitempty"`
 	NormalizedAt         *string                           `json:"normalized_at,omitempty"`
 	RecordedAt           *string                           `json:"recorded_at,omitempty"`
@@ -83,7 +81,6 @@ type DailyBarsBacktestWarmup struct {
 }
 
 type DailyBarsBacktestPayload struct {
-	SchemaVersion      string                         `json:"schema_version"`
 	PayloadKind        string                         `json:"payload_kind"`
 	Symbol             string                         `json:"symbol"`
 	Interval           string                         `json:"interval"`
@@ -104,8 +101,6 @@ type DailyBarsBacktestPayload struct {
 type DailyBarsBacktestSnapshot struct {
 	SnapshotRef           string
 	ManifestFingerprint   string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string
