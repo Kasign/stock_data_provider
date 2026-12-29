@@ -86,11 +86,10 @@ func validRunFinalizationSnapshot() DeadlineFinalizationSnapshot {
 
 func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord, expectedStatus domain.RunStatus) {
 	t.Helper()
-	if record.ResultRef == "" || record.ResultSchemaVersion != "2.6.0" || len(record.ResultPayload) == 0 {
+	if record.ResultRef == "" || len(record.ResultPayload) == 0 {
 		t.Fatalf("terminal finalization must persist RunResult identity and payload: %+v", record)
 	}
 	var payload struct {
-		SchemaVersion    string           `json:"schema_version"`
 		RunRef           string           `json:"run_ref"`
 		ReportStatus     string           `json:"report_status"`
 		RunStatus        domain.RunStatus `json:"run_status"`
@@ -103,7 +102,7 @@ func assertFinalizerDiagnosticReport(t *testing.T, record RunFinalizationRecord,
 	if err := json.Unmarshal(record.ResultPayload, &payload); err != nil {
 		t.Fatalf("decode diagnostic RunResult: %v", err)
 	}
-	if payload.SchemaVersion != "2.6.0" || payload.RunRef != record.RunRef ||
+	if payload.RunRef != record.RunRef ||
 		payload.ReportStatus != "diagnostic" || payload.RunStatus != expectedStatus ||
 		payload.ReportDiagnostic.ReasonCode == "" || payload.ReportDiagnostic.Message == "" ||
 		len(payload.ResultSummary) == 0 {
@@ -120,7 +119,7 @@ func TestRunFinalizerPersistsDiagnosticWhenRunAggregationFailed(t *testing.T) {
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{
 		now: time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC),
 	}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"},
-		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+		RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +139,7 @@ func TestRunFinalizerPersistsDiagnosticWhenRunAggregationFailed(t *testing.T) {
 func TestRunFinalizerAggregatesAndPersists(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	now := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,13 +161,12 @@ func TestRunFinalizerDoesNotProjectCompleteReportAfterDeadline(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.6.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: now}, &runFinalizerIDsFake{},
 		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
-		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+		RunFinalizerConfig{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -205,11 +203,10 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 	clock := &runFinalizerSequenceClockFake{values: []time.Time{deadline.Add(-time.Minute), deadline.Add(time.Second)}}
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
-		ResultRef: "late-result", SchemaVersion: "2.6.0",
-		Payload: json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		ResultRef: "late-result",		Payload: json.RawMessage(`{"report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, clock, &runFinalizerIDsFake{}, projector,
-		runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+		runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +231,7 @@ func TestRunFinalizerRejectsProjectionThatReturnsAfterDeadline(t *testing.T) {
 
 func TestRunFinalizerRejectsDeadlineAndIncompleteStages(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot()}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +248,7 @@ func TestRunFinalizerRejectsDeadlineAndIncompleteStages(t *testing.T) {
 
 func TestRunFinalizerPropagatesStorageError(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), err: errors.New("db down")}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, nil, runFinalizerOutputKindsFake{kind: "summary_only"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,10 +263,9 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.6.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +273,7 @@ func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if store.record.ResultRef != "run_result-3" || store.record.ResultSchemaVersion != "2.6.0" || len(store.record.ResultPayload) == 0 {
+	if store.record.ResultRef != "run_result-3" || len(store.record.ResultPayload) == 0 {
 		t.Fatalf("RunResult projection was not persisted: %+v", store.record)
 	}
 	if got.Run.ResultRef == nil || *got.Run.ResultRef != store.record.ResultRef {
@@ -304,10 +300,9 @@ func TestRunFinalizerFallsBackWhenRunResultProjectionIsUnbound(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.6.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
+		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"another-run","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,10 +320,9 @@ func TestRunFinalizerFallsBackWhenRunResultProjectionHasDifferentSystemAsOf(t *t
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.6.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
+		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:01Z"}`),
 	}}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +336,7 @@ func TestRunFinalizerFallsBackWhenRunResultProjectionHasDifferentSystemAsOf(t *t
 func TestRunFinalizerPersistsDiagnosticWhenConfiguredProjectorReturnsNil(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: nil}
-	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{}, projector, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -366,11 +360,10 @@ func TestRunFinalizerSummaryOnlyTemplatePersistsDiagnosticWithoutProjecting(t *t
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef:     "resolver-ref",
-		SchemaVersion: "2.6.0",
-		Payload:       json.RawMessage(`{"schema_version":"2.6.0","report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
+		Payload:       json.RawMessage(`{"report_status":"complete","run_ref":"run-normal","system_as_of":"2026-11-09T10:00:00Z"}`),
 	}}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
-		projector, &runFinalizerOutputKindSpy{kind: "summary_only"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+		projector, &runFinalizerOutputKindSpy{kind: "summary_only"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +383,7 @@ func TestRunFinalizerSummaryOnlyTemplatePersistsDiagnosticWithoutProjecting(t *t
 func TestRunFinalizerCompleteReportTemplateFallsBackWhenProjectorMissing(t *testing.T) {
 	store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 	f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
-		nil, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+		nil, runFinalizerOutputKindsFake{kind: "complete_report"}, RunFinalizerConfig{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +407,7 @@ func TestRunFinalizerPersistsDiagnosticForUnknownOrUnreadableOutputKind(t *testi
 		t.Run(test.name, func(t *testing.T) {
 			store := &runFinalizerStoreFake{snapshot: validRunFinalizationSnapshot(), finalized: true}
 			f, err := NewRunFinalizer(store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
-				nil, &runFinalizerOutputKindSpy{kind: test.kind, err: test.err}, RunFinalizerConfig{SummarySchemaVersion: "1.0.0"})
+				nil, &runFinalizerOutputKindSpy{kind: test.kind, err: test.err}, RunFinalizerConfig{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -429,7 +422,7 @@ func TestRunFinalizerPersistsDiagnosticForUnknownOrUnreadableOutputKind(t *testi
 
 func TestNewRunFinalizerRequiresOutputKindReader(t *testing.T) {
 	if _, err := NewRunFinalizer(&runFinalizerStoreFake{}, runFinalizerClockFake{}, &runFinalizerIDsFake{},
-		nil, nil, RunFinalizerConfig{SummarySchemaVersion: "1"}); err == nil {
+		nil, nil, RunFinalizerConfig{}); err == nil {
 		t.Fatal("finalizer without a template output kind reader must be rejected")
 	}
 }
@@ -458,7 +451,7 @@ func TestRunFinalizerDowngradesSuccessfulRunWhenCompleteReportIsUnavailable(t *t
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
-		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+		RunFinalizerConfig{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -495,7 +488,7 @@ func TestRunFinalizerPersistsDiagnosticReportWhenProjectorReturnsInfrastructureE
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
-		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+		RunFinalizerConfig{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -535,7 +528,7 @@ func TestRunFinalizerPersistsPartialSummaryWhenRiskIsUnavailable(t *testing.T) {
 	f, err := NewRunFinalizer(
 		store, runFinalizerClockFake{now: time.Now().UTC()}, &runFinalizerIDsFake{},
 		projector, runFinalizerOutputKindsFake{kind: "complete_report"},
-		RunFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+		RunFinalizerConfig{},
 	)
 	if err != nil {
 		t.Fatal(err)
