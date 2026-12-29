@@ -55,8 +55,8 @@ type Registry struct {
 }
 
 type entryKey struct {
-	stageCode     string
-	outputType    string
+	stageCode  string
+	outputType string
 }
 
 func NewRegistry(entries []Entry) (*Registry, error) {
@@ -164,8 +164,8 @@ func BuildEnvelope(identity ExecutionIdentity, result ProviderResult, completedA
 	}
 	return Envelope{
 		RunRef: identity.RunRef, StageRef: identity.StageRef, AttemptRef: identity.AttemptRef,
-		StageCode:  identity.StageCode,
-		OutputType: result.OutputType,
+		StageCode:      identity.StageCode,
+		OutputType:     result.OutputType,
 		Payload:        append(json.RawMessage(nil), result.Payload...),
 		QualitySummary: append(json.RawMessage(nil), result.QualitySummary...),
 		DiagnosticRefs: refs, CompletedAt: completedAt,
