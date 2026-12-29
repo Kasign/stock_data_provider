@@ -368,20 +368,6 @@ func marshalQuantPayload(payload any) (json.RawMessage, error) {
 // while keeping the optional explanation bounded.
 const reportProjectionMaxOutputTokens = 2048
 
-// researchEvidenceQuery adapts the News single-item read port (Execute) to the
-// Research-facing query shape. It deliberately exposes read-only access: the
-// Research owner never lists or searches News.
-type researchEvidenceQuery struct {
-	reader newscontract.EvidenceReader
-}
-
-func (q researchEvidenceQuery) GetEvidence(ctx context.Context, request newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error) {
-	if q.reader == nil {
-		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAuthorizationUnavailable
-	}
-	return q.reader.Execute(ctx, request)
-}
-
 // reportProjectionCallerRef resolves the trusted in-process principal the report
 // reads News and Research under: the declared service identity of the News feed
 // Stage when one exists, otherwise the Researchflow worker principal.
