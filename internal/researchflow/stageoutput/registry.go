@@ -156,10 +156,10 @@ type ExecutionIdentity struct {
 // Envelope is the frozen Stage Provider Result boundary. Payload and
 // QualitySummary remain raw until the exact Registry entry validates them.
 type Envelope struct {
-	RunRef          string          `json:"run_ref"`
-	StageRef        string          `json:"stage_ref"`
-	AttemptRef      string          `json:"attempt_ref"`
-	StageCode       string          `json:"stage_code"`
+	RunRef         string          `json:"run_ref"`
+	StageRef       string          `json:"stage_ref"`
+	AttemptRef     string          `json:"attempt_ref"`
+	StageCode      string          `json:"stage_code"`
 	OutputType     string          `json:"output_type"`
 	SchemaVersion  string          `json:"schema_version"`
 	Payload        json.RawMessage `json:"payload"`
