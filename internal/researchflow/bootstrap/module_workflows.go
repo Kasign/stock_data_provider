@@ -251,20 +251,24 @@ func BuildModuleWorkflowSet(
 		if allPresent {
 			orderedDescriptors := make([]stageport.OutputRegistryDescriptor, 0, len(requiredCodes))
 			discriminators := make([][3]string, 0, len(requiredCodes))
-			versions := make([]string, 0, len(requiredCodes))
+			fingerprints := make([]string, 0, len(requiredCodes))
 			for _, code := range requiredCodes {
 				descriptor, ok := quantDescriptors[code]
 				if !ok || len(descriptor.Entries) != 1 {
 					return nil, fmt.Errorf("Quant combined workflow has invalid Output Registry descriptor for Stage %q", code)
 				}
 				entry := descriptor.Entries[0]
+				registry, found := outputs.forStage(code)
+				if !found {
+					return nil, fmt.Errorf("Quant combined workflow has no Output Registry for Stage %q", code)
+				}
 				orderedDescriptors = append(orderedDescriptors, descriptor)
 				discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
 				fingerprints = append(fingerprints, registry.Fingerprint())
 			}
 			contract := quantResearchTemplateContract{
-				SMAOutputRegistryFingerprint: versions[0], FactorOutputRegistryFingerprint: versions[1],
-				TrendOutputRegistryFingerprint: versions[2], RiskOutputRegistryFingerprint: versions[3], StrategyOutputRegistryFingerprint: versions[4],
+				SMAOutputRegistryFingerprint: fingerprints[0], FactorOutputRegistryFingerprint: fingerprints[1],
+				TrendOutputRegistryFingerprint: fingerprints[2], RiskOutputRegistryFingerprint: fingerprints[3], StrategyOutputRegistryFingerprint: fingerprints[4],
 								SMAStageCode:            requiredCodes[0], FactorStageCode: requiredCodes[1],
 				TrendStageCode: requiredCodes[2], RiskStageCode: requiredCodes[3], StrategyStageCode: requiredCodes[4],
 				StageDescriptors: orderedDescriptors, StageDiscriminators: discriminators,
