@@ -34,7 +34,6 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.code+"_"+tc.metricStatus, func(t *testing.T) {
 			output := FactorOutput{
-				SchemaVersion:      FactorSchemaVersion,
 				ResultID:           factorStageTestResultID,
 				SnapshotRef:        "snapshot:factor-stage-schema",
 				MetricCode:         tc.code,
@@ -56,7 +55,6 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 			validateStageSchemaInstance(t, outputSchema, encoded)
 
 			quality := FactorQualitySummary{
-				SchemaVersion:         FactorQualitySchemaVersion,
 				MetricCode:            tc.code,
 				QualityStatus:         "valid",
 				CalendarQualityStatus: "valid",
@@ -76,7 +74,6 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 
 func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 	base := FactorOutput{
-		SchemaVersion:      FactorSchemaVersion,
 		ResultID:           factorStageTestResultID,
 		SnapshotRef:        "snapshot:factor-stage-schema",
 		MetricCode:         "momentum_5d",
@@ -94,9 +91,7 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 	mutations := []struct {
 		name   string
 		mutate func(*FactorOutput)
-	}{
-		{"unknown schema version", func(o *FactorOutput) { o.SchemaVersion = "2.0.0" }},
-		{"derived result id", func(o *FactorOutput) { o.ResultID = "factor-result-1" }},
+	}{		{"derived result id", func(o *FactorOutput) { o.ResultID = "factor-result-1" }},
 		{"blank snapshot ref", func(o *FactorOutput) { o.SnapshotRef = " snapshot " }},
 		{"unsupported metric code", func(o *FactorOutput) { o.MetricCode = "momentum_60d" }},
 		{"wrong period", func(o *FactorOutput) { o.Period = "20d" }},
@@ -118,7 +113,7 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 			}
 		})
 	}
-	if err := ValidateFactorStageOutputJSON([]byte(`{"schema_version":"1.0.0","unexpected":true}`)); err == nil {
+	if err := ValidateFactorStageOutputJSON([]byte(`{"unexpected":true}`)); err == nil {
 		t.Fatal("output with unknown field unexpectedly passed")
 	}
 	if err := ValidateFactorStageOutputJSON(append(mustMarshalStageJSON(t, base), []byte(`{}`)...)); err == nil {
@@ -128,7 +123,6 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 
 func TestFactorQualitySummaryValidatorRejectsContractViolations(t *testing.T) {
 	base := FactorQualitySummary{
-		SchemaVersion:         FactorQualitySchemaVersion,
 		MetricCode:            "momentum_20d",
 		QualityStatus:         "valid",
 		CalendarQualityStatus: "valid",
