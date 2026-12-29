@@ -1,0 +1,24 @@
+{
+  "factor_code": "momentum_20d",
+  "snapshot_ref": "data_snapshot:sha256:abc",
+  "forward_return_trading_days": 5,
+  "decision_date": "2026-11-23",
+  "decision_as_of": "2026-11-23T07:59:59Z",
+  "research_system_as_of": "2026-11-30T16:00:00Z",
+  "forward_return_start_date": "2026-11-24",
+  "forward_return_end_date": "2026-11-30",
+  "sample_count": 20,
+  "rank_ic_status": "completed",
+  "rank_ic": 0.625,
+  "group_count": 3,
+  "group_return_status": "completed",
+  "groups": [
+    {"group": 1, "sample_count": 7, "return": "0.010000000000"},
+    {"group": 2, "sample_count": 7, "return": "0.020000000000"},
+    {"group": 3, "sample_count": 6, "return": "0.030000000000"}
+  ],
+  "top_bottom_spread": "0.020000000000",
+  "exclusions": [
+    {"symbol": "600001.SH", "reason_code": "feature_window_unavailable"}
+  ]
+}
