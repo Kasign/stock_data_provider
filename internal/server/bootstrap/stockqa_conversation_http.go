@@ -15,11 +15,11 @@ import (
 )
 
 // stockQAConversationHTTPHandler 只负责问股历史记录的 HTTP 映射。
-// 会话和消息仍由 StockQA Repository 持久化，Owner 身份只从认证上下文读取。
+// 会话和消息通过 StockQA Application 读写，Owner 身份只从认证上下文读取。
 type stockQAConversationHTTPHandler struct {
 	authenticator ownerSessionRequestAuthenticator
 	cookieName    string
-	conversations  *stockqa.ConversationApplication
+	conversations *stockqa.ConversationApplication
 	application   *stockqa.QuestionApplication
 }
 
@@ -57,7 +57,7 @@ type stockQAMessageItem struct {
 
 func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
 	if owner == nil || owner.authenticator == nil || owner.conversationApplication == nil || owner.cookie.Name == "" {
-		return nil, errors.New("Owner Session and StockQA conversation repository are required")
+		return nil, errors.New("Owner Session and StockQA conversation application are required")
 	}
 
 	handler := &stockQAConversationHTTPHandler{
@@ -186,7 +186,7 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 	h.writeJSON(w, http.StatusOK, response)
 }
 
-// create 使用服务端生成的会话 ID 和可信服务端时间创建空会话。
+// create 将经过 HTTP 校验的标题交给 StockQA 应用，由模块生成会话 ID 和创建时间。
 func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
@@ -220,9 +220,6 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		return
 	}
 	title := strings.TrimSpace(input.Title)
-	if title == "" {
-		title = "新建问股"
-	}
 	if utf8.RuneCountInString(title) > 255 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "stockqa.invalid_conversation_title",
@@ -241,7 +238,7 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
 }
 
-// get 读取单个会话；Repository 会再次按 OwnerSubject 过滤，避免 ID 猜测越权。
+// get 读取单个会话；StockQA 应用和 Repository 都按 OwnerSubject 过滤，避免 ID 猜测越权。
 func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Request) {
 	ownerSubject, ok := h.ownerSubject(r)
 	if !ok {
