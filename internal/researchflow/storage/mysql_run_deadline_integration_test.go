@@ -67,9 +67,9 @@ func TestMariaDBExpireRunDeadlineAtomicallyTimesOutPendingStages(t *testing.T) {
 		},
 		Fingerprint: "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "run-v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "deadline-expire-template", TemplateVersion: "v1",
+			TemplateRef: "deadline-expire-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "deadline-expire-" + suffix,
 		},
@@ -79,7 +79,7 @@ func TestMariaDBExpireRunDeadlineAtomicallyTimesOutPendingStages(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "deadline-expire-template", Version: "v1", Fingerprint: templateFingerprint,
+			Ref: "deadline-expire-template", Fingerprint: templateFingerprint,
 			Stages: []template.ResolvedStage{{
 				Definition: template.StageDefinition{
 					Code:        "context",
@@ -138,7 +138,7 @@ func TestMariaDBExpireRunDeadlineAtomicallyTimesOutPendingStages(t *testing.T) {
 	}
 	finalizer, err := application.NewDeadlineFinalizer(
 		repository, databaseClock, deadlineFinalizerIntegrationIDs{prefix: "deadline-finalize-" + suffix},
-		application.DeadlineFinalizerConfig{SummarySchemaVersion: "1.0.0"},
+		application.DeadlineFinalizerConfig{},
 	)
 	if err != nil {
 		t.Fatalf("create Researchflow deadline finalizer: %v", err)
