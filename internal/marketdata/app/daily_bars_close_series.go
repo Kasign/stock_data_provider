@@ -221,12 +221,6 @@ func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Sn
 				fmt.Sprintf("daily-bars close snapshot bar %d quality %q is not admissible for the first SMA input; valid is required", index, bar.QualityStatus),
 			)
 		}
-		if strings.TrimSpace(bar.NormalizationVersion) == "" {
-			return DailyBarsCloseSeriesInput{}, inputError(
-				CloseSeriesInputQualityInvalid,
-				fmt.Sprintf("daily-bars close snapshot bar %d has no normalization version", index),
-			)
-		}
 		// 这里的 PIT 判断已经由上游 Reader 按来源业务可用时间完成。
 		// FetchedAt/NormalizedAt/RecordedAt/SystemObservedAt 只记录本系统何时获取、处理和观察到数据，
 		// 允许晚于研究 cutoff；不能因为事后补采历史日线就把真实历史数据排除。
