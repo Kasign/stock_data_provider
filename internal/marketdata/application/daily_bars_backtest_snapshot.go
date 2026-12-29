@@ -53,7 +53,7 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("build full daily-bars backtest input: %w", err)
 	}
 	// 预热独立读取并保存；任何预热失败都只降低指标可评估性，不阻断正式回测。
-	input.Payload.Warmup = c.buildWarmup(ctx, query)
+	input.Payload.Warmup = c.buildWarmup(ctx, query, input.Payload.Bars[0].TradeDate)
 	snapshot, err := app.BuildDailyBarsBacktestSnapshot(input, caller, purpose)
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("build daily-bars backtest snapshot: %w", err)
@@ -69,7 +69,7 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 }
 
 
-func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery) app.DailyBarsBacktestWarmup {
+func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery, firstBacktestDate string) app.DailyBarsBacktestWarmup {
 	cutoff := query.SystemObservedAtCutoff
 	warmup := app.DailyBarsBacktestWarmup{
 		Status: "unavailable", CalendarQualityStatus: app.QualityUnknown,
@@ -82,7 +82,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		warmup.Warnings = append(warmup.Warnings, "warmup_pit_cutoff_unavailable")
 		return warmup
 	}
-	start, err := time.Parse("2006-01-02", query.StartDate)
+	start, err := time.Parse("2006-01-02", firstBacktestDate)
 	if err != nil {
 		warmup.Warnings = append(warmup.Warnings, "warmup_start_date_invalid")
 		return warmup
@@ -108,7 +108,7 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		dates := make([]string, 0, len(candidate.TradingDates))
 		for _, date := range candidate.TradingDates {
 			parsed, parseErr := time.Parse("2006-01-02", date)
-			if parseErr == nil && parsed.Format("2006-01-02") == date && date < query.StartDate && date >= rangeStart && date <= end.Format("2006-01-02") {
+			if parseErr == nil && parsed.Format("2006-01-02") == date && date < firstBacktestDate && date >= rangeStart && date <= end.Format("2006-01-02") {
 				dates = append(dates, date)
 			}
 		}
