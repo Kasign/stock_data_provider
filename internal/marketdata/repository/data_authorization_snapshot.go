@@ -270,10 +270,7 @@ func (s *Store) ReadDataAuthorizedCrossSectionalResearchBatchSnapshot(
 	snapshot.SnapshotRef = snapshotRef
 	snapshot.ManifestFingerprint = row.manifestFingerprint
 	snapshot.PayloadFingerprint = row.payloadFingerprint
-	if false {
-		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, ErrCrossSectionalResearchBatchSnapshotConflict
-	}
-	if err := snapshot.Verify(); err != nil {
+		if err := snapshot.Verify(); err != nil {
 		return app.DataAuthorizationDecision{}, app.CrossSectionalResearchBatchSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: %v", ErrCrossSectionalResearchBatchSnapshotConflict, err)
 	}
 	manifest, payload, err := canonicalCrossSectionalResearchBatchSnapshotJSON(snapshot)
