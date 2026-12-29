@@ -144,7 +144,7 @@ func (s DailyBarsBacktestSnapshot) Verify() error {
 }
 
 func validateBacktestPayload(p DailyBarsBacktestPayload) error {
-	if (p.SchemaVersion != DailyBarsBacktestPayloadSchemaVersion && p.SchemaVersion != "2.0.0") ||
+	if p.SchemaVersion != DailyBarsBacktestPayloadSchemaVersion ||
 		p.PayloadKind != DailyBarsBacktestPayloadKind ||
 		!validDailyBarsCloseSeriesNonBlank(p.Symbol) || p.Interval != "1d" || !validCloseSeriesDate(p.StartDate) ||
 		!validCloseSeriesDate(p.EndDate) || p.StartDate > p.EndDate || p.AdjustmentBasis != AdjustmentNone ||
@@ -166,10 +166,8 @@ func validateBacktestPayload(p DailyBarsBacktestPayload) error {
 	if len(p.ExcludedBars) > 0 && p.QualityStatus != QualityDegraded {
 		return errors.New("backtest payload with excluded bars must be degraded")
 	}
-	if p.SchemaVersion == DailyBarsBacktestPayloadSchemaVersion {
-		if err := validateBacktestWarmup(p); err != nil {
-			return err
-		}
+	if err := validateBacktestWarmup(p); err != nil {
+		return err
 	}
 	for i, excluded := range p.ExcludedBars {
 		if excluded.Reason == "" || (excluded.TradeDate != "" && !validCloseSeriesDate(excluded.TradeDate)) {

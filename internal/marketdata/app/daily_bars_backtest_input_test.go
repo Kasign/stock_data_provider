@@ -307,26 +307,14 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	}
 }
 
-func TestDailyBarsBacktestSnapshotKeepsLegacyPayloadFingerprintStable(t *testing.T) {
+func TestDailyBarsBacktestPayloadRejectsLegacySchemaVersion(t *testing.T) {
 	query, read := validDailyBarsBacktestFixture()
 	input, err := BuildDailyBarsBacktestInput(query, read)
 	if err != nil {
 		t.Fatal(err)
 	}
 	input.Payload.SchemaVersion = "2.0.0"
-	input.Payload.Warmup = DailyBarsBacktestWarmup{}
-	snapshot, err := BuildDailyBarsBacktestSnapshot(input, "principal:owner", "quant_analysis")
-	if err != nil {
-		t.Fatalf("legacy 2.0 snapshot should remain verifiable: %v", err)
-	}
-	if err := snapshot.Verify(); err != nil {
-		t.Fatalf("legacy 2.0 snapshot Verify() failed: %v", err)
-	}
-	raw, err := json.Marshal(snapshot.Payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), "\"warmup\"") {
-		t.Fatalf("legacy payload fingerprint input must not gain a warm-up field: %s", raw)
+	if err := validateBacktestPayload(input.Payload); err == nil {
+		t.Fatal("legacy 2.0 payload must be rejected")
 	}
 }
