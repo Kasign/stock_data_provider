@@ -297,6 +297,15 @@ func validateBacktestSourceBinding(p DailyBarsBacktestPayload, sources []DailyBa
 	return nil
 }
 
+func allBacktestWarmupBarsMatchDates(bars []DailyBarsBacktestBar, tradingDates map[string]bool) bool {
+	for _, bar := range bars {
+		if !tradingDates[bar.TradeDate] {
+			return false
+		}
+	}
+	return true
+}
+
 func allBacktestWarmupBarsValid(bars []DailyBarsBacktestBar) bool {
 	for _, bar := range bars {
 		if bar.QualityStatus != QualityValid {
@@ -370,7 +379,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	previous = ""
 	for index, bar := range w.Bars {
 		if !validCloseSeriesDate(bar.TradeDate) || bar.TradeDate < w.StartDate || bar.TradeDate > w.EndDate ||
-			bar.TradeDate >= p.Bars[0].TradeDate || !tradingDateSet[bar.TradeDate] ||
+			bar.TradeDate >= p.Bars[0].TradeDate ||
 			(previous != "" && bar.TradeDate <= previous) {
 			return fmt.Errorf("backtest warm-up bar %d date is invalid or unordered", index)
 		}
@@ -412,6 +421,7 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	if w.Status == "available" && (len(w.Bars) != len(w.TradingDates) ||
 		len(w.ExcludedBars) != 0 || w.CoverageEvidence.ExpectedTradingDays != len(w.TradingDates) ||
 		len(w.Bars) == 0 || !allBacktestWarmupBarsValid(w.Bars) ||
+		!allBacktestWarmupBarsMatchDates(w.Bars, tradingDateSet) ||
 		!w.CoverageEvidence.CoverageSufficient || w.CalendarQualityStatus != QualityValid ||
 		w.CoverageEvidence.CalendarQualityStatus != QualityValid ||
 		!validDailyBarsCloseSeriesNonBlank(w.CoverageTradingCalendarRef)) {
