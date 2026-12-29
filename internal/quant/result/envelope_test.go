@@ -146,7 +146,7 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
-		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "trend-algorithm.v1",
+		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
@@ -202,7 +202,7 @@ func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
-		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "trend-algorithm.v1",
+		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
@@ -242,7 +242,7 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
-		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "trend-algorithm.v1",
+		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t), InputSnapshotRefs: []string{"snapshot:envelope-test"},
 	}, payloadJSON)
@@ -314,7 +314,7 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed", SchemaVersion: "1.0.0",
-		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "trend-algorithm.v1",
+		PayloadAlgorithmVersion: "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:a", "snapshot:b"},
