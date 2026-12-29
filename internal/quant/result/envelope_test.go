@@ -87,7 +87,7 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertEnvelopeGolden(t, "quant-result-envelope-trend-1.0.0.golden.json", envelope)
+	assertEnvelopeGolden(t, "quant-result-envelope-trend.golden.json", envelope)
 	if envelope.ResultID != manifestValue.ResultID ||
 		envelope.ResultType != "trend" ||
 		envelope.AuthorizationRef != "authorization-ref:current" {
