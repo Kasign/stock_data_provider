@@ -78,6 +78,10 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	if err != nil {
 		return nil, fmt.Errorf("load Quant strategy version %s/%d: %w", stage.StrategyRef, stage.StrategyVersion, err)
 	}
+	if version.StrategyRef != stage.StrategyRef || version.Number != stage.StrategyVersion {
+		return nil, fmt.Errorf("Quant strategy version reader returned %s/%d for requested %s/%d",
+			version.StrategyRef, version.Number, stage.StrategyRef, stage.StrategyVersion)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
