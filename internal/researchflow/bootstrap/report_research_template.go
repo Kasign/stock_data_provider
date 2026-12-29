@@ -132,7 +132,6 @@ func buildReportResearchOutputRegistry(
 	prepareEntry, ok := newsPrepare.Entry(
 		newsstagecontract.PrepareEvidenceStageCode,
 		newsstagecontract.PrepareEvidenceOutputType,
-		newsstagecontract.PrepareEvidenceSchemaVersion,
 	)
 	if !ok {
 		return nil, errors.New("report.research News Prepare Evidence Output Registry entry is missing")
@@ -143,7 +142,7 @@ func buildReportResearchOutputRegistry(
 	entries := make([]stageport.OutputEntry, 0, 5)
 	entries = append(entries, stageport.OutputEntry{
 		StageCode: prepareEntry.StageCode, OutputType: prepareEntry.OutputType,
-		SchemaVersion: prepareEntry.SchemaVersion, PayloadSchemaRef: prepareEntry.PayloadSchemaRef,
+		PayloadSchemaRef: prepareEntry.PayloadSchemaRef,
 		QualitySummarySchemaRef: prepareEntry.QualitySummarySchemaRef,
 		PayloadValidator:        func(raw json.RawMessage) error { return prepareEntry.PayloadValidator.ValidateJSON(raw) },
 		QualitySummaryValidator: func(raw json.RawMessage) error { return prepareEntry.QualitySummaryValidator.ValidateJSON(raw) },
