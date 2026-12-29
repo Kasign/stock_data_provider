@@ -22,7 +22,6 @@ type resultManifestGolden struct {
 type authorizationGolden struct {
 	AuthorizationRef json.RawMessage `json:"authorization_ref"`
 	PolicySnapshot   struct {
-		SchemaVersion string `json:"schema_version"`
 		SnapshotRef   string `json:"snapshot_ref"`
 		Policies      []struct {
 			PolicyType    string `json:"policy_type"`
@@ -55,21 +54,21 @@ func TestQuantResultManifestAndAuthorizationGolden(t *testing.T) {
 		t.Fatalf("decode authorization golden: %v", err)
 	}
 
-	manifestSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "QNT-CTR-005-result-manifest-1.0.0.schema.json")))
+	manifestSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "QNT-CTR-005-result-manifest.schema.json")))
 	if err != nil {
 		t.Fatalf("compile QNT-CTR-005 schema: %v", err)
 	}
 	if err := validateJSONSchemaInstance(manifestSchema, manifestGolden.Manifest); err != nil {
 		t.Fatalf("validate QNT-CTR-005 manifest: %v", err)
 	}
-	authorizationSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "GOV-CTR-006-authorization-ref-1.0.0.schema.json")))
+	authorizationSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "GOV-CTR-006-authorization-ref.schema.json")))
 	if err != nil {
 		t.Fatalf("compile GOV-CTR-006 schema: %v", err)
 	}
 	if err := validateJSONSchemaInstance(authorizationSchema, authorization.AuthorizationRef); err != nil {
 		t.Fatalf("validate Quant AuthorizationRef: %v", err)
 	}
-	policySnapshotSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "GOV-CTR-006-policy-snapshot-1.0.0.schema.json")))
+	policySnapshotSchema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "GOV-CTR-006-policy-snapshot.schema.json")))
 	if err != nil {
 		t.Fatalf("compile GOV-CTR-006 policy snapshot schema: %v", err)
 	}
@@ -157,7 +156,7 @@ func TestQuantResultManifestAndAuthorizationGolden(t *testing.T) {
 }
 
 func TestQuantResultManifestSchemaAllowsEmptySnapshotAndRejectsInvalidIdentity(t *testing.T) {
-	schema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "QNT-CTR-005-result-manifest-1.0.0.schema.json")))
+	schema, err := compileJSONSchema(readPlanningFixture(t, filepath.Join("schema", "QNT-CTR-005-result-manifest.schema.json")))
 	if err != nil {
 		t.Fatalf("compile QNT-CTR-005 schema: %v", err)
 	}
@@ -179,8 +178,8 @@ func TestQuantResultManifestSchemaAllowsEmptySnapshotAndRejectsInvalidIdentity(t
 	}
 
 	invalid := []string{
-		`{"result_id":"quant_result:sha256:invalid","manifest_fingerprint":"invalid","result_type":"stock","schema_version":"1.0.0","system_as_of":"2026-11-06T05:02:00Z","input_snapshot_refs":[],"result_fingerprint":"invalid"}`,
-		`{"result_id":"quant_result:sha256:29e81fdc80342387b910ab2c50a2732e5010defc7ce3e8030de316b37f4b8299","manifest_fingerprint":"29e81fdc80342387b910ab2c50a2732e5010defc7ce3e8030de316b37f4b8299","result_type":"stock","schema_version":"1.0.0","system_as_of":"not-a-time","input_snapshot_refs":["snapshot-a"],"result_fingerprint":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`,
+		`{"result_id":"quant_result:sha256:invalid","manifest_fingerprint":"invalid","result_type":"stock","system_as_of":"2026-11-06T05:02:00Z","input_snapshot_refs":[],"result_fingerprint":"invalid"}`,
+		`{"result_id":"quant_result:sha256:29e81fdc80342387b910ab2c50a2732e5010defc7ce3e8030de316b37f4b8299","manifest_fingerprint":"29e81fdc80342387b910ab2c50a2732e5010defc7ce3e8030de316b37f4b8299","result_type":"stock","system_as_of":"not-a-time","input_snapshot_refs":["snapshot-a"],"result_fingerprint":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}`,
 	}
 	for _, instance := range invalid {
 		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {

@@ -55,15 +55,15 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 		validate   func() error
 	}{
 		{
-			name: "Factor QuantMetric", schemaFile: "QNT-CTR-004-factor-quant-metric-1.0.0.schema.json",
+			name: "Factor QuantMetric", schemaFile: "QNT-CTR-004-factor-quant-metric.schema.json",
 			value: factorResult,
 		},
 		{
-			name: "TrendResult", schemaFile: "QNT-CTR-004-trend-result-1.0.0.schema.json",
+			name: "TrendResult", schemaFile: "QNT-CTR-004-trend-result.schema.json",
 			value: trendResult, validate: trendResult.Validate,
 		},
 		{
-			name: "RiskDecision", schemaFile: "QNT-CTR-004-risk-decision-1.0.0.schema.json",
+			name: "RiskDecision", schemaFile: "QNT-CTR-004-risk-decision.schema.json",
 			value: riskDecision, validate: riskDecision.Validate,
 		},
 	}
@@ -88,7 +88,7 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 }
 
 func TestRiskDecisionSchemaRejectsEmptyReasonsAndAllowsEmptyInputRefs(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
 	instance := []byte(`{
 		"decision_id":"risk-decision-schema-001",
 		"status":"unknown",

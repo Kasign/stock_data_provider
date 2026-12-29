@@ -22,7 +22,7 @@ func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	schema := compileQuantSchemaFile(t, "QNT-CTR-007-factor-research-series-payload-1.0.0.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-007-factor-research-series-payload.schema.json")
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelopeSchema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope-1.0.0.schema.json")
+	envelopeSchema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	if err := validateJSONSchemaInstance(envelopeSchema, envelopeJSON); err != nil {
 		t.Fatalf("Envelope violates Schema: %v", err)
 	}
