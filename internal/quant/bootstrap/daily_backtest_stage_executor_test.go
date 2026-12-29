@@ -416,3 +416,37 @@ func TestDailyBacktestStageExecutorDegradesButContinuesWithoutWarmup(t *testing.
 		}
 	}
 }
+
+
+func TestDailyBacktestStageExecutorCutsWarmupWindowAtMissingTradingDay(t *testing.T) {
+	fixture, executor, request := newDailyBacktestStageFixture(t, false)
+	warmup := &fixture.snapshot.Payload.Warmup
+	warmup.Bars = warmup.Bars[:len(warmup.Bars)-1]
+	warmup.Status = "degraded"
+	warmup.CoverageEvidence.CoverageSufficient = false
+	warmup.ExcludedBars = []quantcontract.DailyBarsBacktestExcludedBar{{
+		TradeDate: warmup.TradingDates[len(warmup.TradingDates)-1],
+		SourceRef: "source_backtest_test", Reason: "missing_daily_bar",
+	}}
+	warmup.Warnings = []string{"one warm-up trading day is missing"}
+
+	result, err := executor.ExecuteStage(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ExecuteStage() error = %v", err)
+	}
+	if result.StageStatus != stageport.StageDegraded || result.ProviderResult == nil {
+		t.Fatalf("partial warm-up should preserve a degraded formal backtest: %+v", result)
+	}
+	var output quantstage.DailyBacktestOutput
+	if err := json.Unmarshal(result.ProviderResult.Payload, &output); err != nil {
+		t.Fatal(err)
+	}
+	if output.Warmup.Status != "degraded" || len(output.Result.Daily) != len(fixture.snapshot.Payload.Bars) {
+		t.Fatalf("warm-up gap must not change the formal ledger range: %+v", output)
+	}
+	for _, outcome := range output.Result.DecisionOutcomes {
+		if outcome.DecisionDate == "2026-01-01" && outcome.Status != "not_evaluable" {
+			t.Fatalf("indicator history must reset after the missing warm-up trading day: %+v", outcome)
+		}
+	}
+}
