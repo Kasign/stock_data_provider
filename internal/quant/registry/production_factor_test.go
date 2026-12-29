@@ -22,7 +22,7 @@ func TestNewProductionRegistryRegistersDecimalFactors(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.code, func(t *testing.T) {
-			entry, err := registry.LookupActive(tc.code, ProductionFactorSchemaVersion)
+			entry, err := registry.LookupActive(tc.code)
 			if err != nil {
 				t.Fatalf("LookupActive(%s) error = %v", tc.code, err)
 			}
