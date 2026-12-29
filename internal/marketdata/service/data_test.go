@@ -2711,7 +2711,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
-	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
+		svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.ChipDistribution(context.Background(), "600519")
 		if err != nil || hit || p.chipCalls != 1 {
 			t.Fatalf("invalid cached chip ratio should trigger provider refresh: hit=%v calls=%d err=%v", hit, p.chipCalls, err)
@@ -2740,7 +2740,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
-	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
+		svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.CapitalFlow(context.Background(), "600519")
 		if err != nil || hit || p.flowCalls != 1 {
 			t.Fatalf("incomplete cached five-day sum should trigger provider refresh: hit=%v calls=%d err=%v", hit, p.flowCalls, err)
@@ -2808,7 +2808,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
-	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
+		svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.ChipDistribution(context.Background(), "600519")
 		if err != nil || hit || p.chipCalls != 1 || got.QualityStatus != model.QualityDegraded {
 			t.Fatalf("legacy valid chip cache must be refreshed and downgraded: hit=%v calls=%d got=%+v err=%v", hit, p.chipCalls, got, err)
@@ -2833,7 +2833,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 		svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
 			ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 		svc.SetChipDistributionProviders([]provider.ChipDistributionProvider{p})
-	svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
+		svc.SetCapitalFlowProviders([]provider.CapitalFlowProvider{p})
 		got, hit, err := svc.CapitalFlow(context.Background(), "600519")
 		if err != nil || hit || p.flowCalls != 1 || got.QualityStatus != model.QualityDegraded {
 			t.Fatalf("legacy valid capital-flow cache must be refreshed and downgraded: hit=%v calls=%d got=%+v err=%v", hit, p.flowCalls, got, err)
