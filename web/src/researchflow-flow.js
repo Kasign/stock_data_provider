@@ -395,6 +395,8 @@ export function projectDailyBacktestView(response) {
       !Array.isArray(payload.coverage_evidence.warnings) || !Array.isArray(payload.excluded_bars) ||
       !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
       !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
+      !payload.result.daily[0] || typeof payload.result.daily[0].trade_date !== "string" ||
+      !DATE_PATTERN.test(payload.result.daily[0].trade_date) ||
       !Array.isArray(payload.result.trades) || !Array.isArray(payload.result.decision_outcomes) ||
       !Array.isArray(payload.result.limitations) ||
       typeof payload.result.final_equity !== "string" ||
@@ -448,7 +450,7 @@ export function projectDailyBacktestView(response) {
           value.excluded_bar_count !== 0 || !coverage.coverage_sufficient ||
           coverage.calendar_quality_status !== "valid" ||
           coverage.expected_trading_days !== 20 || coverage.requested_limit !== 20 ||
-          coverage.minimum_required_bars < 1 || !coverage.coverage_basis ||
+          coverage.minimum_required_bars < 1 || coverage.minimum_required_bars > 20 || !coverage.coverage_basis ||
           value.calendar_quality_status !== "valid" ||
           typeof value.coverage_trading_calendar_ref !== "string" || !value.coverage_trading_calendar_ref)) {
       throw fail("完整预热摘要的覆盖证据不完整");
