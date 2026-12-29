@@ -30,8 +30,6 @@ func testManifestWith(t *testing.T, scope, securityID, qualityStatus string) man
 		Period:               "20d",
 		QualityStatus:        qualityStatus,
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "momentum.v1",
 		ParameterFingerprint: "sha256:parameter-fingerprint",
 		SystemAsOf:           time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC),
@@ -54,8 +52,6 @@ func testManifestWithoutSnapshots(t *testing.T) manifest.Manifest {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "pure.v1",
 		ParameterFingerprint: "sha256:pure-parameters",
 		SystemAsOf:           time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC),
@@ -69,7 +65,6 @@ func testManifestWithoutSnapshots(t *testing.T) manifest.Manifest {
 
 func validRefInput() RefInput {
 	return RefInput{
-		SchemaVersion:    "1.0.0",
 		AuthorizationRef: "opaque-authorization-ref",
 		CreatedAt:        time.Date(2026, 11, 9, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60)),
 	}
@@ -133,7 +128,6 @@ func TestBuildRefRejectsInvalidMetadataAndManifest(t *testing.T) {
 		name   string
 		mutate func(*RefInput)
 	}{
-		{"invalid DTO schema version", func(v *RefInput) { v.SchemaVersion = "v1" }},
 		{"missing authorization ref", func(v *RefInput) { v.AuthorizationRef = "" }},
 		{"missing created at", func(v *RefInput) { v.CreatedAt = time.Time{} }},
 	}
@@ -175,7 +169,7 @@ func TestBuildRefMatchesQNTCTR004Golden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goldenBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "quant-result-ref-1.0.0.golden.json"))
+	goldenBytes, err := os.ReadFile(filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "quant-result-ref.golden.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +187,7 @@ func TestBuildRefMatchesQNTCTR004Golden(t *testing.T) {
 }
 
 func TestBuildRefOutputMatchesQNTCTR004Schema(t *testing.T) {
-	schemaPath := filepath.Join("..", "..", "..", "doc", "quant", "schema", "QNT-CTR-004-quant-result-ref-1.0.0.schema.json")
+	schemaPath := filepath.Join("..", "..", "..", "doc", "quant", "schema", "QNT-CTR-004-quant-result-ref.schema.json")
 	schemaDocument, err := os.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("read QuantResultRef schema: %v", err)
@@ -326,7 +320,7 @@ func TestBuildRefRejectsBlankOrNonCanonicalMetadata(t *testing.T) {
 }
 
 func TestQuantResultRefSchemaMatchesGoCanonicalTextAndIdentityRules(t *testing.T) {
-	schemaPath := filepath.Join("..", "..", "..", "doc", "quant", "schema", "QNT-CTR-004-quant-result-ref-1.0.0.schema.json")
+	schemaPath := filepath.Join("..", "..", "..", "doc", "quant", "schema", "QNT-CTR-004-quant-result-ref.schema.json")
 	schemaDocument, err := os.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("read QuantResultRef schema: %v", err)
