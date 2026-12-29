@@ -21,10 +21,8 @@ var (
 	ErrFanoutTemplateSelectorUnavailable = errors.New("notification: fanout template selector is unavailable")
 )
 
-// SubscriptionFilterMatcher must resolve the exact (event_type, filter_schema_version)
-// pair, validate the filter document against that registered schema, and evaluate only
-// its declared semantics. It must not fall back to another version or interpret arbitrary
-// JSON as a query language.
+// SubscriptionFilterMatcher validates the filter document for the event type and evaluates
+// only its declared semantics. It must not interpret arbitrary JSON as a query language.
 type SubscriptionFilterMatcher interface {
 	Matches(ctx context.Context, event domain.EventEnvelope, subscription domain.Subscription) (bool, error)
 }
@@ -38,7 +36,7 @@ type FanoutChannelConfigSelector interface {
 // FanoutTemplateVersionSelector resolves an immutable template version compatible
 // with the Event's exact event_type and schema_version.
 type FanoutTemplateVersionSelector interface {
-	ResolveForFanout(ctx context.Context, templateID, eventType, schemaVersion string) (int64, error)
+	ResolveForFanout(ctx context.Context, templateID, eventType string) (int64, error)
 }
 
 // ProductionFanoutPlanFactory builds a deterministic immutable DeliveryPlan from
@@ -108,7 +106,7 @@ func (f *ProductionFanoutPlanFactory) Build(
 	}
 
 	templateVersion, err := f.templates.ResolveForFanout(
-		ctx, subscription.TemplateID, event.EventType, event.SchemaVersion,
+		ctx, subscription.TemplateID, event.EventType,
 	)
 	if err != nil {
 		return FanoutPlanDecision{}, err
@@ -161,13 +159,7 @@ func validateFanoutSubscription(event domain.EventEnvelope, subscription domain.
 	}
 	filters := bytes.TrimSpace(subscription.Filters)
 	if len(filters) == 0 || bytes.Equal(filters, []byte("null")) {
-		if subscription.FilterSchemaVersion != "" {
-			return domain.ErrInvalidSubscription
-		}
 		return nil
-	}
-	if subscription.FilterSchemaVersion == "" || subscription.FilterSchemaVersion != strings.TrimSpace(subscription.FilterSchemaVersion) {
-		return domain.ErrInvalidSubscription
 	}
 	if err := domain.ValidateSubscriptionFilterDocument(subscription.Filters); err != nil {
 		return fmt.Errorf("%w: invalid filter document: %v", domain.ErrInvalidSubscription, err)
