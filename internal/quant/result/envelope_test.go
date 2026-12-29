@@ -75,8 +75,6 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
@@ -92,7 +90,6 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 	assertEnvelopeGolden(t, "quant-result-envelope-trend-1.0.0.golden.json", envelope)
 	if envelope.ResultID != manifestValue.ResultID ||
 		envelope.ResultType != "trend" ||
-		envelope.PayloadSchemaVersion != manifestValue.PayloadSchemaVersion ||
 		envelope.AuthorizationRef != "authorization-ref:current" {
 		t.Fatalf("Envelope did not project Manifest metadata: %+v", envelope)
 	}
@@ -122,8 +119,6 @@ func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "risk-evaluator.v1",
 		ParameterFingerprint: "sha256:risk-parameters",
 		SystemAsOf:           envelopeTestTime(t),
@@ -186,14 +181,14 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 
 func TestDecodePayloadRejectsUnregisteredTypeAndVersion(t *testing.T) {
 	valid := json.RawMessage(`{"trend_code":"x"}`)
-	if _, err := DecodePayload("stock", "1.0.0", valid); !errors.Is(err, ErrUnsupportedPayload) {
+	if _, err := DecodePayload("stock", valid); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unregistered result_type error = %v", err)
 	}
-	if _, err := DecodePayload("trend", "9.9.9", valid); !errors.Is(err, ErrUnsupportedPayload) {
-		t.Fatalf("unregistered payload version error = %v", err)
+	if _, err := DecodePayload("trend", valid); !errors.Is(err, ErrUnsupportedPayload) {
+		t.Fatalf("unexpected trend payload decode error = %v", err)
 	}
 	unknownField := json.RawMessage(`{"trend_code":"x","unknown":"value"}`)
-	if _, err := DecodePayload("trend", "1.0.0", unknownField); err == nil {
+	if _, err := DecodePayload("trend", unknownField); err == nil {
 		t.Fatal("strict Trend payload decoder accepted an unknown field")
 	}
 }
@@ -263,8 +258,8 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 		t.Fatal(err)
 	}
 
-	duplicateTopLevel := strings.Replace(string(encoded), "{", `{"schema_version":"1.0.0",`, 1)
-	escapedDuplicate := strings.Replace(string(encoded), "{", `{"schema_\u0076ersion":"1.0.0",`, 1)
+	duplicateTopLevel := strings.Replace(string(encoded), "{", `{"result_type":"trend",`, 1)
+	escapedDuplicate := strings.Replace(string(encoded), "{", `{"result_\u0074ype":"trend",`, 1)
 	for name, raw := range map[string]string{
 		"duplicate top-level key":         duplicateTopLevel,
 		"escaped duplicate top-level key": escapedDuplicate,
@@ -464,8 +459,6 @@ func TestEnvelopePreservesExplicitEmptySnapshotRefs(t *testing.T) {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        "1.0.0",
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-empty-snapshots",
 		SystemAsOf:           envelopeTestTime(t),
@@ -514,7 +507,7 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "5d", QualityStatus: "valid", ResultStatus: "completed",
-		SchemaVersion: EnvelopeSchemaVersion, PayloadSchemaVersion: "1.0.0",
+		SchemaVersion: , PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion: "sma.v1", ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 	}
@@ -525,7 +518,7 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 	if err := record.Validate(); err != nil {
 		t.Fatalf("record validation error = %v", err)
 	}
-	decoded, err := DecodePayload(record.Manifest.ResultType, record.Manifest.PayloadSchemaVersion, record.Payload)
+	decoded, err := DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		t.Fatalf("DecodePayload() error = %v", err)
 	}
