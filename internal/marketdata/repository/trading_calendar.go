@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	tradingCalendarSnapshotSchemaVersion = "1.0.0"
 	tradingCalendarSnapshotRefPrefix     = "data_calendar:sha256:"
 )
 
@@ -30,7 +29,6 @@ type tradingCalendarSnapshotPayload struct {
 	Market         string                     `json:"market"`
 	QualityReasons []string                   `json:"quality_reasons"`
 	QualityStatus  model.QualityStatus        `json:"quality_status"`
-	SchemaVersion  string                     `json:"schema_version"`
 	Source         string                     `json:"source"`
 	StartDate      string                     `json:"start_date"`
 	TotalDays      int                        `json:"total_days"`
@@ -61,11 +59,11 @@ func (s *Store) SaveTradingCalendarSnapshot(ctx context.Context, snapshot *model
 	fetchedAt := snapshot.FetchedAt.UTC().Truncate(time.Microsecond)
 
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_trading_calendar_snapshots
-(calendar_ref, content_fingerprint, market, start_date, end_date, source, adapter_version, schema_version, quality_status, fetched_at, observed_at, payload_json)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+(calendar_ref, content_fingerprint, market, start_date, end_date, source, adapter_version, quality_status, fetched_at, observed_at, payload_json)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE calendar_ref=VALUES(calendar_ref)`,
 		calendarRef, fingerprint, payload.Market, payload.StartDate, payload.EndDate,
-		payload.Source, payload.AdapterVersion, payload.SchemaVersion, string(payload.QualityStatus),
+		payload.Source, payload.AdapterVersion, string(payload.QualityStatus),
 		fetchedAt.Format("2006-01-02 15:04:05.999999"), observedAt.Format("2006-01-02 15:04:05.999999"), canonical)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("persist immutable trading-calendar snapshot: %w", err)
@@ -236,7 +234,6 @@ func buildTradingCalendarSnapshotPayload(snapshot *model.TradingCalendarSnapshot
 		Market:         snapshot.Market,
 		QualityReasons: uniqueReasons,
 		QualityStatus:  snapshot.QualityStatus,
-		SchemaVersion:  tradingCalendarSnapshotSchemaVersion,
 		Source:         strings.TrimSpace(snapshot.Source),
 		StartDate:      snapshot.StartDate,
 		TotalDays:      snapshot.TotalDays,
@@ -305,7 +302,6 @@ func (s *Store) validateTradingCalendarSnapshotSchema(ctx context.Context) error
 		{"end_date", "date", "date"},
 		{"source", "varchar(64)", "varchar"},
 		{"adapter_version", "varchar(128)", "varchar"},
-		{"schema_version", "varchar(16)", "varchar"},
 		{"quality_status", "varchar(16)", "varchar"},
 		{"fetched_at", "datetime(6)", "datetime"},
 		{"observed_at", "datetime(6)", "datetime"},
