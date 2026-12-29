@@ -13,13 +13,6 @@ import (
 // ErrInvalidEvidenceImport marks an invalid News→Research importer dependency or request.
 var ErrInvalidEvidenceImport = errors.New("invalid Research evidence import")
 
-// NewsEvidenceQuery 是 Research Bootstrap 接收的 News 单条授权读取 Port。
-//
-// Server 可传入 Run 绑定查询适配器；普通读取则由 Research Bootstrap 从 News Contract 适配。
-type NewsEvidenceQuery interface {
-	GetEvidence(context.Context, newscontract.GetEvidenceRequest) (newscontract.ResearchEvidenceRecord, error)
-}
-
 // EvidenceImportRequest 是 Research Bootstrap 接收的跨模块导入命令。
 // 调用方只提供可信 CallerRef、用途、PIT 截止点和 News 版本定位，不接触 Adapter 类型。
 type EvidenceImportRequest struct {
@@ -55,7 +48,7 @@ type newsEvidenceImporter struct {
 var _ EvidenceImporter = (*newsEvidenceImporter)(nil)
 
 // NewEvidenceImporter 在 Research Bootstrap 内部组合 News Adapter 与 Research Application。
-func NewEvidenceImporter(query NewsEvidenceQuery, research Service) (EvidenceImporter, error) {
+func NewEvidenceImporter(query newscontract.EvidenceReader, research Service) (EvidenceImporter, error) {
 	if query == nil || research == nil {
 		return nil, ErrInvalidEvidenceImport
 	}
