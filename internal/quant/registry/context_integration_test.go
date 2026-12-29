@@ -25,31 +25,31 @@ func TestCalculationContextAndRegistryGate(t *testing.T) {
 		AdjustmentBasis:   domain.AdjustmentBasisForward,
 		QualityPolicy:     domain.QualityPolicyStrict,
 	}
-	resolve := func(ctx domain.CalculationContext, code, schemaVersion string) (Entry, error) {
+	resolve := func(ctx domain.CalculationContext, code string) (Entry, error) {
 		if err := ctx.Validate(true); err != nil {
 			return Entry{}, err
 		}
-		return r.LookupActive(code, schemaVersion)
+		return r.LookupActive(code)
 	}
 
-	resolved, err := resolve(validContext, "momentum_20d", "1.0.0")
+	resolved, err := resolve(validContext, "momentum_20d")
 	if err != nil {
 		t.Fatalf("resolve() error = %v", err)
 	}
-	if resolved.Code != entry.Code || resolved.SchemaVersion != entry.SchemaVersion ||
+	if resolved.Code != entry.Code ||
 		resolved.AlgorithmVersion != entry.AlgorithmVersion {
-		t.Fatalf("resolved entry = %+v, want code/schema/algorithm %s/%s/%s",
-			resolved, entry.Code, entry.SchemaVersion, entry.AlgorithmVersion)
+		t.Fatalf("resolved entry = %+v, want code/algorithm %s/%s",
+			resolved, entry.Code, entry.AlgorithmVersion)
 	}
 
 	invalidContext := validContext
 	invalidContext.AdjustmentBasis = domain.AdjustmentBasisUnknown
-	if _, err := resolve(invalidContext, "momentum_20d", "1.0.0"); !errors.Is(err, domain.ErrUnknownAdjustmentBasis) {
+	if _, err := resolve(invalidContext, "momentum_20d"); !errors.Is(err, domain.ErrUnknownAdjustmentBasis) {
 		t.Fatalf("expected invalid price context to fail before registry lookup, got %v", err)
 	}
 
-	if _, err := resolve(validContext, "momentum_20d", "9.0.0"); !errors.Is(err, ErrNoActiveVersion) {
-		t.Fatalf("expected unknown schema version to have no active metric version, got %v", err)
+	if _, err := resolve(validContext, "unknown_metric"); !errors.Is(err, ErrNoActiveVersion) {
+		t.Fatalf("expected unknown metric code to have no active metric version, got %v", err)
 	}
 }
 
@@ -70,7 +70,7 @@ func TestCalculationContextAndRegistryGateRequiresExplicitActiveVersion(t *testi
 	if err := ctx.Validate(true); err != nil {
 		t.Fatalf("valid context rejected: %v", err)
 	}
-	if _, err := r.LookupActive("momentum_20d", "1.0.0"); !errors.Is(err, ErrNoActiveVersion) {
+	if _, err := r.LookupActive("momentum_20d"); !errors.Is(err, ErrNoActiveVersion) {
 		t.Fatalf("expected explicit active version to be required, got %v", err)
 	}
 }
