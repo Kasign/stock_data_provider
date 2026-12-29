@@ -61,12 +61,12 @@ func (s *idsStub) NewRef(_ context.Context, kind string) (string, error) {
 type templatesStub struct {
 	value                   template.WorkflowTemplate
 	calls                   int
-	returnMismatchedVersion bool
+	returnMismatchedRef bool
 }
 
 func (s *templatesStub) Get(_ context.Context, ref, version string) (template.WorkflowTemplate, error) {
 	s.calls++
-	if ref != s.value.Ref || (version != s.value.Version && !s.returnMismatchedVersion) {
+	if ref != s.value.Ref || (version != s.value.Version && !s.returnMismatchedRef) {
 		return template.WorkflowTemplate{}, errors.New("not found")
 	}
 	return s.value, nil
@@ -106,7 +106,7 @@ func testReadModelResult(run domain.Run, stages []domain.Stage) CreateRunResult 
 		Run: RunSnapshot{
 			SchemaVersion: run.SchemaVersion, RunRef: run.Ref, Status: string(run.Status),
 			Version: run.Version, SystemAsOf: run.SystemAsOf, DeadlineAt: run.DeadlineAt,
-			TemplateRef: run.TemplateRef, TemplateVersion: run.TemplateVersion,
+			TemplateRef: run.TemplateRef, 
 			TemplateFingerprint:  run.TemplateFingerprint,
 			InputSnapshotRefs:    append([]string{}, run.InputSnapshotRefs...),
 			ResultSummaryRef:     cloneString(run.ResultSummaryRef),
@@ -153,7 +153,7 @@ func (s *repositoryStub) CreateRunAtomic(_ context.Context, record CreateRunReco
 func validTemplate() template.WorkflowTemplate {
 	retry := template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100}}
 	propagation := template.PropagationPolicy{OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
-	return template.WorkflowTemplate{Ref: "daily", Version: "1.0.0", ParameterSchemaRef: "daily-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []template.StageDefinition{
+	return template.WorkflowTemplate{Ref: "daily", ParameterSchemaRef: "daily-params-v1", OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []template.StageDefinition{
 		{Code: "quote", Required: true, Applicability: template.ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: retry, Propagation: propagation},
 		{Code: "research", Required: false, Dependencies: []string{"quote"}, Applicability: template.ApplicabilityRule{RuleRef: "always", RuleVersion: "1"}, Retry: retry, Propagation: propagation},
 	}}
@@ -164,7 +164,7 @@ func newService(t *testing.T, repo *repositoryStub, ids *idsStub, templateReader
 	return NewCreateRunService(identityStub{caller: "caller_1"}, clockStub{now}, 120*time.Minute, ids, templateReader, schemasStub{}, applicabilityStub{}, nil, &resourcePoliciesStub{}, repo)
 }
 func command(now time.Time) CreateRunCommand {
-	return CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", TemplateVersion: "1.0.0", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
+	return CreateRunCommand{SchemaVersion: "1.0.0", IdempotencyKey: "idem_1", TemplateRef: "daily", InputSnapshotRefs: []string{"snapshot_1"}, Parameters: json.RawMessage("{}")}
 }
 
 func TestCreateRunRejectsInvalidSnapshotRefBeforeIdempotencyLookup(t *testing.T) {
@@ -314,18 +314,18 @@ func TestCreateRunRejectsIdempotencyConflictBeforeTemplateLookup(t *testing.T) {
 	}
 }
 
-func TestCreateRunFailsClosedForTemplateVersionMismatch(t *testing.T) {
+func TestCreateRunFailsClosedForTemplateRefMismatch(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
 	tmpl.Version = "2.0.0"
 	repo := &repositoryStub{}
-	reader := &templatesStub{value: tmpl, returnMismatchedVersion: true}
+	reader := &templatesStub{value: tmpl, returnMismatchedRef: true}
 	service, err := newService(t, repo, &idsStub{}, reader, now)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = service.CreateRun(context.Background(), command(now))
-	if !errors.Is(err, ErrTemplateVersionMismatch) || repo.created != nil {
+	if !errors.Is(err, template.ErrInvalidTemplate) || repo.created != nil {
 		t.Fatalf("mismatched template must not persist: %v", err)
 	}
 }

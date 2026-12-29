@@ -34,9 +34,9 @@ func (s *historyReaderStub) ListRuns(_ context.Context, caller string, before *R
 func TestListRunsUsesAuthenticatedCallerAndReturnsNextCursor(t *testing.T) {
 	now := time.Date(2026, 12, 22, 1, 2, 3, 0, time.UTC)
 	reader := &historyReaderStub{items: []RunHistoryItem{
-		{RunRef: "run-3", Status: RunStatusFailed, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now},
-		{RunRef: "run-2", Status: RunStatusRunning, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now.Add(-time.Minute)},
-		{RunRef: "run-1", Status: RunStatusSucceeded, TemplateRef: "quant.research", TemplateVersion: "1.0.0", SystemAsOf: now, CreatedAt: now.Add(-2 * time.Minute)},
+		{RunRef: "run-3", Status: RunStatusFailed, TemplateRef: "quant.research", SystemAsOf: now, CreatedAt: now},
+		{RunRef: "run-2", Status: RunStatusRunning, TemplateRef: "quant.research", SystemAsOf: now, CreatedAt: now.Add(-time.Minute)},
+		{RunRef: "run-1", Status: RunStatusSucceeded, TemplateRef: "quant.research", SystemAsOf: now, CreatedAt: now.Add(-2 * time.Minute)},
 	}}
 	service, err := NewListRunsService(historyIdentityStub{caller: "owner"}, reader)
 	if err != nil {

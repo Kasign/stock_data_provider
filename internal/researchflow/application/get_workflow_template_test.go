@@ -34,7 +34,7 @@ func validWorkflowTemplateForQuery() template.WorkflowTemplate {
 		OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail,
 	}
 	return template.WorkflowTemplate{
-		Ref: "stock_research", Version: "1", ParameterSchemaRef: "params-v1",
+		Ref: "stock_research", ParameterSchemaRef: "params-v1",
 		OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1",
 		Stages: []template.StageDefinition{{
 			Code: "market", Required: true,
@@ -51,7 +51,7 @@ func TestGetWorkflowTemplateReturnsExactVersionAndFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := service.GetWorkflowTemplate(context.Background(), "stock_research", "1")
+	got, err := service.GetWorkflowTemplate(context.Background(), "stock_research")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestGetWorkflowTemplateRejectsInvalidIdentityBeforeRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, pair := range [][2]string{{"", "1"}, {"stock_research", ""}, {" stock_research", "1"}, {"stock_research", "1 "}, {"stock_research", strings.Repeat("v", 65)}} {
-		if _, err := service.GetWorkflowTemplate(context.Background(), pair[0], pair[1]); err == nil {
+		if _, err := service.GetWorkflowTemplate(context.Background(), pair[0]); err == nil {
 			t.Fatalf("invalid identity accepted: %#v", pair)
 		}
 	}
@@ -89,7 +89,7 @@ func TestGetWorkflowTemplateRejectsRegistryIdentityAndFingerprintMismatch(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.GetWorkflowTemplate(context.Background(), "other", "1"); !errors.Is(err, ErrTemplateVersionMismatch) {
+	if _, err := service.GetWorkflowTemplate(context.Background(), "other"); !errors.Is(err, template.ErrInvalidTemplate) {
 		t.Fatalf("identity mismatch error=%v", err)
 	}
 	fingerprint, err := template.Fingerprint(tmpl)
@@ -99,7 +99,7 @@ func TestGetWorkflowTemplateRejectsRegistryIdentityAndFingerprintMismatch(t *tes
 	tmpl.Fingerprint = fingerprint
 	tmpl.Stages[0].Priority++
 	registry.value = tmpl
-	if _, err := service.GetWorkflowTemplate(context.Background(), tmpl.Ref, tmpl.Version); !errors.Is(err, ErrWorkflowTemplateFingerprintMismatch) {
+	if _, err := service.GetWorkflowTemplate(context.Background(), tmpl.Ref); !errors.Is(err, ErrWorkflowTemplateFingerprintMismatch) {
 		t.Fatalf("fingerprint mismatch error=%v", err)
 	}
 }
@@ -129,7 +129,7 @@ func TestGetWorkflowTemplatePropagatesRegistryError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.GetWorkflowTemplate(context.Background(), "stock_research", "1"); !errors.Is(err, registryErr) {
+	if _, err := service.GetWorkflowTemplate(context.Background(), "stock_research"); !errors.Is(err, registryErr) {
 		t.Fatalf("GetWorkflowTemplate error=%v, want Registry error", err)
 	}
 }
