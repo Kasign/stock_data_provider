@@ -81,7 +81,7 @@ func buildQuantSMA20WorkflowTemplate(
 			Dependencies: []string{},
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
-				RuleRef:     quantSMA20ApplicabilityRuleRef,
+				RuleRef: quantSMA20ApplicabilityRuleRef,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantSMA20RetryPolicyRef,
