@@ -14,7 +14,6 @@ import (
 type RunResultRecord struct {
 	ResultRef     string
 	RunRef        string
-	SchemaVersion string
 	Payload       json.RawMessage
 }
 
@@ -42,7 +41,6 @@ func (u getRunResultUseCase) GetRunResult(ctx context.Context, runRef string) (R
 	return RunResultRecord{
 		ResultRef:     record.ResultRef,
 		RunRef:        record.RunRef,
-		SchemaVersion: record.SchemaVersion,
 		Payload:       append(json.RawMessage(nil), record.Payload...),
 	}, nil
 }
