@@ -108,7 +108,9 @@ func TestStrategyRunInputPreparerFreezesStandaloneBacktestDefinition(t *testing.
 	}
 	input := json.RawMessage(`{"symbol":"600000.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":100,"strategy_ref":"strategy-backtest","strategy_version":3,"config":{"initial_cash":"100000"}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "quant.backtest", "", input)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got struct {
 		StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
 	}
