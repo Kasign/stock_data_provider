@@ -208,7 +208,7 @@ func TestRunEvidenceMaterializerRejectsNonZeroOffsetCutoff(t *testing.T) {
 	ledger := &evidenceLedgerStub{}
 	materializer, read := testMaterializer([]string{"news:1"}, research, ledger)
 	asOf := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
-	nonZeroOffset := time.FixedZone("non-zero-offset", time.Hour)
+	nonZeroOffset := time.FixedZone("non-zero-offset", int(time.Hour.Seconds()))
 	materializer.systemAsOf = func(context.Context, string) (time.Time, error) {
 		return asOf.In(nonZeroOffset), nil
 	}
