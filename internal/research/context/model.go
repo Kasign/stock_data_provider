@@ -4,8 +4,6 @@ package context
 
 import "time"
 
-const SchemaVersion = "1.0.0"
-
 type Scope string
 
 const (
@@ -47,7 +45,6 @@ const (
 
 type SectionRef struct {
 	SectionID      string        `json:"section_id"`
-	SectionVersion string        `json:"section_version"`
 	SourceOwner    SourceOwner   `json:"source_owner"`
 	SourceRefs     []string      `json:"source_refs"`
 	EvidenceRefs   []string      `json:"evidence_refs"`
@@ -78,7 +75,6 @@ type QualitySummary struct {
 }
 
 type Context struct {
-	SchemaVersion    string           `json:"schema_version"`
 	ContextID        string           `json:"context_id"`
 	ContextVersion   int64            `json:"context_version"`
 	ResearchQuestion string           `json:"research_question"`
@@ -89,6 +85,5 @@ type Context struct {
 	QualitySummary   QualitySummary   `json:"quality_summary"`
 	IncludedSections []string         `json:"included_sections"`
 	OmittedSections  []OmittedSection `json:"omitted_sections"`
-	BuilderVersion   string           `json:"builder_version"`
 	CreatedAt        time.Time        `json:"created_at"`
 }
