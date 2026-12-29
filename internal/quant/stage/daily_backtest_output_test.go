@@ -40,6 +40,17 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 			MinimumRequiredBars: 1, CoverageBasis: "trading_calendar",
 			CoverageSufficient: true, Warnings: []string{},
 		},
+		Warmup: DailyBacktestWarmupSummary{
+			Status: "available", StartDate: "2025-12-01", EndDate: "2025-12-20",
+			TradingCalendarRef: "calendar_test", CalendarQualityStatus: "valid",
+			TradingDayCount: 20, UsableBarCount: 20, ExcludedBarCount: 0,
+			CoverageEvidence: DailyBacktestCoverage{
+				CalendarQualityStatus: "valid", ExpectedTradingDays: 20, RequestedLimit: 20,
+				MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+				CoverageSufficient: true, Warnings: []string{},
+			},
+			Warnings: []string{},
+		},
 		ExcludedBars: []DailyBacktestExcludedBar{},
 		Warnings:     []string{}, Config: config, Result: result,
 	}
