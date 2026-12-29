@@ -11,7 +11,7 @@ import (
 
 // DailyBarsBacktestPayloadKind 与 SMA Close Series 分开，明确这是完整日线输入。
 const (
-	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
+	DailyBarsBacktestPayloadKind = "daily_bars_backtest"
 )
 
 // DailyBarsBacktestDecimalEvidence 保存精确值对应的原始来源证据。
@@ -169,8 +169,8 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 		return DailyBarsBacktestInput{}, fmt.Errorf("daily-bars coverage warnings: %w", err)
 	}
 	payload := DailyBarsBacktestPayload{
-		PayloadKind:   DailyBarsBacktestPayloadKind,
-		Symbol:        snapshot.Symbol, Interval: "1d",
+		PayloadKind: DailyBarsBacktestPayloadKind,
+		Symbol:      snapshot.Symbol, Interval: "1d",
 		StartDate: query.StartDate, EndDate: query.EndDate,
 		AdjustmentBasis: AdjustmentNone, TradingCalendarRef: strings.TrimSpace(*snapshot.TradingCalendarRef),
 		QualityStatus: QualityValid, Warnings: warnings,
