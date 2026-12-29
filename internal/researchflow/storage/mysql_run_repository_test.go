@@ -92,8 +92,8 @@ func TestMySQLRunRepositoryValidatesResolvedSnapshotIdentity(t *testing.T) {
 		Scope:       application.IdempotencyScope{CallerRef: "caller-1", Operation: "CreateRun", Key: "key-1"},
 		Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Run: domain.Run{
-			Ref: "run-1", SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
-			TemplateRef: "template-1", TemplateVersion: "v1",
+			Ref: "run-1", Status: domain.RunCreated, Version: 1,
+			TemplateRef: "template-1", 
 			TemplateFingerprint: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 			CorrelationID:       "corr-1",
 		},
@@ -169,9 +169,9 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 			},
 			Fingerprint: fingerprint,
 			Run: domain.Run{
-				Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+				Ref: runRef, Status: domain.RunCreated, Version: 1,
 				SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-				TemplateRef: "integration-template", TemplateVersion: "v1",
+				TemplateRef: "integration-template", 
 				TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{"snapshot-" + suffix},
 				CorrelationID: "correlation-" + suffix,
 			},
@@ -181,7 +181,7 @@ func TestMariaDBCreateRunAtomicConcurrentIdempotency(t *testing.T) {
 				DiagnosticRefs: []string{}, ReasonCodes: []string{},
 			}},
 			ResolvedTemplate: template.ResolvedTemplate{
-				Ref: "integration-template", Version: "v1", Fingerprint: templateFingerprint,
+				Ref: "integration-template", Fingerprint: templateFingerprint,
 				Stages: []template.ResolvedStage{{
 					Definition: template.StageDefinition{Code: "context"},
 				}},
@@ -474,9 +474,9 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 		},
 		Fingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Run: domain.Run{
-			Ref: runRef, SchemaVersion: "v1", Status: domain.RunCreated, Version: 1,
+			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(10 * time.Minute),
-			TemplateRef: "worker-template", TemplateVersion: "v1",
+			TemplateRef: "worker-template", 
 			TemplateFingerprint: templateFingerprint,
 			InputSnapshotRefs:   []string{"input-snapshot-" + suffix},
 			CorrelationID:       "worker-correlation-" + suffix,
@@ -487,7 +487,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "worker-template", Version: "v1", TemplateFingerprint: templateFingerprint, Fingerprint: templateFingerprint,
+			Ref: "worker-template", TemplateFingerprint: templateFingerprint, Fingerprint: templateFingerprint,
 			ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef, ResourcePolicy: policySnapshot,
 			OutputRegistryVersion: "1.0.0",
 			Stages: []template.ResolvedStage{{
@@ -573,7 +573,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 	resultStage.FinishedAt = nil // Storage assigns the authoritative database timestamp.
 	envelope := stageoutput.Envelope{
 		RunRef: runRef, StageRef: stageRef, AttemptRef: attempt.Ref, StageCode: "quant",
-		TemplateVersion: "v1", OutputType: "trend", SchemaVersion: "1.0.0",
+		 OutputType: "trend", 
 		Payload: json.RawMessage(`{"trend":"up"}`), QualitySummary: json.RawMessage(`{"quality":"degraded"}`),
 		DiagnosticRefs: []string{`{"source":"test","detail":"fallback used"}`}, CompletedAt: attempt.StartedAt.UTC(),
 	}
