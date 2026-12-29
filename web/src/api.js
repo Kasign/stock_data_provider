@@ -828,18 +828,15 @@ export function createQuantStrategy(settings, definition, signal) {
   });
 }
 
-export function appendQuantStrategyVersion(settings, strategyRef, expectedVersion, definition, signal) {
+export function updateQuantStrategy(settings, strategyRef, definition, signal) {
   let ref, payload;
   try {
     ref = adminPathSegment(strategyRef, "strategy_ref");
     payload = adminWriteBody(definition, "Quant 策略定义");
   } catch (error) { return Promise.reject(error); }
-  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
-    return Promise.reject(new Error("策略当前版本必须是正整数。"));
-  }
-  return ownerRequest(settings, "/api/v1/owner/quant/strategies/" + encodeURIComponent(ref) + "/versions", {
-    method: "POST",
-    body: { schema_version: "2.0.0", expected_version: expectedVersion, definition: payload },
+  return ownerRequest(settings, "/api/v1/owner/quant/strategies/" + encodeURIComponent(ref), {
+    method: "PUT",
+    body: { schema_version: "2.0.0", definition: payload },
     signal,
     csrf: true
   });

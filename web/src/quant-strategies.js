@@ -1,6 +1,6 @@
 // Quant 策略管理页面：只编辑并读取服务端保存的策略定义，不在浏览器计算指标或评估结果。
 import { $ } from "./lib/dom.js";
-import { getQuantStrategies, createQuantStrategy, appendQuantStrategyVersion, createQuantBacktestRun, getQuantResearchRunView, getQuantDailyBacktestView, getLatestTradingDay } from "./api.js";
+import { getQuantStrategies, createQuantStrategy, updateQuantStrategy, createQuantBacktestRun, getQuantResearchRunView, getQuantDailyBacktestView, getLatestTradingDay } from "./api.js";
 
 const METRICS = Object.freeze({
   sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1", maxFractionDigits: 128 },
@@ -77,7 +77,6 @@ export async function readAllQuantStrategies(listPage, settings) {
     }
     for (const item of response.items) {
       if (!item || typeof item.strategy_ref !== "string" || !item.strategy_ref ||
-          !Number.isSafeInteger(item.current_version) || item.current_version < 1 ||
           typeof item.name !== "string" || !item.name || !item.rules || typeof item.rules !== "object" ||
           seenRefs.has(item.strategy_ref)) {
         throw new Error("策略列表包含无效或重复定义，已拒绝部分展示。");
@@ -137,12 +136,12 @@ export function bindQuantStrategies({ getSettings }) {
     backtestStrategySelect.replaceChildren();
     const empty = document.createElement("option");
     empty.value = "";
-    empty.textContent = strategies.length ? "请选择策略固定版本" : "暂无可用策略";
+    empty.textContent = strategies.length ? "请选择策略" : "暂无可用策略";
     backtestStrategySelect.append(empty);
     for (const item of strategies) {
       const option = document.createElement("option");
-      option.value = item.strategy_ref + "|" + item.current_version;
-      option.textContent = item.name + "（v" + item.current_version + "）";
+      option.value = item.strategy_ref;
+      option.textContent = item.name;
       backtestStrategySelect.append(option);
     }
     if ([...backtestStrategySelect.options].some(option => option.value === selected)) {
@@ -159,7 +158,7 @@ export function bindQuantStrategies({ getSettings }) {
     const limitations = $("#quant-backtest-limitations");
     if (!summary || !body || !view) return;
     if (status) status.textContent = (view.qualityStatus === "degraded" ? "结果已生成，输入质量降级。" : "回测已完成。") +
-      " 策略 " + view.strategyRef + " v" + view.strategyVersion + " · " + view.symbol;
+      " 策略 " + view.strategyRef + " · " + view.symbol;
     if (ref) ref.textContent = "Run " + view.runRef + " · 快照 " + view.snapshotRef +
       " · Manifest " + view.manifestFingerprint + " · Payload " + view.payloadFingerprint +
       " · 来源 " + view.sources.map(source => source.source_ref + "@" + (source.provider_interface_version || "版本未知")).join("、");
@@ -375,7 +374,7 @@ export function bindQuantStrategies({ getSettings }) {
     renderRuleRows(exitRulesContainer, [{ metricCode: "sma", operator: "lt", threshold: "" }]);
     saveButton.textContent = "创建策略";
     $("#quant-strategy-cancel-edit").hidden = true;
-    editState.textContent = "新建策略将创建第 1 个不可变版本。";
+    editState.textContent = "新建策略将保存为当前定义。";
   }
 
   function populateTaskSelect() {
@@ -428,7 +427,6 @@ export function bindQuantStrategies({ getSettings }) {
       const row = document.createElement("tr");
       const values = [
         item.name + "\n" + item.strategy_ref,
-        "v" + item.current_version,
         ruleSummary(item),
         item.updated_at ? new Date(item.updated_at).toLocaleString("zh-CN") : "未提供"
       ];
@@ -441,7 +439,7 @@ export function bindQuantStrategies({ getSettings }) {
       const editButton = document.createElement("button");
       editButton.type = "button";
       editButton.className = "button button-secondary";
-      editButton.textContent = "编辑并追加版本";
+      editButton.textContent = "编辑策略";
       editButton.dataset.editStrategyRef = item.strategy_ref;
       actionCell.append(editButton);
       row.append(actionCell);
@@ -508,10 +506,10 @@ export function bindQuantStrategies({ getSettings }) {
         typeof rule?.threshold === "string" && rule.rule_id
       );
     if (!canEditGroup(entry) || !canEditGroup(exit)) {
-      showFeedback("该策略包含当前编辑器无法完整表达的规则结构。为避免追加版本时丢失规则，暂不允许在此编辑。", true);
+      showFeedback("该策略包含当前编辑器无法完整表达的规则结构。为避免保存时丢失规则，暂不允许在此编辑。", true);
       return;
     }
-    editing = { strategyRef: item.strategy_ref, expectedVersion: item.current_version };
+    editing = { strategyRef: item.strategy_ref };
     $("#quant-strategy-name").value = item.name;
     $("#quant-strategy-description").value = item.description || "";
     $("#quant-strategy-entry-combination").value = entry.combination;
@@ -521,9 +519,9 @@ export function bindQuantStrategies({ getSettings }) {
     }));
     renderRuleRows(entryRulesContainer, toRows(entry.rules));
     renderRuleRows(exitRulesContainer, toRows(exit.rules));
-    saveButton.textContent = "追加策略新版本";
+    saveButton.textContent = "保存策略";
     $("#quant-strategy-cancel-edit").hidden = false;
-    editState.textContent = "正在编辑 " + item.strategy_ref + " 的 v" + item.current_version + "；保存后生成 v" + (item.current_version + 1) + "，旧版本保持不变。";
+    editState.textContent = "正在编辑 " + item.strategy_ref + "；保存将覆盖当前策略定义。";
     showFeedback("");
     $("#quant-strategy-name").focus();
   }
@@ -531,11 +529,10 @@ export function bindQuantStrategies({ getSettings }) {
   backtestForm?.addEventListener("submit", async event => {
     event.preventDefault();
     if (loading || !backtestStrategySelect?.value) {
-      showBacktestFeedback("请先选择已保存的策略版本。", true);
+      showBacktestFeedback("请先选择已保存的策略。", true);
       return;
     }
-    const [strategyRef, versionText] = backtestStrategySelect.value.split("|");
-    const strategyVersion = Number(versionText);
+    const strategyRef = backtestStrategySelect.value;
     const generation = ++backtestGeneration;
     if (backtestPollTimer) clearTimeout(backtestPollTimer);
     backtestSubmit.disabled = true;
@@ -546,7 +543,7 @@ export function bindQuantStrategies({ getSettings }) {
         startDate: $("#quant-backtest-start-date").value,
         endDate: $("#quant-backtest-end-date").value,
         limit: Number($("#quant-backtest-limit").value),
-        strategyRef, strategyVersion,
+        strategyRef,
         config: {
           initialCash: $("#quant-backtest-initial-cash").value.trim(),
           tradeUnit: Number($("#quant-backtest-trade-unit").value),
