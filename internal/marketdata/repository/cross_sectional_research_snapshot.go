@@ -31,11 +31,11 @@ func (s *Store) SaveCrossSectionalResearchSnapshot(ctx context.Context, snapshot
 	}
 	manifest := snapshot.Manifest
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_daily_bars_close_series_snapshots
-(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_schema_version, payload_schema_version, manifest_json, payload_json, created_at)
+(snapshot_ref, payload_kind, manifest_fingerprint, payload_fingerprint, manifest_json, payload_json, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6))
 ON DUPLICATE KEY UPDATE snapshot_ref=VALUES(snapshot_ref)`,
 		manifest.SnapshotRef, app.CrossSectionalResearchPayloadKind, manifest.ManifestFingerprint,
-		snapshot.PayloadFingerprint, manifest.SchemaVersion, snapshot.Payload.SchemaVersion,
+		snapshot.PayloadFingerprint,
 		string(manifestJSON), string(payloadJSON))
 	if err != nil {
 		return fmt.Errorf("persist immutable cross-sectional research snapshot: %w", err)
@@ -67,10 +67,10 @@ func (s *Store) GetCrossSectionalResearchSnapshot(ctx context.Context, snapshotR
 	var manifestFingerprint, payloadFingerprint, manifestVersion, payloadVersion string
 	var manifestJSON, payloadJSON []byte
 	err := s.db.QueryRowContext(ctx, `SELECT manifest_fingerprint, payload_fingerprint,
-manifest_schema_version, payload_schema_version, manifest_json, payload_json
+manifest_json, payload_json
 FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payload_kind=?`,
 		snapshotRef, app.CrossSectionalResearchPayloadKind).Scan(
-		&manifestFingerprint, &payloadFingerprint, &manifestVersion, &payloadVersion, &manifestJSON, &payloadJSON)
+		&manifestFingerprint, &payloadFingerprint, &manifestJSON, &payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.CrossSectionalResearchSnapshot{}, fmt.Errorf("%w: %s", ErrCrossSectionalResearchSnapshotNotFound, snapshotRef)
 	}
@@ -86,9 +86,7 @@ FROM market_data_daily_bars_close_series_snapshots WHERE snapshot_ref=? AND payl
 	}
 	snapshot.PayloadFingerprint = payloadFingerprint
 	if snapshot.Manifest.SnapshotRef != snapshotRef ||
-		snapshot.Manifest.ManifestFingerprint != manifestFingerprint ||
-		snapshot.Manifest.SchemaVersion != manifestVersion ||
-		snapshot.Payload.SchemaVersion != payloadVersion {
+		snapshot.Manifest.ManifestFingerprint != manifestFingerprint || {
 		return app.CrossSectionalResearchSnapshot{}, ErrCrossSectionalResearchSnapshotConflict
 	}
 	if err := snapshot.Verify(); err != nil {
