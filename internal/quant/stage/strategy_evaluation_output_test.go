@@ -31,8 +31,8 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 }
 
 func TestStrategyEvaluationOutputSchemaAndValidator(t *testing.T) {
-	outputSchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json")
-	qualitySchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json")
+	outputSchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-stage-output.schema.json")
+	qualitySchema := compileStageSchema(t, "QNT-QSR-005-strategy-evaluation-quality-summary.schema.json")
 
 	output := strategyEvaluationOutputFixture()
 	payload := mustMarshalStageJSON(t, output)
