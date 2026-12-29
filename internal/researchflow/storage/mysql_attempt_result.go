@@ -75,10 +75,10 @@ func (r *MySQLRunRepository) CommitAttemptResult(ctx context.Context, input Atte
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var runStatus, deadlineValue, templateVersion, resolvedTemplateJSON string
-	if err := tx.QueryRowContext(ctx, `SELECT status, deadline_at, template_version, resolved_template_snapshot
+	var runStatus, deadlineValue, resolvedTemplateJSON string
+	if err := tx.QueryRowContext(ctx, `SELECT status, deadline_at, resolved_template_snapshot
 		FROM researchflow_runs WHERE run_ref = ? FOR UPDATE`, input.RunRef,
-	).Scan(&runStatus, &deadlineValue, &templateVersion, &resolvedTemplateJSON); err != nil {
+	).Scan(&runStatus, &deadlineValue, &resolvedTemplateJSON); err != nil {
 		return fmt.Errorf("lock Researchflow result run %q: %w", input.RunRef, err)
 	}
 	if domain.RunStatus(runStatus) != domain.RunRunning {
