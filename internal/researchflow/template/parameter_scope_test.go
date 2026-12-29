@@ -50,11 +50,8 @@ func TestWorkflowTemplateOmitsParameterScopeWhenUnset(t *testing.T) {
 	if bytes.Contains(raw, []byte("parameter_scope")) {
 		t.Fatalf("template scope must not emit parameter_scope; got %s", raw)
 	}
-	// omitempty plus a zero value is the whole mechanism that keeps every
-	// already-published template byte-identical, so assert it on bytes rather
-	// than on the struct.
-	if !bytes.Contains(raw, []byte(`"parameter_schema_ref":"daily-params-v1"`)) ||
- {
+	// Assert the current serialized contract directly.
+	if !bytes.Contains(raw, []byte(`"parameter_schema_ref":"daily-params-v1"`)) {
 		t.Fatalf("unexpected template serialization: %s", raw)
 	}
 }
