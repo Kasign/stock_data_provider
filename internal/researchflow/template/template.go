@@ -237,10 +237,10 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 }
 
 func validateRetry(p RetryPolicy) error {
-	if p.MaxAttempts < 1 || p.Backoff.Algorithm != "exponential_full_jitter_v1" ||
+	if p.MaxAttempts < 1 || p.Backoff.Algorithm != "exponential_full_jitter" ||
 		p.Backoff.BaseDelayMS <= 0 || p.Backoff.MaxDelayMS < p.Backoff.BaseDelayMS ||
 		p.Backoff.MaxDelayMS > maxRetryDelayMS {
-		return errors.New("retry policy must declare bounded attempts and exponential_full_jitter_v1 backoff")
+		return errors.New("retry policy must declare bounded attempts and exponential_full_jitter backoff")
 	}
 	seen := map[string]struct{}{}
 	for _, code := range p.RetryableReasonCodes {
