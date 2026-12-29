@@ -22,7 +22,7 @@ import (
 // 但这两个输入是可选的，失败时仍允许策略读取 Run 中已经成功发布的其他指标。
 // 开发阶段的中间版本不作为生产兼容版本；后续只对正式发布后的契约变化升级。
 const (
-	quantResearchWorkflowTemplateRef     = "quant.research"
+	quantResearchWorkflowTemplateRef = "quant.research"
 )
 
 // quantResearchTemplateContract 聚合 quant.research 模板从 Quant 模块注入的

@@ -146,10 +146,10 @@ type ProviderResult struct {
 }
 
 type ExecutionIdentity struct {
-	RunRef         string
-	StageRef       string
-	AttemptRef     string
-	StageCode      string
+	RunRef          string
+	StageRef        string
+	AttemptRef      string
+	StageCode       string
 	RegistryVersion string
 }
 
