@@ -9,7 +9,6 @@ import (
 	"github.com/gowebpki/jcs"
 )
 
-const OrderBookFactsManifestSchemaVersion = "1.0.0"
 
 // OrderBookFactsManifest 是日内盘口授权快照的清单。
 // observed_at 绑定来源时刻，system_as_of 绑定可信评估截止时刻，二者都不用交易日替代。
