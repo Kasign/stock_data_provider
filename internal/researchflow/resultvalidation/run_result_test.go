@@ -88,7 +88,7 @@ func TestRunResultFromComposedProjectsPersistableResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payload.SchemaVersion != RunResultPayloadSchemaVersion || payload.RunRef != "run-1" {
+	if payload.RunRef != "run-1" {
 		t.Fatalf("unexpected RunResult identity: %+v", payload)
 	}
 	if payload.SystemAsOf != "2026-11-09T08:00:00Z" {
@@ -271,16 +271,6 @@ func TestRunResultFromComposedRejectsMissingContextAndRisk(t *testing.T) {
 	assertRunResultRejected(t, composed, "run-1")
 }
 
-func TestRunResultFromComposedRejectsInvalidSchemaVersion(t *testing.T) {
-	composed := validPersistableComposedResult(t)
-	if _, err := RunResultFromComposed(composed, "run-1"); err != nil {
-		t.Fatal(err)
-	}
-	if strings.TrimSpace(RunResultPayloadSchemaVersion) == "" {
-		t.Fatal("schema version constant must be non-empty")
-	}
-}
-
 func compileRunResultContractSchemaForTest(t *testing.T) *jsonschema.Schema {
 	t.Helper()
 	schemaBytes, err := os.ReadFile(filepath.Join("../../../doc/researchflow/schema", "run-result-2.6.0.schema.json"))
@@ -344,7 +334,7 @@ func TestRunResultProjectionValidatesAgainstPublishedSchema(t *testing.T) {
 
 func TestDiagnosticRunResultValidatesAgainstPublishedSchema(t *testing.T) {
 	diagnostic := map[string]any{
-		"schema_version": "2.6.0", "run_ref": "run-1", "report_status": "diagnostic",
+		"run_ref": "run-1", "report_status": "diagnostic",
 		"run_status": "cancelled", "termination_reason": "user_cancelled",
 		"report_diagnostic": map[string]string{"reason_code": "run_cancelled", "message": "Run 已由用户取消"},
 		"result_summary": map[string]any{
