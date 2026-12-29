@@ -347,7 +347,7 @@ func (a *FeedCollectionAdapter) Execute(
 		return FeedCollectionResult{}, fmt.Errorf("marshal News Feed collection quality summary: %w", err)
 	}
 	return FeedCollectionResult{
-		OutputType: CollectFeedsOutputType, SchemaVersion: CollectFeedsSchemaVersion,
+		OutputType: CollectFeedsOutputType,
 		Payload: payload, QualitySummary: quality,
 		Retryable:   retryableFailureCount > 0 && retryableFailureCount == output.FailedSourceCount && output.SkippedSourceCount == 0,
 		ReasonCodes: reasons,
