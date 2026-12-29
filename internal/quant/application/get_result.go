@@ -133,7 +133,7 @@ func (usecase *GetResult) Execute(ctx context.Context, runRef, resultID string) 
 		}
 		return result.Envelope{}, ErrInvalidStoredRecord
 	}
-	payload, err := result.DecodePayload(record.Manifest.ResultType, record.Manifest.PayloadSchemaVersion, record.Payload)
+	payload, err := result.DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		if auditErr := usecase.recordAudit(ctx, AccessAuditEvent{
 			RunRef: runRef, SubjectRef: principal.SubjectRef, ResourceRef: resultID,
