@@ -21,7 +21,7 @@ export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
 
 export const QUANT_BACKTEST_TEMPLATE = Object.freeze({
   ref: "quant.backtest",
-  version: "1.0.1",
+  version: "1.0.2",
   schemaVersion: "1.1.0"
 });
 
