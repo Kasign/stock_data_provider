@@ -17,7 +17,7 @@ import (
 // News Search 模板的冻结身份常量由本模块拥有。
 const (
 	newsSearchWorkflowTemplateRef = "news.search_candidates"
-	newsSearchRetryPolicyRef      = "news.search_candidates.retry@2.0.0"
+	newsSearchRetryPolicyRef      = "news.search_candidates.retry"
 )
 
 // buildNewsSearchWorkflowTemplate 构建并校验 News Search 冻结工作流模板。
@@ -34,7 +34,7 @@ func buildNewsSearchWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("News Search template prerequisites are incomplete")
 	}
 	if registry.Fingerprint() != searchRegistryFingerprint && registry.Fingerprint() != feedRegistryFingerprint {
-		return template.WorkflowTemplate{}, fmt.Errorf("News Search Output Registry version mismatch: %q", registry.Version())
+		return template.WorkflowTemplate{}, fmt.Errorf("News Search Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if newsSearchParameterSchemaRef == "" || newsSearchParameterSchemaVersion != "1.0.0" {
 		return template.WorkflowTemplate{}, errors.New("News Search parameter Schema identity is invalid")
