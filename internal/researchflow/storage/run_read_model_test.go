@@ -11,9 +11,9 @@ func TestRunReadModelMapsDomainInsideStorageBoundary(t *testing.T) {
 	local := time.Date(2026, 12, 2, 15, 0, 0, 123, time.FixedZone("UTC+8", 8*60*60))
 	started := local.Add(time.Minute)
 	run := domain.Run{
-		Ref: "run_1", SchemaVersion: "1.0.0", Status: domain.RunCreated, Version: 2,
+		Ref: "run_1", Status: domain.RunCreated, Version: 2,
 		SystemAsOf: local, DeadlineAt: local.Add(time.Hour), TemplateRef: "daily",
-		TemplateVersion: "1.0.0", TemplateFingerprint: "fingerprint",
+		TemplateFingerprint: "fingerprint",
 		InputSnapshotRefs: []string{}, CorrelationID: "corr_1", CreatedAt: local,
 		StartedAt:         &started,
 		TerminationReason: "",
@@ -48,7 +48,7 @@ func TestRunReadModelMapsDomainInsideStorageBoundary(t *testing.T) {
 func TestRunReadModelMapsResultSummaryWithoutSharingMaps(t *testing.T) {
 	summary := &domain.ResultSummary{
 		StageOutcomes:     map[string]domain.StageStatus{"quote": domain.StageSucceeded},
-		ExcludedStages:    []domain.ExcludedStage{{StageCode: "news", RuleVersion: "v1", ReasonCode: "not_applicable"}},
+		ExcludedStages:    []domain.ExcludedStage{{StageCode: "news", ReasonCode: "not_applicable"}},
 		RiskGateDecisions: map[string]string{"risk": "pass"},
 	}
 	got := resultSummaryReadModelFromDomain(summary)
