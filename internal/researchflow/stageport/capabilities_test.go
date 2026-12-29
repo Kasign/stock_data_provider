@@ -24,10 +24,9 @@ func validModuleCapabilities() ModuleCapabilities {
 			},
 		}},
 		OutputRegistries: []OutputRegistryDescriptor{{
-			Version: "1.1.0",
 			Entries: []OutputEntry{{
 				StageCode: "quant.sma20", OutputType: "quant.sma20",
-				SchemaVersion: "1.0.0", PayloadSchemaRef: "quant/sma20.json",
+				PayloadSchemaRef: "quant/sma20.json",
 				QualitySummarySchemaRef: "quant/sma20-quality.json",
 				PayloadValidator:        func(json.RawMessage) error { return nil },
 				QualitySummaryValidator: func(json.RawMessage) error { return nil },
@@ -75,7 +74,7 @@ func TestModuleCapabilitiesRejectInvalidComposition(t *testing.T) {
 			},
 		},
 		{
-			name: "duplicate output registry version",
+			name: "duplicate output registration",
 			mutate: func(c *ModuleCapabilities) {
 				c.OutputRegistries = append(c.OutputRegistries, c.OutputRegistries[0])
 			},
