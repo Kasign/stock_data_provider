@@ -4,7 +4,7 @@ import "context"
 
 const (
 	DailyBarsBacktestPayloadKind          = "daily_bars_backtest"
-	DailyBarsBacktestPayloadSchemaVersion = "2.0.0"
+	DailyBarsBacktestPayloadSchemaVersion = "3.0.0"
 )
 
 // DailyBarsBacktestDecimalEvidence 是跨模块传递的精确十进制来源证据。
@@ -66,6 +66,21 @@ type DailyBarsBacktestExcludedBar struct {
 	Reason    string `json:"reason"`
 }
 
+type DailyBarsBacktestWarmup struct {
+	Status                 string                         `json:"status"`
+	StartDate              string                         `json:"start_date,omitempty"`
+	EndDate                string                         `json:"end_date,omitempty"`
+	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
+	CalendarQualityStatus  string                         `json:"calendar_quality_status"`
+	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
+	TradingDates            []string                       `json:"trading_dates"`
+	CoverageEvidence       DailyBarsBacktestCoverage      `json:"coverage_evidence"`
+	Sources                []DailyBarsBacktestSource      `json:"sources"`
+	Bars                   []DailyBarsBacktestBar         `json:"bars"`
+	ExcludedBars           []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warnings               []string                       `json:"warnings"`
+}
+
 type DailyBarsBacktestPayload struct {
 	SchemaVersion      string                         `json:"schema_version"`
 	PayloadKind        string                         `json:"payload_kind"`
@@ -80,6 +95,7 @@ type DailyBarsBacktestPayload struct {
 	CoverageEvidence   DailyBarsBacktestCoverage      `json:"coverage_evidence"`
 	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warmup             DailyBarsBacktestWarmup         `json:"warmup"`
 }
 
 // DailyBarsBacktestSnapshot 是 Quant 消费的完整日线输入契约。
