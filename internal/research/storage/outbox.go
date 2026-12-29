@@ -20,7 +20,6 @@ import (
 
 const (
 	researchLifecycleEventType     = "research.event.lifecycle_changed"
-	researchLifecycleSchemaVersion = "1.0.0"
 )
 
 type researchLifecyclePayload struct {
@@ -37,7 +36,6 @@ type researchLifecyclePayload struct {
 type researchLifecycleFingerprintInput struct {
 	SourceModule  string          `json:"source_module"`
 	EventType     string          `json:"event_type"`
-	SchemaVersion string          `json:"schema_version"`
 	SubjectRef    string          `json:"subject_ref"`
 	OccurredAt    string          `json:"occurred_at"`
 	Payload       json.RawMessage `json:"payload"`
@@ -46,7 +44,6 @@ type researchLifecycleFingerprintInput struct {
 type researchLifecycleEnvelope struct {
 	EventID            string          `json:"event_id"`
 	EventType          string          `json:"event_type"`
-	SchemaVersion      string          `json:"schema_version"`
 	SourceModule       string          `json:"source_module"`
 	OccurredAt         string          `json:"occurred_at"`
 	PublishedAt        string          `json:"published_at"`
@@ -64,8 +61,8 @@ func insertResearchLifecycleOutbox(ctx context.Context, tx *sql.Tx, previous, ne
 		return err
 	}
 	_, err = tx.ExecContext(ctx,
-		"INSERT INTO research_notification_outbox (event_id, event_type, schema_version, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload, created_at, available_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), CONCAT(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f'), '000Z'), UTC_TIMESTAMP(6))",
-		envelope.EventID, envelope.EventType, envelope.SchemaVersion, envelope.SourceModule,
+		"INSERT INTO research_notification_outbox (event_id, event_type, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload, created_at, available_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), CONCAT(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f'), '000Z'), UTC_TIMESTAMP(6))",
+		envelope.EventID, envelope.EventType, envelope.SourceModule,
 		envelope.OccurredAt, envelope.PublishedAt, envelope.SubjectRef, envelope.IdempotencyKey,
 		envelope.CorrelationID, envelope.PayloadFingerprint, string(payload))
 	if err != nil {
@@ -133,7 +130,7 @@ func buildResearchLifecycleEnvelopeValue(previous *researchevent.ResearchEvent, 
 	occurredAt := changedAt.UTC().Format(time.RFC3339Nano)
 	fingerprintInput := researchLifecycleFingerprintInput{
 		SourceModule: "research", EventType: researchLifecycleEventType,
-		SchemaVersion: researchLifecycleSchemaVersion, SubjectRef: researchEventRef,
+		SubjectRef: researchEventRef,
 		OccurredAt: occurredAt, Payload: payload,
 	}
 	fingerprintJSON, err := json.Marshal(fingerprintInput)
@@ -151,7 +148,7 @@ func buildResearchLifecycleEnvelopeValue(previous *researchevent.ResearchEvent, 
 	}
 	envelope := researchLifecycleEnvelope{
 		EventID: eventID, EventType: researchLifecycleEventType,
-		SchemaVersion: researchLifecycleSchemaVersion, SourceModule: "research",
+		SourceModule: "research",
 		OccurredAt: occurredAt, PublishedAt: publishedAt.UTC().Format(time.RFC3339Nano),
 		SubjectRef:     researchEventRef,
 		IdempotencyKey: fmt.Sprintf("research-event-state:%s:%d", researchEventRef, next.EventVersion),
@@ -168,8 +165,8 @@ func insertResearchLifecycleCreatedOutbox(ctx context.Context, tx *sql.Tx, next 
 		return err
 	}
 	_, err = tx.ExecContext(ctx,
-		"INSERT INTO research_notification_outbox (event_id, event_type, schema_version, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload, created_at, available_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), CONCAT(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f'), '000Z'), UTC_TIMESTAMP(6))",
-		envelope.EventID, envelope.EventType, envelope.SchemaVersion, envelope.SourceModule,
+		"INSERT INTO research_notification_outbox (event_id, event_type, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload, created_at, available_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), CONCAT(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f'), '000Z'), UTC_TIMESTAMP(6))",
+		envelope.EventID, envelope.EventType, envelope.SourceModule,
 		envelope.OccurredAt, envelope.PublishedAt, envelope.SubjectRef, envelope.IdempotencyKey,
 		envelope.CorrelationID, envelope.PayloadFingerprint, string(payload))
 	if err != nil {
@@ -232,7 +229,7 @@ func (r *OutboxRepository) ClaimOutbox(ctx context.Context, workerID string, lim
 	defer tx.Rollback()
 	dbNow := "CONCAT(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y-%m-%dT%H:%i:%s.%f'), '000Z')"
 	rows, err := tx.QueryContext(ctx,
-		"SELECT event_id, event_type, schema_version, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload FROM research_notification_outbox WHERE ((delivery_status IN ('pending','retry_wait') AND available_at <= "+dbNow+") OR (delivery_status='leased' AND lease_until <= "+dbNow+")) ORDER BY created_at, event_id LIMIT ? FOR UPDATE",
+		"SELECT event_id, event_type, source_module, occurred_at, published_at, subject_ref, idempotency_key, correlation_id, payload_fingerprint, payload FROM research_notification_outbox WHERE ((delivery_status IN ('pending','retry_wait') AND available_at <= "+dbNow+") OR (delivery_status='leased' AND lease_until <= "+dbNow+")) ORDER BY created_at, event_id LIMIT ? FOR UPDATE",
 		limit)
 	if err != nil {
 		return nil, fmt.Errorf("select Research Outbox messages: %w", err)
@@ -240,7 +237,7 @@ func (r *OutboxRepository) ClaimOutbox(ctx context.Context, workerID string, lim
 	values := make([]researchapp.NotificationEventEnvelope, 0, limit)
 	for rows.Next() {
 		var value researchapp.NotificationEventEnvelope
-		if err := rows.Scan(&value.EventID, &value.EventType, &value.SchemaVersion, &value.SourceModule,
+		if err := rows.Scan(&value.EventID, &value.EventType, &value.SourceModule,
 			&value.OccurredAt, &value.PublishedAt, &value.SubjectRef, &value.IdempotencyKey,
 			&value.CorrelationID, &value.PayloadFingerprint, &value.Payload); err != nil {
 			_ = rows.Close()
@@ -383,7 +380,7 @@ func (r *OutboxRepository) RejectOutbox(ctx context.Context, eventID, workerID, 
 
 func validateStoredOutboxEnvelope(value researchapp.NotificationEventEnvelope) error {
 	if value.EventID == "" || value.EventType != researchLifecycleEventType ||
-		value.SchemaVersion != researchLifecycleSchemaVersion || value.SourceModule != "research" ||
+		value.SourceModule != "research" ||
 		value.SubjectRef == "" || value.IdempotencyKey == "" || !validCorrelationID(value.CorrelationID) ||
 		len(value.PayloadFingerprint) != 64 || !json.Valid(value.Payload) {
 		return fmt.Errorf("%w: stored Research Outbox envelope is invalid", ErrCorruptRecord)
