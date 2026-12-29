@@ -552,6 +552,61 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "start_date"
+                  ]
+                },
+                {
+                  "required": [
+                    "end_date"
+                  ]
+                },
+                {
+                  "required": [
+                    "trading_calendar_ref"
+                  ]
+                },
+                {
+                  "required": [
+                    "coverage_trading_calendar_ref"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "usable_bar_count": {
+                "minimum": 1
+              }
+            },
+            "required": [
+              "usable_bar_count"
+            ]
+          },
+          "then": {
+            "required": [
+              "coverage_trading_calendar_ref"
+            ]
+          }
         }
       ]
     }
