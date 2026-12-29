@@ -263,7 +263,10 @@
                 "minLength": 1
               },
               "source_version": {
-                "type": "string",
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "minLength": 1
               },
               "provider_interface_version": {
