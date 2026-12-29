@@ -386,7 +386,7 @@ func validateStoredOutboxEnvelope(value researchapp.NotificationEventEnvelope) e
 		return fmt.Errorf("%w: stored Research Outbox envelope is invalid", ErrCorruptRecord)
 	}
 	fingerprintInput := researchLifecycleFingerprintInput{
-		SourceModule: value.SourceModule, EventType: value.EventType, SchemaVersion: value.SchemaVersion,
+		SourceModule: value.SourceModule, EventType: value.EventType, 
 		SubjectRef: value.SubjectRef, OccurredAt: value.OccurredAt, Payload: value.Payload,
 	}
 	encoded, err := json.Marshal(fingerprintInput)
