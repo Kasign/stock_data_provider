@@ -199,18 +199,18 @@ func TestContextJSONSchemaValidatesGoldenAndRejectsInvalidPayloads(t *testing.T)
 
 	golden, err := os.ReadFile("testdata/context.golden.json")
 	if err != nil {
-		t.Fatalf("read Context v1 golden fixture: %v", err)
+		t.Fatalf("read Context golden fixture: %v", err)
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(golden, &payload); err != nil {
-		t.Fatalf("decode Context v1 golden fixture: %v", err)
+		t.Fatalf("decode Context golden fixture: %v", err)
 	}
 	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(golden))
 	if err != nil {
-		t.Fatalf("parse Context v1 golden for validator: %v", err)
+		t.Fatalf("parse Context golden for validator: %v", err)
 	}
 	if err := schema.Validate(instance); err != nil {
-		t.Fatalf("Context v1 golden fixture does not satisfy JSON Schema: %v", err)
+		t.Fatalf("Context golden fixture does not satisfy JSON Schema: %v", err)
 	}
 
 	maxInt64Fixture := strings.Replace(string(golden), `"context_version": 1`, `"context_version": 9223372036854775807`, 1)
@@ -338,11 +338,11 @@ func TestContextJSONSchemaRejectsNullNestedObject(t *testing.T) {
 	}
 	golden, err := os.ReadFile("testdata/context.golden.json")
 	if err != nil {
-		t.Fatalf("read Context v1 golden fixture: %v", err)
+		t.Fatalf("read Context golden fixture: %v", err)
 	}
 	var payload map[string]any
 	if err := json.Unmarshal(golden, &payload); err != nil {
-		t.Fatalf("decode Context v1 golden fixture: %v", err)
+		t.Fatalf("decode Context golden fixture: %v", err)
 	}
 	payload["quality_summary"] = nil
 	encoded, err := json.Marshal(payload)
