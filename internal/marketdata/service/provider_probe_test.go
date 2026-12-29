@@ -1971,11 +1971,12 @@ func (probeSupplementFake) FetchCapitalFlow(_ context.Context, symbol string) (*
 }
 
 // 补充数据源不进入 capability 列表，但实际请求会用它兜底；探测必须覆盖，
-// 否则 MiaoXiang 这类源失败时只能看到主源错误，无法定位。
-func TestProviderProbeIncludesSupplementProviderChipAndCapitalFlow(t *testing.T) {
+// 资金流和筹码作为独立能力注册后，探测应分别覆盖对应 Provider。
+func TestProviderProbeIncludesIndependentChipAndCapitalFlowProviders(t *testing.T) {
 	fake := probeSupplementFake{}
 	ds := NewWithCapabilities([]provider.NamedProvider{fake}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
-	ds.SetSupplementProviders([]provider.SupplementProvider{fake})
+	ds.SetChipDistributionProviders([]provider.ChipDistributionProvider{fake})
+	ds.SetCapitalFlowProviders([]provider.CapitalFlowProvider{fake})
 	run, err := ds.ProbeProviderCapabilitiesWithOptions(context.Background(), ProviderProbeOptions{
 		Scope: "all", Capabilities: []string{"chip_distribution", "capital_flow"}, TimeoutSeconds: 5,
 	})
