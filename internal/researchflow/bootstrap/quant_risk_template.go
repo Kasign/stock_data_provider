@@ -32,7 +32,7 @@ func buildQuantRiskWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Risk template prerequisites are incomplete")
 	}
 	if registry.Fingerprint() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant Risk Output Registry version mismatch: %q", registry.Fingerprint())
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant Risk Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	// 交易事实来自 Data PIT，不消费 Provider；这里仍解析同一份资源策略，
 	// 只是为了让模板的 ResourcePolicyRef 可解析，执行期不再校验 Provider 清单。
