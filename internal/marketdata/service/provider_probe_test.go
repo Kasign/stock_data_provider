@@ -1952,28 +1952,27 @@ func TestBuildProviderProbeCheckResultsCarriesProviderErrorMessage(t *testing.T)
 	}
 }
 
-type probeSupplementFake struct{}
+type probeChipAndCapitalFlowFake struct{}
 
-func (probeSupplementFake) Name() string { return "supplement-fake" }
+func (probeChipAndCapitalFlowFake) Name() string { return "chip-capital-flow-fake" }
 
-func (probeSupplementFake) FetchChipDistribution(_ context.Context, symbol string) (*model.ChipDistribution, error) {
+func (probeChipAndCapitalFlowFake) FetchChipDistribution(_ context.Context, symbol string) (*model.ChipDistribution, error) {
 	return &model.ChipDistribution{
-		Symbol: symbol, Source: "supplement-fake", SourceVersion: "test-v1",
+		Symbol: symbol, Source: "chip-capital-flow-fake", SourceVersion: "test-v1",
 		FetchedAt: time.Now().UTC(), AverageCost: 1500, QualityStatus: model.QualityDegraded,
 	}, nil
 }
 
-func (probeSupplementFake) FetchCapitalFlow(_ context.Context, symbol string) (*model.CapitalFlow, error) {
+func (probeChipAndCapitalFlowFake) FetchCapitalFlow(_ context.Context, symbol string) (*model.CapitalFlow, error) {
 	return &model.CapitalFlow{
-		Symbol: symbol, Source: "supplement-fake", SourceVersion: "test-v1",
+		Symbol: symbol, Source: "chip-capital-flow-fake", SourceVersion: "test-v1",
 		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 	}, nil
 }
 
-// 补充数据源不进入 capability 列表，但实际请求会用它兜底；探测必须覆盖，
 // 资金流和筹码作为独立能力注册后，探测应分别覆盖对应 Provider。
 func TestProviderProbeIncludesIndependentChipAndCapitalFlowProviders(t *testing.T) {
-	fake := probeSupplementFake{}
+	fake := probeChipAndCapitalFlowFake{}
 	ds := NewWithCapabilities([]provider.NamedProvider{fake}, nil, nil, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
 	ds.SetChipDistributionProviders([]provider.ChipDistributionProvider{fake})
 	ds.SetCapitalFlowProviders([]provider.CapitalFlowProvider{fake})
@@ -1985,7 +1984,7 @@ func TestProviderProbeIncludesIndependentChipAndCapitalFlowProviders(t *testing.
 	}
 	for _, capability := range []string{"chip_distribution", "capital_flow"} {
 		if _, found := findProbeItem(run.Items, fake.Name(), capability); !found {
-			t.Fatalf("supplement provider must be probed for %s: %+v", capability, run.Items)
+			t.Fatalf("independent capability provider must be probed for %s: %+v", capability, run.Items)
 		}
 	}
 }
