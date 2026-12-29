@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:stock_data_provider:research:context",
-  "title": "ResearchContext v1",
-  "description": "Research 模块 Context v1.0.0 公开 DTO。字段语义依据项目级 Quant-Research 公开 DTO 契约。",
+  "title": "Research Context",
+  "description": "Research 模块当前 Context DTO。字段语义依据项目级 Quant-Research 公开 DTO 契约。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,7 @@
     "context_version": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 9223372036854776000
+      "maximum": 9223372036854775807
     },
     "research_question": {
       "type": "string",
@@ -246,22 +246,22 @@
         "missing_required_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9223372036854776000
+          "maximum": 9223372036854775807
         },
         "missing_optional_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9223372036854776000
+          "maximum": 9223372036854775807
         },
         "conflict_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9223372036854776000
+          "maximum": 9223372036854775807
         },
         "stale_count": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 9223372036854776000
+          "maximum": 9223372036854775807
         },
         "reason_codes": {
           "type": "array",
