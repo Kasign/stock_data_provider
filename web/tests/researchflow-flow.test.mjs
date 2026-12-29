@@ -32,7 +32,7 @@ test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", 
     }
   });
   assert.equal(command.schema_version, "1.1.0");
-  assert.equal(QUANT_BACKTEST_TEMPLATE.version, "1.0.1");
+  assert.equal(QUANT_BACKTEST_TEMPLATE.version, "1.0.2");
   assert.equal(command.template_ref, QUANT_BACKTEST_TEMPLATE.ref);
   assert.equal(command.template_version, QUANT_BACKTEST_TEMPLATE.version);
   assert.equal(command.parameters.strategy_ref, "strategy_0123456789abcdef");
