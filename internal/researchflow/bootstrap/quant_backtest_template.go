@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	quantBacktestWorkflowTemplateRef     = "quant.backtest"
-	quantBacktestRetryPolicyRef          = "quant.backtest.retry@1.0.1"
+	quantBacktestWorkflowTemplateRef = "quant.backtest"
+	quantBacktestRetryPolicyRef      = "quant.backtest.retry@1.0.1"
 )
 
 // buildQuantBacktestWorkflowTemplate 为单证券日线模拟创建独立模板，不强迫普通策略研究同时执行回测。

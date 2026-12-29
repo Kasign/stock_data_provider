@@ -16,8 +16,8 @@ import (
 
 // News Search 模板的冻结身份常量由本模块拥有。
 const (
-	newsSearchWorkflowTemplateRef             = "news.search_candidates"
-	newsSearchRetryPolicyRef                  = "news.search_candidates.retry@2.0.0"
+	newsSearchWorkflowTemplateRef = "news.search_candidates"
+	newsSearchRetryPolicyRef      = "news.search_candidates.retry@2.0.0"
 )
 
 // buildNewsSearchWorkflowTemplate 构建并校验 News Search 冻结工作流模板。

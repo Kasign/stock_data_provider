@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	quantFactorResearchWorkflowTemplateRef           = "quant.factor.research"
-	quantFactorResearchSeriesWorkflowTemplateRef     = "quant.factor.research.series"
+	quantFactorResearchWorkflowTemplateRef       = "quant.factor.research"
+	quantFactorResearchSeriesWorkflowTemplateRef = "quant.factor.research.series"
 )
 
 func buildQuantFactorResearchWorkflowTemplate(
