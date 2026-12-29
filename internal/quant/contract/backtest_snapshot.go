@@ -67,19 +67,19 @@ type DailyBarsBacktestExcludedBar struct {
 }
 
 type DailyBarsBacktestWarmup struct {
-	Status                 string                         `json:"status"`
-	StartDate              string                         `json:"start_date,omitempty"`
-	EndDate                string                         `json:"end_date,omitempty"`
-	TradingCalendarRef     string                         `json:"trading_calendar_ref,omitempty"`
+	Status                     string                         `json:"status"`
+	StartDate                  string                         `json:"start_date,omitempty"`
+	EndDate                    string                         `json:"end_date,omitempty"`
+	TradingCalendarRef         string                         `json:"trading_calendar_ref,omitempty"`
 	CoverageTradingCalendarRef string                         `json:"coverage_trading_calendar_ref,omitempty"`
-	CalendarQualityStatus  string                         `json:"calendar_quality_status"`
-	CalendarQualityReasons []string                       `json:"calendar_quality_reasons"`
-	TradingDates           []string                       `json:"trading_dates"`
-	CoverageEvidence       DailyBarsBacktestCoverage      `json:"coverage_evidence"`
-	Sources                []DailyBarsBacktestSource      `json:"sources"`
-	Bars                   []DailyBarsBacktestBar         `json:"bars"`
-	ExcludedBars           []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
-	Warnings               []string                       `json:"warnings"`
+	CalendarQualityStatus      string                         `json:"calendar_quality_status"`
+	CalendarQualityReasons     []string                       `json:"calendar_quality_reasons"`
+	TradingDates               []string                       `json:"trading_dates"`
+	CoverageEvidence           DailyBarsBacktestCoverage      `json:"coverage_evidence"`
+	Sources                    []DailyBarsBacktestSource      `json:"sources"`
+	Bars                       []DailyBarsBacktestBar         `json:"bars"`
+	ExcludedBars               []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
+	Warnings                   []string                       `json:"warnings"`
 }
 
 type DailyBarsBacktestPayload struct {
