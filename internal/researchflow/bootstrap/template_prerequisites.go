@@ -14,46 +14,34 @@ import (
 	"example.com/stock-analysis-flow/internal/researchflow/template"
 )
 
-//go:generate sh -c "cp schema/*-parameters-*.schema.json ../../../doc/researchflow/schema/"
+//go:generate sh -c "cp schema/*-parameters.schema.json ../../../doc/researchflow/schema/"
 
 //go:embed schema/*.schema.json
 var researchflowParameterSchemaFiles embed.FS
 
 const (
-	newsSearchParameterSchemaRef                    = "doc/researchflow/schema/news-search-parameters-1.0.0.schema.json"
-	newsSearchParameterSchemaVersion                = "1.0.0"
+	newsSearchParameterSchemaRef                    = "doc/researchflow/schema/news-search-parameters.schema.json"
 	newsSearchApplicabilityRuleRef                  = "news.search_candidates.always"
-	newsFeedParameterSchemaRef                      = "doc/researchflow/schema/news-feed-collection-parameters-1.0.0.schema.json"
-	newsFeedParameterSchemaVersion                  = "1.0.0"
+	newsFeedParameterSchemaRef                      = "doc/researchflow/schema/news-feed-collection-parameters.schema.json"
 	newsFeedApplicabilityRuleRef                    = "news.feed_collection.configured_sources"
-	quantSMA20ParameterSchemaRef                    = "doc/researchflow/schema/quant-sma20-parameters-1.0.0.schema.json"
-	quantSMA20ParameterSchemaVersion                = "1.0.0"
+	quantSMA20ParameterSchemaRef                    = "doc/researchflow/schema/quant-sma20-parameters.schema.json"
 	quantSMA20ApplicabilityRuleRef                  = "quant.sma20.always"
-	quantFactorParameterSchemaRef                   = "doc/researchflow/schema/quant-factor-parameters-2.0.0.schema.json"
-	quantFactorParameterSchemaVersion               = "2.0.0"
+	quantFactorParameterSchemaRef                   = "doc/researchflow/schema/quant-factor-parameters.schema.json"
 	quantFactorApplicabilityRuleRef                 = "quant.factor.when_requested"
-	quantTrendParameterSchemaRef                    = "doc/researchflow/schema/quant-trend-parameters-1.0.0.schema.json"
-	quantTrendParameterSchemaVersion                = "1.0.0"
+	quantTrendParameterSchemaRef                    = "doc/researchflow/schema/quant-trend-parameters.schema.json"
 	quantTrendApplicabilityRuleRef                  = "quant.trend.always"
-	quantRiskParameterSchemaRef                     = "doc/researchflow/schema/quant-risk-parameters-1.0.0.schema.json"
-	quantRiskParameterSchemaVersion                 = "1.0.0"
+	quantRiskParameterSchemaRef                     = "doc/researchflow/schema/quant-risk-parameters.schema.json"
 	quantRiskApplicabilityRuleRef                   = "quant.risk.always"
-	quantBacktestParameterSchemaRef                 = "doc/researchflow/schema/quant-backtest-parameters-1.0.0.schema.json"
-	quantBacktestParameterSchemaVersion             = "1.0.0"
+	quantBacktestParameterSchemaRef                 = "doc/researchflow/schema/quant-backtest-parameters.schema.json"
 	quantBacktestApplicabilityRuleRef               = "quant.backtest.parameters.valid"
-	quantFactorResearchParameterSchemaRef           = "doc/researchflow/schema/quant-factor-research-parameters-1.0.0.schema.json"
-	quantFactorResearchParameterSchemaVersion       = "1.0.0"
+	quantFactorResearchParameterSchemaRef           = "doc/researchflow/schema/quant-factor-research-parameters.schema.json"
 	quantFactorResearchApplicabilityRuleRef         = "quant.factor.research.parameters.valid"
-	quantFactorResearchSeriesParameterSchemaRef     = "doc/researchflow/schema/quant-factor-research-series-parameters-1.0.0.schema.json"
-	quantFactorResearchSeriesParameterSchemaVersion = "1.0.0"
+	quantFactorResearchSeriesParameterSchemaRef     = "doc/researchflow/schema/quant-factor-research-series-parameters.schema.json"
 	quantFactorResearchSeriesApplicabilityRuleRef   = "quant.factor.research.series.parameters.valid"
 	quantStrategyApplicabilityRuleRef               = "quant.strategy.selected"
-	quantResearchParameterSchemaRef                 = "doc/researchflow/schema/quant-research-parameters-2.0.0.schema.json"
-	quantResearchParameterSchemaVersion             = "2.0.0"
-	reportResearchParameterSchemaRef                = "doc/researchflow/schema/report-research-parameters-1.2.0.schema.json"
-	reportResearchParameterSchemaVersion            = "1.2.0"
-	newsPrepareEvidenceParameterSchemaRef           = "doc/researchflow/schema/news-prepare-evidence-parameters-1.0.0.schema.json"
-	newsPrepareEvidenceParameterSchemaVersion       = "1.0.0"
+	quantResearchParameterSchemaRef                 = "doc/researchflow/schema/quant-research-parameters.schema.json"
+	reportResearchParameterSchemaRef                = "doc/researchflow/schema/report-research-parameters.schema.json"
+	newsPrepareEvidenceParameterSchemaRef           = "doc/researchflow/schema/news-prepare-evidence-parameters.schema.json"
 )
 
 var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
@@ -64,7 +52,7 @@ func (newsSearchParameterSchemaRegistry) Get(ctx context.Context, ref string) (p
 	if ref != newsSearchParameterSchemaRef {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
-	return loadResearchflowParameterSchema(ctx, ref, newsSearchParameterSchemaVersion)
+	return loadResearchflowParameterSchema(ctx, ref)
 }
 
 type newsSearchApplicabilityEvaluator struct{}
@@ -106,28 +94,26 @@ func (newsSearchApplicabilityEvaluator) Evaluate(
 type researchflowParameterSchemaRegistry struct{}
 
 func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) (parameterschema.Definition, error) {
-	versions := map[string]string{
-		newsSearchParameterSchemaRef:                newsSearchParameterSchemaVersion,
-		newsPrepareEvidenceParameterSchemaRef:       newsPrepareEvidenceParameterSchemaVersion,
-		newsFeedParameterSchemaRef:                  newsFeedParameterSchemaVersion,
-		quantSMA20ParameterSchemaRef:                quantSMA20ParameterSchemaVersion,
-		quantFactorParameterSchemaRef:               quantFactorParameterSchemaVersion,
-		quantTrendParameterSchemaRef:                quantTrendParameterSchemaVersion,
-		quantRiskParameterSchemaRef:                 quantRiskParameterSchemaVersion,
-		quantResearchParameterSchemaRef:             quantResearchParameterSchemaVersion,
-		quantBacktestParameterSchemaRef:             quantBacktestParameterSchemaVersion,
-		quantFactorResearchParameterSchemaRef:       quantFactorResearchParameterSchemaVersion,
-		quantFactorResearchSeriesParameterSchemaRef: quantFactorResearchSeriesParameterSchemaVersion,
-		reportResearchParameterSchemaRef:            reportResearchParameterSchemaVersion,
+	refs := map[string]struct{}{
+		newsSearchParameterSchemaRef:                {},
+		newsPrepareEvidenceParameterSchemaRef:       {},
+		newsFeedParameterSchemaRef:                  {},
+		quantSMA20ParameterSchemaRef:                {},
+		quantFactorParameterSchemaRef:               {},
+		quantTrendParameterSchemaRef:                 {},
+		quantRiskParameterSchemaRef:                  {},
+		quantResearchParameterSchemaRef:              {},
+		quantBacktestParameterSchemaRef:              {},
+		quantFactorResearchParameterSchemaRef:        {},
+		quantFactorResearchSeriesParameterSchemaRef:  {},
+		reportResearchParameterSchemaRef:              {},
 	}
-	version, ok := versions[ref]
-	if !ok {
+	if _, ok := refs[ref]; !ok {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
-	return loadResearchflowParameterSchema(ctx, ref, version)
-}
+	return loadResearchflowParameterSchema(ctx, ref)}
 
-func loadResearchflowParameterSchema(ctx context.Context, ref, version string) (parameterschema.Definition, error) {
+func loadResearchflowParameterSchema(ctx context.Context, ref string) (parameterschema.Definition, error) {
 	if ctx == nil {
 		return parameterschema.Definition{}, errors.New("Researchflow parameter schema context is required")
 	}
@@ -142,7 +128,7 @@ func loadResearchflowParameterSchema(ctx context.Context, ref, version string) (
 	if err != nil {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
 	}
-	return parameterschema.Definition{Ref: ref, Version: version, Document: json.RawMessage(document)}, nil
+	return parameterschema.Definition{Ref: ref, Document: json.RawMessage(document)}, nil
 }
 
 func newParameterSchemaValidator() (*parameterschema.Validator, error) {
