@@ -20,28 +20,28 @@ import (
 var researchflowParameterSchemaFiles embed.FS
 
 const (
-	newsSearchParameterSchemaRef                    = "doc/researchflow/schema/news-search-parameters.schema.json"
-	newsSearchApplicabilityRuleRef                  = "news.search_candidates.always"
-	newsFeedParameterSchemaRef                      = "doc/researchflow/schema/news-feed-collection-parameters.schema.json"
-	newsFeedApplicabilityRuleRef                    = "news.feed_collection.configured_sources"
-	quantSMA20ParameterSchemaRef                    = "doc/researchflow/schema/quant-sma20-parameters.schema.json"
-	quantSMA20ApplicabilityRuleRef                  = "quant.sma20.always"
-	quantFactorParameterSchemaRef                   = "doc/researchflow/schema/quant-factor-parameters.schema.json"
-	quantFactorApplicabilityRuleRef                 = "quant.factor.when_requested"
-	quantTrendParameterSchemaRef                    = "doc/researchflow/schema/quant-trend-parameters.schema.json"
-	quantTrendApplicabilityRuleRef                  = "quant.trend.always"
-	quantRiskParameterSchemaRef                     = "doc/researchflow/schema/quant-risk-parameters.schema.json"
-	quantRiskApplicabilityRuleRef                   = "quant.risk.always"
-	quantBacktestParameterSchemaRef                 = "doc/researchflow/schema/quant-backtest-parameters.schema.json"
-	quantBacktestApplicabilityRuleRef               = "quant.backtest.parameters.valid"
-	quantFactorResearchParameterSchemaRef           = "doc/researchflow/schema/quant-factor-research-parameters.schema.json"
-	quantFactorResearchApplicabilityRuleRef         = "quant.factor.research.parameters.valid"
-	quantFactorResearchSeriesParameterSchemaRef     = "doc/researchflow/schema/quant-factor-research-series-parameters.schema.json"
-	quantFactorResearchSeriesApplicabilityRuleRef   = "quant.factor.research.series.parameters.valid"
-	quantStrategyApplicabilityRuleRef               = "quant.strategy.selected"
-	quantResearchParameterSchemaRef                 = "doc/researchflow/schema/quant-research-parameters.schema.json"
-	reportResearchParameterSchemaRef                = "doc/researchflow/schema/report-research-parameters.schema.json"
-	newsPrepareEvidenceParameterSchemaRef           = "doc/researchflow/schema/news-prepare-evidence-parameters.schema.json"
+	newsSearchParameterSchemaRef                  = "doc/researchflow/schema/news-search-parameters.schema.json"
+	newsSearchApplicabilityRuleRef                = "news.search_candidates.always"
+	newsFeedParameterSchemaRef                    = "doc/researchflow/schema/news-feed-collection-parameters.schema.json"
+	newsFeedApplicabilityRuleRef                  = "news.feed_collection.configured_sources"
+	quantSMA20ParameterSchemaRef                  = "doc/researchflow/schema/quant-sma20-parameters.schema.json"
+	quantSMA20ApplicabilityRuleRef                = "quant.sma20.always"
+	quantFactorParameterSchemaRef                 = "doc/researchflow/schema/quant-factor-parameters.schema.json"
+	quantFactorApplicabilityRuleRef               = "quant.factor.when_requested"
+	quantTrendParameterSchemaRef                  = "doc/researchflow/schema/quant-trend-parameters.schema.json"
+	quantTrendApplicabilityRuleRef                = "quant.trend.always"
+	quantRiskParameterSchemaRef                   = "doc/researchflow/schema/quant-risk-parameters.schema.json"
+	quantRiskApplicabilityRuleRef                 = "quant.risk.always"
+	quantBacktestParameterSchemaRef               = "doc/researchflow/schema/quant-backtest-parameters.schema.json"
+	quantBacktestApplicabilityRuleRef             = "quant.backtest.parameters.valid"
+	quantFactorResearchParameterSchemaRef         = "doc/researchflow/schema/quant-factor-research-parameters.schema.json"
+	quantFactorResearchApplicabilityRuleRef       = "quant.factor.research.parameters.valid"
+	quantFactorResearchSeriesParameterSchemaRef   = "doc/researchflow/schema/quant-factor-research-series-parameters.schema.json"
+	quantFactorResearchSeriesApplicabilityRuleRef = "quant.factor.research.series.parameters.valid"
+	quantStrategyApplicabilityRuleRef             = "quant.strategy.selected"
+	quantResearchParameterSchemaRef               = "doc/researchflow/schema/quant-research-parameters.schema.json"
+	reportResearchParameterSchemaRef              = "doc/researchflow/schema/report-research-parameters.schema.json"
+	newsPrepareEvidenceParameterSchemaRef         = "doc/researchflow/schema/news-prepare-evidence-parameters.schema.json"
 )
 
 var errUnsupportedNewsSearchApplicabilityRule = errors.New("unsupported News Search applicability rule")
@@ -100,13 +100,13 @@ func (researchflowParameterSchemaRegistry) Get(ctx context.Context, ref string) 
 		newsFeedParameterSchemaRef:                  {},
 		quantSMA20ParameterSchemaRef:                {},
 		quantFactorParameterSchemaRef:               {},
-		quantTrendParameterSchemaRef:                 {},
-		quantRiskParameterSchemaRef:                  {},
-		quantResearchParameterSchemaRef:              {},
-		quantBacktestParameterSchemaRef:              {},
-		quantFactorResearchParameterSchemaRef:        {},
-		quantFactorResearchSeriesParameterSchemaRef:  {},
-		reportResearchParameterSchemaRef:              {},
+		quantTrendParameterSchemaRef:                {},
+		quantRiskParameterSchemaRef:                 {},
+		quantResearchParameterSchemaRef:             {},
+		quantBacktestParameterSchemaRef:             {},
+		quantFactorResearchParameterSchemaRef:       {},
+		quantFactorResearchSeriesParameterSchemaRef: {},
+		reportResearchParameterSchemaRef:            {},
 	}
 	if _, ok := refs[ref]; !ok {
 		return parameterschema.Definition{}, fmt.Errorf("%w: %s", parameterschema.ErrSchemaNotFound, ref)
