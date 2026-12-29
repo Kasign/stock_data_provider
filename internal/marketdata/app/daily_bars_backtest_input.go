@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -111,6 +112,23 @@ type DailyBarsBacktestPayload struct {
 	Bars               []DailyBarsBacktestBar         `json:"bars"`
 	ExcludedBars       []DailyBarsBacktestExcludedBar `json:"excluded_bars"`
 	Warmup             DailyBarsBacktestWarmup         `json:"warmup"`
+}
+
+// MarshalJSON 保留 2.0.0 历史快照的原始字段集合，避免升级结构体后旧指纹失效。
+func (p DailyBarsBacktestPayload) MarshalJSON() ([]byte, error) {
+	type payloadAlias DailyBarsBacktestPayload
+	var warmup *DailyBarsBacktestWarmup
+	if p.SchemaVersion == DailyBarsBacktestPayloadSchemaVersion {
+		copy := p.Warmup
+		warmup = &copy
+	}
+	return json.Marshal(struct {
+		payloadAlias
+		Warmup *DailyBarsBacktestWarmup `json:"warmup,omitempty"`
+	}{
+		payloadAlias: payloadAlias(p),
+		Warmup:       warmup,
+	})
 }
 
 // DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
