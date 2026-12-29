@@ -118,8 +118,8 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 		}
 		baseClose, outcomeClose := "10.20", "10.30"
 		payload := app.CrossSectionalResearchPayload{
-			PayloadKind:   app.CrossSectionalResearchPayloadKind,
-			DecisionDate:  decisionDate, DecisionAsOf: decisionDate + "T08:00:00Z",
+			PayloadKind:  app.CrossSectionalResearchPayloadKind,
+			DecisionDate: decisionDate, DecisionAsOf: decisionDate + "T08:00:00Z",
 			ResearchSystemAsOf: "2026-12-27T08:00:00Z", HistoryStartDate: "2026-12-24",
 			OutcomeEndDate:         outcomeDate,
 			FeatureAdjustmentBasis: app.AdjustmentNone, FeatureAdjustmentReferenceDate: decisionDate,
@@ -165,8 +165,8 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 		return snapshot
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
-		PayloadKind:   app.CrossSectionalResearchBatchPayloadKind,
-		CallerRef:     "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
 		Snapshots: []app.CrossSectionalResearchSnapshot{
 			buildChild("2026-12-24", "2026-12-25"),
