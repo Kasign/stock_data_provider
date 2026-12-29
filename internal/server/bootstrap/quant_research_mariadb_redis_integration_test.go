@@ -631,7 +631,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	strategyStageParameters, err := json.Marshal(struct {
 		StrategyRef string `json:"strategy_ref"`
-		}{StrategyRef: createdStrategy.Ref})
+	}{StrategyRef: createdStrategy.Ref})
 	if err != nil {
 		t.Fatalf("encode strategy Stage parameters: %v", err)
 	}
@@ -687,11 +687,11 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("read persisted strategy Stage Output: %v", err)
 	}
 	var strategyEvaluation struct {
-		RunRef          string `json:"run_ref"`
-		StrategyRef     string `json:"strategy_ref"`
-		SystemAsOf      string `json:"system_as_of"`
-		Status          string `json:"status"`
-		RuleResults     []struct {
+		RunRef      string `json:"run_ref"`
+		StrategyRef string `json:"strategy_ref"`
+		SystemAsOf  string `json:"system_as_of"`
+		Status      string `json:"status"`
+		RuleResults []struct {
 			RuleID   string `json:"rule_id"`
 			ResultID string `json:"result_id"`
 			Status   string `json:"status"`

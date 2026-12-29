@@ -277,7 +277,6 @@ func (quantBacktestApplicabilityEvaluator) Evaluate(
 		EndDate         string `json:"end_date"`
 		Limit           int    `json:"limit"`
 		StrategyRef     string `json:"strategy_ref"`
-		StrategyVersion uint64 `json:"strategy_version"`
 	}
 	if err := json.Unmarshal(parameters, &value); err != nil {
 		return false, "", err
@@ -296,14 +295,13 @@ func (quantBacktestApplicabilityEvaluator) Evaluate(
 	}
 	if !validSymbol || startErr != nil || endErr != nil || start.Format("2006-01-02") != value.StartDate ||
 		end.Format("2006-01-02") != value.EndDate || value.StartDate > value.EndDate ||
-		value.Limit < 1 || value.Limit > 1000 || strings.TrimSpace(value.StrategyRef) == "" ||
-		value.StrategyVersion == 0 {
+		value.Limit < 1 || value.Limit > 1000 || strings.TrimSpace(value.StrategyRef) == "" {
 		return false, "quant_backtest_parameters_invalid", nil
 	}
 	return true, "", nil
 }
 
-// quantStrategyApplicabilityEvaluator 仅在用户明确选择策略版本时启用策略 Stage。
+// quantStrategyApplicabilityEvaluator 仅在用户明确选择策略时启用策略 Stage。
 type quantStrategyApplicabilityEvaluator struct{}
 
 func (quantStrategyApplicabilityEvaluator) Evaluate(
@@ -320,7 +318,6 @@ func (quantStrategyApplicabilityEvaluator) Evaluate(
 	}
 	var value struct {
 		StrategyRef     string `json:"strategy_ref"`
-		StrategyVersion uint64 `json:"strategy_version"`
 	}
 	trimmedParameters := strings.TrimSpace(string(parameters))
 	if trimmedParameters == "" || trimmedParameters == "{}" || trimmedParameters == "null" {
@@ -329,8 +326,8 @@ func (quantStrategyApplicabilityEvaluator) Evaluate(
 	if err := json.Unmarshal(parameters, &value); err != nil {
 		return false, "", err
 	}
-	if value.StrategyRef == "" || value.StrategyVersion == 0 {
-		return false, "", errors.New("strategy_ref and strategy_version are required when strategy evaluation is selected")
+	if value.StrategyRef == "" {
+		return false, "", errors.New("strategy_ref is required when strategy evaluation is selected")
 	}
 	return true, "", nil
 }

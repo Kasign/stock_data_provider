@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -61,8 +62,14 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromCurrentStrategy(t *testin
 	if err := json.Unmarshal(envelope.Stages["quant.strategy.evaluate"], &strategySnapshot); err != nil {
 		t.Fatal(err)
 	}
-	if strategySnapshot.Definition.Name != reader.version.Definition.Name ||
-		string(strategySnapshot.Definition.Rules) != string(reader.version.Definition.Rules) {
+	var gotRules, wantRules any
+	if err := json.Unmarshal(strategySnapshot.Definition.Rules, &gotRules); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(reader.version.Definition.Rules, &wantRules); err != nil {
+		t.Fatal(err)
+	}
+	if strategySnapshot.Definition.Name != reader.version.Definition.Name || !reflect.DeepEqual(gotRules, wantRules) {
 		t.Fatalf("Run did not freeze the strategy definition: %+v", strategySnapshot.Definition)
 	}
 	var factor struct {
