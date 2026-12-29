@@ -14,8 +14,6 @@ import (
 const (
 	StrategyEvaluationStageCode            = "quant.strategy.evaluate"
 	StrategyEvaluationOutputType           = "quant.strategy_evaluation"
-	StrategyEvaluationSchemaVersion        = "2.0.0"
-	StrategyEvaluationQualitySchemaVersion = "2.0.0"
 )
 
 var (
