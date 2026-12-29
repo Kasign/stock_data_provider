@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"encoding/json"
 	"time"
 )
 
@@ -254,7 +253,6 @@ func TestBuildDailyBarsBacktestInputDegradesInvalidOptionalVolumeAndAmount(t *te
 	}
 }
 
-
 func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *testing.T) {
 	query, snapshot := validDailyBarsBacktestFixture()
 	input, err := BuildDailyBarsBacktestInput(query, snapshot)
@@ -265,9 +263,9 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	warmupBar.TradeDate = "2026-09-30"
 	input.Payload.Warmup = DailyBarsBacktestWarmup{
 		Status: "insufficient", StartDate: "2026-09-30", EndDate: "2026-09-30",
-		TradingCalendarRef: "data_calendar:sha256:" + strings.Repeat("b", 64),
+		TradingCalendarRef:         "data_calendar:sha256:" + strings.Repeat("b", 64),
 		CoverageTradingCalendarRef: "data_calendar:sha256:" + strings.Repeat("c", 64),
-		CalendarQualityStatus: QualityValid, CalendarQualityReasons: []string{},
+		CalendarQualityStatus:      QualityValid, CalendarQualityReasons: []string{},
 		TradingDates: []string{"2026-09-30"},
 		CoverageEvidence: DailyBarsBacktestCoverage{
 			CalendarQualityStatus: QualityValid, ExpectedTradingDays: 1, RequestedLimit: 1,
@@ -298,7 +296,6 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 		t.Fatal("warm-up price differing from its exact source token must be rejected")
 	}
 }
-
 
 func TestDailyBarsBacktestSnapshotKeepsLegacyPayloadFingerprintStable(t *testing.T) {
 	query, read := validDailyBarsBacktestFixture()
