@@ -121,8 +121,7 @@ func TestNewsSearchStageOutputPassesExactResearchflowRegistryValidation(t *testi
 
 	identity := stageoutput.ExecutionIdentity{
 		RunRef: "run-1", StageRef: "stage-1", AttemptRef: "attempt-1",
-		StageCode: newsbootstrap.NewsSearchStageCode, TemplateVersion: newsSearchWorkflowTemplateVersion,
-		RegistryVersion: registry.Version(),
+		StageCode: newsbootstrap.NewsSearchStageCode,
 	}
 	envelope, err := stageoutput.BuildEnvelope(identity, *result.ProviderResult, time.Date(2026, 11, 16, 1, 0, 0, 0, time.UTC))
 	if err != nil {
