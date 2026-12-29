@@ -33,11 +33,11 @@ type EventEnvelope struct {
 }
 
 type fingerprintInput struct {
-	EventType     string          `json:"event_type"`
-	SourceModule  string          `json:"source_module"`
-	SubjectRef    string          `json:"subject_ref"`
-	OccurredAt    string          `json:"occurred_at"`
-	Payload       json.RawMessage `json:"payload"`
+	EventType    string          `json:"event_type"`
+	SourceModule string          `json:"source_module"`
+	SubjectRef   string          `json:"subject_ref"`
+	OccurredAt   string          `json:"occurred_at"`
+	Payload      json.RawMessage `json:"payload"`
 }
 
 // CalculatePayloadFingerprint returns the RFC 8785 JCS SHA-256 digest.
@@ -48,7 +48,7 @@ func (e EventEnvelope) CalculatePayloadFingerprint() (string, error) {
 	}
 
 	input := fingerprintInput{
-		EventType: e.EventType,
+		EventType:    e.EventType,
 		SourceModule: e.SourceModule, SubjectRef: e.SubjectRef,
 		OccurredAt: e.OccurredAt, Payload: e.Payload,
 	}
