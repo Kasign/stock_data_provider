@@ -6,7 +6,6 @@ import "encoding/json"
 // 与 sma/1.0.0 的 exact/0 策略不同，比率因子是无限循环小数，必须按固定 scale 舍入并声明容差；
 // 精度策略见 doc/quant/06-因子精确计算精度策略决策.md 与 DEC-PLAT-002-057。
 const (
-	ProductionFactorSchemaVersion = "1.0.0"
 	ProductionFactorUnit          = "ratio"
 
 	// AlgorithmVersion 必须是 semver（QNT-CTR-004 calculation_version pattern），
@@ -56,7 +55,6 @@ func productionFactorEntries() []Entry {
 	for _, definition := range definitions {
 		entries = append(entries, Entry{
 			Code:          definition.code,
-			SchemaVersion: ProductionFactorSchemaVersion,
 			ValueType:     ValueTypeDecimalString,
 			Unit:          ProductionFactorUnit,
 			Precision: Precision{
