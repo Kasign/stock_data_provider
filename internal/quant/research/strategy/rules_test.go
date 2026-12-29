@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-const validRuleSetJSON = `{"entry":{"combination":"all","rules":[{"rule_id":"entry_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gte","threshold":"0.05"}]},"exit":{"combination":"any","rules":[{"rule_id":"exit_rule","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`
+const validRuleSetJSON = `{"entry":{"combination":"all","rules":[{"rule_id":"entry_rule","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gte","threshold":"0.05"}]},"exit":{"combination":"any","rules":[{"rule_id":"exit_rule","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`
 
 func TestParseRuleSetAcceptsExplicitEntryAndExitGroups(t *testing.T) {
 	set, err := ParseRuleSet(json.RawMessage(validRuleSetJSON))
@@ -23,13 +23,13 @@ func TestParseRuleSetRejectsUnknownOrAmbiguousRules(t *testing.T) {
 		name string
 		raw  string
 	}{
-		{"unknown root field", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]},"script":"run"}`},
-		{"unknown rule field", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1","expression":"x"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
-		{"unsupported operator", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"contains","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
-		{"duplicate rule id across groups", `{"entry":{"combination":"all","rules":[{"rule_id":"same","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"same","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
-		{"scientific notation", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"1e-3"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
-		{"missing entry group", `{"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
-		{"empty exit group", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[]}}`},
+		{"unknown root field", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]},"script":"run"}`},
+		{"unknown rule field", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1","expression":"x"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
+		{"unsupported operator", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"contains","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
+		{"duplicate rule id across groups", `{"entry":{"combination":"all","rules":[{"rule_id":"same","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[{"rule_id":"same","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
+		{"scientific notation", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"1e-3"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
+		{"missing entry group", `{"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"momentum_5d","algorithm_version":"1.0.0","operator":"lt","threshold":"0"}]}}`},
+		{"empty exit group", `{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"momentum_20d","algorithm_version":"1.0.0","operator":"gt","threshold":"0.1"}]},"exit":{"combination":"all","rules":[]}}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
