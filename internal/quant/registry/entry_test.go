@@ -428,7 +428,7 @@ func TestRegistryValidateMetricAppliesRegisteredSemantics(t *testing.T) {
 	}
 
 	valid := json.RawMessage(`{"metric_code":"sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
-	if err := registry.ValidateMetric("sample_metric", "1.0.0", "1.0.0", valid); err != nil {
+	if err := registry.ValidateMetric("sample_metric", "1.0.0", valid); err != nil {
 		t.Fatalf("valid metric rejected: %v", err)
 	}
 	badCases := []json.RawMessage{
@@ -440,11 +440,11 @@ func TestRegistryValidateMetricAppliesRegisteredSemantics(t *testing.T) {
 		json.RawMessage(`{"metric_code":"sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":0.3,"upper_bound":0.4}`),
 	}
 	for i, raw := range badCases {
-		if err := registry.ValidateMetric("sample_metric", "1.0.0", "1.0.0", raw); err == nil {
+		if err := registry.ValidateMetric("sample_metric", "1.0.0", raw); err == nil {
 			t.Errorf("invalid metric case %d accepted", i)
 		}
 	}
-	if err := registry.ValidateMetric("unknown", "1.0.0", "1.0.0", valid); !errors.Is(err, ErrUnknownEntry) {
+	if err := registry.ValidateMetric("unknown", "1.0.0", valid); !errors.Is(err, ErrUnknownEntry) {
 		t.Fatalf("unknown metric code should fail lookup, got %v", err)
 	}
 }
