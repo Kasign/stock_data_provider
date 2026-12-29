@@ -38,7 +38,7 @@ func (r *MySQLRunRepository) ClaimOutbox(
 	}
 	nowValue := formatResearchflowTimeValue(now)
 	query := `SELECT outbox_ref, run_ref, event_type,
-		schema_version, idempotency_key, correlation_id, payload_fingerprint,
+		idempotency_key, correlation_id, payload_fingerprint,
 		payload, created_at, attempt_count, lease_generation
 		FROM researchflow_outbox
 		WHERE published_at IS NULL
@@ -60,7 +60,7 @@ func (r *MySQLRunRepository) ClaimOutbox(
 		var item application.OutboxMessage
 		var createdAt string
 		if err := rows.Scan(&item.Ref, &item.RunRef, &item.EventType,
-			&item.SchemaVersion, &item.IdempotencyKey, &item.CorrelationID,
+			&item.IdempotencyKey, &item.CorrelationID,
 			&item.PayloadFingerprint, &item.Payload, &createdAt,
 			&item.AttemptCount, &item.LeaseGeneration); err != nil {
 			_ = rows.Close()
