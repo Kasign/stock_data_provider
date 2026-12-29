@@ -81,12 +81,12 @@ func buildNewsSearchWorkflowTemplate(
 		OnBlocked:  domain.PropagateFail,
 	}
 	value := template.WorkflowTemplate{
-		Ref:                   newsSearchWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    newsSearchParameterSchemaRef,
+		Ref:                       newsSearchWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        newsSearchParameterSchemaRef,
 		OutputRegistryFingerprint: registry.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []template.StageDefinition{{
 			Code:          newstagecontract.SearchCandidatesStageCode,
 			Required:      true,
