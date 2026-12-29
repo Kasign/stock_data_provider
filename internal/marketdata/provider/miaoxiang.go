@@ -499,10 +499,11 @@ func tableRows(table mxTable) []map[string]string {
 	return rows
 }
 
-// latestMXObservationRow 从自然语言结果表中选择日期最新的观测行。
+// latestMXObservationRow 从自然语言结果表中选择日期最新且平均成本有效的观测行。
 //
-// 妙想返回的行顺序不稳定；只要存在可识别日期，就选择日期最大的记录。
-// 如果上游没有提供任何可识别日期，保留首行作为降级结果，避免因非关键日期缺失直接丢弃指标。
+// 妙想返回的行顺序不稳定；优先选择日期最新且平均成本可用的记录。
+// 没有有效日期时优先保留平均成本有效的记录；所有平均成本均无效时，
+// 再回退到最新日期行或首行，让调用方执行统一的指标校验。
 func latestMXObservationRow(rows []map[string]string) map[string]string {
 	if len(rows) == 0 {
 		return nil
