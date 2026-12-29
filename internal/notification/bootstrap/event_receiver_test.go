@@ -19,7 +19,7 @@ func (testClock) Now() time.Time { return time.Now().UTC() }
 
 func TestEventEnvelopeFingerprintUsesNotificationDomainContract(t *testing.T) {
 	envelope := EventEnvelope{
-		EventID: "event_001", EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
+		EventID: "event_001", EventType: "researchflow.run.terminal",
 		SourceModule: "researchflow", OccurredAt: "2026-11-06T04:10:00Z",
 		PublishedAt: "2026-11-06T04:10:01Z", SubjectRef: "run_001",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",
