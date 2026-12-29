@@ -48,7 +48,7 @@ func (e prepareEvidenceStageExecutor) ExecuteStage(ctx context.Context, request 
 	// 也保留已经形成的汇总信息，便于报告解释哪些输入成功、哪些输入缺失。
 	providerResult := &stageport.ProviderResult{
 		OutputType: output.OutputType,
-		Payload: output.Payload, QualitySummary: output.QualitySummary, DiagnosticRefs: []string{},
+		Payload:    output.Payload, QualitySummary: output.QualitySummary, DiagnosticRefs: []string{},
 	}
 	// 汇总状态不重新计算业务事实，只按上游 News Stage 已给出的状态映射执行结果。
 	// empty 是成功但没有可用新闻；partial 保留可用结果并降低质量。
