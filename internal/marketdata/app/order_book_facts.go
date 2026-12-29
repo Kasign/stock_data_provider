@@ -67,7 +67,7 @@ func orderBookQuality(status model.QualityStatus) (QualityStatus, error) {
 
 // Validate 校验载荷身份、数量与 PIT 时间语义。
 func (payload OrderBookFactsPayload) Validate() error {
-	if payload.SchemaVersion != OrderBookFactsPayloadSchemaVersion ||
+	if
 		payload.PayloadKind != OrderBookFactsPayloadKind ||
 		payload.Symbol == "" || payload.Source == "" {
 		return ErrInvalidOrderBookFacts
