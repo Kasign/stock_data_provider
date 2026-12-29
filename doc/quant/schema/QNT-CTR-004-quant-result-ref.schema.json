@@ -1,14 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://kasign.dev/schemas/quant-result-ref-1.0.0.schema.json",
+  "$id": "https://kasign.dev/schemas/quant-result-ref.schema.json",
   "title": "QuantResultRef",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
-    },
     "result_id": {
       "type": "string",
       "minLength": 1,
@@ -108,7 +104,6 @@
     }
   },
   "required": [
-    "schema_version",
     "result_id",
     "result_type",
     "scope",
