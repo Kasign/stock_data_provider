@@ -54,7 +54,6 @@ const (
 )
 
 type CreateRunCommand struct {
-	SchemaVersion     string          `json:"schema_version"`
 	IdempotencyKey    string          `json:"idempotency_key"`
 	TemplateRef       string          `json:"template_ref"`
 	InputSnapshotRefs []string        `json:"input_snapshot_refs"`
@@ -63,7 +62,6 @@ type CreateRunCommand struct {
 
 type Run struct {
 	Ref                  string          `json:"run_ref"`
-	SchemaVersion        string          `json:"schema_version"`
 	Status               RunStatus       `json:"status"`
 	Version              uint64          `json:"version"`
 	SystemAsOf           time.Time       `json:"system_as_of"`
