@@ -190,7 +190,6 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 	return snapshot
 }
 
-
 func TestQuantDailyBarsBacktestAdapterKeepsLegacyOutputReadable(t *testing.T) {
 	snapshot := validQuantDailyBarsBacktestSnapshot(t)
 	stub := &quantDailyBarsBacktestDataStub{snapshot: snapshot}
