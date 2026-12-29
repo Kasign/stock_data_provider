@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	researchnews "example.com/stock-analysis-flow/internal/research/adapters/news"
 	"example.com/stock-analysis-flow/internal/research/application"
 	"example.com/stock-analysis-flow/internal/research/storage"
@@ -51,20 +52,35 @@ func NewRepositories(db *sql.DB) (*Repositories, error) {
 	return &Repositories{contexts: contexts, evidence: evidence, claims: claims}, nil
 }
 
+// newsEvidenceQueryAdapter keeps the News Application Port translation inside Research.
+type newsEvidenceQueryAdapter struct {
+	reader newscontract.EvidenceReader
+}
+
+func (adapter newsEvidenceQueryAdapter) GetEvidence(
+	ctx context.Context,
+	request newscontract.GetEvidenceRequest,
+) (newscontract.ResearchEvidenceRecord, error) {
+	if adapter.reader == nil {
+		return newscontract.ResearchEvidenceRecord{}, newscontract.ErrEvidenceAuthorizationUnavailable
+	}
+	return adapter.reader.Execute(ctx, request)
+}
+
 // NewServiceWithClaims assembles Research-owned repositories, News Evidence authorization,
 // and the Research Context authorization policy. callerRef must come from a trusted
 // Principal supplied by the Root; News authorization adaptation remains inside Research.
 func NewServiceWithClaims(
 	repositories *Repositories,
-	newsQuery researchnews.EvidenceQuery,
+	newsReader newscontract.EvidenceReader,
 	callerRef string,
 ) (Service, error) {
 	if repositories == nil || repositories.contexts == nil || repositories.evidence == nil ||
-		repositories.claims == nil || newsQuery == nil ||
+		repositories.claims == nil || newsReader == nil ||
 		callerRef == "" || callerRef != strings.TrimSpace(callerRef) {
 		return nil, errors.New("Research Application dependencies are incomplete")
 	}
-	authorizer, err := researchnews.NewAuthorizer(newsQuery)
+	authorizer, err := researchnews.NewAuthorizer(newsEvidenceQueryAdapter{reader: newsReader})
 	if err != nil {
 		return nil, err
 	}
