@@ -179,7 +179,9 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	warmup.Sources = warmupInput.Sources
 	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.Warnings...)
 	warmup.Warnings = append(warmup.Warnings, warmupInput.Payload.CoverageEvidence.Warnings...)
-	if len(warmup.Bars) == len(warmup.TradingDates) &&
+	if len(warmup.TradingDates) < 20 {
+		warmup.Status = "insufficient"
+	} else if len(warmup.Bars) == len(warmup.TradingDates) &&
 		len(warmup.ExcludedBars) == 0 && warmup.CoverageEvidence.CoverageSufficient &&
 		warmup.CalendarQualityStatus == app.QualityValid &&
 		warmup.CoverageEvidence.CalendarQualityStatus == app.QualityValid {
