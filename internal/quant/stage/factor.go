@@ -124,7 +124,6 @@ func (adapter *FactorAdapter) executeWithSnapshot(
 		value = encoded
 	}
 	output := FactorOutput{
-		SchemaVersion:      FactorSchemaVersion,
 		ResultID:           execution.Manifest.ResultID,
 		SnapshotRef:        execution.SnapshotRef,
 		MetricCode:         execution.Metric.MetricCode,
@@ -140,7 +139,6 @@ func (adapter *FactorAdapter) executeWithSnapshot(
 		CalculationVersion: execution.Metric.CalculationVersion,
 	}
 	quality := FactorQualitySummary{
-		SchemaVersion:         FactorQualitySchemaVersion,
 		MetricCode:            execution.Metric.MetricCode,
 		QualityStatus:         execution.Manifest.QualityStatus,
 		CalendarQualityStatus: execution.Coverage.CalendarQualityStatus,
