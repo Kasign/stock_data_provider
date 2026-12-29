@@ -139,7 +139,7 @@ func TestRunDailyBacktestResetsMetricWarmupAfterExcludedDate(t *testing.T) {
 		})
 	}
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"999"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"999"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"999"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"999"}]}}`)
 	input := StrategyDailyBacktestInput{
 		Strategy: version, SecurityID: testStrategySecurityID,
 		StartDate: "2026-01-01", EndDate: "2026-01-13", SystemAsOf: testStrategySystemAsOf,
@@ -195,7 +195,7 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.T) {
 	backtester := newTestStrategyBacktester(t)
 	version := testStrategy(strategy.CombineAll)
-	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-100"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-100"}]}}`)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"-100"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"-100"}]}}`)
 	warmup := make([]StrategyDailyBar, 0, 5)
 	for day := 1; day <= 5; day++ {
 		price := fmt.Sprintf("%d", 10+day)
