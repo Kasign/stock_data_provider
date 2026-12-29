@@ -55,6 +55,16 @@ func TestStrategyRunInputPreparerDerivesFactorCodesFromFixedStrategyVersion(t *t
 	if err := json.Unmarshal(prepared, &envelope); err != nil {
 		t.Fatal(err)
 	}
+	var strategySnapshot struct {
+		Definition quantstrategy.Definition `json:"strategy_definition"`
+	}
+	if err := json.Unmarshal(envelope.Stages["quant.strategy.evaluate"], &strategySnapshot); err != nil {
+		t.Fatal(err)
+	}
+	if strategySnapshot.Definition.Name != reader.version.Definition.Name ||
+		string(strategySnapshot.Definition.Rules) != string(reader.version.Definition.Rules) {
+		t.Fatalf("Run did not freeze the strategy definition: %+v", strategySnapshot.Definition)
+	}
 	var factor struct {
 		FactorCodes []string `json:"factor_codes"`
 		Symbol      string   `json:"symbol"`

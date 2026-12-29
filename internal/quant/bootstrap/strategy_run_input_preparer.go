@@ -11,13 +11,13 @@ import (
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 )
 
-// strategyVersionReader 只读取 Run 指定的不可变策略版本，不读取“当前最新版本”。
-// StrategyVersionReader 是策略 Run 输入准备所需的最小版本读取接口。
+// strategyVersionReader 在创建 Run 时读取策略定义；定义随后写入 Run 输入快照。
+// 后续 Stage 不应再依赖可变的策略管理记录。
 type StrategyVersionReader interface {
 	GetVersion(context.Context, string, uint64) (quantstrategy.Version, error)
 }
 
-// StrategyRunInputPreparer 根据 Run 固定的策略版本，自动派生本次需要生产的指标。
+// StrategyRunInputPreparer 将当前策略定义冻结到 Run 输入，并自动派生本次需要生产的指标。
 type StrategyRunInputPreparer struct {
 	versions StrategyVersionReader
 }
@@ -41,8 +41,8 @@ type strategyRunStageParameters struct {
 	StrategyVersion uint64 `json:"strategy_version"`
 }
 
-// PrepareCreateRunParameters 用策略固定版本的规则覆盖前端传入的 factor_codes。
-// 指标集合只由服务端读取的策略版本决定，前端提交的列表不作为生产依据。
+// PrepareCreateRunParameters 将策略定义复制到 Run 输入快照，并用快照规则覆盖前端传入的 factor_codes。
+// 指标集合只由服务端读取的策略定义决定，前端提交的列表不作为生产依据。
 func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	ctx context.Context, _ time.Time, _ string, templateRef, _ string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
@@ -85,6 +85,22 @@ func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+
+	// Run 必须携带创建时的完整定义快照。策略后续覆盖编辑时，不会改变已创建 Run 的执行规则。
+	definitionSnapshot, err := json.Marshal(version.Definition)
+	if err != nil {
+		return nil, fmt.Errorf("encode Quant strategy definition snapshot: %w", err)
+	}
+	var strategyParameters map[string]json.RawMessage
+	if err := json.Unmarshal(rawStrategy, &strategyParameters); err != nil || strategyParameters == nil {
+		return nil, errors.New("quant.research strategy evaluation parameters must be an object")
+	}
+	strategyParameters["strategy_definition"] = definitionSnapshot
+	envelope.Stages["quant.strategy.evaluate"], err = json.Marshal(strategyParameters)
+	if err != nil {
+		return nil, fmt.Errorf("encode Quant strategy Run snapshot: %w", err)
+	}
+
 	rules, err := quantstrategy.ParseRuleSet(version.Rules)
 	if err != nil {
 		return nil, fmt.Errorf("parse Quant strategy version rules: %w", err)
