@@ -48,7 +48,6 @@ func TestEvaluateRequiresExplicitSubjectPurposeAndScope(t *testing.T) {
 func TestValidatePolicyRejectsEmptyAllowListsAndUnsortedValues(t *testing.T) {
 	now := time.Now().UTC()
 	policy := DataAccessPolicy{
-		SchemaVersion:   DataAccessPolicySchemaVersion,
 		Status:          PolicyApproved,
 		AllowedSubjects: []string{"principal:owner"},
 		AllowedPurposes: []string{"research_analysis"},
@@ -83,7 +82,6 @@ func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
 func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
 	now := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	payload, err := json.Marshal(DataAccessPolicy{
-		SchemaVersion:   DataAccessPolicySchemaVersion,
 		Status:          PolicyApproved,
 		AllowedSubjects: []string{"principal:service:quant"},
 		AllowedPurposes: []string{"quant_analysis"},
