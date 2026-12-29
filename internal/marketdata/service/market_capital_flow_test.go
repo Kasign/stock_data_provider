@@ -212,6 +212,29 @@ func TestMarketCapitalFlowPrefersValidOverEarlierDegraded(t *testing.T) {
 	}
 }
 
+func TestMarketCapitalFlowPrefersLatestObservationBeforeLongerHistory(t *testing.T) {
+	olderLong := &model.MarketCapitalFlowSnapshot{
+		Total: 3,
+		Items: []model.MarketCapitalFlowItem{
+			{TradeDate: "2026-10-16"},
+			{TradeDate: "2026-10-19"},
+			{TradeDate: "2026-10-20"},
+		},
+		FetchedAt: time.Now().UTC(),
+	}
+	newerShort := &model.MarketCapitalFlowSnapshot{
+		Total: 1,
+		Items: []model.MarketCapitalFlowItem{{TradeDate: "2026-10-29"}},
+		FetchedAt: time.Now().UTC(),
+	}
+	if !betterMarketCapitalFlowSnapshot(newerShort, olderLong) {
+		t.Fatal("a newer market observation must win over a longer but stale history")
+	}
+	if betterMarketCapitalFlowSnapshot(olderLong, newerShort) {
+		t.Fatal("an older market observation must not replace a newer candidate")
+	}
+}
+
 func TestMarketCapitalFlowSelectsMoreCompleteDegradedCandidate(t *testing.T) {
 	partial := &marketCapitalFlowFake{name: "eastmoney", snapshot: marketCapitalFlowSnapshotForTest("eastmoney", model.QualityDegraded, false)}
 	complete := &marketCapitalFlowFake{name: "tushare", snapshot: marketCapitalFlowSnapshotForTest("tushare", model.QualityDegraded, true)}
