@@ -37,7 +37,6 @@ type RetryPolicy struct {
 	Backoff              BackoffPolicy `json:"backoff_policy"`
 }
 type ApplicabilityRule struct {
-	RuleVersion string `json:"rule_version"`
 	RuleRef     string `json:"rule_ref"`
 }
 type StageDefinition struct {
@@ -168,7 +167,7 @@ func Validate(t WorkflowTemplate, gates HardRiskGateRegistry) error {
 			return fmt.Errorf("%w: stage %s has unsupported gate type %q", ErrInvalidTemplate, stage.Code, stage.GateType)
 		}
 		if strings.TrimSpace(stage.Code) == "" || strings.TrimSpace(stage.Applicability.RuleRef) == "" ||
-			strings.TrimSpace(stage.Applicability.RuleVersion) == "" || strings.TrimSpace(stage.Retry.Ref) == "" {
+			strings.TrimSpace(stage.Retry.Ref) == "" {
 			return fmt.Errorf("%w: stage code, applicability rule and retry policy reference are required", ErrInvalidTemplate)
 		}
 		if _, exists := byCode[stage.Code]; exists {
@@ -496,7 +495,7 @@ func Resolve(ctx context.Context, t WorkflowTemplate, parameters json.RawMessage
 			return ResolvedTemplate{}, fmt.Errorf("%w: non-applicable stage %s has no reason code", ErrInvalidTemplate, stage.Code)
 		}
 		if stage.Required {
-			resolved.Excluded = append(resolved.Excluded, domain.ExcludedStage{StageCode: stage.Code, RuleVersion: stage.Applicability.RuleVersion, ReasonCode: reason})
+			resolved.Excluded = append(resolved.Excluded, domain.ExcludedStage{StageCode: stage.Code, ReasonCode: reason})
 			continue
 		}
 		// Optional non-applicable stages are materialized as terminal skipped rows.
