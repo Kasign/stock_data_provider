@@ -45,8 +45,8 @@ type FactorResearchStageOutput struct {
 
 // FactorResearchSeriesStageOutput 只保存父级 Batch Result 的稳定关联。
 type FactorResearchSeriesStageOutput struct {
-	ResultID             string `json:"result_id"`
-	ResultType           string `json:"result_type"`
+	ResultID         string `json:"result_id"`
+	ResultType       string `json:"result_type"`
 	BatchSnapshotRef string `json:"batch_snapshot_ref"`
 }
 
@@ -146,8 +146,8 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchSeriesStageOutput{
-			ResultID:             execution.Manifest.ResultID,
-			ResultType:           execution.Manifest.ResultType,
+			ResultID:         execution.Manifest.ResultID,
+			ResultType:       execution.Manifest.ResultType,
 			BatchSnapshotRef: execution.Manifest.InputSnapshotRefs[0],
 		}, FactorResearchSeriesQualitySummary{
 			QualityStatus: execution.Manifest.QualityStatus,
@@ -171,7 +171,7 @@ func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
 func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 	var output FactorResearchSeriesStageOutput
 	if decodeFactorResearchStageJSON(raw, &output) != nil ||
-				!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
+		!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
 		output.ResultType != "factor_research_series" ||
 		output.BatchSnapshotRef == "" {
 		return ErrInvalidFactorResearchStageRequest
@@ -195,7 +195,7 @@ func ValidateFactorResearchQualitySummaryJSON(raw json.RawMessage) error {
 func ValidateFactorResearchSeriesQualitySummaryJSON(raw json.RawMessage) error {
 	var summary FactorResearchSeriesQualitySummary
 	if decodeFactorResearchStageJSON(raw, &summary) != nil ||
-				!validFactorResearchQualityStatus(summary.QualityStatus) ||
+		!validFactorResearchQualityStatus(summary.QualityStatus) ||
 		!validFactorResearchResultStatus(summary.ResultStatus) ||
 		summary.DecisionCount < 2 || summary.ICSampleCount < 0 ||
 		summary.ICSampleCount > summary.DecisionCount {
