@@ -587,10 +587,16 @@ func fromDomainContext(value researchcontext.Context) ResearchContext {
 			Status: string(value.QualitySummary.Status), MissingRequiredCount: value.QualitySummary.MissingRequiredCount,
 			MissingOptionalCount: value.QualitySummary.MissingOptionalCount, ConflictCount: value.QualitySummary.ConflictCount,
 			StaleCount: value.QualitySummary.StaleCount, ReasonCodes: cloneStrings(value.QualitySummary.ReasonCodes),
+		}, IncludedSections: cloneStrings(value.IncludedSections), CreatedAt: value.CreatedAt,
 	}
 	out.SectionRefs = make([]ContextSectionRef, len(value.SectionRefs))
 	for i, v := range value.SectionRefs {
- SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: string(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
+		out.SectionRefs[i] = ContextSectionRef{
+			SectionID: v.SectionID, SourceOwner: string(v.SourceOwner),
+			SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs),
+			QualityStatus: string(v.QualityStatus), Required: v.Required, Included: v.Included,
+			AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf,
+		}
 	}
 	out.OmittedSections = make([]ContextOmittedSection, len(value.OmittedSections))
 	for i, v := range value.OmittedSections {
@@ -601,7 +607,12 @@ func fromDomainContext(value researchcontext.Context) ResearchContext {
 func toDomainSections(values []ContextSectionRef) []researchcontext.SectionRef {
 	out := make([]researchcontext.SectionRef, len(values))
 	for i, v := range values {
- SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs), QualityStatus: researchcontext.QualityStatus(v.QualityStatus), Required: v.Required, Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf}
+		out[i] = researchcontext.SectionRef{
+			SectionID: v.SectionID, SourceOwner: researchcontext.SourceOwner(v.SourceOwner),
+			SourceRefs: cloneStrings(v.SourceRefs), EvidenceRefs: cloneStrings(v.EvidenceRefs),
+			QualityStatus: researchcontext.QualityStatus(v.QualityStatus), Required: v.Required,
+			Included: v.Included, AssembledAt: v.AssembledAt, SystemAsOf: v.SystemAsOf,
+		}
 	}
 	return out
 }
