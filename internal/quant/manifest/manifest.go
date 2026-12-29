@@ -77,8 +77,6 @@ type fingerprintInput struct {
 	Period               string   `json:"period"`
 	QualityStatus        string   `json:"quality_status"`
 	ResultStatus         string   `json:"result_status"`
-	SchemaVersion        string   `json:"schema_version"`
-	PayloadSchemaVersion string   `json:"payload_schema_version"`
 	AlgorithmVersion     string   `json:"algorithm_version"`
 	ParameterFingerprint string   `json:"parameter_fingerprint"`
 	SystemAsOf           string   `json:"system_as_of"`
