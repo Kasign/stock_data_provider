@@ -66,7 +66,7 @@ func deadlineRaceFixture(t *testing.T, ctx context.Context, repo *MySQLRunReposi
 	}
 	fp := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	tfp := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	rec := application.CreateRunRecord{Scope: application.IdempotencyScope{CallerRef: prefix, Operation: "CreateRun", Key: suffix}, Fingerprint: fp, Run: domain.Run{Ref: runRef, Status: domain.RunCreated, Version: 1, SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute), TemplateRef: prefix + "-template",  TemplateFingerprint: tfp, InputSnapshotRefs: []string{}, CorrelationID: prefix + "-" + suffix}, Stages: stages, ResolvedTemplate: template.ResolvedTemplate{Ref: prefix + "-template", Fingerprint: tfp, Stages: resolved}, Parameters: json.RawMessage("{}")}
+	rec := application.CreateRunRecord{Scope: application.IdempotencyScope{CallerRef: prefix, Operation: "CreateRun", Key: suffix}, Fingerprint: fp, Run: domain.Run{Ref: runRef, Status: domain.RunCreated, Version: 1, SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute), TemplateRef: prefix + "-template", TemplateFingerprint: tfp, InputSnapshotRefs: []string{}, CorrelationID: prefix + "-" + suffix}, Stages: stages, ResolvedTemplate: template.ResolvedTemplate{Ref: prefix + "-template", Fingerprint: tfp, Stages: resolved}, Parameters: json.RawMessage("{}")}
 	if _, err := repo.CreateRunAtomic(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
@@ -207,9 +207,9 @@ func TestMariaDBExpiredDeadlineYieldsToCompletedStages(t *testing.T) {
 
 	finalization := withRunResultForFinalizationTest(t, RunFinalization{
 		RunRef: runRef, ExpectedVersion: 2,
-		ResultSummaryRef:     "deadline-completed-summary-" + suffix,
-		OutboxRef: "deadline-completed-outbox-" + suffix,
-		TerminalStatus: domain.RunSucceeded,
+		ResultSummaryRef: "deadline-completed-summary-" + suffix,
+		OutboxRef:        "deadline-completed-outbox-" + suffix,
+		TerminalStatus:   domain.RunSucceeded,
 		Summary: domain.ResultSummary{
 			StageOutcomes:  map[string]domain.StageStatus{"completed": domain.StageSucceeded},
 			ExcludedStages: []domain.ExcludedStage{}, MissingStageCodes: []string{},
