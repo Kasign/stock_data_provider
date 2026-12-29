@@ -15,7 +15,7 @@ func (acceptingEventTypeLookup) HasEventType(eventType string) bool {
 
 type acceptingFilterValidator struct{}
 
-func (acceptingFilterValidator) ValidateFilter(eventType, schemaVersion string, filters json.RawMessage) error {
+func (acceptingFilterValidator) ValidateFilter(eventType string, filters json.RawMessage) error {
 	if eventType != "quant.risk_decision.changed" || schemaVersion != "1.0.0" {
 		return errors.New("unknown filter schema")
 	}
@@ -35,7 +35,6 @@ func validSubscription() Subscription {
 func TestSubscriptionFiltersFailClosed(t *testing.T) {
 	sub := validSubscription()
 	sub.Filters = json.RawMessage(`{"current_status":"reject"}`)
-	sub.FilterSchemaVersion = "1.0.0"
 	if err := sub.Validate(acceptingEventTypeLookup{}, nil); !errors.Is(err, ErrInvalidSubscription) {
 		t.Fatalf("expected unavailable filter validator to fail closed, got %v", err)
 	}
@@ -85,8 +84,7 @@ func TestSubscriptionFiltersRejectDuplicateKeysAtEveryDepth(t *testing.T) {
 	} {
 		sub := validSubscription()
 		sub.Filters = json.RawMessage(raw)
-		sub.FilterSchemaVersion = "1.0.0"
-		if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); !errors.Is(err, ErrInvalidSubscription) {
+			if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); !errors.Is(err, ErrInvalidSubscription) {
 			t.Errorf("duplicate filter keys must fail closed: %s (err=%v)", raw, err)
 		}
 	}
