@@ -7,7 +7,8 @@
 - **已实施：StockQA**：新增 `internal/stockqa/conversation_application.go`，将会话创建、列表、详情、删除和消息分页收回 StockQA Application；会话 ID、创建时间和默认标题由 StockQA 负责。Server Handler 只保留认证、HTTP 参数校验、游标编解码和响应投影；Owner 身份仍由认证上下文注入，Repository 继续执行 Owner 条件查询。
 - **已实施：News → Researchflow**：News `ResearchflowCapabilities` 新增 `EvidenceReader()`，返回 News 已装配的授权读取 Port；Server 报告装配复用该 Reader，不再对同一 News Repository 重复创建第二个 GetEvidence Application Service。Run↔Evidence 关联验证仍由 Server 适配器负责，News 授权和 PIT 读取仍由 News 执行。
 - **测试**：新增 StockQA ConversationApplication 单元测试，调整 StockQA HTTP 测试使用 Application 装配；News Researchflow Capabilities 测试增加 EvidenceReader 可用性及 nil 接收者断言。未改变 HTTP 契约、数据库 Schema、分页顺序、消息持久化、News 授权或 PIT 语义。
-- **当前验证限制**：中间 SHA `9fa471e43b2de9e594ff8c7ba629172ca5513704` 的 Go Test Suite 在测试步骤开始前被取消。当前代码 HEAD `48c37c248a1f9dfea592d7f0d5afc617c8f0d020` 的 GitHub Commit Status 为 pending 且无状态项；没有最终 SHA 对应的完整 Go Test、Race、Vet 或 CI 结果。因此代码已提交，自动化验证仍未完成，不能标记验收通过。
+- **Research 契约清理**：删除未发现包外生产/集成消费者的 `internal/research/contract` 转发包及其自引用测试。该包只把 News Adapter 的具体 `Authorizer` 类型再次转发，真正的跨模块入口已经由 `research/bootstrap.Service`、`EvidenceImporter` 和 `NewServiceWithClaims` 承担；保留该转发包会让契约归属与实际装配入口不一致。
+- **验证状态**：当前代码 HEAD `bd847928738fead07ebc3d44c4747245ed3098dc` 已触发 Go Test Suite Run `52433762802`、Integration CI Run `52433762783` 和 Required Checks Run `52433763063`，查询时分别为 pending/pending/queued。上一中间 SHA 的取消结果不适用于当前 HEAD；在最新运行完成前不宣称通过。
 - **下一步**：继续完成 Data→Quant 协议所有权、事实快照适配及 Server 组合根审查；随后检查 Research/News/Researchflow 的结果和证据读取边界。对已成熟的 StagePort、Capabilities、Run-scoped Snapshot 复用和事实快照公共校验保持现状，不重复建设。只修改源码能够证明存在的问题。
 
 ---
