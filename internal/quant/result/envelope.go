@@ -64,7 +64,7 @@ func NewRiskPayload(value risk.Decision) (RiskPayload, error) {
 
 func (p RiskPayload) Decision() risk.Decision { return cloneRiskDecision(p.value) }
 func (RiskPayload) resultType() string        { return "risk" }
-func (p RiskPayload) validate() error { return p.value.Validate() }
+func (p RiskPayload) validate() error         { return p.value.Validate() }
 func (p RiskPayload) marshalPayload() ([]byte, error) {
 	return json.Marshal(p.value)
 }
@@ -107,7 +107,6 @@ func (p IndicatorPayload) Metrics() []metric.Metric {
 func (IndicatorPayload) resultType() string {
 	return "indicator"
 }
-
 
 func (p IndicatorPayload) validate() error {
 	return validateIndicatorPayload(p.value)
