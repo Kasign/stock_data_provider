@@ -59,7 +59,6 @@ func (r *MySQLRunRepository) ListRuns(
 				AND quality.stage_code = payload.stage_code
 				AND quality.registry_fingerprint = payload.registry_fingerprint
 				AND quality.output_type = payload.output_type
-				AND quality.schema_version = payload.schema_version
 				AND quality.created_at = payload.created_at
 			WHERE s.run_ref = r.run_ref
 				AND ((s.status = 'succeeded' AND a.status = 'succeeded')
