@@ -18,8 +18,6 @@ import (
 const (
 	SMA20StageCode     = "quant.sma20"
 	SMA20OutputType    = "quant.sma20_result"
-	SMA20SchemaVersion = "1.0.0"
-	SMA20QualitySchema = "1.0.0"
 	SMA20Window        = 20
 
 	// QuantPurposeCode 与 SMA20PurposeCode 是 Quant 消费 Data Close Series 的审计用途码；
@@ -50,7 +48,6 @@ type SMA20Request struct {
 }
 
 type SMA20Output struct {
-	SchemaVersion string          `json:"schema_version"`
 	ResultID      string          `json:"result_id"`
 	SnapshotRef   string          `json:"snapshot_ref"`
 	MetricCode    string          `json:"metric_code"`
@@ -66,7 +63,6 @@ type SMA20Output struct {
 }
 
 type SMA20QualitySummary struct {
-	SchemaVersion         string `json:"schema_version"`
 	QualityStatus         string `json:"quality_status"`
 	CalendarQualityStatus string `json:"calendar_quality_status"`
 	ExpectedTradingDays   int    `json:"expected_trading_days"`
@@ -126,7 +122,6 @@ func (adapter *SMA20Adapter) Execute(ctx context.Context, request SMA20Request) 
 		return SMA20Output{}, SMA20QualitySummary{}, ErrInvalidSMA20StageOutput
 	}
 	output := SMA20Output{
-		SchemaVersion: SMA20SchemaVersion,
 		ResultID:      execution.Manifest.ResultID,
 		SnapshotRef:   execution.SnapshotRef,
 		MetricCode:    "sma",
@@ -141,7 +136,6 @@ func (adapter *SMA20Adapter) Execute(ctx context.Context, request SMA20Request) 
 		ResultStatus:  execution.Manifest.ResultStatus,
 	}
 	quality := SMA20QualitySummary{
-		SchemaVersion:         SMA20QualitySchema,
 		QualityStatus:         execution.Manifest.QualityStatus,
 		CalendarQualityStatus: execution.Coverage.CalendarQualityStatus,
 		ExpectedTradingDays:   execution.Coverage.ExpectedTradingDays,
@@ -176,8 +170,7 @@ func ValidateSMA20OutputJSON(payload []byte) error {
 	if err := ensureJSONEOF(decoder); err != nil {
 		return ErrInvalidSMA20StageOutput
 	}
-	if output.SchemaVersion != SMA20SchemaVersion ||
-		strings.TrimSpace(output.ResultID) == "" || strings.TrimSpace(output.SnapshotRef) == "" ||
+	if 		strings.TrimSpace(output.ResultID) == "" || strings.TrimSpace(output.SnapshotRef) == "" ||
 		output.MetricCode != "sma" || output.Unit != "CNY/share" || output.Period != "20d" ||
 		output.QualityStatus != "valid" || !validISODate(output.TradeDate) ||
 		!validCanonicalUTC(output.SystemAsOf) || output.SampleCount < 1 || output.SampleCount > SMA20Window {
@@ -208,7 +201,7 @@ func ValidateSMA20QualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidSMA20StageOutput
 	}
-	if summary.SchemaVersion != SMA20QualitySchema || summary.QualityStatus != "valid" ||
+	if summary.QualityStatus != "valid" ||
 		summary.CalendarQualityStatus != "valid" || summary.ExpectedTradingDays <= 0 ||
 		summary.ObservedBars <= 0 || summary.ObservedBars > summary.ExpectedTradingDays ||
 		summary.MinimumRequiredBars <= 0 || summary.MinimumRequiredBars > summary.ObservedBars ||
