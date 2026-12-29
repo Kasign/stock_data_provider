@@ -46,7 +46,6 @@ type RunResultProjectionRequest struct {
 	SystemAsOf         time.Time
 	DeadlineAt         time.Time
 	TemplateRef        string
-	TemplateVersion    string
 	StageOutcomes      map[string]string
 	ExcludedStageCodes []string
 }
@@ -69,7 +68,7 @@ type RunResultProjector interface {
 // template version a Run was created from. Templates are immutable per version,
 // so the answer is stable for the lifetime of the Run.
 type TemplateOutputKindReader interface {
-	OutputKind(context.Context, string, string) (string, error)
+	OutputKind(context.Context, string) (string, error)
 }
 
 type RunFinalizerConfig struct {
@@ -146,7 +145,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 	}
 	// 每次终结都必须有可读取的报告。完整报告能生成时保存完整内容；
 	// 否则保存明确标记的诊断报告和 ResultSummary，绝不伪造缺失的事实或 Risk。
-	outputKind, outputKindErr := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef, snapshot.Run.TemplateVersion)
+	outputKind, outputKindErr := f.outputKinds.OutputKind(ctx, snapshot.Run.TemplateRef)
 	diagnosticCode := ""
 	diagnosticMessage := ""
 	if outputKindErr != nil {
@@ -178,7 +177,7 @@ func (f *RunFinalizer) Finalize(ctx context.Context, runRef string) (RunFinaliza
 			}
 			projection, projectionErr := f.projector.ProjectRunResult(projectionCtx, RunResultProjectionRequest{
 				RunRef: runRef, SystemAsOf: snapshot.Run.SystemAsOf, DeadlineAt: snapshot.Run.DeadlineAt,
-				TemplateRef: snapshot.Run.TemplateRef, TemplateVersion: snapshot.Run.TemplateVersion,
+				TemplateRef: snapshot.Run.TemplateRef,
 				StageOutcomes:      stageOutcomeStrings(run.ResultSummary.StageOutcomes),
 				ExcludedStageCodes: excludedStageCodes(run.ResultSummary.ExcludedStages),
 			})

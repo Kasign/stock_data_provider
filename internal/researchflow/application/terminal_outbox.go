@@ -25,7 +25,6 @@ type TerminalOutboxPayload struct {
 	FinishedAt        string  `json:"finished_at"`
 	ResultSummaryRef  *string `json:"result_summary_ref"`
 	TemplateRef       string  `json:"template_ref"`
-	TemplateVersion   string  `json:"template_version"`
 }
 
 // ValidateTerminalOutboxMessage validates Researchflow terminal-event semantics
@@ -57,7 +56,7 @@ func ValidateTerminalOutboxMessage(message OutboxMessage) (TerminalOutboxPayload
 		return TerminalOutboxPayload{}, fmt.Errorf("%w: payload contains trailing JSON data", ErrInvalidTerminalOutboxMessage)
 	}
 	if payload.SourceEventRef == "" || payload.SourceEventRef != message.RunRef ||
-		payload.RunRef != message.RunRef || payload.TemplateRef == "" || payload.TemplateVersion == "" {
+		payload.RunRef != message.RunRef || payload.TemplateRef == "" {
 		return TerminalOutboxPayload{}, fmt.Errorf("%w: payload identity differs from Outbox row", ErrInvalidTerminalOutboxMessage)
 	}
 	switch payload.Status {

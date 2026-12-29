@@ -183,7 +183,7 @@ func (reader *GetStageOutputForRunStage) Read(
 		return StageOutputResource{}, err
 	}
 	if !validStageOutputResource(quality, *selected.QualitySummaryRef, "quality_summary",
-		expectation.QualitySummarySchemaRef, runRef, aggregate.Run.TemplateVersion, selected.Ref, expectation) ||
+		expectation.QualitySummarySchemaRef, runRef, selected.Ref, expectation) ||
 		quality.AttemptRef != attempt.Ref || quality.RegistryVersion != payload.RegistryVersion ||
 		quality.RegistryFingerprint != payload.RegistryFingerprint || quality.CreatedAt != payload.CreatedAt ||
 		expectation.QualitySummaryValidator(json.RawMessage(quality.Content)) != nil {
