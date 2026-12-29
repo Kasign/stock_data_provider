@@ -20,8 +20,6 @@ import (
 
 const (
 	SecurityTradingStatusFactsPayloadKind           = "security_trading_status_facts"
-	SecurityTradingStatusFactsPayloadSchemaVersion  = "1.0.0"
-	SecurityTradingStatusFactsManifestSchemaVersion = "1.1.0"
 	dailyTradingStatusFactsSnapshotRefPrefix        = "data_snapshot:sha256:"
 )
 
@@ -68,7 +66,6 @@ type SecurityTradingStatusFact struct {
 // SecurityTradingStatusFactsPayload 是 1.0.0 Payload。
 // QualityStatus 与事实可用性严格对应：全部 available → valid，任一 unavailable → degraded。
 type SecurityTradingStatusFactsPayload struct {
-	SchemaVersion string                      `json:"schema_version"`
 	PayloadKind   string                      `json:"payload_kind"`
 	Symbol        string                      `json:"symbol"`
 	TradeDate     string                      `json:"trade_date"`
@@ -80,7 +77,7 @@ type SecurityTradingStatusFactsPayload struct {
 func (payload SecurityTradingStatusFactsPayload) Validate() error {
 	if payload.SchemaVersion != SecurityTradingStatusFactsPayloadSchemaVersion ||
 		payload.PayloadKind != SecurityTradingStatusFactsPayloadKind {
-		return fmt.Errorf("%w: schema_version or payload_kind mismatch", ErrInvalidSecurityTradingStatusFacts)
+		return fmt.Errorf("%w: payload_kind mismatch", ErrInvalidSecurityTradingStatusFacts)
 	}
 	if !validDailyBarsCloseSeriesNonBlank(payload.Symbol) || !validCloseSeriesDate(payload.TradeDate) {
 		return fmt.Errorf("%w: symbol or trade_date is invalid", ErrInvalidSecurityTradingStatusFacts)
@@ -121,7 +118,6 @@ func (payload SecurityTradingStatusFactsPayload) Validate() error {
 // SecurityTradingStatusFactsManifest 是交易状态事实快照的清单。
 // 与 close series Manifest 同族但字段不同：没有区间与复权基准确认，只有单证券单日。
 type SecurityTradingStatusFactsManifest struct {
-	SchemaVersion       string                       `json:"schema_version"`
 	SnapshotRef         string                       `json:"snapshot_ref"`
 	ManifestFingerprint string                       `json:"manifest_fingerprint"`
 	CallerRef           string                       `json:"caller_ref"`
@@ -141,7 +137,6 @@ type SecurityTradingStatusFactsSnapshot struct {
 }
 
 type tradingStatusFactsManifestFingerprintInput struct {
-	SchemaVersion string                       `json:"schema_version"`
 	CallerRef     string                       `json:"caller_ref"`
 	PurposeCode   string                       `json:"purpose_code"`
 	Symbol        string                       `json:"symbol"`
@@ -186,8 +181,7 @@ func BuildSecurityTradingStatusFactsSnapshot(
 	}
 
 	manifest := SecurityTradingStatusFactsManifest{
-		SchemaVersion: SecurityTradingStatusFactsManifestSchemaVersion,
-		CallerRef:     callerRef,
+CallerRef:     callerRef,
 		PurposeCode:   purposeCode,
 		Symbol:        payload.Symbol,
 		TradeDate:     payload.TradeDate,
@@ -224,10 +218,7 @@ func BuildSecurityTradingStatusFactsSnapshot(
 // Verify 重新计算三个指纹并校验 Manifest 与 Payload 的身份绑定。
 func (snapshot SecurityTradingStatusFactsSnapshot) Verify() error {
 	manifest := snapshot.Manifest
-	if manifest.SchemaVersion != SecurityTradingStatusFactsManifestSchemaVersion {
-		return errors.New("trading-status facts manifest schema_version mismatch")
-	}
-	if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
+		if !validDailyBarsCloseSeriesNonBlank(manifest.CallerRef) || !validDailyBarsCloseSeriesPurpose(manifest.PurposeCode) {
 		return errors.New("trading-status facts manifest caller or purpose is invalid")
 	}
 	if err := snapshot.Payload.Validate(); err != nil {
@@ -293,7 +284,6 @@ func fingerprintTradingStatusFactsPayload(payload SecurityTradingStatusFactsPayl
 
 func fingerprintTradingStatusFactsManifest(manifest SecurityTradingStatusFactsManifest) (string, error) {
 	input := tradingStatusFactsManifestFingerprintInput{
-		SchemaVersion: manifest.SchemaVersion,
 		CallerRef:     manifest.CallerRef,
 		PurposeCode:   manifest.PurposeCode,
 		Symbol:        manifest.Symbol,
