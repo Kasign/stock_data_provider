@@ -34,13 +34,13 @@ type quantResearchTemplateContract struct {
 	TrendOutputRegistryFingerprint    string
 	RiskOutputRegistryFingerprint     string
 	StrategyOutputRegistryFingerprint string
-	SMAStageCode                  string
-	FactorStageCode               string
-	TrendStageCode                string
-	RiskStageCode                 string
-	StrategyStageCode             string
-	StageDescriptors              []stageport.OutputRegistryDescriptor
-	StageDiscriminators           [][3]string
+	SMAStageCode                      string
+	FactorStageCode                   string
+	TrendStageCode                    string
+	RiskStageCode                     string
+	StrategyStageCode                 string
+	StageDescriptors                  []stageport.OutputRegistryDescriptor
+	StageDiscriminators               [][3]string
 }
 
 // buildQuantResearchOutputRegistry 构建 quant.research 模板的合并 Output Registry。
@@ -124,13 +124,13 @@ func buildQuantResearchWorkflowTemplate(
 	factorPropagation := propagation
 	factorPropagation.OnSkipped = domain.PropagateNoImpact
 	value := template.WorkflowTemplate{
-		Ref:                   quantResearchWorkflowTemplateRef,
-		RequiresHardRiskGate:  false,
-		AllowEmptyInputs:      true,
-		ParameterSchemaRef:    quantResearchParameterSchemaRef,
-		ParameterScope:        template.ParameterScopePerStage,
+		Ref:                       quantResearchWorkflowTemplateRef,
+		RequiresHardRiskGate:      false,
+		AllowEmptyInputs:          true,
+		ParameterSchemaRef:        quantResearchParameterSchemaRef,
+		ParameterScope:            template.ParameterScopePerStage,
 		OutputRegistryFingerprint: combined.Fingerprint(),
-		ResourcePolicyRef:     resourcepolicy.QuantDailyBarsProvidersRef,
+		ResourcePolicyRef:         resourcepolicy.QuantDailyBarsProvidersRef,
 		Stages: []template.StageDefinition{
 			{
 				Code:         contract.SMAStageCode,
