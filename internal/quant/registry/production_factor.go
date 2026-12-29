@@ -3,7 +3,7 @@ package registry
 import "encoding/json"
 
 // 首批三个 Close-only 比率因子的生产 Registry Entry。
-// 与 sma/1.0.0 的 exact/0 策略不同，比率因子是无限循环小数，必须按固定 scale 舍入并声明容差；
+// 与 sma 的 exact/0 策略不同，比率因子是无限循环小数，必须按固定 scale 舍入并声明容差；
 // 精度策略见 doc/quant/06-因子精确计算精度策略决策.md 与 DEC-PLAT-002-057。
 const (
 	ProductionFactorUnit          = "ratio"
