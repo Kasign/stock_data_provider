@@ -15,14 +15,12 @@ import (
 )
 
 const (
-	CrossSectionalResearchPayloadSchemaVersion = "1.1.0"
 	CrossSectionalResearchPayloadKind          = "cross_sectional_research_panel"
 )
 
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
 // 这里不能引用 Quant DTO，Server Adapter 再负责把它映射成 Quant 的研究数据结构。
 type CrossSectionalResearchPayload struct {
-	SchemaVersion                     string                           `json:"schema_version"`
 	PayloadKind                       string                           `json:"payload_kind"`
 	DecisionDate                      string                           `json:"decision_date"`
 	DecisionAsOf                      string                           `json:"decision_as_of"`
@@ -109,7 +107,7 @@ type CrossSectionalResearchDecimalEvidence struct {
 
 // Validate 先验证快照最重要的身份与成员完整性，单证券行情缺失通过 MissingReasons 降级。
 func (p CrossSectionalResearchPayload) Validate() error {
-	if p.SchemaVersion != CrossSectionalResearchPayloadSchemaVersion || p.PayloadKind != CrossSectionalResearchPayloadKind ||
+	if p.PayloadKind != CrossSectionalResearchPayloadKind ||
 		!validCloseSeriesDate(p.DecisionDate) || !validCloseSeriesDate(p.HistoryStartDate) ||
 		p.HistoryStartDate > p.DecisionDate || !validCloseSeriesDate(p.OutcomeEndDate) ||
 		p.OutcomeEndDate <= p.DecisionDate || !validDailyBarsCloseSeriesNonBlank(p.TradingCalendarRef) ||
@@ -354,7 +352,6 @@ type CrossSectionalResearchSource struct {
 
 // CrossSectionalResearchManifest 固定快照调用方、用途、决策时间与实际来源。
 type CrossSectionalResearchManifest struct {
-	SchemaVersion       string                         `json:"schema_version"`
 	SnapshotRef         string                         `json:"snapshot_ref"`
 	ManifestFingerprint string                         `json:"manifest_fingerprint"`
 	CallerRef           string                         `json:"caller_ref"`
@@ -366,7 +363,6 @@ type CrossSectionalResearchManifest struct {
 }
 
 type crossSectionalManifestFingerprintInput struct {
-	SchemaVersion      string                         `json:"schema_version"`
 	CallerRef          string                         `json:"caller_ref"`
 	PurposeCode        string                         `json:"purpose_code"`
 	DecisionDate       string                         `json:"decision_date"`
@@ -392,7 +388,6 @@ func BuildCrossSectionalResearchSnapshot(payload CrossSectionalResearchPayload, 
 		return CrossSectionalResearchSnapshot{}, err
 	}
 	manifest := CrossSectionalResearchManifest{
-		SchemaVersion:      "1.0.0",
 		CallerRef:          callerRef,
 		PurposeCode:        purpose,
 		DecisionDate:       payload.DecisionDate,
@@ -431,7 +426,7 @@ func (s CrossSectionalResearchSnapshot) Verify() error {
 		return err
 	}
 	m := s.Manifest
-	if m.SchemaVersion != "1.0.0" || !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
+	if !validDailyBarsCloseSeriesNonBlank(m.CallerRef) ||
 		!validDailyBarsCloseSeriesPurpose(m.PurposeCode) || m.DecisionDate != s.Payload.DecisionDate ||
 		m.DecisionAsOf != s.Payload.DecisionAsOf || m.ResearchSystemAsOf != s.Payload.ResearchSystemAsOf {
 		return errors.New("cross-sectional snapshot manifest binding is invalid")
@@ -520,7 +515,6 @@ func validateCrossSectionalSourceBinding(payload CrossSectionalResearchPayload, 
 
 func fingerprintCrossSectionalManifest(m CrossSectionalResearchManifest) (string, error) {
 	input := crossSectionalManifestFingerprintInput{
-		SchemaVersion:      m.SchemaVersion,
 		CallerRef:          m.CallerRef,
 		PurposeCode:        m.PurposeCode,
 		DecisionDate:       m.DecisionDate,
