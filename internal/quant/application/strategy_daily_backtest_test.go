@@ -191,3 +191,66 @@ func TestRunDailyBacktestHonorsCancellation(t *testing.T) {
 		t.Fatalf("cancelled backtest should return context.Canceled, got %v", err)
 	}
 }
+
+
+func TestRunDailyBacktestUsesWarmupForMetricsWithoutAddingLedgerRows(t *testing.T) {
+	backtester := newTestStrategyBacktester(t)
+	version := testStrategyVersion(strategy.CombineAll)
+	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-100"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-100"}]}}`)
+	warmup := make([]StrategyDailyBar, 0, 5)
+	for day := 1; day <= 5; day++ {
+		price := fmt.Sprintf("%d", 10+day)
+		warmup = append(warmup, StrategyDailyBar{
+			TradeDate: fmt.Sprintf("2026-01-%02d", day), Open: price, Close: price, QualityStatus: "valid",
+		})
+	}
+	formal := []StrategyDailyBar{{
+		TradeDate: "2026-01-06", Open: "16", Close: "16", QualityStatus: "valid",
+	}}
+	input := StrategyDailyBacktestInput{
+		Version: version, SecurityID: testStrategySecurityID,
+		StartDate: "2026-01-06", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
+		WarmupBars: warmup, Bars: formal,
+		Config: quantbacktest.Config{
+			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
+			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
+		},
+	}
+	withWarmup, err := backtester.RunDailyBacktest(context.Background(), input)
+	if err != nil {
+		t.Fatalf("RunDailyBacktest() with warm-up error = %v", err)
+	}
+	if len(withWarmup.Daily) != 1 || len(withWarmup.DecisionOutcomes) != 1 ||
+		withWarmup.Daily[0].TradeDate != "2026-01-06" ||
+		withWarmup.DecisionOutcomes[0].DecisionDate != "2026-01-06" ||
+		withWarmup.DecisionOutcomes[0].Status == string(StrategyEvaluationNotEvaluable) {
+		t.Fatalf("warm-up must inform metrics but never enter the simulated ledger: %+v", withWarmup)
+	}
+
+	input.WarmupBars = nil
+	withoutWarmup, err := backtester.RunDailyBacktest(context.Background(), input)
+	if err != nil {
+		t.Fatalf("RunDailyBacktest() without warm-up error = %v", err)
+	}
+	if len(withoutWarmup.Daily) != 1 ||
+		withoutWarmup.DecisionOutcomes[0].Status != string(StrategyEvaluationNotEvaluable) {
+		t.Fatalf("missing warm-up should affect metric evaluability only: %+v", withoutWarmup)
+	}
+}
+
+func TestRunDailyBacktestRejectsWarmupInsideFormalRange(t *testing.T) {
+	backtester := newTestStrategyBacktester(t)
+	_, err := backtester.RunDailyBacktest(context.Background(), StrategyDailyBacktestInput{
+		Version: testStrategyVersion(strategy.CombineAll), SecurityID: testStrategySecurityID,
+		StartDate: "2026-01-06", EndDate: "2026-01-06", SystemAsOf: testStrategySystemAsOf,
+		WarmupBars: []StrategyDailyBar{{TradeDate: "2026-01-06", Close: "10", QualityStatus: "valid"}},
+		Bars: []StrategyDailyBar{{TradeDate: "2026-01-06", Open: "10", Close: "10", QualityStatus: "valid"}},
+		Config: quantbacktest.Config{
+			InitialCash: "100000", TradeUnit: 100, BuyFeeRate: "0.0003",
+			SellFeeRate: "0.0003", SellTaxRate: "0.001", SlippageRate: "0.001", MinimumFee: "5",
+		},
+	})
+	if !errors.Is(err, ErrStrategyEvaluationInput) {
+		t.Fatalf("warm-up overlapping the formal range should be rejected, got %v", err)
+	}
+}
