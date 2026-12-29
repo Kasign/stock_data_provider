@@ -47,7 +47,7 @@ func buildQuantTrendWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Trend parameter Schema returned an inconsistent immutable snapshot")
 	}
 	applicable, reason, err := applicability.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion,
+		RuleRef: quantTrendApplicabilityRuleRef,
 	}, parameters)
 	if err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("evaluate Quant Trend applicability rule: %w", err)
@@ -82,7 +82,6 @@ func buildQuantTrendWorkflowTemplate(
 			Priority:     0,
 			Applicability: template.ApplicabilityRule{
 				RuleRef:     quantTrendApplicabilityRuleRef,
-				RuleVersion: quantTrendApplicabilityVersion,
 			},
 			Retry: template.RetryPolicy{
 				Ref:                  quantTrendRetryPolicyRef,
