@@ -304,13 +304,13 @@ func (r *MySQLRunRepository) FinalizeRun(ctx context.Context, input RunFinalizat
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_result_summaries
 		(result_summary_ref, run_ref, payload, created_at)
-		VALUES (?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?)`,
 		input.ResultSummaryRef, input.RunRef, string(summaryPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow ResultSummary: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO researchflow_run_results
 		(result_ref, run_ref, payload, created_at)
-		VALUES (?, ?, ?, ?, ?)`,
+		VALUES (?, ?, ?, ?)`,
 		input.ResultRef, input.RunRef, string(input.ResultPayload), finishedAt); err != nil {
 		return false, fmt.Errorf("insert Researchflow RunResult: %w", err)
 	}
@@ -386,10 +386,10 @@ func (r *MySQLRunRepository) FinalizeRunResult(ctx context.Context, record appli
 	}
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
-		ResultSummaryRef: record.ResultSummaryRef, SummarySchemaVersion: record.SummarySchemaVersion,
+		ResultSummaryRef: record.ResultSummaryRef,
 		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
-		ResultRef: record.ResultRef, ResultSchemaVersion: record.ResultSchemaVersion, ResultPayload: record.ResultPayload,
+		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
 }
 
@@ -401,9 +401,9 @@ func (r *MySQLRunRepository) FinalizeCancellationRun(ctx context.Context, record
 	}
 	return r.FinalizeRun(ctx, RunFinalization{
 		RunRef: record.RunRef, ExpectedVersion: record.ExpectedVersion,
-		ResultSummaryRef: record.ResultSummaryRef, SummarySchemaVersion: record.SummarySchemaVersion,
+		ResultSummaryRef: record.ResultSummaryRef,
 		OutboxRef: record.OutboxRef, TerminalStatus: record.TerminalStatus,
 		TerminationReason: record.TerminationReason, Summary: record.Summary,
-		ResultRef: record.ResultRef, ResultSchemaVersion: record.ResultSchemaVersion, ResultPayload: record.ResultPayload,
+		ResultRef: record.ResultRef, ResultPayload: record.ResultPayload,
 	})
 }
