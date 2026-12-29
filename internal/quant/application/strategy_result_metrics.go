@@ -47,7 +47,7 @@ func strategyMetricInputsFromResult(envelope result.Envelope) ([]StrategyMetricI
 
 	case result.FactorPayload:
 		// Factor 使用 DecimalQuantMetric，沿用既有转换器保留十进制字符串精度。
-		// CalculationVersion 来自指标自身；Payload Schema 则来自 Envelope，不从 Registry 猜测。
+		// CalculationVersion 来自指标自身；Envelope 保留结果身份与 PIT，不再携带技术 Schema 版本。
 		input, err := newStrategyMetricInputFromFactor(
 			envelope.SecurityID,
 			envelope.TradeDate,
