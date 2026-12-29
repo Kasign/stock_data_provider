@@ -18,7 +18,7 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 	if err := validateDailyBarsCloseSeriesSchemaInstance(payloadSchema, payloadJSON); err != nil {
 		t.Fatalf("Backtest Payload violates DATA-CTR-009 Schema: %v; JSON: %s", err, payloadJSON)
 	}
-	manifestSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-008-snapshot-manifest-2.0.0.schema.json")
+	manifestSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-008-snapshot-manifest.schema.json")
 	manifestJSON, err := json.Marshal(snapshot.Manifest)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestDailyBarsBacktestPayloadMatchesGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	goldenPath := filepath.Join("..", "..", "..", "doc", "整体任务规划", "golden", "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.golden.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "整体任务规划", "golden", "DATA-CTR-009-daily-bars-backtest-payload.golden.json")
 	expected, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read DATA-CTR-009 golden: %v", err)
@@ -81,7 +81,7 @@ func TestDailyBarsBacktestPayloadWithExcludedBarsMatchesSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
+	payloadSchema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload.schema.json")
 	payloadJSON, err := json.Marshal(snapshot.Payload)
 	if err != nil {
 		t.Fatal(err)
