@@ -58,7 +58,7 @@ func TestValidateDailyBacktestQualitySummaryKeepsStatusConsistentWithCoverage(t 
 
 func TestDailyBacktestOutputRegistryUsesCurrentVersionOnly(t *testing.T) {
 	current := DailyBacktestOutputDescriptor()
-	if current.Version != "1.1.0" || len(current.Entries) != 1 {
+	if current.Version != "1.1.1" || len(current.Entries) != 1 {
 		t.Fatalf("unexpected backtest output registry: %+v", current)
 	}
 	entry := current.Entries[0]

@@ -13,7 +13,7 @@ import (
 // DailyBacktestOutputDescriptor 发布日线回测 Stage 的唯一输出校验定义。
 func DailyBacktestOutputDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
-		Version: "1.1.0",
+		Version: "1.1.1",
 		Entries: []stageport.OutputEntry{{
 			StageCode:               QuantDailyBacktestStageCode,
 			OutputType:              quantstage.DailyBacktestOutputType,
