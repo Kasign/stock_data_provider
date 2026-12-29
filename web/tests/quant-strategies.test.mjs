@@ -136,5 +136,5 @@ test("策略读取错误不会把所有服务端异常误报为 Owner Session �
 
 test("回测最近交易日响应使用正确的 YYYY-MM-DD 匹配规则", async () => {
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
-  assert.match(source, /if \(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(date\)\)/);
+  assert.ok(source.includes(String.raw`if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {`));
 });
