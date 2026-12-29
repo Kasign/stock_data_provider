@@ -114,14 +114,14 @@ func NewRegistry(schemaFS fs.FS, limits ResourceLimits, payloadSchemas []eventco
 		}
 		schemaID, ok := object["$id"].(string)
 		if !ok || strings.TrimSpace(schemaID) == "" {
-			return nil, fmt.Errorf("notification: producer schema %s has no absolute $id", descriptor.EventType, descriptor.Version)
+			return nil, fmt.Errorf("notification: producer schema %s has no absolute $id", descriptor.EventType)
 		}
 		parsedSchemaID, err := url.Parse(schemaID)
 		if err != nil || !parsedSchemaID.IsAbs() {
 			return nil, fmt.Errorf("notification: producer schema %s has an invalid absolute $id", descriptor.EventType, descriptor.Version)
 		}
 		if err := compiler.AddResource(schemaID, document); err != nil {
-			return nil, fmt.Errorf("notification: register producer schema %s: %w", descriptor.EventType, descriptor.Version, err)
+			return nil, fmt.Errorf("notification: register producer schema %s: %w", descriptor.EventType, err)
 		}
 		validator, err := compiler.Compile(schemaID)
 		if err != nil {
@@ -171,7 +171,7 @@ func (r *Registry) registerDigest(eventType, sourceModule, digest string, valida
 	return nil
 }
 
-// HasEventType reports whether at least one immutable version of an event type is registered.
+// HasEventType reports whether the current schema for an event type is registered.
 func (r *Registry) HasEventType(eventType string) bool {
 	if r == nil || eventType == "" {
 		return false
