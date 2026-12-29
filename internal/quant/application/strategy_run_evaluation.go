@@ -14,12 +14,12 @@ type RunQuantResultReader interface {
 	Execute(context.Context, string) ([]result.Envelope, error)
 }
 
-// EvaluateStrategyForRun 把策略版本、Run 结果和纯规则 Evaluator 组合成一次实际评估。
+// EvaluateStrategyForRun 使用 Run 输入快照、可信 Run 结果和纯规则 Evaluator 执行评估。
 // 它不自己读取数据库，也不接受浏览器传来的指标数值；结果只能来自可信 Run 结果读取入口。
 type EvaluateStrategyForRun struct {
-	runs       RunStageReader
-	results    RunQuantResultReader
-	evaluator  *StrategyEvaluator
+	runs      RunStageReader
+	results   RunQuantResultReader
+	evaluator *StrategyEvaluator
 }
 
 // NewEvaluateStrategyForRun 创建策略评估用例。

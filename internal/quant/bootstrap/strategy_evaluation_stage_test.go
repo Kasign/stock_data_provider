@@ -39,7 +39,7 @@ func mustMarshalStrategyDefinition(t *testing.T, definition quantstrategy.Defini
 
 func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *testing.T) {
 	stub := &strategyEvaluationUseCaseStub{result: quantapplication.StrategyEvaluationResult{
-		RunRef: "run_test", StrategyRef: "strategy_test", 
+		RunRef: "run_test", StrategyRef: "strategy_test",
 		SecurityID: "600036.SH", TradeDate: "2026-12-22", SystemAsOf: "2026-12-22T15:00:00Z",
 		Status:      quantapplication.StrategyEvaluationNotEvaluable,
 		EntryStatus: quantapplication.StrategyEvaluationNotEvaluable,

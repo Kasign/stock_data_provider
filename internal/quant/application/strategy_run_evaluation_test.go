@@ -213,7 +213,7 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-				runSet := testCase.run
+			runSet := testCase.run
 			runSet.SystemAsOf = strategyRunSystemAsOf()
 			runReader := &strategyRunStageReader{set: runSet}
 			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
@@ -286,7 +286,7 @@ func TestEvaluateStrategyForRunRejectsMixedTradeDateAndPIT(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-				resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
+			resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
 				newStrategyRunFactorEnvelope(t, testStrategySecurityID, testCase.tradeDate, testCase.systemAsOf, "0.09"),
 			}}
