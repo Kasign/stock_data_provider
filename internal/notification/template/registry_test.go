@@ -23,7 +23,7 @@ func testTemplateRegistry(t *testing.T, limits Limits) *Registry {
 func testTemplateEvent(payload string) domain.EventEnvelope {
 	event := domain.EventEnvelope{
 		EventID: "event-1", EventType: "quant.risk_decision.changed",
-		SchemaVersion: "1.0.0", SourceModule: "quant",
+		SourceModule: "quant",
 		OccurredAt: "2026-11-06T09:00:00Z", PublishedAt: "2026-11-06T09:00:01Z",
 		SubjectRef: "risk-subject-1", IdempotencyKey: "publish-1",
 		CorrelationID: "correlation-1", Payload: json.RawMessage(payload),
@@ -205,7 +205,7 @@ func TestRegistryRejectsEventSchemaAndFingerprintMismatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	event := testTemplateEvent(`{"message":"hello"}`)
-	event.SchemaVersion = "2.0.0"
+	event.EventType = "unknown.event.type"
 	if _, err := registry.Render(context.Background(), event, definition.TemplateID, definition.Version); !errors.Is(err, ErrTemplateEventMismatch) {
 		t.Fatalf("expected exact event schema binding, got %v", err)
 	}
