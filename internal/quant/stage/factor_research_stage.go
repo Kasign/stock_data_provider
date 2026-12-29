@@ -17,12 +17,6 @@ const (
 	FactorResearchSeriesStageCode                = "quant.factor.research.series"
 	FactorResearchOutputType                     = "quant.factor_research_result"
 	FactorResearchSeriesOutputType               = "quant.factor_research_series_result"
-	FactorResearchSchemaVersion                  = "3.0.0"
-	FactorResearchSeriesSchemaVersion            = "1.0.0"
-	FactorResearchStageOutputSchemaVersion       = "1.0.0"
-	FactorResearchSeriesStageOutputSchemaVersion = "1.0.0"
-	FactorResearchQualitySchemaVersion           = "1.0.0"
-	FactorResearchSeriesQualitySchemaVersion     = "1.0.0"
 )
 
 var (
@@ -44,24 +38,19 @@ type FactorResearchSeriesStageRequest struct {
 
 // FactorResearchStageOutput 只保存 Quant Result 的稳定关联，不复制研究 Payload。
 type FactorResearchStageOutput struct {
-	SchemaVersion        string `json:"schema_version"`
 	ResultID             string `json:"result_id"`
 	ResultType           string `json:"result_type"`
-	PayloadSchemaVersion string `json:"payload_schema_version"`
 	SnapshotRef          string `json:"snapshot_ref"`
 }
 
 // FactorResearchSeriesStageOutput 只保存父级 Batch Result 的稳定关联。
 type FactorResearchSeriesStageOutput struct {
-	SchemaVersion        string `json:"schema_version"`
 	ResultID             string `json:"result_id"`
 	ResultType           string `json:"result_type"`
-	PayloadSchemaVersion string `json:"payload_schema_version"`
 	BatchSnapshotRef     string `json:"batch_snapshot_ref"`
 }
 
 type FactorResearchQualitySummary struct {
-	SchemaVersion     string `json:"schema_version"`
 	QualityStatus     string `json:"quality_status"`
 	ResultStatus      string `json:"result_status"`
 	RankICStatus      string `json:"rank_ic_status"`
@@ -71,7 +60,6 @@ type FactorResearchQualitySummary struct {
 }
 
 type FactorResearchSeriesQualitySummary struct {
-	SchemaVersion string `json:"schema_version"`
 	QualityStatus string `json:"quality_status"`
 	ResultStatus  string `json:"result_status"`
 	DecisionCount int    `json:"decision_count"`
@@ -120,13 +108,10 @@ func (a *FactorResearchAdapter) Execute(
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchStageOutput{
-			SchemaVersion:        FactorResearchStageOutputSchemaVersion,
 			ResultID:             execution.Manifest.ResultID,
 			ResultType:           execution.Manifest.ResultType,
-			PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
 			SnapshotRef:          execution.Manifest.InputSnapshotRefs[0],
 		}, FactorResearchQualitySummary{
-			SchemaVersion:     FactorResearchQualitySchemaVersion,
 			QualityStatus:     execution.Manifest.QualityStatus,
 			ResultStatus:      execution.Manifest.ResultStatus,
 			RankICStatus:      execution.Payload.RankICStatus,
@@ -161,13 +146,10 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchSeriesStageOutput{
-			SchemaVersion:        FactorResearchSeriesStageOutputSchemaVersion,
 			ResultID:             execution.Manifest.ResultID,
 			ResultType:           execution.Manifest.ResultType,
-			PayloadSchemaVersion: execution.Manifest.PayloadSchemaVersion,
 			BatchSnapshotRef:     execution.Manifest.InputSnapshotRefs[0],
 		}, FactorResearchSeriesQualitySummary{
-			SchemaVersion: FactorResearchSeriesQualitySchemaVersion,
 			QualityStatus: execution.Manifest.QualityStatus,
 			ResultStatus:  execution.Manifest.ResultStatus,
 			DecisionCount: execution.Payload.DecisionCount,
@@ -178,11 +160,9 @@ func (a *FactorResearchSeriesAdapter) Execute(
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
 	var output FactorResearchStageOutput
 	if decodeFactorResearchStageJSON(raw, &output) != nil ||
-		output.SchemaVersion != FactorResearchStageOutputSchemaVersion ||
-		!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
+				!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
 		output.ResultType != "factor_research" ||
-		output.PayloadSchemaVersion != FactorResearchSchemaVersion ||
-		output.SnapshotRef == "" {
+				output.SnapshotRef == "" {
 		return ErrInvalidFactorResearchStageRequest
 	}
 	return nil
@@ -191,11 +171,9 @@ func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
 func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 	var output FactorResearchSeriesStageOutput
 	if decodeFactorResearchStageJSON(raw, &output) != nil ||
-		output.SchemaVersion != FactorResearchSeriesStageOutputSchemaVersion ||
-		!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
+				!factorResearchStageResultIDPattern.MatchString(output.ResultID) ||
 		output.ResultType != "factor_research_series" ||
-		output.PayloadSchemaVersion != FactorResearchSeriesSchemaVersion ||
-		output.BatchSnapshotRef == "" {
+				output.BatchSnapshotRef == "" {
 		return ErrInvalidFactorResearchStageRequest
 	}
 	return nil
@@ -204,8 +182,7 @@ func ValidateFactorResearchSeriesStageOutputJSON(raw json.RawMessage) error {
 func ValidateFactorResearchQualitySummaryJSON(raw json.RawMessage) error {
 	var summary FactorResearchQualitySummary
 	if decodeFactorResearchStageJSON(raw, &summary) != nil ||
-		summary.SchemaVersion != FactorResearchQualitySchemaVersion ||
-		!validFactorResearchQualityStatus(summary.QualityStatus) ||
+				!validFactorResearchQualityStatus(summary.QualityStatus) ||
 		!validFactorResearchResultStatus(summary.ResultStatus) ||
 		!validFactorResearchMetricStatus(summary.RankICStatus) ||
 		!validFactorResearchMetricStatus(summary.GroupReturnStatus) ||
@@ -218,8 +195,7 @@ func ValidateFactorResearchQualitySummaryJSON(raw json.RawMessage) error {
 func ValidateFactorResearchSeriesQualitySummaryJSON(raw json.RawMessage) error {
 	var summary FactorResearchSeriesQualitySummary
 	if decodeFactorResearchStageJSON(raw, &summary) != nil ||
-		summary.SchemaVersion != FactorResearchSeriesQualitySchemaVersion ||
-		!validFactorResearchQualityStatus(summary.QualityStatus) ||
+				!validFactorResearchQualityStatus(summary.QualityStatus) ||
 		!validFactorResearchResultStatus(summary.ResultStatus) ||
 		summary.DecisionCount < 2 || summary.ICSampleCount < 0 ||
 		summary.ICSampleCount > summary.DecisionCount {
