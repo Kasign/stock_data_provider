@@ -69,7 +69,7 @@ func TestMariaDBExpireRunDeadlineAtomicallyTimesOutPendingStages(t *testing.T) {
 		Run: domain.Run{
 			Ref: runRef, Status: domain.RunCreated, Version: 1,
 			SystemAsOf: now.Add(-time.Minute), DeadlineAt: now.Add(5 * time.Minute),
-			TemplateRef: "deadline-expire-template",
+			TemplateRef:         "deadline-expire-template",
 			TemplateFingerprint: templateFingerprint, InputSnapshotRefs: []string{},
 			CorrelationID: "deadline-expire-" + suffix,
 		},
