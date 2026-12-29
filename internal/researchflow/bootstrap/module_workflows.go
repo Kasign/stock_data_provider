@@ -187,7 +187,7 @@ func BuildModuleWorkflowSet(
 			}
 			identity := quantStageTemplateIdentity{
 				RegistryFingerprint: registry.Fingerprint(), StageCode: entry.StageCode,
-				OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+				OutputType: entry.OutputType,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 				ProviderCodes: append([]string(nil), providerCodes...),
 			}
@@ -250,7 +250,7 @@ func BuildModuleWorkflowSet(
 		// 这不是要求四个 Stage 必须同时成功，而是要求部署确实具备这四种执行能力。
 		if allPresent {
 			orderedDescriptors := make([]stageport.OutputRegistryDescriptor, 0, len(requiredCodes))
-			discriminators := make([][3]string, 0, len(requiredCodes))
+			discriminators := make([][2]string, 0, len(requiredCodes))
 			fingerprints := make([]string, 0, len(requiredCodes))
 			for _, code := range requiredCodes {
 				descriptor, ok := quantDescriptors[code]
@@ -263,7 +263,7 @@ func BuildModuleWorkflowSet(
 					return nil, fmt.Errorf("Quant combined workflow has no Output Registry for Stage %q", code)
 				}
 				orderedDescriptors = append(orderedDescriptors, descriptor)
-				discriminators = append(discriminators, [3]string{entry.StageCode, entry.OutputType, entry.SchemaVersion})
+				discriminators = append(discriminators, [2]string{entry.StageCode, entry.OutputType})
 				fingerprints = append(fingerprints, registry.Fingerprint())
 			}
 			contract := quantResearchTemplateContract{
