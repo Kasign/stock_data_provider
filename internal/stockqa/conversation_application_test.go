@@ -3,6 +3,7 @@ package stockqa
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -69,7 +70,7 @@ func TestConversationApplicationRejectsInvalidRequests(t *testing.T) {
 	if _, err := application.CreateConversation(context.Background(), "owner", string(make([]byte, 0))); err != nil {
 		t.Fatalf("empty title should use the default: %v", err)
 	}
-	if _, err := application.CreateConversation(context.Background(), "owner", string(make([]rune, 256))); !errors.Is(err, ErrInvalidConversation) {
+	if _, err := application.CreateConversation(context.Background(), "owner", strings.Repeat("股", 256)); !errors.Is(err, ErrInvalidConversation) {
 		t.Fatalf("overlong title error = %v, want ErrInvalidConversation", err)
 	}
 	if _, err := application.ListConversations(context.Background(), "owner", nil, 102); !errors.Is(err, ErrInvalidConversation) {
