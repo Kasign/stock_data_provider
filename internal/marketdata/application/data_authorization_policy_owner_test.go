@@ -74,7 +74,6 @@ func dataPolicyOwnerContext(t *testing.T, method security.AuthMethod) context.Co
 
 func validDataAccessPolicy(now time.Time) authorization.DataAccessPolicy {
 	return authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:quant"},
 		AllowedPurposes: []string{"quant_analysis"},
