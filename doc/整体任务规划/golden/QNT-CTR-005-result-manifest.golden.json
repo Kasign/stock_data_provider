@@ -1,7 +1,7 @@
 {
   "manifest": {
-    "result_id": "quant_result:sha256:97d6d042ef4202bf8879e4f5773803f53a9940033f791166443cdb5d2b371b5d",
-    "manifest_fingerprint": "97d6d042ef4202bf8879e4f5773803f53a9940033f791166443cdb5d2b371b5d",
+    "result_id": "quant_result:sha256:35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
+    "manifest_fingerprint": "35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
     "result_type": "stock",
     "scope": "stock",
     "security_id": "600000.SH",
@@ -22,17 +22,15 @@
       "data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     ],
     "parameter_fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-    "payload_schema_version": "1.0.0",
     "period": "1d",
     "quality_status": "valid",
     "result_fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "result_status": "completed",
     "result_type": "stock",
-    "schema_version": "1.0.0",
     "scope": "stock",
     "security_id": "600000.SH",
     "system_as_of": "2026-11-06T05:02:00Z"
   },
-  "canonical_json": "{\"algorithm_version\":\"quant-test-v1\",\"input_snapshot_refs\":[\"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"parameter_fingerprint\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"payload_schema_version\":\"1.0.0\",\"period\":\"1d\",\"quality_status\":\"valid\",\"result_fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"result_status\":\"completed\",\"result_type\":\"stock\",\"schema_version\":\"1.0.0\",\"scope\":\"stock\",\"security_id\":\"600000.SH\",\"system_as_of\":\"2026-11-06T05:02:00Z\"}",
-  "expected_sha256": "97d6d042ef4202bf8879e4f5773803f53a9940033f791166443cdb5d2b371b5d"
+  "canonical_json": "{\"algorithm_version\":\"quant-test-v1\",\"input_snapshot_refs\":[\"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"parameter_fingerprint\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"period\":\"1d\",\"quality_status\":\"valid\",\"result_fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"result_status\":\"completed\",\"result_type\":\"stock\",\"scope\":\"stock\",\"security_id\":\"600000.SH\",\"system_as_of\":\"2026-11-06T05:02:00Z\"}"algorithm_version\":\"quant-test-v1\",\"input_snapshot_refs\":[\"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"parameter_fingerprint\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"period\":\"1d\",\"quality_status\":\"valid\",\"result_fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"result_status\":\"completed\",\"result_type\":\"stock\",\"scope\":\"stock\",\"security_id\":\"600000.SH\",\"system_as_of\":\"2026-11-06T05:02:00Z\"}",
+  "expected_sha256": "35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91"
 }
