@@ -130,31 +130,6 @@ func (fixture *dailyBacktestStageFixture) ReadAuthorizedDailyBarsBacktestSnapsho
 	return fixture.snapshot, nil
 }
 
-type dailyBacktestStrategyDefinitionsStub struct {
-	version quantcontract.StrategyVersion
-	calls   int
-}
-
-func (stub *dailyBacktestStrategyDefinitionsStub) Create(context.Context, quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
-	return quantcontract.StrategyVersion{}, errors.New("unexpected Create")
-}
-func (stub *dailyBacktestStrategyDefinitionsStub) AppendVersion(context.Context, string, uint64, quantcontract.StrategyDefinition) (quantcontract.StrategyVersion, error) {
-	return quantcontract.StrategyVersion{}, errors.New("unexpected AppendVersion")
-}
-func (stub *dailyBacktestStrategyDefinitionsStub) Get(context.Context, string) (quantcontract.StrategySummary, error) {
-	return quantcontract.StrategySummary{}, errors.New("unexpected Get")
-}
-func (stub *dailyBacktestStrategyDefinitionsStub) GetVersion(_ context.Context, ref string, number uint64) (quantcontract.StrategyVersion, error) {
-	stub.calls++
-	if ref != stub.version.StrategyRef || number != stub.version.Number {
-		return quantcontract.StrategyVersion{}, errors.New("unexpected strategy selection")
-	}
-	return stub.version, nil
-}
-func (stub *dailyBacktestStrategyDefinitionsStub) List(context.Context, *quantcontract.StrategyCursor, int) ([]quantcontract.StrategySummary, error) {
-	return nil, errors.New("unexpected List")
-}
-
 func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestStageFixture, dailyBacktestStageExecutor, stageport.StageExecutionRequest) {
 	t.Helper()
 	asOf := time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC)
@@ -239,7 +214,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-1"}]}}`),
 		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
-	version := quantcontract.StrategyVersion{StrategyRef: "strategy_backtest_test", Number: 1, Definition: definition}
+	strategyValue := quantstrategy.Strategy{Ref: "strategy_backtest_test", Definition: definition}
 	metricRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("NewProductionRegistry() error = %v", err)
@@ -267,14 +242,13 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 				EndDate            string                   `json:"end_date"`
 				Limit              int                      `json:"limit"`
 				StrategyRef        string                   `json:"strategy_ref"`
-				StrategyVersion    uint64                   `json:"strategy_version"`
 				StrategyDefinition quantstrategy.Definition `json:"strategy_definition"`
 				Config             quantbacktest.Config     `json:"config"`
 			}{
 				Symbol: "600036.SH", StartDate: "2026-01-01", EndDate: "2026-01-09", Limit: 100,
-				StrategyRef: "strategy_backtest_test", StrategyVersion: 1,
+				StrategyRef: "strategy_backtest_test",
 				StrategyDefinition: func() quantstrategy.Definition {
-					raw, _ := json.Marshal(version.Definition)
+					raw, _ := json.Marshal(strategyValue.Definition)
 					var definition quantstrategy.Definition
 					_ = json.Unmarshal(raw, &definition)
 					return definition
@@ -326,7 +300,7 @@ func TestDailyBacktestStageExecutorRunsAuthorizedSnapshotThroughPersistableOutpu
 		t.Fatal(err)
 	}
 	if output.RunRef != request.RunRef || output.StrategyRef != "strategy_backtest_test" ||
-		output.StrategyVersion != 1 || len(output.Result.Daily) != 9 ||
+		len(output.Result.Daily) != 9 ||
 		len(output.Result.Trades) == 0 || output.SnapshotRef != fixture.snapshot.SnapshotRef {
 		t.Fatalf("persistable backtest output is incomplete: %+v", output)
 	}

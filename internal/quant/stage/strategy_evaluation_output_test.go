@@ -9,7 +9,6 @@ func strategyEvaluationOutputFixture() StrategyEvaluationOutput {
 	return StrategyEvaluationOutput{
 		RunRef:          "run_strategy_123",
 		StrategyRef:     "strategy_0123456789abcdef",
-		StrategyVersion: 2,
 		SecurityID:      "600036.SH",
 		TradeDate:       "2026-12-22",
 		SystemAsOf:      "2026-12-22T15:00:00Z",
@@ -56,7 +55,6 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 		change func(*StrategyEvaluationOutput)
 	}{
 		{"unknown status", func(v *StrategyEvaluationOutput) { v.Status = "passed" }},
-		{"missing strategy version", func(v *StrategyEvaluationOutput) { v.StrategyVersion = 0 }},
 		{"invalid PIT timestamp", func(v *StrategyEvaluationOutput) { v.SystemAsOf = "2026-12-22T15:00:00+08:00" }},
 		{"missing source result", func(v *StrategyEvaluationOutput) { v.RuleResults[0].ResultID = "" }},
 		{"invalid decimal actual", func(v *StrategyEvaluationOutput) { v.RuleResults[0].Actual = "8e-2" }},
@@ -72,7 +70,7 @@ func TestStrategyEvaluationOutputRejectsInvalidStructure(t *testing.T) {
 			}
 		})
 	}
-	unknownField := []byte(`{"run_ref":"run_strategy_123","strategy_ref":"strategy_0123456789abcdef","strategy_version":2,"security_id":"600036.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T15:00:00Z","status":"matched","rule_results":[{"rule_id":"r1","result_id":"quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","result_type":"factor","status":"matched","actual":"0.08"}],"extra":true}`)
+	unknownField := []byte(`{"run_ref":"run_strategy_123","strategy_ref":"strategy_0123456789abcdef","security_id":"600036.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T15:00:00Z","status":"matched","rule_results":[{"rule_id":"r1","result_id":"quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","result_type":"factor","status":"matched","actual":"0.08"}],"extra":true}`)
 	if err := ValidateStrategyEvaluationOutputJSON(unknownField); err == nil {
 		t.Fatal("unknown payload field unexpectedly passed")
 	}

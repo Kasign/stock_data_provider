@@ -211,18 +211,18 @@ func TestStrategyRunInputPreparerRejectsNilContext(t *testing.T) {
 	}
 }
 
-func TestStrategyRunInputPreparerRejectsMismatchedVersionIdentity(t *testing.T) {
+func TestStrategyRunInputPreparerRejectsMismatchedStrategyIdentity(t *testing.T) {
 	cases := []struct {
 		name    string
-		version quantstrategy.Version
+		version quantstrategy.Strategy
 	}{
 		{
 			name:    "different strategy",
-			version: quantstrategy.Strategy{StrategyRef: "another-strategy", Number: 7},
+			version: quantstrategy.Strategy{Ref: "another-strategy"},
 		},
 		{
 			name:    "different version",
-			version: quantstrategy.Strategy{Ref: "strategy-1", Number: 8},
+			version: quantstrategy.Strategy{},
 		},
 	}
 	input := json.RawMessage(`{"stages":{

@@ -218,14 +218,14 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 	sampleCount := 6
 	secondMetric.Metric.SampleCount = &sampleCount
 
-	makeVersion := func(combination strategy.RuleCombination) strategy.Version {
+	makeStrategy := func(combination strategy.RuleCombination) strategy.Strategy {
 		version := testStrategy(combination)
 		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"0.1"}]}}`)
 		return version
 	}
 	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
 
-	allResult, err := evaluator.Evaluate(makeVersion(strategy.CombineAll), input)
+	allResult, err := evaluator.Evaluate(makeStrategy(strategy.CombineAll), input)
 	if err != nil {
 		t.Fatalf("Evaluate(all) error = %v", err)
 	}
@@ -233,7 +233,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 		t.Fatalf("all combination status = %s, want not_matched", allResult.Status)
 	}
 
-	anyResult, err := evaluator.Evaluate(makeVersion(strategy.CombineAny), input)
+	anyResult, err := evaluator.Evaluate(makeStrategy(strategy.CombineAny), input)
 	if err != nil {
 		t.Fatalf("Evaluate(any) error = %v", err)
 	}
@@ -243,7 +243,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	// any 已有一条规则命中时，其他规则缺失不应推翻已确定的匹配结果。
 	// 缺失仍保留在单条规则结果中，方便用户知道哪些条件没有证据。
-	anyWithMissing, err := evaluator.Evaluate(makeVersion(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
+	anyWithMissing, err := evaluator.Evaluate(makeStrategy(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate(any with missing input) error = %v", err)
 	}
@@ -255,7 +255,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	// any 没有命中且另有规则缺失时，不能把未知条件当成不匹配。
 	anyUnknown, err := evaluator.Evaluate(
-		makeVersion(strategy.CombineAny),
+		makeStrategy(strategy.CombineAny),
 		testStrategyInput(testStrategyMetric("0.01")),
 	)
 	if err != nil {
@@ -269,7 +269,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	// all 必须每条规则都满足；有一条缺失时，即使另一条命中也不能判定整体匹配。
 	allWithMissing, err := evaluator.Evaluate(
-		makeVersion(strategy.CombineAll),
+		makeStrategy(strategy.CombineAll),
 		testStrategyInput(testStrategyMetric("0.08")),
 	)
 	if err != nil {
