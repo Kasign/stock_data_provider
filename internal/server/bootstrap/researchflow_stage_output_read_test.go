@@ -55,7 +55,7 @@ func TestResearchflowStageOutputReadAuthorizesRunAndReadsPersistedStrategyOutput
 	}}
 	entry := stageport.OutputEntry{
 		StageCode: "quant.strategy.evaluate", OutputType: "quant.strategy_evaluation",
-		SchemaVersion: "1.0.0", PayloadSchemaRef: "strategy-output.schema.json",
+		PayloadSchemaRef: "strategy-output.schema.json",
 		QualitySummarySchemaRef: "strategy-quality.schema.json",
 		PayloadValidator: func(raw json.RawMessage) error {
 			if !json.Valid(raw) {
@@ -85,7 +85,7 @@ func TestResearchflowStageOutputReadAuthorizesRunAndReadsPersistedStrategyOutput
 		t.Fatalf("Run/Stage association was not used for the read: runs=%+v reader=%+v", runs, reader)
 	}
 	if result.RunRef != "run_strategy" || result.StageCode != entry.StageCode ||
-		result.OutputType != entry.OutputType || result.SchemaVersion != entry.SchemaVersion ||
+		result.OutputType != entry.OutputType ||
 		string(result.Payload) != `{"status":"not_evaluable"}` {
 		t.Fatalf("Stage Output projection = %+v", result)
 	}
@@ -107,7 +107,7 @@ func TestResearchflowStageOutputReadVerifiesPersistedPayloadAfterAssociationRead
 	verified := false
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
-		SchemaVersion: "1.1.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
@@ -143,7 +143,7 @@ func TestResearchflowStageOutputReadRejectsPersistedPayloadVerificationFailure(t
 	}}
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.backtest", OutputType: "quant.daily_backtest",
-		SchemaVersion: "1.1.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
@@ -163,7 +163,7 @@ func TestResearchflowStageOutputReadDoesNotReadBeforeOwnerRunAuthorization(t *te
 	reader := &stageOutputAssociationReaderStub{}
 	service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 		StageCode: "quant.strategy.evaluate", OutputType: "quant.strategy_evaluation",
-		SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+		PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },
 	})
@@ -204,7 +204,7 @@ func TestResearchflowStageOutputReadRejectsUnknownStageAndMissingOutput(t *testi
 			reader := &stageOutputAssociationReaderStub{}
 			service, err := newResearchflowRunStageOutputReadService(runs, reader, stageport.OutputEntry{
 				StageCode: "quant.strategy.evaluate", OutputType: "quant.strategy_evaluation",
-				SchemaVersion: "1.0.0", PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
+				PayloadSchemaRef: "payload", QualitySummarySchemaRef: "quality",
 				PayloadValidator:        func(json.RawMessage) error { return nil },
 				QualitySummaryValidator: func(json.RawMessage) error { return nil },
 			})
@@ -246,7 +246,7 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","strategy_version":2,"status":"matched","rule_results":[]}`)
 	reader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
-		OutputType: "quant.strategy_evaluation", SchemaVersion: "2.0.0", Payload: payload,
+		OutputType: "quant.strategy_evaluation", Payload: payload,
 	}}
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 
@@ -269,20 +269,17 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 		t.Fatalf("读取服务调用参数错误: %+v", reader)
 	}
 	var responseBody struct {
-		SchemaVersion       string          `json:"schema_version"`
 		RunRef              string          `json:"run_ref"`
 		StageCode           string          `json:"stage_code"`
 		OutputType          string          `json:"output_type"`
-		OutputSchemaVersion string          `json:"output_schema_version"`
 		Payload             json.RawMessage `json:"payload"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &responseBody); err != nil {
 		t.Fatalf("解析策略 Stage Output 响应失败: %v", err)
 	}
-	if responseBody.SchemaVersion != "1.1.0" || responseBody.RunRef != "run_strategy" ||
+	if responseBody.RunRef != "run_strategy" ||
 		responseBody.StageCode != "quant.strategy.evaluate" ||
 		responseBody.OutputType != "quant.strategy_evaluation" ||
-		responseBody.OutputSchemaVersion != "2.0.0" ||
 		string(responseBody.Payload) != string(payload) {
 		t.Fatalf("策略 Stage Output HTTP 响应丢失持久化结果: %+v", responseBody)
 	}
@@ -292,8 +289,7 @@ func TestResearchflowStageOutputReadRouterDispatchesBacktestAndRejectsOtherStage
 	strategyReader := &stageOutputHTTPReadStub{}
 	backtestReader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_backtest", StageCode: "quant.backtest",
-		OutputType: "quant.daily_backtest", SchemaVersion: "1.1.0",
-		Payload: json.RawMessage(`{"schema_version":"1.1.0"}`),
+		OutputType: "quant.daily_backtest", Payload: json.RawMessage(`{"run_ref":"run_backtest"}`),
 	}}
 	router := &researchflowStageOutputReadRouter{readers: map[string]researchflowStageOutputReadPort{
 		"quant.strategy.evaluate": strategyReader,
