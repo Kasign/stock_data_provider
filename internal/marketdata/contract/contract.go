@@ -70,9 +70,7 @@ type (
 	CrossSectionalResearchBatchSnapshotReferences = marketdataapplication.CrossSectionalResearchBatchSnapshotReferences
 )
 
-const (
-	AdjustmentNone                                   = marketdataapp.AdjustmentNone
-)
+const AdjustmentNone = marketdataapp.AdjustmentNone
 
 // Close Series 输入适用性错误分类：消费者据此把"输入不可用"与基础设施故障区分开。
 type CloseSeriesInputError = marketdataapp.CloseSeriesInputError
