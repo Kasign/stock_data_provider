@@ -30,8 +30,8 @@ func DailyBacktestOutputDescriptor() stageport.OutputRegistryDescriptor {
 	}
 }
 
-// DailyBacktestOutputLegacyDescriptor 保留旧版 1.0.0 Registry，供历史 Run 读取不可变输出。
-func DailyBacktestOutputLegacyDescriptor() stageport.OutputRegistryDescriptor {
+// dailyBacktestOutputLegacyDescriptor 保留旧版 1.0.0 Registry，供历史 Run 读取不可变输出。
+func dailyBacktestOutputLegacyDescriptor() stageport.OutputRegistryDescriptor {
 	return stageport.OutputRegistryDescriptor{
 		Version: "1.0.0",
 		Entries: []stageport.OutputEntry{{
