@@ -16,14 +16,13 @@ type strategyEvaluationUseCaseStub struct {
 	runRef      string
 	stageRef    string
 	strategyRef string
-	version     uint64
 	definition  string
 }
 
 func (stub *strategyEvaluationUseCaseStub) ExecuteForStageWithDefinition(
-	_ context.Context, runRef, stageRef, strategyRef string, version uint64, definition quantstrategy.Definition,
+	_ context.Context, runRef, stageRef, strategyRef string, definition quantstrategy.Definition,
 ) (quantapplication.StrategyEvaluationResult, error) {
-	stub.runRef, stub.stageRef, stub.strategyRef, stub.version = runRef, stageRef, strategyRef, version
+	stub.runRef, stub.stageRef, stub.strategyRef = runRef, stageRef, strategyRef
 	stub.definition = definition.Name
 	return stub.result, stub.err
 }
@@ -68,7 +67,7 @@ func TestStrategyEvaluationStageExecutorPersistsNotEvaluableAsDegradedOutput(t *
 		t.Fatalf("not_evaluable result was not retained as a degraded Stage Output: %+v", result)
 	}
 	if stub.runRef != "run_test" || stub.stageRef != "stage_test" ||
-		stub.strategyRef != "strategy_test" || stub.version != 1 || stub.definition != "test" {
+		stub.strategyRef != "strategy_test" || stub.definition != "test" {
 		t.Fatalf("Stage did not pass the selected Run and strategy version to Quant: %+v", stub)
 	}
 }

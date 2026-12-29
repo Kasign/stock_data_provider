@@ -631,8 +631,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	strategyStageParameters, err := json.Marshal(struct {
 		StrategyRef     string `json:"strategy_ref"`
-		StrategyVersion uint64 `json:"strategy_version"`
-	}{StrategyRef: strategyVersion.StrategyRef, StrategyVersion: strategyVersion.Number})
+			}{StrategyRef: strategyVersion.Ref, StrategyVersion: 1})
 	if err != nil {
 		t.Fatalf("encode strategy Stage parameters: %v", err)
 	}
@@ -690,7 +689,6 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	var strategyEvaluation struct {
 		RunRef          string `json:"run_ref"`
 		StrategyRef     string `json:"strategy_ref"`
-		StrategyVersion uint64 `json:"strategy_version"`
 		SystemAsOf      string `json:"system_as_of"`
 		Status          string `json:"status"`
 		RuleResults     []struct {
@@ -703,8 +701,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("decode persisted strategy evaluation: %v", err)
 	}
 	if strategyEvaluation.RunRef != strategyRun.Run.RunRef ||
-		strategyEvaluation.StrategyRef != strategyVersion.StrategyRef ||
-		strategyEvaluation.StrategyVersion != strategyVersion.Number ||
+		strategyEvaluation.StrategyRef != strategyVersion.Ref ||
+		
 		strategyEvaluation.SystemAsOf != completedStrategyRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||
 		strategyEvaluation.Status != "matched" ||
 		len(strategyEvaluation.RuleResults) != 3 {
@@ -732,8 +730,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 逐日策略评估、模拟账本以及 Stage Output 在 MariaDB 中的持久化回读。
 	backtestParameters, err := json.Marshal(map[string]any{
 		"symbol": l3SeedSymbol, "start_date": l3SeedStart, "end_date": l3SeedEnd,
-		"limit": l3SeedBarsCount, "strategy_ref": strategyVersion.StrategyRef,
-		"strategy_version": strategyVersion.Number,
+		"limit": l3SeedBarsCount, "strategy_ref": strategyVersion.Ref,
+		
 		"config": map[string]any{
 			"initial_cash": "100000", "trade_unit": 100,
 			"buy_fee_rate": "0.0003", "sell_fee_rate": "0.0003",
@@ -796,8 +794,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("decode persisted quant.backtest output: %v", err)
 	}
 	if backtestOutput.RunRef != backtestRun.Run.RunRef ||
-		backtestOutput.StrategyRef != strategyVersion.StrategyRef ||
-		backtestOutput.StrategyVersion != strategyVersion.Number ||
+		backtestOutput.StrategyRef != strategyVersion.Ref ||
+		
 		backtestOutput.Symbol != l3SeedSymbol ||
 		backtestOutput.StartDate != l3SeedStart || backtestOutput.EndDate != l3SeedEnd ||
 		backtestOutput.SystemAsOf != completedBacktestRun.Run.SystemAsOf.UTC().Format(time.RFC3339Nano) ||
