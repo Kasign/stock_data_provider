@@ -125,7 +125,6 @@ type Attempt struct {
 
 type ExcludedStage struct {
 	StageCode   string `json:"stage_code"`
-	RuleVersion string `json:"rule_version"`
 	ReasonCode  string `json:"reason_code"`
 }
 
