@@ -52,7 +52,6 @@ type RuleSet struct {
 type Rule struct {
 	ID               string             `json:"rule_id"`
 	MetricCode       string             `json:"metric_code"`
-	SchemaVersion    string             `json:"schema_version"`
 	AlgorithmVersion string             `json:"algorithm_version"`
 	Operator         ComparisonOperator `json:"operator"`
 	Threshold        string             `json:"threshold"`
@@ -102,7 +101,7 @@ func validateRuleGroup(name string, group RuleGroup, seen map[string]struct{}) e
 	}
 	for index, rule := range group.Rules {
 		if !validRuleText(rule.ID, 64) || !validRuleText(rule.MetricCode, 64) ||
-			!validRuleText(rule.SchemaVersion, 64) || !validRuleText(rule.AlgorithmVersion, 128) {
+			!validRuleText(rule.AlgorithmVersion, 128) {
 			return fmt.Errorf("%w: %s rules[%d] identity is invalid", ErrInvalidDefinition, name, index)
 		}
 		if _, exists := seen[rule.ID]; exists {
