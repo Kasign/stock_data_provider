@@ -155,7 +155,7 @@ func NewStrategyEvaluator(metricRegistry *registry.Registry) (*StrategyEvaluator
 // Evaluate 对指定策略版本执行纯内存求值。调用方必须先通过授权流程取得本次 Run 的 Metric。
 // 缺失或质量不可用会产生 not_evaluable，不会被当成“不满足规则”，也不会用零值补齐。
 func (evaluator *StrategyEvaluator) Evaluate(
-	version strategy.Version, input StrategyEvaluationInput,
+	value strategy.Strategy, input StrategyEvaluationInput,
 ) (StrategyEvaluationResult, error) {
 	if evaluator == nil || evaluator.registry == nil {
 		return StrategyEvaluationResult{}, ErrStrategyDefinitionsUnavailable
@@ -166,7 +166,7 @@ func (evaluator *StrategyEvaluator) Evaluate(
 	if err := strategy.ValidateReference(version.StrategyRef); err != nil || version.Number == 0 {
 		return StrategyEvaluationResult{}, ErrStrategyEvaluationInput
 	}
-	if version.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
+	if value.Definition.AlgorithmVersion != StrategyEvaluatorAlgorithmVersion {
 		return StrategyEvaluationResult{}, fmt.Errorf("%w: unsupported strategy evaluator version %q", ErrStrategyEvaluationInput, version.Definition.AlgorithmVersion)
 	}
 	if err := version.Definition.Validate(); err != nil {

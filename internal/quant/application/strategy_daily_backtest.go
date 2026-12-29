@@ -27,7 +27,7 @@ type StrategyDailyBar struct {
 // EvaluateDailyBars 使用指定交易日及其之前的日线收盘价评估固定策略版本。
 // 调用方必须只传入截至 tradeDate 的有效日线；历史回测不能把未来 K 线传入本方法。
 func (evaluator *StrategyEvaluator) EvaluateDailyBars(
-	version strategy.Version,
+	value strategy.Strategy,
 	securityID, tradeDate, systemAsOf string,
 	bars []StrategyDailyBar,
 ) (StrategyEvaluationResult, error) {
@@ -89,14 +89,14 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 			definition.period, registry.ProductionFactorAlgorithmVersion, value, status, result.SampleCount,
 			dailyBacktestMetricQuality(bars, result.SampleCount)))
 	}
-	return evaluator.Evaluate(version, StrategyEvaluationInput{
+	return evaluator.Evaluate(value, StrategyEvaluationInput{
 		SecurityID: securityID, TradeDate: tradeDate, SystemAsOf: systemAsOf, Metrics: inputs,
 	})
 }
 
 // StrategyDailyBacktestInput 是单证券日频回测的应用输入；Bars 必须来自调用方已授权读取的 Data Snapshot。
 type StrategyDailyBacktestInput struct {
-	Version    strategy.Version
+	Strategy   strategy.Strategy
 	SecurityID string
 	StartDate  string
 	EndDate    string
@@ -188,7 +188,7 @@ func (backtester *StrategyBacktester) RunDailyBacktest(
 			TradeDate: bar.TradeDate, Open: bar.Open, Close: bar.Close,
 		})
 		evaluation, err := backtester.evaluator.EvaluateDailyBars(
-			input.Version, input.SecurityID, bar.TradeDate, input.SystemAsOf,
+			input.Strategy, input.SecurityID, bar.TradeDate, input.SystemAsOf,
 			metricHistory[historyStart:historyIndex+1],
 		)
 		if err != nil {

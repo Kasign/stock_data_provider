@@ -27,7 +27,7 @@ const (
 )
 
 type strategyEvaluationUseCase interface {
-	ExecuteForStageWithDefinition(context.Context, string, string, string, uint64, quantstrategy.Definition) (quantapplication.StrategyEvaluationResult, error)
+	ExecuteForStageWithDefinition(context.Context, string, string, string, quantstrategy.Definition) (quantapplication.StrategyEvaluationResult, error)
 }
 
 type strategyEvaluationStageParameters struct {
@@ -62,7 +62,7 @@ func (executor strategyEvaluationStageExecutor) ExecuteStage(
 		return quantStageFailed(request, "quant_strategy_invalid_parameters", errors.New("strategy_definition snapshot is required")), nil
 	}
 	evaluation, err := executor.evaluator.ExecuteForStageWithDefinition(
-		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, 1, definition,
+		ctx, request.RunRef, request.StageRef, parameters.StrategyRef, definition,
 	)
 	if err != nil {
 		return quantStageFailed(request, "quant_strategy_evaluation_failed", err), nil

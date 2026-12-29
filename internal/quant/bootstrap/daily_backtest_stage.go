@@ -88,13 +88,11 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	if err := json.Unmarshal(parameters.StrategyDefinition, &definition); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
-	version := quantstrategy.Version{
-		StrategyRef: parameters.StrategyRef, Number: 1, Definition: definition,
-	}
+	strategyValue := quantstrategy.Strategy{Ref: parameters.StrategyRef, Definition: definition}
 	if err := definition.Validate(); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
-	if _, err := quantstrategy.ParseRuleSet(version.Definition.Rules); err != nil {
+	if _, err := quantstrategy.ParseRuleSet(strategyValue.Definition.Rules); err != nil {
 		return quantStageFailed(request, "quant_backtest_strategy_invalid", err), nil
 	}
 
@@ -179,7 +177,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		}
 	}
 	result, err := executor.backtester.RunDailyBacktest(ctx, quantapplication.StrategyDailyBacktestInput{
-		Version: version, SecurityID: parameters.Symbol,
+		Strategy: strategyValue, SecurityID: parameters.Symbol,
 		StartDate: parameters.StartDate, EndDate: parameters.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, WarmupBars: warmupHistory, Bars: metricHistory,
 		ExcludedDates: excludedDates, Config: parameters.Config,
@@ -255,7 +253,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	}
 	output := quantstage.DailyBacktestOutput{
 		SchemaVersion: quantstage.DailyBacktestSchemaVersion,
-		RunRef:        request.RunRef, StrategyRef: version.StrategyRef,
+		RunRef:        request.RunRef, StrategyRef: strategyValue.Ref,
 		Symbol: snapshot.Symbol, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		SystemAsOf: snapshot.SystemAsOf, SnapshotRef: snapshot.SnapshotRef,
 		ManifestFingerprint: snapshot.ManifestFingerprint, PayloadFingerprint: snapshot.PayloadFingerprint,
