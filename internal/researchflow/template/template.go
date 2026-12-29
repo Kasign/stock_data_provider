@@ -37,7 +37,7 @@ type RetryPolicy struct {
 	Backoff              BackoffPolicy `json:"backoff_policy"`
 }
 type ApplicabilityRule struct {
-	RuleRef     string `json:"rule_ref"`
+	RuleRef string `json:"rule_ref"`
 }
 type StageDefinition struct {
 	Code         string   `json:"stage_code"`
@@ -120,19 +120,19 @@ type ParameterSchemaValidator interface {
 }
 
 type ResolvedTemplate struct {
-	Ref                        string
-	TemplateFingerprint        string `json:"template_fingerprint"`
-	Fingerprint                string
-	RequiresHardRiskGate       bool
-	AllowEmptyInputs           bool
-	ParameterScope             string `json:"parameter_scope,omitempty"`
-	OutputKind                 string `json:"output_kind,omitempty"`
-	OutputRegistryFingerprint  string
-	ResourcePolicyRef          string
-	ResourcePolicy             resourcepolicy.Snapshot `json:"resource_policy_snapshot"`
-	ParameterSchema            ParameterSchemaSnapshot
-	Stages                     []ResolvedStage
-	Excluded                   []domain.ExcludedStage
+	Ref                       string
+	TemplateFingerprint       string `json:"template_fingerprint"`
+	Fingerprint               string
+	RequiresHardRiskGate      bool
+	AllowEmptyInputs          bool
+	ParameterScope            string `json:"parameter_scope,omitempty"`
+	OutputKind                string `json:"output_kind,omitempty"`
+	OutputRegistryFingerprint string
+	ResourcePolicyRef         string
+	ResourcePolicy            resourcepolicy.Snapshot `json:"resource_policy_snapshot"`
+	ParameterSchema           ParameterSchemaSnapshot
+	Stages                    []ResolvedStage
+	Excluded                  []domain.ExcludedStage
 }
 
 var ErrInvalidTemplate = errors.New("invalid workflow template")
