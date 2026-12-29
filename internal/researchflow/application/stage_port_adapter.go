@@ -81,7 +81,6 @@ func toInternalResult(result stageport.StageExecutionResult) StageExecutionResul
 	if result.ProviderResult != nil {
 		out.ProviderResult = &stageoutput.ProviderResult{
 			OutputType:     result.ProviderResult.OutputType,
-			SchemaVersion:  result.ProviderResult.SchemaVersion,
 			Payload:        result.ProviderResult.Payload,
 			QualitySummary: result.ProviderResult.QualitySummary,
 			DiagnosticRefs: append([]string(nil), result.ProviderResult.DiagnosticRefs...),
@@ -120,7 +119,6 @@ func BuildStageOutputRegistry(descriptor stageport.OutputRegistryDescriptor) (*s
 		entries = append(entries, stageoutput.Entry{
 			StageCode:               item.StageCode,
 			OutputType:              item.OutputType,
-			SchemaVersion:           item.SchemaVersion,
 			PayloadSchemaRef:        item.PayloadSchemaRef,
 			QualitySummarySchemaRef: item.QualitySummarySchemaRef,
 			PayloadValidator:        stageoutput.ValidatorFunc(item.PayloadValidator),
