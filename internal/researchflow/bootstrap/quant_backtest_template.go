@@ -32,7 +32,7 @@ func buildQuantBacktestWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant backtest template prerequisites are incomplete")
 	}
 	if registry.Fingerprint() != identity.RegistryVersion {
-		return template.WorkflowTemplate{}, errors.New("Quant backtest Output Registry version mismatch")
+		return template.WorkflowTemplate{}, errors.New("Quant backtest Output Registry fingerprint mismatch")
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant backtest Data Provider ResourcePolicy: %w", err)
