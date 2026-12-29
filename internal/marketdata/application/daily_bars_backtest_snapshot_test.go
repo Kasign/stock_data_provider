@@ -30,7 +30,7 @@ func TestAuthorizedDailyBarsBacktestSnapshotReaderRejectsAnotherPrincipal(t *tes
 	const snapshotRef = "data_snapshot:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	const authorizationRef = "data_authorization:test-ref"
 	refJSON, err := json.Marshal(dataAuthorizationRef{
-		SchemaVersion: "1.0.0", AuthorizationRef: authorizationRef, PolicyOwner: "data",
+		AuthorizationRef: authorizationRef, PolicyOwner: "data",
 		PolicyVersion: policyStore.current.Version.PolicyVersion, Decision: "allowed",
 		PurposeCode: "quant_analysis", ContentLevel: "full",
 		SubjectRef: "principal:service:another-service", ResourceRef: snapshotRef,
@@ -40,7 +40,7 @@ func TestAuthorizedDailyBarsBacktestSnapshotReaderRejectsAnotherPrincipal(t *tes
 		t.Fatal(err)
 	}
 	policySnapshotJSON, err := json.Marshal(authorizedDataPolicySnapshot{
-		SchemaVersion: "1.0.0", SnapshotRef: policyStore.current.Version.PolicyVersion,
+		SnapshotRef: policyStore.current.Version.PolicyVersion,
 		Policies: []authorizedDataPolicyVersion{{
 			PolicyType:    authorization.DataAccessPolicyType,
 			PolicyRef:     authorization.DailyBarsV2PolicyRef,
