@@ -39,7 +39,7 @@ func (stub *quantRiskContractAdapterStub) Execute(_ context.Context, _ quantstag
 func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 	return &quantRiskContractAdapterStub{
 		output: quantstage.RiskOutput{
-			SchemaVersion: quantstage.RiskSchemaVersion, ResultID: quantRiskTestResultID,
+			ResultID: quantRiskTestResultID,
 			ResultStatus: "rejected", MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 			Decision: risk.Decision{
 				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
@@ -54,7 +54,7 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 			},
 		},
 		quality: quantstage.RiskQualitySummary{
-			SchemaVersion: quantstage.RiskQualitySchemaVersion, RuleSetVersion: risk.TradabilityRuleSetVersion,
+			RuleSetVersion: risk.TradabilityRuleSetVersion,
 			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
@@ -72,7 +72,7 @@ func TestQuantRiskStageIsRegisteredForResultAssociation(t *testing.T) {
 	if !ok {
 		t.Fatalf("%s is missing from the Quant result association spec table", quantstage.RiskStageCode)
 	}
-	if spec.OutputType != quantstage.RiskOutputType || spec.SchemaVersion != quantstage.RiskSchemaVersion ||
+	if spec.OutputType != quantstage.RiskOutputType ||
 		spec.PayloadSchemaRef != quantbootstrap.RiskPayloadSchemaRef ||
 		spec.QualitySummarySchemaRef != quantbootstrap.RiskQualitySchemaRef ||
 		spec.PayloadValidator == nil || spec.QualitySummaryValidator == nil {

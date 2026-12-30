@@ -96,7 +96,6 @@ func quantFactorAssociationPayload(t *testing.T) json.RawMessage {
 	t.Helper()
 	fixture := validQuantFactorStageAdapterStub()
 	payload, err := json.Marshal(quantstage.FactorBatchOutput{
-		SchemaVersion: quantstage.FactorBatchSchemaVersion,
 		Results:       []quantstage.FactorOutput{fixture.output},
 	})
 	if err != nil {
@@ -127,7 +126,6 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 		name             string
 		stageCode        string
 		outputType       string
-		schemaVersion    string
 		payloadSchemaRef string
 		qualitySchemaRef string
 		payload          []byte
@@ -136,14 +134,14 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 	}{
 		{
 			name: "sma20", stageCode: quantstage.SMA20StageCode,
-			outputType: quantstage.SMA20OutputType, schemaVersion: quantstage.SMA20SchemaVersion,
+			outputType: quantstage.SMA20OutputType,
 			payloadSchemaRef: quantbootstrap.SMA20PayloadSchemaRef, qualitySchemaRef: quantbootstrap.SMA20QualitySchemaRef,
 			payload: []byte(quantAssociationSMA20Payload), quality: []byte(quantAssociationSMA20Quality),
 			resultID: quantAssociationSMA20ResultID,
 		},
 		{
 			name: "factor", stageCode: quantstage.FactorStageCode,
-			outputType: quantstage.FactorOutputType, schemaVersion: quantstage.FactorBatchSchemaVersion,
+			outputType: quantstage.FactorOutputType,
 			payloadSchemaRef: quantbootstrap.FactorPayloadSchemaRef, qualitySchemaRef: quantbootstrap.FactorQualitySchemaRef,
 			payload:  quantFactorAssociationPayload(t),
 			quality:  mustQuantFactorAssociationQuality(t),
@@ -168,7 +166,6 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 			}
 			expectation := outputs.expectations[0]
 			if expectation.StageCode != test.stageCode || expectation.OutputType != test.outputType ||
-				expectation.SchemaVersion != test.schemaVersion ||
 				expectation.SchemaRef != test.payloadSchemaRef ||
 				expectation.QualitySummarySchemaRef != test.qualitySchemaRef ||
 				expectation.PayloadValidator == nil || expectation.QualitySummaryValidator == nil {
@@ -187,7 +184,6 @@ func TestQuantResultAssociationVerifierMatchesSMA20AndFactorOutput(t *testing.T)
 func mustQuantFactorAssociationQuality(t *testing.T) []byte {
 	t.Helper()
 	quality, err := json.Marshal(quantstage.FactorBatchQualitySummary{
-		SchemaVersion: quantstage.FactorBatchQualitySchemaVersion,
 		Results:       []quantstage.FactorQualitySummary{validQuantFactorStageAdapterStub().quality},
 	})
 	if err != nil {
