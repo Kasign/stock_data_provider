@@ -32,7 +32,7 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-2.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}

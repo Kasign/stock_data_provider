@@ -88,24 +88,24 @@ func workflowTestQuantCapabilities() stageport.ModuleCapabilities {
 		quantstagecontract.FactorResearchOutputType, quantstagecontract.FactorResearchSeriesOutputType,
 	}
 	payloadRefs := []string{
-		"doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-factor-stage-output-2.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-trend-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/quant-risk-stage-output-4.0.0.schema.json",
-		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json",
-		"doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/quant-factor-research-stage-output-1.0.0.schema.json",
-		"doc/quant/schema/quant-factor-research-series-stage-output-1.0.0.schema.json",
+		"doc/quant/schema/QNT-CTR-005-sma20-stage-output.schema.json",
+		"doc/quant/schema/QNT-CTR-003-factor-stage-output.schema.json",
+		"doc/quant/schema/QNT-CTR-003-trend-stage-output.schema.json",
+		"doc/quant/schema/quant-risk-stage-output.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-stage-output.schema.json",
+		"doc/quant/schema/QNT-QSR-007-daily-backtest-stage-output.schema.json",
+		"doc/quant/schema/quant-factor-research-stage-output.schema.json",
+		"doc/quant/schema/quant-factor-research-series-stage-output.schema.json",
 	}
 	qualityRefs := []string{
-		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-factor-quality-summary-2.0.0.schema.json",
-		"doc/quant/schema/QNT-CTR-003-trend-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/quant-risk-quality-summary-1.0.2.schema.json",
-		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary-2.0.0.schema.json",
-		"doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/quant-factor-research-quality-summary-1.0.0.schema.json",
-		"doc/quant/schema/quant-factor-research-series-quality-summary-1.0.0.schema.json",
+		"doc/quant/schema/QNT-CTR-005-sma20-quality-summary.schema.json",
+		"doc/quant/schema/QNT-CTR-003-factor-quality-summary.schema.json",
+		"doc/quant/schema/QNT-CTR-003-trend-quality-summary.schema.json",
+		"doc/quant/schema/quant-risk-quality-summary.schema.json",
+		"doc/quant/schema/QNT-QSR-005-strategy-evaluation-quality-summary.schema.json",
+		"doc/quant/schema/QNT-QSR-007-daily-backtest-quality-summary.schema.json",
+		"doc/quant/schema/quant-factor-research-quality-summary.schema.json",
+		"doc/quant/schema/quant-factor-research-series-quality-summary.schema.json",
 	}
 	stages := make([]stageport.StageCapability, 0, len(codes))
 	descriptors := make([]stageport.OutputRegistryDescriptor, 0, len(codes))
