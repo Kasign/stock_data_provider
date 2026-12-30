@@ -147,7 +147,7 @@ func TestReaderGetTradingCalendarAsOfReturnsOnlyExchangeTradingDates(t *testing.
 	}
 }
 
-func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
+func TestReaderGetDailyBarsPreservesSameEvaluationCalendarRef(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	observedAt := now.Add(time.Minute)
 	recordedAt := now.Add(2 * time.Minute)
@@ -174,35 +174,35 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		currentCoverage: currentCoverage, pitCoverage: pitCoverage,
 	}
 	reader := &Reader{backend: backend}
-	current, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	current, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06", Limit: 20,
 		AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(current) error = %v", err)
+		t.Fatalf("GetDailyBars(current) error = %v", err)
 	}
 	if current.Interval != "1d" || current.TradingCalendarRef == nil || *current.TradingCalendarRef != currentCoverage.CalendarRef ||
 		current.CoverageEvidence.ExpectedTradingDays != 20 || current.CoverageEvidence.MinimumRequiredBars != 13 ||
 		current.CoverageEvidence.CoverageBasis != "exchange_calendar" || !current.CoverageEvidence.CoverageSufficient {
-		t.Fatalf("current v2 snapshot did not preserve coverage calendar evidence: %+v", current)
+		t.Fatalf("current snapshot did not preserve coverage calendar evidence: %+v", current)
 	}
 	cutoff := now.Add(2 * time.Hour)
-	pit, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	pit, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06", Limit: 20,
 		AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(PIT) error = %v", err)
+		t.Fatalf("GetDailyBars(PIT) error = %v", err)
 	}
 	if pit.TradingCalendarRef == nil || *pit.TradingCalendarRef != pitCoverage.CalendarRef ||
 		pit.Bars[0].RecordedAt == nil || !pit.Bars[0].RecordedAt.Equal(recordedAt) ||
 		pit.CoverageEvidence.CalendarQualityStatus != app.QualityValid ||
 		len(pit.CoverageEvidence.Warnings) != 1 ||
 		pit.Warnings[0] != "calendar_fixture_note" {
-		t.Fatalf("PIT v2 snapshot did not preserve as-of calendar evidence: %+v", pit)
+		t.Fatalf("PIT snapshot did not preserve as-of calendar evidence: %+v", pit)
 	}
 	if backend.currentCalls != 1 || backend.pitCalls != 1 || !backend.lastAsOf.Equal(cutoff) {
-		t.Fatalf("v2 current/PIT backend calls or cutoff mismatch: current=%d PIT=%d asOf=%s", backend.currentCalls, backend.pitCalls, backend.lastAsOf)
+		t.Fatalf("current/PIT backend calls or cutoff mismatch: current=%d PIT=%d asOf=%s", backend.currentCalls, backend.pitCalls, backend.lastAsOf)
 	}
 
 	degradedBackend := &fakeDataService{
@@ -214,23 +214,23 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		},
 	}
 	degradedReader := &Reader{backend: degradedBackend}
-	degraded, err := degradedReader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	degraded, err := degradedReader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06", Limit: 20,
 		AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(degraded calendar) error = %v", err)
+		t.Fatalf("GetDailyBars(degraded calendar) error = %v", err)
 	}
 	if degraded.TradingCalendarRef != nil || degraded.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" ||
 		degraded.QualityStatus != app.QualityDegraded ||
 		!containsReaderString(degraded.Warnings, "daily_bar_coverage_calendar_quality_unreliable") ||
 		degraded.Bars[0].QualityStatus != app.QualityDegraded {
-		t.Fatalf("v2 must not claim a reliable CalendarRef for a conflicted calendar: %+v", degraded)
+		t.Fatalf("must not claim a reliable CalendarRef for a conflicted calendar: %+v", degraded)
 	}
 	*pit.TradingCalendarRef = "mutated"
 	pit.CoverageEvidence.Warnings[0] = "mutated"
 	if backend.pitCoverage.CalendarRef == "mutated" || backend.pitCoverage.Warnings[0] == "mutated" {
-		t.Fatal("v2 snapshot must not alias backend calendar evidence")
+		t.Fatal("snapshot must not alias backend calendar evidence")
 	}
 
 	unreferencedBackend := &fakeDataService{
@@ -242,18 +242,18 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		},
 	}
 	unreferencedReader := &Reader{backend: unreferencedBackend}
-	unreferenced, err := unreferencedReader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	unreferenced, err := unreferencedReader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06", Limit: 20,
 		AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(unreferenced calendar) error = %v", err)
+		t.Fatalf("GetDailyBars(unreferenced calendar) error = %v", err)
 	}
 	if unreferenced.TradingCalendarRef != nil || unreferenced.QualityStatus != app.QualityDegraded ||
 		len(unreferenced.Warnings) != 1 ||
 		unreferenced.Warnings[0] != "daily_bar_coverage_calendar_reference_unavailable" ||
 		unreferenced.Bars[0].QualityStatus != app.QualityDegraded {
-		t.Fatalf("v2 must explicitly degrade a calendar without a durable ref: %+v", unreferenced)
+		t.Fatalf("must explicitly degrade a calendar without a durable ref: %+v", unreferenced)
 	}
 
 	unboundedBackend := &fakeDataService{
@@ -265,21 +265,21 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		},
 	}
 	unboundedReader := &Reader{backend: unboundedBackend}
-	unbounded, err := unboundedReader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	unbounded, err := unboundedReader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", Limit: 20, AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(unbounded range) error = %v", err)
+		t.Fatalf("GetDailyBars(unbounded range) error = %v", err)
 	}
 	if unbounded.TradingCalendarRef != nil || unbounded.CoverageEvidence.CoverageBasis != "unbounded_range_estimate" ||
 		unbounded.QualityStatus != app.QualityDegraded ||
 		len(unbounded.Warnings) != 1 ||
 		unbounded.Warnings[0] != "daily_bar_coverage_explicit_range_required_for_calendar_ref" {
-		t.Fatalf("v2 must not expose a calendar ref for an unbounded query: %+v", unbounded)
+		t.Fatalf("must not expose a calendar ref for an unbounded query: %+v", unbounded)
 	}
 }
 
-func TestReaderGetDailyBarsV2RejectsDegradedCalendarStatusWithoutWarning(t *testing.T) {
+func TestReaderGetDailyBarsRejectsDegradedCalendarStatusWithoutWarning(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	bar := model.DailyBar{
 		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
@@ -297,22 +297,22 @@ func TestReaderGetDailyBarsV2RejectsDegradedCalendarStatusWithoutWarning(t *test
 		},
 	}
 	reader := &Reader{backend: backend}
-	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	got, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
 		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(degraded calendar status) error = %v", err)
+		t.Fatalf("GetDailyBars(degraded calendar status) error = %v", err)
 	}
 	if got.TradingCalendarRef != nil || got.QualityStatus != app.QualityDegraded ||
 		got.CoverageEvidence.CalendarQualityStatus != app.QualityDegraded ||
 		got.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" ||
 		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
-		t.Fatalf("V2 must distrust a degraded calendar even when its warning list is empty: %+v", got)
+		t.Fatalf("must distrust a degraded calendar even when its warning list is empty: %+v", got)
 	}
 }
 
-func TestReaderGetDailyBarsV2DegradesBarsWhenCalendarIsOnlyWeekdayEstimate(t *testing.T) {
+func TestReaderGetDailyBarsDegradesBarsWhenCalendarIsOnlyWeekdayEstimate(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	bar := model.DailyBar{
 		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
@@ -329,22 +329,22 @@ func TestReaderGetDailyBarsV2DegradesBarsWhenCalendarIsOnlyWeekdayEstimate(t *te
 		},
 	}
 	reader := &Reader{backend: backend}
-	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	got, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
 		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(weekday estimate) error = %v", err)
+		t.Fatalf("GetDailyBars(weekday estimate) error = %v", err)
 	}
 	if got.TradingCalendarRef != nil || got.CoverageEvidence.CoverageBasis != "degraded_exchange_calendar" ||
 		got.QualityStatus != app.QualityDegraded || len(got.Bars) != 1 ||
 		got.Bars[0].QualityStatus != app.QualityDegraded ||
 		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_quality_unreliable") {
-		t.Fatalf("V2 must degrade each bar when no observed exchange-calendar reference exists: %+v", got)
+		t.Fatalf("must degrade each bar when no observed exchange-calendar reference exists: %+v", got)
 	}
 }
 
-func TestReaderGetDailyBarsV2DegradesBarsWhenExchangeCalendarReferenceIsMissing(t *testing.T) {
+func TestReaderGetDailyBarsDegradesBarsWhenExchangeCalendarReferenceIsMissing(t *testing.T) {
 	now := time.Date(2026, 11, 6, 8, 0, 0, 0, time.UTC)
 	bar := model.DailyBar{
 		Symbol: "600000.SH", TradeDate: "2026-11-06", Period: "1d",
@@ -361,18 +361,18 @@ func TestReaderGetDailyBarsV2DegradesBarsWhenExchangeCalendarReferenceIsMissing(
 		},
 	}
 	reader := &Reader{backend: backend}
-	got, err := reader.GetDailyBarsV2(context.Background(), app.DailyBarsQuery{
+	got, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-11-06",
 		Limit: 20, AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2(missing calendar ref) error = %v", err)
+		t.Fatalf("GetDailyBars(missing calendar ref) error = %v", err)
 	}
 	if got.TradingCalendarRef != nil || got.QualityStatus != app.QualityDegraded ||
 		got.CoverageEvidence.CalendarQualityStatus != app.QualityDegraded ||
 		len(got.Bars) != 1 || got.Bars[0].QualityStatus != app.QualityDegraded ||
 		!containsReaderString(got.Warnings, "daily_bar_coverage_calendar_reference_unavailable") {
-		t.Fatalf("V2 must not trust an exchange-calendar label without its persisted reference: %+v", got)
+		t.Fatalf("must not trust an exchange-calendar label without its persisted reference: %+v", got)
 	}
 }
 
@@ -468,9 +468,9 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		AdjustmentRefDate:                     "2026-11-06",
 		AdjustmentFactorSource:                "eastmoney",
 		AdjustmentFactorSourceVersion:         "factor-v2",
-		AdjustmentFactorRevisionHash:          "factor-revision-v2",
-		AdjustmentFactorSetHash:               "factor-set-v2",
-		AdjustmentFactorReferenceRevisionHash: "reference-revision-v2",
+		AdjustmentFactorRevisionHash:          "sha256:factor-revision",
+		AdjustmentFactorSetHash:               "sha256:factor-set",
+		AdjustmentFactorReferenceRevisionHash: "sha256:reference-revision",
 		AdjustmentFactorSystemObservedAt:      &factorObservedAt,
 		Source:                                "eastmoney",
 		SourceVersion:                         "bars-v3",
@@ -523,9 +523,9 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		live.Bars[0].AdjustmentMethod != "provider_forward" ||
 		live.Bars[0].AdjustmentFactorSource != "eastmoney" ||
 		live.Bars[0].AdjustmentFactorSourceVersion != "factor-v2" ||
-		live.Bars[0].AdjustmentFactorRevisionHash != "factor-revision-v2" ||
-		live.Bars[0].AdjustmentFactorSetHash != "factor-set-v2" ||
-		live.Bars[0].AdjustmentFactorReferenceRevisionHash != "reference-revision-v2" ||
+		live.Bars[0].AdjustmentFactorRevisionHash != "sha256:factor-revision" ||
+		live.Bars[0].AdjustmentFactorSetHash != "sha256:factor-set" ||
+		live.Bars[0].AdjustmentFactorReferenceRevisionHash != "sha256:reference-revision" ||
 
 		!live.Bars[0].IsPartial || live.Bars[0].ChangePercent == nil || *live.Bars[0].ChangePercent != changePercent ||
 		live.Bars[0].MA20 == nil || *live.Bars[0].MA20 != ma20 ||

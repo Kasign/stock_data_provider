@@ -32,7 +32,7 @@ type Reader struct {
 }
 
 var _ app.MarketDataReader = (*Reader)(nil)
-var _ app.DailyBarsV2Reader = (*Reader)(nil)
+var _ app.DailyBarsReader = (*Reader)(nil)
 var _ app.SecuritySearchReader = (*Reader)(nil)
 var _ app.TradingCalendarReader = (*Reader)(nil)
 var _ app.HistoricalSecurityIdentityReader = (*Reader)(nil)
@@ -156,55 +156,6 @@ func (r *Reader) GetQuote(ctx context.Context, symbol string) (app.QuoteSnapshot
 	return mapQuote(*quote), nil
 }
 
-func (r *Reader) GetDailyBars(ctx context.Context, query app.DailyBarsQuery) (app.DailyBarsSnapshot, error) {
-	if r == nil || r.backend == nil {
-		return app.DailyBarsSnapshot{}, errReaderUnavailable
-	}
-	if ctx == nil {
-		return app.DailyBarsSnapshot{}, errors.New("context must not be nil")
-	}
-	if err := ctx.Err(); err != nil {
-		return app.DailyBarsSnapshot{}, err
-	}
-
-	basis := model.AdjustmentBasis(query.AdjustmentBasis)
-	var (
-		bars     []model.DailyBar
-		warnings []string
-		err      error
-	)
-	if query.SystemObservedAtCutoff != nil {
-		bars, warnings, err = r.backend.DailyBarsAsOf(
-			ctx, query.Symbol, query.StartDate, query.EndDate, query.Limit, basis, *query.SystemObservedAtCutoff,
-		)
-	} else {
-		bars, _, warnings, err = r.backend.DailyBars(
-			ctx, query.Symbol, query.StartDate, query.EndDate, query.Limit, basis,
-		)
-	}
-	if err != nil {
-		return app.DailyBarsSnapshot{}, err
-	}
-
-	result := app.DailyBarsSnapshot{
-		Symbol:                 query.Symbol,
-		AdjustmentBasis:        query.AdjustmentBasis,
-		QualityStatus:          aggregateQuality(bars, warnings),
-		Warnings:               cloneStrings(warnings),
-		SystemObservedAtCutoff: clonePointer(query.SystemObservedAtCutoff),
-		Bars:                   make([]app.DailyBar, 0, len(bars)),
-	}
-	if len(bars) > 0 {
-		if bars[0].Symbol != "" {
-			result.Symbol = bars[0].Symbol
-		}
-	}
-	for _, bar := range bars {
-		result.Bars = append(result.Bars, mapDailyBar(bar))
-	}
-	return result, nil
-}
-
 type dailyBarsCoverageBackend interface {
 	DailyBarsWithCoverageEvidence(context.Context, string, string, string, int, model.AdjustmentBasis) ([]model.DailyBar, bool, []string, service.DailyBarCoverageEvidence, error)
 	DailyBarsAsOfWithCoverageEvidence(context.Context, string, string, string, int, model.AdjustmentBasis, time.Time) ([]model.DailyBar, []string, service.DailyBarCoverageEvidence, error)
@@ -214,7 +165,7 @@ type dailyBarsProviderFilteredBackend interface {
 	DailyBarsAsOfWithCoverageEvidenceFromSources(context.Context, string, string, string, int, model.AdjustmentBasis, time.Time, []string) ([]model.DailyBar, []string, service.DailyBarCoverageEvidence, error)
 }
 
-// GetDailyBarsV2 returns a versioned snapshot whose CalendarRef is captured by
+// GetDailyBars returns a snapshot whose CalendarRef is captured by
 // the same coverage evaluation that determined the returned series quality.
 type tradingCalendarAsOfBackend interface {
 	TradingCalendarAsOf(ctx context.Context, startDate, endDate string, asOf time.Time) (*model.TradingCalendarSnapshot, error)
@@ -330,24 +281,24 @@ func cloneResearchCalendarObservedAt(value *time.Time) *time.Time {
 	return &copy
 }
 
-func (r *Reader) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+func (r *Reader) GetDailyBars(ctx context.Context, query app.DailyBarsQuery) (app.DailyBarsSnapshot, error) {
 	if r == nil || r.backend == nil {
-		return app.DailyBarsV2Snapshot{}, errReaderUnavailable
+		return app.DailyBarsSnapshot{}, errReaderUnavailable
 	}
 	if ctx == nil {
-		return app.DailyBarsV2Snapshot{}, errors.New("context must not be nil")
+		return app.DailyBarsSnapshot{}, errors.New("context must not be nil")
 	}
 	if err := ctx.Err(); err != nil {
-		return app.DailyBarsV2Snapshot{}, err
+		return app.DailyBarsSnapshot{}, err
 	}
 	if len(query.AllowedProviderCodes) > 0 {
 		if query.SystemObservedAtCutoff == nil || !validDailyBarsProviderCodeSet(query.AllowedProviderCodes) {
-			return app.DailyBarsV2Snapshot{}, errors.New("provider-constrained daily-bars reads require a PIT cutoff and canonical provider codes")
+			return app.DailyBarsSnapshot{}, errors.New("provider-constrained daily-bars reads require a PIT cutoff and canonical provider codes")
 		}
 	}
 	backend, ok := r.backend.(dailyBarsCoverageBackend)
 	if !ok {
-		return app.DailyBarsV2Snapshot{}, errors.New("market-data backend does not expose daily-bar coverage evidence")
+		return app.DailyBarsSnapshot{}, errors.New("market-data backend does not expose daily-bar coverage evidence")
 	}
 	basis := model.AdjustmentBasis(query.AdjustmentBasis)
 	var (
@@ -359,7 +310,7 @@ func (r *Reader) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (
 	if query.SystemObservedAtCutoff != nil && len(query.AllowedProviderCodes) > 0 {
 		filteredBackend, supported := r.backend.(dailyBarsProviderFilteredBackend)
 		if !supported {
-			return app.DailyBarsV2Snapshot{}, errors.New("market-data backend does not support provider-constrained PIT daily bars")
+			return app.DailyBarsSnapshot{}, errors.New("market-data backend does not support provider-constrained PIT daily bars")
 		}
 		bars, warnings, evidence, err = filteredBackend.DailyBarsAsOfWithCoverageEvidenceFromSources(
 			ctx, query.Symbol, query.StartDate, query.EndDate, query.Limit, basis,
@@ -375,12 +326,12 @@ func (r *Reader) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (
 		)
 	}
 	if err != nil {
-		return app.DailyBarsV2Snapshot{}, err
+		return app.DailyBarsSnapshot{}, err
 	}
 	if len(query.AllowedProviderCodes) > 0 {
 		for _, bar := range bars {
 			if !containsDailyBarsProvider(query.AllowedProviderCodes, bar.Source) {
-				return app.DailyBarsV2Snapshot{}, fmt.Errorf("Data backend returned source %q outside the PIT provider allowlist", bar.Source)
+				return app.DailyBarsSnapshot{}, fmt.Errorf("Data backend returned source %q outside the PIT provider allowlist", bar.Source)
 			}
 		}
 	}
@@ -408,7 +359,7 @@ func (r *Reader) GetDailyBarsV2(ctx context.Context, query app.DailyBarsQuery) (
 		evidence.Warnings = dedupeReaderStrings(append(evidence.Warnings, calendarDegradationReason))
 	}
 	warnings = dedupeReaderStrings(append(append([]string(nil), warnings...), evidence.Warnings...))
-	result := app.DailyBarsV2Snapshot{
+	result := app.DailyBarsSnapshot{
 		Symbol:                 query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
 		QualityStatus:          aggregateQuality(bars, warnings), Warnings: cloneStrings(warnings),
 		SystemObservedAtCutoff: clonePointer(query.SystemObservedAtCutoff),

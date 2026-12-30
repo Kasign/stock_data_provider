@@ -664,8 +664,8 @@ components:
         right_provider: {type: string}
         left_source_version: {type: string}
         right_source_version: {type: string}
-        left_adjustment_method: {type: string, description: Left Provider adjustment algorithm identifier}
-        right_adjustment_method: {type: string, description: Right Provider adjustment algorithm identifier}
+        left_adjustment_method: {type: string, description: Left Provider adjustment method identifier}
+        right_adjustment_method: {type: string, description: Right Provider adjustment method identifier}
         left_adjustment_reference_date: {type: string, format: date, description: Left Provider adjustment reference date}
         right_adjustment_reference_date: {type: string, format: date, description: Right Provider adjustment reference date}
         adjustment_basis: {type: string, enum: [none, forward_adjusted, backward_adjusted, unknown]}

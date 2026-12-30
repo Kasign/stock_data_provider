@@ -157,17 +157,6 @@ type DailyBarsQuery struct {
 	AllowedProviderCodes   []string // 可选的来源约束；非空时必须为规范排序集合，且只允许用于 PIT 读取。
 }
 
-// DailyBarsSnapshot 保留逐条日线元数据和 Data 汇总质量判定。
-// QualityStatus 根据返回日线的质量状态及 Data warnings 汇总得出。
-type DailyBarsSnapshot struct {
-	Symbol                 string
-	AdjustmentBasis        AdjustmentBasis
-	QualityStatus          QualityStatus
-	Warnings               []string
-	SystemObservedAtCutoff *time.Time
-	Bars                   []DailyBar
-}
-
 // DailyBarCoverageEvidence 是一次覆盖率评估实际使用的日历与阈值证据。
 type DailyBarCoverageEvidence struct {
 	CalendarQualityStatus QualityStatus
@@ -178,9 +167,8 @@ type DailyBarCoverageEvidence struct {
 	Warnings              []string
 }
 
-// DailyBarsV2Snapshot 是版本化日线 Snapshot。CalendarRef 必须来自同一次覆盖率评估，
-// 不允许在读取完成后再次查询交易日历补写。
-type DailyBarsV2Snapshot struct {
+// DailyBarsSnapshot 保留同一次覆盖率评估产生的交易日历引用和覆盖率证据。
+type DailyBarsSnapshot struct {
 	Symbol                 string
 	Interval               string
 	AdjustmentBasis        AdjustmentBasis
@@ -192,10 +180,9 @@ type DailyBarsV2Snapshot struct {
 	Bars                   []DailyBar
 }
 
-// DailyBarsV2Reader 提供带有日历版本证据的版本化日线读取用例。
-// 与 v1 DailyBarsReader 分离，避免改变既有消费者契约。
-type DailyBarsV2Reader interface {
-	GetDailyBarsV2(ctx context.Context, query DailyBarsQuery) (DailyBarsV2Snapshot, error)
+// DailyBarsReader 提供带有同次覆盖率评估证据的日线读取用例。
+type DailyBarsReader interface {
+	GetDailyBars(ctx context.Context, query DailyBarsQuery) (DailyBarsSnapshot, error)
 }
 
 // HistoricalSecurityIdentitySnapshot 是显式证券池在指定交易日的历史身份事实。
@@ -340,13 +327,6 @@ type ValuationsSnapshot struct {
 // QuoteReader 是窄化的行情读取用例，不暴露 Provider 选择与调度。
 type QuoteReader interface {
 	GetQuote(ctx context.Context, symbol string) (QuoteSnapshot, error)
-}
-
-// DailyBarsReader 是窄化的历史日线读取用例。
-// SystemObservedAtCutoff 非 nil 时表示研究业务截止时间；必须基于已记录的历史业务修订版本重建，
-// 事后采集的截止日前真实日线仍可使用，系统观察时间只保留作审计。
-type DailyBarsReader interface {
-	GetDailyBars(ctx context.Context, query DailyBarsQuery) (DailyBarsSnapshot, error)
 }
 
 // FundamentalsReader 是窄化的财务数据读取用例。
