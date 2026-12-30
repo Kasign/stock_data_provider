@@ -14,7 +14,7 @@ import (
 )
 
 func TestDiagnosticsHTTPReportSchemaAndGolden(t *testing.T) {
-	schemaPath := filepath.Join("..", "..", "..", "doc", "server", "schema", "diagnostics-report-1.0.0.schema.json")
+	schemaPath := filepath.Join("..", "..", "..", "doc", "server", "schema", "diagnostics-report.schema.json")
 	schemaBytes, err := os.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("read diagnostics schema: %v", err)
@@ -42,7 +42,6 @@ func TestDiagnosticsHTTPReportSchemaAndGolden(t *testing.T) {
 	}
 
 	report := Report{
-		SchemaVersion: ReportSchemaVersion,
 		Diagnostics: platformdiagnostics.Report{
 			Summary: platformdiagnostics.Summary{
 				Status: platformdiagnostics.StatusHealthy,
