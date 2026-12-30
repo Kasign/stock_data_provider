@@ -41,7 +41,7 @@ type Definition struct {
 }
 
 // Validate 在写入前检查规则结构和参数对象，避免把无法执行的定义存入仓库。
-// 指标是否已注册、指标版本和精度是否匹配真实 Result，仍由 Evaluator 在运行时检查。
+// 指标是否已注册、精度是否匹配真实 Result，仍由 Evaluator 在运行时检查。
 func (definition Definition) Validate() error {
 	if definition.Name == "" || !utf8.ValidString(definition.Name) ||
 		strings.TrimSpace(definition.Name) != definition.Name || len(definition.Name) > maxNameBytes ||

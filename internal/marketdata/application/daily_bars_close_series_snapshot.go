@@ -37,7 +37,7 @@ func NewDailyBarsCloseSeriesSnapshotCreator(
 	return &DailyBarsCloseSeriesSnapshotCreator{reader: reader, repository: repository, owner: owner}, nil
 }
 
-// Create 读取一次 PIT V2 日线，构建并持久化不可变 Snapshot，最后签发绑定该 Snapshot 的授权。
+// Create 读取一次 PIT 日线，构建并持久化不可变 Snapshot，最后签发绑定该 Snapshot 的授权。
 // 授权签发失败时允许留下不可变 Snapshot，但绝不返回可消费引用。
 func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	ctx context.Context,
@@ -52,7 +52,7 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	if err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, err
 	}
-	// 只读取一次 V2 快照。交易日历、覆盖率和日线必须来自同一次评估，
+	// 只读取一次 日线快照。交易日历、覆盖率和日线必须来自同一次评估，
 	// 不能读取完日线后再查一份新日历拼进旧结果。
 	read, err := c.reader.GetDailyBars(ctx, query)
 	if err != nil {
