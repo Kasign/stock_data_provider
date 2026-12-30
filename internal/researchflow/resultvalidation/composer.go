@@ -45,7 +45,6 @@ type ReportConclusionInput struct {
 	DataStatus         string
 	DegradeReasons     []string
 	NewsConclusionRefs []string
-	GeneratorVersion   string
 }
 
 // ReportConclusion is the validated conclusion kept in the composed result.
@@ -371,9 +370,6 @@ func validateReportConclusion(
 	default:
 		return ReportConclusion{}, fmt.Errorf("%w: conclusion.data_status is invalid", ErrInvalidResultComposition)
 	}
-	if strings.TrimSpace(input.GeneratorVersion) == "" || strings.TrimSpace(input.GeneratorVersion) != input.GeneratorVersion {
-		return ReportConclusion{}, fmt.Errorf("%w: conclusion.generator_version is required", ErrInvalidResultComposition)
-	}
 	for _, ref := range input.DegradeReasons {
 		if strings.TrimSpace(ref) == "" || strings.TrimSpace(ref) != ref {
 			return ReportConclusion{}, fmt.Errorf("%w: conclusion.degrade_reasons contains an invalid code", ErrInvalidResultComposition)
@@ -410,7 +406,6 @@ func validateReportConclusion(
 	return ReportConclusion{
 		Text: input.Text, Actionability: input.Actionability, DataStatus: input.DataStatus,
 		DegradeReasons: degradeReasons, NewsConclusionRefs: sortedUniqueRunResultRefs(input.NewsConclusionRefs),
-		GeneratorVersion: input.GeneratorVersion,
 	}, nil
 }
 
