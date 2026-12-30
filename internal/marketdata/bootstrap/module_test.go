@@ -10,6 +10,7 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/config"
+	"example.com/stock-analysis-flow/internal/marketdata/repository"
 )
 
 func testConfig() config.Config {
@@ -83,22 +84,23 @@ func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
 	}
 }
 
-func TestMigrationDefinitionsAvailableWithoutStorage(t *testing.T) {
-	definitions := MigrationDefinitions()
-	// V1 是完整基线；后续结构和初始化变更只能追加新版本。
-	// V2 为共享快照表增加 payload_kind，V3 仅为缺失的 Quant 内部策略建立首次基线。
-	if len(definitions) != 3 ||
-		definitions[0].Version != 1 || len(definitions[0].Statements) != 17 ||
-		definitions[1].Version != 2 || len(definitions[1].Statements) != 1 ||
-		definitions[2].Version != 3 || len(definitions[2].Statements) != 8 {
-		t.Fatalf("MigrationDefinitions() = %+v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", definitions)
+func TestSchemaStatementsAvailableWithoutStorage(t *testing.T) {
+	statements := repository.SchemaStatements()
+	if len(statements) != 25 {
+		t.Fatalf("MarketData schema statement count = %d, want 25", len(statements))
 	}
-	if statement := definitions[1].Statements[0]; !strings.Contains(statement, "payload_kind") ||
-		!strings.Contains(statement, "market_data_daily_bars_close_series_snapshots") {
-		t.Fatalf("migration V2 must add payload_kind to the shared snapshot store, got %q", statement)
+	var hasSnapshotPayloadKind, hasBuiltInPolicy bool
+	for _, statement := range statements {
+		hasSnapshotPayloadKind = hasSnapshotPayloadKind || strings.Contains(statement, "payload_kind")
+		hasBuiltInPolicy = hasBuiltInPolicy || strings.Contains(statement, "dailybars-v2-access")
+		if strings.Contains(strings.ToUpper(statement), "ALTER TABLE") {
+			t.Fatalf("current MarketData schema contains historical ALTER statement: %s", statement)
+		}
+	}
+	if !hasSnapshotPayloadKind || !hasBuiltInPolicy {
+		t.Fatalf("current MarketData schema missing snapshot payload or built-in policy: payload_kind=%v built_in_policy=%v", hasSnapshotPayloadKind, hasBuiltInPolicy)
 	}
 }
-
 func TestNewRejectsMissingConfiguredInfrastructure(t *testing.T) {
 	cfg := testConfig()
 	cfg.MySQLDSN = "market-data-test-dsn"

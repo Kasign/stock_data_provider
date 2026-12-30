@@ -57,7 +57,7 @@ type reportResearchQuantTarget struct {
 // PrepareCreateRunParameters 使用 CreateRun 冻结的 SystemAsOf 准备新闻输入。
 // CreateRun 重放会直接返回原 Run，因此不会重复搜索或入库。
 func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
-	ctx context.Context, systemAsOf time.Time, idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage,
+	ctx context.Context, systemAsOf time.Time, idempotencyKey, templateRef string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
 	if p == nil || ctx == nil || templateRef != reportResearchTemplateRef {
 		return append(json.RawMessage(nil), parameters...), nil
@@ -201,7 +201,7 @@ func (p *NewsRunInputPreparer) PrepareCreateRunParameters(
 	searchNewsIDs := []string{}
 	if len(acceptedCandidates) > 0 {
 		ingest := p.news.IngestResearchSearchCandidates(
-			ctx, researchSearchIngestRunKey(idempotencyKey, templateRef, templateVersion, parameters), acceptedCandidates,
+			ctx, researchSearchIngestRunKey(idempotencyKey, templateRef, parameters), acceptedCandidates,
 		)
 		searchNewsIDs = append(searchNewsIDs, ingest.NewsIDs...)
 		prepared.SearchIngestedCount = ingest.Ingested
@@ -354,13 +354,13 @@ func cloneResearchflowFailureReasons(values map[string]int) map[string]int {
 	return result
 }
 
-func researchSearchIngestRunKey(idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage) string {
+func researchSearchIngestRunKey(idempotencyKey, templateRef string, parameters json.RawMessage) string {
 	identity := strings.TrimSpace(idempotencyKey)
 	if identity == "" {
-		fallback := sha256.Sum256(append([]byte(templateRef+"\x00"+templateVersion+"\x00"), parameters...))
+		fallback := sha256.Sum256(append([]byte(templateRef+"\x00"), parameters...))
 		identity = hex.EncodeToString(fallback[:])
 	}
-	digest := sha256.Sum256([]byte("news-search-ingest\x00" + identity + "\x00" + templateRef + "\x00" + templateVersion))
+	digest := sha256.Sum256([]byte("news-search-ingest\x00" + identity + "\x00" + templateRef))
 	return "prepare-" + hex.EncodeToString(digest[:])
 }
 

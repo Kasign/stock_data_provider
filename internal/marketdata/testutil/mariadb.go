@@ -10,11 +10,10 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 // OpenMariaDBStore 为集成测试创建空库 Schema，并返回借用该连接池的 Data Store。
-// Migration 通过 Platform Runner 执行，不调用领域 Store 的独立迁移入口。
+// 测试直接执行 MarketData 当前 Schema，与 Server 启动初始化保持一致。
 func OpenMariaDBStore(ctx context.Context, dsn string) (*repository.Store, *sql.DB, error) {
 	if ctx == nil || dsn == "" {
 		return nil, nil, errors.New("MariaDB integration test context and DSN are required")
@@ -32,9 +31,11 @@ func OpenMariaDBStore(ctx context.Context, dsn string) (*repository.Store, *sql.
 		_ = db.Close()
 		return nil, nil, fmt.Errorf("ping MariaDB: %w", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, repository.MigrationNamespace, repository.MigrationDefinitions()); err != nil {
-		_ = db.Close()
-		return nil, nil, fmt.Errorf("apply MarketData baseline: %w", err)
+	for i, statement := range repository.SchemaStatements() {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			_ = db.Close()
+			return nil, nil, fmt.Errorf("initialize MarketData schema statement %d: %w", i+1, err)
+		}
 	}
 	store, err := repository.NewWithBorrowedDB(db)
 	if err != nil {
