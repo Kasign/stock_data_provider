@@ -19,7 +19,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 	if err != nil {
 		t.Fatalf("valid Quant Factor parameters rejected: %v", err)
 	}
-	if snapshot.Ref != quantFactorParameterSchemaRef || snapshot.Version != quantFactorParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantFactorParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Factor parameter Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -43,13 +43,13 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 		t.Fatalf("Quant Factor Golden rejected: %v", err)
 	}
 	evaluator := researchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Factor applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
-	rule.RuleVersion = "9.9.9"
+	rule.RuleRef = "unknown"
 	if _, _, err := evaluator.Evaluate(context.Background(), rule, valid); err == nil {
-		t.Fatal("unknown Quant Factor applicability version accepted")
+		t.Fatal("unknown Quant Factor applicability rule accepted")
 	}
 }
 
@@ -63,7 +63,7 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid Quant Trend parameters rejected: %v", err)
 	}
-	if snapshot.Ref != quantTrendParameterSchemaRef || snapshot.Version != quantTrendParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantTrendParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Trend Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -86,13 +86,13 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		t.Fatalf("Quant Trend Golden rejected: %v", err)
 	}
 	evaluator := researchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: quantTrendApplicabilityRuleRef, RuleVersion: quantTrendApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: quantTrendApplicabilityRuleRef}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Trend applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
-	rule.RuleVersion = "9.9.9"
+	rule.RuleRef = "unknown"
 	if _, _, err := evaluator.Evaluate(context.Background(), rule, valid); err == nil {
-		t.Fatal("unknown Quant Trend applicability version accepted")
+		t.Fatal("unknown Quant Trend applicability rule accepted")
 	}
 }
 
@@ -106,7 +106,7 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid Quant Risk parameters rejected: %v", err)
 	}
-	if snapshot.Ref != quantRiskParameterSchemaRef || snapshot.Version != quantRiskParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantRiskParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant Risk Schema snapshot: %+v", snapshot)
 	}
 	for _, raw := range []string{
@@ -130,13 +130,13 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		t.Fatalf("Quant Risk Golden rejected: %v", err)
 	}
 	evaluator := researchflowApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: quantRiskApplicabilityRuleRef, RuleVersion: quantRiskApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: quantRiskApplicabilityRuleRef}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, valid); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant Risk applicability rejected valid parameters: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
-	rule.RuleVersion = "9.9.9"
+	rule.RuleRef = "unknown"
 	if _, _, err := evaluator.Evaluate(context.Background(), rule, valid); err == nil {
-		t.Fatal("unknown Quant Risk applicability version accepted")
+		t.Fatal("unknown Quant Risk applicability rule accepted")
 	}
 }
 
@@ -153,7 +153,7 @@ func TestQuantFactorParameterSchemaAcceptsEmptyDerivedFactorList(t *testing.T) {
 
 func TestQuantFactorApplicabilitySkipsWhenNoFactorMetricsAreRequired(t *testing.T) {
 	evaluator := quantFactorApplicabilityEvaluator{}
-	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef, RuleVersion: quantFactorApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: quantFactorApplicabilityRuleRef}
 	applicable, reason, err := evaluator.Evaluate(
 		context.Background(), rule,
 		json.RawMessage(`{"factor_codes":[],"symbol":"600036.SH","start_date":"2026-10-01","end_date":"2026-10-30","limit":20}`),

@@ -39,7 +39,7 @@ func TestQuantBacktestParameterSchemaIsStrictAndDocumented(t *testing.T) {
 			t.Errorf("invalid Quant backtest parameters accepted: %s", raw)
 		}
 	}
-	rule := template.ApplicabilityRule{RuleRef: quantBacktestApplicabilityRuleRef, RuleVersion: quantBacktestApplicabilityVersion}
+	rule := template.ApplicabilityRule{RuleRef: quantBacktestApplicabilityRuleRef}
 	evaluator := researchflowApplicabilityEvaluator{}
 	if applicable, reason, err := evaluator.Evaluate(context.Background(), rule, golden); err != nil || !applicable || reason != "" {
 		t.Fatalf("Quant backtest applicability rejected valid strategy selection: applicable=%v reason=%q err=%v", applicable, reason, err)

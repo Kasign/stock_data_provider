@@ -40,7 +40,7 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 	if err != nil {
 		t.Fatalf("quant.research golden must satisfy its Schema: %v", err)
 	}
-	if snapshot.Ref != quantResearchParameterSchemaRef || snapshot.Version != quantResearchParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantResearchParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected quant.research schema snapshot: %+v", snapshot)
 	}
 
