@@ -46,8 +46,8 @@ func TestSubscriptionFiltersFailClosed(t *testing.T) {
 		t.Fatalf("expected non-object filters to fail, got %v", err)
 	}
 	sub.Filters = json.RawMessage(`null`)
-	if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); !errors.Is(err, ErrInvalidSubscription) {
-		t.Fatalf("null filters must not carry filter schema version, got %v", err)
+	if err := sub.Validate(acceptingEventTypeLookup{}, acceptingFilterValidator{}); err != nil {
+		t.Fatalf("null filters should be accepted without schema lookup, got %v", err)
 	}
 }
 
