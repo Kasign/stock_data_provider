@@ -1,0 +1,16 @@
+{
+  "name": "owner_setup_required",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/owner/setup"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "mode": "setup_required"
+    }
+  }
+}
