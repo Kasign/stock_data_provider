@@ -44,8 +44,7 @@ var requiredQuantSchemaIndexes = []quantSchemaIndexDefinition{
 }
 
 // ValidateSchema performs a read-only check of the physical Quant tables,
-// required columns and indexes. Migration history alone cannot detect manual
-// DDL drift after a migration has been marked applied.
+// required columns and indexes so code definitions cannot silently drift from the database.
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {
 		return fmt.Errorf("Quant schema validation requires context and MariaDB")
