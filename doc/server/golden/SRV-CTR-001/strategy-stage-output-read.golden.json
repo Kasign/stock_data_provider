@@ -1,0 +1,34 @@
+{
+  "run_ref": "run_strategy",
+  "stage_code": "quant.strategy.evaluate",
+  "output_type": "quant.strategy_evaluation",
+  "payload": {
+    "run_ref": "run_strategy",
+    "strategy_ref": "strategy_1",
+    "strategy_version": 2,
+    "security_id": "600000.SH",
+    "trade_date": "2026-12-22",
+    "system_as_of": "2026-12-22T08:00:00Z",
+    "status": "matched",
+    "entry_status": "matched",
+    "exit_status": "matched",
+    "rule_results": [
+      {
+        "group": "entry",
+        "rule_id": "entry_momentum",
+        "result_id": "quant_result:sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "result_type": "factor",
+        "status": "matched",
+        "actual": "0.08"
+      },
+      {
+        "group": "exit",
+        "rule_id": "exit_momentum",
+        "result_id": "quant_result:sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        "result_type": "factor",
+        "status": "matched",
+        "actual": "-0.03"
+      }
+    ]
+  }
+}
