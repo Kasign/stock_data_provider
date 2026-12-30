@@ -1,5 +1,8 @@
 # TrendResult DTO
 
+> **历史文档说明**：本文记录早期设计和实施阶段的契约讨论。文中出现的内部 `schema_version`、`algorithm_version`、`calculation_version` 等版本选择/兼容机制属于历史方案，不再代表当前实现要求。当前约束以仓库根目录 `AGENTS.md`、Quant 当前任务状态和实际代码为准；内部 DTO/Registry/Manifest/Envelope/Stage Output 只保留唯一当前定义。
+
+
 ## 范围
 
 实现 QNT-CTR-004 的 TrendResult 结构映射，不实现趋势推断算法、强度归一化算法或跨周期冲突识别。相关算法语义由具体 algorithm_version 和后续冻结的用例契约定义。
