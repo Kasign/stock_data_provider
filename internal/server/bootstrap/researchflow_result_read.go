@@ -215,5 +215,6 @@ func (service *researchflowRunStageOutputReadService) ReadStageOutput(
 	}
 	return researchflowStageOutputReadRecord{
 		RunRef: runRef, StageCode: stageCode, OutputType: service.outputType,
+		Payload: append(json.RawMessage(nil), resource.Content...),
 	}, nil
 }
