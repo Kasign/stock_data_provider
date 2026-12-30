@@ -18,7 +18,7 @@ func TestNewsRetentionComponentMariaDBIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	// 复用 Server 现有真实 MariaDB 隔离库和 News Migration，不另建连接池或复制 SQL。
+	// 复用 Server 现有真实 MariaDB 隔离库和当前 Schema 初始化，不另建连接池或复制 SQL。
 	db := openNewsResearchMariaDB(t, ctx)
 	storageRepository, err := newsstorage.NewMySQLRepository(db)
 	if err != nil {

@@ -9,7 +9,6 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/storage"
@@ -41,8 +40,8 @@ func TestMariaDBRunEvidenceMaterializerReusesPersistedLedger(t *testing.T) {
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, storage.MigrationNamespace, storage.Migrations()); err != nil {
-		t.Fatalf("apply Researchflow migrations: %v", err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("initialize current database schema: %v", err)
 	}
 	persistence, err := researchflowbootstrap.NewPersistence(db, researchflowbootstrap.PersistenceConfig{
 		MaxQueuedRuns: 1000, MaxWorkers: 64,

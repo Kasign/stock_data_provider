@@ -171,13 +171,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("ping isolated MariaDB: %v", err)
 	}
 
-	migrationRegistry, err := newMigrationRegistry()
-	if err != nil {
-		t.Fatalf("create migration registry: %v", err)
-	}
-	report, err := migrationRegistry.RunWithReport(ctx, db)
-	if err != nil {
-		t.Fatalf("apply migrations: report=%+v error=%v", report, err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("initialize current database schema: %v", err)
 	}
 
 	// Seed real PIT rows through production repository APIs so the real Worker's

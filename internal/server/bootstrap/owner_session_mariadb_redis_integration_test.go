@@ -83,15 +83,8 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		}
 	}()
 
-	registry, err := newMigrationRegistry()
-	if err != nil {
-		t.Fatalf("create Server migration registry: %v", err)
-	}
-	migrationCtx, migrationCancel := context.WithTimeout(ctx, 45*time.Second)
-	_, err = registry.RunWithReport(migrationCtx, db)
-	migrationCancel()
-	if err != nil {
-		t.Fatalf("apply isolated Server migrations: %v", err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("initialize current database schema: %v", err)
 	}
 
 	cfg := ownerSessionTestConfig()

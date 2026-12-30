@@ -489,13 +489,12 @@ func TestAPIBootstrapMariaDBRedisIntegration(t *testing.T) {
 
 	child.stop(t)
 
-	// 已初始化的数据库再次启动必须保持幂等，不依赖 Migration 开关。
+	// 已初始化的数据库再次启动必须保持幂等。
 	healthyRestartChild := startWorkerBootstrapChild(t, values)
 	healthyRestartChild.waitAPIReady(t, baseURL, ownerToken)
 	healthyRestartChild.stop(t)
 
-	// Migration 已登记的基线不会把人工删除的列当作新版本迁移；
-	// 最终物理 Schema 校验必须拒绝漂移，且启动过程不得静默修复该结构。
+	// 当前 Schema 初始化不会自动修复人工删除的列；最终物理 Schema 校验必须拒绝漂移。
 	dbConfig := *adminConfig
 	dbConfig.DBName = database
 	applicationDB, err := sql.Open("mysql", dbConfig.FormatDSN())
@@ -504,7 +503,7 @@ func TestAPIBootstrapMariaDBRedisIntegration(t *testing.T) {
 	}
 	defer applicationDB.Close()
 	if _, err := applicationDB.ExecContext(context.Background(), "ALTER TABLE market_data_quotes DROP COLUMN turnover_rate"); err != nil {
-		t.Fatalf("模拟已登记基线下的物理 Schema 漂移失败: %v", err)
+		t.Fatalf("模拟当前 Schema 下的物理结构漂移失败: %v", err)
 	}
 
 	driftChild := startWorkerBootstrapChild(t, values)
