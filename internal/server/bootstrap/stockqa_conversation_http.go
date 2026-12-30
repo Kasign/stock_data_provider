@@ -25,13 +25,11 @@ type stockQAConversationHTTPHandler struct {
 
 // stockQACreateConversationRequest 是浏览器创建空会话时允许提交的字段；Owner 身份由服务端注入。
 type stockQACreateConversationRequest struct {
-	SchemaVersion string `json:"schema_version"`
 	Title         string `json:"title"`
 }
 
 // stockQAAskQuestionRequest 是问股提交接口唯一接受的输入；不接受角色、状态、Owner 或模型字段。
 type stockQAAskQuestionRequest struct {
-	SchemaVersion string `json:"schema_version"`
 	Question      string `json:"question"`
 }
 
@@ -166,11 +164,9 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		items = items[:limit]
 	}
 	response := struct {
-		SchemaVersion string                    `json:"schema_version"`
 		Items         []stockQAConversationItem `json:"items"`
 		NextCursor    string                    `json:"next_cursor,omitempty"`
 	}{
-		SchemaVersion: "1.0.0",
 		Items:         make([]stockQAConversationItem, 0, len(items)),
 	}
 	for _, item := range items {
@@ -212,13 +208,6 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" {
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "stockqa.invalid_conversation_request",
-			Message: "conversation request is invalid",
-		})
-		return
-	}
 	title := strings.TrimSpace(input.Title)
 	if utf8.RuneCountInString(title) > 255 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
@@ -233,9 +222,8 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		return
 	}
 	h.writeJSON(w, http.StatusCreated, struct {
-		SchemaVersion string                  `json:"schema_version"`
 		Conversation  stockQAConversationItem `json:"conversation"`
-	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
+	}{Conversation: projectStockQAConversation(conversation)})
 }
 
 // get 读取单个会话；StockQA 应用和 Repository 都按 OwnerSubject 过滤，避免 ID 猜测越权。
@@ -256,9 +244,8 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
-		SchemaVersion string                  `json:"schema_version"`
 		Conversation  stockQAConversationItem `json:"conversation"`
-	}{SchemaVersion: "1.0.0", Conversation: projectStockQAConversation(conversation)})
+	}{Conversation: projectStockQAConversation(conversation)})
 }
 
 // listMessages 按消息序号增量读取，便于浏览器恢复历史或继续加载较早消息。
@@ -303,12 +290,11 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		return
 	}
 	response := struct {
-		SchemaVersion     string               `json:"schema_version"`
 		ConversationID    string               `json:"conversation_id"`
 		Items             []stockQAMessageItem `json:"items"`
 		NextAfterSequence *uint64              `json:"next_after_sequence,omitempty"`
 	}{
-		SchemaVersion: "1.0.0", ConversationID: conversationID,
+		ConversationID: conversationID,
 		Items: make([]stockQAMessageItem, 0, len(messages)),
 	}
 	for _, message := range messages {
@@ -361,13 +347,6 @@ func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Requ
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" {
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "stockqa.invalid_question_request",
-			Message: "question request is invalid",
-		})
-		return
-	}
 	if err := stockqa.ValidateQuestion(stockqa.Question{Text: input.Question}); err != nil {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "stockqa.invalid_question",
@@ -395,12 +374,11 @@ func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
-		SchemaVersion    string             `json:"schema_version"`
 		ConversationID   string             `json:"conversation_id"`
 		UserMessage      stockQAMessageItem `json:"user_message"`
 		AssistantMessage stockQAMessageItem `json:"assistant_message"`
 	}{
-		SchemaVersion: "1.0.0", ConversationID: conversationID,
+		ConversationID: conversationID,
 		UserMessage:      projectStockQAMessage(turn.UserMessage),
 		AssistantMessage: projectStockQAMessage(turn.AssistantMessage),
 	})
