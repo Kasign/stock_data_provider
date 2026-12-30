@@ -8,38 +8,33 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/domain"
 )
 
-// TestCalculationContextAndRegistryGate 验证价格计算先通过上下文门禁，再解析明确的活动算法版本。
-// 该测试只验证两个领域组件的组合边界，不定义新的 Application API 或版本选择策略。
+// TestCalculationContextAndRegistryGate 验证计算上下文门禁通过后按 Code 读取当前定义。
 func TestCalculationContextAndRegistryGate(t *testing.T) {
 	r := New()
-	entry := validEntry("momentum_20d", "1.0.0")
-	if err := r.Register(entry, true); err != nil {
+	entry := validEntry("momentum_20d")
+	if err := r.Register(entry); err != nil {
 		t.Fatalf("Register() error = %v", err)
 	}
 
 	now := time.Date(2026, 11, 6, 8, 1, 0, 0, time.UTC)
 	validContext := domain.CalculationContext{
-		SystemAsOf:        now.Add(-time.Minute),
-		TradeDate:         "2026-11-06",
+		SystemAsOf: now.Add(-time.Minute), TradeDate: "2026-11-06",
 		InputSnapshotRefs: []string{"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		AdjustmentBasis:   domain.AdjustmentBasisForward,
-		QualityPolicy:     domain.QualityPolicyStrict,
+		AdjustmentBasis: domain.AdjustmentBasisForward, QualityPolicy: domain.QualityPolicyStrict,
 	}
 	resolve := func(ctx domain.CalculationContext, code string) (Entry, error) {
 		if err := ctx.Validate(true); err != nil {
 			return Entry{}, err
 		}
-		return r.LookupActive(code)
+		return r.Lookup(code)
 	}
 
 	resolved, err := resolve(validContext, "momentum_20d")
 	if err != nil {
 		t.Fatalf("resolve() error = %v", err)
 	}
-	if resolved.Code != entry.Code ||
-		resolved.AlgorithmVersion != entry.AlgorithmVersion {
-		t.Fatalf("resolved entry = %+v, want code/algorithm %s/%s",
-			resolved, entry.Code, entry.AlgorithmVersion)
+	if resolved.Code != entry.Code {
+		t.Fatalf("resolved entry = %+v, want Code %s", resolved, entry.Code)
 	}
 
 	invalidContext := validContext
@@ -47,30 +42,7 @@ func TestCalculationContextAndRegistryGate(t *testing.T) {
 	if _, err := resolve(invalidContext, "momentum_20d"); !errors.Is(err, domain.ErrUnknownAdjustmentBasis) {
 		t.Fatalf("expected invalid price context to fail before registry lookup, got %v", err)
 	}
-
-	if _, err := resolve(validContext, "unknown_metric"); !errors.Is(err, ErrNoActiveVersion) {
-		t.Fatalf("expected unknown metric code to have no active metric version, got %v", err)
-	}
-}
-
-func TestCalculationContextAndRegistryGateRequiresExplicitActiveVersion(t *testing.T) {
-	r := New()
-	if err := r.Register(validEntry("momentum_20d", "1.0.0"), false); err != nil {
-		t.Fatalf("Register() error = %v", err)
-	}
-
-	now := time.Date(2026, 11, 6, 8, 1, 0, 0, time.UTC)
-	ctx := domain.CalculationContext{
-		SystemAsOf:        now.Add(-time.Minute),
-		TradeDate:         "2026-11-06",
-		InputSnapshotRefs: []string{"snapshot-a"},
-		AdjustmentBasis:   domain.AdjustmentBasisForward,
-		QualityPolicy:     domain.QualityPolicyStrict,
-	}
-	if err := ctx.Validate(true); err != nil {
-		t.Fatalf("valid context rejected: %v", err)
-	}
-	if _, err := r.LookupActive("momentum_20d"); !errors.Is(err, ErrNoActiveVersion) {
-		t.Fatalf("expected explicit active version to be required, got %v", err)
+	if _, err := resolve(validContext, "unknown_metric"); !errors.Is(err, ErrUnknownEntry) {
+		t.Fatalf("expected unknown metric Code to fail lookup, got %v", err)
 	}
 }
