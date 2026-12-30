@@ -37,8 +37,6 @@ const (
 	ResearchDataPurposeCode                        = quantresearchdata.ResearchDataPurposeCode
 	ResearchDataSnapshotPayloadKind                = quantresearchdata.ResearchDataSnapshotPayloadKind
 	ResearchDataSnapshotBatchPayloadKind           = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
-	ResearchDataSnapshotBatchManifestSchemaVersion = quantresearchdata.ResearchDataSnapshotBatchManifestSchemaVersion
-	ResearchDataSnapshotBatchPayloadSchemaVersion  = quantresearchdata.ResearchDataSnapshotBatchPayloadSchemaVersion
 	ResearchUniverseExplicitSymbols                = quantresearchdata.ResearchUniverseExplicitSymbols
 )
 
