@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"sync/atomic"
-	"strings"
 	"testing"
 	"time"
 
@@ -244,9 +244,9 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		OnBlocked:  researchflowdomain.PropagateFail,
 	}
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
-		Ref:              newsSearchIntegrationTemplateRef,
+		Ref:                       newsSearchIntegrationTemplateRef,
 		OutputRegistryFingerprint: strings.Repeat("a", 64),
-		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
+		AllowEmptyInputs:          true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
 		ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
 			Code: newsmodulebootstrap.NewsSearchStageCode, Required: true, Dependencies: []string{},
