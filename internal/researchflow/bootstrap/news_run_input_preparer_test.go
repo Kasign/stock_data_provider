@@ -288,7 +288,7 @@ func TestNewsRunInputPreparerDoesNotChangeOtherTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := json.RawMessage(`{"stages":{"example":{"value":1}}}`)
-	result, err := preparer.PrepareCreateRunParameters(context.Background(), time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), "", "news.search_candidates", "1.0.0", input)
+	result, err := preparer.PrepareCreateRunParameters(context.Background(), time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), "", "news.search_candidates", input)
 	if err != nil {
 		t.Fatal(err)
 	}

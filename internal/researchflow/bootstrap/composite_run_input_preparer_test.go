@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-type runInputPreparerFunc func(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
+type runInputPreparerFunc func(context.Context, time.Time, string, string, json.RawMessage) (json.RawMessage, error)
 
 func (fn runInputPreparerFunc) PrepareCreateRunParameters(
 	ctx context.Context, asOf time.Time, key, ref string, raw json.RawMessage,
@@ -24,7 +24,7 @@ func TestCompositeCreateRunInputPreparerPreservesChangesFromEachModule(t *testin
 		value["news_prepared"] = true
 		return json.Marshal(value)
 	})
-	quant := runInputPreparerFunc(func(_ context.Context, _ time.Time, _, _, _ string, raw json.RawMessage) (json.RawMessage, error) {
+	quant := runInputPreparerFunc(func(_ context.Context, _ time.Time, _, _ string, raw json.RawMessage) (json.RawMessage, error) {
 		var value map[string]any
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, err
