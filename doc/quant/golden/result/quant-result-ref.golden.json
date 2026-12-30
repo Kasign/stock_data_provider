@@ -1,12 +1,11 @@
 {
-  "result_id": "quant_result:sha256:a999be19c81ed1e392ca3196a269b8c038fc9c30f9f3b45e94f4501e06ea365d",
+  "result_id": "quant_result:sha256:da97289dc94ba6230cb62b55e407b28bb9f6186056b0064a3fb4989400dacd20",
   "result_type": "factor",
   "scope": "stock",
   "security_id": "opaque-security-ref",
   "system_as_of": "2026-11-09T00:00:00Z",
   "trade_date": "2026-11-06",
   "period": "20d",
-  "algorithm_version": "momentum.v1",
   "parameter_fingerprint": "sha256:parameter-fingerprint",
   "input_snapshot_refs": [
     "snapshot-a",
