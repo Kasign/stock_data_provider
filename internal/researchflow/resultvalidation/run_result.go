@@ -69,7 +69,6 @@ type PersistedConclusion struct {
 	DataStatus         string   `json:"data_status"`
 	DegradeReasons     []string `json:"degrade_reasons"`
 	NewsConclusionRefs []string `json:"news_conclusion_refs"`
-	GeneratorVersion   string   `json:"generator_version"`
 }
 
 // PersistedNewsItem is the authorized News metadata and optional source excerpt shown in the report.
@@ -336,9 +335,6 @@ func persistableConclusion(value ReportConclusion) (PersistedConclusion, error) 
 	if err := validateRunResultNamedRef("conclusion.text", value.Text); err != nil {
 		return PersistedConclusion{}, err
 	}
-	if err := validateRunResultNamedRef("conclusion.generator_version", value.GeneratorVersion); err != nil {
-		return PersistedConclusion{}, err
-	}
 	switch value.Actionability {
 	case "actionable", "research_only":
 	default:
@@ -375,7 +371,6 @@ func persistableConclusion(value ReportConclusion) (PersistedConclusion, error) 
 		Text: value.Text, Actionability: value.Actionability, DataStatus: value.DataStatus,
 		DegradeReasons:     sortedUniqueRunResultRefs(value.DegradeReasons),
 		NewsConclusionRefs: sortedUniqueRunResultRefs(value.NewsConclusionRefs),
-		GeneratorVersion:   value.GeneratorVersion,
 	}, nil
 }
 
