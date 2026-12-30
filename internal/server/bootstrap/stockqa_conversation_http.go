@@ -67,12 +67,12 @@ func newStockQAConversationHTTPHandler(owner *ownerSessionComposition) (http.Han
 		application:   owner.questionApplication,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/stockqa/conversations", handler.list)
-	mux.HandleFunc("POST /api/v1/stockqa/conversations", handler.create)
-	mux.HandleFunc("GET /api/v1/stockqa/conversations/{conversation_id}", handler.get)
-	mux.HandleFunc("DELETE /api/v1/stockqa/conversations/{conversation_id}", handler.delete)
-	mux.HandleFunc("GET /api/v1/stockqa/conversations/{conversation_id}/messages", handler.listMessages)
-	mux.HandleFunc("POST /api/v1/stockqa/conversations/{conversation_id}/messages", handler.ask)
+	mux.HandleFunc("GET /api/stockqa/conversations", handler.list)
+	mux.HandleFunc("POST /api/stockqa/conversations", handler.create)
+	mux.HandleFunc("GET /api/stockqa/conversations/{conversation_id}", handler.get)
+	mux.HandleFunc("DELETE /api/stockqa/conversations/{conversation_id}", handler.delete)
+	mux.HandleFunc("GET /api/stockqa/conversations/{conversation_id}/messages", handler.listMessages)
+	mux.HandleFunc("POST /api/stockqa/conversations/{conversation_id}/messages", handler.ask)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Owner Session 认证同时执行 Host/Origin 与 CSRF 检查；不接受 Bearer 代替浏览器会话。
