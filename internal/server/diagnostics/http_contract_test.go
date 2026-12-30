@@ -20,15 +20,15 @@ func TestDiagnosticsHTTPReportSchemaAndGolden(t *testing.T) {
 		t.Fatalf("read diagnostics schema: %v", err)
 	}
 	compiler := jsonschema.NewCompiler()
-	if err := compiler.AddResource("diagnostics-report-1.0.0.schema.json", bytes.NewReader(schemaBytes)); err != nil {
+	if err := compiler.AddResource("diagnostics-report.schema.json", bytes.NewReader(schemaBytes)); err != nil {
 		t.Fatalf("add diagnostics schema: %v", err)
 	}
-	schema, err := compiler.Compile("diagnostics-report-1.0.0.schema.json")
+	schema, err := compiler.Compile("diagnostics-report.schema.json")
 	if err != nil {
 		t.Fatalf("compile diagnostics schema: %v", err)
 	}
 
-	goldenPath := filepath.Join("..", "..", "..", "doc", "server", "golden", "diagnostics-report-healthy-1.0.0.golden.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "server", "golden", "diagnostics-report-healthy.golden.json")
 	goldenBytes, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read diagnostics golden: %v", err)
