@@ -1,10 +1,9 @@
 // WebUI → Researchflow 主流程的纯函数契约层（SRV-CTR-001）。
 //
 // 边界（与后端冻结契约一致，不在浏览器侧重构任何领域语义）：
-// - 创建命令严格为 create-run-request 1.1.0：schema_version / idempotency_key /
-//   template_ref / template_version / input_snapshot_refs / parameters。幂等键只在 body，
+// - 创建命令只携带稳定模板引用、幂等键、输入快照引用和业务参数。幂等键只在 body，
 //   浏览器不持有也不发送 Idempotency-Key header。
-// - quant.research@1.4.1 是单标的研究链；quant.backtest@1.0.2 是独立日线回测链；策略评估可作为研究 Stage；日期/窗口与 factor code
+// - quant.research 是单标的研究链；quant.backtest 是独立日线回测链；策略评估可作为研究 Stage；日期/窗口与 factor code
 //   以保守默认填充，调用方可显式覆盖，但必须经过本层的范围校验。
 // - GetRun 聚合投影 Run/Stage 状态和服务端 Stage 诊断；Attempt 历史通过独立的
 //   Owner Session `/runs/{run_ref}/attempts` 端点读取，不混入聚合响应；本层不伪造执行事件。
@@ -15,32 +14,22 @@ import { shanghaiDate } from "./shanghai-date.js";
 
 export const QUANT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.research",
-  version: "1.4.1",
-  schemaVersion: "1.1.0"
 });
 
 export const QUANT_BACKTEST_TEMPLATE = Object.freeze({
   ref: "quant.backtest",
-  version: "1.0.2",
-  schemaVersion: "1.1.0"
 });
 
 export const REPORT_RESEARCH_TEMPLATE = Object.freeze({
   ref: "report.research",
-  version: "1.4.1",
-  schemaVersion: "1.2.0"
 });
 
 export const FACTOR_RESEARCH_TEMPLATE = Object.freeze({
   ref: "quant.factor.research",
-  version: "1.0.0",
-  schemaVersion: "1.1.0"
 });
 
 export const FACTOR_RESEARCH_SERIES_TEMPLATE = Object.freeze({
   ref: "quant.factor.research.series",
-  version: "1.0.0",
-  schemaVersion: "1.1.0"
 });
 
 export const DEFAULT_FACTOR_CODE = "momentum_5d";
@@ -188,10 +177,8 @@ function buildResearchCommand(template, input = {}, extraStages = {}) {
   }
   const quantStages = buildQuantStageParameters(input);
   return {
-    schema_version: template.schemaVersion,
     idempotency_key: key,
     template_ref: template.ref,
-    template_version: template.version,
     input_snapshot_refs: [],
     parameters: { stages: { ...extraStages, ...quantStages } }
   };
@@ -277,10 +264,8 @@ function buildFactorResearchRunCommand(template, input, series) {
     required_fields: ["close"]
   });
   return {
-    schema_version: template.schemaVersion,
     idempotency_key: key,
     template_ref: template.ref,
-    template_version: template.version,
     input_snapshot_refs: [],
     parameters: {
       factor_code: factorCode,
@@ -327,7 +312,7 @@ export function buildQuantBacktestCommand(input = {}) {
     throw fail("回测日线数量必须在 1–1000 之间");
   }
   const strategyRef = typeof input.strategyRef === "string" ? input.strategyRef.trim() : "";
-  if (!strategyRef) throw fail("必须选择一个策略");
+  if (!strategyRef) throw fail("策略引用不能为空，必须选择一个策略");
   const config = input.config;
   const decimal = /^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
   const money = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
@@ -340,10 +325,8 @@ export function buildQuantBacktestCommand(input = {}) {
     throw fail("资金、交易单位、手续费、税费和滑点配置无效");
   }
   return {
-    schema_version: QUANT_BACKTEST_TEMPLATE.schemaVersion,
     idempotency_key: key,
     template_ref: QUANT_BACKTEST_TEMPLATE.ref,
-    template_version: QUANT_BACKTEST_TEMPLATE.version,
     input_snapshot_refs: [],
     parameters: {
       symbol, start_date: startDate, end_date: endDate, limit: input.limit,
@@ -360,15 +343,14 @@ export function buildQuantBacktestCommand(input = {}) {
 
 export function projectDailyBacktestView(response) {
   if (!response || typeof response !== "object" || Array.isArray(response) ||
-      response.schema_version !== "1.1.0" || response.stage_code !== "quant.backtest" ||
+      response.stage_code !== "quant.backtest" ||
       response.output_type !== "quant.daily_backtest" ||
-      typeof response.run_ref !== "string" || !response.run_ref.trim() ||
-      response.output_schema_version !== "1.1.0") {
+      typeof response.run_ref !== "string" || !response.run_ref.trim()) {
     throw fail("日线回测 Stage Output 响应身份无效");
   }
   const payload = response.payload;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      payload.schema_version !== response.output_schema_version || payload.run_ref !== response.run_ref ||
+      payload.run_ref !== response.run_ref ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       typeof payload.symbol !== "string" || !SYMBOL_PATTERN.test(payload.symbol) ||
       typeof payload.start_date !== "string" || !DATE_PATTERN.test(payload.start_date) ||
@@ -390,6 +372,7 @@ export function projectDailyBacktestView(response) {
       typeof payload.coverage_evidence.coverage_sufficient !== "boolean" ||
       !Array.isArray(payload.coverage_evidence.warnings) || !Array.isArray(payload.excluded_bars) ||
       !payload.config || typeof payload.config !== "object" || Array.isArray(payload.config) ||
+      !payload.warmup || typeof payload.warmup !== "object" || Array.isArray(payload.warmup) ||
       !payload.result || !Array.isArray(payload.result.daily) || payload.result.daily.length < 1 ||
       !payload.result.daily[0] || typeof payload.result.daily[0].trade_date !== "string" ||
       !DATE_PATTERN.test(payload.result.daily[0].trade_date) ||
@@ -403,7 +386,7 @@ export function projectDailyBacktestView(response) {
   }
 
   let warmup = null;
-  if (response.output_schema_version === "1.1.0") {
+  if (payload.warmup) {
     const value = payload.warmup;
     const qualityStates = new Set(["valid", "degraded", "stale", "invalid", "unknown"]);
     const validCount = count => Number.isSafeInteger(count) && count >= 0 && count <= 20;
@@ -519,7 +502,7 @@ export function projectRunView(aggregate) {
     }
     const excludedStages = summary.excluded_stages;
     if (!Array.isArray(excludedStages) || excludedStages.some(item =>
-      !item || typeof item !== "object" || !item.stage_code || !item.rule_version || !item.reason_code)) {
+      !item || typeof item !== "object" || !item.stage_code || !item.reason_code)) {
       throw fail("Run result_summary.excluded_stages 结构无效");
     }
     const stageOutcomes = { ...summary.stage_outcomes };
@@ -534,7 +517,7 @@ export function projectRunView(aggregate) {
     resultSummary = {
       stageOutcomes,
       excludedStages: excludedStages.map(item => ({
-        stageCode: item.stage_code, ruleVersion: item.rule_version, reasonCode: item.reason_code
+        stageCode: item.stage_code, reasonCode: item.reason_code
       })),
       missingStageCodes: stringArray(summary.missing_stage_codes, "missing_stage_codes"),
       degradedStageCodes: stringArray(summary.degraded_stage_codes, "degraded_stage_codes"),
@@ -552,7 +535,6 @@ export function projectRunView(aggregate) {
     status: run.status,
     terminal: TERMINAL_RUN_STATUSES.has(run.status),
     templateRef: run.template_ref,
-    templateVersion: run.template_version,
     systemAsOf: typeof run.system_as_of === "string" ? run.system_as_of : null,
     createdAt: typeof run.created_at === "string" ? run.created_at : null,
     startedAt: typeof run.started_at === "string" ? run.started_at : null,
@@ -566,7 +548,7 @@ export function projectRunView(aggregate) {
 
 /**
  * 把 results 响应投影为降级结果视图。校验 resource_kind 与实际数据结构，
- * schema_version 仅作服务端元数据，不作为 WebUI 接收门槛。
+ * 只校验稳定资源身份和当前业务数据结构。
  * risk 项禁止携带 payload，indicator/factor/trend 必须有 payload。
  */
 export function projectResultsView(response) {
@@ -625,7 +607,7 @@ export function projectResultsView(response) {
 
 /**
  * 投影服务端模板清单：只回显本进程真实注册的模板与完整报告可用性。
- * 校验清单结构和模板身份；不依赖 schema_version 判断服务端是否可用。
+ * 校验清单结构和稳定模板身份，不依赖技术版本字段。
  */
 export function projectTemplateCatalog(response) {
   if (!response || typeof response !== "object" || Array.isArray(response)) {
@@ -637,12 +619,8 @@ export function projectTemplateCatalog(response) {
     if (typeof item.template_ref !== "string" || !item.template_ref.trim()) {
       throw fail("模板条目缺少 template_ref");
     }
-    if (typeof item.template_version !== "string" || !item.template_version.trim()) {
-      throw fail("模板条目缺少 template_version");
-    }
     return {
       templateRef: item.template_ref,
-      templateVersion: item.template_version,
       outputKind: typeof item.output_kind === "string" ? item.output_kind : ""
     };
   });
@@ -658,15 +636,14 @@ export function projectTemplateCatalog(response) {
 // 不把策略评估包装成 Quant Result，也不从浏览器重新计算规则。
 export function projectStrategyEvaluationView(response) {
   if (!response || typeof response !== "object" || Array.isArray(response) ||
-      response.schema_version !== "1.1.0" || response.stage_code !== "quant.strategy.evaluate" ||
+      response.stage_code !== "quant.strategy.evaluate" ||
       response.output_type !== "quant.strategy_evaluation" ||
       typeof response.run_ref !== "string" || !response.run_ref.trim()) {
     throw fail("策略评估 Stage Output 响应身份无效");
   }
   const payload = response.payload;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      response.output_schema_version !== "2.0.0" ||
-      payload.schema_version !== "2.0.0" || payload.run_ref !== response.run_ref ||
+      payload.run_ref !== response.run_ref ||
       !["matched", "not_matched", "not_evaluable"].includes(payload.status) ||
       typeof payload.strategy_ref !== "string" || !payload.strategy_ref ||
       typeof payload.security_id !== "string" || typeof payload.trade_date !== "string" ||
