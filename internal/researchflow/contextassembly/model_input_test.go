@@ -21,7 +21,7 @@ func TestComposeModelInputSerializesOnlySelectedSectionsAndCountsExactPayload(t 
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析目标证券", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "context-builder-v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{
@@ -61,7 +61,7 @@ func TestComposeModelInputFailsClosedWhenExactSerializationExceedsBudget(t *test
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
@@ -83,7 +83,7 @@ func TestComposeModelInputRejectsMissingDuplicateAndExtraContent(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
@@ -108,7 +108,7 @@ func TestComposeModelInputRejectsTokenizerMismatch(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
@@ -129,7 +129,7 @@ func TestComposeModelInputRejectsInvalidUTF8SectionContent(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
