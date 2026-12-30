@@ -439,7 +439,6 @@ func (p *Pytdx) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endDat
 			AmountUnit:        amountInfo.AmountUnit,
 			QualityStatus:     quality,
 			QualityReasons:    reasons,
-			NormalizationVer:  normalize.Version,
 			ExactValues:       exactValues,
 		})
 	}
@@ -527,7 +526,6 @@ func buildPytdxQuote(ctx context.Context, symbol string, current, prevClose, ope
 		AdjustmentBasis:  model.AdjustmentNone,
 		QualityStatus:    quality,
 		QualityReasons:   reasons,
-		NormalizationVer: normalize.Version,
 	}
 	report, validationErr := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)

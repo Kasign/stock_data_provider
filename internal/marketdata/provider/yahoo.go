@@ -230,7 +230,7 @@ func (p *YahooFinance) FetchQuote(ctx context.Context, rawSymbol string) (*model
 		RawAmountUnit: "unknown",
 		VolumeUnit:    optionalVolumeUnit(volume, "shares"), AmountUnit: "unknown",
 		AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityDegraded,
-		QualityReasons: []string{"provider_amount_unavailable"}, NormalizationVer: normalize.Version,
+		QualityReasons: []string{"provider_amount_unavailable"},
 	}
 	addProviderParseIssue(ctx, -1, "amount", "chart.meta", "not_exposed_by_provider_contract", "provider-reported CNY turnover amount", "unavailable", "", "Yahoo Finance Quote metadata does not expose turnover amount; amount remains unknown", validation.SeverityWarning)
 	if name == "" {
@@ -499,7 +499,6 @@ func (p *YahooFinance) FetchDailyBars(ctx context.Context, rawSymbol, startDate,
 			RawVolumeUnit: "shares", RawAmountUnit: "unknown", VolumeUnit: "shares",
 			AmountUnit: "unknown", QualityStatus: model.QualityDegraded,
 			QualityReasons:   []string{"provider_amount_unavailable"},
-			NormalizationVer: normalize.Version,
 			ExactValues:      raw.exactValues,
 		}
 		if adjustment == model.AdjustmentNone {

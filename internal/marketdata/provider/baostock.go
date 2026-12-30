@@ -360,7 +360,7 @@ func (p *Baostock) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			RawVolume: &rawVolume, RawVolumeUnit: "shares",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit,
-			QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
+			QualityStatus: quality, QualityReasons: reasons,
 			ExactValues: exactValues,
 		})
 	}

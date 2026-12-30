@@ -1654,7 +1654,7 @@ func validateStockBasic(symbol string, item *model.StockBasic) error {
 	if !hasIdentifiableSourceVersion(item.SourceVersion) {
 		return errors.New("stock-basic source_version is missing")
 	}
-		if item.FetchedAt.IsZero() {
+	if item.FetchedAt.IsZero() {
 		return errors.New("stock-basic fetched_at is missing")
 	}
 	return nil
@@ -5432,7 +5432,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 	eligibleRevisions := make([]model.DailyBar, 0, len(revisions))
 	partialRevisionCount := 0
 	for _, bar := range revisions {
-		// 先剔除不属于本次证券、日线周期、复权口径或当前标准化版本的记录。
+		// 先剔除不属于本次证券、日线周期、复权口径或当前数据口径的记录。
 		// SourceVersion 不可识别时也不能证明来源序列身份，不能拿来参与来源比较。
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		// 这里只重建日线；其他周期不能参与来源覆盖度比较，否则会干扰最终的 Provider 选择。

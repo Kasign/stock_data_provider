@@ -247,7 +247,7 @@ func (p *TickFlow) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quo
 		}
 	}
 	rawVolumeCopy := *rawVolume
-	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
+	quote := &model.Quote{Symbol: symbol, Name: strings.TrimSpace(q.Name), CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, Volume: &volume, Amount: amount, TurnoverRate: turnover, QuoteTime: quoteTime, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: tickflowVersion, RawVolume: &rawVolumeCopy, RawVolumeUnit: "hands", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: amountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons}
 	report, validationErr := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)
 	if validationErr != nil {
@@ -1443,7 +1443,6 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: volumeRawUnit,
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
-			NormalizationVer: normalize.Version,
 			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], volumeExactRaw, amountExactRaw, rawAmountUnit, amountUnit),
 		})
 	}

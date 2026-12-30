@@ -234,7 +234,6 @@ func (p *Sina) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endDate
 			RawVolumeUnit: "shares", RawAmountUnit: "unknown",
 			VolumeUnit: "shares", AmountUnit: "unknown",
 			QualityStatus: model.QualityDegraded, QualityReasons: reasons,
-			NormalizationVer: normalize.Version,
 			ExactValues:      dailyBarExactValuesFromJSON(item.row.Open, item.row.High, item.row.Low, item.row.Close, item.row.Volume, nil, "unknown", "unknown"),
 		})
 	}
@@ -503,7 +502,7 @@ func (p *Sina) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quote, 
 		RawAmount: amount, RawAmountUnit: amountUnit, RawAmountField: optionalUnitName(amount, "field_9"),
 		VolumeUnit: "shares", AmountUnit: amountUnit,
 		AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality,
-		QualityReasons: reasons, NormalizationVer: normalize.Version,
+		QualityReasons: reasons,
 	}
 	report, err := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)

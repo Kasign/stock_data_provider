@@ -466,8 +466,8 @@ func TestEastmoneyFetchStockBasicNormalizesF10IdentityAndDates(t *testing.T) {
 	if item.Symbol != "600519.SH" || item.Name != "贵州茅台" || item.IPODate != "2001-08-27" {
 		t.Fatalf("unexpected stock-basic response: %+v", item)
 	}
-	if item.Source != "eastmoney" || item.QualityStatus != model.QualityDegraded || item.NormalizationVer == "" {
-		t.Fatalf("missing source/quality/normalization metadata: %+v", item)
+	if item.Source != "eastmoney" || item.QualityStatus != model.QualityDegraded {
+		t.Fatalf("missing source/quality metadata: %+v", item)
 	}
 	for _, reason := range item.QualityReasons {
 		if reason == "market_profile_request_failed" {

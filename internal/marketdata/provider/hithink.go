@@ -2000,7 +2000,7 @@ func (p *Hithink) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quot
 		quality = model.QualityDegraded
 		reasons = append(reasons, "provider_quote_name_missing")
 	}
-	quote := &model.Quote{Symbol: symbol, Name: name, CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, QuoteTime: quoteTime, QuoteTimeSemantics: quoteTimeSemantics, Volume: volume, Amount: amount, FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: hithinkVersion, RawVolume: rawVolume, RawVolumeUnit: "shares", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version}
+	quote := &model.Quote{Symbol: symbol, Name: name, CurrentPrice: price, Change: &change, ChangePercent: &changePct, Open: open, High: high, Low: low, PrevClose: prev, QuoteTime: quoteTime, QuoteTimeSemantics: quoteTimeSemantics, Volume: volume, Amount: amount, FetchedAt: now, NormalizedAt: now, Source: p.Name(), SourceVersion: hithinkVersion, RawVolume: rawVolume, RawVolumeUnit: "shares", RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField, VolumeUnit: "shares", AmountUnit: amountUnit, AdjustmentBasis: model.AdjustmentNone, QualityStatus: quality, QualityReasons: reasons}
 	report, validationErr := normalize.ValidateQuoteWithReport(quote)
 	validation.AddContextReport(ctx, report)
 	if validationErr != nil {
@@ -2654,7 +2654,7 @@ func (p *Hithink) fetchDailySegment(ctx context.Context, symbol string, start, e
 			RawVolume: rawVolume, RawVolumeUnit: "shares",
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: "shares", AmountUnit: amountUnit,
-			QualityStatus: quality, QualityReasons: reasons, NormalizationVer: normalize.Version,
+			QualityStatus: quality, QualityReasons: reasons,
 			ExactValues: exactValues,
 		})
 	}

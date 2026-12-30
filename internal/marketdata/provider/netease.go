@@ -222,7 +222,7 @@ func (p *Netease) FetchQuote(ctx context.Context, rawSymbol string) (*model.Quot
 		RawAmount: float64PointerIfValid(rawAmount, amountErr == nil), RawAmountUnit: optionalUnit(amount, "CNY"),
 		RawAmountField: "turnover", VolumeUnit: optionalVolumeUnit(volume, "shares"),
 		AmountUnit: optionalUnit(amount, "CNY"), AdjustmentBasis: model.AdjustmentNone,
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 	}
 	if strings.TrimSpace(row.Symbol) == "" && strings.TrimSpace(row.Code) == "" {
 		q.QualityStatus = model.QualityDegraded
@@ -572,7 +572,6 @@ func (p *Netease) FetchDailyBars(ctx context.Context, rawSymbol, startDate, endD
 			RawVolumeUnit: volumeUnit, RawAmount: float64PointerIfValid(rawAmount, amountValid), RawAmountUnit: amountUnit,
 			RawAmountField: "VATURNOVER", VolumeUnit: optionalVolumeUnit(shares, "shares"), AmountUnit: amountUnit,
 			QualityStatus: quality, QualityReasons: reasons,
-			NormalizationVer: normalize.Version,
 			ExactValues:      dailyBarExactValuesFromStrings(openRaw, highRaw, lowRaw, closeRaw, volumeRaw, amountRaw, amountUnit, amountUnit),
 		}
 		if index, ok := columns["change_percent"]; ok && index >= 0 && index < len(record) {

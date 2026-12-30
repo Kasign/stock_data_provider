@@ -2555,7 +2555,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:chip:600519.SH"] = encoded
+		mem.values["md:v1:chip:600519.SH"] = encoded
 		p := &supplementCountingFakeProvider{chip: &model.ChipDistribution{
 			Symbol: "600519.SH", AverageCost: 12.5, ProfitRatio: &goodRatio,
 			SourceVersion: "test", FetchedAt: now, QualityStatus: model.QualityDegraded,
@@ -2584,7 +2584,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:capital-flow:600519.SH"] = encoded
+		mem.values["md:v1:capital-flow:600519.SH"] = encoded
 		p := &supplementCountingFakeProvider{flow: &model.CapitalFlow{
 			Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), Observations: 5, Inflow5D: &goodFiveDay,
 			SourceVersion: "test", FetchedAt: now, QualityStatus: model.QualityDegraded,
