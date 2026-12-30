@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Root Server Market Data API
-  version: 1.1.0
+  version: current
   description: >-
     A-share market-data API. Standard volume is shares; amount is CNY; prices are
     CNY/share. Provider event time, fetch time, normalization time, adjustment
