@@ -209,7 +209,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		TradeDate: tradeDate, Period: decimalMetric.Period,
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
 		ParameterFingerprint: parameterFingerprint,
-		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
+		SystemAsOf:           systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
 	payload, err := result.NewFactorPayload(decimalMetric)
 	if err != nil {
@@ -287,15 +287,15 @@ func registryMetricFromDecimalMetric(source factor.DecimalQuantMetric, sampleCou
 		value = encoded
 	}
 	return metric.Metric{
-		MetricCode:         source.MetricCode,
-		Value:              value,
-		Unit:               source.Unit,
-		Period:             source.Period,
-		SystemAsOf:         source.SystemAsOf,
-		QualityStatus:      metric.QualityStatus(source.QualityStatus),
-		MetricStatus:       metric.Status(source.MetricStatus),
-		SampleCount:        &sampleCount,
-		LowerBound:         json.RawMessage("null"),
-		UpperBound:         json.RawMessage("null"),
+		MetricCode:    source.MetricCode,
+		Value:         value,
+		Unit:          source.Unit,
+		Period:        source.Period,
+		SystemAsOf:    source.SystemAsOf,
+		QualityStatus: metric.QualityStatus(source.QualityStatus),
+		MetricStatus:  metric.Status(source.MetricStatus),
+		SampleCount:   &sampleCount,
+		LowerBound:    json.RawMessage("null"),
+		UpperBound:    json.RawMessage("null"),
 	}, nil
 }
