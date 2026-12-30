@@ -73,7 +73,7 @@ func (u *ListEvidenceSnapshotPage) Execute(
 		if err := ctx.Err(); err != nil {
 			return EvidenceSnapshotPage{}, err
 		}
-		if !loaded.MatchesRequest(request) || loaded.SortVersion != evidenceSortVersion {
+		if !loaded.MatchesRequest(request) {
 			return EvidenceSnapshotPage{}, ErrEvidenceSnapshotPageUnavailable
 		}
 		snapshot = loaded
