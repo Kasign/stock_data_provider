@@ -243,7 +243,7 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 		"security_id":           "600000.SH",
 		"system_as_of":          "2026-11-23T00:00:00Z",
 		"period":                "5d",
-		"algorithm_version":     "sma.v1",
+		
 		"parameter_fingerprint": "sha256:sma-parameters",
 		"input_snapshot_refs":   []string{"data_snapshot:sha256:" + strings.Repeat("b", 64)},
 		"quality_status":        "valid",
@@ -255,7 +255,7 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 				"metric_code": "sma", "value": "10.5", "unit": "CNY",
 				"period": "5d", "system_as_of": "2026-11-23T00:00:00Z",
 				"quality_status": "valid", "metric_status": "available",
-				"calculation_version": "sma.v1", "sample_count": count,
+				 "sample_count": count,
 				"lower_bound": nil, "upper_bound": nil,
 			}},
 		},

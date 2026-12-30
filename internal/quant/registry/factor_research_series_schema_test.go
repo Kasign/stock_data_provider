@@ -38,7 +38,6 @@ func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
 	record, err := result.BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "factor-research-series.v1",
 		ParameterFingerprint: "sha256:series-schema-test",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.Summary().BatchSnapshotRef},
 	}, payload)

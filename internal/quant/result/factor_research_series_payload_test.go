@@ -103,7 +103,6 @@ func TestFactorResearchSeriesPayloadRoundTripsAndUsesSingleBatchSnapshot(t *test
 	record, err := BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "factor-research-series.v1",
 		ParameterFingerprint: "sha256:factor-research-series-parameters",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{payload.BatchSnapshotRef},
 	}, payload)
