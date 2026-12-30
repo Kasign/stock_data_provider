@@ -37,7 +37,7 @@ func deadlineRaceDB(t *testing.T) (context.Context, context.CancelFunc, *sql.DB,
 		cancel()
 		t.Fatal(err)
 	}
-	if err = platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
+	if err = initializeResearchflowSchema(ctx, db); err != nil {
 		db.Close()
 		cancel()
 		t.Fatal(err)
