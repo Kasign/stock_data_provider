@@ -22,13 +22,13 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 	}
 	router := platformsecurity.NewRouter()
 	dataPatterns := []string{
-		"/api/v1/quotes/",
-		"/api/v1/bars/",
-		"/api/v1/bundles/",
-		"/api/v1/data-sources",
-		"/api/v1/data-sources/",
-		"/api/v1/market/",
-		"/api/v1/stocks/",
+		"/api/quotes/",
+		"/api/bars/",
+		"/api/bundles/",
+		"/api/data-sources",
+		"/api/data-sources/",
+		"/api/market/",
+		"/api/stocks/",
 	}
 	routes := []struct {
 		pattern string
@@ -102,7 +102,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 		}
 		// Data policy Handler 内部维护各数据类的精确路由；Root 只挂载该模块化路由域，
 		// 避免新增事实策略时还要在组合根重复登记每条业务路径。
-		mux.Handle("/api/v1/owner/data/", dataPolicyHandler)
+		mux.Handle("/api/owner/data/", dataPolicyHandler)
 		if ownerSession.notificationAdmin != nil {
 			notificationAdminHandler, notificationAdminErr := newNotificationAdminHTTPHandler(
 				ownerSession.authenticator, ownerSession.cookie.Name, ownerSession.notificationAdmin,
@@ -110,24 +110,24 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			if notificationAdminErr != nil {
 				return nil, notificationAdminErr
 			}
-			mux.Handle("/api/v1/owner/notification/", notificationAdminHandler)
+			mux.Handle("/api/owner/notification/", notificationAdminHandler)
 		}
 		if ownerSession.runtimeConfig != nil {
-			mux.Handle("/api/v1/owner/runtime-config", ownerSession.runtimeConfig)
+			mux.Handle("/api/owner/runtime-config", ownerSession.runtimeConfig)
 		}
 		if ownerSession.llmProbe != nil {
-			mux.Handle("/api/v1/owner/runtime-config/llm-probe", ownerSession.llmProbe)
+			mux.Handle("/api/owner/runtime-config/llm-probe", ownerSession.llmProbe)
 		}
 		if ownerSession.researchflow != nil && ownerSession.researchflow.strategyDefinitions != nil {
 			strategyHandler, strategyErr := newQuantStrategyHTTPHandler(ownerSession)
 			if strategyErr != nil {
 				return nil, strategyErr
 			}
-			mux.Handle("/api/v1/owner/quant/strategies", strategyHandler)
-			mux.Handle("/api/v1/owner/quant/strategies/", strategyHandler)
+			mux.Handle("/api/owner/quant/strategies", strategyHandler)
+			mux.Handle("/api/owner/quant/strategies/", strategyHandler)
 		}
 		if ownerSession.researchflowTemplates != nil {
-			mux.Handle("/api/v1/owner/researchflow/templates", ownerSession.researchflowTemplates)
+			mux.Handle("/api/owner/researchflow/templates", ownerSession.researchflowTemplates)
 		}
 		if ownerSession.newsGetEvidence != nil {
 			newsEvidenceHandler, newsEvidenceErr := newNewsEvidenceHTTPHandler(
@@ -137,8 +137,8 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			if newsEvidenceErr != nil {
 				return nil, newsEvidenceErr
 			}
-			mux.Handle("/api/v1/owner/news/evidence", newsEvidenceHandler)
-			mux.Handle("/api/v1/owner/news/evidence/", newsEvidenceHandler)
+			mux.Handle("/api/owner/news/evidence", newsEvidenceHandler)
+			mux.Handle("/api/owner/news/evidence/", newsEvidenceHandler)
 		}
 		// StockQA 历史接口由 Server 暴露；业务数据仍只经 StockQA Repository 读写。
 		if ownerSession.stockqaRepositories != nil {
@@ -146,17 +146,17 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			if stockQAErr != nil {
 				return nil, stockQAErr
 			}
-			mux.Handle("/api/v1/stockqa/conversations", stockQAHandler)
-			mux.Handle("/api/v1/stockqa/conversations/", stockQAHandler)
+			mux.Handle("/api/stockqa/conversations", stockQAHandler)
+			mux.Handle("/api/stockqa/conversations/", stockQAHandler)
 		}
-		mux.Handle("/api/v1/owner/", ownerHandler)
+		mux.Handle("/api/owner/", ownerHandler)
 		if ownerSession.researchflow != nil {
 			researchflowHandler, handlerErr := newResearchflowHTTPHandler(ownerSession)
 			if handlerErr != nil {
 				return nil, handlerErr
 			}
-			mux.Handle("/api/v1/researchflow/runs", researchflowHandler)
-			mux.Handle("/api/v1/researchflow/runs/", researchflowHandler)
+			mux.Handle("/api/researchflow/runs", researchflowHandler)
+			mux.Handle("/api/researchflow/runs/", researchflowHandler)
 		}
 	}
 	mux.Handle("/", legacyHandler)
