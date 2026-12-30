@@ -13,7 +13,6 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchclaim "example.com/stock-analysis-flow/internal/research/claim"
 	researchcontext "example.com/stock-analysis-flow/internal/research/context"
@@ -44,8 +43,13 @@ func openResearchIntegrationDB(t *testing.T) *sql.DB {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("ping MariaDB: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply Research migrations: %v", err)
+	for i, statement := range SchemaStatements() {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("initialize Research schema statement %d: %v", i+1, err)
+		}
+	}
+	if err := ValidateSchema(ctx, db); err != nil {
+		t.Fatalf("validate Research schema: %v", err)
 	}
 	for _, column := range []struct{ table, name string }{
 		{"research_event_versions", "event_version"},

@@ -25,7 +25,6 @@ import (
 	sourceadapter "example.com/stock-analysis-flow/internal/news/adapters/source"
 	"example.com/stock-analysis-flow/internal/news/app"
 	"example.com/stock-analysis-flow/internal/news/domain"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func insertIntegrationNewsItem(ctx context.Context, db *sql.DB, newsID string) error {
@@ -203,12 +202,12 @@ func loadPersistedObservationTime(t *testing.T, ctx context.Context, db *sql.DB,
 
 func applyNewsBaselineAndVerifySchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
-	migrations := Migrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 || len(migrations[0].Statements) != 7 {
-		t.Fatalf("News migration baseline = %#v, want one V1 with seven tables", migrations)
+	statements := SchemaStatements()
+	if len(statements) != 7 {
+		t.Fatalf("News schema statement count = %d, want seven tables", len(statements))
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, migrations); err != nil {
-		t.Fatalf("apply News baseline: %v", err)
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
+		t.Fatalf("initialize News baseline: %v", err)
 	}
 	if err := ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("validate News baseline schema: %v", err)
@@ -250,8 +249,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 
 	applyNewsBaselineAndVerifySchema(t, ctx, db)
 	// Re-applying the same immutable migration set must be a no-op.
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
-		t.Fatalf("re-apply News migrations: %v", err)
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
+		t.Fatalf("repeat News schema initialization: %v", err)
 	}
 
 	repository, err := NewMySQLRepository(db)
@@ -1625,7 +1624,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("MariaDB ping failed: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatalf("apply News migrations: %v", err)
 	}
 	repository, err := NewMySQLRepository(db)
@@ -1945,7 +1944,7 @@ func TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration(t *testing.T) 
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	repository, err := NewMySQLRepository(db)
@@ -2031,7 +2030,7 @@ func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	repository, err := NewMySQLRepository(db)
@@ -2108,7 +2107,7 @@ func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIn
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatal(err)
 	}
 	repository, err := NewMySQLRepository(db)

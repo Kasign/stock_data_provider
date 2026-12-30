@@ -9,10 +9,9 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
-func TestNewsMariaDBPhysicalSchemaMatchesMigrationBaseline(t *testing.T) {
+func TestNewsMariaDBPhysicalSchemaMatchesCurrentSchema(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
 		t.Skip("set NEWS_MARIADB_TEST_DSN to run News MariaDB schema integration")
@@ -29,8 +28,8 @@ func TestNewsMariaDBPhysicalSchemaMatchesMigrationBaseline(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("MariaDB ping failed: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply News migration baseline: %v", err)
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
+		t.Fatalf("initialize News schema: %v", err)
 	}
 	if err := ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("News physical schema does not match Migration V1: %v", err)

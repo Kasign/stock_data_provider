@@ -12,7 +12,7 @@ import (
 	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
-func TestMariaDBResearchflowPhysicalSchemaMatchesMigrationBaseline(t *testing.T) {
+func TestMariaDBResearchflowPhysicalSchemaMatchesCurrentSchema(t *testing.T) {
 	if os.Getenv("PLATFORM_STORAGE_INTEGRATION") != "1" {
 		t.Skip("set PLATFORM_STORAGE_INTEGRATION=1 to run Researchflow MariaDB schema integration tests")
 	}
@@ -34,8 +34,10 @@ func TestMariaDBResearchflowPhysicalSchemaMatchesMigrationBaseline(t *testing.T)
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply Researchflow migrations: %v", err)
+	for i, statement := range SchemaStatements() {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("initialize Researchflow schema statement %d: %v", i+1, err)
+		}
 	}
 	if err := ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("Researchflow physical schema does not match its migration baseline: %v", err)
