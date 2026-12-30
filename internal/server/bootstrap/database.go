@@ -28,13 +28,11 @@ type schemaDefinition struct {
 }
 
 // bootstrapDatabase 是 Server 唯一的数据库初始化入口。
-// 每次启动都直接确保当前表结构存在，不记录数据库结构历史版本或维护旧结构兼容记录。
-// MariaDB 的 DDL 不支持完整事务回滚，因此按模块顺序执行，失败时停止启动并保留明确错误。
 const schemaInitializationTimeout = 2 * time.Minute
 
 func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, error) {
 	if ctx == nil {
-		return nil, errors.New("database bootstrap context and timeout are required")
+		return nil, errors.New("database bootstrap context is required")
 	}
 	initCtx, cancel := context.WithTimeout(ctx, schemaInitializationTimeout)
 	defer cancel()
@@ -42,6 +40,18 @@ func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, err
 	db, err := serverresources.OpenSQL(initCtx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("open MariaDB for schema initialization: %w", err)
+	}
+	if err := initializeDatabaseSchema(initCtx, db); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	return db, nil
+}
+
+// initializeDatabaseSchema 初始化并校验当前完整结构。集成测试复用同一入口，
+// 避免测试自行拼接一套与生产不一致的 Schema 初始化顺序。
+func initializeDatabaseSchema(ctx context.Context, db *sql.DB) error {
+	if ctx == nil || db == nil {
+		return errors.New("database schema initialization requires context and database")
 	}
 	groups := []schemaDefinition{
 		{name: "MarketData", statements: marketdatabootstrap.SchemaStatements()},
@@ -57,36 +67,36 @@ func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, err
 	statementCount := 0
 	for _, group := range groups {
 		if len(group.statements) == 0 {
-			return nil, errors.Join(fmt.Errorf("%s schema statements are empty", group.name), db.Close())
+			return fmt.Errorf("%s schema statements are empty", group.name)
 		}
 		for i, statement := range group.statements {
 			if strings.TrimSpace(statement) == "" {
-				return nil, errors.Join(fmt.Errorf("%s schema statement %d is empty", group.name, i+1), db.Close())
+				return fmt.Errorf("%s schema statement %d is empty", group.name, i+1)
 			}
-			if _, err := db.ExecContext(initCtx, statement); err != nil {
-				return nil, errors.Join(fmt.Errorf("initialize %s schema statement %d: %w", group.name, i+1, err), db.Close())
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("initialize %s schema statement %d: %w", group.name, i+1, err)
 			}
 			statementCount++
 		}
 	}
-	if err := marketdatabootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final MarketData schema: %w", err), db.Close())
+	if err := marketdatabootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final MarketData schema: %w", err)
 	}
-	if err := newsmodulebootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final News schema: %w", err), db.Close())
+	if err := newsmodulebootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final News schema: %w", err)
 	}
-	if err := researchbootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final Research schema: %w", err), db.Close())
+	if err := researchbootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final Research schema: %w", err)
 	}
-	if err := quantbootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final Quant schema: %w", err), db.Close())
+	if err := quantbootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final Quant schema: %w", err)
 	}
-	if err := researchflowbootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final Researchflow schema: %w", err), db.Close())
+	if err := researchflowbootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final Researchflow schema: %w", err)
 	}
-	if err := stockqabootstrap.ValidateSchema(initCtx, db); err != nil {
-		return nil, errors.Join(fmt.Errorf("validate final StockQA schema: %w", err), db.Close())
+	if err := stockqabootstrap.ValidateSchema(ctx, db); err != nil {
+		return fmt.Errorf("validate final StockQA schema: %w", err)
 	}
 	slog.Info("database schema initialization completed", "modules", len(groups), "statements", statementCount)
-	return db, nil
+	return nil
 }
