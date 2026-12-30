@@ -1031,7 +1031,7 @@ test("Researchflow mutating helpers require an in-memory CSRF token", async () =
   };
   clearOwnerSessionMemory();
   try {
-    await assert.rejects(createResearchflowRun({}, { schema_version: "1.1.0" }), /CSRF/);
+    await assert.rejects(createResearchflowRun({}, {}), /CSRF/);
     await assert.rejects(cancelResearchflowRun({}, "run:researchflow:1"), /CSRF/);
     assert.equal(calls, 0, "mutating helpers must fail before fetch without CSRF");
   } finally {
