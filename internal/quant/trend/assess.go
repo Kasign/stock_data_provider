@@ -99,15 +99,15 @@ func Assess(input AssessmentInput) (Result, error) {
 		return Result{}, err
 	}
 	result := Result{
-		TrendCode:        CloseTrendCode,
-		Direction:        direction,
-		Phase:            PhaseUnknown,
-		Strength:         nil,
-		Period:           CloseTrendPeriod,
-		EvidenceMetrics:  cloneMetrics(input.Evidence),
-		ConflictRefs:     []string{},
-		QualityStatus:    assessQuality(input.Evidence, direction),
-		SystemAsOf:       systemAsOf,
+		TrendCode:       CloseTrendCode,
+		Direction:       direction,
+		Phase:           PhaseUnknown,
+		Strength:        nil,
+		Period:          CloseTrendPeriod,
+		EvidenceMetrics: cloneMetrics(input.Evidence),
+		ConflictRefs:    []string{},
+		QualityStatus:   assessQuality(input.Evidence, direction),
+		SystemAsOf:      systemAsOf,
 	}
 	if err := result.Validate(); err != nil {
 		return Result{}, err
