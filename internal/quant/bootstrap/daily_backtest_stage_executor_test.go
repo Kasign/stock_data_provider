@@ -143,7 +143,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		bars = append(bars, quantcontract.DailyBarsBacktestBar{
 			TradeDate: date, Open: price, High: price, Low: price, Close: price,
 			QualityStatus: quality, QualityReasons: []string{},
-			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+			SourceRef: "source_backtest_test", SourceVersion: "v1",
 		})
 	}
 	warmupBars := make([]quantcontract.DailyBarsBacktestBar, 0, 20)
@@ -155,7 +155,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		warmupBars = append(warmupBars, quantcontract.DailyBarsBacktestBar{
 			TradeDate: date, Open: price, High: price, Low: price, Close: price,
 			QualityStatus: "valid", QualityReasons: []string{},
-			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+			SourceRef: "source_backtest_test", SourceVersion: "v1",
 		})
 	}
 	warmupCoverage := quantcontract.DailyBarsBacktestCoverage{
@@ -330,7 +330,7 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 		bars = append(bars, quantcontract.DailyBarsBacktestBar{
 			TradeDate: fmt.Sprintf("2026-01-%02d", day), Open: price, High: price, Low: price, Close: price,
 			QualityStatus: "valid", QualityReasons: []string{},
-			SourceRef: "source_backtest_test", SourceVersion: "v1", NormalizationVersion: "v1",
+			SourceRef: "source_backtest_test", SourceVersion: "v1",
 		})
 	}
 	// 模拟 Data 排除 1 月 6 日的坏日线；前后两段不能拼成同一个 6 日动量窗口。
