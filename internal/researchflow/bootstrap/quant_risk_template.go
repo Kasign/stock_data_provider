@@ -81,7 +81,7 @@ func buildQuantRiskWorkflowTemplate(
 				Ref:                  quantRiskRetryPolicyRef,
 				MaxAttempts:          2,
 				RetryableReasonCodes: []string{},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			// 拒绝不是 Stage 失败：评估完成即成功，结论由 payload 的 status 承载。
 			Propagation: template.PropagationPolicy{
