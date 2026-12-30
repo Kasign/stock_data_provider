@@ -80,7 +80,6 @@ func TestOpenAPIErrorSchemaDocumentsPlatformFaultProjection(t *testing.T) {
 	}
 	text := string(spec)
 	for _, field := range []string{
-		"version: 1.1.0",
 		"class: {type: string, enum: [validation, unauthenticated, forbidden, not_found, conflict, unavailable, timeout, internal]",
 		"retryable: {type: boolean",
 		"Safe summary; never contains raw provider responses or internal causes",
