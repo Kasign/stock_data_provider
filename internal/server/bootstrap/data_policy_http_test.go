@@ -203,12 +203,10 @@ func TestDataPolicyHTTPPostCreatesImmutableVersion(t *testing.T) {
 	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	body := `{
-		"schema_version":"1.0.0",
-		"expected_current_version":null,
+				"expected_current_version":null,
 		"policy_version":"policy-v2",
 		"policy":{
-			"schema_version":"1.0.0",
-			"status":"approved",
+						"status":"approved",
 			"allowed_subjects":["principal:service:quant"],
 			"allowed_purposes":["quant_analysis"],
 			"required_scopes":["data:read"],
@@ -236,7 +234,7 @@ func TestDataPolicyHTTPPostRequiresExpectedVersionAndMapsConflict(t *testing.T) 
 	manager := &dataPolicyHTTPManagerFake{publishErr: marketdataapplication.ErrDataPolicyVersionConflict}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	missing := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions",
-		strings.NewReader(`{"schema_version":"1.0.0","policy_version":"policy-v1","policy":{}}`))
+		strings.NewReader(`{"policy_version":"policy-v1","policy":{}}`))
 	missing.Header.Set("Content-Type", "application/json")
 	missingResponse := httptest.NewRecorder()
 	handler.ServeHTTP(missingResponse, missing)
@@ -244,7 +242,7 @@ func TestDataPolicyHTTPPostRequiresExpectedVersionAndMapsConflict(t *testing.T) 
 		t.Fatalf("missing expected_current_version response = %d, calls=%d", missingResponse.Code, manager.publishCalls)
 	}
 
-	body := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["quant_analysis"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	body := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["quant_analysis"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	request := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
@@ -319,7 +317,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyRejectsDayOnlyManager(t *testing
 		t.Fatalf("facts GET with day-only manager = %d %s", response.Code, response.Body.String())
 	}
 
-	publishBody := `{"schema_version":"1.0.0","expected_current_version":null,"policy_version":"policy-v1","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	publishBody := `{"expected_current_version":null,"policy_version":"policy-v1","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
 		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
@@ -370,7 +368,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 		t.Fatalf("facts and daily-bars GET must each resolve their own policy ref, refs = %v", manager.currentRefs)
 	}
 
-	publishBody := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	publishBody := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
 		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
@@ -439,7 +437,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 		t.Fatalf("facts GET not-published = %d %s", notPublished.Code, notPublished.Body.String())
 	}
 
-	publishBody := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	publishBody := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
 		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
@@ -479,12 +477,10 @@ func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testi
 	}
 
 	publishBody := `{
-		"schema_version":"1.0.0",
-		"expected_current_version":"policy-v1",
+				"expected_current_version":"policy-v1",
 		"policy_version":"policy-v2",
 		"policy":{
-			"schema_version":"1.0.0",
-			"status":"approved",
+						"status":"approved",
 			"allowed_subjects":["principal:service:quant"],
 			"allowed_purposes":["quant_analysis"],
 			"required_scopes":["data:read"],
