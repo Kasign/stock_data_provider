@@ -97,7 +97,7 @@
         },
         "news_conclusion_refs": {
           "$ref": "#/$defs/nonBlankRefList"
-        },
+        }
       }
     },
     "explanation": {
