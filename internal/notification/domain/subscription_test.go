@@ -16,7 +16,7 @@ func (acceptingEventTypeLookup) HasEventType(eventType string) bool {
 type acceptingFilterValidator struct{}
 
 func (acceptingFilterValidator) ValidateFilter(eventType string, filters json.RawMessage) error {
-	if eventType != "quant.risk_decision.changed" || schemaVersion != "1.0.0" {
+	if eventType != "quant.risk_decision.changed" {
 		return errors.New("unknown filter schema")
 	}
 	return nil
