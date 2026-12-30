@@ -38,18 +38,18 @@ var (
 // FactorOutput 是首批 Decimal 因子的 Researchflow Stage payload。
 // Value 使用 json.RawMessage 是为了严格区分十进制字符串与 JSON null。
 type FactorOutput struct {
-	ResultID           string          `json:"result_id"`
-	SnapshotRef        string          `json:"snapshot_ref"`
-	MetricCode         string          `json:"metric_code"`
-	Value              json.RawMessage `json:"value"`
-	Unit               string          `json:"unit"`
-	Period             string          `json:"period"`
-	MetricStatus       string          `json:"metric_status"`
-	SampleCount        int64           `json:"sample_count"`
-	TradeDate          string          `json:"trade_date"`
-	SystemAsOf         string          `json:"system_as_of"`
-	QualityStatus      string          `json:"quality_status"`
-	ResultStatus       string          `json:"result_status"`
+	ResultID      string          `json:"result_id"`
+	SnapshotRef   string          `json:"snapshot_ref"`
+	MetricCode    string          `json:"metric_code"`
+	Value         json.RawMessage `json:"value"`
+	Unit          string          `json:"unit"`
+	Period        string          `json:"period"`
+	MetricStatus  string          `json:"metric_status"`
+	SampleCount   int64           `json:"sample_count"`
+	TradeDate     string          `json:"trade_date"`
+	SystemAsOf    string          `json:"system_as_of"`
+	QualityStatus string          `json:"quality_status"`
+	ResultStatus  string          `json:"result_status"`
 }
 
 // FactorQualitySummary 是首批 Decimal 因子的 Researchflow Stage quality_summary。
