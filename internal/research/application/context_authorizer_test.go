@@ -43,11 +43,11 @@ func validEvidenceContextForAuthorizationTest(systemAsOf time.Time) researchcont
 		ContextVersion: 1,
 		SystemAsOf:     systemAsOf,
 		SectionRefs: []researchcontext.SectionRef{{
-			SectionID:      "news",
-			SourceOwner:    researchcontext.SourceOwnerNews,
-			EvidenceRefs:   []string{"ev-1"},
-			Included:       true,
-			SystemAsOf:     systemAsOf,
+			SectionID:    "news",
+			SourceOwner:  researchcontext.SourceOwnerNews,
+			EvidenceRefs: []string{"ev-1"},
+			Included:     true,
+			SystemAsOf:   systemAsOf,
 		}},
 		IncludedSections: []string{"news"},
 	}
