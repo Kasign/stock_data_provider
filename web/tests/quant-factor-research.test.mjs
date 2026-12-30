@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { factorResearchTemplateAvailability } from "../src/quant-factor-research.js";
 
-const single = { templateRef: "quant.factor.research", templateVersion: "1.0.0" };
-const series = { templateRef: "quant.factor.research.series", templateVersion: "1.0.0" };
+const single = { templateRef: "quant.factor.research" };
+const series = { templateRef: "quant.factor.research.series" };
 
 test("单日模板可用时不要求多日期模板同时注册", () => {
   assert.deepEqual(factorResearchTemplateAvailability({ templates: [single] }), {
