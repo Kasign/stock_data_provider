@@ -48,7 +48,6 @@ func getResultFixture(t *testing.T, now time.Time) result.Record {
 	stored, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "risk", Scope: "stock", SecurityID: "600000.SH", Period: "1d",
 		QualityStatus: "unknown", ResultStatus: "insufficient_data",
-		AlgorithmVersion:     "1.0.0",
 		ParameterFingerprint: "sha256:parameters", SystemAsOf: now.Add(-time.Hour),
 		InputSnapshotRefs: []string{"snapshot:001"},
 	}, payload)

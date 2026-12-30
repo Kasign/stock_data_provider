@@ -55,7 +55,6 @@ func testStrategyMetric(value string) StrategyMetricInput {
 			SystemAsOf:         testStrategySystemAsOf,
 			QualityStatus:      metric.QualityValid,
 			MetricStatus:       metric.StatusAvailable,
-			CalculationVersion: "1.0.0",
 			SampleCount:        &sampleCount,
 			LowerBound:         json.RawMessage("null"),
 			UpperBound:         json.RawMessage("null"),
@@ -288,7 +287,6 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 		SystemAsOf:         testStrategySystemAsOf,
 		QualityStatus:      factor.QualityValid,
 		MetricStatus:       factor.StatusAvailable,
-		CalculationVersion: "1.0.0",
 		SampleCount:        21,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
@@ -315,7 +313,6 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 		SystemAsOf:         testStrategySystemAsOf,
 		QualityStatus:      factor.QualityValid,
 		MetricStatus:       factor.StatusInsufficientData,
-		CalculationVersion: "1.0.0",
 		SampleCount:        20,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)

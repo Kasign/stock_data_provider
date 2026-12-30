@@ -147,7 +147,7 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 				t.Fatalf("Metric = %+v, want code=%s value=%s bars=%d", execution.Metric, testCase.code, testCase.wantValue, testCase.wantBars)
 			}
 			if execution.Metric.MetricStatus != factor.StatusAvailable || execution.Metric.Unit != "ratio" ||
-				execution.Metric.Period == "" || execution.Metric.CalculationVersion == "" {
+				execution.Metric.Period == "" || executionfalse {
 				t.Fatalf("Metric metadata incomplete: %+v", execution.Metric)
 			}
 			if reader.lastPurpose != "quant_analysis" || reader.lastRef != execution.SnapshotRef ||
@@ -157,7 +157,7 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 			}
 			if execution.Manifest.ResultType != "factor" || execution.Manifest.Scope != "stock" ||
 				execution.Manifest.ResultStatus != "completed" ||
-				execution.Manifest.AlgorithmVersion != execution.Metric.CalculationVersion ||
+				execution
 				len(execution.Manifest.InputSnapshotRefs) != 1 ||
 				execution.Manifest.InputSnapshotRefs[0] != execution.SnapshotRef ||
 				execution.Manifest.ParameterFingerprint != execution.ParameterFingerprint {

@@ -35,7 +35,6 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 		ConflictRefs:     []string{},
 		QualityStatus:    trend.QualityValid,
 		SystemAsOf:       asOf,
-		AlgorithmVersion: "trend.v1",
 	})
 	if err != nil {
 		panic(err)
@@ -45,7 +44,6 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 		Period:               "1d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "trend.v1",
 		ParameterFingerprint: "sha256:parameters",
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
 		InputSnapshotRefs:    []string{"snapshot:daily:600000.SH:2026-11-23"},

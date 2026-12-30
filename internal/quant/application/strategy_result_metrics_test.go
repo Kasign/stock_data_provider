@@ -20,7 +20,6 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 		MetricCode: "sma", Value: json.RawMessage(`"12.345678901234"`),
 		Unit: "CNY/share", Period: "20d", SystemAsOf: testStrategySystemAsOf,
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
-		CalculationVersion: "sma20-decimal-exact-v1", SampleCount: &sampleCount,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}
 	payload, err := result.NewIndicatorPayload("sma", []metric.Metric{sourceMetric})
@@ -102,7 +101,6 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 		TrendCode: "price_trend", Direction: trend.DirectionUnknown, Phase: trend.PhaseEmerging,
 		Period: "20d", EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{},
 		QualityStatus: trend.QualityValid, SystemAsOf: testStrategySystemAsOf,
-		AlgorithmVersion: "trend-algorithm.v1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -144,8 +142,7 @@ func buildStrategyTestEnvelope(
 	source, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: resultType, Scope: "stock", SecurityID: testStrategySecurityID,
 		TradeDate: testStrategyTradeDate, Period: period, QualityStatus: "valid",
-		ResultStatus: resultStatus, AlgorithmVersion: algorithmVersion,
-		ParameterFingerprint: "sha256:strategy-result-fixture",
+		ResultStatus: resultStatus, ParameterFingerprint: "sha256:strategy-result-fixture",
 		SystemAsOf:           asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
 	}, payloadJSON)
 	if err != nil {

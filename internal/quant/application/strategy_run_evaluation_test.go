@@ -75,7 +75,6 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 		ResultType: "factor", Scope: "stock", SecurityID: securityID,
 		TradeDate: tradeDate, Period: "20d", QualityStatus: "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "1.0.0",
 		ParameterFingerprint: "sha256:strategy-run-fixture", SystemAsOf: asOf,
 		InputSnapshotRefs: []string{"snapshot:strategy-run-fixture"},
 	}, payloadJSON)
