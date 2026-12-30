@@ -106,7 +106,7 @@ func TestProviderProbeHTTPMariaDBEndToEnd(t *testing.T) {
 
 	postHandler := newHTTPProbeMariaDBHandler(store, left, right)
 	body := `{"scope":"all","capabilities":["daily_bars"],"checks":["cross_provider","storage"],"symbols":["600036.SH"],"daily_bar_start_date":"2026-10-29","daily_bar_end_date":"2026-10-29","daily_bar_adjustments":["backward_adjusted"],"timeout_seconds":5}`
-	postRequest := httptest.NewRequest(http.MethodPost, "/api/v1/data-sources/probe", bytes.NewBufferString(body))
+	postRequest := httptest.NewRequest(http.MethodPost, "/api/data-sources/probe", bytes.NewBufferString(body))
 	postResponse := httptest.NewRecorder()
 	postHandler.ServeHTTP(postResponse, postRequest)
 	if postResponse.Code != http.StatusOK {
@@ -169,7 +169,7 @@ func TestProviderProbeHTTPMariaDBEndToEnd(t *testing.T) {
 	defer reopened.Close()
 
 	historyHandler := newHTTPProbeMariaDBHandler(reopened)
-	getRequest := httptest.NewRequest(http.MethodGet, "/api/v1/data-sources/probe/history?limit=10", nil)
+	getRequest := httptest.NewRequest(http.MethodGet, "/api/data-sources/probe/history?limit=10", nil)
 	getResponse := httptest.NewRecorder()
 	historyHandler.ServeHTTP(getResponse, getRequest)
 	if getResponse.Code != http.StatusOK {
