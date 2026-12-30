@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// ValidateSchema 检查 StockQA Migration 创建的关键列，避免代码与实际表结构脱节。
+// ValidateSchema 检查 StockQA 当前 Schema 定义的关键列，避免代码与实际表结构脱节。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {
 		return errors.New("StockQA schema validation requires context and database")
