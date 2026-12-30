@@ -25,7 +25,7 @@ func (repository *captureResultRepository) Save(_ context.Context, record result
 }
 
 func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
-	asOf := "2026-11-23T00:00:00Z"
+	asOf:= "2026-11-23T00:00:00Z"
 	payload, err := result.NewTrendPayload(trend.Result{
 		TrendCode:       "trend.daily",
 		Direction:       trend.DirectionBullish,
@@ -40,7 +40,7 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 		panic(err)
 	}
 	return manifest.Input{
-		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH",
+		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH",
 		Period:               "1d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
@@ -52,7 +52,7 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 
 func TestCreateResultPersistsTypedPayloadAndReturnsManifest(t *testing.T) {
 	input, payload := validTrendCreationInput()
-	repository := &captureResultRepository{}
+	repository:= &captureResultRepository{}
 	usecase, err := newResultPersister(repository)
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestCreateResultPersistsTypedPayloadAndReturnsManifest(t *testing.T) {
 func TestCreateResultRejectsPayloadDiscriminatorMismatchBeforeSave(t *testing.T) {
 	input, payload := validTrendCreationInput()
 	input.ResultType = "risk"
-	repository := &captureResultRepository{}
+	repository:= &captureResultRepository{}
 	usecase, err := newResultPersister(repository)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestCreateResultRejectsPayloadDiscriminatorMismatchBeforeSave(t *testing.T)
 func TestCreateResultRejectsPayloadMetadataMismatchBeforeSave(t *testing.T) {
 	input, payload := validTrendCreationInput()
 	input.Period = "5d"
-	repository := &captureResultRepository{}
+	repository:= &captureResultRepository{}
 	usecase, err := newResultPersister(repository)
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestCreateResultRejectsPayloadMetadataMismatchBeforeSave(t *testing.T) {
 
 func TestCreateResultDoesNotSaveWhenContextCancelled(t *testing.T) {
 	input, payload := validTrendCreationInput()
-	repository := &captureResultRepository{}
+	repository:= &captureResultRepository{}
 	usecase, err := newResultPersister(repository)
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestCreateResultDoesNotSaveWhenContextCancelled(t *testing.T) {
 
 func TestCreateResultWrapsPersistenceFailure(t *testing.T) {
 	input, payload := validTrendCreationInput()
-	repository := &captureResultRepository{err: errors.New("database unavailable")}
+	repository:= &captureResultRepository{err: errors.New("database unavailable")}
 	usecase, err := newResultPersister(repository)
 	if err != nil {
 		t.Fatal(err)
