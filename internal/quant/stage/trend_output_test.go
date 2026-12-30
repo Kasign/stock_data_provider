@@ -31,16 +31,16 @@ func trendEvidenceFixture(t *testing.T, maDistance, momentum5, momentum20, momen
 			sampleCount = 30
 		}
 		evidence[index] = metric.Metric{
-			MetricCode:         codes[index],
-			Value:              value,
-			Unit:               "ratio",
-			Period:             periods[index],
-			SystemAsOf:         "2026-11-26T06:00:00Z",
-			QualityStatus:      metric.QualityValid,
-			MetricStatus:       status,
-			SampleCount:        &sampleCount,
-			LowerBound:         json.RawMessage("null"),
-			UpperBound:         json.RawMessage("null"),
+			MetricCode:    codes[index],
+			Value:         value,
+			Unit:          "ratio",
+			Period:        periods[index],
+			SystemAsOf:    "2026-11-26T06:00:00Z",
+			QualityStatus: metric.QualityValid,
+			MetricStatus:  status,
+			SampleCount:   &sampleCount,
+			LowerBound:    json.RawMessage("null"),
+			UpperBound:    json.RawMessage("null"),
 		}
 	}
 	return evidence
@@ -60,15 +60,15 @@ func trendOutputFixture(
 		SnapshotRef:  "snapshot:trend-stage-schema",
 		ResultStatus: resultStatus,
 		Result: trend.Result{
-			TrendCode:        trend.CloseTrendCode,
-			Direction:        direction,
-			Phase:            trend.PhaseUnknown,
-			Strength:         strength,
-			Period:           trend.CloseTrendPeriod,
-			EvidenceMetrics:  evidence,
-			ConflictRefs:     []string{},
-			QualityStatus:    quality,
-			SystemAsOf:       "2026-11-26T06:00:00Z",
+			TrendCode:       trend.CloseTrendCode,
+			Direction:       direction,
+			Phase:           trend.PhaseUnknown,
+			Strength:        strength,
+			Period:          trend.CloseTrendPeriod,
+			EvidenceMetrics: evidence,
+			ConflictRefs:    []string{},
+			QualityStatus:   quality,
+			SystemAsOf:      "2026-11-26T06:00:00Z",
 		},
 	}
 }
