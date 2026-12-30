@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"strings"
 	"testing"
 	"time"
 
@@ -232,7 +233,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		Ref: "news-search-retry-v1", MaxAttempts: 2,
 		RetryableReasonCodes: []string{"news_provider_retryable_failure"},
 		Backoff: researchflowtemplate.BackoffPolicy{
-			Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000,
+			Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000,
 		},
 	}
 	propagation := researchflowtemplate.PropagationPolicy{
@@ -244,6 +245,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
 		Ref:              newsSearchIntegrationTemplateRef,
+		OutputRegistryFingerprint: strings.Repeat("a", 64),
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
 		ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
