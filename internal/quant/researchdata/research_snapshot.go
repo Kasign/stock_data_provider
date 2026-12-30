@@ -11,8 +11,6 @@ import (
 
 const (
 	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
-	ResearchDataSnapshotManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotPayloadSchemaVersion  = "1.1.0"
 	ResearchDataPurposeCode                   = "quant_analysis"
 )
 
@@ -141,8 +139,6 @@ type ResearchDataSnapshotReader interface {
 // FeatureBars 与 OutcomeBars 分开，防止未来标签数据误入因子特征计算。
 type ResearchDataSnapshot struct {
 	SnapshotRef                       string
-	ManifestSchemaVersion             string
-	PayloadSchemaVersion              string
 	PayloadKind                       string
 	CallerRef                         string
 	PurposeCode                       string
@@ -268,8 +264,6 @@ func containsResearchString(values []string, expected string) bool {
 func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotRequest) error {
 	if request.Validate() != nil ||
 		snapshot.SnapshotRef == "" || snapshot.CallerRef == "" ||
-		snapshot.ManifestSchemaVersion != ResearchDataSnapshotManifestSchemaVersion ||
-		snapshot.PayloadSchemaVersion != ResearchDataSnapshotPayloadSchemaVersion ||
 		snapshot.PurposeCode != ResearchDataPurposeCode ||
 		snapshot.PayloadKind != ResearchDataSnapshotPayloadKind ||
 		snapshot.DecisionDate != request.DecisionDate ||
