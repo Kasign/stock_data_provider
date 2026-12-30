@@ -100,7 +100,6 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 
 	delete(ref, "authorization_ref")
 	delete(ref, "decision_fingerprint")
-	delete(ref, "schema_version")
 	encodedPolicies, err := json.Marshal(policies)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode policy versions: %v", ErrInvalidAuthorizationFingerprint, err)
