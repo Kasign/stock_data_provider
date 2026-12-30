@@ -57,8 +57,6 @@ func TestCreateFactorResearchSeriesServicePersistsOneBatchResult(t *testing.T) {
 	batchRequest := researchdata.ResearchDataSnapshotBatchRequest{Requests: []researchdata.ResearchDataSnapshotRequest{firstRequest, request}}
 	batch := researchdata.ResearchDataSnapshotBatch{
 		BatchSnapshotRef:      "data_snapshot_batch:factor-series:test",
-		ManifestSchemaVersion: researchdata.ResearchDataSnapshotBatchManifestSchemaVersion,
-		PayloadSchemaVersion:  researchdata.ResearchDataSnapshotBatchPayloadSchemaVersion,
 		PayloadKind:           researchdata.ResearchDataSnapshotBatchPayloadKind,
 		CallerRef:             "service:quant",
 		PurposeCode:           researchdata.ResearchDataPurposeCode,
@@ -101,8 +99,7 @@ func TestCreateFactorResearchSeriesServicePersistsOneBatchResult(t *testing.T) {
 	if len(repository.records) != 1 {
 		t.Fatalf("persisted result count = %d, want exactly one", len(repository.records))
 	}
-	decoded, err := result.DecodePayload(repository.records[0].Manifest.ResultType,
-		repository.records[0].Manifest.PayloadSchemaVersion, repository.records[0].Payload)
+	decoded, err := result.DecodePayload(repository.records[0].Manifest.ResultType, repository.records[0].Payload)
 	if err != nil {
 		t.Fatalf("decode persisted payload: %v", err)
 	}
