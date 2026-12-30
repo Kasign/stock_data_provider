@@ -22,7 +22,7 @@ type Config = marketdataconfig.Config
 
 // 授权策略常量与 DTO 别名。
 const (
-	DailyBarsV2PolicyRef            = marketdataauthorization.DailyBarsV2PolicyRef
+	DailyBarsPolicyRef            = marketdataauthorization.DailyBarsPolicyRef
 	CrossSectionalResearchPolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
 	SecurityStatusFactsPolicyRef    = marketdataauthorization.SecurityStatusFactsPolicyRef
 	OrderBookFactsPolicyRef         = marketdataauthorization.OrderBookFactsPolicyRef

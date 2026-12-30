@@ -10,7 +10,7 @@ import (
 )
 
 func TestAliasesMatchAuthority(t *testing.T) {
-	if DailyBarsV2PolicyRef != marketdataauthorization.DailyBarsV2PolicyRef ||
+	if DailyBarsPolicyRef != marketdataauthorization.DailyBarsPolicyRef ||
 		SecurityStatusFactsPolicyRef != marketdataauthorization.SecurityStatusFactsPolicyRef ||
 		OrderBookFactsPolicyRef != marketdataauthorization.OrderBookFactsPolicyRef {
 		t.Fatal("policy refs drifted from authority")

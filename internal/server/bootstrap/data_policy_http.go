@@ -150,7 +150,7 @@ func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) 
 func (h *dataPolicyHTTPHandler) currentPolicy(ctx context.Context) (marketdatacontract.CurrentPolicy, error) {
 	policyRef := h.policyRef
 	if policyRef == "" {
-		policyRef = marketdatacontract.DailyBarsV2PolicyRef
+		policyRef = marketdatacontract.DailyBarsPolicyRef
 	}
 	return h.manager.CurrentFor(ctx, policyRef)
 }
@@ -160,7 +160,7 @@ func (h *dataPolicyHTTPHandler) publishPolicy(
 ) (marketdatacontract.CurrentPolicy, error) {
 	policyRef := h.policyRef
 	if policyRef == "" {
-		policyRef = marketdatacontract.DailyBarsV2PolicyRef
+		policyRef = marketdatacontract.DailyBarsPolicyRef
 	}
 	return h.manager.PublishFor(ctx, policyRef, expectedVersion, newVersion, policy)
 }
