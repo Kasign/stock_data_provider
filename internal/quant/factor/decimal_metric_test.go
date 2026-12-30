@@ -60,7 +60,7 @@ func TestNewDecimalQuantMetricRejectsInvalidInput(t *testing.T) {
 		{"available invalid quality", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityInvalid, asOf},
 		{"insufficient with value", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusInsufficientData, SampleCount: 5}, QualityValid, asOf},
 		{"insufficient not short", DecimalResult{Code: "momentum_5d", Status: StatusInsufficientData, SampleCount: 6}, QualityValid, asOf},
-		{"zero time", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValidtime.Time{}},
+		{"zero time", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, time.Time{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
