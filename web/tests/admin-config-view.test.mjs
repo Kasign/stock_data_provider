@@ -12,7 +12,6 @@ import {
 
 test("通知渠道投影只显示真实字段，不伪造凭据或能力", () => {
   const view = projectNotificationChannel({
-    schema_version: "1.0.0",
     configuration: {
       channel_ref: "wecom-primary",
       config_version: 3,
@@ -38,22 +37,20 @@ test("通知渠道投影只显示真实字段，不伪造凭据或能力", () =>
 
 test("通知渠道投影拒绝非 1.0.0 包络与结构不符", () => {
   assert.throws(() => projectNotificationChannel({ schema_version: "2.0.0" }), /1\.0\.0/);
-  assert.throws(() => projectNotificationChannel({ schema_version: "1.0.0", configuration: null }), /configuration/);
+  assert.throws(() => projectNotificationChannel({ configuration: null }), /configuration/);
   assert.throws(() => projectNotificationChannel(null), /对象/);
 });
 
 test("通知渠道投影拒绝缺失或非正 config_version", () => {
-  const base = { schema_version: "1.0.0", configuration: { channel_ref: "c", channel_kind: "k", enabled: true, capabilities: {} } };
+  const base = { configuration: { channel_ref: "c", channel_kind: "k", enabled: true, capabilities: {} } };
   assert.throws(() => projectNotificationChannel(base), /config_version/);
   assert.throws(() => projectNotificationChannel({
-    schema_version: "1.0.0",
     configuration: { channel_ref: "c", channel_kind: "k", enabled: true, config_version: 0, capabilities: {} }
   }), /config_version/);
 });
 
 test("订阅投影保留版本与状态，filters 只显示是否存在", () => {
   const view = projectNotificationSubscription({
-    schema_version: "1.0.0",
     subscription: {
       subscription_id: "sub-1", version: 3, status: "active",
       event_type: "researchflow.run.terminal", channel_ref: "wecom-primary",
@@ -72,7 +69,6 @@ test("订阅投影保留版本与状态，filters 只显示是否存在", () => 
 test("订阅投影接受服务端三态状态 active/paused/disabled", () => {
   for (const status of ["active", "paused", "disabled"]) {
     const view = projectNotificationSubscription({
-      schema_version: "1.0.0",
       subscription: {
         subscription_id: "sub-1", version: 1, status,
         event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
@@ -81,7 +77,6 @@ test("订阅投影接受服务端三态状态 active/paused/disabled", () => {
     assert.equal(view.status, status);
   }
   assert.throws(() => projectNotificationSubscription({
-    schema_version: "1.0.0",
     subscription: {
       subscription_id: "sub-1", version: 1, status: "inactive",
       event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
@@ -96,29 +91,27 @@ test("内置事件类型白名单固定为文档登记的三种", () => {
     "researchflow.run.terminal"
   ].sort());
   assert.throws(() => projectNotificationSubscription({
-    schema_version: "1.0.0",
     subscription: { subscription_id: "s", event_type: "unknown.event" }
   }), /event_type/);
 });
 
 test("Quant 策略投影区分 enabled 与 snapshot_ref 缺失", () => {
-  const enabled = projectQuantPolicy({ schema_version: "1.0.0", version: 2, enabled: true, snapshot_ref: "snap-1" });
+  const enabled = projectQuantPolicy({ version: 2, enabled: true, snapshot_ref: "snap-1" });
   assert.deepEqual(enabled, { version: 2, enabled: true, snapshotRef: "snap-1" });
-  const disabled = projectQuantPolicy({ schema_version: "1.0.0", version: 1, enabled: false });
+  const disabled = projectQuantPolicy({ version: 1, enabled: false });
   assert.deepEqual(disabled, { version: 1, enabled: false, snapshotRef: "—" });
-  assert.throws(() => projectQuantPolicy({ schema_version: "1.0.0", version: "1" }), /version/);
+  assert.throws(() => projectQuantPolicy({ version: "1" }), /version/);
 });
 
 test("Data 策略投影保留三类字段且不推断权限", () => {
   const view = projectDataPolicy({
-    schema_version: "1.0.0",
     policy_type: "market-data.authorization-policy",
     policy_ref: "dailybars-v2-access",
     policy_version: "v3",
     payload_hash: "hash-1",
     created_at: "2026-12-05T08:00:00Z",
     policy: {
-      schema_version: "1.0.0", status: "approved",
+      status: "approved",
       allowed_subjects: ["owner"], allowed_purposes: ["internal_personal_research"],
       required_scopes: ["daily-bars.read"], effective_at: "2026-12-05T00:00:00Z"
     }
@@ -135,13 +128,12 @@ test("Data 策略投影保留三类字段且不推断权限", () => {
 
 test("Data 策略投影拒绝非 approved/revoked 状态", () => {
   assert.throws(() => projectDataPolicy({
-    schema_version: "1.0.0", policy: { schema_version: "1.0.0", status: "unknown" }
+    policy: { status: "unknown" }
   }), /status/);
 });
 
 test("运行配置投影回显 LLM 与渠道生效事实", () => {
   const view = projectRuntimeConfig({
-    schema_version: "1.0.0",
     llm: {
       configured: true,
       provider_id: "gateway-local",
@@ -180,7 +172,6 @@ test("运行配置投影回显 LLM 与渠道生效事实", () => {
 
 test("运行配置投影对未配置 LLM 与空渠道保持空数组", () => {
   const view = projectRuntimeConfig({
-    schema_version: "1.0.0",
     llm: { configured: false, allowed_models: [], api_key_configured: false },
     notification: { configuration_available: false, worker_assembled: false, channels: [] }
   });
@@ -193,14 +184,12 @@ test("运行配置投影对未配置 LLM 与空渠道保持空数组", () => {
 });
 
 test("运行配置投影拒绝结构不符的响应", () => {
-  assert.throws(() => projectRuntimeConfig({ schema_version: "1.0.0", llm: null }), /llm/);
+  assert.throws(() => projectRuntimeConfig({ llm: null }), /llm/);
   assert.throws(() => projectRuntimeConfig({
-    schema_version: "1.0.0",
     llm: { configured: true, api_key_configured: true, allowed_models: [] },
     notification: { channels: "none" }
   }), /channels/);
   assert.throws(() => projectRuntimeConfig({
-    schema_version: "1.0.0",
     llm: { configured: true, api_key_configured: true, allowed_models: [] },
     notification: { channels: [{ channel_ref: "c", channel_kind: "k", config_version: 0, enabled: true, secret_configured: true }] }
   }), /config_version/);
@@ -208,7 +197,6 @@ test("运行配置投影拒绝结构不符的响应", () => {
 
 test("LLM 自检投影保留通过事实与脱敏身份字段", () => {
   const view = projectLLMProbe({
-    schema_version: "1.0.0",
     pass: true,
     status: "completed",
     provider_id: "gateway-local",
@@ -227,19 +215,19 @@ test("LLM 自检投影保留通过事实与脱敏身份字段", () => {
 });
 
 test("LLM 自检投影把未通过原因映射为稳定文案，不把未配置写成已连通", () => {
-  const notConfigured = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "llm_gateway_not_configured" });
+  const notConfigured = projectLLMProbe({ pass: false, reason: "llm_gateway_not_configured" });
   assert.equal(notConfigured.pass, false);
   assert.match(notConfigured.reasonText, /未配置/);
-  const callFailed = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "gateway_call_failed" });
+  const callFailed = projectLLMProbe({ pass: false, reason: "gateway_call_failed" });
   assert.match(callFailed.reasonText, /调用失败/);
-  const unknown = projectLLMProbe({ schema_version: "1.0.0", pass: false, reason: "custom_reason" });
+  const unknown = projectLLMProbe({ pass: false, reason: "custom_reason" });
   assert.equal(unknown.reasonText, "custom_reason");
-  const noReason = projectLLMProbe({ schema_version: "1.0.0", pass: false });
+  const noReason = projectLLMProbe({ pass: false });
   assert.equal(noReason.reasonText, "自检未通过");
 });
 
-test("LLM 自检投影拒绝版本不符或缺 pass 的响应", () => {
-  assert.throws(() => projectLLMProbe({ schema_version: "2.0.0", pass: true }), /版本/);
-  assert.throws(() => projectLLMProbe({ schema_version: "1.0.0" }), /pass/);
+test("LLM 自检投影拒绝缺失或错误类型的 pass", () => {
+  assert.throws(() => projectLLMProbe({ pass: "true" }), /pass/);
+  assert.throws(() => projectLLMProbe({}), /pass/);
   assert.throws(() => projectLLMProbe(null), /响应/);
 });

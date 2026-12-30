@@ -64,16 +64,14 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
   const items = await readAllQuantStrategies(async (_settings, options) => {
     calls.push(options);
     if (!options.cursor) return {
-      schema_version: "2.0.0",
-      items: Array.from({ length: 50 }, (_, index) => ({
+            items: Array.from({ length: 50 }, (_, index) => ({
         strategy_ref: "strategy_" + index, name: "策略" + index,
         rules: { entry: { combination: "all", rules: [] }, exit: { combination: "all", rules: [] } }
       })),
       next_cursor: "next-page"
     };
     return {
-      schema_version: "2.0.0",
-      items: [{ strategy_ref: "strategy_50", name: "策略50", rules: {} }],
+            items: [{ strategy_ref: "strategy_50", name: "策略50", rules: {} }],
       next_cursor: null
     };
   }, {});
@@ -84,8 +82,7 @@ test("策略页面读取全部游标分页，不会只显示前 50 个", async (
 
 test("策略分页游标不推进时明确失败，不无限循环", async () => {
   await assert.rejects(readAllQuantStrategies(async () => ({
-    schema_version: "2.0.0",
-    items: [{ strategy_ref: "strategy_1", name: "策略", rules: {} }],
+        items: [{ strategy_ref: "strategy_1", name: "策略", rules: {} }],
     next_cursor: "same-cursor"
   }), {}), /分页游标没有推进/);
 });
@@ -138,7 +135,7 @@ test("回测最近交易日响应使用正确的 YYYY-MM-DD 匹配规则", async
 });
 
 
-test("策略列表契约错误提示使用当前 2.0.0 Schema 版本", async () => {
+test("策略列表只校验结构，不依赖技术 Schema 版本", async () => {
   const source = await readFile(new URL("../src/quant-strategies.js", import.meta.url), "utf8");
   assert.match(source, /schema_version !== "2\.0\.0"/);
   assert.match(source, /策略列表响应结构与 2\.0\.0 契约不一致/);

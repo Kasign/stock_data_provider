@@ -44,29 +44,26 @@ test("notification admin helpers 走 Owner Session 路由且带 CSRF", async () 
   await withFetch(async (r) => {
     seen.push(r);
     if (r.url.includes("subscriptions") && r.method === "POST") {
-      return jsonResponse({ schema_version: "1.0.0", subscription: { subscription_id: "sub-1" } }, 201);
+      return jsonResponse({ subscription: { subscription_id: "sub-1" } }, 201);
     }
     return jsonResponse({ schema_version: "1.0.0" });
   }, async () => {
     const settings = {};
     await getNotificationChannel(settings, "wecom-primary");
     await publishNotificationChannelVersion(settings, "wecom-primary", {
-      schema_version: "1.0.0",
-      expected_current_version: 0,
+            expected_current_version: 0,
       configuration: { channel_kind: "wecom_group_bot", enabled: true }
     });
     await getNotificationSubscription(settings, "sub-1");
     await createNotificationSubscription(settings, {
-      schema_version: "1.0.0",
-      expected_current_version: 0,
+            expected_current_version: 0,
       status: "active",
       event_type: "researchflow.run.terminal",
       channel_ref: "wecom-primary",
       template_id: "researchflow-run-terminal"
     });
     await appendNotificationSubscriptionVersion(settings, "sub-1", {
-      schema_version: "1.0.0",
-      expected_current_version: 1,
+            expected_current_version: 1,
       status: "inactive",
       event_type: "researchflow.run.terminal",
       channel_ref: "wecom-primary",
@@ -100,7 +97,7 @@ test("data policy 各数据类独立读取，不复用日线策略", async () =>
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    return jsonResponse({ schema_version: "1.0.0", policy_ref: "test" });
+    return jsonResponse({ policy_ref: "test" });
   }, async () => {
     const settings = {};
     await getDailyBarsAccessPolicy(settings);
@@ -116,7 +113,7 @@ test("data policy 各数据类独立读取，不复用日线策略", async () =>
   ]);
 });
 
-test("data policy publish 显式发送 schema_version 与 expected_current_version", async () => {
+test("data policy publish 发送 expected_current_version 而不发送 schema_version", async () => {
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
@@ -125,12 +122,12 @@ test("data policy publish 显式发送 schema_version 与 expected_current_versi
     await publishAccessPolicyVersion({}, "daily-bars-access-policy", {
       expected_current_version: "v1",
       policy_version: "v2",
-      policy: { schema_version: "1.0.0", status: "approved" }
+      policy: { status: "approved" }
     });
     await publishAccessPolicyVersion({}, "cross-sectional-research-access-policy", {
       expected_current_version: null,
       policy_version: "cross-sectional-v1",
-      policy: { schema_version: "1.0.0", status: "approved" }
+      policy: { status: "approved" }
     });
   });
   assert.equal(seen[0].url, "/api/owner/data/daily-bars-access-policy/versions");
@@ -140,7 +137,7 @@ test("data policy publish 显式发送 schema_version 与 expected_current_versi
   assert.equal(seen[1].method, "POST");
   assert.equal(seen[1].headers["X-CSRF-Token"], "admin-csrf");
   const body = JSON.parse(seen[0].body);
-  assert.equal(body.schema_version, "1.0.0");
+  assert.equal("schema_version" in body, false);
   assert.equal(body.expected_current_version, "v1");
   assert.equal(body.policy_version, "v2");
 });

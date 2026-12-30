@@ -9,18 +9,18 @@ import {
 } from "../src/researchflow-history.js";
 
 const item = {
-  run_ref: "run-1", status: "partial", template_ref: "quant.research", template_version: "1.4.0",
+  run_ref: "run-1", status: "partial", template_ref: "quant.research",
   system_as_of: "2026-12-21T15:59:59Z", created_at: "2026-12-22T01:00:00Z",
   started_at: "2026-12-22T01:00:01Z", finished_at: "2026-12-22T01:01:00Z",
   result_available: true, termination_reason: null
 };
 
 test("validates and normalizes the server Run history contract without inventing fields", () => {
-  const page = normalizeResearchflowHistoryResponse({ schema_version: "1.0.0", items: [item], next_cursor: "next" });
+  const page = normalizeResearchflowHistoryResponse({ items: [item], next_cursor: "next" });
   assert.deepEqual(page.items[0], item);
   assert.equal(page.next_cursor, "next");
   assert.throws(() => normalizeResearchflowHistoryResponse({
-    schema_version: "1.0.0", items: [{ ...item, status: "unknown" }], next_cursor: null
+    items: [{ ...item, status: "unknown" }], next_cursor: null
   }), /条目结构无效/);
 });
 
