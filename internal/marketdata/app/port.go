@@ -31,38 +31,38 @@ const (
 // QuoteSnapshot 是 Application DTO，不复用 Data HTTP JSON 响应结构。
 // 字段来源与 model.Quote 一一对应；可空数值继续使用指针，Volume 使用 int64 保留股数精度。
 type QuoteSnapshot struct {
-	Symbol               string
-	Name                 string
-	CurrentPrice         *float64
-	Change               *float64
-	ChangePercent        *float64
-	Open                 *float64
-	High                 *float64
-	Low                  *float64
-	PrevClose            *float64
-	Volume               *int64
-	Amount               *float64
-	VolumeRatio          *float64
-	TurnoverRate         *float64
-	QuoteTime            *time.Time
-	QuoteTimeSemantics   string
-	FetchedAt            time.Time
-	NormalizedAt         time.Time
-	Source               string
-	SourceVersion        string
-	RawVolume            *float64
-	RawVolumeUnit        string
-	RawAmount            *float64
-	RawAmountUnit        string
-	RawAmountField       string
-	VolumeUnit           string
-	AmountUnit           string
-	AdjustmentBasis      AdjustmentBasis
-	QualityStatus        QualityStatus
-	QualityReasons       []string
-	FallbackFrom         string
-	FallbackReason       string
-	RequestID            string
+	Symbol             string
+	Name               string
+	CurrentPrice       *float64
+	Change             *float64
+	ChangePercent      *float64
+	Open               *float64
+	High               *float64
+	Low                *float64
+	PrevClose          *float64
+	Volume             *int64
+	Amount             *float64
+	VolumeRatio        *float64
+	TurnoverRate       *float64
+	QuoteTime          *time.Time
+	QuoteTimeSemantics string
+	FetchedAt          time.Time
+	NormalizedAt       time.Time
+	Source             string
+	SourceVersion      string
+	RawVolume          *float64
+	RawVolumeUnit      string
+	RawAmount          *float64
+	RawAmountUnit      string
+	RawAmountField     string
+	VolumeUnit         string
+	AmountUnit         string
+	AdjustmentBasis    AdjustmentBasis
+	QualityStatus      QualityStatus
+	QualityReasons     []string
+	FallbackFrom       string
+	FallbackReason     string
+	RequestID          string
 }
 
 // DailyBarExactValues 保留 Provider 入口解析出的精确十进制值，不从 float64 反向生成。

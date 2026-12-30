@@ -138,48 +138,48 @@ type ResearchDataSnapshotReader interface {
 // ResearchDataSnapshot 是 Data 授权读取后交给 Quant 的稳定 Application DTO。
 // FeatureBars 与 OutcomeBars 分开，防止未来标签数据误入因子特征计算。
 type ResearchDataSnapshot struct {
-	SnapshotRef                       string
-	PayloadKind                       string
-	CallerRef                         string
-	PurposeCode                       string
-	DecisionDate                      string
-	DecisionAsOf                      string
-	ResearchSystemAsOf                string
-	HistoryStartDate                  string
-	OutcomeEndDate                    string
-	FeatureAdjustmentBasis            string
-	FeatureAdjustmentReferenceDate    string
-	FeatureAdjustmentMethod string
-	OutcomeAdjustmentBasis            string
-	OutcomeAdjustmentReferenceDate    string
-	OutcomeAdjustmentMethod string
-	TradingCalendarRef                string
-	FeatureTradingDates               []string
-	OutcomeTradingDates               []string
-	UniverseKind                      ResearchUniverseKind
-	UniverseIndexCode                 string
-	UniverseComplete                  bool
-	ExpectedMemberCount               int
-	Securities                        []ResearchSecurityPanel
-	QualityStatus                     string
-	Warnings                          []string
+	SnapshotRef                    string
+	PayloadKind                    string
+	CallerRef                      string
+	PurposeCode                    string
+	DecisionDate                   string
+	DecisionAsOf                   string
+	ResearchSystemAsOf             string
+	HistoryStartDate               string
+	OutcomeEndDate                 string
+	FeatureAdjustmentBasis         string
+	FeatureAdjustmentReferenceDate string
+	FeatureAdjustmentMethod        string
+	OutcomeAdjustmentBasis         string
+	OutcomeAdjustmentReferenceDate string
+	OutcomeAdjustmentMethod        string
+	TradingCalendarRef             string
+	FeatureTradingDates            []string
+	OutcomeTradingDates            []string
+	UniverseKind                   ResearchUniverseKind
+	UniverseIndexCode              string
+	UniverseComplete               bool
+	ExpectedMemberCount            int
+	Securities                     []ResearchSecurityPanel
+	QualityStatus                  string
+	Warnings                       []string
 }
 
 // ResearchSecurityPanel 必须为证券池中的每只证券保留一条记录。
 // 即使行情缺失、停牌或质量不合格，也不能由 Data 静默删除证券。
 type ResearchSecurityPanel struct {
-	Membership                            ResearchUniverseMembership
-	OutcomeBaseClose                      *string
-	OutcomeBaseTradeDate                  string
-	OutcomeBaseAdjustmentBasis            string
-	OutcomeBaseSourceRef                  string
-	OutcomeBaseQualityStatus              string
-	OutcomeBaseEvidence                   *ResearchDecimalEvidence
+	Membership                  ResearchUniverseMembership
+	OutcomeBaseClose            *string
+	OutcomeBaseTradeDate        string
+	OutcomeBaseAdjustmentBasis  string
+	OutcomeBaseSourceRef        string
+	OutcomeBaseQualityStatus    string
+	OutcomeBaseEvidence         *ResearchDecimalEvidence
 	OutcomeBaseAdjustmentMethod string
-	FeatureBars                           []ResearchDailyBar
-	OutcomeBars                           []ResearchDailyBar
-	QualityStatus                         string
-	MissingReasons                        []string
+	FeatureBars                 []ResearchDailyBar
+	OutcomeBars                 []ResearchDailyBar
+	QualityStatus               string
+	MissingReasons              []string
 }
 
 // ResearchUniverseMembership 记录证券是否属于本次 DecisionDate 的研究证券池。
@@ -196,26 +196,26 @@ type ResearchUniverseMembership struct {
 // ResearchDailyBar 是横截面研究用日线事实。计算字段使用十进制字符串，禁止 float64 回传；TradingStatus 是交易事实状态。
 // 日线只以 TradeDate 作为业务时间；Provider 未提供精确发布时间时，不得因此拒绝日线。
 type ResearchDailyBar struct {
-	TradeDate                  string
-	Open                       *string
-	High                       *string
-	Low                        *string
-	Close                      *string
-	Volume                     *string
-	Amount                     *string
-	AdjustmentBasis            string
+	TradeDate        string
+	Open             *string
+	High             *string
+	Low              *string
+	Close            *string
+	Volume           *string
+	Amount           *string
+	AdjustmentBasis  string
 	AdjustmentMethod string
-	TradingStatus              string
-	SourceRef                  string
-	ProviderCode               string
-	QualityStatus              string
-	QualityReasons             []string
-	OpenEvidence               *ResearchDecimalEvidence
-	HighEvidence               *ResearchDecimalEvidence
-	LowEvidence                *ResearchDecimalEvidence
-	CloseEvidence              *ResearchDecimalEvidence
-	VolumeEvidence             *ResearchDecimalEvidence
-	AmountEvidence             *ResearchDecimalEvidence
+	TradingStatus    string
+	SourceRef        string
+	ProviderCode     string
+	QualityStatus    string
+	QualityReasons   []string
+	OpenEvidence     *ResearchDecimalEvidence
+	HighEvidence     *ResearchDecimalEvidence
+	LowEvidence      *ResearchDecimalEvidence
+	CloseEvidence    *ResearchDecimalEvidence
+	VolumeEvidence   *ResearchDecimalEvidence
+	AmountEvidence   *ResearchDecimalEvidence
 }
 
 // ResearchDecimalEvidence 说明精确值如何从 Provider 原始值转换而来。

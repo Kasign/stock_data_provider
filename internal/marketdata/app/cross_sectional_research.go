@@ -21,43 +21,43 @@ const (
 // CrossSectionalResearchPayload 是 Data 自己拥有的横截面快照结构。
 // 这里不能引用 Quant DTO，Server Adapter 再负责把它映射成 Quant 的研究数据结构。
 type CrossSectionalResearchPayload struct {
-	PayloadKind                       string                           `json:"payload_kind"`
-	DecisionDate                      string                           `json:"decision_date"`
-	DecisionAsOf                      string                           `json:"decision_as_of"`
-	ResearchSystemAsOf                string                           `json:"research_system_as_of"`
-	HistoryStartDate                  string                           `json:"history_start_date"`
-	OutcomeEndDate                    string                           `json:"outcome_end_date"`
-	FeatureAdjustmentBasis            AdjustmentBasis                  `json:"feature_adjustment_basis"`
-	FeatureAdjustmentReferenceDate    string                           `json:"feature_adjustment_reference_date"`
-	FeatureAdjustmentMethod string                           `json:"feature_adjustment_method"`
-	OutcomeAdjustmentBasis            AdjustmentBasis                  `json:"outcome_adjustment_basis"`
-	OutcomeAdjustmentReferenceDate    string                           `json:"outcome_adjustment_reference_date"`
-	OutcomeAdjustmentMethod string                           `json:"outcome_adjustment_method"`
-	TradingCalendarRef                string                           `json:"trading_calendar_ref"`
-	FeatureTradingDates               []string                         `json:"feature_trading_dates"`
-	OutcomeTradingDates               []string                         `json:"outcome_trading_dates"`
-	UniverseKind                      string                           `json:"universe_kind"`
-	UniverseComplete                  bool                             `json:"universe_complete"`
-	ExpectedMemberCount               int                              `json:"expected_member_count"`
-	Securities                        []CrossSectionalResearchSecurity `json:"securities"`
-	QualityStatus                     QualityStatus                    `json:"quality_status"`
-	Warnings                          []string                         `json:"warnings"`
+	PayloadKind                    string                           `json:"payload_kind"`
+	DecisionDate                   string                           `json:"decision_date"`
+	DecisionAsOf                   string                           `json:"decision_as_of"`
+	ResearchSystemAsOf             string                           `json:"research_system_as_of"`
+	HistoryStartDate               string                           `json:"history_start_date"`
+	OutcomeEndDate                 string                           `json:"outcome_end_date"`
+	FeatureAdjustmentBasis         AdjustmentBasis                  `json:"feature_adjustment_basis"`
+	FeatureAdjustmentReferenceDate string                           `json:"feature_adjustment_reference_date"`
+	FeatureAdjustmentMethod        string                           `json:"feature_adjustment_method"`
+	OutcomeAdjustmentBasis         AdjustmentBasis                  `json:"outcome_adjustment_basis"`
+	OutcomeAdjustmentReferenceDate string                           `json:"outcome_adjustment_reference_date"`
+	OutcomeAdjustmentMethod        string                           `json:"outcome_adjustment_method"`
+	TradingCalendarRef             string                           `json:"trading_calendar_ref"`
+	FeatureTradingDates            []string                         `json:"feature_trading_dates"`
+	OutcomeTradingDates            []string                         `json:"outcome_trading_dates"`
+	UniverseKind                   string                           `json:"universe_kind"`
+	UniverseComplete               bool                             `json:"universe_complete"`
+	ExpectedMemberCount            int                              `json:"expected_member_count"`
+	Securities                     []CrossSectionalResearchSecurity `json:"securities"`
+	QualityStatus                  QualityStatus                    `json:"quality_status"`
+	Warnings                       []string                         `json:"warnings"`
 }
 
 // CrossSectionalResearchSecurity 即使缺少行情，也保留显式证券池中的成员记录。
 type CrossSectionalResearchSecurity struct {
-	Membership                            CrossSectionalResearchMembership       `json:"membership"`
-	OutcomeBaseClose                      *string                                `json:"outcome_base_close,omitempty"`
-	OutcomeBaseTradeDate                  string                                 `json:"outcome_base_trade_date,omitempty"`
-	OutcomeBaseAdjustmentBasis            AdjustmentBasis                        `json:"outcome_base_adjustment_basis,omitempty"`
-	OutcomeBaseSourceRef                  string                                 `json:"outcome_base_source_ref,omitempty"`
-	OutcomeBaseQualityStatus              QualityStatus                          `json:"outcome_base_quality_status,omitempty"`
-	OutcomeBaseEvidence                   *CrossSectionalResearchDecimalEvidence `json:"outcome_base_evidence,omitempty"`
+	Membership                  CrossSectionalResearchMembership       `json:"membership"`
+	OutcomeBaseClose            *string                                `json:"outcome_base_close,omitempty"`
+	OutcomeBaseTradeDate        string                                 `json:"outcome_base_trade_date,omitempty"`
+	OutcomeBaseAdjustmentBasis  AdjustmentBasis                        `json:"outcome_base_adjustment_basis,omitempty"`
+	OutcomeBaseSourceRef        string                                 `json:"outcome_base_source_ref,omitempty"`
+	OutcomeBaseQualityStatus    QualityStatus                          `json:"outcome_base_quality_status,omitempty"`
+	OutcomeBaseEvidence         *CrossSectionalResearchDecimalEvidence `json:"outcome_base_evidence,omitempty"`
 	OutcomeBaseAdjustmentMethod string                                 `json:"outcome_base_adjustment_method,omitempty"`
-	FeatureBars                           []CrossSectionalResearchBar            `json:"feature_bars"`
-	OutcomeBars                           []CrossSectionalResearchBar            `json:"outcome_bars"`
-	QualityStatus                         QualityStatus                          `json:"quality_status"`
-	MissingReasons                        []string                               `json:"missing_reasons"`
+	FeatureBars                 []CrossSectionalResearchBar            `json:"feature_bars"`
+	OutcomeBars                 []CrossSectionalResearchBar            `json:"outcome_bars"`
+	QualityStatus               QualityStatus                          `json:"quality_status"`
+	MissingReasons              []string                               `json:"missing_reasons"`
 }
 
 // SecurityID 是规范化代码派生键时，必须明确标记其类型，不能伪称 Provider 独立 ID。
@@ -74,26 +74,26 @@ type CrossSectionalResearchMembership struct {
 
 // CrossSectionalResearchBar 保存研究所需的精确值；可选字段缺失时保持 nil。
 type CrossSectionalResearchBar struct {
-	TradeDate                  string                                 `json:"trade_date"`
-	Open                       *string                                `json:"open,omitempty"`
-	High                       *string                                `json:"high,omitempty"`
-	Low                        *string                                `json:"low,omitempty"`
-	Close                      *string                                `json:"close,omitempty"`
-	Volume                     *string                                `json:"volume,omitempty"`
-	Amount                     *string                                `json:"amount,omitempty"`
-	AdjustmentBasis            AdjustmentBasis                        `json:"adjustment_basis"`
+	TradeDate        string                                 `json:"trade_date"`
+	Open             *string                                `json:"open,omitempty"`
+	High             *string                                `json:"high,omitempty"`
+	Low              *string                                `json:"low,omitempty"`
+	Close            *string                                `json:"close,omitempty"`
+	Volume           *string                                `json:"volume,omitempty"`
+	Amount           *string                                `json:"amount,omitempty"`
+	AdjustmentBasis  AdjustmentBasis                        `json:"adjustment_basis"`
 	AdjustmentMethod string                                 `json:"adjustment_method,omitempty"`
-	TradingStatus              string                                 `json:"trading_status"`
-	SourceRef                  string                                 `json:"source_ref"`
-	ProviderCode               string                                 `json:"provider_code"`
-	QualityStatus              QualityStatus                          `json:"quality_status"`
-	QualityReasons             []string                               `json:"quality_reasons"`
-	OpenEvidence               *CrossSectionalResearchDecimalEvidence `json:"open_evidence,omitempty"`
-	HighEvidence               *CrossSectionalResearchDecimalEvidence `json:"high_evidence,omitempty"`
-	LowEvidence                *CrossSectionalResearchDecimalEvidence `json:"low_evidence,omitempty"`
-	CloseEvidence              *CrossSectionalResearchDecimalEvidence `json:"close_evidence,omitempty"`
-	VolumeEvidence             *CrossSectionalResearchDecimalEvidence `json:"volume_evidence,omitempty"`
-	AmountEvidence             *CrossSectionalResearchDecimalEvidence `json:"amount_evidence,omitempty"`
+	TradingStatus    string                                 `json:"trading_status"`
+	SourceRef        string                                 `json:"source_ref"`
+	ProviderCode     string                                 `json:"provider_code"`
+	QualityStatus    QualityStatus                          `json:"quality_status"`
+	QualityReasons   []string                               `json:"quality_reasons"`
+	OpenEvidence     *CrossSectionalResearchDecimalEvidence `json:"open_evidence,omitempty"`
+	HighEvidence     *CrossSectionalResearchDecimalEvidence `json:"high_evidence,omitempty"`
+	LowEvidence      *CrossSectionalResearchDecimalEvidence `json:"low_evidence,omitempty"`
+	CloseEvidence    *CrossSectionalResearchDecimalEvidence `json:"close_evidence,omitempty"`
+	VolumeEvidence   *CrossSectionalResearchDecimalEvidence `json:"volume_evidence,omitempty"`
+	AmountEvidence   *CrossSectionalResearchDecimalEvidence `json:"amount_evidence,omitempty"`
 }
 
 // CrossSectionalResearchDecimalEvidence 保留 Provider 原始数值 token 与精度证据。
