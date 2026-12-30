@@ -128,8 +128,8 @@ jobs:
         # 单独输出每个用例的 PASS，确认 MariaDB 集成测试真实执行而不是因 DSN 缺失被跳过。
         run: |
           set -o pipefail
-          go test ./internal/stockqa/storage -run "^(TestStockQARepositoryPersistsConversationAndMessagesByOwner|TestStockQARepositorySerializesConcurrentMessageSequence|TestStockQAMariaDBPhysicalSchemaMatchesMigrationBaseline)$" -count=1 -v 2>&1 | tee /tmp/stockqa_mariadb.log
-          for test_name in TestStockQARepositoryPersistsConversationAndMessagesByOwner TestStockQARepositorySerializesConcurrentMessageSequence TestStockQAMariaDBPhysicalSchemaMatchesMigrationBaseline; do
+          go test ./internal/stockqa/storage -run "^(TestStockQARepositoryPersistsConversationAndMessagesByOwner|TestStockQARepositorySerializesConcurrentMessageSequence|TestStockQAMariaDBPhysicalSchemaMatchesCurrentSchema)$" -count=1 -v 2>&1 | tee /tmp/stockqa_mariadb.log
+          for test_name in TestStockQARepositoryPersistsConversationAndMessagesByOwner TestStockQARepositorySerializesConcurrentMessageSequence TestStockQAMariaDBPhysicalSchemaMatchesCurrentSchema; do
             if ! grep -Fq -- "--- PASS: ${test_name} (" /tmp/stockqa_mariadb.log; then
               echo "::error::StockQA MariaDB 用例 ${test_name} 没有明确 PASS 记录（可能被跳过）"
               exit 1

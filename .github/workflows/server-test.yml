@@ -77,7 +77,6 @@ jobs:
             ./internal/server/config \
             ./internal/server/diagnostics \
             ./internal/server/health \
-            ./internal/server/migration \
             ./internal/server/resources \
             ./internal/server/runtime \
             ./internal/server/relay \
@@ -96,7 +95,6 @@ jobs:
             ./internal/server/config \
             ./internal/server/diagnostics \
             ./internal/server/health \
-            ./internal/server/migration \
             ./internal/server/resources \
             ./internal/server/runtime \
             ./internal/server/relay
@@ -109,7 +107,6 @@ jobs:
             ./internal/server/config \
             ./internal/server/diagnostics \
             ./internal/server/health \
-            ./internal/server/migration \
             ./internal/server/resources \
             ./internal/server/runtime \
             ./internal/server/relay
@@ -137,7 +134,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          # 使用独立数据库，避免与 Relay / Migration 包级集成测试共享 Schema History。
+          # 使用独立数据库，避免与 Relay 包级集成测试共享数据库。
           docker run --rm --network host mariadb:11.4 \
             mariadb --protocol=tcp -h127.0.0.1 -uroot -proot \
             -e "CREATE DATABASE $SERVER_SMOKE_DB_NAME CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
