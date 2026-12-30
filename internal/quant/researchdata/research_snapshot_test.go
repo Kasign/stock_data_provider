@@ -229,9 +229,9 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
 	baseClose := "10.20"
 	snapshot := ResearchDataSnapshot{
-		SnapshotRef:           "data_snapshot:research:mixed-algorithms",
-		PayloadKind:           ResearchDataSnapshotPayloadKind,
-		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
+		SnapshotRef: "data_snapshot:research:mixed-algorithms",
+		PayloadKind: ResearchDataSnapshotPayloadKind,
+		CallerRef:   "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate:                   request.DecisionDate,
 		DecisionAsOf:                   request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ResearchSystemAsOf:             request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
@@ -280,9 +280,9 @@ func TestResearchDataSnapshotRejectsOutcomeBaseCloseFromWrongTradeDate(t *testin
 	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
 	baseClose := "10.25"
 	snapshot := ResearchDataSnapshot{
-		SnapshotRef:           "data_snapshot:research:wrong-base-date",
-		PayloadKind:           ResearchDataSnapshotPayloadKind,
-		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
+		SnapshotRef: "data_snapshot:research:wrong-base-date",
+		PayloadKind: ResearchDataSnapshotPayloadKind,
+		CallerRef:   "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate: request.DecisionDate, DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		HistoryStartDate:   request.HistoryStartDate, OutcomeEndDate: "2026-12-18",
