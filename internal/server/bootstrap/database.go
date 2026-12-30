@@ -28,7 +28,7 @@ type schemaDefinition struct {
 }
 
 // bootstrapDatabase 是 Server 唯一的数据库初始化入口。
-// 每次启动都直接确保当前表结构存在，不记录 Migration 版本或维护历史迁移。
+// 每次启动都直接确保当前表结构存在，不记录数据库结构历史版本或维护旧结构兼容记录。
 // MariaDB 的 DDL 不支持完整事务回滚，因此按模块顺序执行，失败时停止启动并保留明确错误。
 const schemaInitializationTimeout = 2 * time.Minute
 

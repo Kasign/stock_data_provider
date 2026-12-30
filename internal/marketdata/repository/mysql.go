@@ -64,7 +64,7 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
 
-// ValidateSchema verifies the final physical Data schema. Migration history checksums cannot detect manual schema drift.
+// ValidateSchema verifies the final physical Data schema. Schema initialization does not track historical structure changes.
 func (s *Store) ValidateSchema(ctx context.Context) error {
 	if s == nil || s.db == nil {
 		return nil
