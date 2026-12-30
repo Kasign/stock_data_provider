@@ -153,9 +153,9 @@ func (s *repositoryStub) CreateRunAtomic(_ context.Context, record CreateRunReco
 }
 
 func validTemplate() template.WorkflowTemplate {
-	retry := template.RetryPolicy{Ref: "retry-v1", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 10, MaxDelayMS: 100}}
+	retry := template.RetryPolicy{Ref: "retry.default", MaxAttempts: 2, RetryableReasonCodes: []string{"provider_unavailable"}, Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 10, MaxDelayMS: 100}}
 	propagation := template.PropagationPolicy{OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial, OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail}
-	return template.WorkflowTemplate{Ref: "daily", ParameterSchemaRef: "daily-params-v1", OutputRegistryFingerprint: "outputs-v1", ResourcePolicyRef: "resource-v1", Stages: []template.StageDefinition{
+	return template.WorkflowTemplate{Ref: "daily", ParameterSchemaRef: "daily-params", OutputRegistryFingerprint: "outputs", ResourcePolicyRef: "resource", Stages: []template.StageDefinition{
 		{Code: "quote", Required: true, Applicability: template.ApplicabilityRule{RuleRef: "always"}, Retry: retry, Propagation: propagation},
 		{Code: "research", Required: false, Dependencies: []string{"quote"}, Applicability: template.ApplicabilityRule{RuleRef: "always"}, Retry: retry, Propagation: propagation},
 	}}
@@ -354,8 +354,8 @@ func TestCreateRunPersistsCompleteResolvedExecutionPolicy(t *testing.T) {
 	now := time.Date(2026, 11, 6, 1, 0, 0, 0, time.UTC)
 	tmpl := validTemplate()
 	tmpl.AllowEmptyInputs = true
-	tmpl.OutputRegistryFingerprint = "outputs-v3"
-	tmpl.ResourcePolicyRef = "resource-v4"
+	tmpl.OutputRegistryFingerprint = "outputs-updated"
+	tmpl.ResourcePolicyRef = "resource-updated"
 	repo := &repositoryStub{}
 	service, err := newService(t, repo, &idsStub{}, &templatesStub{value: tmpl}, now)
 	if err != nil {
@@ -366,7 +366,7 @@ func TestCreateRunPersistsCompleteResolvedExecutionPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := repo.created.ResolvedTemplate
-	if !snapshot.AllowEmptyInputs || snapshot.OutputRegistryFingerprint != "outputs-v3" || snapshot.ResourcePolicyRef != "resource-v4" {
+	if !snapshot.AllowEmptyInputs || snapshot.OutputRegistryFingerprint != "outputs-updated" || snapshot.ResourcePolicyRef != "resource-updated" {
 		t.Fatalf("repository record does not contain complete resolved template semantics: %#v", snapshot)
 	}
 }

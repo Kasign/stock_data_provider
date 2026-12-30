@@ -134,9 +134,9 @@ func newWorkerFixture() (*workerStoreFake, StageExecutionResult) {
 			Run: run, Stage: stage, AuthenticatedCallerRef: "caller-1", Parameters: []byte(`{"symbol":"AAA"}`),
 			ResourcePolicy: policySnapshot,
 			RetryPolicy: template.RetryPolicy{
-				Ref: "retry-v1", MaxAttempts: 3,
+				Ref: "retry.default", MaxAttempts: 3,
 				RetryableReasonCodes: []string{"provider_unavailable"},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 5000},
 			},
 		},
 	}
@@ -173,6 +173,7 @@ func newWorkerWithExecutor(t *testing.T, store *workerStoreFake, executor StageE
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.snapshot.OutputRegistryFingerprint = registry.Fingerprint()
 	w, err := NewWorkerWithStageOutputRegistry(store, executor, workerClockFake{}, WorkerConfig{WorkerID: "worker-1", LeaseDuration: time.Minute, HeartbeatInterval: time.Second, MaxParallel: 2}, registry)
 	if err != nil {
 		t.Fatal(err)
@@ -492,9 +493,9 @@ func TestWorkerDoesNotCommitExecutorError(t *testing.T) {
 func TestWorkerAppliesRetryPolicyInsteadOfProviderRetryAt(t *testing.T) {
 	store, _ := newWorkerFixture()
 	store.snapshot.RetryPolicy = template.RetryPolicy{
-		Ref: "retry-v1", MaxAttempts: 3,
+		Ref: "retry.default", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 5000},
 	}
 	store.snapshot.Stage.AttemptNo = 1
 	store.attempt.Number = 1
@@ -515,9 +516,9 @@ func TestWorkerAppliesRetryPolicyInsteadOfProviderRetryAt(t *testing.T) {
 func TestWorkerDisablesRetryForNonAllowlistedReason(t *testing.T) {
 	store, _ := newWorkerFixture()
 	store.snapshot.RetryPolicy = template.RetryPolicy{
-		Ref: "retry-v1", MaxAttempts: 3,
+		Ref: "retry.default", MaxAttempts: 3,
 		RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 5000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 5000},
 	}
 	result := StageExecutionResult{
 		AttemptStatus: domain.AttemptFailed,

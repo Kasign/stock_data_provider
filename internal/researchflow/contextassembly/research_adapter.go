@@ -156,7 +156,7 @@ func ToResearchCreateContextCommand(
 		ResearchQuestion: snapshot.ResearchQuestion, Scope: snapshot.Scope,
 		SubjectRefs: append([]string{}, snapshot.SubjectRefs...),
 		SystemAsOf:  snapshot.SystemAsOf, SectionRefs: sectionRefs,
-		QualitySummary: quality, IncludedSections: includedIDs,
+		QualitySummary: quality, IncludedSections: includedIDs, OmittedSections: omittedSections,
 	}, nil
 }
 
