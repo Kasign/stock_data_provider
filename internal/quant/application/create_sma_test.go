@@ -259,9 +259,9 @@ func validCreateSMASnapshot() CloseSeriesSnapshot {
 		}
 	}
 	return CloseSeriesSnapshot{
-		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
+		SnapshotRef: "data_snapshot:sha256:" + strings.Repeat("a", 64),
 		PayloadKind: "daily_bars_close_series",
-		CallerRef: "principal:service:researchflow", PurposeCode: "quant_analysis",
+		CallerRef:   "principal:service:researchflow", PurposeCode: "quant_analysis",
 		Sources: []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
 		Symbol:  "600000.SH", StartDate: "2026-10-01", EndDate: "2026-10-20",
 		AdjustmentBasis: "none", SystemAsOf: "2026-11-23T00:00:00Z", Interval: "1d",

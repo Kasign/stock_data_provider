@@ -42,7 +42,7 @@ type CloseSeriesBar struct {
 	NormalizedAt     *string
 	RecordedAt       *string
 	SystemObservedAt *string
-	QualityStatus    string
+	QualityStatus      string
 }
 
 type CloseSeriesSource struct {
@@ -62,21 +62,21 @@ type CloseSeriesCoverageEvidence struct {
 // CloseSeriesSnapshot 是 Quant 消费 Data 已授权 Snapshot 的 Application DTO。
 // 来源、Provider 版本、PIT 和复权证据由 Data Authorized Reader 在返回前完整校验。
 type CloseSeriesSnapshot struct {
-	SnapshotRef           string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	Sources               []CloseSeriesSource
-	Symbol                string
-	StartDate             string
-	EndDate               string
-	AdjustmentBasis       string
-	SystemAsOf            string
-	Interval              string
-	TradingCalendarRef    string
-	QualityStatus         string
-	Coverage              CloseSeriesCoverageEvidence
-	Bars                  []CloseSeriesBar
+	SnapshotRef        string
+	PayloadKind        string
+	CallerRef          string
+	PurposeCode        string
+	Sources            []CloseSeriesSource
+	Symbol             string
+	StartDate          string
+	EndDate            string
+	AdjustmentBasis    string
+	SystemAsOf         string
+	Interval           string
+	TradingCalendarRef string
+	QualityStatus      string
+	Coverage           CloseSeriesCoverageEvidence
+	Bars               []CloseSeriesBar
 }
 
 // CloseSeriesSnapshotReader 必须由 Server 适配 Data Authorized Snapshot Reader 实现。
@@ -86,7 +86,7 @@ type CloseSeriesSnapshotReader interface {
 }
 
 type CreateSMARequest struct {
-	SnapshotRef          string
+	SnapshotRef        string
 	AuthorizationRef     string
 	SystemAsOf           time.Time
 	Parameters           json.RawMessage
@@ -97,8 +97,8 @@ type CreateSMARequest struct {
 type SMAExecutionResult struct {
 	Manifest     manifest.Manifest
 	Metric       metric.Metric
-	SnapshotRef  string
-	Coverage     CloseSeriesCoverageEvidence
+	SnapshotRef        string
+	Coverage           CloseSeriesCoverageEvidence
 	ObservedBars int
 }
 

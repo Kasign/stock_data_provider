@@ -13,8 +13,8 @@ import (
 // Quant 不接收盘口数值，不推导参与率，也不允许调用方声称某个数值；
 // 只读 Data 已授权、已持久化且通过双指纹复核的盘口快照。
 const (
-	OrderBookFactsPayloadKind          = "order_book"
-	OrderBookLevels                    = 5
+	OrderBookFactsPayloadKind = "order_book"
+	OrderBookLevels           = 5
 )
 
 var ErrInvalidOrderBookFactsSnapshot = errors.New("invalid order-book facts snapshot")
@@ -22,19 +22,19 @@ var ErrInvalidOrderBookFactsSnapshot = errors.New("invalid order-book facts snap
 // OrderBookFactsSnapshot 是 Quant 消费的可追溯盘口事实证据。
 // AuthorizationRef 与 SnapshotRef 共同证明这份事实是按什么授权读到的。
 type OrderBookFactsSnapshot struct {
-	SnapshotRef           string
-	AuthorizationRef      string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	Symbol                string
-	ObservedAt            string
-	SystemAsOf            string
-	TradableVolumeShares  int64
-	BidLevels             int
-	AskLevels             int
-	Source                string
-	QualityStatus         string
+	SnapshotRef          string
+	AuthorizationRef     string
+	PayloadKind          string
+	CallerRef            string
+	PurposeCode          string
+	Symbol               string
+	ObservedAt           string
+	SystemAsOf           string
+	TradableVolumeShares int64
+	BidLevels            int
+	AskLevels            int
+	Source               string
+	QualityStatus        string
 }
 
 // Validate 校验证据身份、payload 类型、盘口规模与 PIT 时间。

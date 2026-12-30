@@ -13,7 +13,7 @@ import (
 // Quant 不读 Provider、不接受调用方声称的池内容；只读 Data 已授权、已持久化
 // 且通过双指纹复核的 limit_pool 快照。
 const (
-	LimitPoolFactsPayloadKind          = "limit_pool"
+	LimitPoolFactsPayloadKind = "limit_pool"
 )
 
 const (
@@ -31,22 +31,22 @@ var ErrInvalidLimitPoolFactsSnapshot = errors.New("invalid limit-pool facts snap
 
 // LimitPoolFactsSnapshot 是 Quant 消费的可追溯涨跌停事实证据。
 type LimitPoolFactsSnapshot struct {
-	SnapshotRef           string
-	AuthorizationRef      string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	Symbol                string
-	TradeDate             string
-	ObservedAt            string
-	SystemAsOf            string
-	LimitStatus           string
-	UpPoolTotal           int
-	DownPoolTotal         int
-	UpPoolComplete        bool
-	DownPoolComplete      bool
-	Source                string
-	QualityStatus         string
+	SnapshotRef      string
+	AuthorizationRef string
+	PayloadKind      string
+	CallerRef        string
+	PurposeCode      string
+	Symbol           string
+	TradeDate        string
+	ObservedAt       string
+	SystemAsOf       string
+	LimitStatus      string
+	UpPoolTotal      int
+	DownPoolTotal    int
+	UpPoolComplete   bool
+	DownPoolComplete bool
+	Source           string
+	QualityStatus    string
 }
 
 // Validate 校验身份、状态枚举、完整性自洽与 PIT 时间。
