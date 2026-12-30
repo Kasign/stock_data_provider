@@ -11,16 +11,16 @@ import (
 // 字符串值由 decimal_factor.go 的 big.Rat 精确中间运算、固定 scale=12 与 half-even 舍入生成，
 // 不经 float64 转换，也不接受外部传入的格式化 float64。
 type DecimalQuantMetric struct {
-	MetricCode         string        `json:"metric_code"`
-	Value              *string       `json:"value"`
-	Unit               string        `json:"unit"`
-	Period             string        `json:"period"`
-	SystemAsOf         string        `json:"system_as_of"`
-	QualityStatus      QualityStatus `json:"quality_status"`
-	MetricStatus       Status        `json:"metric_status"`
-	SampleCount        int           `json:"sample_count"`
-	LowerBound         *string       `json:"lower_bound"`
-	UpperBound         *string       `json:"upper_bound"`
+	MetricCode    string        `json:"metric_code"`
+	Value         *string       `json:"value"`
+	Unit          string        `json:"unit"`
+	Period        string        `json:"period"`
+	SystemAsOf    string        `json:"system_as_of"`
+	QualityStatus QualityStatus `json:"quality_status"`
+	MetricStatus  Status        `json:"metric_status"`
+	SampleCount   int           `json:"sample_count"`
+	LowerBound    *string       `json:"lower_bound"`
+	UpperBound    *string       `json:"upper_bound"`
 }
 
 // NewDecimalQuantMetric 将精确因子计算结果转换为固定字段、固定类型的公开指标对象。
