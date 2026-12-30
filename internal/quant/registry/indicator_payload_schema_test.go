@@ -79,7 +79,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 		mutate func(map[string]json.RawMessage) error
 	}{
 		{
-			name:   "wrong metric mapping",
+			name  : "wrong metric mapping",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []map[string]json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -92,7 +92,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "wrong metric order",
+			name  : "wrong metric order",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -105,7 +105,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "too few metrics",
+			name  : "too few metrics",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -116,14 +116,14 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "unknown indicator",
+			name  : "unknown indicator",
 			mutate: func(payload map[string]json.RawMessage) error {
 				payload["indicator_code"] = json.RawMessage("\"unknown\"")
 				return nil
 			},
 		},
 		{
-			name:   "unknown payload field",
+			name  : "unknown payload field",
 			mutate: func(payload map[string]json.RawMessage) error {
 				payload["extra"] = json.RawMessage("true")
 				return nil
@@ -154,16 +154,16 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 	base := []string{"macd_dif", "macd_dea", "macd_histogram"}
 	makeMetric := func(code string) map[string]json.RawMessage {
 		return map[string]json.RawMessage{
-			"metric_code":         json.RawMessage("\"" + code + "\""),
-			"value":               json.RawMessage("null"),
-			"unit":                json.RawMessage("\"fixture_unit\""),
-			"period":              json.RawMessage("\"20d\""),
-			"system_as_of":        json.RawMessage("\"2026-11-12T00:00:00Z\""),
-			"quality_status":      json.RawMessage("\"unknown\""),
-			"metric_status":       json.RawMessage("\"insufficient_sample\""),
+			"metric_code"        : json.RawMessage("\"" + code + "\""),
+			"value"              : json.RawMessage("null"),
+			"unit"               : json.RawMessage("\"fixture_unit\""),
+			"period"             : json.RawMessage("\"20d\""),
+			"system_as_of"       : json.RawMessage("\"2026-11-12T00:00:00Z\""),
+			"quality_status"     : json.RawMessage("\"unknown\""),
+			"metric_status"      : json.RawMessage("\"insufficient_sample\""),
 			"calculation_version": json.RawMessage("\"fixture-v1\""),
-			"lower_bound":         json.RawMessage("null"),
-			"upper_bound":         json.RawMessage("null"),
+			"lower_bound"        : json.RawMessage("null"),
+			"upper_bound"        : json.RawMessage("null"),
 		}
 	}
 	for _, field := range []string{"period", "system_as_of", "quality_status", "metric_status"} {
@@ -195,30 +195,30 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 
 func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t *testing.T) {
 	mappings := map[string][]string{
-		"sma":        {"sma"},
-		"ema":        {"ema"},
-		"return":     {"return"},
+		"sma"       : {"sma"},
+		"ema"       : {"ema"},
+		"return"    : {"return"},
 		"volatility": {"volatility"},
-		"rsi":        {"rsi"},
-		"atr":        {"atr"},
-		"macd":       {"macd_dif", "macd_dea", "macd_histogram"},
-		"bollinger":  {"bollinger_middle", "bollinger_upper", "bollinger_lower"},
+		"rsi"       : {"rsi"},
+		"atr"       : {"atr"},
+		"macd"      : {"macd_dif", "macd_dea", "macd_histogram"},
+		"bollinger" : {"bollinger_middle", "bollinger_upper", "bollinger_lower"},
 	}
 	for indicatorCode, metricCodes := range mappings {
 		t.Run(indicatorCode, func(t *testing.T) {
 			metrics := make([]map[string]json.RawMessage, 0, len(metricCodes))
 			for _, code := range metricCodes {
 				metrics = append(metrics, map[string]json.RawMessage{
-					"metric_code":         json.RawMessage("\"" + code + "\""),
-					"value":               json.RawMessage("null"),
-					"unit":                json.RawMessage("\"fixture_unit\""),
-					"period":              json.RawMessage("\"20d\""),
-					"system_as_of":        json.RawMessage("\"2026-11-12T00:00:00Z\""),
-					"quality_status":      json.RawMessage("\"unknown\""),
-					"metric_status":       json.RawMessage("\"insufficient_sample\""),
+					"metric_code"        : json.RawMessage("\"" + code + "\""),
+					"value"              : json.RawMessage("null"),
+					"unit"               : json.RawMessage("\"fixture_unit\""),
+					"period"             : json.RawMessage("\"20d\""),
+					"system_as_of"       : json.RawMessage("\"2026-11-12T00:00:00Z\""),
+					"quality_status"     : json.RawMessage("\"unknown\""),
+					"metric_status"      : json.RawMessage("\"insufficient_sample\""),
 					"calculation_version": json.RawMessage("\"fixture-v1\""),
-					"lower_bound":         json.RawMessage("null"),
-					"upper_bound":         json.RawMessage("null"),
+					"lower_bound"        : json.RawMessage("null"),
+					"upper_bound"        : json.RawMessage("null"),
 				})
 			}
 			metrics[len(metrics)-1]["metric_code"] = json.RawMessage("\"wrong_metric\"")
@@ -237,26 +237,26 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	count := 5
 	instance := map[string]any{
-		"result_id":    "quant_result:sha256:" + strings.Repeat("a", 64),
-		"result_type":  "indicator",
-		"scope":        "stock",
-		"security_id":  "600000.SH",
+		"result_id"   : "quant_result:sha256:" + strings.Repeat("a", 64),
+		"result_type" : "indicator",
+		"scope"       : "stock",
+		"security_id" : "600000.SH",
 		"system_as_of": "2026-11-23T00:00:00Z",
-		"period":       "5d",
+		"period"      : "5d",
 
 		"parameter_fingerprint": "sha256:sma-parameters",
-		"input_snapshot_refs":   []string{"data_snapshot:sha256:" + strings.Repeat("b", 64)},
-		"quality_status":        "valid",
-		"result_status":         "completed",
-		"authorization_ref":     "authorization-ref:current",
-		"payload":               map[string]any{
+		"input_snapshot_refs"  : []string{"data_snapshot:sha256:" + strings.Repeat("b", 64)},
+		"quality_status"       : "valid",
+		"result_status"        : "completed",
+		"authorization_ref"    : "authorization-ref:current",
+		"payload"              : map[string]any{
 			"indicator_code": "sma",
-			"metrics":        []any{map[string]any{
-				"metric_code":    "sma", "value": "10.5", "unit": "CNY",
-				"period":         "5d", "system_as_of": "2026-11-23T00:00:00Z",
+			"metrics"       : []any{map[string]any{
+				"metric_code"   : "sma", "value": "10.5", "unit": "CNY",
+				"period"        : "5d", "system_as_of": "2026-11-23T00:00:00Z",
 				"quality_status": "valid", "metric_status": "available",
-				"sample_count":   count,
-				"lower_bound":    nil, "upper_bound": nil,
+				"sample_count"  : count,
+				"lower_bound"   : nil, "upper_bound": nil,
 			}},
 		},
 	}
