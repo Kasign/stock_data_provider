@@ -76,16 +76,16 @@ func newOwnerSessionHTTPHandler(composition *ownerSessionComposition, cookie pla
 		authenticator: authenticator, cookie: cookie, resetState: composition.resetState,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/setup", h.setupStatus)
-	mux.HandleFunc("POST /api/v1/owner/setup", h.setupPassword)
-	mux.HandleFunc("POST /api/v1/owner/session", h.login)
-	mux.HandleFunc("POST /api/v1/owner/session/anonymous", h.anonymousSession)
-	mux.HandleFunc("PUT /api/v1/owner/password-login", h.setPasswordLogin)
-	mux.HandleFunc("GET /api/v1/owner/session", h.current)
-	mux.HandleFunc("DELETE /api/v1/owner/session", h.logout)
-	mux.HandleFunc("POST /api/v1/owner/session/rotate", h.rotate)
-	mux.HandleFunc("POST /api/v1/owner/session/csrf", h.refreshCSRF)
-	mux.HandleFunc("PUT /api/v1/owner/password", h.changePassword)
+	mux.HandleFunc("GET /api/owner/setup", h.setupStatus)
+	mux.HandleFunc("POST /api/owner/setup", h.setupPassword)
+	mux.HandleFunc("POST /api/owner/session", h.login)
+	mux.HandleFunc("POST /api/owner/session/anonymous", h.anonymousSession)
+	mux.HandleFunc("PUT /api/owner/password-login", h.setPasswordLogin)
+	mux.HandleFunc("GET /api/owner/session", h.current)
+	mux.HandleFunc("DELETE /api/owner/session", h.logout)
+	mux.HandleFunc("POST /api/owner/session/rotate", h.rotate)
+	mux.HandleFunc("POST /api/owner/session/csrf", h.refreshCSRF)
+	mux.HandleFunc("PUT /api/owner/password", h.changePassword)
 	return mux, nil
 }
 
