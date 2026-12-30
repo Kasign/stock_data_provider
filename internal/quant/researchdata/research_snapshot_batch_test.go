@@ -43,9 +43,9 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 	}
 	outcomeEndDate := outcomeDates[len(outcomeDates)-1]
 	return ResearchDataSnapshot{
-		SnapshotRef:           snapshotRef,
-		PayloadKind:           ResearchDataSnapshotPayloadKind,
-		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
+		SnapshotRef: snapshotRef,
+		PayloadKind: ResearchDataSnapshotPayloadKind,
+		CallerRef:   "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate:           request.DecisionDate,
 		DecisionAsOf:           request.DecisionAsOf.Format(time.RFC3339Nano),
 		ResearchSystemAsOf:     request.ResearchSystemAsOf.Format(time.RFC3339Nano),
@@ -78,9 +78,9 @@ func validResearchSnapshotForBatch(request ResearchDataSnapshotRequest, snapshot
 func validResearchSnapshotBatch() (ResearchDataSnapshotBatchRequest, ResearchDataSnapshotBatch) {
 	request := validResearchSnapshotBatchRequest()
 	return request, ResearchDataSnapshotBatch{
-		BatchSnapshotRef:      "data_snapshot_batch:research:test",
-		PayloadKind:           ResearchDataSnapshotBatchPayloadKind,
-		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
+		BatchSnapshotRef: "data_snapshot_batch:research:test",
+		PayloadKind:      ResearchDataSnapshotBatchPayloadKind,
+		CallerRef:        "service:quant", PurposeCode: ResearchDataPurposeCode,
 		ResearchSystemAsOf: request.Requests[0].ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		Snapshots: []ResearchDataSnapshot{
 			validResearchSnapshotForBatch(request.Requests[0], "data_snapshot:research:2026-12-11"),
