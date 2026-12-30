@@ -36,7 +36,7 @@ type stockQAAskQuestionRequest struct {
 // stockQAConversationItem 是会话列表和详情使用的稳定 HTTP 投影，不暴露 OwnerSubject。
 type stockQAConversationItem struct {
 	ID            string     `json:"conversation_id"`
-	Title string     `json:"title"`
+	Title         string     `json:"title"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	LastMessageAt *time.Time `json:"last_message_at,omitempty"`
