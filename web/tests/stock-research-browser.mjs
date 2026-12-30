@@ -103,21 +103,21 @@ try {
   oldRequestStarted = new Promise(resolve => {
     page.route("**/*", async route => {
       const url = new URL(route.request().url());
-      if (url.pathname.includes("/api/v1/market/hot-stocks")) {
+      if (url.pathname.includes("/api/market/hot-stocks")) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           items: [{ symbol: "600519.SH", name: "贵州茅台", rank: 1, latest_price: 1500, change: 10, change_percent: 1.2, rank_change: 0 }],
           quality_status: "valid", source: "browser-fixture", fetched_at: "2026-11-03T03:00:00Z"
         }) });
         return;
       }
-      if (url.pathname.includes("/api/v1/market/limit-pools")) {
+      if (url.pathname.includes("/api/market/limit-pools")) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           items: [{ symbol: "000001.SZ", name: "平安银行", change_percent: 10, consecutive_boards: 1 }],
           type: "up", total: 1, trade_date: "2026-11-03", quality_status: "valid", source: "browser-fixture", fetched_at: "2026-11-03T03:00:00Z"
         }) });
         return;
       }
-      if (url.pathname.includes("/api/v1/market/dragon-tiger")) {
+      if (url.pathname.includes("/api/market/dragon-tiger")) {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           items: [{ symbol: "300750.SZ", name: "宁德时代", change_percent: 2.1, net_buy_amount_cny: 1000000, deal_amount_cny: 5000000, quality_status: "valid" }],
           trade_date: "2026-11-03", page: 1, returned: 1, source_returned: 1, excluded_non_a_share_count: 0,
@@ -125,7 +125,7 @@ try {
         }) });
         return;
       }
-      if (url.pathname === "/api/v1/market/quotes") {
+      if (url.pathname === "/api/market/quotes") {
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           items: [{
             symbol: "000001.SZ",
@@ -136,7 +136,7 @@ try {
         }) });
         return;
       }
-      if (url.pathname.includes("/api/v1/market/stocks")) {
+      if (url.pathname.includes("/api/market/stocks")) {
         await route.fulfill({
           status: 200, contentType: "application/json",
           body: JSON.stringify({
@@ -153,7 +153,7 @@ try {
         });
         return;
       }
-      if (url.pathname.endsWith("/api/v1/stocks/000001.SZ/profile")) {
+      if (url.pathname.endsWith("/api/stocks/000001.SZ/profile")) {
         crossTabProfileRequestCount += 1;
         if (crossTabProfileRequestCount > 1) {
           await route.fulfill({
@@ -180,7 +180,7 @@ try {
         }
         return;
       }
-      if (url.pathname.includes("/api/v1/stocks/000001.SZ/fundamentals")) {
+      if (url.pathname.includes("/api/stocks/000001.SZ/fundamentals")) {
         markPeriodRequestStarted?.();
         await new Promise(done => { releasePeriodRequest = done; });
         try {
@@ -196,7 +196,7 @@ try {
         }
         return;
       }
-      if (url.pathname.includes("/api/v1/stocks/600519.SH/fundamentals")) {
+      if (url.pathname.includes("/api/stocks/600519.SH/fundamentals")) {
         resolve();
         await new Promise(done => { releaseOldRequest = done; });
         try {
@@ -218,11 +218,11 @@ try {
       const json = (status, body) => route.fulfill({
         status, contentType: "application/json", body: JSON.stringify(body)
       });
-      if (url.pathname.includes("/api/v1/market/latest-trading-day")) {
+      if (url.pathname.includes("/api/market/latest-trading-day")) {
         return json(200, { trading_day: "2026-11-03" });
       }
       // 创建走 Owner Session：幂等键在 body，CSRF 由内存 token 通过 header 发送。
-      if (url.pathname === "/api/v1/researchflow/runs" && route.request().method() === "POST") {
+      if (url.pathname === "/api/researchflow/runs" && route.request().method() === "POST") {
         const payload = route.request().postDataJSON();
         assert.equal(payload.schema_version, "1.1.0");
         assert.equal(payload.template_ref, "quant.research");
@@ -234,20 +234,20 @@ try {
         return json(202, makeRunAggregate({ runRef: "run-research-archive", runStatus: "queued" }));
       }
       // Run/Stage 聚合轮询：无事件分页、无旧 RunResult 完整报告。
-      if (url.pathname === "/api/v1/researchflow/runs/run-research-archive") {
+      if (url.pathname === "/api/researchflow/runs/run-research-archive") {
         return json(200, makeRunAggregate({ runRef: "run-research-archive", runStatus: "succeeded" }));
       }
-      if (url.pathname === "/api/v1/researchflow/runs/run-research-archive/results") {
+      if (url.pathname === "/api/researchflow/runs/run-research-archive/results") {
         return json(200, makeResultsResponse({ runRef: "run-research-archive" }));
       }
       // 市场总览在 Owner Session 恢复成功后才会随视图切换刷新；用同源夹具建立已登录态。
-      if (url.pathname === "/api/v1/owner/setup") {
+      if (url.pathname === "/api/owner/setup") {
         return json(200, { mode: "login" });
       }
-      if (url.pathname === "/api/v1/owner/session") {
+      if (url.pathname === "/api/owner/session") {
         return json(200, { authenticated: true, expires_at: "2026-11-04T04:00:00Z" });
       }
-      if (url.pathname === "/api/v1/owner/session/csrf") {
+      if (url.pathname === "/api/owner/session/csrf") {
         return json(200, { csrf_token: "browser-research-csrf" });
       }
       if (url.pathname.includes("/api/")) {
@@ -476,19 +476,19 @@ try {
   await noCredentialPage.route("**/api/**", async route => {
     const pathname = new URL(route.request().url()).pathname;
     // Owner 会话与业务 Provider 凭据相互独立；本用例只模拟 Owner 已登录。
-    if (pathname === "/api/v1/owner/setup") {
+    if (pathname === "/api/owner/setup") {
       return route.fulfill({
         status: 200, contentType: "application/json",
         body: JSON.stringify({ mode: "login" })
       });
     }
-    if (pathname === "/api/v1/owner/session") {
+    if (pathname === "/api/owner/session") {
       return route.fulfill({
         status: 200, contentType: "application/json",
         body: JSON.stringify({ authenticated: true, expires_at: "2026-11-04T04:00:00Z" })
       });
     }
-    if (pathname === "/api/v1/owner/session/csrf") {
+    if (pathname === "/api/owner/session/csrf") {
       return route.fulfill({
         status: 200, contentType: "application/json",
         body: JSON.stringify({ csrf_token: "browser-research-csrf" })

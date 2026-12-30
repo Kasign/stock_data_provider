@@ -60,10 +60,10 @@ try {
   await page.route("**/*", async route => {
     const p = new URL(route.request().url()).pathname;
     const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-    if (p === "/api/v1/owner/setup" && route.request().method() === "GET") return json(200, { mode: "login" });
-    if (p === "/api/v1/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
-    if (p === "/api/v1/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-outcomes-csrf" });
-    if (p === "/api/v1/researchflow/runs" && route.request().method() === "GET") {
+    if (p === "/api/owner/setup" && route.request().method() === "GET") return json(200, { mode: "login" });
+    if (p === "/api/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
+    if (p === "/api/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-outcomes-csrf" });
+    if (p === "/api/researchflow/runs" && route.request().method() === "GET") {
       return json(200, { schema_version: "1.0.0", items: historyItems, next_cursor: null });
     }
     const attemptsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
