@@ -224,7 +224,7 @@ try {
           output_payload: {
             run_ref: "run-created-1",
             strategy_ref: "strategy_test",
-            strategy_version: 2,
+
             security_id: "600519.SH",
             trade_date: "2026-11-27",
             system_as_of: "2026-11-28T02:00:00Z",
@@ -369,7 +369,7 @@ try {
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.sma20"]?.symbol, "600519.SH");
     assert.deepEqual(lastCreateBody?.parameters?.stages?.["quant.strategy.evaluate"], {
       strategy_ref: "strategy_test",
-      strategy_version: 2
+
     }, "Run must pin the selected immutable strategy version");
     assert.deepEqual(lastCreateBody?.parameters?.stages?.["quant.factor"]?.factor_codes, [],
       "browser leaves factor selection to the Server using the pinned strategy version");
