@@ -15,7 +15,7 @@ import (
 )
 
 // TestResultReadResponseMatchesDocumentedSchema 用真实 handler 响应校验
-// SRV-CTR-001 1.1.0 的文档 Schema，确保契约文档不漂移（规则 4/14）。
+// SRV-CTR-001 current 的文档 Schema，确保契约文档不漂移（规则 4/14）。
 func TestResultReadResponseMatchesDocumentedSchema(t *testing.T) {
 	port := &resultReadHTTPPortStub{envelopes: []quantresult.Envelope{
 		resultReadEnvelope("factor", resultReadFactorPayload(t)),
@@ -31,14 +31,14 @@ func TestResultReadResponseMatchesDocumentedSchema(t *testing.T) {
 	}
 
 	document, err := os.ReadFile(filepath.Join("..", "..", "..",
-		"doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json"))
+		"doc/server/schema/SRV-CTR-001/result-read-response.schema.json"))
 	if err != nil {
 		t.Fatalf("read documented schema: %v", err)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
 	compiler.AssertFormat = true
-	const schemaURL = "https://server.invalid/result-read-response-1.1.0.schema.json"
+	const schemaURL = "https://server.invalid/result-read-response.schema.json"
 	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
 		t.Fatalf("add schema: %v", err)
 	}
@@ -59,13 +59,13 @@ func TestResultReadResponseMatchesDocumentedSchema(t *testing.T) {
 // 与 Go 投影的白名单语义双侧一致（Rule 4：实现与契约同时一致）。
 func TestResultReadSchemaRejectsRiskPayload(t *testing.T) {
 	document, err := os.ReadFile(filepath.Join("..", "..", "..",
-		"doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json"))
+		"doc/server/schema/SRV-CTR-001/result-read-response.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
-	const schemaURL = "https://server.invalid/result-read-response-1.1.0-risk.schema.json"
+	const schemaURL = "urn:kasign:server:srv-ctr-001:result-read-response"
 	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
 		t.Fatal(err)
 	}
