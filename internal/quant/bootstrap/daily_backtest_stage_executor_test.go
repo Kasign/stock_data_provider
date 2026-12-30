@@ -342,7 +342,16 @@ func TestDailyBacktestStageExecutorResetsMetricWindowAfterExcludedTradingDay(t *
 		TradeDate: "2026-01-06", SourceRef: "source_backtest_test", Reason: "invalid_ohlc",
 	}}
 	fixture.snapshot.Payload.CoverageEvidence.ExpectedTradingDays = 12
-	request.Parameters = json.RawMessage(`{"symbol":"600036.SH","start_date":"2026-01-01","end_date":"2026-01-12","limit":100,"strategy_ref":"strategy_backtest_test","config":{"initial_cash":"100000","trade_unit":100,"buy_fee_rate":"0.0003","sell_fee_rate":"0.0003","sell_tax_rate":"0.001","slippage_rate":"0.001","minimum_fee":"5"}}`)
+	var parameters map[string]json.RawMessage
+	if err := json.Unmarshal(request.Parameters, &parameters); err != nil {
+		t.Fatal(err)
+	}
+	parameters["end_date"] = json.RawMessage(`"2026-01-12"`)
+	encodedParameters, err := json.Marshal(parameters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Parameters = encodedParameters
 
 	result, err := executor.ExecuteStage(context.Background(), request)
 	if err != nil {
