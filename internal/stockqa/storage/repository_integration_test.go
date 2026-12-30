@@ -44,8 +44,13 @@ func openStockQAIntegrationDB(t *testing.T) *sql.DB {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("连接 MariaDB 失败: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("执行 StockQA Migration 失败: %v", err)
+	for i, statement := range SchemaStatements() {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("初始化 StockQA Schema 失败（语句 %d）: %v", i+1, err)
+		}
+	}
+	if err := ValidateSchema(ctx, db); err != nil {
+		t.Fatalf("校验 StockQA Schema 失败: %v", err)
 	}
 	return db
 }

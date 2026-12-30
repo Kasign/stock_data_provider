@@ -46,8 +46,10 @@ func TestMariaDBCredentialStoreIntegration(t *testing.T) {
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	tableName := "platform_owner_credentials_it_" + suffix
 	namespace := "platform.security.it." + suffix
-	if err := storage.ApplyMigrations(ctx, db, namespace, ownerCredentialMigrations(tableName)); err != nil {
-		t.Fatalf("apply owner credential migration: %v", err)
+	for i, statement := range ownerCredentialSchemaStatements(tableName) {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			t.Fatalf("initialize owner credential schema statement %d: %v", i+1, err)
+		}
 	}
 	defer db.ExecContext(context.Background(), "DROP TABLE IF EXISTS "+tableName)
 	store, err := newSQLCredentialStore(db, tableName)
