@@ -198,16 +198,12 @@ func TestFundamentalsRevisionHashNormalizesEquivalentOffsetInstants(t *testing.T
 	}
 }
 
-func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
-	migrations := MigrationDefinitions()
-	// V1 是已部署库的历史基线，修改任一语句都会改变 checksum 并让启动校验失败；
-	// 后续结构变更只能追加版本。V2 为共享快照表增加 payload_kind 分流列。
-	if len(migrations) != 3 || migrations[0].Version != 1 || len(migrations[0].Statements) != 17 ||
-		migrations[1].Version != 2 || len(migrations[1].Statements) != 1 ||
-		migrations[2].Version != 3 || len(migrations[2].Statements) != 8 {
-		t.Fatalf("migration baseline = %#v, want V1 schema, V2 snapshot payload kind, and V3 built-in access policies", migrations)
+func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
+	statements := SchemaStatements()
+	if len(statements) != 25 {
+		t.Fatalf("current schema statement count = %d, want 25", len(statements))
 	}
-	schema := strings.Join(migrations[0].Statements, "\n")
+	schema := strings.Join(statements, "\n")
 	for _, table := range []string{
 		"market_data_provider_probe_runs", "market_data_sentiment_snapshots", "market_data_quotes",
 		"market_data_daily_bars", "market_data_daily_bar_versions", "market_data_fundamental_versions",
@@ -218,8 +214,8 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 		"market_data_authorization_decisions", "market_data_authorization_revocations",
 		"market_data_authorization_policy_publications",
 	} {
-		if !strings.Contains(schema, "CREATE TABLE "+table+" (") {
-			t.Errorf("baseline is missing table %s", table)
+		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table+" (") {
+			t.Errorf("current schema is missing table %s", table)
 		}
 	}
 	for _, fragment := range []string{
@@ -229,27 +225,27 @@ func TestMarketDataMigrationDefinitionsExposeCompleteBaseline(t *testing.T) {
 		"turnover_rate DECIMAL(16,8) NULL",
 		"idx_market_bar_revision_identity_asof",
 		"idx_market_fundamental_identity_asof",
+		"payload_kind VARCHAR(48)",
 		"FOREIGN KEY (policy_type, policy_ref, policy_version)",
 		"FOREIGN KEY (authorization_ref) REFERENCES market_data_authorization_decisions",
 	} {
 		if !strings.Contains(schema, fragment) {
-			t.Errorf("baseline is missing final schema fragment %q", fragment)
+			t.Errorf("current schema is missing fragment %q", fragment)
 		}
 	}
-	seed := strings.Join(migrations[2].Statements, "\n")
 	for _, policyRef := range []string{"dailybars-v2-access", "security-status-facts-access", "order-book-facts-access", "limit-pool-facts-access"} {
-		if !strings.Contains(seed, policyRef) {
+		if !strings.Contains(schema, policyRef) {
 			t.Errorf("built-in policy seed is missing %s", policyRef)
 		}
 	}
 	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "WHERE NOT EXISTS", "market_data_current_authorization_policy_versions"} {
-		if !strings.Contains(seed, fragment) {
+		if !strings.Contains(schema, fragment) {
 			t.Errorf("built-in policy seed is missing %q", fragment)
 		}
 	}
-	for _, forbidden := range []string{"IF NOT EXISTS", "ALTER TABLE", "UPDATE market_data_", "uq_market_bar_revision_content", "uq_market_fundamental_revision_content"} {
+	for _, forbidden := range []string{"ALTER TABLE", "UPDATE market_data_", "uq_market_bar_revision_content", "uq_market_fundamental_revision_content"} {
 		if strings.Contains(strings.ToUpper(schema), strings.ToUpper(forbidden)) {
-			t.Errorf("fresh baseline contains obsolete migration fragment %q", forbidden)
+			t.Errorf("current schema contains obsolete fragment %q", forbidden)
 		}
 	}
 }

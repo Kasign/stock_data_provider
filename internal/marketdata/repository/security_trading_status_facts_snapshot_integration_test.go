@@ -25,7 +25,7 @@ func TestMariaDBSecurityTradingStatusFactsSnapshotSharesImmutableStore(t *testin
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer store.Close()
-	if err := applyMigrationsForTest(ctx, store); err != nil {
+	if err := applySchemaForTest(ctx, store); err != nil {
 		t.Fatalf("migrate Data schema: %v", err)
 	}
 	// ValidateSchema 必须能发现 payload_kind 列缺失：否则读取会退化为跨类型串读。
