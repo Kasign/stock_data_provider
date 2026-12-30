@@ -10,7 +10,6 @@
     "unit",
     "precision",
     "range",
-    "algorithm_version",
     "input_requirements",
     "parameters_schema",
     "quality_policy",
@@ -216,11 +215,6 @@
           }
         }
       ]
-    },
-    "algorithm_version": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
     },
     "input_requirements": {
       "type": "array",
