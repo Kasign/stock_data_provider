@@ -36,7 +36,7 @@ func strategyRunSystemAsOf() time.Time {
 func newRunningStrategyRunReader() *strategyRunStageReader {
 	return &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
-		Stages   : []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
+		Stages: []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
 	}}
 }
 
@@ -55,8 +55,8 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 	t.Helper()
 	metricValue := value
 	payload, err := result.NewFactorPayload(factor.DecimalQuantMetric{
-		MetricCode  : "momentum_20d", Value: &metricValue, Unit: "ratio", Period: "20d",
-		SystemAsOf  : systemAsOf, QualityStatus: factor.QualityValid,
+		MetricCode: "momentum_20d", Value: &metricValue, Unit: "ratio", Period: "20d",
+		SystemAsOf: systemAsOf, QualityStatus: factor.QualityValid,
 		MetricStatus: factor.StatusAvailable, SampleCount: 21,
 	})
 	if err != nil {
@@ -72,11 +72,11 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 	}
 	// 测试夹具也按真实生产路径构造 Manifest，避免通过修改 Envelope 字段制造不符合真实读取条件的数据。
 	source, err := manifest.BuildWithPayload(manifest.Input{
-		ResultType          : "factor", Scope: "stock", SecurityID: securityID,
-		TradeDate           : tradeDate, Period: "20d", QualityStatus: "valid",
-		ResultStatus        : "completed",
+		ResultType: "factor", Scope: "stock", SecurityID: securityID,
+		TradeDate: tradeDate, Period: "20d", QualityStatus: "valid",
+		ResultStatus:         "completed",
 		ParameterFingerprint: "sha256:strategy-run-fixture", SystemAsOf: asOf,
-		InputSnapshotRefs   : []string{"snapshot:strategy-run-fixture"},
+		InputSnapshotRefs: []string{"snapshot:strategy-run-fixture"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -92,14 +92,14 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf string) result.Envelope {
 	t.Helper()
 	decision, err := result.NewRiskPayload(risk.Decision{
-		DecisionID    : "risk-decision-strategy-run-fixture",
-		Status        : risk.DecisionUnknown,
+		DecisionID:     "risk-decision-strategy-run-fixture",
+		Status:         risk.DecisionUnknown,
 		RuleSetVersion: "risk-rules.v1",
-		EvaluatedAt   : "2026-12-21T15:00:01Z",
-		SystemAsOf    : systemAsOf,
-		Reasons       : []risk.Reason{{
-			Code        : "fixture_missing_fact", Severity: risk.SeverityBlock,
-			Status      : risk.ReasonUnknown, SafeMessage: "fixture risk fact is unknown",
+		EvaluatedAt:    "2026-12-21T15:00:01Z",
+		SystemAsOf:     systemAsOf,
+		Reasons: []risk.Reason{{
+			Code: "fixture_missing_fact", Severity: risk.SeverityBlock,
+			Status: risk.ReasonUnknown, SafeMessage: "fixture risk fact is unknown",
 			EvidenceRefs: []string{},
 		}},
 		InputRefs: []string{"snapshot:strategy-run-risk-fixture"},
@@ -116,11 +116,11 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 		t.Fatal(err)
 	}
 	source, err := manifest.BuildWithPayload(manifest.Input{
-		ResultType          : "risk", Scope: "stock", SecurityID: securityID,
-		TradeDate           : tradeDate, Period: "1d", QualityStatus: "valid",
-		ResultStatus        : "completed",
+		ResultType: "risk", Scope: "stock", SecurityID: securityID,
+		TradeDate: tradeDate, Period: "1d", QualityStatus: "valid",
+		ResultStatus:         "completed",
 		ParameterFingerprint: "sha256:strategy-run-risk-fixture", SystemAsOf: asOf,
-		InputSnapshotRefs   : []string{"snapshot:strategy-run-risk-fixture"},
+		InputSnapshotRefs: []string{"snapshot:strategy-run-risk-fixture"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -136,9 +136,9 @@ func TestEvaluateStrategyForRunUsesRunFrozenDefinition(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running", SystemAsOf: strategyRunSystemAsOf(),
-		Stages   : []RunStageSnapshot{{
+		Stages: []RunStageSnapshot{{
 			RunRef: "run_123", Ref: "stage_strategy_snapshot",
-			Code  : StrategyEvaluationStageCode, Status: "running",
+			Code: StrategyEvaluationStageCode, Status: "running",
 		}},
 	}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
@@ -171,21 +171,21 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 	}{
 		{
 			name: "another stage code",
-			run : RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
 				RunRef: "run_123", Ref: "stage_other", Code: "quant.factor", Status: "running",
 			}}},
 			ref: "stage_other",
 		},
 		{
 			name: "stage is not running",
-			run : RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
 				RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "queued",
 			}}},
 			ref: "stage_strategy_1",
 		},
 		{
 			name: "running stage already has output",
-			run : func() RunStageSet {
+			run: func() RunStageSet {
 				outputRef := "output_already_written"
 				return RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
 					RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode,
@@ -196,14 +196,14 @@ func TestEvaluateStrategyForRunRejectsUnrelatedOrInactiveStage(t *testing.T) {
 		},
 		{
 			name: "stage belongs to another run",
-			run : RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
+			run: RunStageSet{RunStatus: "running", Stages: []RunStageSnapshot{{
 				RunRef: "run_other", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running",
 			}}},
 			ref: "stage_strategy_1",
 		},
 		{
 			name: "run is already terminal",
-			run : RunStageSet{RunStatus: "succeeded", Stages: []RunStageSnapshot{{
+			run: RunStageSet{RunStatus: "succeeded", Stages: []RunStageSnapshot{{
 				RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running",
 			}}},
 			ref: "stage_strategy_1",
@@ -363,7 +363,7 @@ func TestEvaluateStrategyForRunRejectsMissingFrozenRunSystemAsOf(t *testing.T) {
 	version := testStrategy(strategy.CombineAll)
 	runReader := &strategyRunStageReader{set: RunStageSet{
 		RunStatus: "running",
-		Stages   : []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
+		Stages:    []RunStageSnapshot{{RunRef: "run_123", Ref: "stage_strategy_1", Code: StrategyEvaluationStageCode, Status: "running"}},
 	}}
 	resultReader := &strategyRunResultReader{envelopes: []result.Envelope{
 		newStrategyRunFactorEnvelope(t, testStrategySecurityID, testStrategyTradeDate, testStrategySystemAsOf, "0.08"),
