@@ -182,7 +182,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		ResultType: trendInputResultType, Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: assessed.Period,
 		QualityStatus: string(assessed.QualityStatus), ResultStatus: resultStatus,
-		AlgorithmVersion: trend.CloseTrendAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
+		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
 	payload, err := result.NewTrendPayload(assessed)
