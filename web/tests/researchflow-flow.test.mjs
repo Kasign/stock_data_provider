@@ -115,7 +115,7 @@ test("buildQuantResearchCommand 构造 CreateRun 命令：四 Stage 同一标的
               trendStartDate: "2026-09-01", trendEndDate: "2026-10-30", trendLimit: 61,
               riskTradeDate: "2026-11-25" }
   });
-  assert.equal(command.schema_version, "1.1.0");
+  assert.equal("schema_version" in command, false);
   assert.equal(command.idempotency_key, "research-abc-1");
   assert.equal(command.template_ref, QUANT_RESEARCH_TEMPLATE.ref);
   assert.equal("template_version" in command, false);
@@ -483,7 +483,7 @@ test("buildFactorResearchCommand 构造单日显式证券池并绑定 15:00 上�
     forwardReturnTradingDays: 5,
     adjustmentBasis: "backward_adjusted"
   });
-  assert.equal(command.schema_version, "1.1.0");
+  assert.equal("schema_version" in command, false);
   assert.equal(command.template_ref, FACTOR_RESEARCH_TEMPLATE.ref);
   assert.equal("template_version" in command, false);
   assert.deepEqual(command.input_snapshot_refs, []);
