@@ -136,11 +136,11 @@ func (c *DailyBarsBacktestSnapshotCreator) recordMissingFormalTradingDays(
 func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery, firstBacktestDate string) app.DailyBarsBacktestWarmup {
 	cutoff := query.SystemObservedAtCutoff
 	warmup := app.DailyBarsBacktestWarmup{
-		Status:                 "unavailable", CalendarQualityStatus: app.QualityUnknown,
+		Status: "unavailable", CalendarQualityStatus: app.QualityUnknown,
 		CalendarQualityReasons: []string{}, TradingDates: []string{},
-		CoverageEvidence:       app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
-		Sources:                []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
-		ExcludedBars:           []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
+		CoverageEvidence: app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
+		Sources:          []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
+		ExcludedBars: []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
 	}
 	if c.calendarReader == nil {
 		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_reader_unavailable")

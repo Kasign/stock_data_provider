@@ -30,10 +30,10 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 			t.Fatalf("unexpected PIT identity query: %s %s %s", symbol, date, asOf)
 		}
 		return app.HistoricalSecurityIdentitySnapshot{
-			Symbol:             symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
-			TradeDate:          date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
+			Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+			TradeDate: date, SecurityName: "浦发银行", ListingDate: "1999-11-10",
 			ListingStatusKnown: true, ListedByDate: true, QualityStatus: app.QualityValid,
-			Source:             "security_master", SourceVersion: "v1",
+			Source: "security_master", SourceVersion: "v1",
 		}, nil
 	})
 	var queries []app.DailyBarsQuery
@@ -94,10 +94,10 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 		identityReader: crossSectionalIdentityReaderFunc(func(context.Context, string, string, time.Time) (app.HistoricalSecurityIdentitySnapshot, error) {
 			return app.HistoricalSecurityIdentitySnapshot{}, context.DeadlineExceeded
 		}),
-		barsReader:     barsReader,
+		barsReader: barsReader,
 	}
 	_, security, _, warnings := creator.readCrossSectionalSecurity(context.Background(), "000001", CrossSectionalResearchCreateRequest{
-		DecisionDate:           "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
+		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
 		DecisionAsOf:           time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
 		ResearchSystemAsOf:     time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
@@ -129,13 +129,13 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
 	}
 	return app.DailyBar{
-		Symbol:                  "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
-		AdjustmentMethod:        "test-adjustment-method", Source: "baostock", SourceVersion: "interface-v1",
+		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
+		AdjustmentMethod: "test-adjustment-method", Source: "baostock", SourceVersion: "interface-v1",
 		AdjustmentReferenceDate: crossSectionalTestReferenceDate(basis),
 		QualityStatus:           app.QualityValid,
-		ExactValues:             &app.DailyBarExactValues{
-			Open:         "10.20", High: "10.30", Low: "10.10", Close: "10.25",
-			RawVolume:    "1000", AmountCNY: stringPointer("10250"),
+		ExactValues: &app.DailyBarExactValues{
+			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
+			RawVolume: "1000", AmountCNY: stringPointer("10250"),
 			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
 		},
 	}
@@ -167,24 +167,24 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *test
 	closeValue := "10.25"
 	makeSecurity := func(symbol, featureMethod, outcomeMethod string) app.CrossSectionalResearchSecurity {
 		return app.CrossSectionalResearchSecurity{
-			Membership:                  app.CrossSectionalResearchMembership{
+			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
-				Symbol:     symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
-				SourceRef:  "explicit_symbols", QualityStatus: app.QualityValid,
+				Symbol: symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityValid,
 			},
-			OutcomeBaseClose:            &closeValue, OutcomeBaseTradeDate: "2026-12-24", OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
-			OutcomeBaseSourceRef:        "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
+			OutcomeBaseClose: &closeValue, OutcomeBaseTradeDate: "2026-12-24", OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
+			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
 			OutcomeBaseEvidence:         &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
 			OutcomeBaseAdjustmentMethod: outcomeMethod,
-			FeatureBars:                 []app.CrossSectionalResearchBar{{
-				TradeDate:       "2026-12-24", Close: &closeValue,
+			FeatureBars: []app.CrossSectionalResearchBar{{
+				TradeDate: "2026-12-24", Close: &closeValue,
 				AdjustmentBasis: app.AdjustmentBackward, AdjustmentMethod: featureMethod,
 			}},
-			OutcomeBars:                 []app.CrossSectionalResearchBar{{
-				TradeDate:       "2026-12-25", Close: &closeValue,
+			OutcomeBars: []app.CrossSectionalResearchBar{{
+				TradeDate: "2026-12-25", Close: &closeValue,
 				AdjustmentBasis: app.AdjustmentForward, AdjustmentMethod: outcomeMethod,
 			}},
-			QualityStatus:               app.QualityValid, MissingReasons: []string{},
+			QualityStatus: app.QualityValid, MissingReasons: []string{},
 		}
 	}
 	payload := app.CrossSectionalResearchPayload{
@@ -229,11 +229,11 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMis
 		UniverseComplete:               true,
 		ExpectedMemberCount:            1,
 		QualityStatus:                  app.QualityDegraded,
-		Securities:                     []app.CrossSectionalResearchSecurity{{
-			Membership:     app.CrossSectionalResearchMembership{
+		Securities: []app.CrossSectionalResearchSecurity{{
+			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
-				Symbol:     "600000.SH", StatusOnDecision: "historical_identity_unavailable",
-				SourceRef:  "explicit_symbols", QualityStatus: app.QualityDegraded,
+				Symbol: "600000.SH", StatusOnDecision: "historical_identity_unavailable",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityDegraded,
 			},
 			FeatureBars:    []app.CrossSectionalResearchBar{},
 			OutcomeBars:    []app.CrossSectionalResearchBar{},

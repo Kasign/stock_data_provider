@@ -216,13 +216,13 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 			return CrossSectionalResearchBatchSnapshotReferences{}, err
 		}
 		childRequest := CrossSectionalResearchCreateRequest{
-			Symbols:                  symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
+			Symbols: symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
 			ForwardReturnTradingDays: decision.ForwardReturnTradingDays,
 			RequiredFields:           append([]string(nil), request.RequiredFields...),
 			AllowedProviderCodes:     append([]string(nil), request.AllowedProviderCodes...),
 			DecisionAsOf:             decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
-			FeatureAdjustmentBasis:   request.FeatureAdjustmentBasis,
-			OutcomeAdjustmentBasis:   request.OutcomeAdjustmentBasis,
+			FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+			OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
 		}
 		child, buildErr := c.buildSnapshot(ctx, childRequest, purpose, callerRef, calendar)
 		if buildErr != nil {

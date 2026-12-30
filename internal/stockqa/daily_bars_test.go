@@ -88,11 +88,11 @@ func TestReadDailyBarsPreservesDataSnapshotAndValidatesCutoff(t *testing.T) {
 	cutoff := now
 	reader := &stubDailyBarsReader{
 		snapshot: marketdataapp.DailyBarsSnapshot{
-			Symbol:        "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
 			QualityStatus: marketdataapp.QualityDegraded,
 			Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
-			Bars:          []marketdataapp.DailyBar{{
-				Symbol:          "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
+			Bars: []marketdataapp.DailyBar{{
+				Symbol: "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
 				AdjustmentBasis: marketdataapp.AdjustmentForward, QualityStatus: marketdataapp.QualityValid,
 			}},
 		},
