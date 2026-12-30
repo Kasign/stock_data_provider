@@ -23,7 +23,6 @@ type quantStrategyHTTPHandler struct {
 }
 
 type quantStrategyDefinitionResponse struct {
-	SchemaVersion     string          `json:"schema_version"`
 	StrategyRef       string          `json:"strategy_ref"`
 	CreatedAt         time.Time       `json:"created_at"`
 	UpdatedAt         *time.Time      `json:"updated_at,omitempty"`
@@ -35,18 +34,15 @@ type quantStrategyDefinitionResponse struct {
 }
 
 type quantStrategyListResponse struct {
-	SchemaVersion string                            `json:"schema_version"`
 	Items         []quantStrategyDefinitionResponse `json:"items"`
 	NextCursor    *string                           `json:"next_cursor"`
 }
 
 type quantStrategyCreateRequest struct {
-	SchemaVersion string                           `json:"schema_version"`
 	Definition    quantcontract.StrategyDefinition `json:"definition"`
 }
 
 type quantStrategyUpdateRequest struct {
-	SchemaVersion string                           `json:"schema_version"`
 	Definition    quantcontract.StrategyDefinition `json:"definition"`
 }
 
@@ -119,7 +115,7 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 		next = &value
 	}
 	response := quantStrategyListResponse{
-		SchemaVersion: "2.0.0", Items: make([]quantStrategyDefinitionResponse, 0, len(items)),
+		Items: make([]quantStrategyDefinitionResponse, 0, len(items)),
 		NextCursor: next,
 	}
 	for _, item := range items {
@@ -135,13 +131,6 @@ func (h *quantStrategyHTTPHandler) create(w http.ResponseWriter, r *http.Request
 		if writeRequestBodyTooLarge(w, r, err) {
 			return
 		}
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "quant.strategy_invalid_request",
-			Message: "strategy definition request is invalid",
-		})
-		return
-	}
-	if input.SchemaVersion != "2.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "quant.strategy_invalid_request",
 			Message: "strategy definition request is invalid",
@@ -171,10 +160,6 @@ func (h *quantStrategyHTTPHandler) update(w http.ResponseWriter, r *http.Request
 		if writeRequestBodyTooLarge(w, r, err) {
 			return
 		}
-		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "quant.strategy_invalid_request", Message: "strategy definition request is invalid"})
-		return
-	}
-	if input.SchemaVersion != "2.0.0" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{Class: "validation", Code: "quant.strategy_invalid_request", Message: "strategy definition request is invalid"})
 		return
 	}
@@ -227,7 +212,7 @@ func (h *quantStrategyHTTPHandler) writeError(w http.ResponseWriter, r *http.Req
 func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyDefinitionResponse {
 	updated := value.UpdatedAt
 	return quantStrategyDefinitionResponse{
-		SchemaVersion: "2.0.0", StrategyRef: value.Ref,
+		StrategyRef: value.Ref,
 		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
 		Rules:             append(json.RawMessage(nil), value.Rules...),
