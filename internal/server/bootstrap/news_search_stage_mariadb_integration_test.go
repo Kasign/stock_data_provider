@@ -249,7 +249,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		Stages: []researchflowtemplate.StageDefinition{{
 			Code: newsmodulebootstrap.NewsSearchStageCode, Required: true, Dependencies: []string{},
 			Applicability: researchflowtemplate.ApplicabilityRule{
-				RuleRef: "integration.news.search_candidates.always", RuleVersion: "1.0.0",
+				RuleRef: "integration.news.search_candidates.always",
 			},
 			Retry: retry, Propagation: propagation,
 		}},
