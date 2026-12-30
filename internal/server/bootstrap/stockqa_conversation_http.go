@@ -25,18 +25,18 @@ type stockQAConversationHTTPHandler struct {
 
 // stockQACreateConversationRequest 是浏览器创建空会话时允许提交的字段；Owner 身份由服务端注入。
 type stockQACreateConversationRequest struct {
-	Title         string `json:"title"`
+	Title string `json:"title"`
 }
 
 // stockQAAskQuestionRequest 是问股提交接口唯一接受的输入；不接受角色、状态、Owner 或模型字段。
 type stockQAAskQuestionRequest struct {
-	Question      string `json:"question"`
+	Question string `json:"question"`
 }
 
 // stockQAConversationItem 是会话列表和详情使用的稳定 HTTP 投影，不暴露 OwnerSubject。
 type stockQAConversationItem struct {
 	ID            string     `json:"conversation_id"`
-	Title         string     `json:"title"`
+	Title string     `json:"title"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	LastMessageAt *time.Time `json:"last_message_at,omitempty"`
@@ -164,10 +164,10 @@ func (h *stockQAConversationHTTPHandler) list(w http.ResponseWriter, r *http.Req
 		items = items[:limit]
 	}
 	response := struct {
-		Items         []stockQAConversationItem `json:"items"`
-		NextCursor    string                    `json:"next_cursor,omitempty"`
+		Items      []stockQAConversationItem `json:"items"`
+		NextCursor string                    `json:"next_cursor,omitempty"`
 	}{
-		Items:         make([]stockQAConversationItem, 0, len(items)),
+		Items: make([]stockQAConversationItem, 0, len(items)),
 	}
 	for _, item := range items {
 		response.Items = append(response.Items, projectStockQAConversation(item))
@@ -222,7 +222,7 @@ func (h *stockQAConversationHTTPHandler) create(w http.ResponseWriter, r *http.R
 		return
 	}
 	h.writeJSON(w, http.StatusCreated, struct {
-		Conversation  stockQAConversationItem `json:"conversation"`
+		Conversation stockQAConversationItem `json:"conversation"`
 	}{Conversation: projectStockQAConversation(conversation)})
 }
 
@@ -244,7 +244,7 @@ func (h *stockQAConversationHTTPHandler) get(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	h.writeJSON(w, http.StatusOK, struct {
-		Conversation  stockQAConversationItem `json:"conversation"`
+		Conversation stockQAConversationItem `json:"conversation"`
 	}{Conversation: projectStockQAConversation(conversation)})
 }
 
@@ -295,7 +295,7 @@ func (h *stockQAConversationHTTPHandler) listMessages(w http.ResponseWriter, r *
 		NextAfterSequence *uint64              `json:"next_after_sequence,omitempty"`
 	}{
 		ConversationID: conversationID,
-		Items: make([]stockQAMessageItem, 0, len(messages)),
+		Items:          make([]stockQAMessageItem, 0, len(messages)),
 	}
 	for _, message := range messages {
 		response.Items = append(response.Items, stockQAMessageItem{
@@ -378,7 +378,7 @@ func (h *stockQAConversationHTTPHandler) ask(w http.ResponseWriter, r *http.Requ
 		UserMessage      stockQAMessageItem `json:"user_message"`
 		AssistantMessage stockQAMessageItem `json:"assistant_message"`
 	}{
-		ConversationID: conversationID,
+		ConversationID:   conversationID,
 		UserMessage:      projectStockQAMessage(turn.UserMessage),
 		AssistantMessage: projectStockQAMessage(turn.AssistantMessage),
 	})
