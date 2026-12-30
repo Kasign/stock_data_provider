@@ -14,7 +14,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -34,7 +33,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -54,7 +52,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -74,7 +71,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -94,7 +90,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -114,7 +109,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -134,7 +128,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           },
@@ -146,7 +139,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           },
@@ -158,7 +150,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
@@ -178,7 +169,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           },
@@ -190,7 +180,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           },
@@ -202,7 +191,6 @@
             "system_as_of": "2026-11-12T00:00:00Z",
             "quality_status": "unknown",
             "metric_status": "insufficient_sample",
-            "calculation_version": "fixture-v1",
             "lower_bound": null,
             "upper_bound": null
           }
