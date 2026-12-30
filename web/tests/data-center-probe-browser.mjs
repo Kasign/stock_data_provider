@@ -133,30 +133,30 @@ try {
     const json = (status, body) => route.fulfill({
       status, contentType: "application/json", body: JSON.stringify(body)
     });
-    if (pathname.endsWith("/api/v1/owner/setup") && request.method() === "GET") return json(200, { mode: "login" });
-    if (pathname.endsWith("/api/v1/owner/session") && request.method() === "GET") return json(200, { authenticated: true, expires_at: "2026-11-19T10:00:00Z" });
-    if (pathname.endsWith("/api/v1/owner/session/csrf") && request.method() === "POST") return json(200, { authenticated: true, csrf_token: "browser-probe-csrf" });
+    if (pathname.endsWith("/api/owner/setup") && request.method() === "GET") return json(200, { mode: "login" });
+    if (pathname.endsWith("/api/owner/session") && request.method() === "GET") return json(200, { authenticated: true, expires_at: "2026-11-19T10:00:00Z" });
+    if (pathname.endsWith("/api/owner/session/csrf") && request.method() === "POST") return json(200, { authenticated: true, csrf_token: "browser-probe-csrf" });
     if (pathname.endsWith("/healthz")) return json(200, { status: "ok" });
     if (pathname.endsWith("/readyz")) return json(200, {
       status: "ready",
       dependencies: { "server.storage.mariadb": "ok", "server.storage.redis": "ok" }
     });
-    if (pathname.endsWith("/api/v1/data-sources/probe/history")) {
+    if (pathname.endsWith("/api/data-sources/probe/history")) {
       historyRequests += 1;
       if (historyUnavailable) return json(503, { error: { code: "probe_history_unavailable", message: "探测历史存储不可用" } });
       return json(200, { total: probeRequests ? 2 : 1, items: probeRequests ? [currentRun, oldRun] : [oldRun] });
     }
-    if (pathname.endsWith("/api/v1/data-sources/probe") && request.method() === "POST") {
+    if (pathname.endsWith("/api/data-sources/probe") && request.method() === "POST") {
       probeRequests += 1;
       probeRequestBody = request.postDataJSON();
       probeRequestHeaders = request.headers();
       if (probeRequests > 1) return json(500, { error: { code: "probe_persist_failed", message: "探测结果持久化失败" } });
       return json(200, currentRun);
     }
-    if (pathname.endsWith("/api/v1/data-sources/diagnostics")) {
+    if (pathname.endsWith("/api/data-sources/diagnostics")) {
       return json(200, { items: [], scope: ["quote", "daily_bars"], observed_from: "in_process_circuit_breaker" });
     }
-    if (pathname.endsWith("/api/v1/data-sources")) {
+    if (pathname.endsWith("/api/data-sources")) {
       return json(200, { sources: [{ name: "eastmoney", enabled: true, quote_capable: true }] });
     }
     return json(200, {});

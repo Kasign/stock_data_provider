@@ -55,19 +55,19 @@ try {
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     // Owner 会话与行情 Provider 凭据独立；本测试只隔离行情 API，不应关闭 Owner 登录入口。
-    if (url.pathname === "/api/v1/owner/setup" && route.request().method() === "GET") {
+    if (url.pathname === "/api/owner/setup" && route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "login" }) });
       return;
     }
-    if (url.pathname === "/api/v1/owner/session" && route.request().method() === "GET") {
+    if (url.pathname === "/api/owner/session" && route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, expires_at: "2099-12-31T23:59:59Z" }) });
       return;
     }
-    if (url.pathname === "/api/v1/owner/session/csrf" && route.request().method() === "POST") {
+    if (url.pathname === "/api/owner/session/csrf" && route.request().method() === "POST") {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ csrf_token: "market-stocks-lifecycle-csrf" }) });
       return;
     }
-    if (url.pathname === "/api/v1/market/stocks") {
+    if (url.pathname === "/api/market/stocks") {
       const pageNumber = Number(url.searchParams.get("page") || 1);
       const pageSize = Number(url.searchParams.get("page_size") || 50);
       const adjustment = url.searchParams.get("adjustment") || "forward_adjusted";

@@ -123,10 +123,10 @@ try {
         legacyCalls += 1;
         return json(410, { error: "legacy analysis endpoint is retired" });
       }
-      if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
-      if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
-      if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
-      if (pathname === "/api/v1/owner/researchflow/templates" && method === "GET") {
+      if (pathname === "/api/owner/setup") return json(200, { mode: "login" });
+      if (pathname === "/api/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
+      if (pathname === "/api/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/owner/researchflow/templates" && method === "GET") {
         return json(200, {
           templates: [
             { template_ref: "quant.factor.research", template_version: "1.0.0" },
@@ -135,7 +135,7 @@ try {
           complete_report_available: false
         });
       }
-      if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
+      if (pathname === "/api/researchflow/runs" && method === "GET") {
         return json(200, {
           schema_version: "1.0.0",
           items: [{
@@ -148,7 +148,7 @@ try {
           next_cursor: null
         });
       }
-      if (pathname === "/api/v1/owner/quant/strategies" && method === "GET") {
+      if (pathname === "/api/owner/quant/strategies" && method === "GET") {
         strategyListReads += 1;
         return json(200, {
           schema_version: "2.0.0",
@@ -175,10 +175,10 @@ try {
         });
       }
 
-      if (pathname === "/api/v1/market/latest-trading-day" && method === "GET") {
+      if (pathname === "/api/market/latest-trading-day" && method === "GET") {
         return json(200, { trading_day: "2026-11-27" });
       }
-      if (pathname === "/api/v1/researchflow/runs" && method === "POST") {
+      if (pathname === "/api/researchflow/runs" && method === "POST") {
         let requestBody = {};
         try { requestBody = JSON.parse(route.request().postData() || "{}"); } catch {}
         if (requestBody.template_ref === "quant.factor.research" ||
@@ -218,10 +218,10 @@ try {
           stages
         });
       }
-      if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.backtest/output") {
+      if (pathname === "/api/researchflow/runs/run-created-1/stages/quant.backtest/output") {
         return json(404, { error: "backtest stage is not part of this Run" });
       }
-      if (pathname === "/api/v1/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
+      if (pathname === "/api/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
         return json(200, {
           schema_version: "1.1.0",
           run_ref: "run-created-1",
@@ -480,10 +480,10 @@ try {
       const pathname = url.pathname;
       const method = route.request().method();
       const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-      if (pathname === "/api/v1/owner/setup") return json(200, { mode: "login" });
-      if (pathname === "/api/v1/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
-      if (pathname === "/api/v1/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
-      if (pathname === "/api/v1/researchflow/runs" && method === "GET") {
+      if (pathname === "/api/owner/setup") return json(200, { mode: "login" });
+      if (pathname === "/api/owner/session" && method === "GET") return json(200, { authenticated: true, expires_at: "2026-11-28T12:00:00Z" });
+      if (pathname === "/api/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
+      if (pathname === "/api/researchflow/runs" && method === "GET") {
         return json(200, {
           schema_version: "1.0.0",
           items: [{

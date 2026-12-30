@@ -18,7 +18,7 @@ async function withFetch(handler, fn) {
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "admin-csrf" });
     }
     return handler(record);
@@ -46,8 +46,8 @@ test("news evidence 单条读取走 GET 且不传 CSRF，列表走 POST 且带 C
     await listNewsEvidence(settings, { page_size: 20, filters: {} });
   });
   assert.deepEqual(seen.map((r) => [r.method, r.url]), [
-    ["GET", "/api/v1/owner/news/evidence/news-1"],
-    ["POST", "/api/v1/owner/news/evidence"]
+    ["GET", "/api/owner/news/evidence/news-1"],
+    ["POST", "/api/owner/news/evidence"]
   ]);
   // 单条读取是 GET，不携带 CSRF；列表是 POST，携带 CSRF 且不携带 Authorization。
   const get = seen[0];

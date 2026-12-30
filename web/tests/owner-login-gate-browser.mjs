@@ -9,12 +9,12 @@ const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const contentTypes = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8" };
 const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", "http://127.0.0.1");
-  if (url.pathname.endsWith("/api/v1/owner/setup") && request.method === "GET") {
+  if (url.pathname.endsWith("/api/owner/setup") && request.method === "GET") {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ schema_version: "1.0.0", mode: "login" }));
     return;
   }
-  if (url.pathname.endsWith("/api/v1/owner/session") && request.method === "GET") {
+  if (url.pathname.endsWith("/api/owner/session") && request.method === "GET") {
     response.writeHead(401, { "content-type": "application/json" });
     response.end(JSON.stringify({ error: { class: "unauthenticated", code: "server.session_unauthenticated", message: "未登录" } }));
     return;
