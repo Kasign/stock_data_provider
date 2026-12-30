@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
@@ -24,13 +23,13 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open MariaDB: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
+	if err := applyMigrationsForTest(ctx, store); err != nil {
 		store.Close()
-		t.Fatalf("first migration: %v", err)
+		t.Fatalf("initialize current schema: %v", err)
 	}
 	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
 		store.Close()
-		t.Fatalf("idempotent migration: %v", err)
+		t.Fatalf("repeat schema initialization: %v", err)
 	}
 
 	symbol := fmt.Sprintf("T%014d", time.Now().UnixNano()%100000000000000)
