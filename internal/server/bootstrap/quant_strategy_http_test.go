@@ -117,14 +117,14 @@ func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
 func TestQuantStrategyHTTPRequiresOwnerSession(t *testing.T) {
 	definitions := &quantStrategyDefinitionsStub{}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, definitions)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/quant/strategies", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated status = %d, want %d", response.Code, http.StatusUnauthorized)
 	}
 
-	request = httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
+	request = httptest.NewRequest(http.MethodGet, "/api/owner/quant/strategies", nil)
 	request.AddCookie(cookie)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -149,7 +149,7 @@ func TestQuantStrategyHTTPCreatesAndOverwritesCurrentDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/quant/strategies", bytes.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/quant/strategies", bytes.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -162,7 +162,7 @@ func TestQuantStrategyHTTPCreatesAndOverwritesCurrentDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request = httptest.NewRequest(http.MethodPut, "/api/v1/owner/quant/strategies/strategy_test", bytes.NewReader(updateBody))
+	request = httptest.NewRequest(http.MethodPut, "/api/owner/quant/strategies/strategy_test", bytes.NewReader(updateBody))
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(cookie)
 	response = httptest.NewRecorder()
@@ -179,7 +179,7 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 	}
 	stub := &quantStrategyDefinitionsStub{items: []quantcontract.StrategySummary{item}}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies?limit=1", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/quant/strategies?limit=1", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -195,7 +195,7 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 	}
 
 	stub.getErr = quantstrategy.ErrInvalidReference
-	request = httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies/invalid%20ref", nil)
+	request = httptest.NewRequest(http.MethodGet, "/api/owner/quant/strategies/invalid%20ref", nil)
 	request.AddCookie(cookie)
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -207,7 +207,7 @@ func TestQuantStrategyHTTPListCursorAndErrorMapping(t *testing.T) {
 func TestQuantStrategyHTTPRejectsMalformedInputBeforeApplicationCall(t *testing.T) {
 	stub := &quantStrategyDefinitionsStub{}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/quant/strategies", strings.NewReader(`{"name":"x","unexpected":true}`))
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/quant/strategies", strings.NewReader(`{"name":"x","unexpected":true}`))
 	request.Header.Set("Content-Type", "application/json")
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -222,7 +222,7 @@ func TestQuantStrategyHTTPStoredDefinitionCorruptionIsServerError(t *testing.T) 
 		listErr: errors.Join(quantcontract.ErrStrategyStoredDefinitionCorrupt, quantcontract.ErrStrategyInvalidDefinition),
 	}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/quant/strategies", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/quant/strategies", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

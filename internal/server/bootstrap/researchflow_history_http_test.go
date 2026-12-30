@@ -54,7 +54,7 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs?limit=1", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs?limit=1", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -84,9 +84,9 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 
 func TestResearchflowHistoryRouteRejectsInvalidLimitAndCursor(t *testing.T) {
 	for _, target := range []string{
-		"/api/v1/researchflow/runs?limit=0",
-		"/api/v1/researchflow/runs?limit=51",
-		"/api/v1/researchflow/runs?cursor=not-a-valid-cursor",
+		"/api/researchflow/runs?limit=0",
+		"/api/researchflow/runs?limit=51",
+		"/api/researchflow/runs?cursor=not-a-valid-cursor",
 	} {
 		t.Run(target, func(t *testing.T) {
 			list := &researchflowHTTPListRunsStub{}

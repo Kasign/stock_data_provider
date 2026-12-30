@@ -70,7 +70,7 @@ func TestResearchflowReportRouteReturnsPersistedReportVerbatim(t *testing.T) {
 	}}
 	handler, cookie := newReportRouteTestHandler(t, stub)
 
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_report/result", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_report/result", nil)
 	addResearchflowOwnerCookie(request, cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -126,7 +126,7 @@ func TestResearchflowReportRouteMapsMissingReportAndDenial(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			stub := &researchflowReportReadStub{err: test.err}
 			handler, cookie := newReportRouteTestHandler(t, stub)
-			request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_missing/result", nil)
+			request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_missing/result", nil)
 			addResearchflowOwnerCookie(request, cookie)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -146,7 +146,7 @@ func TestResearchflowReportRouteRejectsBearerCredentials(t *testing.T) {
 		Payload: json.RawMessage(`{"run_ref":"run_report"}`),
 	}}
 	handler, _ := newReportRouteTestHandler(t, stub)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_report/result", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_report/result", nil)
 	request.Header.Set("Authorization", "Bearer "+strings.Repeat("b", 43))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

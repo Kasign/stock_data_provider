@@ -22,7 +22,7 @@ func TestResultReadResponseMatchesDocumentedSchema(t *testing.T) {
 		resultReadEnvelope("risk", nil),
 	}}
 	handler := &researchflowHTTPHandler{resultRead: port}
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 	request.SetPathValue("run_ref", "run-1")
 	response := httptest.NewRecorder()
 	handler.getResults(response, request)

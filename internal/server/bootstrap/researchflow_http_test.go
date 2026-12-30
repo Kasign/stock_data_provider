@@ -37,7 +37,7 @@ func TestResearchflowHTTPHandlerRequiresOwnerSessionAndRejectsBearer(t *testing.
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1", nil)
+			request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1", nil)
 			if test.authorization != "" {
 				request.Header.Set("Authorization", test.authorization)
 			}
@@ -110,7 +110,7 @@ func TestResearchflowHTTPGenericFailureLogsRequestContextAndInternalError(t *tes
 	previousLogger := slog.Default()
 	slog.SetDefault(logger)
 	t.Cleanup(func() { slog.SetDefault(previousLogger) })
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", nil)
+	request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", nil)
 	request = request.WithContext(observability.WithRequestID(request.Context(), "req_researchflow_test"))
 	response := httptest.NewRecorder()
 
@@ -124,7 +124,7 @@ func TestResearchflowHTTPGenericFailureLogsRequestContextAndInternalError(t *tes
 		"Researchflow HTTP 请求失败",
 		"req_researchflow_test",
 		"POST",
-		"/api/v1/researchflow/runs",
+		"/api/researchflow/runs",
 		"database transaction failed",
 	} {
 		if !strings.Contains(logs.String(), expected) {
@@ -149,7 +149,7 @@ func TestResearchflowHTTPErrorMappingPreservesStatusAndCode(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1", nil)
+			request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1", nil)
 			response := httptest.NewRecorder()
 			(&researchflowHTTPHandler{}).writeError(response, request, test.err)
 			if response.Code != test.wantStatus {
@@ -279,7 +279,7 @@ func TestResearchflowHTTPRoutesExecuteApplicationUseCases(t *testing.T) {
 	handler, cookie, create, get, cancel := newResearchflowHTTPRouteTestHandler(t)
 
 	createBody := `{"idempotency_key":"idem_http","template_ref":"daily","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{}}`
-	createRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(createBody))
+	createRequest := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(createBody))
 	createRequest.Header.Set("Content-Type", "application/json")
 	addResearchflowOwnerCookie(createRequest, cookie)
 	createResponse := httptest.NewRecorder()
@@ -291,7 +291,7 @@ func TestResearchflowHTTPRoutesExecuteApplicationUseCases(t *testing.T) {
 		t.Fatalf("CreateRun Application command was not preserved: calls=%d command=%+v", create.calls, create.command)
 	}
 
-	getRequest := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_get", nil)
+	getRequest := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_get", nil)
 	addResearchflowOwnerCookie(getRequest, cookie)
 	getResponse := httptest.NewRecorder()
 	handler.ServeHTTP(getResponse, getRequest)
@@ -300,7 +300,7 @@ func TestResearchflowHTTPRoutesExecuteApplicationUseCases(t *testing.T) {
 		t.Fatalf("GetRun use case input mismatch: calls=%d run_ref=%q", get.calls, get.runRef)
 	}
 
-	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs/run_cancel/cancel", nil)
+	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs/run_cancel/cancel", nil)
 	addResearchflowOwnerCookie(cancelRequest, cookie)
 	cancelResponse := httptest.NewRecorder()
 	handler.ServeHTTP(cancelResponse, cancelRequest)
@@ -324,7 +324,7 @@ func TestResearchflowCreateRouteRejectsInvalidJSONRequests(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			handler, cookie, create, _, _ := newResearchflowHTTPRouteTestHandler(t)
-			request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(test.body))
+			request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(test.body))
 			if test.contentType != "" {
 				request.Header.Set("Content-Type", test.contentType)
 			}
@@ -344,7 +344,7 @@ func TestResearchflowCreateRouteRejectsInvalidJSONRequests(t *testing.T) {
 func TestResearchflowHTTPRoutesMapApplicationErrors(t *testing.T) {
 	handler, cookie, _, get, cancel := newResearchflowHTTPRouteTestHandler(t)
 	get.err = researchflowbootstrap.ErrRunAccessDenied
-	getRequest := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_denied", nil)
+	getRequest := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_denied", nil)
 	addResearchflowOwnerCookie(getRequest, cookie)
 	getResponse := httptest.NewRecorder()
 	handler.ServeHTTP(getResponse, getRequest)
@@ -353,7 +353,7 @@ func TestResearchflowHTTPRoutesMapApplicationErrors(t *testing.T) {
 	}
 
 	cancel.err = researchflowbootstrap.ErrRunNotFound
-	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs/run_missing/cancel", nil)
+	cancelRequest := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs/run_missing/cancel", nil)
 	addResearchflowOwnerCookie(cancelRequest, cookie)
 	cancelResponse := httptest.NewRecorder()
 	handler.ServeHTTP(cancelResponse, cancelRequest)
@@ -364,7 +364,7 @@ func TestResearchflowHTTPRoutesMapApplicationErrors(t *testing.T) {
 
 func TestResearchflowHTTPRouteRejectsBearerAuthentication(t *testing.T) {
 	handler, cookie, _, _, _ := newResearchflowHTTPRouteTestHandler(t)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_1", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_1", nil)
 	request.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 43))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -372,7 +372,7 @@ func TestResearchflowHTTPRouteRejectsBearerAuthentication(t *testing.T) {
 		t.Fatalf("Bearer authentication was not rejected by the route middleware: status=%d body=%s", response.Code, response.Body.String())
 	}
 
-	ambiguous := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run_1", nil)
+	ambiguous := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run_1", nil)
 	ambiguous.Header.Set("Authorization", "Bearer "+strings.Repeat("a", 43))
 	addResearchflowOwnerCookie(ambiguous, cookie)
 	ambiguousResponse := httptest.NewRecorder()
@@ -386,7 +386,7 @@ func TestResearchflowCancelRouteRejectsRequestBody(t *testing.T) {
 	handler, cookie, _, _, cancel := newResearchflowHTTPRouteTestHandler(t)
 	request := httptest.NewRequest(
 		http.MethodPost,
-		"/api/v1/researchflow/runs/run_cancel/cancel",
+		"/api/researchflow/runs/run_cancel/cancel",
 		strings.NewReader(`{"reason":"user_cancelled"}`),
 	)
 	addResearchflowOwnerCookie(request, cookie)
@@ -426,7 +426,7 @@ func TestResearchflowCreatePreparesRiskFactsBeforeCreateRun(t *testing.T) {
 		},
 	}
 	body := `{"idempotency_key":"idem_preflight","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
@@ -453,7 +453,7 @@ func TestResearchflowCreateContinuesWhenRiskFactPreparationFails(t *testing.T) {
 		},
 	}
 	body := `{"idempotency_key":"idem_preflight_failure","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
@@ -480,7 +480,7 @@ func TestResearchflowCreateContinuesWhenProviderPreparationDeadlineIsLocal(t *te
 		},
 	}
 	body := `{"idempotency_key":"idem_preflight_provider_timeout","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
@@ -506,7 +506,7 @@ func TestResearchflowCreateStopsWhenRunContextIsCancelled(t *testing.T) {
 	body := `{"idempotency_key":"idem_preflight_cancelled","template_ref":"quant.research","template_version":"1.0.0","input_snapshot_refs":[],"parameters":{"stages":{"quant.risk":{"symbol":"600519.SH","trade_date":"2026-12-04"}}}}`
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/researchflow/runs", strings.NewReader(body)).WithContext(ctx)
+	request := httptest.NewRequest(http.MethodPost, "/api/researchflow/runs", strings.NewReader(body)).WithContext(ctx)
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.create(response, request)
@@ -544,7 +544,7 @@ func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T)
 	}}
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 	request := httptest.NewRequest(http.MethodGet,
-		"/api/v1/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
+		"/api/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
 	request.SetPathValue("run_ref", "run_strategy")
 	request.SetPathValue("stage_code", "quant.strategy.evaluate")
 	response := httptest.NewRecorder()

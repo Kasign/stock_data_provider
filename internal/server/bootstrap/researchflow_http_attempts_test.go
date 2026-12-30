@@ -44,7 +44,7 @@ func TestResearchflowHTTPAttemptsRouteReturnsPersistedHistoryProjection(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/attempts", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/attempts", nil)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
