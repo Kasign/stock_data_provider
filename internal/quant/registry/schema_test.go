@@ -11,7 +11,7 @@ import (
 
 func readQuantSchema(t *testing.T, name string) []byte {
 	t.Helper()
-	path:= filepath.Join("..", "..", "..", "doc", "quant", "schema", name)
+	path := filepath.Join("..", "..", "..", "doc", "quant", "schema", name)
 	document, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read schema %s: %v", path, err)
@@ -20,8 +20,8 @@ func readQuantSchema(t *testing.T, name string) []byte {
 }
 
 func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry:= validEntry("momentum_20d")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	entry := validEntry("momentum_20d")
 	entry.SampleCount.RequiredInMetric = true
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -52,7 +52,7 @@ func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
 		{"missing counting rule", func(p *SampleCountPolicy) { p.CountingRule = "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			candidate:= validEntry("momentum_20d")
+			candidate := validEntry("momentum_20d")
 			tc.mutate(&candidate.SampleCount)
 			raw, err := json.Marshal(candidate)
 			if err != nil {
@@ -66,30 +66,30 @@ func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
 }
 
 func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
-	cases:= []struct {
+	cases := []struct {
 		name     string
 		instance string
 		invalid  string
 	}{
 		{
-			name:     "QNT-CTR-001-registry-entry.schema.json",
+			name    : "QNT-CTR-001-registry-entry.schema.json",
 			instance: mustJSON(t, validEntry("momentum_20d")),
-			invalid:  `{"code":"momentum_20d","unexpected":true}`,
+			invalid : `{"code":"momentum_20d","unexpected":true}`,
 		},
 		{
-			name:     "QNT-CTR-002-indicator-parameters.schema.json",
+			name    : "QNT-CTR-002-indicator-parameters.schema.json",
 			instance: `{"indicator_code":"sma","parameters":{"window":5}}`,
-			invalid:  `{"indicator_code":"sma","parameters":{"window":0}}`,
+			invalid : `{"indicator_code":"sma","parameters":{"window":0}}`,
 		},
 		{
-			name:     "QNT-CTR-003-factor-parameters.schema.json",
+			name    : "QNT-CTR-003-factor-parameters.schema.json",
 			instance: `{"factor_code":"momentum_20d","parameters":{}}`,
-			invalid:  `{"factor_code":"momentum_20d","parameters":{"window":20}}`,
+			invalid : `{"factor_code":"momentum_20d","parameters":{"window":20}}`,
 		},
 		{
-			name:     "QNT-CTR-004-quant-result-ref.schema.json",
+			name    : "QNT-CTR-004-quant-result-ref.schema.json",
 			instance: `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","security_id":"security-1","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-			invalid:  `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+			invalid : `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 		},
 	}
 
@@ -110,8 +110,8 @@ func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
 }
 
 func TestIndicatorParameterSchemaEnforcesWindowAndAnnualizationBounds(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
-	invalid:= []string{
+	schema := compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
+	invalid := []string{
 		`{"indicator_code":"sma","parameters":{"window":1001}}`,
 		`{"indicator_code":"ema","parameters":{"window":1001,"seed_method":"sma"}}`,
 		`{"indicator_code":"return","parameters":{"window":1001,"return_basis":"simple"}}`,
@@ -129,7 +129,7 @@ func TestIndicatorParameterSchemaEnforcesWindowAndAnnualizationBounds(t *testing
 		}
 	}
 
-	valid:= []string{
+	valid := []string{
 		`{"indicator_code":"sma","parameters":{"window":1000}}`,
 		`{"indicator_code":"ema","parameters":{"window":1000,"seed_method":"sma"}}`,
 		`{"indicator_code":"return","parameters":{"window":1000,"return_basis":"simple"}}`,
@@ -147,7 +147,7 @@ func TestIndicatorParameterSchemaEnforcesWindowAndAnnualizationBounds(t *testing
 }
 
 func TestCompileJSONSchemaRejectsUnsupportedDraftAndExternalReferences(t *testing.T) {
-	cases:= []string{
+	cases := []string{
 		`{"$schema":"http://json-schema.org/draft-07/schema#","type":"object","additionalProperties":false}`,
 		`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"properties":{"value":{"$ref":"https://example.com/value.json"}}}`,
 		`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`,
@@ -160,7 +160,7 @@ func TestCompileJSONSchemaRejectsUnsupportedDraftAndExternalReferences(t *testin
 }
 
 func TestEntryValidateRejectsInvalidParameterSchema(t *testing.T) {
-	entry:= validEntry("momentum_20d")
+	entry := validEntry("momentum_20d")
 	entry.ParametersSchema = json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`)
 	if err := entry.Validate(); err == nil {
 		t.Fatal("expected open-root parameter schema to be rejected")
@@ -177,29 +177,29 @@ func mustJSON(t *testing.T, value any) string {
 }
 
 func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T) {
-	contracts:= []struct {
+	contracts := []struct {
 		name       string
 		directory  string
 		schemaFile string
 		codeField  string
 	}{
 		{
-			name:       "indicator",
-			directory:  filepath.Join("..", "..", "..", "doc", "quant", "golden", "indicator"),
+			name      : "indicator",
+			directory : filepath.Join("..", "..", "..", "doc", "quant", "golden", "indicator"),
 			schemaFile: "QNT-CTR-002-indicator-parameters.schema.json",
-			codeField:  "indicator_code",
+			codeField : "indicator_code",
 		},
 		{
-			name:       "factor",
-			directory:  filepath.Join("..", "..", "..", "doc", "quant", "golden", "factor"),
+			name      : "factor",
+			directory : filepath.Join("..", "..", "..", "doc", "quant", "golden", "factor"),
 			schemaFile: "QNT-CTR-003-factor-parameters.schema.json",
-			codeField:  "factor_code",
+			codeField : "factor_code",
 		},
 	}
 
 	for _, contract := range contracts {
 		t.Run(contract.name, func(t *testing.T) {
-			schema:= compileQuantSchemaFile(t, contract.schemaFile)
+			schema := compileQuantSchemaFile(t, contract.schemaFile)
 			files, err := filepath.Glob(filepath.Join(contract.directory, "*.golden.json"))
 			if err != nil {
 				t.Fatalf("list Golden fixtures: %v", err)
@@ -222,7 +222,7 @@ func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T)
 					if err := json.Unmarshal(content, &fixture); err != nil {
 						t.Fatalf("decode Golden fixture: %v", err)
 					}
-					code:= fixture.IndicatorCode
+					code := fixture.IndicatorCode
 					if contract.codeField == "factor_code" {
 						code = fixture.FactorCode
 					}
@@ -252,9 +252,9 @@ func compileQuantSchemaFile(t *testing.T, name string) *jsonschema.Schema {
 }
 
 func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 
-	decimalEntry:= validEntry("decimal_metric")
+	decimalEntry := validEntry("decimal_metric")
 	decimalEntry.ValueType = ValueTypeDecimalString
 	decimalEntry.Precision.Tolerance = json.RawMessage(`"0.000001"`)
 	decimalEntry.Range = NumericRange{
@@ -277,7 +277,7 @@ func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
 		t.Fatal("decimal_string entry with numeric tolerance unexpectedly passed")
 	}
 
-	integerEntry:= validEntry("integer_metric")
+	integerEntry := validEntry("integer_metric")
 	integerEntry.ValueType = ValueTypeInteger
 	integerEntry.Precision.MaxFractionDigits = 0
 	integerEntry.Precision.Tolerance = json.RawMessage("1")
@@ -303,19 +303,19 @@ func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
 }
 
 func TestIndicatorParameterSchemaEnforcesOneOfCodeAndParameters(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
-	valid:= []byte(`{"indicator_code":"sma","parameters":{"window":5}}`)
+	schema := compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
+	valid := []byte(`{"indicator_code":"sma","parameters":{"window":5}}`)
 	if err := validateJSONSchemaInstance(schema, valid); err != nil {
 		t.Fatalf("valid SMA parameters rejected: %v", err)
 	}
-	mismatched:= []byte(`{"indicator_code":"macd","parameters":{"window":5}}`)
+	mismatched := []byte(`{"indicator_code":"macd","parameters":{"window":5}}`)
 	if err := validateJSONSchemaInstance(schema, mismatched); err == nil {
 		t.Fatal("MACD code with SMA parameters unexpectedly passed oneOf")
 	}
 }
 
 func TestCompileJSONSchemaRejectsInvalidUTF8(t *testing.T) {
-	document:= append([]byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"description":"`), 0xff)
+	document := append([]byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","additionalProperties":false,"description":"`), 0xff)
 	document = append(document, []byte(`"}`)...)
 	if _, err := compileJSONSchema(document); err == nil {
 		t.Fatal("schema containing invalid UTF-8 unexpectedly compiled")
@@ -327,7 +327,7 @@ func TestValidateJSONSchemaInstanceRejectsInvalidUTF8(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	instance:= append([]byte(`{"value":"`), 0xff)
+	instance := append([]byte(`{"value":"`), 0xff)
 	instance = append(instance, []byte(`"}`)...)
 	if err := validateJSONSchemaInstance(schema, instance); err == nil {
 		t.Fatal("instance containing invalid UTF-8 unexpectedly passed")
@@ -335,37 +335,37 @@ func TestValidateJSONSchemaInstanceRejectsInvalidUTF8(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	cases:= []struct {
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	cases := []struct {
 		name   string
 		mutate func(*Entry)
 	}{
 		{
-			name:   "unbounded range cannot include bounds",
+			name  : "unbounded range cannot include bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Unbounded = true
 			},
 		},
 		{
-			name:   "bounded range requires both bounds",
+			name  : "bounded range requires both bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Maximum = nil
 			},
 		},
 		{
-			name:   "input fields must be unique",
+			name  : "input fields must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Fields = []string{"close", "close"}
 			},
 		},
 		{
-			name:   "quality states must be unique",
+			name  : "quality states must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Quality = []string{"valid", "valid"}
 			},
 		},
 		{
-			name:   "metric code must match the registered code pattern",
+			name  : "metric code must match the registered code pattern",
 			mutate: func(entry *Entry) {
 				entry.Code = "Momentum-20D"
 			},
@@ -374,7 +374,7 @@ func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T)
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry:= validEntry("momentum_20d")
+			entry := validEntry("momentum_20d")
 			tc.mutate(&entry)
 			encoded, err := json.Marshal(entry)
 			if err != nil {
@@ -388,35 +388,35 @@ func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T)
 }
 
 func TestIndicatorAndFactorSchemasEnforceNumericAndEmptyParameterBoundaries(t *testing.T) {
-	indicatorSchema:= compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
-	validVolatility:= []byte(`{"indicator_code":"volatility","parameters":{"window":20,"return_basis":"simple","annualization_factor":252}}`)
+	indicatorSchema := compileQuantSchemaFile(t, "QNT-CTR-002-indicator-parameters.schema.json")
+	validVolatility := []byte(`{"indicator_code":"volatility","parameters":{"window":20,"return_basis":"simple","annualization_factor":252}}`)
 	if err := validateJSONSchemaInstance(indicatorSchema, validVolatility); err != nil {
 		t.Fatalf("valid volatility parameters rejected: %v", err)
 	}
-	zeroAnnualization:= []byte(`{"indicator_code":"volatility","parameters":{"window":20,"return_basis":"simple","annualization_factor":0}}`)
+	zeroAnnualization := []byte(`{"indicator_code":"volatility","parameters":{"window":20,"return_basis":"simple","annualization_factor":0}}`)
 	if err := validateJSONSchemaInstance(indicatorSchema, zeroAnnualization); err == nil {
 		t.Fatal("zero annualization_factor unexpectedly passed exclusiveMinimum")
 	}
 
-	factorSchema:= compileQuantSchemaFile(t, "QNT-CTR-003-factor-parameters.schema.json")
-	validFactor:= []byte(`{"factor_code":"momentum_20d","parameters":{}}`)
+	factorSchema := compileQuantSchemaFile(t, "QNT-CTR-003-factor-parameters.schema.json")
+	validFactor := []byte(`{"factor_code":"momentum_20d","parameters":{}}`)
 	if err := validateJSONSchemaInstance(factorSchema, validFactor); err != nil {
 		t.Fatalf("valid empty Factor parameters rejected: %v", err)
 	}
 	for _, code := range []string{"ma20_distance", "momentum_5d"} {
-		instance:= []byte(`{"factor_code":"` + code + `","parameters":{}}`)
+		instance := []byte(`{"factor_code":"` + code + `","parameters":{}}`)
 		if err := validateJSONSchemaInstance(factorSchema, instance); err != nil {
 			t.Errorf("valid first-batch factor %s rejected by QNT-CTR-003: %v", code, err)
 		}
 	}
-	nonEmptyFactor:= []byte(`{"factor_code":"momentum_20d","parameters":{"window":20}}`)
+	nonEmptyFactor := []byte(`{"factor_code":"momentum_20d","parameters":{"window":20}}`)
 	if err := validateJSONSchemaInstance(factorSchema, nonEmptyFactor); err == nil {
 		t.Fatal("non-empty Factor parameters unexpectedly passed maxProperties")
 	}
 }
 
 func TestCompileJSONSchemaRejectsDuplicateObjectKeys(t *testing.T) {
-	document:= []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","type":"array","additionalProperties":false}`)
+	document := []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","type":"array","additionalProperties":false}`)
 	if _, err := compileJSONSchema(document); err == nil {
 		t.Fatal("schema with duplicate type keys unexpectedly compiled")
 	}
@@ -427,16 +427,16 @@ func TestValidateJSONSchemaInstanceRejectsDuplicateObjectKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases:= []struct {
+	cases := []struct {
 		name     string
 		instance []byte
 	}{
 		{
-			name:     "duplicate top-level key",
+			name    : "duplicate top-level key",
 			instance: []byte(`{"value":1,"value":2}`),
 		},
 		{
-			name:     "duplicate nested key after escape decoding",
+			name    : "duplicate nested key after escape decoding",
 			instance: []byte(`{"nested":{"a":1,"\u0061":2}}`),
 		},
 	}
@@ -450,7 +450,7 @@ func TestValidateJSONSchemaInstanceRejectsDuplicateObjectKeys(t *testing.T) {
 }
 
 func TestFirstFactorQuantMetricSchemaValidatesGoldenAndRejectsInvalidStates(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
 	files, err := filepath.Glob(filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor", "*.golden.json"))
 	if err != nil {
 		t.Fatalf("list factor QuantMetric Golden fixtures: %v", err)
@@ -467,7 +467,7 @@ func TestFirstFactorQuantMetricSchemaValidatesGoldenAndRejectsInvalidStates(t *t
 			t.Errorf("Golden %s violates QNT-CTR-004: %v", filepath.Base(path), err)
 		}
 	}
-	invalid:= []string{
+	invalid := []string{
 		`{"metric_code":"momentum_20d","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T00:00:00Z","quality_status":"valid","metric_status":"available","sample_count":21,"lower_bound":null,"upper_bound":null}`,
 		`{"metric_code":"momentum_20d","value":0.2,"unit":"ratio","period":"60d","system_as_of":"2026-11-09T00:00:00Z","quality_status":"valid","metric_status":"available","sample_count":21,"lower_bound":null,"upper_bound":null}`,
 		`{"metric_code":"momentum_20d","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T00:00:00Z","quality_status":"unknown","metric_status":"available","sample_count":21,"lower_bound":null,"upper_bound":null}`,
@@ -487,8 +487,8 @@ func TestFirstFactorQuantMetricSchemaValidatesGoldenAndRejectsInvalidStates(t *t
 }
 
 func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
-	base:= func(code, period, status string, count int) map[string]any {
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
+	base := func(code, period, status string, count int) map[string]any {
 		return map[string]any{
 			"metric_code":   code, "value": nil, "unit": "ratio", "period": period,
 			"system_as_of":  "2026-11-09T00:00:00Z", "quality_status": "valid",
@@ -496,7 +496,7 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 			"sample_count":  count, "lower_bound": nil, "upper_bound": nil,
 		}
 	}
-	valid:= []map[string]any{
+	valid := []map[string]any{
 		base("momentum_20d", "20d", "insufficient_data", 20),
 		base("momentum_60d", "60d", "insufficient_data", 60),
 		base("volatility_20d", "20d", "insufficient_data", 19),
@@ -512,7 +512,7 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 			t.Errorf("valid insufficient-data boundary rejected: %s: %v", encoded, err)
 		}
 	}
-	invalid:= []map[string]any{
+	invalid := []map[string]any{
 		base("momentum_20d", "60d", "insufficient_data", 20),
 		base("momentum_60d", "20d", "insufficient_data", 60),
 		base("volatility_20d", "60d", "insufficient_data", 19),
@@ -536,16 +536,16 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 }
 
 func TestFirstFactorQuantMetricSchemaAllowsDegradedAvailabilityForRegistryPolicyGate(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
-	instance:= []byte(`{"metric_code":"momentum_20d","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T00:00:00Z","quality_status":"degraded","metric_status":"available","sample_count":21,"lower_bound":null,"upper_bound":null}`)
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
+	instance := []byte(`{"metric_code":"momentum_20d","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T00:00:00Z","quality_status":"degraded","metric_status":"available","sample_count":21,"lower_bound":null,"upper_bound":null}`)
 	if err := validateJSONSchemaInstance(schema, instance); err != nil {
 		t.Fatalf("structurally valid degraded metric rejected before Registry quality_policy gate: %v", err)
 	}
 }
 
 func TestQuantResultRefSchemaEnforcesConditionalAndReferenceConstraints(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-ref.schema.json")
-	invalid:= []string{
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-ref.schema.json")
+	invalid := []string{
 		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1","snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00+08:00","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
@@ -559,8 +559,8 @@ func TestQuantResultRefSchemaEnforcesConditionalAndReferenceConstraints(t *testi
 }
 
 func TestRiskDecisionSchemaValidatesGoldenAndFailClosedStructure(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
-	goldenPath:= filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "risk-decision.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "risk-decision.golden.json")
 	golden, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read RiskDecision Golden: %v", err)
@@ -568,7 +568,7 @@ func TestRiskDecisionSchemaValidatesGoldenAndFailClosedStructure(t *testing.T) {
 	if err := validateJSONSchemaInstance(schema, golden); err != nil {
 		t.Fatalf("RiskDecision Golden violates schema: %v", err)
 	}
-	invalid:= []string{
+	invalid := []string{
 		`{"decision_id":"d1","status":"allow","rule_set_version":"1.0.0","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[],"input_refs":[]}`,
 		`{"decision_id":"d1","status":"pass","rule_set_version":"1.0.0","evaluated_at":"2026-11-09T01:00:00+08:00","system_as_of":"2026-11-09T00:59:00Z","reasons":[],"input_refs":[]}`,
 		`{"decision_id":"d1","status":"pass","rule_set_version":"1.0.0","evaluated_at":"2026-11-09T01:00:00.000Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[],"input_refs":[]}`,
@@ -586,8 +586,8 @@ func TestRiskDecisionSchemaValidatesGoldenAndFailClosedStructure(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	cases:= []struct {
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	cases := []struct {
 		name   string
 		mutate func(*Entry)
 	}{
@@ -604,7 +604,7 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry:= validEntry("sample_metric")
+			entry := validEntry("sample_metric")
 			tc.mutate(&entry)
 			if err := entry.Validate(); err == nil {
 				t.Fatal("Go Entry.Validate unexpectedly accepted non-canonical text")
@@ -621,8 +621,8 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry:= validEntry("sample_metric")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	entry := validEntry("sample_metric")
 	encoded, err := json.Marshal(entry)
 	if err != nil {
 		t.Fatal(err)
@@ -641,8 +641,8 @@ func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.
 }
 
 func TestRegistryEntrySchemaValidatesUnavailableConditionItems(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry:= validEntry("sample_metric")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	entry := validEntry("sample_metric")
 	entry.QualityPolicy.UnavailableConditions = []string{" "}
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -662,20 +662,20 @@ func TestRegistryEntrySchemaValidatesUnavailableConditionItems(t *testing.T) {
 }
 
 func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	cases:= []struct {
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	cases := []struct {
 		name   string
 		mutate func(*Entry)
 	}{
 		{
-			name:   "range ordering is a Go cross-field semantic constraint",
+			name  : "range ordering is a Go cross-field semantic constraint",
 			mutate: func(e *Entry) {
 				e.Range.Minimum = json.RawMessage("2")
 				e.Range.Maximum = json.RawMessage("1")
 			},
 		},
 		{
-			name:   "declared fractional precision is enforced by Go",
+			name  : "declared fractional precision is enforced by Go",
 			mutate: func(e *Entry) {
 				e.Precision.MaxFractionDigits = 2
 				e.Precision.Tolerance = json.RawMessage("0.001")
@@ -684,7 +684,7 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry:= validEntry("sample_metric")
+			entry := validEntry("sample_metric")
 			tc.mutate(&entry)
 			encoded, err := json.Marshal(entry)
 			if err != nil {
@@ -701,8 +701,8 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 }
 
 func TestRegistryEntrySchemaRejectsNegativeNumericTolerance(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry:= validEntry("sample_metric")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
+	entry := validEntry("sample_metric")
 	entry.Precision.Tolerance = json.RawMessage("-0.000001")
 	encoded, err := json.Marshal(entry)
 	if err != nil {

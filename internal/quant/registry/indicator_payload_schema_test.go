@@ -11,8 +11,8 @@ import (
 )
 
 func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
-	goldenPath:= filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read Indicator Payload Golden: %v", err)
@@ -48,8 +48,8 @@ func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
 }
 
 func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
-	goldenPath:= filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatal(err)
@@ -74,12 +74,12 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 		t.Fatal("MACD Golden fixture is missing")
 	}
 
-	mutations:= []struct {
+	mutations := []struct {
 		name   string
 		mutate func(map[string]json.RawMessage) error
 	}{
 		{
-			name:   "wrong metric mapping",
+			name  : "wrong metric mapping",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []map[string]json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -92,7 +92,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "wrong metric order",
+			name  : "wrong metric order",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -105,7 +105,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "too few metrics",
+			name  : "too few metrics",
 			mutate: func(payload map[string]json.RawMessage) error {
 				var metrics []json.RawMessage
 				if err := json.Unmarshal(payload["metrics"], &metrics); err != nil {
@@ -116,14 +116,14 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 			},
 		},
 		{
-			name:   "unknown indicator",
+			name  : "unknown indicator",
 			mutate: func(payload map[string]json.RawMessage) error {
 				payload["indicator_code"] = json.RawMessage("\"unknown\"")
 				return nil
 			},
 		},
 		{
-			name:   "unknown payload field",
+			name  : "unknown payload field",
 			mutate: func(payload map[string]json.RawMessage) error {
 				payload["extra"] = json.RawMessage("true")
 				return nil
@@ -151,8 +151,8 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 }
 
 func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
-	base:= []string{"macd_dif", "macd_dea", "macd_histogram"}
-	makeMetric:= func(code string) map[string]json.RawMessage {
+	base := []string{"macd_dif", "macd_dea", "macd_histogram"}
+	makeMetric := func(code string) map[string]json.RawMessage {
 		return map[string]json.RawMessage{
 			"metric_code":         json.RawMessage("\"" + code + "\""),
 			"value":               json.RawMessage("null"),
@@ -168,7 +168,7 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 	}
 	for _, field := range []string{"period", "system_as_of", "quality_status", "metric_status"} {
 		t.Run(field, func(t *testing.T) {
-			items:= []map[string]json.RawMessage{makeMetric(base[0]), makeMetric(base[1]), makeMetric(base[2])}
+			items := []map[string]json.RawMessage{makeMetric(base[0]), makeMetric(base[1]), makeMetric(base[2])}
 			items[2][field] = json.RawMessage("\"drift\"")
 			raw, err := json.Marshal(map[string]any{"indicator_code": "macd", "metrics": items})
 			if err != nil {
@@ -180,7 +180,7 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 		})
 	}
 	t.Run("sample_count", func(t *testing.T) {
-		items:= []map[string]json.RawMessage{makeMetric(base[0]), makeMetric(base[1]), makeMetric(base[2])}
+		items := []map[string]json.RawMessage{makeMetric(base[0]), makeMetric(base[1]), makeMetric(base[2])}
 		items[0]["sample_count"] = json.RawMessage("3")
 		items[2]["sample_count"] = json.RawMessage("4")
 		raw, err := json.Marshal(map[string]any{"indicator_code": "macd", "metrics": items})
@@ -194,7 +194,7 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 }
 
 func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t *testing.T) {
-	mappings:= map[string][]string{
+	mappings := map[string][]string{
 		"sma":        {"sma"},
 		"ema":        {"ema"},
 		"return":     {"return"},
@@ -206,7 +206,7 @@ func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t 
 	}
 	for indicatorCode, metricCodes := range mappings {
 		t.Run(indicatorCode, func(t *testing.T) {
-			metrics:= make([]map[string]json.RawMessage, 0, len(metricCodes))
+			metrics := make([]map[string]json.RawMessage, 0, len(metricCodes))
 			for _, code := range metricCodes {
 				metrics = append(metrics, map[string]json.RawMessage{
 					"metric_code":         json.RawMessage("\"" + code + "\""),
@@ -234,9 +234,9 @@ func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t 
 }
 
 func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
-	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
-	count:= 5
-	instance:= map[string]any{
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
+	count := 5
+	instance := map[string]any{
 		"result_id":    "quant_result:sha256:" + strings.Repeat("a", 64),
 		"result_type":  "indicator",
 		"scope":        "stock",
