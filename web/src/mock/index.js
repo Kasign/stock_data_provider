@@ -176,7 +176,6 @@ export function mockResponse(path, { method = "GET", body } = {}) {
       if (["pending", "blocked"].includes(stage.status)) return [];
       const failed = stage.status === "failed";
       return [{
-        schema_version: "1.0.0",
         attempt_ref: runRef + "-attempt-" + (index + 1),
         run_ref: runRef,
         stage_ref: stage.stage_ref,
@@ -188,7 +187,7 @@ export function mockResponse(path, { method = "GET", body } = {}) {
         output_ref: stage.status === "succeeded" ? stage.output_ref : null
       }];
     });
-    return mockDelay({ schema_version: "1.0.0", run_ref: runRef, attempts });
+    return mockDelay({ run_ref: runRef, attempts });
   }
   const runMatch = clean.match(/^\/api\/v1\/researchflow\/runs\/([^/]+)(\/results)?$/);
   if (runMatch) {

@@ -755,14 +755,12 @@ export function mockRunAggregate(runRef = "run-mock-0001", status = "succeeded")
     failed: ["succeeded", "failed", "blocked", "blocked"]
   }[status] || ["succeeded", "succeeded", "succeeded", "succeeded"];
   const run = {
-    schema_version: "1.0.0",
     run_ref: runRef,
     status,
     version: 3,
     system_as_of: now,
     deadline_at: now,
     template_ref: "quant.research",
-    template_version: "1.0.0",
     template_fingerprint: "mock-fingerprint",
     input_snapshot_refs: ["mock://snapshot/1"],
     result_summary_ref: "mock://summary/1",
@@ -774,7 +772,6 @@ export function mockRunAggregate(runRef = "run-mock-0001", status = "succeeded")
     finished_at: now
   };
   const stages = ["quant.sma20", "quant.factor", "quant.trend", "quant.risk"].map((code, index) => ({
-    schema_version: "1.0.0",
     stage_ref: runRef + "-s" + (index + 1),
     run_ref: runRef,
     stage_code: code,
@@ -793,7 +790,6 @@ export function mockRunAggregate(runRef = "run-mock-0001", status = "succeeded")
     diagnostic_refs: []
   }));
   return {
-    schema_version: "1.0.0",
     run,
     stages,
     result_summary: {
@@ -823,7 +819,6 @@ export function mockRunResults(runRef = "run-mock-0001") {
     ...(payload === undefined ? {} : { payload })
   });
   return {
-    schema_version: "1.1.0",
     resource_kind: "authorized_domain_results",
     run_ref: runRef,
     results: [
