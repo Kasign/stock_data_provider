@@ -11,7 +11,7 @@ import (
 )
 
 func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
-	schema: = compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
 	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestIndicatorResultPayloadSchemaAndGolden(t *testing.T) {
 }
 
 func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *testing.T) {
-	schema: = compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-indicator-result-payload.schema.json")
 	goldenPath := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "indicator-payload.golden.json")
 	document, err := os.ReadFile(goldenPath)
 	if err != nil {
@@ -151,7 +151,7 @@ func TestIndicatorResultPayloadSchemaRejectsWrongMappingAndUnknownFields(t *test
 }
 
 func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
-	base: = []string{"macd_dif", "macd_dea", "macd_histogram"}
+	base := []string{"macd_dif", "macd_dea", "macd_histogram"}
 	makeMetric := func(code string) map[string]json.RawMessage {
 		return map[string]json.RawMessage{
 			"metric_code": json.RawMessage("\"" + code + "\""),
@@ -234,8 +234,8 @@ func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t 
 }
 
 func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
-	schema: = compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
-	count:  = 5
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
+	count := 5
 	instance := map[string]any{
 		"result_id": "quant_result:sha256:" + strings.Repeat("a", 64),
 		"result_type": "indicator",
