@@ -367,6 +367,7 @@ func (s *Service) CreateContext(ctx context.Context, command CreateContextComman
 		return ResearchContext{}, applicationFault(fault.ClassInternal, "research_clock_invalid", "Research application clock is invalid", nil)
 	}
 	value := researchcontext.Context{
+		ContextID: id, ContextVersion: 1, CreatedAt: now,
 		ResearchQuestion: command.ResearchQuestion, Scope: researchcontext.Scope(command.Scope),
 		SubjectRefs: cloneStrings(command.SubjectRefs), SystemAsOf: command.SystemAsOf,
 		SectionRefs: toDomainSections(command.SectionRefs), QualitySummary: toDomainQuality(command.QualitySummary),
