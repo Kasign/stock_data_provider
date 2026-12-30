@@ -13,7 +13,6 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 
 	"example.com/stock-analysis-flow/internal/news/app"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 // TestNewsPublishedAtPITMariaDBIntegration 验证精确时间和日期级时间的历史准入边界。
@@ -34,7 +33,7 @@ func TestNewsPublishedAtPITMariaDBIntegration(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatalf("apply News migrations: %v", err)
 	}
 	repository, err := NewMySQLRepository(db)
@@ -176,7 +175,7 @@ func TestNewsPublishedDatePITMariaDBIntegration(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, "news", Migrations()); err != nil {
+	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatalf("apply News migrations: %v", err)
 	}
 	repository, err := NewMySQLRepository(db)
