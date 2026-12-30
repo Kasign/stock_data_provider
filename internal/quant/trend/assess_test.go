@@ -25,16 +25,16 @@ func assessEvidence(t *testing.T, values [4]string, statuses [4]metric.Status, s
 		}
 		sampleCount := samples[index]
 		evidence[index] = metric.Metric{
-			MetricCode   : codes[index],
-			Value        : value,
-			Unit         : "ratio",
-			Period       : periods[index],
-			SystemAsOf   : assessSystemAsOf().Format(time.RFC3339Nano),
+			MetricCode:    codes[index],
+			Value:         value,
+			Unit:          "ratio",
+			Period:        periods[index],
+			SystemAsOf:    assessSystemAsOf().Format(time.RFC3339Nano),
 			QualityStatus: metric.QualityValid,
-			MetricStatus : statuses[index],
-			SampleCount  : &sampleCount,
-			LowerBound   : json.RawMessage("null"),
-			UpperBound   : json.RawMessage("null"),
+			MetricStatus:  statuses[index],
+			SampleCount:   &sampleCount,
+			LowerBound:    json.RawMessage("null"),
+			UpperBound:    json.RawMessage("null"),
 		}
 	}
 	return evidence
