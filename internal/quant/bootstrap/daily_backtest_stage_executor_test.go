@@ -207,9 +207,9 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		},
 	}
 	definition := quantcontract.StrategyDefinition{
-		Name: "回测链路测试策略",
-		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"-1"}]}}`),
-		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
+		Name:            "回测链路测试策略",
+		Rules:           json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"-1"}]}}`),
+		ParameterSchema: json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
 	strategyValue := quantstrategy.Strategy{Ref: "strategy_backtest_test", Definition: definition}
 	metricRegistry, err := registry.NewProductionRegistry()
