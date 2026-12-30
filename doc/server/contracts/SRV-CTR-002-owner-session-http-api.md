@@ -20,20 +20,20 @@
 
 ## 2. 公共路径与方法
 
-Root Server 同源 API 前缀固定为 `/api/v1/owner`：
+Root Server 同源 API 前缀固定为 `/api/owner`：
 
 | 方法 | 路径 | 用途 | 允许身份 |
 |---|---|---|---|
-| GET | `/api/v1/owner/setup` | 查询当前应显示首次设置、强制重设或正常登录 | anonymous |
-| POST | `/api/v1/owner/setup` | 首次设置或按启动配置强制重设密码，并建立 Session | anonymous（Origin/Host 必须匹配） |
-| POST | `/api/v1/owner/session` | 使用 Owner 密码登录并创建 Session | anonymous |
-| GET | `/api/v1/owner/session` | 查询当前 Session 状态 | owner_session |
-| POST | `/api/v1/owner/session/csrf` | 页面刷新后原子轮换并恢复 CSRF Token | owner_session（Origin/Host 必须匹配；不要求旧 CSRF） |
-| DELETE | `/api/v1/owner/session` | 撤销当前 Session 并清除 Cookie | owner_session |
-| POST | `/api/v1/owner/session/rotate` | 轮换当前 Session Token 与 CSRF Token | owner_session |
-| PUT | `/api/v1/owner/password` | 修改已启用密码登录时的密码 | owner_session |
-| POST | `/api/v1/owner/session/anonymous` | 密码登录关闭时创建免密 Owner Session | anonymous（Origin/Host 必须匹配） |
-| PUT | `/api/v1/owner/password-login` | 关闭密码登录，或设置新密码后重新开启 | owner_session + CSRF |
+| GET | `/api/owner/setup` | 查询当前应显示首次设置、强制重设或正常登录 | anonymous |
+| POST | `/api/owner/setup` | 首次设置或按启动配置强制重设密码，并建立 Session | anonymous（Origin/Host 必须匹配） |
+| POST | `/api/owner/session` | 使用 Owner 密码登录并创建 Session | anonymous |
+| GET | `/api/owner/session` | 查询当前 Session 状态 | owner_session |
+| POST | `/api/owner/session/csrf` | 页面刷新后原子轮换并恢复 CSRF Token | owner_session（Origin/Host 必须匹配；不要求旧 CSRF） |
+| DELETE | `/api/owner/session` | 撤销当前 Session 并清除 Cookie | owner_session |
+| POST | `/api/owner/session/rotate` | 轮换当前 Session Token 与 CSRF Token | owner_session |
+| PUT | `/api/owner/password` | 修改已启用密码登录时的密码 | owner_session |
+| POST | `/api/owner/session/anonymous` | 密码登录关闭时创建免密 Owner Session | anonymous（Origin/Host 必须匹配） |
+| PUT | `/api/owner/password-login` | 关闭密码登录，或设置新密码后重新开启 | owner_session + CSRF |
 
 首次设置与强制重设通过本契约的同源 HTTP 路由完成；不再提供 `owner-init` 命令、初始化 Secret 文件或手工挂载流程。是否允许首次设置由数据库 Credential 状态和 `OWNER_PASSWORD_SETUP_ENABLED` 启动配置共同决定；该配置默认 true，首次设置成功后当前进程立即关闭初始化入口。若部署者显式关闭且数据库尚无 Credential，状态返回 `setup_blocked`。
 
@@ -41,7 +41,7 @@ Root Server 同源 API 前缀固定为 `/api/v1/owner`：
 
 ### 3.0 首次设置、重设状态与密码设置
 
-`GET /api/v1/owner/setup`
+`GET /api/owner/setup`
 
 - anonymous，只读返回当前 WebUI 应展示的认证模式；响应不包含 Credential、密码哈希或 Session 材料。
 - 数据库尚无 Owner Credential 且 `OWNER_PASSWORD_SETUP_ENABLED=true` 时返回 `{"schema_version":"1.0.0","mode":"setup_required"}`；配置为 false 时返回 `setup_blocked`。
@@ -50,7 +50,7 @@ Root Server 同源 API 前缀固定为 `/api/v1/owner`：
 - 已有 Credential 且启动配置为 false 时返回 `{"schema_version":"1.0.0","mode":"login"}`。
 - 必须设置 `Cache-Control: no-store`。
 
-`POST /api/v1/owner/setup`
+`POST /api/owner/setup`
 
 请求：
 
@@ -76,7 +76,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.1 登录
 
-`POST /api/v1/owner/session`
+`POST /api/owner/session`
 
 请求：
 
@@ -96,7 +96,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.2 当前 Session 状态
 
-`GET /api/v1/owner/session`
+`GET /api/owner/session`
 
 - 只接受 owner_session；必须完成 Cookie、Session、CredentialVersion 校验。
 - 返回 HTTP 200：`{"schema_version":"1.0.0","authenticated":true,"expires_at":"<RFC3339Nano UTC>"}`。
@@ -105,7 +105,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.3 登出
 
-`DELETE /api/v1/owner/session`
+`DELETE /api/owner/session`
 
 - 必须通过 owner_session、Origin/Host 和 CSRF 校验。
 - 成功撤销当前 Session，返回 HTTP 204，并以相同 Cookie Name/Path/Domain/Secure/SameSite 属性清除 Cookie。
@@ -113,7 +113,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.4 Session 轮换
 
-`POST /api/v1/owner/session/rotate`
+`POST /api/owner/session/rotate`
 
 - 必须通过 owner_session、Origin/Host 和当前 CSRF 校验。
 - 成功原子撤销旧 Token 并创建新 Token；保留 created_at、credential_version、absolute_expires_at；更新 CSRF Token。
@@ -122,7 +122,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.5 修改密码
 
-`PUT /api/v1/owner/password`
+`PUT /api/owner/password`
 
 请求：
 
@@ -138,12 +138,12 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ### 3.6 密码登录开关与免密访问
 
-`POST /api/v1/owner/session/anonymous`
+`POST /api/owner/session/anonymous`
 
 - 仅当数据库中的 `password_login_enabled=false` 时允许调用；严格校验 Host 与 Origin。
 - 成功创建普通 Owner Session，仍使用 HttpOnly Cookie、CSRF Token、CredentialVersion 和现有 Owner API 授权链；不会绕过业务 API 的 Session 校验。
 
-`PUT /api/v1/owner/password-login`
+`PUT /api/owner/password-login`
 
 请求：
 ```json
@@ -157,7 +157,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 - 必须是当前有效 Owner Session，且通过 Origin/Host 与 CSRF 校验。
 - enabled=false：关闭密码登录，不删除密码凭据，不撤销现有 Session；此后任何能访问网页的人都可以创建免密 Owner Session 并使用 Owner 功能。
 - enabled=true：必须同时提供新密码（至少 8 个 Unicode 字符，UTF-8 不超过 1024 字节）；不验证旧密码，直接更新密码并递增 CredentialVersion，旧 Session 全部失效，当前浏览器收到新的 Session Cookie 和 CSRF Token。
-- 若当前 `password_login_enabled=true`，该接口返回 409，不得用“重新开启”路径替换现有密码；已启用状态下修改密码必须调用 `PUT /api/v1/owner/password` 并验证 current_password。
+- 若当前 `password_login_enabled=true`，该接口返回 409，不得用“重新开启”路径替换现有密码；已启用状态下修改密码必须调用 `PUT /api/owner/password` 并验证 current_password。
 - 关闭后重新开启始终重新设置密码，不尝试恢复旧密码。
 - 密码登录开关持久化在 MariaDB，服务重启后保持；登录接口在开关关闭时拒绝密码登录。
 
@@ -169,7 +169,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 4. 已登录 Session 的所有非安全方法必须由 Platform `CSRFSafeSessionStore` 在原子 Touch 操作中比较 CSRF Digest；错误/缺失 CSRF 不得刷新 idle TTL。首次设置/强制重设是尚未建立新 Session 的例外，只要求精确 Origin/Host 校验。
 5. Session 请求必须校验 Host 与配置 PublicOrigin；非安全方法必须有恰好一个匹配 Origin。登录也执行同等 Origin/Host 校验以防 Login CSRF。
 6. GET/HEAD/OPTIONS 不得执行任何业务状态变更。CSRF Token 恢复属于凭证状态变更，必须使用专用 POST 端点，不得借 GET 执行。
-7. `POST /api/v1/owner/session/csrf` 是唯一 CSRF 恢复例外：只接受有效 owner_session Cookie，必须严格校验恰好一个匹配的 Origin 和 Host，并通过 Platform 原子操作确认 Session 有效、替换 CSRF Digest。该端点不要求旧 CSRF Header（因为页面刷新后 Token 已丢失），但不得执行其他业务状态变更；其防跨站依据是强制 Origin/Host 校验与同源部署。返回 `{"schema_version":"1.0.0","csrf_token":"<csrf-token>"}`。新登录和 Session 轮换响应直接返回新 CSRF Token；页面刷新后 WebUI 使用此端点恢复内存 Token。该端点不得 Touch 后才验证 CSRF。
+7. `POST /api/owner/session/csrf` 是唯一 CSRF 恢复例外：只接受有效 owner_session Cookie，必须严格校验恰好一个匹配的 Origin 和 Host，并通过 Platform 原子操作确认 Session 有效、替换 CSRF Digest。该端点不要求旧 CSRF Header（因为页面刷新后 Token 已丢失），但不得执行其他业务状态变更；其防跨站依据是强制 Origin/Host 校验与同源部署。返回 `{"schema_version":"1.0.0","csrf_token":"<csrf-token>"}`。新登录和 Session 轮换响应直接返回新 CSRF Token；页面刷新后 WebUI 使用此端点恢复内存 Token。该端点不得 Touch 后才验证 CSRF。
 
 ## 5. 错误、审计与隐私
 
@@ -191,9 +191,9 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 ## 7. 路由认证矩阵
 
-- 本契约十个浏览器接口按表中身份执行；CSRF Token 恢复端点为 `POST /api/v1/owner/session/csrf`，身份为 owner_session，且是唯一不要求旧 CSRF Header 的状态端点。
+- 本契约十个浏览器接口按表中身份执行；CSRF Token 恢复端点为 `POST /api/owner/session/csrf`，身份为 owner_session，且是唯一不要求旧 CSRF Header 的状态端点。
 - Root Data 路由在启用 Owner Session 时显式接受两种身份：owner_session 或 owner_bearer；二者是互斥认证方式，单个请求同时携带 Session Cookie 与 Authorization Header 必须拒绝。
-- Data 路由范围：`/api/v1/quotes/{symbol}`、`/api/v1/bars/{symbol}/daily`、`/api/v1/bundles/{symbol}`、`/api/v1/data-sources/**`、`/api/v1/market/**`、`/api/v1/stocks/**`。
+- Data 路由范围：`/api/quotes/{symbol}`、`/api/bars/{symbol}/daily`、`/api/bundles/{symbol}`、`/api/data-sources/**`、`/api/market/**`、`/api/stocks/**`。
 - owner_session 请求必须由现有 SessionAuthenticator 校验 Cookie、Origin/Host；POST/PUT/PATCH/DELETE 等非安全方法还必须通过原子 CSRF 校验。Provider Probe POST 不例外。
 - owner_bearer 请求由 Platform OwnerAccess 策略校验，只供受控运维调用，不下发浏览器。
 - owner_session 只证明 Owner 浏览器会话，不自动授予 platform:admin、Service Scope 或任何 Data 领域资源授权；Data 领域授权继续按 DATA-CTR-008 执行。
