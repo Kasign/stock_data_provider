@@ -85,11 +85,11 @@ type DailyBarsCloseSeriesInput struct {
 	SystemAsOf time.Time
 }
 
-// BuildDailyBarsCloseSeriesInput 将 Data V2 Reader 的同次读取结果转换为 DATA-CTR-007 首批 Payload。
+// BuildDailyBarsCloseSeriesInput 将 Data DailyBarsReader 的同次读取结果转换为 DATA-CTR-007 首批 Payload。
 // 来源不固定到某个 Provider：每个 bar 只要带来源与可验证的精确 Close 证据即可入样；
 // 调用方给了 allowlist 时还要求 bar 来源在其内。同一序列允许混合来源，Manifest 按实际
 // 使用的来源逐条记录，避免把不同 Provider 的接口版本混标成同一种。
-func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsV2Snapshot) (DailyBarsCloseSeriesInput, error) {
+func BuildDailyBarsCloseSeriesInput(query DailyBarsQuery, snapshot DailyBarsSnapshot) (DailyBarsCloseSeriesInput, error) {
 	if strings.TrimSpace(query.Symbol) == "" || query.Symbol != strings.TrimSpace(query.Symbol) {
 		return DailyBarsCloseSeriesInput{}, errors.New("daily-bars close snapshot symbol is required and must be canonical")
 	}

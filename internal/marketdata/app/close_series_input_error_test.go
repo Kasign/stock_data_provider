@@ -13,8 +13,8 @@ func closeSeriesInputTestQuery(cutoff time.Time) DailyBarsQuery {
 	}
 }
 
-func closeSeriesInputTestSnapshot(cutoff, observed time.Time) DailyBarsV2Snapshot {
-	return DailyBarsV2Snapshot{
+func closeSeriesInputTestSnapshot(cutoff, observed time.Time) DailyBarsSnapshot {
+	return DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
@@ -34,34 +34,34 @@ func TestBuildDailyBarsCloseSeriesInputClassifiesNotApplicableInputs(t *testing.
 	observed := cutoff.Add(-time.Minute)
 	tests := []struct {
 		name   string
-		mutate func(*DailyBarsV2Snapshot)
+		mutate func(*DailyBarsSnapshot)
 		want   CloseSeriesInputReason
 	}{
-		{name: "missing calendar reference", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "missing calendar reference", mutate: func(s *DailyBarsSnapshot) {
 			s.TradingCalendarRef = nil
 		}, want: CloseSeriesInputCalendarInvalid},
-		{name: "degraded calendar quality", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "degraded calendar quality", mutate: func(s *DailyBarsSnapshot) {
 			s.CoverageEvidence.CalendarQualityStatus = QualityDegraded
 		}, want: CloseSeriesInputCalendarInvalid},
-		{name: "weekday estimate coverage basis", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "weekday estimate coverage basis", mutate: func(s *DailyBarsSnapshot) {
 			s.CoverageEvidence.CoverageBasis = "weekday_estimate"
 		}, want: CloseSeriesInputCalendarInvalid},
-		{name: "calendar without trading days", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "calendar without trading days", mutate: func(s *DailyBarsSnapshot) {
 			s.CoverageEvidence.ExpectedTradingDays = 0
 		}, want: CloseSeriesInputCalendarInvalid},
-		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "insufficient coverage", mutate: func(s *DailyBarsSnapshot) {
 			s.CoverageEvidence.CoverageSufficient = false
 		}, want: CloseSeriesInputCoverageInsufficient},
-		{name: "bars below minimum", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "bars below minimum", mutate: func(s *DailyBarsSnapshot) {
 			s.CoverageEvidence.MinimumRequiredBars = 5
 		}, want: CloseSeriesInputBarsBelowMinimum},
-		{name: "degraded aggregate quality", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "degraded aggregate quality", mutate: func(s *DailyBarsSnapshot) {
 			s.QualityStatus = QualityDegraded
 		}, want: CloseSeriesInputQualityInvalid},
-		{name: "partial daily bar", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "partial daily bar", mutate: func(s *DailyBarsSnapshot) {
 			s.Bars[0].IsPartial = true
 		}, want: CloseSeriesInputPITUnavailable},
-		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot) {
+		{name: "float-only close", mutate: func(s *DailyBarsSnapshot) {
 			s.Bars[0].ExactValues = nil
 		}, want: CloseSeriesInputPITUnavailable},
 	}

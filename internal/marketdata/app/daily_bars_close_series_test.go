@@ -16,7 +16,7 @@ func TestBuildDailyBarsCloseSeriesInputPreservesExactCloseAndPITEvidence(t *test
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
@@ -93,7 +93,7 @@ func TestBuildDailyBarsCloseSeriesInputCarriesCalendarFailureDiagnostics(t *test
 		Symbol: "600396.SH", StartDate: "2026-10-18", EndDate: "2026-12-16",
 		Limit: 6, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600396.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityDegraded, SystemObservedAtCutoff: &cutoff,
 		CoverageEvidence: DailyBarCoverageEvidence{
@@ -127,7 +127,7 @@ func TestBuildDailyBarsCloseSeriesInputAllowsMissingLocalAuditTimestamps(t *test
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
@@ -167,7 +167,7 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-17",
 		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	baseSnapshot := DailyBarsV2Snapshot{
+	baseSnapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
@@ -179,32 +179,32 @@ func TestBuildDailyBarsCloseSeriesInputRejectsUntrustedInputs(t *testing.T) {
 	}
 	tests := []struct {
 		name   string
-		mutate func(*DailyBarsV2Snapshot, *DailyBarsQuery)
+		mutate func(*DailyBarsSnapshot, *DailyBarsQuery)
 	}{
-		{name: "missing calendar ref", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.TradingCalendarRef = nil }},
-		{name: "degraded calendar", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) {
+		{name: "missing calendar ref", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.TradingCalendarRef = nil }},
+		{name: "degraded calendar", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) {
 			s.CoverageEvidence.CalendarQualityStatus = QualityDegraded
 		}},
-		{name: "degraded aggregate quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityDegraded }},
-		{name: "stale aggregate quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityStale }},
-		{name: "invalid aggregate quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityInvalid }},
-		{name: "unknown aggregate quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityUnknown }},
-		{name: "degraded bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityDegraded }},
-		{name: "stale bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityStale }},
-		{name: "invalid bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityInvalid }},
-		{name: "unknown bar quality", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
-		{name: "insufficient coverage", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
-		{name: "float-only close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
-		{name: "source interface version is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
-		{name: "source interface version is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
-		{name: "source name is missing", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},
-		{name: "source is not canonical", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "eastmoney " }},
-		{name: "source token differs from exact close", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) {
+		{name: "degraded aggregate quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityDegraded }},
+		{name: "stale aggregate quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityStale }},
+		{name: "invalid aggregate quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityInvalid }},
+		{name: "unknown aggregate quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.QualityStatus = QualityUnknown }},
+		{name: "degraded bar quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityDegraded }},
+		{name: "stale bar quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityStale }},
+		{name: "invalid bar quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityInvalid }},
+		{name: "unknown bar quality", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].QualityStatus = QualityUnknown }},
+		{name: "insufficient coverage", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.CoverageEvidence.CoverageSufficient = false }},
+		{name: "float-only close", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].ExactValues = nil }},
+		{name: "source interface version is missing", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = "" }},
+		{name: "source interface version is not canonical", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].SourceVersion = " eastmoney-stock-api-v1" }},
+		{name: "source name is missing", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "" }},
+		{name: "source is not canonical", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars[0].Source = "eastmoney " }},
+		{name: "source token differs from exact close", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) {
 			s.Bars[0].ExactValues.CloseEvidence.SourceToken = "43.50"
 		}},
-		{name: "query is not PIT", mutate: func(_ *DailyBarsV2Snapshot, q *DailyBarsQuery) { q.SystemObservedAtCutoff = nil }},
-		{name: "duplicate trade date", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Bars = append(s.Bars, s.Bars[0]) }},
-		{name: "empty warning is rejected", mutate: func(s *DailyBarsV2Snapshot, _ *DailyBarsQuery) { s.Warnings = []string{"valid", " "} }},
+		{name: "query is not PIT", mutate: func(_ *DailyBarsSnapshot, q *DailyBarsQuery) { q.SystemObservedAtCutoff = nil }},
+		{name: "duplicate trade date", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Bars = append(s.Bars, s.Bars[0]) }},
+		{name: "empty warning is rejected", mutate: func(s *DailyBarsSnapshot, _ *DailyBarsQuery) { s.Warnings = []string{"valid", " "} }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -254,7 +254,7 @@ func TestBuildDailyBarsCloseSeriesInputRejectsMalformedDecimalEvidence(t *testin
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-17",
 		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),
@@ -304,7 +304,7 @@ func TestBuildDailyBarsCloseSeriesInputAcceptsEveryAnnouncedProvider(t *testing.
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes: []string{"eastmoney", "pytdx"},
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("data_calendar:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
@@ -349,7 +349,7 @@ func TestBuildDailyBarsCloseSeriesInputRejectsProviderOutsideAllowlist(t *testin
 		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes: []string{"eastmoney"},
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),
@@ -375,7 +375,7 @@ func TestBuildDailyBarsCloseSeriesInputRejectsProviderWithoutInterfaceVersion(t 
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-17",
 		Limit: 1, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),

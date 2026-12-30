@@ -117,7 +117,7 @@ func closeSeriesSnapshotTestInput(t *testing.T) DailyBarsCloseSeriesInput {
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: closeSeriesStringPointer("calendar-ref"),

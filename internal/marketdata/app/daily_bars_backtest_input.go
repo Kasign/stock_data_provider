@@ -124,9 +124,9 @@ type DailyBarsBacktestInput struct {
 	SystemAsOf time.Time
 }
 
-// BuildDailyBarsBacktestInput 将 Data V2 的同次读取结果转换为完整未复权日线输入。
+// BuildDailyBarsBacktestInput 将 Data DailyBarsReader 的同次读取结果转换为完整未复权日线输入。
 // 精确值只从 ExactValues 读取；绝不使用 float64 回填缺失的十进制字段。
-func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snapshot) (DailyBarsBacktestInput, error) {
+func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsSnapshot) (DailyBarsBacktestInput, error) {
 	if strings.TrimSpace(query.Symbol) == "" || query.Symbol != strings.TrimSpace(query.Symbol) {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest symbol must be canonical")
 	}
@@ -330,7 +330,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsV2Snaps
 	sources := make([]DailyBarsBacktestSource, 0, len(providerInterfaceVersions))
 	for source, version := range providerInterfaceVersions {
 		// DailyBar.SourceVersion 表示 Provider 接口/数据协议版本，写入 ProviderInterfaceVersion。
-		// SourceVersion 是独立数据版本；当前 Data V2 未提供该字段，因此保持 nil。
+		// SourceVersion 是独立数据版本；当前 Data DailyBarsReader 未提供该字段，因此保持 nil。
 		providerInterfaceVersion := version
 		sources = append(sources, DailyBarsBacktestSource{
 			SourceRef: source, ProviderInterfaceVersion: providerInterfaceVersion,

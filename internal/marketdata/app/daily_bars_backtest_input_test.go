@@ -15,7 +15,7 @@ func backtestEvidence(value string) *DailyBarDecimalEvidence {
 	return &DailyBarDecimalEvidence{EvidenceKind: "observed_token", SourceToken: value, SourceFractionDigits: &digits}
 }
 
-func validDailyBarsBacktestFixture() (DailyBarsQuery, DailyBarsV2Snapshot) {
+func validDailyBarsBacktestFixture() (DailyBarsQuery, DailyBarsSnapshot) {
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
 	calendarRef := "data_calendar:sha256:" + strings.Repeat("a", 64)
 	volume, rawAmount, amountCNY := "1000.00", "120000.00", "120000.00"
@@ -39,7 +39,7 @@ func validDailyBarsBacktestFixture() (DailyBarsQuery, DailyBarsV2Snapshot) {
 		Limit: 20, AdjustmentBasis: AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes: []string{"eastmoney"},
 	}
-	snapshot := DailyBarsV2Snapshot{
+	snapshot := DailyBarsSnapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: AdjustmentNone,
 		QualityStatus: QualityValid, SystemObservedAtCutoff: &cutoff, TradingCalendarRef: &calendarRef,
 		CoverageEvidence: DailyBarCoverageEvidence{

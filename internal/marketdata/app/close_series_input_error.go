@@ -62,7 +62,7 @@ func newCloseSeriesInputError(reason CloseSeriesInputReason, detail string) *Clo
 	return &CloseSeriesInputError{Reason: reason, Detail: detail}
 }
 
-func newCloseSeriesInputErrorWithDiagnostics(reason CloseSeriesInputReason, detail string, query DailyBarsQuery, snapshot DailyBarsV2Snapshot) *CloseSeriesInputError {
+func newCloseSeriesInputErrorWithDiagnostics(reason CloseSeriesInputReason, detail string, query DailyBarsQuery, snapshot DailyBarsSnapshot) *CloseSeriesInputError {
 	asOf := ""
 	pitAvailable := query.SystemObservedAtCutoff != nil && snapshot.SystemObservedAtCutoff != nil &&
 		snapshot.SystemObservedAtCutoff.Equal(query.SystemObservedAtCutoff.UTC())
