@@ -1,7 +1,6 @@
 # Data Owner 策略管理 HTTP API 契约提案
 
 - 契约编号建议：SRV-CTR-003
-- 版本建议：1.0.0
 - 状态：DRAFT（已完成方案评审；DailyBars、Security Status Facts、Order Book Facts 的部分路由已有实现，但多数据类契约/OpenAPI/Schema/Golden 尚未齐备；纳入项目级登记簿并冻结前，不视为正式公开契约）
 - 最近代码核验：2026-11-30，`repair_all`；Server 代码基线 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
 - 生产方：Root Server（Owner Session HTTP Handler、路由、依赖装配）
@@ -18,7 +17,7 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 本提案最初评审版本只管理：
 - policy_type=data_access
 - policy_ref=dailybars-v2-access
-- Policy Schema 1.0.0
+- Policy Payload
 
 不管理 Provider 凭据、Snapshot 内容、AuthorizationRef、授权决策记录或其他 Data 资源。Quant/Researchflow 读取数据仍必须走 Data Application 的授权读取边界，不得调用本管理 API。
 
@@ -46,7 +45,6 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 ## 4. Policy Schema 1.0.0
 
 请求策略对象字段：
-- schema_version：固定 1.0.0
 - status：approved 或 revoked
 - allowed_subjects：非空、合法、排序且去重的 PrincipalRef 列表
 - allowed_purposes：非空、合法、排序且去重的 Purpose 列表
@@ -72,14 +70,14 @@ GET /api/owner/data/daily-bars-access-policy
 
 成功 HTTP 200 的 JSON：
 {
-  "schema_version": "1.0.0",
+
   "policy_type": "data_access",
   "policy_ref": "dailybars-v2-access",
   "policy_version": "policy-v1",
   "payload_hash": "<64 lowercase hex>",
   "created_at": "2026-11-23T12:00:00Z",
   "policy": {
-    "schema_version": "1.0.0",
+
     "status": "approved",
     "allowed_subjects": ["principal:service:quant"],
     "allowed_purposes": ["quant_analysis"],
@@ -99,11 +97,11 @@ POST /api/owner/data/daily-bars-access-policy/versions
 
 请求 JSON：
 {
-  "schema_version": "1.0.0",
+
   "expected_current_version": null,
   "policy_version": "policy-v1",
   "policy": {
-    "schema_version": "1.0.0",
+
     "status": "approved",
     "allowed_subjects": ["principal:service:quant"],
     "allowed_purposes": ["quant_analysis"],
