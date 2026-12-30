@@ -183,8 +183,8 @@ func (b newsEvidenceListRequest) toApplicationRequest(now time.Time) newscontrac
 
 func (h *newsEvidenceHTTPHandler) writeRecord(w http.ResponseWriter, r *http.Request, record newscontract.ResearchEvidenceRecord) {
 	response := newsEvidenceItemResponse{
-		ResourceKind:  "news_evidence",
-		Item:          projectNewsEvidenceItem(record),
+		ResourceKind: "news_evidence",
+		Item:         projectNewsEvidenceItem(record),
 	}
 	writeJSONOK(w, response)
 }
@@ -195,11 +195,11 @@ func (h *newsEvidenceHTTPHandler) writePage(w http.ResponseWriter, r *http.Reque
 		items = append(items, projectNewsEvidenceItem(record))
 	}
 	response := newsEvidencePageResponse{
-		ResourceKind:  "news_evidence_page",
-		SnapshotRef:   page.SnapshotRef,
-		SystemAsOf:    page.SystemAsOf,
-		NextCursor:    page.NextCursor,
-		Items:         items,
+		ResourceKind: "news_evidence_page",
+		SnapshotRef:  page.SnapshotRef,
+		SystemAsOf:   page.SystemAsOf,
+		NextCursor:   page.NextCursor,
+		Items:        items,
 	}
 	writeJSONOK(w, response)
 }
@@ -247,16 +247,16 @@ func (h *newsEvidenceHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 // projection of ResearchEvidenceRecord; it never carries the full content_ref
 // payload or internal storage fields.
 type newsEvidenceItemResponse struct {
-	ResourceKind  string           `json:"resource_kind"`
-	Item          newsEvidenceItem `json:"item"`
+	ResourceKind string           `json:"resource_kind"`
+	Item         newsEvidenceItem `json:"item"`
 }
 
 type newsEvidencePageResponse struct {
-	ResourceKind  string             `json:"resource_kind"`
-	SnapshotRef   string             `json:"snapshot_ref"`
-	SystemAsOf    time.Time          `json:"system_as_of"`
-	NextCursor    *string            `json:"next_cursor,omitempty"`
-	Items         []newsEvidenceItem `json:"items"`
+	ResourceKind string             `json:"resource_kind"`
+	SnapshotRef  string             `json:"snapshot_ref"`
+	SystemAsOf   time.Time          `json:"system_as_of"`
+	NextCursor   *string            `json:"next_cursor,omitempty"`
+	Items        []newsEvidenceItem `json:"items"`
 }
 
 // newsEvidenceItem is the restricted public view of one News Evidence record.
