@@ -122,22 +122,22 @@ func newResearchflowHTTPHandler(owner *ownerSessionComposition) (http.Handler, e
 	}
 	mux := http.NewServeMux()
 	if handler.listRuns != nil {
-		mux.HandleFunc("GET /api/v1/researchflow/runs", handler.list)
+		mux.HandleFunc("GET /api/researchflow/runs", handler.list)
 	}
-	mux.HandleFunc("POST /api/v1/researchflow/runs", handler.create)
-	mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}", handler.get)
-	mux.HandleFunc("POST /api/v1/researchflow/runs/{run_ref}/cancel", handler.cancel)
+	mux.HandleFunc("POST /api/researchflow/runs", handler.create)
+	mux.HandleFunc("GET /api/researchflow/runs/{run_ref}", handler.get)
+	mux.HandleFunc("POST /api/researchflow/runs/{run_ref}/cancel", handler.cancel)
 	if resultRead != nil {
-		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/results", handler.getResults)
+		mux.HandleFunc("GET /api/researchflow/runs/{run_ref}/results", handler.getResults)
 	}
 	if stageOutputRead != nil {
-		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output", handler.getStageOutput)
+		mux.HandleFunc("GET /api/researchflow/runs/{run_ref}/stages/{stage_code}/output", handler.getStageOutput)
 	}
 	if owner.researchflow.getRunAttempts != nil {
-		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/attempts", handler.getAttempts)
+		mux.HandleFunc("GET /api/researchflow/runs/{run_ref}/attempts", handler.getAttempts)
 	}
 	if handler.reportRead != nil {
-		mux.HandleFunc("GET /api/v1/researchflow/runs/{run_ref}/result", handler.getReport)
+		mux.HandleFunc("GET /api/researchflow/runs/{run_ref}/result", handler.getReport)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated, ok := handler.authenticate(w, r)
