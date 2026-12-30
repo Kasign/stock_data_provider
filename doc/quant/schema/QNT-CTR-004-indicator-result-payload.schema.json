@@ -360,7 +360,6 @@
         "system_as_of",
         "quality_status",
         "metric_status",
-        "calculation_version",
         "lower_bound",
         "upper_bound"
       ],
@@ -422,11 +421,6 @@
             "not_applicable",
             "unknown"
           ]
-        },
-        "calculation_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
         },
         "sample_count": {
           "type": [
