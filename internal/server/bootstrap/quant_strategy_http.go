@@ -34,16 +34,16 @@ type quantStrategyDefinitionResponse struct {
 }
 
 type quantStrategyListResponse struct {
-	Items         []quantStrategyDefinitionResponse `json:"items"`
-	NextCursor    *string                           `json:"next_cursor"`
+	Items      []quantStrategyDefinitionResponse `json:"items"`
+	NextCursor *string                           `json:"next_cursor"`
 }
 
 type quantStrategyCreateRequest struct {
-	Definition    quantcontract.StrategyDefinition `json:"definition"`
+	Definition quantcontract.StrategyDefinition `json:"definition"`
 }
 
 type quantStrategyUpdateRequest struct {
-	Definition    quantcontract.StrategyDefinition `json:"definition"`
+	Definition quantcontract.StrategyDefinition `json:"definition"`
 }
 
 func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, error) {
@@ -115,7 +115,7 @@ func (h *quantStrategyHTTPHandler) list(w http.ResponseWriter, r *http.Request) 
 		next = &value
 	}
 	response := quantStrategyListResponse{
-		Items: make([]quantStrategyDefinitionResponse, 0, len(items)),
+		Items:      make([]quantStrategyDefinitionResponse, 0, len(items)),
 		NextCursor: next,
 	}
 	for _, item := range items {
@@ -213,7 +213,7 @@ func strategySummaryResponse(value quantcontract.StrategySummary) quantStrategyD
 	updated := value.UpdatedAt
 	return quantStrategyDefinitionResponse{
 		StrategyRef: value.Ref,
-		CreatedAt: value.CreatedAt.UTC(), UpdatedAt: &updated,
+		CreatedAt:   value.CreatedAt.UTC(), UpdatedAt: &updated,
 		Name: value.Name, Description: value.Description,
 		Rules:             append(json.RawMessage(nil), value.Rules...),
 		ParameterSchema:   append(json.RawMessage(nil), value.ParameterSchema...),
