@@ -11,7 +11,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
-const tradingFactsSchemaFile = "DATA-CTR-007-security-trading-status-facts-payload-1.0.0.schema.json"
+const tradingFactsSchemaFile = "DATA-CTR-007-security-trading-status-facts-payload.schema.json"
 
 func tradingFactsSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
