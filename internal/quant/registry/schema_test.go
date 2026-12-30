@@ -593,7 +593,6 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 	}{
 		{"unit leading whitespace", func(e *Entry) { e.Unit = " ratio" }},
 		{"unit trailing whitespace", func(e *Entry) { e.Unit = "ratio " }},
-		{"algorithm version whitespace only", func(e *Entry) { e.AlgorithmVersion = " " }},
 		{"rounding mode leading whitespace", func(e *Entry) { e.Precision.RoundingMode = " half_up" }},
 		{"input field trailing whitespace", func(e *Entry) { e.InputRequirements[0].Fields[0] = "close " }},
 		{"interval leading whitespace", func(e *Entry) { e.InputRequirements[0].Interval = " 1d" }},
@@ -605,7 +604,7 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry := validEntry("sample_metric", "1.0.0")
+			entry := validEntry("sample_metric")
 			tc.mutate(&entry)
 			if err := entry.Validate(); err == nil {
 				t.Fatal("Go Entry.Validate unexpectedly accepted non-canonical text")
@@ -623,7 +622,7 @@ func TestRegistryEntrySchemaMatchesGoCanonicalTextValidation(t *testing.T) {
 
 func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry := validEntry("sample_metric", "1.0.0")
+	entry := validEntry("sample_metric")
 	encoded, err := json.Marshal(entry)
 	if err != nil {
 		t.Fatal(err)
@@ -643,7 +642,7 @@ func TestRegistryEntrySchemaAcceptsCanonicalTextAndRejectsWhitespace(t *testing.
 
 func TestRegistryEntrySchemaValidatesUnavailableConditionItems(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry := validEntry("sample_metric", "1.0.0")
+	entry := validEntry("sample_metric")
 	entry.QualityPolicy.UnavailableConditions = []string{" "}
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -685,7 +684,7 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry := validEntry("sample_metric", "1.0.0")
+			entry := validEntry("sample_metric")
 			tc.mutate(&entry)
 			encoded, err := json.Marshal(entry)
 			if err != nil {
@@ -703,7 +702,7 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 
 func TestRegistryEntrySchemaRejectsNegativeNumericTolerance(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry := validEntry("sample_metric", "1.0.0")
+	entry := validEntry("sample_metric")
 	entry.Precision.Tolerance = json.RawMessage("-0.000001")
 	encoded, err := json.Marshal(entry)
 	if err != nil {
