@@ -12,7 +12,7 @@ import (
 func strategyStorageDefinition(name string) strategy.Definition {
 	return strategy.Definition{
 		Name: name, Description: "用于验证当前策略定义持久化",
-		Rules:             []byte(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","schema_version":"1.0.0","algorithm_version":"1.0.0","operator":"lt","threshold":"-0.02"}]}}`),
+		Rules:             []byte(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"momentum_20d_down","metric_code":"momentum_20d","operator":"lt","threshold":"-0.02"}]}}`),
 		ParameterSchema:   []byte(`{"type":"object","properties":{"threshold":{"type":"string"}}}`),
 		DefaultParameters: []byte(`{"threshold":"0.05"}`),
 	}
