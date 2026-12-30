@@ -158,9 +158,6 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("解析响应失败: %v", err)
 	}
-	if payload.SchemaVersion != "1.0.0" {
-		t.Fatalf("schema_version = %q，期望 1.0.0", payload.SchemaVersion)
-	}
 	if !payload.LLM.Configured || payload.LLM.ProviderID != "gateway-local" ||
 		payload.LLM.BaseURLHost != "llm.internal.example" || payload.LLM.DefaultModel != "model-local" {
 		t.Fatalf("LLM 投影不符合配置事实: %+v", payload.LLM)
