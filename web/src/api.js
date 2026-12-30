@@ -822,7 +822,7 @@ export function createQuantStrategy(settings, definition, signal) {
   catch (error) { return Promise.reject(error); }
   return ownerRequest(settings, "/api/owner/quant/strategies", {
     method: "POST",
-    body: { schema_version: "2.0.0", definition: payload },
+    body: { definition: payload },
     signal,
     csrf: true
   });
@@ -836,7 +836,7 @@ export function updateQuantStrategy(settings, strategyRef, definition, signal) {
   } catch (error) { return Promise.reject(error); }
   return ownerRequest(settings, "/api/owner/quant/strategies/" + encodeURIComponent(ref), {
     method: "PUT",
-    body: { schema_version: "2.0.0", definition: payload },
+    body: { definition: payload },
     signal,
     csrf: true
   });
@@ -964,7 +964,7 @@ export function createStockQAConversation(settings, title = "新建问股", sign
   const value = String(title ?? "").trim() || "新建问股";
   if (Array.from(value).length > 255) return Promise.reject(new Error("问股会话标题不能超过 255 个字符。"));
   return ownerRequest(settings, "/api/stockqa/conversations", {
-    method: "POST", body: { schema_version: "1.0.0", title: value }, signal, csrf: true
+    method: "POST", body: { title: value }, signal, csrf: true
   });
 }
 export function getStockQAConversation(settings, conversationID, signal) {
@@ -982,7 +982,7 @@ export function askStockQAQuestion(settings, conversationID, question, signal) {
   const id = stockQAConversationID(conversationID), value = String(question ?? "");
   if (!value.trim() || Array.from(value).length > 4000) return Promise.reject(new Error("问题不能为空，且不能超过 4000 个字符。"));
   return ownerRequest(settings, "/api/stockqa/conversations/" + encodeURIComponent(id) + "/messages", {
-    method: "POST", body: { schema_version: "1.0.0", question: value }, signal, csrf: true
+    method: "POST", body: { question: value }, signal, csrf: true
   });
 }
 export function deleteStockQAConversation(settings, conversationID, signal) {

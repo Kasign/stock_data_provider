@@ -3,10 +3,10 @@ import { $ } from "./lib/dom.js";
 import { getQuantStrategies, createQuantStrategy, updateQuantStrategy, createQuantBacktestRun, getQuantResearchRunView, getQuantDailyBacktestView, getLatestTradingDay } from "./api.js";
 
 const METRICS = Object.freeze({
-  sma: { label: "20 日均线（元/股）", schemaVersion: "1.0.0", algorithmVersion: "sma20-decimal-exact-v1", maxFractionDigits: 128 },
-  ma20_distance: { label: "均线偏离（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 },
-  momentum_5d: { label: "5 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 },
-  momentum_20d: { label: "20 日动量（比例）", schemaVersion: "1.0.0", algorithmVersion: "1.0.0", maxFractionDigits: 12 }
+  sma: { label: "20 日均线（元/股）", maxFractionDigits: 128 },
+  ma20_distance: { label: "均线偏离（比例）", maxFractionDigits: 12 },
+  momentum_5d: { label: "5 日动量（比例）", maxFractionDigits: 12 },
+  momentum_20d: { label: "20 日动量（比例）", maxFractionDigits: 12 }
 });
 const DECIMAL_PATTERN = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 
@@ -43,8 +43,7 @@ export function buildQuantStrategyDefinition({
       }
       if (usedRuleIds.has(ruleId)) throw new Error("规则编号重复：" + ruleId);
       usedRuleIds.add(ruleId);
-      return { rule_id: ruleId, metric_code: metricCode, schema_version: metric.schemaVersion,
-        algorithm_version: metric.algorithmVersion, operator, threshold };
+      return { rule_id: ruleId, metric_code: metricCode, operator, threshold };
     });
     return { combination, rules: normalizedRules };
   };
@@ -67,9 +66,9 @@ export async function readAllQuantStrategies(listPage, settings) {
   let cursor;
   for (;;) {
     const response = await listPage(settings, { limit: 50, ...(cursor === undefined ? {} : { cursor }) });
-    if (response?.schema_version !== "2.0.0" || !Array.isArray(response.items) ||
+    if (!Array.isArray(response?.items) ||
         !(response.next_cursor === null || (typeof response.next_cursor === "string" && response.next_cursor.length > 0 && response.next_cursor.length <= 1024))) {
-      throw new Error("策略列表响应结构与 2.0.0 契约不一致。");
+      throw new Error("策略列表响应结构无效。");
     }
     if (response.next_cursor !== null && seenCursors.has(response.next_cursor)) {
       throw new Error("策略列表分页游标没有推进，已停止读取以避免遗漏或循环。");

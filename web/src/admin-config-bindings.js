@@ -133,7 +133,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-subscription-create-status", "正在创建…", false);
     try {
       const response = await createNotificationSubscription(getSettings(), {
-        schema_version: "1.0.0",
         expected_current_version: 0,
         status: "active",
         event_type: eventType,
@@ -159,7 +158,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-channel-publish-status", "正在发布…", false);
     try {
       const response = await publishNotificationChannelVersion(getSettings(), currentChannel.channelRef, {
-        schema_version: "1.0.0",
         expected_current_version: expected,
         configuration: {
           channel_ref: currentChannel.channelRef,
@@ -191,7 +189,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-subscription-append-status", "正在追加…", false);
     try {
       const response = await appendNotificationSubscriptionVersion(getSettings(), currentSubscription.subscriptionId, {
-        schema_version: "1.0.0",
         expected_current_version: expected,
         status: nextStatus,
         event_type: currentSubscription.eventType,

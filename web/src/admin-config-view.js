@@ -16,7 +16,6 @@ function requireObject(value, name) {
 
 function requireEnvelope(response, name) {
   const envelope = requireObject(response, name);
-  if (envelope.schema_version !== "1.0.0") throw new Error(`${name} 版本必须是 1.0.0。`);
   return envelope;
 }
 
@@ -161,7 +160,6 @@ export function projectRuntimeConfig(response) {
 export function projectDataPolicy(response) {
   const envelope = requireEnvelope(response, "Data 策略响应");
   const policy = requireObject(envelope.policy, "Data 策略 policy");
-  if (policy.schema_version !== "1.0.0") throw new Error("Data 策略 policy 版本必须是 1.0.0。");
   if (!["approved", "revoked"].includes(policy.status)) throw new Error("Data 策略 status 不受支持。");
   return {
     policyType: optionalString(envelope.policy_type),

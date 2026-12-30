@@ -11,7 +11,7 @@ function nullableDateTime(value) {
 
 export function normalizeResearchflowHistoryResponse(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-      payload.schema_version !== "1.0.0" || !Array.isArray(payload.items) ||
+      !Array.isArray(payload.items) ||
       !(payload.next_cursor === null || (typeof payload.next_cursor === "string" && payload.next_cursor.trim() && payload.next_cursor.length <= 4096))) {
     throw new Error("服务端 Researchflow 历史响应结构无效。");
   }
@@ -20,7 +20,6 @@ export function normalizeResearchflowHistoryResponse(payload) {
         typeof item.run_ref !== "string" || !item.run_ref.trim() ||
         !RUN_STATUSES.has(item.status) ||
         typeof item.template_ref !== "string" || !item.template_ref.trim() ||
-        typeof item.template_version !== "string" || !item.template_version.trim() ||
         !isDateTime(item.system_as_of) || !isDateTime(item.created_at) ||
         !nullableDateTime(item.started_at) || !nullableDateTime(item.finished_at) ||
         typeof item.result_available !== "boolean" ||
@@ -31,7 +30,6 @@ export function normalizeResearchflowHistoryResponse(payload) {
       run_ref: item.run_ref,
       status: item.status,
       template_ref: item.template_ref,
-      template_version: item.template_version,
       system_as_of: item.system_as_of,
       created_at: item.created_at,
       started_at: item.started_at,
@@ -75,7 +73,7 @@ export function filterResearchflowHistory(items = [], filters = {}) {
     const created = dateOnly(item.created_at);
     if ((from || to) && (!created || (from && created < from) || (to && created > to))) return false;
     if (!keyword) return true;
-    return [item.run_ref, item.template_ref, item.template_version, item.status, item.termination_reason]
+    return [item.run_ref, item.template_ref, item.status, item.termination_reason]
       .some((value) => String(value || "").toLocaleLowerCase().includes(keyword));
   });
 }
