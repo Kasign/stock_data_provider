@@ -122,10 +122,10 @@ func (r *Reader) SearchStocks(ctx context.Context, query app.SecuritySearchQuery
 		return app.SecuritySearchSnapshot{}, errors.New("DataService returned an empty stock-search snapshot without error")
 	}
 	result := app.SecuritySearchSnapshot{
-		Query:          snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
-		Items:          make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
-		Source:         snapshot.Source, SourceVersion: snapshot.SourceVersion,
-		FetchedAt:      snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		Query: snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
+		Items:  make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
+		Source: snapshot.Source, SourceVersion: snapshot.SourceVersion,
+		FetchedAt: snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
 		QualityReasons: cloneStrings(snapshot.QualityReasons),
 	}
 	for _, item := range snapshot.Items {
@@ -259,7 +259,7 @@ func (r *Reader) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate 
 		return app.TradingCalendarSnapshot{}, errors.New("historical trading calendar has no immutable reference")
 	}
 	result := app.TradingCalendarSnapshot{
-		CalendarRef:      snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
+		CalendarRef: snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
 		QualityStatus:    app.QualityStatus(snapshot.QualityStatus),
 		QualityReasons:   append([]string(nil), snapshot.QualityReasons...),
 		SystemObservedAt: cloneResearchCalendarObservedAt(snapshot.SystemObservedAt),
@@ -559,9 +559,9 @@ func mapDailyBarExactValues(source *model.DailyBarExactValues) *app.DailyBarExac
 		return nil
 	}
 	return &app.DailyBarExactValues{
-		Open:                  source.Open, High: source.High, Low: source.Low, Close: source.Close,
-		RawVolume:             source.RawVolume, RawAmount: clonePointer(source.RawAmount), AmountCNY: clonePointer(source.AmountCNY),
-		ChangePercent:         clonePointer(source.ChangePercent), ChangePercentSourceField: source.ChangePercentSourceField,
+		Open: source.Open, High: source.High, Low: source.Low, Close: source.Close,
+		RawVolume: source.RawVolume, RawAmount: clonePointer(source.RawAmount), AmountCNY: clonePointer(source.AmountCNY),
+		ChangePercent: clonePointer(source.ChangePercent), ChangePercentSourceField: source.ChangePercentSourceField,
 		ChangePercentEvidence: mapDailyBarDecimalEvidence(source.ChangePercentEvidence),
 		OpenEvidence:          mapDailyBarDecimalEvidence(source.OpenEvidence),
 		HighEvidence:          mapDailyBarDecimalEvidence(source.HighEvidence),
@@ -578,7 +578,7 @@ func mapDailyBarDecimalEvidence(source *model.DailyBarDecimalEvidence) *app.Dail
 		return nil
 	}
 	return &app.DailyBarDecimalEvidence{
-		EvidenceKind:         string(source.EvidenceKind), SourceToken: source.SourceToken,
+		EvidenceKind: string(source.EvidenceKind), SourceToken: source.SourceToken,
 		SourceFractionDigits: clonePointer(source.SourceFractionDigits),
 		ProtocolScale:        clonePointer(source.ProtocolScale),
 		UnitConversionFactor: source.UnitConversionFactor,

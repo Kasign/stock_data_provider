@@ -209,8 +209,8 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
 		CalendarQualityStatus: calendar.QualityStatus,
 		ExpectedTradingDays:   len(warmup.TradingDates), RequestedLimit: len(warmup.TradingDates),
-		MinimumRequiredBars:   1, CoverageBasis: "exchange_calendar",
-		CoverageSufficient:    false, Warnings: []string{},
+		MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+		CoverageSufficient: false, Warnings: []string{},
 	}
 	if len(warmup.TradingDates) < 20 {
 		warmup.Warnings = append(warmup.Warnings, "warmup_history_contains_fewer_than_20_trading_days")
@@ -219,8 +219,8 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_quality_degraded")
 	}
 	warmupQuery := app.DailyBarsQuery{
-		Symbol:                 query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
-		Limit:                  len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
+		Symbol: query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
+		Limit: len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
 		SystemObservedAtCutoff: cutoff,
 		AllowedProviderCodes:   append([]string(nil), query.AllowedProviderCodes...),
 	}

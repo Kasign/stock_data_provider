@@ -540,9 +540,9 @@ func newResearchNotificationRelay(shared *serverresources.Resources, cfg serverc
 		return nil, err
 	}
 	return serverrelay.NewResearchOutboxRelay(outbox, notificationReceiverAdapter{receiver: receiver}, serverrelay.Config{
-		WorkerID:     cfg.WorkerID, BatchSize: cfg.BatchSize,
+		WorkerID: cfg.WorkerID, BatchSize: cfg.BatchSize,
 		PollInterval: cfg.PollInterval, LeaseDuration: cfg.LeaseDuration,
-		RetryDelay:   cfg.RetryDelay,
+		RetryDelay: cfg.RetryDelay,
 	}, slog.Default())
 }
 
@@ -565,15 +565,15 @@ func newResearchflowNotificationRelay(
 	}
 	publisher := serverrelay.NewResearchflowNotificationPublisher(notificationReceiverAdapter{receiver: receiver})
 	dispatcher, err := persistence.NewOutboxDispatcher(publisher, researchflowbootstrap.OutboxDispatchConfig{
-		WorkerID:      cfg.WorkerID, BatchSize: cfg.BatchSize, MaxConcurrency: cfg.BatchSize,
+		WorkerID: cfg.WorkerID, BatchSize: cfg.BatchSize, MaxConcurrency: cfg.BatchSize,
 		LeaseDuration: cfg.LeaseDuration, PublishTimeout: cfg.LeaseDuration / 2,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Outbox dispatcher: %w", err)
 	}
 	return serverrelay.NewResearchflowNotificationRelay(dispatcher, serverrelay.ResearchflowNotificationConfig{
-		WorkerID:       cfg.WorkerID, BatchSize: cfg.BatchSize,
-		PollInterval:   cfg.PollInterval, LeaseDuration: cfg.LeaseDuration,
+		WorkerID: cfg.WorkerID, BatchSize: cfg.BatchSize,
+		PollInterval: cfg.PollInterval, LeaseDuration: cfg.LeaseDuration,
 		PublishTimeout: cfg.LeaseDuration / 2,
 	}, slog.Default())
 }

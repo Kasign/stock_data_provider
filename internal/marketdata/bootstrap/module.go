@@ -30,7 +30,7 @@ import (
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
 	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
-	RequireEgressDependencies     bool
+	RequireEgressDependencies bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
 	BindHTTPDestination           func(rawURL, dependency string) (marketdatacontract.HTTPDoer, error)
 	BindTCPDestinations           func(endpoints []string) (marketdatacontract.DialContextFunc, error)
@@ -103,12 +103,12 @@ type ProviderSummary struct {
 
 // Module 封装 Data Application、Root 内部 HTTP Adapter、诊断能力及模块自有资源。
 type Module struct {
-	inProcessHandler             http.Handler
-	application                  marketdataapp.MarketDataReader
-	securitySearch               marketdataapp.SecuritySearchReader
-	diagnostics                  Diagnostics
-	summary                      ProviderSummary
-	store                        *repository.Store
+	inProcessHandler http.Handler
+	application      marketdataapp.MarketDataReader
+	securitySearch   marketdataapp.SecuritySearchReader
+	diagnostics      Diagnostics
+	summary          ProviderSummary
+	store            *repository.Store
 	// securityTradingStatus 是快照 Creator 的 PIT 交易状态来源。
 	// 它必须来自 Data 自己的 Service（只读本地 append-only 版本表），不得由调用方注入。
 	securityTradingStatus        application.SecurityTradingStatusPITReader

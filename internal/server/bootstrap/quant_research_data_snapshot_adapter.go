@@ -147,10 +147,10 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 	for index, security := range payload.Securities {
 		member := security.Membership
 		panel := quantcontract.ResearchSecurityPanel{
-			Membership:                  quantcontract.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+			Membership: quantcontract.ResearchUniverseMembership{
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:            cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseTradeDate:        security.OutcomeBaseTradeDate,
@@ -210,7 +210,7 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshotBatch(
 	}
 	for _, item := range request.Requests {
 		dataRequest.Decisions = append(dataRequest.Decisions, marketdatacontract.CrossSectionalResearchBatchDecision{
-			DecisionDate:             item.DecisionDate, DecisionAsOf: item.DecisionAsOf.UTC(),
+			DecisionDate: item.DecisionDate, DecisionAsOf: item.DecisionAsOf.UTC(),
 			ForwardReturnTradingDays: item.ForwardReturnTradingDays,
 		})
 	}
@@ -255,9 +255,9 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Data cross-sectional batch identity mismatch")
 	}
 	result := quantcontract.ResearchDataSnapshotBatch{
-		BatchSnapshotRef:   batch.SnapshotRef,
-		PayloadKind:        batch.Payload.PayloadKind,
-		CallerRef:          batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
+		BatchSnapshotRef: batch.SnapshotRef,
+		PayloadKind:      batch.Payload.PayloadKind,
+		CallerRef:        batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
 		ResearchSystemAsOf: batch.Payload.ResearchSystemAsOf,
 		Snapshots:          make([]quantcontract.ResearchDataSnapshot, len(batch.Payload.Snapshots)),
 		QualityStatus:      string(batch.Payload.QualityStatus),
@@ -338,10 +338,10 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 	for index, security := range payload.Securities {
 		member := security.Membership
 		panel := quantcontract.ResearchSecurityPanel{
-			Membership:                  quantcontract.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+			Membership: quantcontract.ResearchUniverseMembership{
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:            cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseTradeDate:        security.OutcomeBaseTradeDate,
