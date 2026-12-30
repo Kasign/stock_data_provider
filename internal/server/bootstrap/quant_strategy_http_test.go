@@ -14,6 +14,7 @@ import (
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
+	"example.com/stock-analysis-flow/internal/platform/fault"
 )
 
 type quantStrategyDefinitionsStub struct {
@@ -70,6 +71,9 @@ type quantStrategyTestAuthenticator struct {
 }
 
 func (a quantStrategyTestAuthenticator) Authenticate(r *http.Request) (*http.Request, *http.Cookie, error) {
+	if _, err := r.Cookie(a.cookie.Name); err != nil {
+		return nil, nil, fault.New(fault.ClassUnauthenticated, "server.session_unauthenticated", "authentication required", err)
+	}
 	if a.err != nil {
 		return nil, nil, a.err
 	}
@@ -102,7 +106,7 @@ func newQuantStrategyHTTPTestHandler(t *testing.T, definitions quantcontract.Str
 	if err != nil {
 		t.Fatalf("newQuantStrategyHTTPHandler: %v", err)
 	}
-	return handler, cookie
+	return newOwnerSessionOrBearerDataHandler(nil, owner.authenticator, cookie.Name, handler), cookie
 }
 
 func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
