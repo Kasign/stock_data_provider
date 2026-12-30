@@ -21,7 +21,7 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 			Code: "momentum_20d", Value: 0.2, Unit: "ratio",
 			Status: factor.StatusAvailable, SampleCount: 21,
 		},
-		asOf, factor.QualityValid, "1.0.0",
+		asOf, factor.QualityValid,
 	)
 	if err != nil {
 		t.Fatalf("build Factor QuantMetric: %v", err)
@@ -33,7 +33,7 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 		Phase: trend.PhaseEmerging, Strength: &strength, Period: "20d",
 		EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{},
 		QualityStatus: trend.QualityValid, SystemAsOf: "2026-11-09T01:00:00Z",
-}
+	}
 
 	riskDecision := risk.Decision{
 		DecisionID: "risk-decision-001", Status: risk.DecisionUnknown,
