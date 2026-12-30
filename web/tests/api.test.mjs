@@ -123,11 +123,10 @@ test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async ()
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
     return jsonResponse({
-      schema_version: "1.1.0", run_ref: "run-1",
+      run_ref: "run-1",
       stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
-      output_schema_version: "2.0.0",
-      payload: {
-        schema_version: "2.0.0", run_ref: "run-1", strategy_ref: "strategy_demo",
+      output_payload: {
+        run_ref: "run-1", strategy_ref: "strategy_demo",
         security_id: "600519.SH", trade_date: "2026-11-27",
         system_as_of: "2026-11-27T15:00:00Z",
         status: "matched",
@@ -150,7 +149,7 @@ test("按 Owner Session 分页读取服务端 Researchflow Run 历史", async ()
   const requests = [];
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
-    return jsonResponse({ schema_version: "1.0.0", items: [], next_cursor: "next-page" });
+    return jsonResponse({ items: [], next_cursor: "next-page" });
   };
   try {
     const response = await listResearchflowRuns({ analysisBase: "/" }, { limit: 20, cursor: "cursor value" });
@@ -762,16 +761,16 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
     if (String(url).endsWith("/api/owner/session") && init.method === "POST") {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "login-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
+      return jsonResponse({ authenticated: true, csrf_token: "login-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
     }
     if (String(url).endsWith("/api/owner/session") && init.method === "GET") {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, expires_at: "2026-11-17T10:00:00Z" });
+      return jsonResponse({ authenticated: true, expires_at: "2026-11-17T10:00:00Z" });
     }
     if (String(url).endsWith("/api/owner/session/csrf")) {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "restored-csrf-token" });
+      return jsonResponse({ authenticated: true, csrf_token: "restored-csrf-token" });
     }
     if (String(url).endsWith("/api/owner/session/rotate")) {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "rotated-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
+      return jsonResponse({ authenticated: true, csrf_token: "rotated-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
     }
     return new Response(null, { status: 204 });
   };
@@ -818,16 +817,16 @@ test("Owner password login can switch to anonymous sessions and back with a new 
     const record = { url: String(url), method: init.method || "GET", headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null };
     requests.push(record);
     if (record.url === "/api/owner/session" && record.method === "POST") {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "login-csrf" });
+      return jsonResponse({ authenticated: true, csrf_token: "login-csrf" });
     }
     if (record.url === "/api/owner/password-login" && record.method === "PUT" && record.body.enabled === false) {
-      return jsonResponse({ schema_version: "1.0.0", mode: "open" });
+      return jsonResponse({ mode: "open" });
     }
     if (record.url === "/api/owner/session/anonymous" && record.method === "POST") {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "anonymous-csrf" });
+      return jsonResponse({ authenticated: true, csrf_token: "anonymous-csrf" });
     }
     if (record.url === "/api/owner/password-login" && record.method === "PUT" && record.body.enabled === true) {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "new-login-csrf" });
+      return jsonResponse({ authenticated: true, csrf_token: "new-login-csrf" });
     }
     throw new Error("unexpected request " + record.url);
   };
@@ -857,7 +856,7 @@ test("Owner password change validates UTF-8 byte limits and clears runtime CSRF 
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
     if (init.method === "POST") {
-      return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "password-change-csrf" });
+      return jsonResponse({ authenticated: true, csrf_token: "password-change-csrf" });
     }
     return new Response(null, { status: 204 });
   };
@@ -928,10 +927,10 @@ test("creates Researchflow runs through Root Server with body idempotency and CS
     const settings = { analysisBase: "/legacy", apiKey: "must-not-leak" };
     await loginOwnerSession(settings, "test-password");
     const command = {
-      schema_version: "1.1.0",
+
       idempotency_key: "idem-1",
       template_ref: "quant.research",
-      template_version: "3.0.0",
+
       input_snapshot_refs: [],
       parameters: {}
     };
@@ -1060,10 +1059,10 @@ test("marks a timed-out Researchflow creation as an unknown outcome without retr
   try {
     await loginOwnerSession({}, "test-password");
     const command = {
-      schema_version: "1.1.0",
+
       idempotency_key: "idem-researchflow-timeout",
       template_ref: "quant.research",
-      template_version: "3.0.0",
+
       input_snapshot_refs: [],
       parameters: {}
     };
@@ -1104,7 +1103,7 @@ test("does not mark ordinary Researchflow creation failures as unknown", async (
   try {
     await loginOwnerSession({}, "test-password");
     await assert.rejects(
-      createResearchflowRun({}, { schema_version: "1.1.0", idempotency_key: "idem-1" }),
+      createResearchflowRun({}, { idempotency_key: "idem-1" }),
       (error) => {
         assert.equal(error.code, "run_conflict");
         assert.equal(error.status, 409);
@@ -1195,7 +1194,7 @@ test("forwards caller cancellation through Researchflow helper timeouts", async 
     const createController = new AbortController();
     const createPromise = createResearchflowRun(
       {},
-      { schema_version: "1.1.0", idempotency_key: "idem-cancel" },
+      { idempotency_key: "idem-cancel" },
       { signal: createController.signal, timeoutMs: 30000 }
     );
     createController.abort();
@@ -1218,7 +1217,7 @@ test("forwards caller cancellation through Researchflow helper timeouts", async 
   }
 });
 
-test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂等键只在 body", async () => {
+test("createQuantResearchRun 构造当前命令并经 Root Server 创建，幂等键只在 body", async () => {
   const originalFetch = globalThis.fetch;
   let captured = null;
   clearOwnerSessionMemory();
@@ -1248,10 +1247,8 @@ test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂�
     assert.equal(captured.headers["Idempotency-Key"], undefined);
     assert.equal(captured.headers["X-API-Key"], undefined);
     const body = JSON.parse(captured.body);
-    assert.equal(body.schema_version, "1.1.0");
     assert.equal(body.idempotency_key, "quant-idem-1");
     assert.equal(body.template_ref, "quant.research");
-    assert.equal(body.template_version, QUANT_RESEARCH_TEMPLATE.version);
     assert.deepEqual(Object.keys(body.parameters), ["stages"]);
     assert.equal(body.parameters.stages["quant.risk"].symbol, "600519.SH");
   } finally {
@@ -1278,8 +1275,8 @@ test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async 
   globalThis.fetch = async (url) => {
     if (url === "/api/researchflow/runs/run%3Aquant%3A1") {
       return jsonResponse({
-        schema_version: "1.0.0",
-        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "3.0.0" },
+
+        run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research" },
         stages: [{ stage_ref: "s1", run_ref: "run:quant:1", stage_code: "quant.sma20", status: "succeeded",
           output_ref: "out-1", reason_codes: [], required: true }],
         result_summary: null
@@ -1305,13 +1302,13 @@ test("getQuantResearchResultsView 授权领域结果投影为降级视图，非�
   globalThis.fetch = async (url) => {
     if (url === "/api/researchflow/runs/run%3Aquant%3A1/results") {
       return jsonResponse({
-        schema_version: "1.1.0",
+
         run_ref: "run:quant:1",
         resource_kind: "authorized_domain_results",
         results: [{
-          schema_version: "1.0.0", result_id: "res-1", result_type: "risk", scope: "600519.SH",
+          result_id: "res-1", result_type: "risk", scope: "600519.SH",
           system_as_of: "2026-11-27T08:00:00Z", quality_status: "unknown", result_status: "rejected",
-          authorization_ref: "auth-1", payload_schema_version: "1.0.0"
+          authorization_ref: "auth-1"
         }]
       });
     }
@@ -1335,7 +1332,7 @@ test("运行配置状态走 Owner Session 只读端点，不携带 API Key 或 B
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
     return jsonResponse({
-      schema_version: "1.0.0",
+
       llm: { configured: false, allowed_models: [], api_key_configured: false },
       notification: { configuration_available: true, channels: [] }
     });
@@ -1348,7 +1345,6 @@ test("运行配置状态走 Owner Session 只读端点，不携带 API Key 或 B
     assert.equal(requests[0].credentials, "same-origin");
     assert.equal(requests[0].headers["X-API-Key"], undefined);
     assert.equal(requests[0].headers.Authorization, undefined);
-    assert.equal(result.schema_version, "1.0.0");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -1364,7 +1360,7 @@ test("LLM 网关自检是带 CSRF 的 POST，不携带 API Key 或 Bearer", asyn
     if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "probe-csrf" });
     }
-    return jsonResponse({ schema_version: "1.0.0", pass: false, reason: "llm_gateway_not_configured" });
+    return jsonResponse({ pass: false, reason: "llm_gateway_not_configured" });
   };
   try {
     const settings = { analysisBase: "/", apiKey: "must-not-leak" };
@@ -1391,8 +1387,8 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
     return jsonResponse({
-      schema_version: "1.0.0",
-      templates: [{ template_ref: "quant.research", template_version: "3.0.0", output_kind: "summary_only" }],
+
+      templates: [{ template_ref: "quant.research", output_kind: "summary_only" }],
       complete_report_available: false,
       blocker: "news_feed_sources_not_configured"
     });
@@ -1416,7 +1412,7 @@ test("Quant 策略列表支持不透明游标并走 Owner Session GET", async ()
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
-    return jsonResponse({ schema_version: "2.0.0", items: [], next_cursor: null });
+    return jsonResponse({ items: [], next_cursor: null });
   };
   try {
     const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30, cursor: "cursor value" });
@@ -1450,11 +1446,10 @@ test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求
     const definition = {
       name: "均线策略",
       description: "",
-      rule_set_version: "rules.v2",
-      algorithm_version: "strategy-evaluator.v2",
+
       rules: {
-        entry: { combination: "all", rules: [{ rule_id: "entry", metric_code: "sma", schema_version: "1.0.0", algorithm_version: "sma20-decimal-exact-v1", operator: "gt", threshold: "10" }] },
-        exit: { combination: "all", rules: [{ rule_id: "exit", metric_code: "sma", schema_version: "1.0.0", algorithm_version: "sma20-decimal-exact-v1", operator: "lt", threshold: "8" }] }
+        entry: { combination: "all", rules: [{ rule_id: "entry", metric_code: "sma", operator: "gt", threshold: "10" }] },
+        exit: { combination: "all", rules: [{ rule_id: "exit", metric_code: "sma", operator: "lt", threshold: "8" }] }
       },
       parameter_schema: { type: "object" },
       default_parameters: {}
@@ -1465,12 +1460,12 @@ test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求
     assert.equal(requests[1].url, "/api/owner/quant/strategies");
     assert.equal(requests[1].method, "POST");
     assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
-    assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "2.0.0", definition });
+    assert.deepEqual(JSON.parse(requests[1].body), { definition });
     assert.equal(requests[2].url, "/api/owner/quant/strategies/strategy_test");
     assert.equal(requests[2].method, "PUT");
     assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[2].body), {
-      schema_version: "2.0.0", definition
+      definition
     });
     assert.ok(requests.every(request => request.headers.Authorization === undefined));
   } finally {
