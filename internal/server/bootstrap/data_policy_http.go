@@ -20,14 +20,12 @@ type dataPolicyHTTPHandler struct {
 }
 
 type dataPolicyPublishRequest struct {
-	SchemaVersion          string                              `json:"schema_version"`
 	ExpectedCurrentVersion json.RawMessage                     `json:"expected_current_version"`
 	PolicyVersion          string                              `json:"policy_version"`
 	Policy                 marketdatacontract.DataAccessPolicy `json:"policy"`
 }
 
 type dataPolicyResponse struct {
-	SchemaVersion string                              `json:"schema_version"`
 	PolicyType    string                              `json:"policy_type"`
 	PolicyRef     string                              `json:"policy_ref"`
 	PolicyVersion string                              `json:"policy_version"`
@@ -120,7 +118,7 @@ func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" || input.ExpectedCurrentVersion == nil || input.PolicyVersion == "" {
+	if input.ExpectedCurrentVersion == nil || input.PolicyVersion == "" {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_data_policy_request",
 			Message: "Data policy publication request is invalid",
@@ -255,7 +253,6 @@ func (h *dataPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.
 
 func (h *dataPolicyHTTPHandler) writePolicy(w http.ResponseWriter, status int, current marketdatacontract.CurrentPolicy) {
 	response := dataPolicyResponse{
-		SchemaVersion: "1.0.0",
 		PolicyType:    current.Version.PolicyType,
 		PolicyRef:     current.Version.PolicyRef,
 		PolicyVersion: current.Version.PolicyVersion,
