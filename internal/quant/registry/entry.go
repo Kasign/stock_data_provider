@@ -70,7 +70,6 @@ type Entry struct {
 	Unit              string             `json:"unit"`
 	Precision         Precision          `json:"precision"`
 	Range             NumericRange       `json:"range"`
-	AlgorithmVersion  string             `json:"algorithm_version"`
 	InputRequirements []InputRequirement `json:"input_requirements"`
 	ParametersSchema  json.RawMessage    `json:"parameters_schema"`
 	QualityPolicy     QualityPolicy      `json:"quality_policy"`
@@ -80,10 +79,8 @@ type Entry struct {
 
 var (
 	ErrInvalidEntry        = errors.New("invalid registry entry")
-	ErrDuplicateVersion    = errors.New("registry entry version already registered")
-	ErrActiveVersionExists = errors.New("active algorithm version already exists")
+	ErrDuplicateEntry      = errors.New("registry entry already registered")
 	ErrUnknownEntry        = errors.New("registry entry not found")
-	ErrNoActiveVersion     = errors.New("active algorithm version not found")
 	ErrRegistryFrozen      = errors.New("registry is frozen")
 	ErrInvalidParameters   = errors.New("invalid quant metric parameters")
 )
@@ -95,8 +92,8 @@ var (
 )
 
 func (e Entry) Validate() error {
-	if !codePattern.MatchString(e.Code) || !validText(e.AlgorithmVersion) {
-		return invalid("code or algorithm_version")
+	if !codePattern.MatchString(e.Code) {
+		return invalid("code")
 	}
 	if !validText(e.Unit) {
 		return invalid("unit")
@@ -315,33 +312,19 @@ func invalid(field string) error {
 	return fmt.Errorf("%w: %s", ErrInvalidEntry, field)
 }
 
-type metricKey struct {
-	code string
-}
-
-type versionKey struct {
-	metricKey
-	algorithmVersion string
-}
-
-// Registry 只管理 Quant 自身的指标语义，不承担跨模块通用插件注册职责。
+// Registry 按指标 Code 保存唯一当前定义，不维护历史版本或活动版本切换。
 type Registry struct {
 	mu      sync.RWMutex
 	frozen  bool
-	entries map[versionKey]Entry
-	active  map[metricKey]string
+	entries map[string]Entry
 }
 
 func New() *Registry {
-	return &Registry{
-		entries: make(map[versionKey]Entry),
-		active:  make(map[metricKey]string),
-	}
+	return &Registry{entries: make(map[string]Entry)}
 }
 
-// Register 注册一个明确算法版本。active=true 表示该指标当前使用的算法版本。
-// 活动版本必须显式指定，不依赖注册顺序；每个指标最多一个活动算法版本。
-func (r *Registry) Register(entry Entry, active bool) error {
+// Register 注册唯一的当前指标定义；同一 Code 不允许重复注册。
+func (r *Registry) Register(entry Entry) error {
 	if err := entry.Validate(); err != nil {
 		return err
 	}
@@ -350,55 +333,27 @@ func (r *Registry) Register(entry Entry, active bool) error {
 	if r.frozen {
 		return ErrRegistryFrozen
 	}
-	key := metricKey{code: entry.Code}
-	version := versionKey{metricKey: key, algorithmVersion: entry.AlgorithmVersion}
-	if _, exists := r.entries[version]; exists {
-		return ErrDuplicateVersion
+	if _, exists := r.entries[entry.Code]; exists {
+		return ErrDuplicateEntry
 	}
-	if active {
-		if _, exists := r.active[key]; exists {
-			return ErrActiveVersionExists
-		}
-	}
-	r.entries[version] = cloneEntry(entry)
-	if active {
-		r.active[key] = entry.AlgorithmVersion
-	}
+	r.entries[entry.Code] = cloneEntry(entry)
 	return nil
 }
 
-func (r *Registry) LookupActive(code string) (Entry, error) {
+// Lookup 按指标 Code 读取当前定义。
+func (r *Registry) Lookup(code string) (Entry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	key := metricKey{code: code}
-	algorithmVersion, exists := r.active[key]
-	if !exists {
-		return Entry{}, ErrNoActiveVersion
-	}
-	entry, exists := r.entries[versionKey{metricKey: key, algorithmVersion: algorithmVersion}]
+	entry, exists := r.entries[code]
 	if !exists {
 		return Entry{}, ErrUnknownEntry
 	}
 	return cloneEntry(entry), nil
 }
 
-func (r *Registry) LookupVersion(code, algorithmVersion string) (Entry, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	entry, exists := r.entries[versionKey{
-		metricKey:        metricKey{code: code},
-		algorithmVersion: algorithmVersion,
-	}]
-	if !exists {
-		return Entry{}, ErrUnknownEntry
-	}
-	return cloneEntry(entry), nil
-}
-
-// ValidateParameters 按明确的指标和算法版本校验参数对象。
-// 不隐式选择活动版本，避免历史请求因 Registry 活动版本切换而改变参数语义。
-func (r *Registry) ValidateParameters(code, algorithmVersion string, parameters json.RawMessage) error {
-	entry, err := r.LookupVersion(code, algorithmVersion)
+// ValidateParameters 使用当前指标定义校验参数，不再选择历史算法版本。
+func (r *Registry) ValidateParameters(code string, parameters json.RawMessage) error {
+	entry, err := r.Lookup(code)
 	if err != nil {
 		return err
 	}
@@ -415,8 +370,6 @@ func (r *Registry) ValidateParameters(code, algorithmVersion string, parameters 
 	return nil
 }
 
-// validateSafeIntegerParameters 补齐冻结参数 Schema 未表达的 GOV-CTR-001 安全整数上限。
-// 当前 QNT-CTR-002 仅 annualization_factor 缺少 maximum；不修改已冻结的 1.0.0 Schema。
 func validateSafeIntegerParameters(code string, parameters json.RawMessage) error {
 	if code != "volatility" {
 		return nil
@@ -435,7 +388,7 @@ func validateSafeIntegerParameters(code string, parameters json.RawMessage) erro
 	}
 	value, ok := new(big.Rat).SetString(number.String())
 	if !ok || !value.IsInt() {
-		return nil // JSON Schema 已负责拒绝非整数。
+		return nil
 	}
 	if new(big.Int).Abs(value.Num()).Cmp(big.NewInt(metric.MaxSafeJSONInteger)) > 0 {
 		return errors.New("annualization_factor exceeds GOV-CTR-001 safe integer limit")
@@ -443,33 +396,10 @@ func validateSafeIntegerParameters(code string, parameters json.RawMessage) erro
 	return nil
 }
 
-func (r *Registry) ActivateVersion(code, algorithmVersion string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.frozen {
-		return ErrRegistryFrozen
-	}
-	key := metricKey{code: code}
-	version := versionKey{metricKey: key, algorithmVersion: algorithmVersion}
-	if _, exists := r.entries[version]; !exists {
-		return ErrUnknownEntry
-	}
-	r.active[key] = algorithmVersion
-	return nil
-}
-
-// Freeze 只有在每个已注册指标都有明确活动算法版本时才允许冻结。
+// Freeze 冻结当前定义集合，避免运行期间被意外修改。
 func (r *Registry) Freeze() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.frozen {
-		return nil
-	}
-	for key := range r.entries {
-		if _, exists := r.active[key.metricKey]; !exists {
-			return fmt.Errorf("%w: %s", ErrNoActiveVersion, key.code)
-		}
-	}
 	r.frozen = true
 	return nil
 }
@@ -480,23 +410,18 @@ func (r *Registry) IsFrozen() bool {
 	return r.frozen
 }
 
-// Entries 返回稳定排序的深拷贝快照，不暴露内部可变切片或 JSON buffer。
+// Entries 返回按 Code 稳定排序的深拷贝快照。
 func (r *Registry) Entries() []Entry {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	keys := make([]versionKey, 0, len(r.entries))
-	for key := range r.entries {
-		keys = append(keys, key)
+	codes := make([]string, 0, len(r.entries))
+	for code := range r.entries {
+		codes = append(codes, code)
 	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].code != keys[j].code {
-			return keys[i].code < keys[j].code
-		}
-		return keys[i].algorithmVersion < keys[j].algorithmVersion
-	})
-	entries := make([]Entry, 0, len(keys))
-	for _, key := range keys {
-		entries = append(entries, cloneEntry(r.entries[key]))
+	sort.Strings(codes)
+	entries := make([]Entry, 0, len(codes))
+	for _, code := range codes {
+		entries = append(entries, cloneEntry(r.entries[code]))
 	}
 	return entries
 }
