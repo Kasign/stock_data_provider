@@ -155,6 +155,14 @@ func stringPointer(value string) *string {
 	return &value
 }
 
+func TestMapCrossSectionalResearchBarUsesNoneMethodForUnadjustedBars(t *testing.T) {
+	bar := crossSectionalTestBar("2026-12-24", app.AdjustmentNone)
+	mapped, ok := mapCrossSectionalResearchBar(bar)
+	if !ok || mapped.AdjustmentMethod != "none" {
+		t.Fatalf("unadjusted bars must use the explicit none method, mapped=%+v ok=%v", mapped, ok)
+	}
+}
+
 func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *testing.T) {
 	closeValue := "10.25"
 	makeSecurity := func(symbol, featureMethod, outcomeMethod string) app.CrossSectionalResearchSecurity {
@@ -185,8 +193,8 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *test
 		FeatureTradingDates:    []string{"2026-12-24"},
 		OutcomeTradingDates:    []string{"2026-12-25"},
 		Securities: []app.CrossSectionalResearchSecurity{
-			makeSecurity("600000.SH", "feature-v1", "outcome-v1"),
-			makeSecurity("600001.SH", "feature-v2", "outcome-v2"),
+			makeSecurity("600000.SH", "feature-method-a", "outcome-method-a"),
+			makeSecurity("600001.SH", "feature-method-b", "outcome-method-b"),
 		},
 	}
 	normalizeCrossSectionalAdjustmentMethods(&payload)

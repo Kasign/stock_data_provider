@@ -558,7 +558,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
 					method := bar.AdjustmentMethod
-					if method == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
+					if request.OutcomeAdjustmentBasis == app.AdjustmentNone {
 						method = "none"
 					}
 					security.OutcomeBaseAdjustmentMethod = method
@@ -640,7 +640,7 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		quality = app.QualityUnknown
 	}
 	method := bar.AdjustmentMethod
-	if method == "" && bar.AdjustmentBasis == app.AdjustmentNone {
+	if bar.AdjustmentBasis == app.AdjustmentNone {
 		method = "none"
 	}
 	if method == "" {
