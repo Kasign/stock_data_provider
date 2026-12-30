@@ -57,7 +57,7 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 	payload, err := result.NewFactorPayload(factor.DecimalQuantMetric{
 		MetricCode: "momentum_20d", Value: &metricValue, Unit: "ratio", Period: "20d",
 		SystemAsOf: systemAsOf, QualityStatus: factor.QualityValid,
-		MetricStatus: factor.StatusAvailable, CalculationVersion: "1.0.0", SampleCount: 21,
+		MetricStatus: factor.StatusAvailable, SampleCount: 21,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 	source, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "risk", Scope: "stock", SecurityID: securityID,
 		TradeDate: tradeDate, Period: "1d", QualityStatus: "valid",
-		ResultStatus: "completed", AlgorithmVersion: "risk-rules.v1",
+		ResultStatus: "completed",
 		ParameterFingerprint: "sha256:strategy-run-risk-fixture", SystemAsOf: asOf,
 		InputSnapshotRefs: []string{"snapshot:strategy-run-risk-fixture"},
 	}, payloadJSON)

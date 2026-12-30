@@ -140,20 +140,6 @@ func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T)
 	}
 }
 
-func TestStrategyEvaluatorRejectsAlgorithmMismatchAsNotEvaluable(t *testing.T) {
-	evaluator := newTestStrategyEvaluator(t)
-	input := testStrategyMetric("0.08")
-	input.Metric.CalculationVersion = "2.0.0"
-	result, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
-	if err != nil {
-		t.Fatalf("Evaluate() error = %v", err)
-	}
-	if result.Status != StrategyEvaluationNotEvaluable ||
-		result.RuleResults[0].Reason != "metric_calculation_mismatch" {
-		t.Fatalf("version mismatch must not use the metric: %+v", result)
-	}
-}
-
 func TestStrategyEvaluatorRejectsMixedPITIdentity(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
 	input := testStrategyMetric("0.08")
