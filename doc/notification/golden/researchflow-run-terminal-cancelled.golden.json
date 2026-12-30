@@ -7,7 +7,7 @@
   "subject_ref": "run_20261106_002",
   "idempotency_key": "run-terminal:run_20261106_002",
   "correlation_id": "corr_20261106_002",
-  "payload_fingerprint": "8b3948d7a65f981b555d1f5a5e5294c8c1a61f31ab0b3664be358568527d27bb",
+  "payload_fingerprint": "1e44ed6a316de148c6b20ffdf26ea630dc9415a7b32ce2d21e30cdc76c4786a7",
   "payload": {
     "source_event_ref": "run_20261106_002",
     "run_ref": "run_20261106_002",
@@ -17,6 +17,5 @@
     "finished_at": "2026-11-06T04:20:00Z",
     "result_summary_ref": null,
     "template_ref": "daily_stock_analysis",
-    "template_version": "1.0.0"
   }
 }

@@ -408,7 +408,7 @@ func TestAPIBootstrapMariaDBRedisIntegration(t *testing.T) {
 	}
 
 	// Root 必须在真实 Data InProcessHandler 前执行 Owner Bearer 认证。
-	unauthorizedRequest, err := http.NewRequest(http.MethodGet, baseURL+"/api/v1/bars/INVALID/daily", nil)
+	unauthorizedRequest, err := http.NewRequest(http.MethodGet, baseURL+"/api/bars/INVALID/daily", nil)
 	if err != nil {
 		t.Fatalf("构造未认证 Data 请求失败: %v", err)
 	}
@@ -424,7 +424,7 @@ func TestAPIBootstrapMariaDBRedisIntegration(t *testing.T) {
 
 	// 非法 Symbol 在 Data Handler 的参数校验阶段被拒绝，不触发任何 Provider 调用。
 	// 不携带 X-API-Key，证明进程内 Data Handler 复用 Root Owner Bearer。
-	dataRequest, err := http.NewRequest(http.MethodGet, baseURL+"/api/v1/bars/INVALID/daily", nil)
+	dataRequest, err := http.NewRequest(http.MethodGet, baseURL+"/api/bars/INVALID/daily", nil)
 	if err != nil {
 		t.Fatalf("构造 Data 路由请求失败: %v", err)
 	}
