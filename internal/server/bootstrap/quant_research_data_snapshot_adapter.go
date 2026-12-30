@@ -64,12 +64,12 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshot(
 	}
 	refs, err := a.data.CreateCrossSectionalResearchSnapshot(ctx, marketdatacontract.CrossSectionalResearchCreateRequest{
 		Symbols:                  append([]string(nil), request.Universe.Symbols...),
-		DecisionDate:             request.DecisionDate,
+		DecisionDate: request.DecisionDate,
 		HistoryStartDate:         request.HistoryStartDate,
 		ForwardReturnTradingDays: request.ForwardReturnTradingDays,
 		RequiredFields:           append([]string(nil), request.RequiredFields...),
 		AllowedProviderCodes:     append([]string(nil), request.AllowedProviderCodes...),
-		DecisionAsOf:             request.DecisionAsOf.UTC(),
+		DecisionAsOf: request.DecisionAsOf.UTC(),
 		ResearchSystemAsOf:       request.ResearchSystemAsOf.UTC(),
 		FeatureAdjustmentBasis:   featureBasis,
 		OutcomeAdjustmentBasis:   outcomeBasis,
@@ -120,11 +120,11 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                    manifest.SnapshotRef,
-		PayloadKind:                    payload.PayloadKind,
-		CallerRef:                      manifest.CallerRef,
+		PayloadKind:             payload.PayloadKind,
+		CallerRef:             manifest.CallerRef,
 		PurposeCode:                    manifest.PurposeCode,
-		DecisionDate:                   payload.DecisionDate,
-		DecisionAsOf:                   payload.DecisionAsOf,
+		DecisionDate:       payload.DecisionDate,
+		DecisionAsOf:       payload.DecisionAsOf,
 		ResearchSystemAsOf:             payload.ResearchSystemAsOf,
 		HistoryStartDate:               payload.HistoryStartDate,
 		OutcomeEndDate:                 payload.OutcomeEndDate,
@@ -140,7 +140,7 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		UniverseKind:                   quantcontract.ResearchUniverseKind(payload.UniverseKind),
 		UniverseComplete:               payload.UniverseComplete,
 		ExpectedMemberCount:            payload.ExpectedMemberCount,
-		QualityStatus:                  string(payload.QualityStatus),
+		QualityStatus:               string(payload.QualityStatus),
 		Warnings:                       append([]string(nil), payload.Warnings...),
 		Securities:                     make([]quantcontract.ResearchSecurityPanel, len(payload.Securities)),
 	}
@@ -148,20 +148,20 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		member := security.Membership
 		panel := quantcontract.ResearchSecurityPanel{
 			Membership: quantcontract.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:            cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseTradeDate:        security.OutcomeBaseTradeDate,
 			OutcomeBaseAdjustmentBasis:  string(security.OutcomeBaseAdjustmentBasis),
 			OutcomeBaseSourceRef:        security.OutcomeBaseSourceRef,
-			OutcomeBaseQualityStatus:    string(security.OutcomeBaseQualityStatus),
+			OutcomeBaseQualityStatus: string(security.OutcomeBaseQualityStatus),
 			OutcomeBaseEvidence:         mapCrossSectionalDecimalEvidence(security.OutcomeBaseEvidence),
 			OutcomeBaseAdjustmentMethod: security.OutcomeBaseAdjustmentMethod,
 			FeatureBars:                 mapCrossSectionalDailyBars(security.FeatureBars),
 			OutcomeBars:                 mapCrossSectionalDailyBars(security.OutcomeBars),
-			QualityStatus:               string(security.QualityStatus),
+			QualityStatus:            string(security.QualityStatus),
 			MissingReasons:              append([]string(nil), security.MissingReasons...),
 		}
 		if string(payload.OutcomeAdjustmentBasis) == "none" {
@@ -210,7 +210,7 @@ func (a *quantResearchDataSnapshotAdapter) CreateResearchDataSnapshotBatch(
 	}
 	for _, item := range request.Requests {
 		dataRequest.Decisions = append(dataRequest.Decisions, marketdatacontract.CrossSectionalResearchBatchDecision{
-			DecisionDate:             item.DecisionDate, DecisionAsOf: item.DecisionAsOf.UTC(),
+			DecisionDate: item.DecisionDate, DecisionAsOf: item.DecisionAsOf.UTC(),
 			ForwardReturnTradingDays: item.ForwardReturnTradingDays,
 		})
 	}
@@ -255,12 +255,12 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Data cross-sectional batch identity mismatch")
 	}
 	result := quantcontract.ResearchDataSnapshotBatch{
-		BatchSnapshotRef:   batch.SnapshotRef,
-		PayloadKind:        batch.Payload.PayloadKind,
-		CallerRef:          batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
+		BatchSnapshotRef: batch.SnapshotRef,
+		PayloadKind: batch.Payload.PayloadKind,
+		CallerRef: batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
 		ResearchSystemAsOf: batch.Payload.ResearchSystemAsOf,
 		Snapshots:          make([]quantcontract.ResearchDataSnapshot, len(batch.Payload.Snapshots)),
-		QualityStatus:      string(batch.Payload.QualityStatus),
+		QualityStatus:   string(batch.Payload.QualityStatus),
 		Warnings:           append([]string(nil), batch.Payload.Warnings...),
 	}
 	for index, child := range batch.Payload.Snapshots {
@@ -311,11 +311,11 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                    manifest.SnapshotRef,
-		PayloadKind:                    payload.PayloadKind,
-		CallerRef:                      manifest.CallerRef,
+		PayloadKind:             payload.PayloadKind,
+		CallerRef:             manifest.CallerRef,
 		PurposeCode:                    manifest.PurposeCode,
-		DecisionDate:                   payload.DecisionDate,
-		DecisionAsOf:                   payload.DecisionAsOf,
+		DecisionDate:       payload.DecisionDate,
+		DecisionAsOf:       payload.DecisionAsOf,
 		ResearchSystemAsOf:             payload.ResearchSystemAsOf,
 		HistoryStartDate:               payload.HistoryStartDate,
 		OutcomeEndDate:                 payload.OutcomeEndDate,
@@ -331,7 +331,7 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 		UniverseKind:                   quantcontract.ResearchUniverseKind(payload.UniverseKind),
 		UniverseComplete:               payload.UniverseComplete,
 		ExpectedMemberCount:            payload.ExpectedMemberCount,
-		QualityStatus:                  string(payload.QualityStatus),
+		QualityStatus:               string(payload.QualityStatus),
 		Warnings:                       append([]string(nil), payload.Warnings...),
 		Securities:                     make([]quantcontract.ResearchSecurityPanel, len(payload.Securities)),
 	}
@@ -339,20 +339,20 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 		member := security.Membership
 		panel := quantcontract.ResearchSecurityPanel{
 			Membership: quantcontract.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:            cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseTradeDate:        security.OutcomeBaseTradeDate,
 			OutcomeBaseAdjustmentBasis:  string(security.OutcomeBaseAdjustmentBasis),
 			OutcomeBaseSourceRef:        security.OutcomeBaseSourceRef,
-			OutcomeBaseQualityStatus:    string(security.OutcomeBaseQualityStatus),
+			OutcomeBaseQualityStatus: string(security.OutcomeBaseQualityStatus),
 			OutcomeBaseEvidence:         mapCrossSectionalDecimalEvidence(security.OutcomeBaseEvidence),
 			OutcomeBaseAdjustmentMethod: security.OutcomeBaseAdjustmentMethod,
 			FeatureBars:                 mapCrossSectionalDailyBars(security.FeatureBars),
 			OutcomeBars:                 mapCrossSectionalDailyBars(security.OutcomeBars),
-			QualityStatus:               string(security.QualityStatus),
+			QualityStatus:            string(security.QualityStatus),
 			MissingReasons:              append([]string(nil), security.MissingReasons...),
 		}
 		if string(payload.OutcomeAdjustmentBasis) == "none" {
@@ -393,7 +393,7 @@ func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearch
 			TradingStatus:    bar.TradingStatus,
 			SourceRef:        bar.SourceRef,
 			ProviderCode:     bar.ProviderCode,
-			QualityStatus:    string(bar.QualityStatus),
+			QualityStatus: string(bar.QualityStatus),
 			QualityReasons:   append([]string(nil), bar.QualityReasons...),
 			OpenEvidence:     mapCrossSectionalDecimalEvidence(bar.OpenEvidence),
 			HighEvidence:     mapCrossSectionalDecimalEvidence(bar.HighEvidence),

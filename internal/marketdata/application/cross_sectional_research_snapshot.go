@@ -65,7 +65,7 @@ type CrossSectionalResearchSnapshotReferences struct {
 type CrossSectionalResearchSnapshotCreator struct {
 	identityReader app.HistoricalSecurityIdentityReader
 	calendarReader app.TradingCalendarReader
-	barsReader     app.DailyBarsV2Reader
+	barsReader     app.DailyBarsReader
 	repository     snapshotport.CrossSectionalResearchSnapshotRepository
 	owner          *DataAuthorizationOwner
 }
@@ -74,7 +74,7 @@ type CrossSectionalResearchSnapshotCreator struct {
 func NewCrossSectionalResearchSnapshotCreator(
 	identityReader app.HistoricalSecurityIdentityReader,
 	calendarReader app.TradingCalendarReader,
-	barsReader app.DailyBarsV2Reader,
+	barsReader app.DailyBarsReader,
 	repository snapshotport.CrossSectionalResearchSnapshotRepository,
 	owner *DataAuthorizationOwner,
 ) (*CrossSectionalResearchSnapshotCreator, error) {
@@ -83,7 +83,7 @@ func NewCrossSectionalResearchSnapshotCreator(
 	}
 	return &CrossSectionalResearchSnapshotCreator{
 		identityReader: identityReader, calendarReader: calendarReader,
-		barsReader:     barsReader, repository: repository, owner: owner,
+		barsReader: barsReader, repository: repository, owner: owner,
 	}, nil
 }
 
@@ -204,25 +204,25 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 		return CrossSectionalResearchBatchSnapshotReferences{}, errors.New("cross-sectional batch requires one valid calendar covering the full range")
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
-		PayloadKind:        app.CrossSectionalResearchBatchPayloadKind,
-		CallerRef:          callerRef, PurposeCode: purpose,
+		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   callerRef, PurposeCode: purpose,
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		TradingCalendarRef: calendar.CalendarRef,
 		Snapshots:          make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
-		QualityStatus:      app.QualityValid, Warnings: []string{},
+		QualityStatus:   app.QualityValid, Warnings: []string{},
 	}
 	for _, decision := range request.Decisions {
 		if err := ctx.Err(); err != nil {
 			return CrossSectionalResearchBatchSnapshotReferences{}, err
 		}
 		childRequest := CrossSectionalResearchCreateRequest{
-			Symbols:                  symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
+			Symbols: symbols, DecisionDate: decision.DecisionDate, HistoryStartDate: request.HistoryStartDate,
 			ForwardReturnTradingDays: decision.ForwardReturnTradingDays,
 			RequiredFields:           append([]string(nil), request.RequiredFields...),
 			AllowedProviderCodes:     append([]string(nil), request.AllowedProviderCodes...),
 			DecisionAsOf:             decision.DecisionAsOf.UTC(), ResearchSystemAsOf: request.ResearchSystemAsOf.UTC(),
-			FeatureAdjustmentBasis:   request.FeatureAdjustmentBasis,
-			OutcomeAdjustmentBasis:   request.OutcomeAdjustmentBasis,
+			FeatureAdjustmentBasis: request.FeatureAdjustmentBasis,
+			OutcomeAdjustmentBasis: request.OutcomeAdjustmentBasis,
 		}
 		child, buildErr := c.buildSnapshot(ctx, childRequest, purpose, callerRef, calendar)
 		if buildErr != nil {
@@ -279,15 +279,15 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 	}
 
 	payload := app.CrossSectionalResearchPayload{
-		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
+		PayloadKind:             app.CrossSectionalResearchPayloadKind,
 		DecisionDate:                   request.DecisionDate,
 		DecisionAsOf:                   request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ResearchSystemAsOf:             request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		HistoryStartDate:               request.HistoryStartDate,
 		OutcomeEndDate:                 request.OutcomeEndDate,
-		FeatureAdjustmentBasis:         request.FeatureAdjustmentBasis,
+		FeatureAdjustmentBasis:       request.FeatureAdjustmentBasis,
 		FeatureAdjustmentReferenceDate: request.DecisionDate,
-		OutcomeAdjustmentBasis:         request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentBasis:       request.OutcomeAdjustmentBasis,
 		OutcomeAdjustmentReferenceDate: request.OutcomeEndDate,
 		TradingCalendarRef:             calendar.CalendarRef,
 		FeatureTradingDates:            featureDates,
@@ -296,7 +296,7 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 		UniverseComplete:               true,
 		ExpectedMemberCount:            len(symbols),
 		Securities:                     make([]app.CrossSectionalResearchSecurity, 0, len(symbols)),
-		QualityStatus:                  app.QualityValid,
+		QualityStatus:               app.QualityValid,
 		Warnings:                       []string{},
 	}
 	sourceVersions := map[string]string{}
@@ -408,11 +408,11 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		Symbol:           symbol,
 		StatusOnDecision: "historical_identity_unavailable",
 		SourceRef:        "explicit_symbols",
-		QualityStatus:    app.QualityDegraded,
+		QualityStatus: app.QualityDegraded,
 	}
 	security := app.CrossSectionalResearchSecurity{
-		Membership:     membership, FeatureBars: []app.CrossSectionalResearchBar{},
-		OutcomeBars:    []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
+		Membership: membership, FeatureBars: []app.CrossSectionalResearchBar{},
+		OutcomeBars: []app.CrossSectionalResearchBar{}, QualityStatus: app.QualityDegraded,
 		MissingReasons: []string{},
 	}
 	sources := map[string]string{}
@@ -458,9 +458,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	}
 
 	featureCutoff := request.DecisionAsOf.UTC()
-	feature, featureErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
-		Symbol:               symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
-		Limit:                10000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
+	feature, featureErr := c.barsReader.GetDailyBars(ctx, app.DailyBarsQuery{
+		Symbol: symbol, StartDate: request.HistoryStartDate, EndDate: request.DecisionDate,
+		Limit: 10000, AdjustmentBasis: request.FeatureAdjustmentBasis, SystemObservedAtCutoff: &featureCutoff,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if featureErr != nil {
@@ -506,9 +506,9 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 	}
 
 	outcomeCutoff := request.ResearchSystemAsOf.UTC()
-	outcome, outcomeErr := c.barsReader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
-		Symbol:               symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
-		Limit:                10000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
+	outcome, outcomeErr := c.barsReader.GetDailyBars(ctx, app.DailyBarsQuery{
+		Symbol: symbol, StartDate: request.DecisionDate, EndDate: request.OutcomeEndDate,
+		Limit: 10000, AdjustmentBasis: request.OutcomeAdjustmentBasis, SystemObservedAtCutoff: &outcomeCutoff,
 		AllowedProviderCodes: append([]string(nil), request.AllowedProviderCodes...),
 	})
 	if outcomeErr != nil {
@@ -658,13 +658,13 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		AdjustmentMethod: method,
 		TradingStatus:    "traded",
 		SourceRef:        bar.Source, ProviderCode: bar.Source,
-		QualityStatus:    quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
-		OpenEvidence:     mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
-		HighEvidence:     mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
-		LowEvidence:      mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
-		CloseEvidence:    mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
-		VolumeEvidence:   mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
-		AmountEvidence:   mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
+		QualityStatus: quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
+		OpenEvidence:   mapCrossSectionalEvidence(bar.ExactValues.OpenEvidence),
+		HighEvidence:   mapCrossSectionalEvidence(bar.ExactValues.HighEvidence),
+		LowEvidence:    mapCrossSectionalEvidence(bar.ExactValues.LowEvidence),
+		CloseEvidence:  mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence),
+		VolumeEvidence: mapCrossSectionalEvidence(bar.ExactValues.RawVolumeEvidence),
+		AmountEvidence: mapCrossSectionalEvidence(bar.ExactValues.AmountCNYEvidence),
 	}, true
 }
 
@@ -677,7 +677,7 @@ func mapCrossSectionalEvidence(value *app.DailyBarDecimalEvidence) *app.CrossSec
 		return nil
 	}
 	return &app.CrossSectionalResearchDecimalEvidence{
-		EvidenceKind:         value.EvidenceKind, SourceToken: value.SourceToken,
+		EvidenceKind: value.EvidenceKind, SourceToken: value.SourceToken,
 		SourceFractionDigits: cloneInt(value.SourceFractionDigits), ProtocolScale: cloneInt(value.ProtocolScale),
 		UnitConversionFactor: value.UnitConversionFactor,
 	}

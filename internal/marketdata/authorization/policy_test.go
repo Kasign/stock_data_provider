@@ -69,7 +69,7 @@ func TestValidatePolicyRejectsEmptyAllowListsAndUnsortedValues(t *testing.T) {
 }
 
 func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
-	for _, ref := range []string{DailyBarsV2PolicyRef, SecurityStatusFactsPolicyRef, OrderBookFactsPolicyRef, CrossSectionalResearchPolicyRef} {
+	for _, ref := range []string{DailyBarsPolicyRef, SecurityStatusFactsPolicyRef, OrderBookFactsPolicyRef, CrossSectionalResearchPolicyRef} {
 		if !ValidDataPolicyRef(ref) {
 			t.Fatalf("registered data-class policy ref %q was rejected", ref)
 		}
@@ -103,7 +103,7 @@ func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
 	if _, err := DecodePolicyVersionFor(version, CrossSectionalResearchPolicyRef); err != nil {
 		t.Fatalf("cross-sectional policy should decode under its own ref: %v", err)
 	}
-	if _, err := DecodePolicyVersionFor(version, DailyBarsV2PolicyRef); !errors.Is(err, ErrPolicyInvalid) {
+	if _, err := DecodePolicyVersionFor(version, DailyBarsPolicyRef); !errors.Is(err, ErrPolicyInvalid) {
 		t.Fatalf("cross-sectional policy must not decode as daily-bars policy, got %v", err)
 	}
 }

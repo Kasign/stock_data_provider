@@ -61,7 +61,7 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 		UniverseComplete:               true,
 		ExpectedMemberCount:            1,
 		QualityStatus:                  QualityValid,
-		Securities:                     []CrossSectionalResearchSecurity{{
+		Securities: []CrossSectionalResearchSecurity{{
 			Membership: CrossSectionalResearchMembership{
 				SecurityID:        "CN_SECURITY_SYMBOL:600000",
 				IdentifierKind:    "normalized_symbol",
@@ -89,7 +89,7 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 			OutcomeBaseQualityStatus:    QualityValid,
 			OutcomeBaseEvidence:         &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.20"},
 			OutcomeBaseAdjustmentMethod: "none",
-			OutcomeBars:                 []CrossSectionalResearchBar{{
+			OutcomeBars: []CrossSectionalResearchBar{{
 				TradeDate:        "2026-12-25",
 				Close:            &outcomeCloseValue,
 				CloseEvidence:    &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.30"},

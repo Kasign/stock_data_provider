@@ -139,7 +139,7 @@ func TestCrossSectionalResearchBatchCreatorUsesOneCalendarOneParentAndOneAuthori
 			AvailableAt: &availableAt, SystemObservedAt: &asOf,
 		}, nil
 	})
-	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+	barsReader := crossSectionalBarsReaderFunc(func(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsSnapshot, error) {
 		barsCalls++
 		if query.SystemObservedAtCutoff == nil {
 			t.Fatal("daily-bars query must retain its PIT cutoff")
@@ -163,7 +163,7 @@ func TestCrossSectionalResearchBatchCreatorUsesOneCalendarOneParentAndOneAuthori
 		if isOutcome {
 			calendarRef = "calendar:outcome"
 		}
-		return app.DailyBarsV2Snapshot{
+		return app.DailyBarsSnapshot{
 			Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
 			QualityStatus: app.QualityValid, Warnings: []string{},
 			SystemObservedAtCutoff: query.SystemObservedAtCutoff, TradingCalendarRef: &calendarRef,
@@ -241,7 +241,7 @@ func TestCrossSectionalResearchBatchCreatorUsesOneCalendarOneParentAndOneAuthori
 	if _, err := reader.Read(ctx, refs.SnapshotRef, refs.AuthorizationRef, "backtest"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("wrong purpose must be denied, got %v", err)
 	}
-	repository.currentPolicy.Version.PolicyRef = authorization.DailyBarsV2PolicyRef
+	repository.currentPolicy.Version.PolicyRef = authorization.DailyBarsPolicyRef
 	if _, err := reader.Read(ctx, refs.SnapshotRef, refs.AuthorizationRef, "quant_analysis"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("wrong current policy class must be denied, got %v", err)
 	}
