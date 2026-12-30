@@ -141,7 +141,6 @@ func validDeps() Dependencies {
 		ReportConclusion: &reportConclusionStub{value: researchapp.ReportConclusion{
 			Text: "规则结论", Actionability: "research_only", DataStatus: "degraded",
 			DegradeReasons: []string{"news_stage_degraded"}, NewsConclusionRefs: []string{"clm-1"},
-			GeneratorVersion: researchapp.ReportConclusionRuleSet,
 		}},
 		IDs: idStub{},
 		NowUTC: func(context.Context) (time.Time, error) {
@@ -1141,7 +1140,7 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	deps.ReportConclusion = &reportConclusionStub{value: researchapp.ReportConclusion{
 		Text: "量化结果可用，暂无新闻证据。", Actionability: "research_only",
 		DataStatus: "degraded", DegradeReasons: []string{"news_conclusions_missing"},
-		NewsConclusionRefs: []string{}, GeneratorVersion: researchapp.ReportConclusionRuleSet,
+		NewsConclusionRefs: []string{},
 	}}
 	projector, err := NewProjector(deps)
 	if err != nil {
