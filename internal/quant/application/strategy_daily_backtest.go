@@ -274,7 +274,7 @@ func newDailyMetricInput(
 			MetricCode: code, Value: rawValue, Unit: unit, Period: period,
 			SystemAsOf: systemAsOf, QualityStatus: qualityStatus,
 			MetricStatus: status,
-			SampleCount: &count, LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
+			SampleCount:  &count, LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 		},
 	}
 }
