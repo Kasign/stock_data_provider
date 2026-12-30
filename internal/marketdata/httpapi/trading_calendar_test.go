@@ -37,14 +37,14 @@ func TestTradingCalendarRouteAndValidation(t *testing.T) {
 	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/trading-calendar?start=2026-10-22&end=2026-10-24", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/trading-calendar?start=2026-10-22&end=2026-10-24", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"trading_days":2`) || !strings.Contains(w.Body.String(), `"is_trading_day":false`) {
 		t.Fatalf("calendar route status=%d body=%s", w.Code, w.Body.String())
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/market/trading-calendar?start=2026-10-24&end=2026-10-22", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/market/trading-calendar?start=2026-10-24&end=2026-10-22", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -83,7 +83,7 @@ func TestLatestTradingDayRoute(t *testing.T) {
 	svc.SetTradingCalendarProviders([]provider.TradingCalendarProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/latest-trading-day", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/latest-trading-day", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"trading_day"`) {
