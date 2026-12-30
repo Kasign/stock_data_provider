@@ -10,8 +10,8 @@ const [html, appSource, format, createRunSchema, runAggregateSchema, recentTaskM
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   readFile(new URL("../src/format.js", import.meta.url), "utf8"),
-  readFile(new URL("../../doc/server/schema/SRV-CTR-001/create-run-request-1.1.0.schema.json", import.meta.url), "utf8"),
-  readFile(new URL("../../doc/server/schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json", import.meta.url), "utf8"),
+  readFile(new URL("../../doc/server/schema/SRV-CTR-001/create-run-request.schema.json", import.meta.url), "utf8"),
+  readFile(new URL("../../doc/server/schema/SRV-CTR-001/run-aggregate-response.schema.json", import.meta.url), "utf8"),
   readFile(new URL("../src/recent-tasks.js", import.meta.url), "utf8"),
   Promise.resolve(cssBundle),
   readFile(new URL("../src/watchlist.js", import.meta.url), "utf8"),
@@ -51,7 +51,7 @@ const taskFlowSummaryViewModel = await readFile(new URL("../src/task-flow-summar
 const researchflowFlow = await readFile(new URL("../src/researchflow-flow.js", import.meta.url), "utf8");
 const researchflowAdapter = await readFile(new URL("../src/researchflow-flow-adapters.js", import.meta.url), "utf8");
 const researchflowResultView = await readFile(new URL("../src/researchflow-result-view.js", import.meta.url), "utf8");
-const researchflowResultContract = await readFile(new URL("../../doc/server/schema/SRV-CTR-001/result-read-response-1.1.0.schema.json", import.meta.url), "utf8");
+const researchflowResultContract = await readFile(new URL("../../doc/server/schema/SRV-CTR-001/result-read-response.schema.json", import.meta.url), "utf8");
 
 // UI 控制器和功能模块分拆后，跨模块契约应检查实际参与运行的源码集合。
 // 部分断言按函数边界切片（如 pollTask → createTask），因此模块要按它在主入口中的原位置拼回，
@@ -160,7 +160,6 @@ test("Researchflow result renderer uses fields declared by the authorized result
     "quality_status",
     "result_status",
     "authorization_ref",
-    "payload_schema_version"
   ];
   for (const field of schemaFields) {
     assert.match(researchflowResultContract, new RegExp('"' + field + '"'), "result schema must declare " + field);
@@ -177,10 +176,9 @@ test("Researchflow result renderer uses fields declared by the authorized result
 });
 
 test("Researchflow endpoint parameters and status vocabulary remain grounded in the API contract", () => {
-  for (const field of ["schema_version", "idempotency_key", "template_ref", "template_version", "input_snapshot_refs", "parameters"]) {
+  for (const field of ["idempotency_key", "template_ref", "input_snapshot_refs", "parameters"]) {
     assert.match(createRunSchema, new RegExp('"' + field + '"'), "CreateRun schema must declare " + field);
   }
-  assert.match(createRunSchema, /"const": "1\.1\.0"/);
   assert.match(runAggregateSchema, /"stages"/);
   assert.match(runAggregateSchema, /"result_summary"/);
   for (const status of ["created", "queued", "running", "cancelling", "succeeded", "partial", "failed", "cancelled"]) {
