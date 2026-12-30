@@ -53,8 +53,8 @@ func TestMariaDBBeginRunCancellationLinearizesWorkerOperations(t *testing.T) {
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply Researchflow migrations: %v", err)
+	if err := initializeResearchflowSchema(ctx, db); err != nil {
+		t.Fatalf("initialize Researchflow schema: %v", err)
 	}
 	repository, err := NewMySQLRunRepository(db, CapacityLimits{MaxQueuedRuns: 1000, MaxWorkers: 64})
 	if err != nil {

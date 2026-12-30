@@ -38,8 +38,8 @@ func TestMariaDBRunEvidenceLedgerIsIdempotent(t *testing.T) {
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply Researchflow migrations: %v", err)
+	if err := initializeResearchflowSchema(ctx, db); err != nil {
+		t.Fatalf("initialize Researchflow schema: %v", err)
 	}
 	if err := ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("Run Evidence ledger is missing from the physical schema: %v", err)
