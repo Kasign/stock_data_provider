@@ -487,7 +487,7 @@ func TestMariaDBWorkerStoreSnapshotClaimAndCommit(t *testing.T) {
 			DiagnosticRefs: []string{}, ReasonCodes: []string{},
 		}},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "worker-template", TemplateFingerprint: templateFingerprint, Fingerprint: templateFingerprint,
+			Ref: "worker-template", TemplateFingerprint: templateFingerprint, Fingerprint: templateFingerprint, OutputRegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef, ResourcePolicy: policySnapshot,
 			Stages: []template.ResolvedStage{{
 				Definition: template.StageDefinition{
