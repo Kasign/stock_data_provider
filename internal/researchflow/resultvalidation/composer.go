@@ -54,7 +54,6 @@ type ReportConclusion struct {
 	DataStatus         string
 	DegradeReasons     []string
 	NewsConclusionRefs []string
-	GeneratorVersion   string
 }
 
 // LLMExplanation is explicitly non-authoritative and never carries Quant
