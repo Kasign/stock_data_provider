@@ -71,7 +71,7 @@ func (r *AuthorizedDailyBarsCloseSeriesSnapshotReader) Read(
 		policySnapshot.SnapshotRef != ref.PolicyVersion ||
 		len(policySnapshot.Policies) != 1 ||
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
-		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsV2PolicyRef ||
+		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsPolicyRef ||
 		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion ||
 		snapshot.Manifest.SnapshotRef != snapshotRef {
 		return app.DailyBarsCloseSeriesSnapshot{}, ErrDataAuthorizationDenied

@@ -15,7 +15,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	"example.com/stock-analysis-flow/internal/marketdata/service"
@@ -41,7 +40,7 @@ func (p httpProbeMariaDBDailyBarProvider) FetchDailyBars(_ context.Context, symb
 		Source: p.name, SourceVersion: p.name + "-v1",
 		FetchedAt: now, NormalizedAt: now,
 		VolumeUnit: "shares", AmountUnit: "CNY",
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 	}}, nil
 }
 

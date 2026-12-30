@@ -19,7 +19,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
-func TestLiveReaderGetDailyBarsV2PreservesProviderDecimalEvidence(t *testing.T) {
+func TestLiveReaderGetDailyBarsPreservesProviderDecimalEvidence(t *testing.T) {
 	if os.Getenv("MARKET_DATA_LIVE_PROVIDER_TESTS") != "1" {
 		t.Skip("set MARKET_DATA_LIVE_PROVIDER_TESTS=1 to run the real Data Application Port probe")
 	}
@@ -63,12 +63,12 @@ func TestLiveReaderGetDailyBarsV2PreservesProviderDecimalEvidence(t *testing.T) 
 		t.Fatalf("create Data Application Reader: %v", err)
 	}
 
-	snapshot, err := reader.GetDailyBarsV2(ctx, app.DailyBarsQuery{
+	snapshot, err := reader.GetDailyBars(ctx, app.DailyBarsQuery{
 		Symbol: "600000.SH", StartDate: "2026-10-01", EndDate: "2026-10-30",
 		Limit: 100, AdjustmentBasis: app.AdjustmentNone,
 	})
 	if err != nil {
-		t.Fatalf("GetDailyBarsV2 real BaoStock request: %v", err)
+		t.Fatalf("GetDailyBars real BaoStock request: %v", err)
 	}
 	if len(snapshot.Bars) == 0 {
 		t.Fatal("real BaoStock Application Port returned no daily bars")

@@ -10,15 +10,15 @@ import (
 )
 
 type questionDailyBarsReaderStub struct {
-	snapshot marketdataapp.DailyBarsV2Snapshot
+	snapshot marketdataapp.DailyBarsSnapshot
 	err      error
 	calls    int
 }
 
-func (stub *questionDailyBarsReaderStub) GetDailyBarsV2(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
+func (stub *questionDailyBarsReaderStub) GetDailyBars(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsSnapshot, error) {
 	stub.calls++
 	if stub.err != nil {
-		return marketdataapp.DailyBarsV2Snapshot{}, stub.err
+		return marketdataapp.DailyBarsSnapshot{}, stub.err
 	}
 	snapshot := stub.snapshot
 	if snapshot.Symbol == "" {
@@ -64,7 +64,7 @@ func TestReadPreparedQuestionReadsQuoteAndPreservesDataSnapshot(t *testing.T) {
 
 func TestReadPreparedQuestionReadsDailyBars(t *testing.T) {
 	now := time.Date(2026, 12, 23, 2, 0, 0, 0, time.UTC)
-	reader := &questionDailyBarsReaderStub{snapshot: marketdataapp.DailyBarsV2Snapshot{
+	reader := &questionDailyBarsReaderStub{snapshot: marketdataapp.DailyBarsSnapshot{
 		QualityStatus: marketdataapp.QualityDegraded,
 		Warnings:      []string{"source_warning"},
 	}}

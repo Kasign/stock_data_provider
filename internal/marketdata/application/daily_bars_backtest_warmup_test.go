@@ -51,7 +51,7 @@ func (f *backtestWarmupReaderFake) GetTradingCalendarAsOf(_ context.Context, sta
 	}, nil
 }
 
-func (f *backtestWarmupReaderFake) GetDailyBarsV2(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+func (f *backtestWarmupReaderFake) GetDailyBars(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsSnapshot, error) {
 	f.barQuery = query
 	bars := make([]app.DailyBar, 0, len(f.tradingDates))
 	for index, date := range f.tradingDates {
@@ -62,7 +62,7 @@ func (f *backtestWarmupReaderFake) GetDailyBarsV2(_ context.Context, query app.D
 		bars = append(bars, app.DailyBar{
 			Symbol: query.Symbol, TradeDate: date, Period: "1d",
 			AdjustmentBasis: app.AdjustmentNone, Source: "eastmoney",
-			SourceVersion: "eastmoney-stock-api-v1", NormalizationVersion: "4",
+			SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: f.cutoff.Add(-time.Hour), NormalizedAt: f.cutoff.Add(-time.Minute),
 			QualityStatus: app.QualityValid,
 			ExactValues: &app.DailyBarExactValues{
@@ -74,7 +74,7 @@ func (f *backtestWarmupReaderFake) GetDailyBarsV2(_ context.Context, query app.D
 	}
 	calendarRef := "calendar-coverage-ref"
 	minimumRequired := (len(f.tradingDates)*65 + 99) / 100
-	return app.DailyBarsV2Snapshot{
+	return app.DailyBarsSnapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: app.AdjustmentNone,
 		QualityStatus: app.QualityValid, SystemObservedAtCutoff: &f.cutoff,
 		TradingCalendarRef: &calendarRef,

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
@@ -88,7 +87,7 @@ func TestDailyBarsAsOfIncludesCarryInAdjustmentFactorBeforeRequestedStart(t *tes
 		Symbol: symbol, TradeDate: startDate, Period: "1d",
 		Open: 10, High: 11, Low: 9, Close: 10,
 		Source: source, SourceVersion: sourceVersion,
-		AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version,
+		AdjustmentBasis: model.AdjustmentNone,
 		FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
 		QualityStatus: model.QualityValid,
 	}

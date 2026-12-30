@@ -60,7 +60,7 @@ func TestReaderPassesCanonicalProviderAllowlistToPITBackend(t *testing.T) {
 	backend := &providerFilteredReaderBackend{}
 	reader := &Reader{backend: backend}
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
-	_, err := reader.GetDailyBarsV2(context.Background(), marketdataapp.DailyBarsQuery{
+	_, err := reader.GetDailyBars(context.Background(), marketdataapp.DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-10-01", EndDate: "2026-10-30",
 		Limit: 20, AdjustmentBasis: marketdataapp.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes: []string{"eastmoney"},
@@ -84,7 +84,7 @@ func TestReaderRejectsProviderAllowlistWithoutPITOrCanonicalOrder(t *testing.T) 
 		{Symbol: "600036.SH", SystemObservedAtCutoff: &cutoff, AllowedProviderCodes: []string{"eastmoney", "eastmoney"}},
 	}
 	for index, query := range tests {
-		if _, err := reader.GetDailyBarsV2(context.Background(), query); err == nil {
+		if _, err := reader.GetDailyBars(context.Background(), query); err == nil {
 			t.Errorf("query %d with invalid provider constraints was accepted", index)
 		}
 	}
@@ -99,7 +99,7 @@ func TestReaderRejectsProviderOutsidePITAllowlistEvenIfBackendReturnsIt(t *testi
 	}
 	reader := &Reader{backend: backend}
 	cutoff := time.Date(2026, 11, 20, 8, 0, 0, 0, time.UTC)
-	_, err := reader.GetDailyBarsV2(context.Background(), marketdataapp.DailyBarsQuery{
+	_, err := reader.GetDailyBars(context.Background(), marketdataapp.DailyBarsQuery{
 		Symbol: "600036.SH", StartDate: "2026-10-01", EndDate: "2026-10-30",
 		Limit: 20, AdjustmentBasis: marketdataapp.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 		AllowedProviderCodes: []string{"eastmoney"},
