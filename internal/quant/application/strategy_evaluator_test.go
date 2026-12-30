@@ -32,7 +32,7 @@ func newTestStrategyEvaluator(t *testing.T) *StrategyEvaluator {
 
 func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 	return strategy.Strategy{
-		Ref:        "strategy_0123456789abcdef",
+		Ref: "strategy_0123456789abcdef",
 		Definition: strategy.Definition{
 			Name:              "动量策略",
 			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
@@ -47,7 +47,7 @@ func testStrategyMetric(value string) StrategyMetricInput {
 	return StrategyMetricInput{
 		SecurityID: testStrategySecurityID,
 		TradeDate:  testStrategyTradeDate,
-		Metric:     metric.Metric{
+		Metric: metric.Metric{
 			MetricCode:    "momentum_20d",
 			Value:         json.RawMessage(`"` + value + `"`),
 			Unit:          "ratio",

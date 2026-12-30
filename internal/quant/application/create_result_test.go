@@ -40,7 +40,7 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 		panic(err)
 	}
 	return manifest.Input{
-		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH",
+		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH",
 		Period:               "1d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",

@@ -73,7 +73,7 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 		Interval:           "1d",
 		TradingCalendarRef: "trading_calendar:sha256:" + strings.Repeat("b", 64),
 		QualityStatus:      "valid",
-		Coverage:           CloseSeriesCoverageEvidence{
+		Coverage: CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: "valid",
 			ExpectedTradingDays:   len(bars),
 			RequestedLimit:        len(bars),
@@ -343,14 +343,14 @@ func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
 	mutations := map[string]func(*registry.Entry){
-		"value type": func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
-		"unit": func(entry *registry.Entry) { entry.Unit = "percent" },
-		"scale": func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
-		"rounding": func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
-		"tolerance": func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
-		"sample count": func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
-		"interval": func(entry *registry.Entry) { entry.SupportsInterval = true },
-		"unbounded": func(entry *registry.Entry) { entry.Range.Unbounded = false },
+		"value type":     func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
+		"unit":           func(entry *registry.Entry) { entry.Unit = "percent" },
+		"scale":          func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
+		"rounding":       func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
+		"tolerance":      func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
+		"sample count":   func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
+		"interval":       func(entry *registry.Entry) { entry.SupportsInterval = true },
+		"unbounded":      func(entry *registry.Entry) { entry.Range.Unbounded = false },
 		"missing policy": func(entry *registry.Entry) { entry.QualityPolicy.MissingHandling = "ignore" },
 	}
 	for name, mutate := range mutations {

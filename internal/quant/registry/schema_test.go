@@ -228,7 +228,7 @@ func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T)
 					}
 					instance, err := json.Marshal(map[string]any{
 						contract.codeField: code,
-						"parameters": fixture.Parameters,
+						"parameters":       fixture.Parameters,
 					})
 					if err != nil {
 						t.Fatalf("encode parameter contract instance: %v", err)
@@ -341,31 +341,31 @@ func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T)
 		mutate func(*Entry)
 	}{
 		{
-			name:   "unbounded range cannot include bounds",
+			name: "unbounded range cannot include bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Unbounded = true
 			},
 		},
 		{
-			name:   "bounded range requires both bounds",
+			name: "bounded range requires both bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Maximum = nil
 			},
 		},
 		{
-			name:   "input fields must be unique",
+			name: "input fields must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Fields = []string{"close", "close"}
 			},
 		},
 		{
-			name:   "quality states must be unique",
+			name: "quality states must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Quality = []string{"valid", "valid"}
 			},
 		},
 		{
-			name:   "metric code must match the registered code pattern",
+			name: "metric code must match the registered code pattern",
 			mutate: func(entry *Entry) {
 				entry.Code = "Momentum-20D"
 			},
@@ -493,7 +493,7 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 			"metric_code": code, "value": nil, "unit": "ratio", "period": period,
 			"system_as_of": "2026-11-09T00:00:00Z", "quality_status": "valid",
 			"metric_status": status,
-			"sample_count": count, "lower_bound": nil, "upper_bound": nil,
+			"sample_count":  count, "lower_bound": nil, "upper_bound": nil,
 		}
 	}
 	valid := []map[string]any{
@@ -668,14 +668,14 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 		mutate func(*Entry)
 	}{
 		{
-			name:   "range ordering is a Go cross-field semantic constraint",
+			name: "range ordering is a Go cross-field semantic constraint",
 			mutate: func(e *Entry) {
 				e.Range.Minimum = json.RawMessage("2")
 				e.Range.Maximum = json.RawMessage("1")
 			},
 		},
 		{
-			name:   "declared fractional precision is enforced by Go",
+			name: "declared fractional precision is enforced by Go",
 			mutate: func(e *Entry) {
 				e.Precision.MaxFractionDigits = 2
 				e.Precision.Tolerance = json.RawMessage("0.001")
