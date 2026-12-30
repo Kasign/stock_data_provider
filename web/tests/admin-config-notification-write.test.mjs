@@ -54,7 +54,6 @@ async function withFetch(handler, fn) {
 
 function channelResponse(version, enabled) {
   return jsonResponse({
-    schema_version: "1.0.0",
     configuration: {
       channel_ref: "wecom-primary",
       config_version: version,
@@ -71,7 +70,6 @@ function channelResponse(version, enabled) {
 
 function subscriptionResponse(version, status) {
   return jsonResponse({
-    schema_version: "1.0.0",
     subscription: {
       subscription_id: "sub-1", version, status,
       event_type: "researchflow.run.terminal", channel_ref: "wecom-primary",
@@ -102,7 +100,6 @@ test("发布渠道版本：用当前 config_version 作为 expected_current_vers
   const publish = seen.find((r) => r.url === "/api/owner/notification/channels/wecom-primary/versions" && r.method === "POST");
   assert.ok(publish, "缺少渠道版本发布 POST 请求");
   const body = JSON.parse(publish.body);
-  assert.equal(body.schema_version, "1.0.0");
   assert.equal(body.expected_current_version, 3);
   assert.equal(body.configuration.channel_ref, "wecom-primary");
   assert.equal(body.configuration.config_version, 4);
@@ -147,7 +144,6 @@ test("追加订阅版本：用当前 version 作为 expected_current_version 并
   const append = seen.find((r) => r.url === "/api/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT");
   assert.ok(append, "缺少订阅版本追加 PUT 请求");
   const body = JSON.parse(append.body);
-  assert.equal(body.schema_version, "1.0.0");
   assert.equal(body.expected_current_version, 5);
   assert.equal(body.status, "paused");
   assert.equal(body.event_type, "researchflow.run.terminal");
