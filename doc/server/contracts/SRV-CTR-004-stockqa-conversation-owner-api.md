@@ -1,6 +1,4 @@
 # SRV-CTR-004：StockQA 会话与问股 Owner HTTP API
-
-- 契约版本：1.0.0
 - 状态：生效
 - OpenAPI：[`../openapi/stockqa.openapi.yaml`](../openapi/stockqa.openapi.yaml)
 - 实现：`internal/server/bootstrap/stockqa_conversation_http.go`
@@ -19,7 +17,6 @@
 - POST 和 DELETE 请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖；仓库自带 WebUI 固定使用默认 `X-CSRF-Token`，使用默认 WebUI 时不要修改该配置。`Origin` 必须与配置的 Owner Session 公共来源一致。
 - Owner 身份从 Session Principal 注入；Repository 按该主体查询、创建和删除会话。
 - 响应使用 `Cache-Control: no-store` 和 `X-Content-Type-Options: nosniff`。
-- JSON 契约版本固定为 `schema_version: "1.0.0"`。
 
 ## 3. 路由
 
@@ -39,13 +36,13 @@
 创建会话请求：
 
 ```json
-{ "schema_version": "1.0.0", "title": "贵州茅台走势分析" }
+{ "title": "贵州茅台走势分析" }
 ```
 
 提问请求：
 
 ```json
-{ "schema_version": "1.0.0", "question": "分析这只股票近期走势和主要风险" }
+{ "question": "分析这只股票近期走势和主要风险" }
 ```
 
 - `title` 最多 255 个字符；空标题使用默认值。创建会话请求体另有 8 KiB 上限。
