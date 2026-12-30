@@ -161,7 +161,7 @@ func TestQuantResearchflowContractOutputRegistryMatchesAssociationSpec(t *testin
 		}
 		entry, present := fixture.registry.Entry(spec.StageCode, spec.OutputType)
 		if !present {
-			t.Fatalf("Researchflow Output Registry has no entry for %s/%s/%s registered by the association spec",
+			t.Fatalf("Researchflow Output Registry has no entry for %s/%s registered by the association spec",
 				spec.StageCode, spec.OutputType)
 		}
 		if entry.PayloadSchemaRef != spec.PayloadSchemaRef ||
