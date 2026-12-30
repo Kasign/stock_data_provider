@@ -6,17 +6,9 @@ import (
 	"database/sql"
 	"errors"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/stockqa"
 	"example.com/stock-analysis-flow/internal/stockqa/storage"
 )
-
-const MigrationNamespace = storage.MigrationNamespace
-
-// MigrationDefinitions 返回 StockQA 的完整表结构变更。
-func MigrationDefinitions() []platformstorage.Migration {
-	return storage.Migrations()
-}
 
 // ValidateSchema 使用 StockQA 自己的规则检查实际表结构。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {

@@ -23,7 +23,6 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	"example.com/stock-analysis-flow/internal/marketdata/transport"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -56,13 +55,6 @@ type Dependencies struct {
 	miaoXiangHTTPDoer             provider.HTTPDoer
 	pytdxDialContext              transport.DialContextFunc
 	baoStockDialContext           transport.DialContextFunc
-}
-
-const MigrationNamespace = repository.MigrationNamespace
-
-// MigrationDefinitions 返回由 Root Server 统一执行的 Data Schema 迁移定义。
-func MigrationDefinitions() []platformstorage.Migration {
-	return repository.MigrationDefinitions()
 }
 
 // ValidateSchema checks the final physical MarketData schema before the Root

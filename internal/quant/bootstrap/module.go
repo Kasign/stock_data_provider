@@ -5,16 +5,8 @@ import (
 	"context"
 	"database/sql"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/quant/storage"
 )
-
-const MigrationNamespace = storage.MigrationNamespace
-
-// MigrationDefinitions returns the complete Quant schema changes owned by Quant.
-func MigrationDefinitions() []platformstorage.Migration {
-	return storage.Migrations()
-}
 
 // ValidateSchema verifies the physical Quant schema using Quant-owned rules.
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
