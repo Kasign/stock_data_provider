@@ -200,7 +200,7 @@ func TestMariaDBClaimAttemptLeaseAndFencing(t *testing.T) {
 			},
 		},
 		ResolvedTemplate: template.ResolvedTemplate{
-			Ref: "claim-template", Fingerprint: templateFingerprint,
+			Ref: "claim-template", Fingerprint: templateFingerprint, OutputRegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 			Stages: []template.ResolvedStage{{Definition: template.StageDefinition{Code: "context"}}, {Definition: template.StageDefinition{Code: "quant"}}, {Definition: template.StageDefinition{Code: "research"}}, {Definition: template.StageDefinition{Code: "report"}}, {Definition: template.StageDefinition{Code: "budget"}}},
 		},
 		Parameters: json.RawMessage(`{}`),
