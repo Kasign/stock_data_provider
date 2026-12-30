@@ -179,6 +179,9 @@ func (c ModuleCapabilities) Validate() error {
 				return invalid("module %q OutputRegistry[%d] Stage %q has an incomplete output contract", c.ModuleCode, index, entry.StageCode)
 			}
 			entries[entry.StageCode] = struct{}{}
+			if _, exists := outputStages[entry.StageCode]; exists {
+				return invalid("module %q registers Stage %q output more than once", c.ModuleCode, entry.StageCode)
+			}
 			outputStages[entry.StageCode] = struct{}{}
 		}
 	}
