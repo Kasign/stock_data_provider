@@ -13,8 +13,6 @@ func validTradingFactsSnapshot() TradingFactsSnapshot {
 	return TradingFactsSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + repeatHex(64, 'a'),
 		AuthorizationRef:      "data_authorization:opaque",
-		ManifestSchemaVersion: "1.0.0",
-		PayloadSchemaVersion:  TradingFactsPayloadSchemaVersion,
 		PayloadKind:           TradingFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           TradingFactsPurposeCode,

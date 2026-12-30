@@ -19,8 +19,6 @@ import (
 const (
 	// TradingFactsPayloadKind 必须与 Data 侧 payload kind 完全一致，用于防止串读。
 	TradingFactsPayloadKind = "security_trading_status_facts"
-	// TradingFactsPayloadSchemaVersion 是当前唯一支持的 Payload 版本。
-	TradingFactsPayloadSchemaVersion = "1.0.0"
 	// TradingFactsPurposeCode 是风险复核场景读取交易事实的用途编码。
 	TradingFactsPurposeCode = "risk_review"
 )
@@ -65,8 +63,6 @@ type TradingFact struct {
 type TradingFactsSnapshot struct {
 	SnapshotRef           string
 	AuthorizationRef      string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string
@@ -93,10 +89,8 @@ func (snapshot TradingFactsSnapshot) Validate() error {
 		!nonBlankTradingFacts(snapshot.CallerRef) || !nonBlankTradingFacts(snapshot.SystemAsOf) {
 		return fmt.Errorf("%w: identity or evidence references are missing", ErrInvalidTradingFactsSnapshot)
 	}
-	if snapshot.PayloadKind != TradingFactsPayloadKind ||
-		snapshot.PayloadSchemaVersion != TradingFactsPayloadSchemaVersion ||
-		!nonBlankTradingFacts(snapshot.ManifestSchemaVersion) {
-		return fmt.Errorf("%w: payload kind or schema version mismatch", ErrInvalidTradingFactsSnapshot)
+	if snapshot.PayloadKind != TradingFactsPayloadKind {
+		return fmt.Errorf("%w: payload kind mismatch", ErrInvalidTradingFactsSnapshot)
 	}
 	if len(snapshot.Facts) != len(tradingFactOrder) {
 		return fmt.Errorf("%w: expected %d facts, got %d", ErrInvalidTradingFactsSnapshot, len(tradingFactOrder), len(snapshot.Facts))

@@ -682,7 +682,6 @@ func TestQuantTradingFactsEndToEndProducesTraceableRejection(t *testing.T) {
 	orderBookFacts := quantapplication.OrderBookFactsSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("b", 64),
 		AuthorizationRef:      "data_authorization:order-book-opaque",
-		ManifestSchemaVersion: "1.0.0",
 		PayloadKind:           quantapplication.OrderBookFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           tradingFactsPurpose,
