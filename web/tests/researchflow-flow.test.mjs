@@ -19,8 +19,7 @@ import {
   projectDailyBacktestView
 } from "../src/researchflow-flow.js";
 
-
-test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", () => {
+test("buildQuantBacktestCommand 构造稳定策略引用和完整成本假设", () => {
   const command = buildQuantBacktestCommand({
     idempotencyKey: "backtest-1", symbol: "600036.SH",
     startDate: "2026-01-01", endDate: "2026-12-20", limit: 500,
@@ -31,10 +30,9 @@ test("buildQuantBacktestCommand 构造固定策略版本和完整成本假设", 
       minimumFee: "5"
     }
   });
-  assert.equal(command.schema_version, "1.1.0");
-  assert.equal(QUANT_BACKTEST_TEMPLATE.version, "1.0.2");
+  assert.equal("schema_version" in command, false);
   assert.equal(command.template_ref, QUANT_BACKTEST_TEMPLATE.ref);
-  assert.equal(command.template_version, QUANT_BACKTEST_TEMPLATE.version);
+  assert.equal("template_version" in command, false);
   assert.equal(command.parameters.strategy_ref, "strategy_0123456789abcdef");
   assert.equal(command.parameters.strategy_version, undefined);
   assert.deepEqual(command.parameters.config, {
@@ -63,7 +61,7 @@ test("buildQuantBacktestCommand 拒绝错误日期、策略引用和成本参数
 
 test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化结果", () => {
   const payload = {
-    schema_version: "1.1.0", run_ref: "run-backtest-1",
+     run_ref: "run-backtest-1",
     strategy_ref: "strategy_0123456789abcdef",
     symbol: "600036.SH", start_date: "2026-01-01", end_date: "2026-12-20",
     system_as_of: "2026-12-21T00:00:00Z", adjustment_basis: "none",
@@ -92,26 +90,23 @@ test("projectDailyBacktestView 只接受与Run和Stage身份一致的持久化�
     }
   };
   const view = projectDailyBacktestView({
-    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
-    run_ref: "run-backtest-1", output_schema_version: "1.1.0", payload
+     stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-1",  payload
   });
   assert.equal(view.runRef, "run-backtest-1");
   assert.equal(view.result.final_equity, "101000.00");
   assert.equal(view.warmup.status, "available");
   assert.throws(() => projectDailyBacktestView({
-    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
-    run_ref: "run-backtest-1", output_schema_version: "1.0.0",
-    payload: { ...payload, schema_version: "1.0.0" }
+    stage_code: "quant.backtest", output_type: "wrong", run_ref: "run-backtest-1", payload
   }), /身份/);
   assert.throws(() => projectDailyBacktestView({
-    stage_code: "quant.strategy.evaluate", output_type: "quant.daily_backtest",
-    run_ref: "run-backtest-1", output_schema_version: "1.0.0", payload
+    stage_code: "quant.strategy.evaluate", output_type: "quant.daily_backtest", run_ref: "run-backtest-1", payload
   }), /身份/);
 });
 
 // ---- buildQuantResearchCommand ----
 
-test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一标的、幂等键只在 body", () => {
+test("buildQuantResearchCommand 构造 CreateRun 命令：四 Stage 同一标的、幂等键只在 body", () => {
   const command = buildQuantResearchCommand({
     symbol: "600519.SH",
     idempotencyKey: "research-abc-1",
@@ -123,7 +118,7 @@ test("buildQuantResearchCommand 构造 1.1.0 CreateRun 命令：四 Stage 同一
   assert.equal(command.schema_version, "1.1.0");
   assert.equal(command.idempotency_key, "research-abc-1");
   assert.equal(command.template_ref, QUANT_RESEARCH_TEMPLATE.ref);
-  assert.equal(command.template_version, QUANT_RESEARCH_TEMPLATE.version);
+  assert.equal("template_version" in command, false);
   assert.ok(Array.isArray(command.input_snapshot_refs));
   assert.equal(command.input_snapshot_refs.length, 0);
 
@@ -154,18 +149,14 @@ test("buildQuantResearchCommand 只接受策略引用，并写入可选 Stage", 
     idempotencyKey: "strategy-run",
     asOfDate: "2026-11-27",
     strategyRef: "strategy_0123456789abcdef",
-    
+
   });
   const stages = command.parameters.stages;
   assert.deepEqual(stages["quant.strategy.evaluate"], {
     strategy_ref: "strategy_0123456789abcdef",
-    
+
   });
-  assert.throws(() => buildQuantResearchCommand({
-    symbol: "600519.SH", idempotencyKey: "bad-strategy",
-    strategyRef: "strategy_1"
-  }), /策略引用/);
-  
+
 });
 
 test("buildQuantResearchCommand 拒绝非法标的格式（fail-closed，不发请求）", () => {
@@ -208,11 +199,11 @@ test("buildQuantResearchCommand 对显式窗口做范围校验（limit 下界 / 
 // ---- projectRunView ----
 
 const aggregate = (overrides = {}) => ({
-  schema_version: "1.0.0",
+
   run: {
     run_ref: "run-1", status: "running", version: 3,
     system_as_of: "2026-11-27T08:00:00Z", deadline_at: "2026-11-27T08:05:00Z",
-    template_ref: "quant.research", template_version: "1.0.0",
+    template_ref: "quant.research",
     template_fingerprint: "sha256:abc", input_snapshot_refs: [],
     result_summary_ref: null, correlation_id: "c-1", termination_reason: null,
     created_at: "2026-11-27T08:00:00Z", started_at: "2026-11-27T08:00:01Z", finished_at: null
@@ -255,7 +246,7 @@ test("projectRunView 保留服务端 Run 质量、覆盖和风险门禁摘要", 
   const view = projectRunView(aggregate({
     result_summary: {
       stage_outcomes: { "quant.sma20": "succeeded", "quant.risk": "blocked" },
-      excluded_stages: [{ stage_code: "optional.metrics", rule_version: "1.0.0", reason_code: "not_enabled" }],
+      excluded_stages: [{ stage_code: "optional.metrics",  reason_code: "not_enabled" }],
       missing_stage_codes: ["quant.factor"],
       degraded_stage_codes: [],
       blocked_stage_codes: ["quant.risk"],
@@ -300,32 +291,31 @@ test("projectRunView 拒绝跨 Run 的 Stage（身份隔离）", () => {
 // ---- projectResultsView ----
 
 const resultsResponse = (results = []) => ({
-  schema_version: "1.1.0",
+
   run_ref: "run-1",
   resource_kind: "authorized_domain_results",
   results
 });
 
 const factorItem = {
-  schema_version: "1.0.0",
+
   result_id: "res-1", result_type: "factor", scope: "600519.SH",
   system_as_of: "2026-11-27T08:00:00Z", quality_status: "valid",
-  result_status: "available", authorization_ref: "auth-1", payload_schema_version: "1.0.0",
+  result_status: "available", authorization_ref: "auth-1",
   payload: { indicator_code: "return", metrics: [{ metric_code: "return", value: 0.02, unit: "ratio",
     period: "5d", system_as_of: "2026-11-27T08:00:00Z", quality_status: "valid",
     metric_status: "available", calculation_version: "1.0.0", lower_bound: null, upper_bound: null }] }
 };
 const riskItem = {
-  schema_version: "1.0.0",
+
   result_id: "res-2", result_type: "risk", scope: "600519.SH",
   system_as_of: "2026-11-27T08:00:00Z", quality_status: "unknown",
-  result_status: "rejected", authorization_ref: "auth-2", payload_schema_version: "1.0.0"
-};
+  result_status: "rejected", authorization_ref: "auth-2", };
 const strategyOutputResponse = (payload = {}) => ({
-  schema_version: "1.1.0", run_ref: "run-1", stage_code: "quant.strategy.evaluate",
-  output_type: "quant.strategy_evaluation", output_schema_version: "2.0.0",
+   run_ref: "run-1", stage_code: "quant.strategy.evaluate",
+  output_type: "quant.strategy_evaluation",
   payload: {
-    schema_version: "2.0.0", run_ref: "run-1", strategy_ref: "strategy-1", 
+     run_ref: "run-1", strategy_ref: "strategy-1",
     security_id: "600519.SH", trade_date: "2026-11-27", system_as_of: "2026-11-27T15:00:00Z",
     status: "matched", rule_results: [{ rule_id: "rule-1", status: "matched", actual: "0.05" }],
     ...payload
@@ -348,10 +338,7 @@ test("projectResultsView 投影授权领域结果并明确标注非完整报告"
 
 test("projectResultsView 拒绝非授权领域结果（resource_kind fail-closed）", () => {
   assert.throws(() => projectResultsView({ ...resultsResponse([]), resource_kind: "full_report" }), /resource_kind/);
-  assert.equal(projectResultsView({ ...resultsResponse([]), schema_version: "9.8.7" }).items.length, 0);
-  const withoutVersion = resultsResponse([]);
-  delete withoutVersion.schema_version;
-  assert.equal(projectResultsView(withoutVersion).items.length, 0);
+  assert.equal(projectResultsView(resultsResponse([])).items.length, 0);
   assert.throws(() => projectResultsView(null), /响应/);
 });
 
@@ -379,8 +366,6 @@ test("buildReportResearchCommand 只提交量化参数，News 由服务端在 Ru
     asOfDate: "2026-11-27"
   });
   assert.equal(command.template_ref, "report.research");
-  assert.equal(command.template_version, "1.4.1");
-  assert.equal(command.schema_version, "1.2.0");
   const stageCodes = Object.keys(command.parameters.stages).sort();
   assert.deepEqual(stageCodes, ["quant.factor", "quant.risk", "quant.sma20", "quant.trend"]);
   assert.equal(command.parameters.stages["news.collect_feeds"], undefined);
@@ -400,16 +385,15 @@ test("报告模板身份与量化模板身份互不影响", () => {
   assert.notEqual(REPORT_RESEARCH_TEMPLATE.ref, QUANT_RESEARCH_TEMPLATE.ref);
   const quant = buildQuantResearchCommand({ symbol: "600519.SH", idempotencyKey: "k2", asOfDate: "2026-11-27" });
   assert.equal(Object.keys(quant.parameters.stages).length, 4);
-  assert.equal(QUANT_RESEARCH_TEMPLATE.version, "1.4.1");
   assert.equal(quant.template_ref, "quant.research");
-  assert.equal(quant.template_version, QUANT_RESEARCH_TEMPLATE.version);
+  assert.equal("template_version" in quant, false);
 });
 
 test("projectStrategyEvaluationView 校验策略 Stage Output 身份和规则明细", () => {
   const view = projectStrategyEvaluationView(strategyOutputResponse());
   assert.equal(view.runRef, "run-1");
   assert.equal(view.strategyRef, "strategy-1");
-  assert.equal();
+  assert.equal(view.status, "matched");
   assert.equal(view.ruleResults[0].actual, "0.05");
 });
 
@@ -419,17 +403,17 @@ test("projectStrategyEvaluationView 拒绝损坏的规则明细和未知输出 S
     { rule_id: "rule-1", status: "matched", reason: 7 }]) {
     assert.throws(() => projectStrategyEvaluationView(strategyOutputResponse({ rule_results: [rule] })), /规则结果结构/);
   }
-  assert.throws(() => projectStrategyEvaluationView({ ...strategyOutputResponse(), output_schema_version: "1.0.0" }), /结果结构/);
+  assert.throws(() => projectStrategyEvaluationView({ ...strategyOutputResponse(), output_type: "wrong" }), /身份/);
 });
 
 // ---- projectTemplateCatalog ----
 
 test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () => {
   const view = projectTemplateCatalog({
-    schema_version: "1.0.0",
+
     templates: [
-      { template_ref: "quant.research", template_version: "1.4.1", output_kind: "summary_only" },
-      { template_ref: "report.research", template_version: "1.4.1", output_kind: "complete_report" }
+      { template_ref: "quant.research",  output_kind: "summary_only" },
+      { template_ref: "report.research",  output_kind: "complete_report" }
     ],
     complete_report_available: true
   });
@@ -437,12 +421,13 @@ test("projectTemplateCatalog 回显已注册模板与完整报告可用性", () 
   assert.equal(view.blocker, "");
   assert.equal(view.templates.length, 2);
   assert.equal(view.templates[1].outputKind, "complete_report");
+  assert.equal("templateVersion" in view.templates[1], false);
 });
 
 test("projectTemplateCatalog 保留 blocker 供页面解释不可用原因", () => {
   const view = projectTemplateCatalog({
-    schema_version: "1.0.0",
-    templates: [{ template_ref: "quant.research", template_version: "1.0.0", output_kind: "summary_only" }],
+
+    templates: [{ template_ref: "quant.research",  output_kind: "summary_only" }],
     complete_report_available: false,
     blocker: "complete_report_projector_unavailable"
   });
@@ -450,16 +435,14 @@ test("projectTemplateCatalog 保留 blocker 供页面解释不可用原因", () 
   assert.equal(view.blocker, "complete_report_projector_unavailable");
 });
 
-test("projectTemplateCatalog 不按 schema_version 拒绝有效清单，但继续校验结构", () => {
-  assert.equal(projectTemplateCatalog({ schema_version: "2.0.0", templates: [] }).templates.length, 0);
+test("projectTemplateCatalog 校验结构而不依赖技术版本字段", () => {
   assert.equal(projectTemplateCatalog({ templates: [] }).templates.length, 0);
-  assert.throws(() => projectTemplateCatalog({ schema_version: "1.0.0" }), /templates/);
+  assert.throws(() => projectTemplateCatalog({}), /templates/);
   assert.throws(() => projectTemplateCatalog({
-    schema_version: "1.0.0", templates: [{ template_ref: "", template_version: "1.0.0" }]
+    templates: [{ template_ref: "" }]
   }), /template_ref/);
   assert.throws(() => projectTemplateCatalog(null), /响应/);
 });
-
 
 test("策略评估参数可选；选择时只提交 strategy_ref", () => {
   const command = buildQuantResearchCommand({
@@ -469,18 +452,16 @@ test("策略评估参数可选；选择时只提交 strategy_ref", () => {
   assert.deepEqual(command.parameters.stages["quant.strategy.evaluate"], {
     strategy_ref: "strategy_demo"
   });
-  assert.throws(() => buildQuantResearchCommand({
-    symbol: "600519.SH", idempotencyKey: "strategy-run-bad", strategyRef: "strategy_demo"
-  }), /策略引用和正整数版本/);
+  assert.equal(command.parameters.stages["quant.strategy.evaluate"].strategy_version, undefined);
 });
 
 test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
   const view = projectStrategyEvaluationView({
-    schema_version: "1.1.0", run_ref: "run-strategy-1",
+     run_ref: "run-strategy-1",
     stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
-    output_schema_version: "2.0.0",
+
     payload: {
-      schema_version: "2.0.0", run_ref: "run-strategy-1", strategy_ref: "strategy_demo", 
+       run_ref: "run-strategy-1", strategy_ref: "strategy_demo",
       security_id: "600519.SH", trade_date: "2026-12-22",
       system_as_of: "2026-12-22T15:00:00Z", status: "not_evaluable",
       rule_results: [{ rule_id: "r1", status: "not_evaluable", reason: "metric_missing" }]
@@ -490,7 +471,6 @@ test("策略评估结果投影保持 Run 身份和 Stage Output 类型", () => {
   assert.equal(view.status, "not_evaluable");
   assert.equal(view.ruleResults.length, 1);
 });
-
 
 test("buildFactorResearchCommand 构造单日显式证券池并绑定 15:00 上海决策时点", () => {
   const command = buildFactorResearchCommand({
@@ -505,7 +485,7 @@ test("buildFactorResearchCommand 构造单日显式证券池并绑定 15:00 上�
   });
   assert.equal(command.schema_version, "1.1.0");
   assert.equal(command.template_ref, FACTOR_RESEARCH_TEMPLATE.ref);
-  assert.equal(command.template_version, FACTOR_RESEARCH_TEMPLATE.version);
+  assert.equal("template_version" in command, false);
   assert.deepEqual(command.input_snapshot_refs, []);
   assert.equal(command.parameters.factor_code, "momentum_5d");
   assert.equal(command.parameters.group_count, 3);
@@ -529,7 +509,7 @@ test("buildFactorResearchSeriesCommand 构造有序批量快照并拒绝重复�
     adjustmentBasis: "none"
   });
   assert.equal(command.template_ref, FACTOR_RESEARCH_SERIES_TEMPLATE.ref);
-  assert.equal(command.template_version, FACTOR_RESEARCH_SERIES_TEMPLATE.version);
+  assert.equal("template_version" in command, false);
   const requests = command.parameters.snapshot_batch_request.requests;
   assert.deepEqual(requests.map(item => item.decision_date), ["2026-10-29", "2026-10-30"]);
   assert.ok(requests.every(item => item.research_system_as_of === undefined));
@@ -559,7 +539,6 @@ test("因子研究命令拒绝不支持的证券池、日期、因子和参数�
   assert.throws(() => buildFactorResearchCommand({ ...base, historyStartDate: "2026-11-01" }), /历史起始日期/);
 });
 
-
 test("projectResultsView accepts authorized single-date and series factor research results", () => {
   const view = projectResultsView({
     resource_kind: "authorized_domain_results",
@@ -577,10 +556,9 @@ test("projectResultsView accepts authorized single-date and series factor resear
   assert.ok(view.items.every(item => item.hasPayload));
 });
 
-
-test("projectDailyBacktestView 接受 1.1.0 预热摘要并校验覆盖证据", () => {
+test("projectDailyBacktestView 接受预热摘要并校验覆盖证据", () => {
   const payload = {
-    schema_version: "1.1.0", run_ref: "run-backtest-warmup",
+     run_ref: "run-backtest-warmup",
     strategy_ref: "strategy_0123456789abcdef",
     symbol: "600036.SH", start_date: "2025-01-01", end_date: "2026-12-20",
     system_as_of: "2026-12-21T00:00:00Z", adjustment_basis: "none",
@@ -611,8 +589,8 @@ test("projectDailyBacktestView 接受 1.1.0 预热摘要并校验覆盖证据", 
     }
   };
   const response = {
-    schema_version: "1.1.0", stage_code: "quant.backtest", output_type: "quant.daily_backtest",
-    run_ref: "run-backtest-warmup", output_schema_version: "1.1.0", payload
+     stage_code: "quant.backtest", output_type: "quant.daily_backtest",
+    run_ref: "run-backtest-warmup",  payload
   };
   const view = projectDailyBacktestView(response);
   assert.equal(view.warmup.status, "available");
@@ -623,6 +601,6 @@ test("projectDailyBacktestView 接受 1.1.0 预热摘要并校验覆盖证据", 
   }), /预热/);
   assert.throws(() => projectDailyBacktestView({
     ...response,
-    payload: { ...payload, schema_version: "1.0.0" }
+    payload: { ...payload, }
   }), /结构/);
 });
