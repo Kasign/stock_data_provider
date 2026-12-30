@@ -19,11 +19,11 @@ const (
 
 func newTestStrategyEvaluator(t *testing.T) *StrategyEvaluator {
 	t.Helper()
-	metricRegistry, err:= registry.NewProductionRegistry()
+	metricRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("NewProductionRegistry() error = %v", err)
 	}
-	evaluator, err:= NewStrategyEvaluator(metricRegistry)
+	evaluator, err := NewStrategyEvaluator(metricRegistry)
 	if err != nil {
 		t.Fatalf("NewStrategyEvaluator() error = %v", err)
 	}
@@ -43,7 +43,7 @@ func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 }
 
 func testStrategyMetric(value string) StrategyMetricInput {
-	sampleCount: = 21
+	sampleCount := 21
 	return StrategyMetricInput{
 		SecurityID: testStrategySecurityID,
 		TradeDate:  testStrategyTradeDate,
@@ -72,8 +72,8 @@ func testStrategyInput(metrics ...StrategyMetricInput) StrategyEvaluationInput {
 }
 
 func TestStrategyEvaluatorUsesExactDecimal(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	result, err:= evaluator.Evaluate(
+	evaluator := newTestStrategyEvaluator(t)
+	result, err := evaluator.Evaluate(
 		testStrategy(strategy.CombineAll),
 		testStrategyInput(testStrategyMetric("0.050000000001")),
 	)
@@ -87,10 +87,10 @@ func TestStrategyEvaluatorUsesExactDecimal(t *testing.T) {
 }
 
 func TestStrategyEvaluatorReturnsIndependentEntryAndExitStatuses(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	version:   = testStrategy(strategy.CombineAll)
+	evaluator := newTestStrategyEvaluator(t)
+	version: = testStrategy(strategy.CombineAll)
 
-	entryMatched, err:= evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
+	entryMatched, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestStrategyEvaluatorReturnsIndependentEntryAndExitStatuses(t *testing.T) {
 		t.Fatalf("entry and exit group results were not kept separate: %+v", entryMatched)
 	}
 
-	entryMissed, err:= evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	entryMissed, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +113,8 @@ func TestStrategyEvaluatorReturnsIndependentEntryAndExitStatuses(t *testing.T) {
 }
 
 func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	result, err:= evaluator.Evaluate(testStrategy(strategy.CombineAny), testStrategyInput())
+	evaluator := newTestStrategyEvaluator(t)
+	result, err := evaluator.Evaluate(testStrategy(strategy.CombineAny), testStrategyInput())
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -125,10 +125,10 @@ func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
 }
 
 func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	input:     = testStrategyMetric("0.08")
+	evaluator := newTestStrategyEvaluator(t)
+	input: = testStrategyMetric("0.08")
 	input.Metric.QualityStatus = metric.QualityDegraded
-	result, err:= evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
+	result, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -141,27 +141,27 @@ func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T)
 }
 
 func TestStrategyEvaluatorRejectsMixedPITIdentity(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	input:     = testStrategyMetric("0.08")
+	evaluator := newTestStrategyEvaluator(t)
+	input: = testStrategyMetric("0.08")
 	input.TradeDate = "2026-12-20"
-	if _, err:= evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input)); !errors.Is(err, ErrStrategyEvaluationInput) {
+	if _, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input)); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
 
 func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	input:     = testStrategyMetric("0.08")
-	if _, err:= evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input, input)); !errors.Is(err, ErrStrategyEvaluationInput) {
+	evaluator := newTestStrategyEvaluator(t)
+	input: = testStrategyMetric("0.08")
+	if _, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input, input)); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
 	}
 }
 
 func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	version:   = testStrategy(strategy.CombineAll)
+	evaluator := newTestStrategyEvaluator(t)
+	version: = testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.0500000000001"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
-	result, err:= evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -172,13 +172,13 @@ func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) 
 }
 
 func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	version:   = testStrategy(strategy.CombineAll)
+	evaluator := newTestStrategyEvaluator(t)
+	version: = testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
-	input: = testStrategyMetric("0.08")
+	input := testStrategyMetric("0.08")
 	input.Metric.MetricCode = "momentum_60d"
 	input.Metric.SampleCount = intPointer(61)
-	result, err:= evaluator.Evaluate(version, testStrategyInput(input))
+	result, err := evaluator.Evaluate(version, testStrategyInput(input))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -193,21 +193,21 @@ func intPointer(value int) *int {
 }
 
 func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
-	evaluator:    = newTestStrategyEvaluator(t)
-	secondMetric: = testStrategyMetric("0.01")
+	evaluator: = newTestStrategyEvaluator(t)
+	secondMetric := testStrategyMetric("0.01")
 	secondMetric.Metric.MetricCode = "momentum_5d"
 	secondMetric.Metric.Period = "5d"
-	sampleCount: = 6
+	sampleCount := 6
 	secondMetric.Metric.SampleCount = &sampleCount
 
-	makeStrategy: = func(combination strategy.RuleCombination) strategy.Strategy {
-		version: = testStrategy(combination)
+	makeStrategy := func(combination strategy.RuleCombination) strategy.Strategy {
+		version := testStrategy(combination)
 		version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
 		return version
 	}
-	input: = testStrategyInput(testStrategyMetric("0.08"), secondMetric)
+	input := testStrategyInput(testStrategyMetric("0.08"), secondMetric)
 
-	allResult, err:= evaluator.Evaluate(makeStrategy(strategy.CombineAll), input)
+	allResult, err := evaluator.Evaluate(makeStrategy(strategy.CombineAll), input)
 	if err != nil {
 		t.Fatalf("Evaluate(all) error = %v", err)
 	}
@@ -215,7 +215,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 		t.Fatalf("all combination status = %s, want not_matched", allResult.Status)
 	}
 
-	anyResult, err:= evaluator.Evaluate(makeStrategy(strategy.CombineAny), input)
+	anyResult, err := evaluator.Evaluate(makeStrategy(strategy.CombineAny), input)
 	if err != nil {
 		t.Fatalf("Evaluate(any) error = %v", err)
 	}
@@ -225,7 +225,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 	// any 已有一条规则命中时，其他规则缺失不应推翻已确定的匹配结果。
 	// 缺失仍保留在单条规则结果中，方便用户知道哪些条件没有证据。
-	anyWithMissing, err:= evaluator.Evaluate(makeStrategy(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
+	anyWithMissing, err := evaluator.Evaluate(makeStrategy(strategy.CombineAny), testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
 		t.Fatalf("Evaluate(any with missing input) error = %v", err)
 	}
@@ -236,7 +236,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 	}
 
 	// any 没有命中且另有规则缺失时，不能把未知条件当成不匹配。
-	anyUnknown, err:= evaluator.Evaluate(
+	anyUnknown, err := evaluator.Evaluate(
 		makeStrategy(strategy.CombineAny),
 		testStrategyInput(testStrategyMetric("0.01")),
 	)
@@ -250,7 +250,7 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 	}
 
 	// all 必须每条规则都满足；有一条缺失时，即使另一条命中也不能判定整体匹配。
-	allWithMissing, err:= evaluator.Evaluate(
+	allWithMissing, err := evaluator.Evaluate(
 		makeStrategy(strategy.CombineAll),
 		testStrategyInput(testStrategyMetric("0.08")),
 	)
@@ -263,9 +263,9 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 }
 
 func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConversion(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	value:     = "0.050000000001"
-	source:    = factor.DecimalQuantMetric{
+	evaluator := newTestStrategyEvaluator(t)
+	value:  = "0.050000000001"
+	source: = factor.DecimalQuantMetric{
 		MetricCode:    "momentum_20d",
 		Value:         &value,
 		Unit:          "ratio",
@@ -275,14 +275,14 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 		MetricStatus:  factor.StatusAvailable,
 		SampleCount:   21,
 	}
-	input, err:= newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
 		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
 	if string(input.Metric.Value) != `"0.050000000001"` {
 		t.Fatalf("factor decimal value changed during conversion: %s", input.Metric.Value)
 	}
-	result, err:= evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
+	result, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -292,7 +292,7 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 }
 
 func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
-	source: = factor.DecimalQuantMetric{
+	source := factor.DecimalQuantMetric{
 		MetricCode:    "momentum_20d",
 		Unit:          "ratio",
 		Period:        "20d",
@@ -301,14 +301,14 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 		MetricStatus:  factor.StatusInsufficientData,
 		SampleCount:   20,
 	}
-	input, err:= newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
 		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
 	if string(input.Metric.Value) != "null" {
 		t.Fatalf("unavailable Factor value = %s, want null", input.Metric.Value)
 	}
-	result, err:= newTestStrategyEvaluator(t).Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
+	result, err := newTestStrategyEvaluator(t).Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -319,10 +319,10 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 }
 
 func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	version:   = testStrategy(strategy.CombineAll)
+	evaluator := newTestStrategyEvaluator(t)
+	version: = testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
-	result, err:= evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
@@ -336,12 +336,12 @@ func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(
 }
 
 func TestStrategyEvaluatorOverallStatusDoesNotHideUnknownRuleGroup(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
-	version:   = testStrategy(strategy.CombineAll)
+	evaluator := newTestStrategyEvaluator(t)
+	version: = testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_known_false","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_missing","metric_code":"momentum_5d","operator":"lt","threshold":"0.1"}]}}`)
 
 	// 入场组已确定不匹配，但退出组缺少指标；总体质量不能把未知信息压成普通未命中。
-	result, err:= evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
+	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
