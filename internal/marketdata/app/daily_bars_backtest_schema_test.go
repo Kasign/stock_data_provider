@@ -32,7 +32,7 @@ func TestDailyBarsBacktestPayloadAndManifestMatchSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(manifestSchema, manifestJSON); err != nil {
-		t.Fatalf("Backtest Manifest violates DATA-CTR-008 3.0.0 Schema: %v; JSON: %s", err, manifestJSON)
+		t.Fatalf("Backtest Manifest violates DATA-CTR-008 Schema: %v; JSON: %s", err, manifestJSON)
 	}
 }
 
@@ -87,6 +87,6 @@ func TestDailyBarsBacktestPayloadWithExcludedBarsMatchesSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(payloadSchema, payloadJSON); err != nil {
-		t.Fatalf("Payload with excluded bar violates DATA-CTR-009 3.0.0 Schema: %v; JSON: %s", err, payloadJSON)
+		t.Fatalf("Payload with excluded bar violates DATA-CTR-009 Schema: %v; JSON: %s", err, payloadJSON)
 	}
 }
