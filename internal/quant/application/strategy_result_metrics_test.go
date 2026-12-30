@@ -143,7 +143,7 @@ func buildStrategyTestEnvelope(
 		ResultType: resultType, Scope: "stock", SecurityID: testStrategySecurityID,
 		TradeDate: testStrategyTradeDate, Period: period, QualityStatus: "valid",
 		ResultStatus: resultStatus, ParameterFingerprint: "sha256:strategy-result-fixture",
-		SystemAsOf:           asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
+		SystemAsOf: asOf, InputSnapshotRefs: []string{"snapshot:strategy-fixture"},
 	}, payloadJSON)
 	if err != nil {
 		t.Fatal(err)
