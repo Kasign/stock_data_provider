@@ -1,6 +1,8 @@
 package app
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -40,6 +42,37 @@ func TestEvidenceCursorCodecRoundTripAndFilterCanonicalization(t *testing.T) {
 		!position.LastSystemObservedAt.Equal(last.SystemObservedAt) ||
 		!position.ExpiresAt.Equal(now.Add(evidenceCursorTTL)) {
 		t.Fatalf("decoded cursor position = %+v", position)
+	}
+}
+
+func TestEvidenceCursorClaimsHaveNoTechnicalVersionFields(t *testing.T) {
+	now := time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC)
+	codec := newTestEvidenceCursorCodec(t, "key-a", map[string]string{
+		"key-a": strings.Repeat("a", 32),
+	})
+	request := validEvidenceListRequest(now)
+	last := ResearchEvidenceRecord{
+		NewsID: "news-1", VersionID: "version-1",
+		SystemObservedAt: request.SystemAsOf.Add(-time.Second),
+		SystemAsOf:       request.SystemAsOf,
+	}
+	token, err := codec.EncodeNextCursor(request, "snapshot-1", last, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.Split(token, ".")
+	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claims map[string]json.RawMessage
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"token_version", "sort_version"} {
+		if _, exists := claims[field]; exists {
+			t.Fatalf("cursor claims must not contain technical field %q", field)
+		}
 	}
 }
 
