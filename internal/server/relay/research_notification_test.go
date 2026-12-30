@@ -71,7 +71,7 @@ func relayConfig() Config {
 
 func relayEvent() researchbootstrap.NotificationEventEnvelope {
 	return researchbootstrap.NotificationEventEnvelope{
-		EventID: "nte_1", EventType: "research.event.lifecycle_changed", SchemaVersion: "1.0.0",
+		EventID: "nte_1", EventType: "research.event.lifecycle_changed",
 		SourceModule: "research", OccurredAt: "2026-11-12T00:00:00Z", PublishedAt: "2026-11-12T00:00:01Z",
 		SubjectRef: "research-event:evt_1", IdempotencyKey: "research-event-state:research-event:evt_1:1",
 		CorrelationID: "corr_1", PayloadFingerprint: strings.Repeat("a", 64),

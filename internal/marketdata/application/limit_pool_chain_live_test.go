@@ -32,6 +32,15 @@ const (
 	liveChainPurpose = "risk_review"
 )
 
+func initializeLiveLimitPoolSchema(ctx context.Context, db *sql.DB) error {
+	for i, statement := range repository.SchemaStatements() {
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("initialize Data schema statement %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
 // TestLiveLimitPoolFactsProductionChain 验证真实 Eastmoney 数据在缺少来源业务时间时
 // 会被生产快照链路拒绝，不能因历史请求日期或本地采集时间而绕过 PIT。
 func TestLiveLimitPoolFactsProductionChain(t *testing.T) {

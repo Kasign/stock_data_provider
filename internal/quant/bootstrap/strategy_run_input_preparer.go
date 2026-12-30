@@ -218,5 +218,5 @@ func minimumFactorBarsForMetric(metricCode string) int {
 }
 
 var _ interface {
-	PrepareCreateRunParameters(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
+	PrepareCreateRunParameters(context.Context, time.Time, string, string, json.RawMessage) (json.RawMessage, error)
 } = (*StrategyRunInputPreparer)(nil)

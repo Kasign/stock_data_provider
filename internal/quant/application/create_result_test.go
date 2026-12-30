@@ -45,8 +45,6 @@ func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 		Period:               "1d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		SchemaVersion:        result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
 		AlgorithmVersion:     "trend.v1",
 		ParameterFingerprint: "sha256:parameters",
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
