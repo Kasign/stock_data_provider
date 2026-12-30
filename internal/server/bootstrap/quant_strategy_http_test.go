@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
-	"example.com/stock-analysis-flow/internal/platform/fault"
 )
 
 type quantStrategyDefinitionsStub struct {
