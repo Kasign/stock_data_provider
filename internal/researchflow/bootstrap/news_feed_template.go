@@ -87,7 +87,7 @@ func buildNewsFeedWorkflowTemplate(
 				Ref:                  newsFeedRetryPolicyRef,
 				MaxAttempts:          3,
 				RetryableReasonCodes: []string{"news_feed_retryable_source_failure"},
-				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 1000, MaxDelayMS: 30000},
+				Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 1000, MaxDelayMS: 30000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagatePartial,
