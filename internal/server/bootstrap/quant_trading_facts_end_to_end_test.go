@@ -393,7 +393,6 @@ func tradingFactsPolicyForClass(
 ) authorization.CurrentPolicy {
 	t.Helper()
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:researchflow"},
 		AllowedPurposes: []string{tradingFactsPurpose},
@@ -593,8 +592,6 @@ func unknownLimitPoolFactsForTest(systemAsOf time.Time) quantapplication.LimitPo
 	return quantapplication.LimitPoolFactsSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("e", 64),
 		AuthorizationRef:      "data_authorization:limit-pool-opaque",
-		ManifestSchemaVersion: "1.0.0",
-		PayloadSchemaVersion:  quantapplication.LimitPoolFactsPayloadSchemaVersion,
 		PayloadKind:           quantapplication.LimitPoolFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           tradingFactsPurpose,
@@ -686,7 +683,6 @@ func TestQuantTradingFactsEndToEndProducesTraceableRejection(t *testing.T) {
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("b", 64),
 		AuthorizationRef:      "data_authorization:order-book-opaque",
 		ManifestSchemaVersion: "1.0.0",
-		PayloadSchemaVersion:  quantapplication.OrderBookFactsPayloadSchemaVersion,
 		PayloadKind:           quantapplication.OrderBookFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           tradingFactsPurpose,

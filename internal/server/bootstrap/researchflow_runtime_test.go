@@ -40,9 +40,8 @@ func runtimeTestCapability(
 			ServiceIdentity: requirement,
 		}},
 		OutputRegistries: []stageport.OutputRegistryDescriptor{{
-			Version: "1.0.0",
 			Entries: []stageport.OutputEntry{{
-				StageCode: stageCode, OutputType: stageCode + ".output", SchemaVersion: "1.0.0",
+				StageCode: stageCode, OutputType: stageCode + ".output",
 				PayloadSchemaRef: stageCode + ".payload", QualitySummarySchemaRef: stageCode + ".quality",
 				PayloadValidator: validator, QualitySummaryValidator: validator,
 			}},
