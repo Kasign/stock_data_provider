@@ -25,8 +25,8 @@ func TestComposeModelInputSerializesOnlySelectedSectionsAndCountsExactPayload(t 
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{
-		"market": {Version: "1.0.0", QualityStatus: "valid", AssembledAt: now},
-		"news":   {Version: "2.0.0", QualityStatus: "degraded", AssembledAt: now},
+		"market": {QualityStatus: "valid", AssembledAt: now},
+		"news":   {QualityStatus: "degraded", AssembledAt: now},
 	}
 	tokenizer := testTokenizer{
 		modelID: "model-a", version: "tokenizer-v1",
@@ -64,7 +64,7 @@ func TestComposeModelInputFailsClosedWhenExactSerializationExceedsBudget(t *test
 		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	tokenizer := testTokenizer{modelID: "model-a", version: "v1", count: func(string) (int, error) { return 2, nil }}
 	_, err = ComposeModelInput(snapshot, candidates, metadata, plan,
 		[]SectionContent{{SectionID: "market", Text: "authorized"}},
@@ -86,7 +86,7 @@ func TestComposeModelInputRejectsMissingDuplicateAndExtraContent(t *testing.T) {
 		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	tokenizer := testTokenizer{modelID: "model-a", version: "v1", count: func(string) (int, error) { return 1, nil }}
 	for _, contents := range [][]SectionContent{
 		nil,
@@ -111,7 +111,7 @@ func TestComposeModelInputRejectsTokenizerMismatch(t *testing.T) {
 		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	tokenizer := testTokenizer{modelID: "model-a", version: "v1", count: func(string) (int, error) { return 1, nil }}
 	_, err = ComposeModelInput(snapshot, candidates, metadata, plan,
 		[]SectionContent{{SectionID: "market", Text: "text"}}, tokenizer, "model-b", 10)
@@ -132,7 +132,7 @@ func TestComposeModelInputRejectsInvalidUTF8SectionContent(t *testing.T) {
 		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	tokenizer := testTokenizer{modelID: "model-a", version: "v1", count: func(string) (int, error) { return 1, nil }}
 	_, err = ComposeModelInput(snapshot, []SectionCandidate{candidate}, metadata, plan,
 		[]SectionContent{{SectionID: "market", Text: string([]byte{0xff})}},

@@ -335,7 +335,7 @@ func TestProduceResearchContextBindsRunAsOfAndCaller(t *testing.T) {
 		writer.lastCmd.SubjectRefs[0] != "run-1" {
 		t.Fatalf("context command is not bound to Run identity/as-of: %+v", writer.lastCmd)
 	}
-	if writer.lastCmd.IdempotencyKey != "reportprojector:context:run-1:2026-12-05T00:00:00Z:reportprojector/1.0.0" {
+	if writer.lastCmd.IdempotencyKey != "reportprojector:context:run-1:2026-12-05T00:00:00Z" {
 		t.Fatalf("Context idempotency identity is not stable and Run-scoped: %q", writer.lastCmd.IdempotencyKey)
 	}
 	section := writer.lastCmd.SectionRefs[0]
@@ -407,7 +407,7 @@ func TestBuildNewsConclusionsBindsRunAndCollectsDegradeReasons(t *testing.T) {
 		news.lastCmd.ContentExcerpt != "净利润同比下降。" || news.lastCmd.ContentTitle != "公告二" {
 		t.Fatalf("conclusion command is not bound to the Run: %+v", news.lastCmd)
 	}
-	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z:research-news-conclusion-rules/1.1.0" {
+	if news.lastCmd.IdempotencyKey != "reportprojector:news-conclusion:run-1:ev-2:2026-12-05T00:00:00Z" {
 		t.Fatalf("news Claim idempotency identity is not stable and Run-scoped: %q", news.lastCmd.IdempotencyKey)
 	}
 	if len(reasons) != 1 || reasons[0] != "news_stage_degraded" {
