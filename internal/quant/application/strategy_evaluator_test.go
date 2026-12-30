@@ -150,7 +150,7 @@ func TestStrategyEvaluatorRejectsAlgorithmMismatchAsNotEvaluable(t *testing.T) {
 		t.Fatalf("Evaluate() error = %v", err)
 	}
 	if result.Status != StrategyEvaluationNotEvaluable ||
-		result.RuleResults[0].Reason != "metric_version_mismatch" {
+		result.RuleResults[0].Reason != "metric_calculation_mismatch" {
 		t.Fatalf("version mismatch must not use the metric: %+v", result)
 	}
 }

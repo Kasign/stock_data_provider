@@ -259,8 +259,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		}(),
 		ResourcePolicy: stageport.ResourcePolicySnapshot{
 			PolicyRef: stageport.QuantDailyBarsProvidersRef, PolicyFingerprint: strings.Repeat("c", 64),
-			AllowedProviderCodes:      []string{"eastmoney"},
-			AllowedSourceEndpointRefs: []string{"feed/primary@" + strings.Repeat("d", 64)},
+			AllowedProviderCodes: []string{"eastmoney"},
 		},
 	}
 	return fixture, executor, request
