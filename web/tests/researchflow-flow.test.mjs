@@ -601,6 +601,6 @@ test("projectDailyBacktestView 接受预热摘要并校验覆盖证据", () => {
   }), /预热/);
   assert.throws(() => projectDailyBacktestView({
     ...response,
-    payload: { ...payload, }
+    payload: { ...payload, warmup: {} }
   }), /结构/);
 });
