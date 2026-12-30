@@ -295,7 +295,7 @@ func BuildModuleWorkflowSet(
 				reportContract := contract
 				// 完整报告目前只消费四种正式 Quant Result；策略评估是 Researchflow Stage Output，不混入报告的 Quant Result Registry。
 				reportContract.StageDescriptors = append([]stageport.OutputRegistryDescriptor(nil), contract.StageDescriptors[:4]...)
-				reportContract.StageDiscriminators = append([][3]string(nil), contract.StageDiscriminators[:4]...)
+				reportContract.StageDiscriminators = append([][2]string(nil), contract.StageDiscriminators[:4]...)
 				reportTemplate, reportCombined, buildErr := buildReportResearchWorkflowTemplate(
 					prepareRegistry,
 					[4]*stageoutput.Registry{sma, factor, trend, risk},
