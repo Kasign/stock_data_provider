@@ -72,7 +72,7 @@ func buildQuantFactorResearchWorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref: "quant.factor.research.retry", MaxAttempts: 2, RetryableReasonCodes: []string{},
-				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateFail,
@@ -140,7 +140,7 @@ func buildQuantFactorResearchSeriesWorkflowTemplate(
 			},
 			Retry: template.RetryPolicy{
 				Ref: "quant.factor.research.series.retry", MaxAttempts: 2, RetryableReasonCodes: []string{},
-				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+				Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 			},
 			Propagation: template.PropagationPolicy{
 				OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagateFail,
