@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	ownerCredentialTable              = "platform_owner_credentials"
-	ownerCredentialID                 = 1
+	ownerCredentialTable = "platform_owner_credentials"
+	ownerCredentialID    = 1
 )
 
 var (

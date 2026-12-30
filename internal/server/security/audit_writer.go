@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	securityAuditTable              = "server_security_audit_events"
+	securityAuditTable = "server_security_audit_events"
 )
 
 // SQLSecurityAuditWriter persists bounded Platform security audit events in

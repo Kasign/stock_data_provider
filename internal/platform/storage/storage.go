@@ -28,7 +28,6 @@ const (
 	maxPingTimeout            = 30 * time.Second
 )
 
-
 type SQLConfig struct {
 	MaxOpenConns    int
 	MaxIdleConns    int
