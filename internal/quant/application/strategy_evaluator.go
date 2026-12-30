@@ -273,7 +273,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		result.Reason = "metric_not_strategy_supported"
 		return result, nil
 	}
-	entry, err := evaluator.registry.LookupActive(rule.MetricCode)
+	entry, err := evaluator.registry.Lookup(rule.MetricCode)
 	if err != nil || entry.ValueType != registry.ValueTypeDecimalString {
 		result.Status = StrategyRuleNotEvaluable
 		result.Reason = "metric_not_registered"

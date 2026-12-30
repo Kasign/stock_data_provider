@@ -138,9 +138,9 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if err := ctx.Err(); err != nil {
 		return SMAExecutionResult{}, err
 	}
-	entry, err := service.registry.LookupActive(smaMetricCode)
+	entry, err := service.registry.Lookup(smaMetricCode)
 	if err != nil {
-		return SMAExecutionResult{}, fmt.Errorf("lookup active SMA registry entry: %w", err)
+		return SMAExecutionResult{}, fmt.Errorf("lookup current SMA registry entry: %w", err)
 	}
 	if err := validateExactSMRegistryEntry(entry); err != nil {
 		return SMAExecutionResult{}, err

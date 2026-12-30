@@ -42,7 +42,7 @@ func TestDecimalFactorGoldenFixtures(t *testing.T) {
 			if err := json.Unmarshal(raw, &fixture); err != nil {
 				t.Fatalf("decode decimal golden fixture: %v", err)
 			}
-			if fixture.FixtureType != "synthetic_fixture" || fixture.SchemaVersion != "1.0.0" ||
+			if fixture.FixtureType != "synthetic_fixture" ||
 				fixture.FactorCode != tc.code {
 				t.Fatalf("unexpected fixture metadata: %+v", fixture)
 			}

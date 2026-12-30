@@ -126,9 +126,9 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		return FactorExecutionResult{}, err
 	}
 
-	entry, err := service.registry.LookupActive(request.FactorCode)
+	entry, err := service.registry.Lookup(request.FactorCode)
 	if err != nil {
-		return FactorExecutionResult{}, fmt.Errorf("lookup active Factor registry entry: %w", err)
+		return FactorExecutionResult{}, fmt.Errorf("lookup current Factor registry entry: %w", err)
 	}
 	if err := validateDecimalFactorRegistryEntry(entry); err != nil {
 		return FactorExecutionResult{}, err
