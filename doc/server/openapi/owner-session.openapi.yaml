@@ -266,9 +266,8 @@ components:
     ErrorEnvelope:
       type: object
       additionalProperties: false
-      required: [schema_version, error]
+      required: [error]
       properties:
-        schema_version: { type: string, const: '1.0.0' }
         error:
           type: object
           additionalProperties: false
