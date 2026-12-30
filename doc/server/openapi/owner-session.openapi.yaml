@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-002 Owner Session API
-  version: 1.3.0
+  version: current
   description: SRV-CTR-002 Owner Session API 1.3.0. DTO Schema versions remain independently versioned; CSRF token stays in browser runtime memory.
 servers:
   - url: /
 security: []
 paths:
-  /api/v1/owner/setup:
+  /api/owner/setup:
     get:
       operationId: getOwnerSetupStatus
       summary: Read whether first setup, forced reset, login or open access is required
@@ -40,7 +40,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/v1/owner/session:
+  /api/owner/session:
     post:
       operationId: ownerLogin
       summary: Authenticate Owner and create a session
@@ -93,7 +93,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/ClearedSessionCookie' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /api/v1/owner/session/csrf:
+  /api/owner/session/csrf:
     post:
       operationId: refreshOwnerCSRF
       summary: Rotate and restore CSRF token after page reload
@@ -112,7 +112,7 @@ paths:
               schema: { $ref: '../schema/SRV-CTR-002/csrf-refresh-response-1.0.0.schema.json' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /api/v1/owner/session/rotate:
+  /api/owner/session/rotate:
     post:
       operationId: rotateOwnerSession
       summary: Rotate session and CSRF tokens
@@ -132,7 +132,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /api/v1/owner/session/anonymous:
+  /api/owner/session/anonymous:
     post:
       operationId: createAnonymousOwnerSession
       summary: Create an Owner Session while password login is disabled
@@ -150,7 +150,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/v1/owner/password-login:
+  /api/owner/password-login:
     put:
       operationId: setOwnerPasswordLogin
       summary: Disable password login or re-enable it with a new password
@@ -180,7 +180,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/v1/owner/password:
+  /api/owner/password:
     put:
       operationId: changeOwnerPassword
       summary: Change Owner password and advance credential version
