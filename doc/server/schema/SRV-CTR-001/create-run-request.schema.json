@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-001:create-run-request",
+  "title": "SRV-CTR-001 CreateRun Request",
+  "description": "Current unversioned HTTP contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "idempotency_key",
+    "template_ref",
+    "input_snapshot_refs",
+    "parameters"
+  ],
+  "properties": {
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "template_ref": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "input_snapshot_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S(?:.*\\S)?$"
+      },
+      "uniqueItems": true
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Opaque parameter envelope. Its concrete shape (including per-Stage namespaces such as {\"stages\":{\"<stage_code>\":{...}}}) is owned by the parameter schema of the template addressed by template_ref/template_version and is validated at CreateRun time. This schema constrains only that parameters must be a JSON object."
+    }
+  }
+}
