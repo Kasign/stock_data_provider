@@ -32,7 +32,6 @@ type runtimeConfigFacts struct {
 }
 
 type runtimeConfigResponse struct {
-	SchemaVersion string                    `json:"schema_version"`
 	LLM           runtimeLLMStatus          `json:"llm"`
 	Notification  runtimeNotificationStatus `json:"notification"`
 }
@@ -91,7 +90,6 @@ func (h *runtimeConfigHTTPHandler) getRuntimeConfig(w http.ResponseWriter, r *ht
 		return
 	}
 	response := runtimeConfigResponse{
-		SchemaVersion: "1.0.0",
 		LLM:           projectRuntimeLLM(h.facts.LLM, h.facts.Clock.Now()),
 		Notification:  h.projectRuntimeNotification(authenticated),
 	}
