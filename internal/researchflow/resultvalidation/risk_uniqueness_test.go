@@ -15,7 +15,7 @@ import (
 // 携带 2.0.0 的解释字段，作为 Composer 的唯一风险来源。
 func riskEnvelopeV2(t *testing.T, decision risk.Decision) QuantResultEnvelope {
 	t.Helper()
-	payload, err := quantresult.NewRiskPayloadV2(decision)
+	payload, err := quantresult.NewRiskPayload(decision)
 	if err != nil {
 		t.Fatalf("build risk payload v2: %v", err)
 	}
