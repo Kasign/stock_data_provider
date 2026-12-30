@@ -115,12 +115,10 @@ func TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies(t *testin
 	declaration := first.newsCapabilities.Declaration()
 	hasFeedOutput := false
 	for _, registry := range declaration.OutputRegistries {
-		if registry.Version != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
-			continue
-		}
 		for _, entry := range registry.Entries {
 			if entry.StageCode == newsstage.CollectFeedsStageCode &&
-				entry.OutputType == "news.feed_collection" && entry.SchemaVersion == "1.0.0" {
+				entry.OutputType == "news.feed_collection" &&
+				entry.PayloadSchemaRef != "" && entry.QualitySummarySchemaRef != "" {
 				hasFeedOutput = true
 			}
 		}
@@ -129,8 +127,8 @@ func TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies(t *testin
 		t.Fatal("News Bootstrap capability declaration omitted the Feed output descriptor")
 	}
 	for _, summary := range first.workflowSet.TemplateSummaries() {
-		if summary.OutputRegistryVersion != newsmodulebootstrap.NewsFeedStageOutputRegistryVersion {
-			t.Fatalf("Feed-enabled composition published mixed News Output Registry versions: %+v", summary)
+		if summary.OutputRegistryFingerprint == "" {
+			t.Fatalf("Feed-enabled composition omitted the News Output Registry fingerprint: %+v", summary)
 		}
 	}
 	if err := first.publishWorkflowTemplate(ctx); err != nil {

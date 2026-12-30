@@ -245,7 +245,6 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
 		Ref: newsSearchIntegrationTemplateRef, Version: "1.0.0",
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
-		OutputRegistryVersion: newsmodulebootstrap.NewsSearchStageOutputRegistryVersion,
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
 			Code: newsmodulebootstrap.NewsSearchStageCode, Required: true, Dependencies: []string{},
@@ -272,7 +271,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	created, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"market\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -297,7 +296,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	deadlineCreated, err := deadlineCreateRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-deadline-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"deadline\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -321,7 +320,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 
 	cancelCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-cancel-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"cancel\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -345,7 +344,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 
 	inFlightCancelCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-inflight-cancel-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"inflight-cancel\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -355,7 +354,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 
 	recoveryCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-expired-attempt-recovery-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"expired-attempt-recovery\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -382,7 +381,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	permanentFailureCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey: "news-search-stage-permanent-failure-integration",
-		TemplateRef: workflowTemplate.Ref, TemplateVersion: workflowTemplate.Version,
+		TemplateRef: workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"permanent-failure\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
