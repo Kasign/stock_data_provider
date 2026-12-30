@@ -99,7 +99,7 @@ func executionFixture(t *testing.T) (*DeliveryExecutionService, *memoryDeliverie
 	delivery := validDeliveryForRepository()
 	event := domain.EventEnvelope{
 		EventID: delivery.EventID, EventType: "researchflow.run.terminal",
-		SchemaVersion: "1.0.0", SourceModule: delivery.SourceModule,
+		SourceModule: delivery.SourceModule,
 		OccurredAt: "2026-11-09T02:00:00Z", PublishedAt: "2026-11-09T02:00:01Z",
 		SubjectRef: "run:execution-1", IdempotencyKey: "event-key-1", CorrelationID: "correlation-1",
 		Payload: json.RawMessage([]byte("{\"status\":\"succeeded\"}")),
