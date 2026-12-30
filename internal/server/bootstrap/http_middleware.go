@@ -23,7 +23,7 @@ type publicError struct {
 }
 
 type publicErrorEnvelope struct {
-	Error         publicError `json:"error"`
+	Error publicError `json:"error"`
 }
 
 func newHTTPMiddleware(next http.Handler, cfg httpMiddlewareConfig) (http.Handler, error) {
