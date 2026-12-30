@@ -124,18 +124,18 @@ func (adapter *FactorAdapter) executeWithSnapshot(
 		value = encoded
 	}
 	output := FactorOutput{
-		ResultID:           execution.Manifest.ResultID,
-		SnapshotRef:        execution.SnapshotRef,
-		MetricCode:         execution.Metric.MetricCode,
-		Value:              value,
-		Unit:               execution.Metric.Unit,
-		Period:             execution.Metric.Period,
-		MetricStatus:       string(execution.Metric.MetricStatus),
-		SampleCount:        int64(execution.Metric.SampleCount),
-		TradeDate:          execution.Manifest.TradeDate,
-		SystemAsOf:         execution.Manifest.SystemAsOf,
-		QualityStatus:      execution.Manifest.QualityStatus,
-		ResultStatus:       execution.Manifest.ResultStatus,
+		ResultID:      execution.Manifest.ResultID,
+		SnapshotRef:   execution.SnapshotRef,
+		MetricCode:    execution.Metric.MetricCode,
+		Value:         value,
+		Unit:          execution.Metric.Unit,
+		Period:        execution.Metric.Period,
+		MetricStatus:  string(execution.Metric.MetricStatus),
+		SampleCount:   int64(execution.Metric.SampleCount),
+		TradeDate:     execution.Manifest.TradeDate,
+		SystemAsOf:    execution.Manifest.SystemAsOf,
+		QualityStatus: execution.Manifest.QualityStatus,
+		ResultStatus:  execution.Manifest.ResultStatus,
 	}
 	quality := FactorQualitySummary{
 		MetricCode:            execution.Metric.MetricCode,
