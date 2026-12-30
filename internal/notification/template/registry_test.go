@@ -36,7 +36,7 @@ func baseDefinition(format Format) Definition {
 	return Definition{
 		TemplateID: "risk-alert", Version: 1,
 		EventType: "quant.risk_decision.changed",
-		Format: format, BodyTemplate: "{{.message}}",
+		Format:    format, BodyTemplate: "{{.message}}",
 		VariableBindings: map[string]string{"message": "/message"},
 	}
 }
