@@ -421,7 +421,7 @@ func dedupeReaderStrings(values []string) []string {
 
 func mapFundamentals(source model.FundamentalsSnapshot) app.FundamentalsSnapshot {
 	result := app.FundamentalsSnapshot{
-		Symbol:             source.Symbol, Year: source.Year, Quarter: source.Quarter, HasData: source.HasData,
+		Symbol: source.Symbol, Year: source.Year, Quarter: source.Quarter, HasData: source.HasData,
 		Sections: make([]app.FundamentalSection, 0, len(source.Sections)),
 		Source:   source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
 		SystemObservedAt: clonePointer(source.SystemObservedAt),
@@ -451,7 +451,7 @@ func mapValuations(source model.ValuationSnapshot) app.ValuationsSnapshot {
 		ProviderReportDate: source.ProviderReportDate, ProviderTimestamp: clonePointer(source.ProviderTimestamp),
 		Source: source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
 		SystemObservedAt: clonePointer(source.SystemObservedAt),
-		QualityStatus:      app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
+		QualityStatus:    app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
 	}
 	for _, item := range source.Items {
 		result.Items = append(result.Items, app.ValuationItem{
