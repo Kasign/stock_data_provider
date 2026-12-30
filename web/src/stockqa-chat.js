@@ -23,15 +23,14 @@ export function sortStockQAConversations(values) {
 
 // 新建会话也复用历史列表的记录校验，避免异常时间或标题进入前端状态。
 export function normalizeStockQACreateConversationResponse(response) {
-  if (!response || response.schema_version !== "1.0.0") throw new Error("问股新建会话响应格式不正确。");
+  if (!response || !response.conversation) throw new Error("问股新建会话响应格式不正确。");
   return normalizeStockQAConversationPage({
-    schema_version: response.schema_version,
     items: [response.conversation]
   })[0];
 }
 
 export function normalizeStockQAConversationPage(response) {
-  if (!response || response.schema_version !== "1.0.0" || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
+  if (!response || !Array.isArray(response.items)) throw new Error("问股会话列表响应格式不正确。");
   // 会话列表属于服务端历史入口；遇到异常记录时整体报错，不能静默隐藏一部分会话。
   for (const item of response.items) {
     if (!item || typeof item.conversation_id !== "string" || !item.conversation_id.trim() ||
@@ -105,7 +104,7 @@ export function formatStockQAEvidenceSummary(metadata) {
   return "";
 }
 export function normalizeStockQAMessagePage(response, conversationID) {
-  if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID || !Array.isArray(response.items)) throw new Error("问股消息历史响应格式不正确。");
+  if (!response || response.conversation_id !== conversationID || !Array.isArray(response.items)) throw new Error("问股消息历史响应格式不正确。");
   let previousSequence = 0;
   for (const item of response.items) {
     if (!item || typeof item.message_id !== "string" || !item.message_id.trim() ||
@@ -151,7 +150,7 @@ export async function readAllStockQAMessages(api, settings, conversationID) {
 }
 // 校验问股提交响应中的两条消息，确保属于当前会话且序号紧接已有历史。
 export function normalizeStockQAQuestionTurnResponse(response, conversationID, afterSequence = 0) {
-  if (!response || response.schema_version !== "1.0.0" || response.conversation_id !== conversationID ||
+  if (!response || response.conversation_id !== conversationID ||
       !Number.isSafeInteger(afterSequence) || afterSequence < 0) {
     throw new Error("问股提交响应格式不正确。");
   }

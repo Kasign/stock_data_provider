@@ -231,7 +231,6 @@ function projectDiagnosticReport(envelope, report) {
     rawReport: report,
     runRef: envelope.run_ref,
     resultRef: envelope.result_ref,
-    resultSchemaVersion: envelope.result_schema_version ?? report.schema_version ?? null,
     reportStatus: "diagnostic",
     runStatus: report.run_status,
     terminationReason: report.termination_reason || "",

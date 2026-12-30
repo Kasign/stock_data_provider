@@ -32,7 +32,7 @@ export function renderResearchflowHistoryList({
     const title = document.createElement("strong");
     title.textContent = researchflowTemplateLabel(record.template_ref);
     const detail = document.createElement("small");
-    detail.textContent = record.run_ref + " · " + record.template_ref + "@" + record.template_version;
+    detail.textContent = record.run_ref + " · " + record.template_ref;
     const timing = document.createElement("small");
     timing.textContent = "分析时点 " + formatDateTime(record.system_as_of) + " · 创建 " + formatDateTime(record.created_at);
     const result = document.createElement("small");

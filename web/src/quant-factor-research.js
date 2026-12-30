@@ -30,7 +30,7 @@ function parseDates(value) {
 
 export function factorResearchTemplateAvailability(catalog) {
   const refs = new Set((catalog?.templates || []).map(item =>
-    item.templateRef + "@" + item.templateVersion
+    item.templateRef
   ));
   return {
     single: refs.has(FACTOR_RESEARCH_TEMPLATE.ref + "@" + FACTOR_RESEARCH_TEMPLATE.version),
