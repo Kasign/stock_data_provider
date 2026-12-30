@@ -14,7 +14,6 @@ import (
 // their production; it may only add a separately stored, non-authoritative
 // explanation after these conclusions exist.
 const (
-	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.1.0"
 	newsConclusionDerivedFrom  = "derived_from_news_evidence"
 	newsConclusionsMissingCode = "news_conclusions_missing"
 	quantStepNotSucceededFmt   = "quant_step_not_succeeded:%s"
@@ -40,7 +39,6 @@ type BuildNewsConclusionCommand struct {
 type NewsConclusion struct {
 	Claim          Claim
 	Text           string
-	RuleSetVersion string
 	DegradeReasons []string
 }
 
@@ -147,7 +145,7 @@ func (s *Service) BuildNewsConclusion(ctx context.Context, command BuildNewsConc
 		return NewsConclusion{}, err
 	}
 	return NewsConclusion{
-		Claim: claim, Text: text, RuleSetVersion: NewsConclusionRuleSet,
+		Claim: claim, Text: text,
 	}, nil
 }
 
