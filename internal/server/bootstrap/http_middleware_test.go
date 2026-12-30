@@ -211,7 +211,7 @@ func TestWritePlatformFaultMatchesPLATCTR001EnvelopeAndRequestID(t *testing.T) {
 		t.Fatal("writePlatformFault() = false")
 	}
 	var body struct {
-			Error         struct {
+		Error struct {
 			RequestID string `json:"request_id"`
 		} `json:"error"`
 	}
