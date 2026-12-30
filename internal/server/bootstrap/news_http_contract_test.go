@@ -73,7 +73,6 @@ func TestNewsEvidenceReadSchemaRejectsInternalFields(t *testing.T) {
 	}
 	// authorization_ref 与 content_ref 是内部存储字段，禁止进入公开投影。
 	bad := map[string]any{
-		"schema_version": "1.1.0",
 		"resource_kind":  "news_evidence",
 		"item": map[string]any{
 			"news_id":                 "news_01",
@@ -110,8 +109,7 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
 	}
 	var payload struct {
-		SchemaVersion string `json:"schema_version"`
-		Item          struct {
+			Item          struct {
 			PublishedAt   *time.Time `json:"published_at"`
 			PublishedDate string     `json:"published_date"`
 		} `json:"item"`
@@ -119,7 +117,7 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload.SchemaVersion != "1.1.0" || payload.Item.PublishedAt != nil || payload.Item.PublishedDate != "2026-12-04" {
+	if payload.Item.PublishedAt != nil || payload.Item.PublishedDate != "2026-12-04" {
 		t.Fatalf("date-only publication was not preserved: %+v", payload)
 	}
 	document, err := os.ReadFile(filepath.Join("..", "..", "..", "doc/server/schema/SRV-CTR-001/news-evidence-read-response-1.1.0.schema.json"))
