@@ -19,7 +19,7 @@ const stages = [
   { stage_code: "quant.risk", status: "degraded" },
   { stage_code: "quant.strategy.evaluate", status: "succeeded" }
 ].map((stage, index) => ({
-  schema_version: "1.1.0",
+
   stage_ref: "stage-" + (index + 1),
   run_ref: "run-created-1",
   stage_code: stage.stage_code,
@@ -34,32 +34,29 @@ const stages = [
 }));
 
 const resultsResponse = {
-  schema_version: "1.1.0",
+
   run_ref: "run-created-1",
   resource_kind: "authorized_domain_results",
   results: [
     {
       result_id: "res-ind", result_type: "indicator", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-ind", payload_schema_version: "1.0.0",
-      payload: { indicator_code: "sma20", value: 1680.5 }
+      authorization_ref: "auth-ind", payload_payload: { indicator_code: "sma20", value: 1680.5 }
     },
     {
       result_id: "res-factor", result_type: "factor", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-factor", payload_schema_version: "1.0.0",
-      payload: { factor_code: "momentum_20d", value: 0.081 }
+      authorization_ref: "auth-factor", payload_payload: { factor_code: "momentum_20d", value: 0.081 }
     },
     {
       result_id: "res-trend", result_type: "trend", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-trend", payload_schema_version: "1.0.0",
-      payload: { direction: "up", strength: 0.62 }
+      authorization_ref: "auth-trend", payload_payload: { direction: "up", strength: 0.62 }
     },
     {
       result_id: "res-risk", result_type: "risk", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "restricted", result_status: "degraded",
-      authorization_ref: "auth-risk", payload_schema_version: "1.0.0"
+      authorization_ref: "auth-risk"
     }
   ]
 };
@@ -129,19 +126,18 @@ try {
       if (pathname === "/api/owner/researchflow/templates" && method === "GET") {
         return json(200, {
           templates: [
-            { template_ref: "quant.factor.research", template_version: "1.0.0" },
-            { template_ref: "quant.factor.research.series", template_version: "1.0.0" }
+            { template_ref: "quant.factor.research" },
+            { template_ref: "quant.factor.research.series" }
           ],
           complete_report_available: false
         });
       }
       if (pathname === "/api/researchflow/runs" && method === "GET") {
         return json(200, {
-          schema_version: "1.0.0",
+
           items: [{
             run_ref: "run-created-1", status: "succeeded",
-            template_ref: "quant.research", template_version: "1.4.1",
-            system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
+            template_ref: "quant.research", system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
             started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
             result_available: true, termination_reason: null
           }],
@@ -151,21 +147,20 @@ try {
       if (pathname === "/api/owner/quant/strategies" && method === "GET") {
         strategyListReads += 1;
         return json(200, {
-          schema_version: "2.0.0",
+
           items: [{
             strategy_ref: "strategy_test", current_version: 2,
             created_at: "2026-11-20T08:00:00Z", updated_at: "2026-11-22T08:00:00Z",
             name: "20日动量策略", description: "",
-            rule_set_version: "rules.v2", algorithm_version: "strategy-evaluator.v2",
-            rules: {
+            rule_set_version: "rules.v2", rules: {
               entry: { combination: "all", rules: [{
                 rule_id: "entry_momentum", metric_code: "momentum_20d",
-                schema_version: "1.0.0", algorithm_version: "1.0.0",
+
                 operator: "gt", threshold: "0.05"
               }] },
               exit: { combination: "all", rules: [{
                 rule_id: "exit_momentum", metric_code: "momentum_20d",
-                schema_version: "1.0.0", algorithm_version: "1.0.0",
+
                 operator: "lt", threshold: "-0.02"
               }] }
             },
@@ -189,11 +184,11 @@ try {
           const series = requestBody.template_ref === "quant.factor.research.series";
           const runRef = series ? "factor-run-series" : "factor-run-single";
           return json(200, {
-            schema_version: "1.1.0",
+
             run: {
               run_ref: runRef, status: "created", version: 1,
               system_as_of: "2026-12-28T02:00:00Z", template_ref: requestBody.template_ref,
-              template_version: "1.0.0", input_snapshot_refs: [], correlation_id: runRef,
+              input_snapshot_refs: [], correlation_id: runRef,
               created_at: "2026-12-28T02:00:00Z"
             },
             stages: [{
@@ -207,12 +202,11 @@ try {
         csrfHeaderSeen = route.request().headers()["x-csrf-token"] === "browser-create-csrf";
         try { lastCreateBody = JSON.parse(route.request().postData() || "{}"); } catch {}
         return json(200, {
-          schema_version: "1.1.0",
+
           run: {
             run_ref: "run-created-1", status: "created", version: 1,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.4.1",
-            template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
+            template_ref: "quant.research", template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z"
           },
           stages
@@ -223,13 +217,12 @@ try {
       }
       if (pathname === "/api/researchflow/runs/run-created-1/stages/quant.strategy.evaluate/output") {
         return json(200, {
-          schema_version: "1.1.0",
+
           run_ref: "run-created-1",
           stage_code: "quant.strategy.evaluate",
           output_type: "quant.strategy_evaluation",
-          output_schema_version: "2.0.0",
-          payload: {
-            schema_version: "2.0.0", run_ref: "run-created-1",
+          output_payload: {
+            run_ref: "run-created-1",
             strategy_ref: "strategy_test",
             strategy_version: 2,
             security_id: "600519.SH",
@@ -284,12 +277,12 @@ try {
         }
         factorRunPolls += 1;
         return json(200, {
-          schema_version: "1.1.0",
+
           run: {
             run_ref: runRef, status: "succeeded", version: 2,
             system_as_of: "2026-12-28T02:00:00Z",
             template_ref: series ? "quant.factor.research.series" : "quant.factor.research",
-            template_version: "1.0.0", input_snapshot_refs: [], correlation_id: runRef,
+            input_snapshot_refs: [], correlation_id: runRef,
             created_at: "2026-12-28T02:00:00Z", finished_at: "2026-12-28T02:01:00Z"
           },
           stages: [{
@@ -309,12 +302,11 @@ try {
         }
         runPolls += 1;
         return json(200, {
-          schema_version: "1.1.0",
+
           run: {
             run_ref: "run-created-1", status: "succeeded", version: 3,
             system_as_of: "2026-11-28T02:00:00Z", deadline_at: "2026-11-28T03:00:00Z",
-            template_ref: "quant.research", template_version: "1.4.1",
-            template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
+            template_ref: "quant.research", template_fingerprint: "fp", input_snapshot_refs: [], correlation_id: "corr",
             created_at: "2026-11-28T02:00:00Z", finished_at: "2026-11-28T02:01:00Z"
           },
           stages
@@ -370,10 +362,8 @@ try {
     assert.equal(legacyCalls, 0, "浏览器全程不得请求旧 Analysis 端点");
 
     // 创建命令字段符合 create-run-request 1.1.0。
-    assert.equal(lastCreateBody?.schema_version, "1.1.0");
-    assert.equal(lastCreateBody?.template_ref, "quant.research");
-    assert.equal(lastCreateBody?.template_version, "1.4.1");
-    assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
+        assert.equal(lastCreateBody?.template_ref, "quant.research");
+        assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
     assert.deepEqual(lastCreateBody?.input_snapshot_refs, []);
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.risk"]?.symbol, "600519.SH", "六位代码须补交易所后缀");
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.sma20"]?.symbol, "600519.SH");
@@ -485,11 +475,10 @@ try {
       if (pathname === "/api/owner/session/csrf" && method === "POST") return json(200, { authenticated: true, csrf_token: "browser-create-csrf" });
       if (pathname === "/api/researchflow/runs" && method === "GET") {
         return json(200, {
-          schema_version: "1.0.0",
+
           items: [{
             run_ref: "run-created-1", status: "succeeded",
-            template_ref: "quant.research", template_version: "1.4.1",
-            system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
+            template_ref: "quant.research", system_as_of: "2026-11-28T02:00:00Z", created_at: "2026-11-28T02:00:00Z",
             started_at: "2026-11-28T02:00:01Z", finished_at: "2026-11-28T02:01:00Z",
             result_available: true, termination_reason: null
           }],
