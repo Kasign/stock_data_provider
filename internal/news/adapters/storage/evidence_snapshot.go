@@ -29,26 +29,26 @@ func (r *MySQLRepository) CreateEvidenceSnapshot(ctx context.Context, snapshot a
 	payloadHash := hex.EncodeToString(sum[:])
 	_, insertErr := r.db.ExecContext(ctx, `INSERT INTO news_evidence_snapshots
 		(snapshot_ref, caller_ref, filters_fingerprint, page_size, system_as_of,
-		 sort_version, created_at, expires_at, item_count, payload_json, payload_hash)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 created_at, expires_at, item_count, payload_json, payload_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		snapshot.SnapshotRef, snapshot.CallerRef, snapshot.FiltersFingerprint,
-		snapshot.PageSize, snapshot.SystemAsOf.UTC(), snapshot.SortVersion,
+		snapshot.PageSize, snapshot.SystemAsOf.UTC(),
 		snapshot.CreatedAt.UTC(), snapshot.ExpiresAt.UTC(), len(snapshot.Items), payload, payloadHash,
 	)
 	if insertErr == nil {
 		return nil
 	}
 	var existingPayload []byte
-	var existingHash, existingCallerRef, existingFingerprint, existingSortVersion string
+	var existingHash, existingCallerRef, existingFingerprint string
 	var existingPageSize uint16
 	var existingItemCount uint32
 	var existingSystemAsOf, existingCreatedAt, existingExpiresAt time.Time
 	queryErr := r.db.QueryRowContext(ctx, `SELECT payload_json, payload_hash, caller_ref, filters_fingerprint, page_size,
-		system_as_of, sort_version, created_at, expires_at, item_count
+		system_as_of, created_at, expires_at, item_count
 		FROM news_evidence_snapshots WHERE snapshot_ref = ?`,
 		snapshot.SnapshotRef,
 	).Scan(&existingPayload, &existingHash, &existingCallerRef, &existingFingerprint, &existingPageSize,
-		&existingSystemAsOf, &existingSortVersion, &existingCreatedAt, &existingExpiresAt, &existingItemCount)
+		&existingSystemAsOf, &existingCreatedAt, &existingExpiresAt, &existingItemCount)
 	if queryErr == nil {
 		if !validEvidenceSnapshotPayloadSize(existingPayload) {
 			return app.ErrInvalidEvidenceSnapshot
@@ -66,7 +66,6 @@ func (r *MySQLRepository) CreateEvidenceSnapshot(ctx context.Context, snapshot a
 		if existingCallerRef != snapshot.CallerRef ||
 			existingFingerprint != snapshot.FiltersFingerprint ||
 			existingPageSize != uint16(snapshot.PageSize) ||
-			existingSortVersion != snapshot.SortVersion ||
 			existingItemCount != uint32(len(snapshot.Items)) ||
 			!sameEvidenceSnapshotDBTime(existingSystemAsOf, snapshot.SystemAsOf) ||
 			!sameEvidenceSnapshotDBTime(existingCreatedAt, snapshot.CreatedAt) ||
@@ -97,13 +96,12 @@ func (r *MySQLRepository) GetEvidenceSnapshot(
 	var storedFingerprint string
 	var storedPageSize uint16
 	var storedSystemAsOf, storedCreatedAt, storedExpiresAt time.Time
-	var storedSortVersion string
 	err := r.db.QueryRowContext(ctx, `SELECT payload_json, payload_hash, item_count,
-		filters_fingerprint, page_size, system_as_of, sort_version, created_at, expires_at
+		filters_fingerprint, page_size, system_as_of, created_at, expires_at
 		FROM news_evidence_snapshots WHERE snapshot_ref = ? AND caller_ref = ?`,
 		snapshotRef, callerRef,
 	).Scan(&payload, &storedHash, &itemCount, &storedFingerprint, &storedPageSize,
-		&storedSystemAsOf, &storedSortVersion, &storedCreatedAt, &storedExpiresAt)
+		&storedSystemAsOf, &storedCreatedAt, &storedExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.EvidenceSnapshot{}, app.ErrEvidenceSnapshotUnavailable
 	}
@@ -127,7 +125,6 @@ func (r *MySQLRepository) GetEvidenceSnapshot(
 		snapshot.FiltersFingerprint != storedFingerprint ||
 		snapshot.PageSize != int(storedPageSize) ||
 		!sameEvidenceSnapshotDBTime(snapshot.SystemAsOf, storedSystemAsOf) ||
-		snapshot.SortVersion != storedSortVersion ||
 		!sameEvidenceSnapshotDBTime(snapshot.CreatedAt, storedCreatedAt) ||
 		!sameEvidenceSnapshotDBTime(snapshot.ExpiresAt, storedExpiresAt) {
 		return app.EvidenceSnapshot{}, app.ErrInvalidEvidenceSnapshot
