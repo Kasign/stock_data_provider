@@ -8,12 +8,12 @@ import (
 )
 
 type decimalFactorGolden struct {
-	FixtureType      string `json:"fixture_type"`
-	FactorCode       string `json:"factor_code"`
-	ValueType        string `json:"value_type"`
-	Scale            int    `json:"scale"`
-	RoundingMode     string `json:"rounding_mode"`
-	Input            struct {
+	FixtureType  string `json:"fixture_type"`
+	FactorCode   string `json:"factor_code"`
+	ValueType    string `json:"value_type"`
+	Scale        int    `json:"scale"`
+	RoundingMode string `json:"rounding_mode"`
+	Input        struct {
 		Close []string `json:"close"`
 	} `json:"input"`
 	Expected struct {
@@ -24,8 +24,8 @@ type decimalFactorGolden struct {
 
 func TestDecimalFactorGoldenFixtures(t *testing.T) {
 	cases := []struct {
-		code             string
-		fn               func([]string) (DecimalResult, error)
+		code string
+		fn   func([]string) (DecimalResult, error)
 	}{
 		{"ma20_distance", DecimalMADistance20},
 		{"momentum_5d", DecimalMomentum5},
