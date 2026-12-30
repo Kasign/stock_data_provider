@@ -29,11 +29,11 @@ import (
 //   - price_limit 由独立 limit_pool 授权快照支撑：涨跌停时进入 BlockingFacts（不可交易），
 //     池不完整只能记缺失；不得把 unknown 当成可交易，也不得推导涨跌幅比例。
 const (
-	riskPurposeCode      = TradingFactsPurposeCode
-	riskInputResultType  = "risk"
-	riskPeriod           = "1d"
+	riskPurposeCode     = TradingFactsPurposeCode
+	riskInputResultType = "risk"
+	riskPeriod          = "1d"
 
-	riskMaxParamsBytes   = 4096
+	riskMaxParamsBytes = 4096
 
 	// orderBookIntradayMaxAge 只约束盘中评估：盘口是日内事实，超过 15 分钟不能
 	// 再当作当前可成交量。收盘后的评估改用交易日身份 + 收盘时刻约束。
@@ -203,11 +203,11 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		ResultType: riskInputResultType, Scope: "stock", SecurityID: parameters.Symbol,
 		TradeDate: parameters.TradeDate, Period: riskPeriod,
 		// quality_status 描述证据质量（两份快照中较差者），不是结论；结论在 decision.Status。
-		QualityStatus:    qualityStatus,
-		ResultStatus:     riskResultStatus(decision.Status),
+		QualityStatus:        qualityStatus,
+		ResultStatus:         riskResultStatus(decision.Status),
 		ParameterFingerprint: parameterFingerprint,
-		SystemAsOf:        request.SystemAsOf,
-		InputSnapshotRefs: inputSnapshotRefs,
+		SystemAsOf:           request.SystemAsOf,
+		InputSnapshotRefs:    inputSnapshotRefs,
 	}
 	payload, err := result.NewRiskPayload(decision)
 	if err != nil {
