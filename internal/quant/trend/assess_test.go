@@ -15,8 +15,8 @@ func assessSystemAsOf() time.Time {
 
 func assessEvidence(t *testing.T, values [4]string, statuses [4]metric.Status, samples [4]int) []metric.Metric {
 	t.Helper()
-	codes:   = [4]string{EvidenceMADistanceCode, EvidenceMomentum5Code, EvidenceMomentum20Code, EvidenceMomentum60Code}
-	periods: = [4]string{"20d", "5d", "20d", "60d"}
+	codes := [4]string{EvidenceMADistanceCode, EvidenceMomentum5Code, EvidenceMomentum20Code, EvidenceMomentum60Code}
+	periods := [4]string{"20d", "5d", "20d", "60d"}
 	evidence := make([]metric.Metric, 4)
 	for index := range codes {
 		value := json.RawMessage("null")
@@ -72,7 +72,7 @@ func TestDirectionOfUsesPureSignsWithoutThresholds(t *testing.T) {
 
 func TestAssessProducesDirectionPhaseStrengthAndQualityByClosedTable(t *testing.T) {
 	allAvailable := [4]metric.Status{metric.StatusAvailable, metric.StatusAvailable, metric.StatusAvailable, metric.StatusAvailable}
-	cases: = []struct {
+	cases := []struct {
 		name          string
 		values        [4]string
 		statuses      [4]metric.Status
@@ -123,7 +123,7 @@ func TestAssessProducesDirectionPhaseStrengthAndQualityByClosedTable(t *testing.
 
 func TestAssessRejectsNonCanonicalEvidence(t *testing.T) {
 	allAvailable := [4]metric.Status{metric.StatusAvailable, metric.StatusAvailable, metric.StatusAvailable, metric.StatusAvailable}
-	baseline: = func() []metric.Metric {
+	baseline := func() []metric.Metric {
 		return assessEvidence(t, [4]string{"0.05", "0.01", "0.04", "0.09"}, allAvailable, [4]int{20, 6, 21, 61})
 	}
 	cases := []struct {

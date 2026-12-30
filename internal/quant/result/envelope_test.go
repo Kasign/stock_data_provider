@@ -252,7 +252,7 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 	}
 
 	duplicateTopLevel := strings.Replace(string(encoded), "{", `{"result_type":"trend",`, 1)
-	escapedDuplicate: = strings.Replace(string(encoded), "{", `{"result_\u0074ype":"trend",`, 1)
+	escapedDuplicate := strings.Replace(string(encoded), "{", `{"result_\u0074ype":"trend",`, 1)
 	for name, raw := range map[string]string{
 		"duplicate top-level key": duplicateTopLevel,
 		"escaped duplicate top-level key": escapedDuplicate,
