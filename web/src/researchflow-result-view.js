@@ -231,7 +231,7 @@ export function renderDailyBacktestView({ document, view }) {
   heading.textContent = "日线回测结果 · " + view.symbol;
   section.append(heading);
   const meta = document.createElement("p");
-  meta.textContent = "策略 " + view.strategyRef + " v" + view.strategyVersion +
+  meta.textContent = "策略 " + view.strategyRef +
     " · " + view.startDate + " 至 " + view.endDate + " · 输入质量 " + view.qualityStatus;
   section.append(meta);
   const evidence = document.createElement("p");
@@ -345,7 +345,7 @@ export function renderStrategyEvaluationView({ document, evaluation }) {
     not_evaluable: "规则不可评估"
   };
   const meta = document.createElement("p");
-  meta.textContent = "策略 " + evaluation.strategyRef + " v" + evaluation.strategyVersion +
+  meta.textContent = "策略 " + evaluation.strategyRef +
     " · " + (evaluation.securityId || "标的未报告") +
     " · " + (evaluation.tradeDate || "交易日未报告") +
     " · " + (evaluation.systemAsOf || "信息时点未报告");
