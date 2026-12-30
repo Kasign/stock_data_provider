@@ -16,17 +16,17 @@ func validCompositionInput() ResultCompositionInput {
 	return ResultCompositionInput{
 		RunID: "run-1", SystemAsOf: now,
 		Context: researchapp.ResearchContext{
-			SchemaVersion: "1.0.0", ContextID: "ctx-1", ContextVersion: 1,
+			ContextID: "ctx-1", ContextVersion: 1,
 			ResearchQuestion: "分析目标证券", Scope: "stock", SubjectRefs: []string{"600000.SH"},
 			SystemAsOf: now,
 			SectionRefs: []researchapp.ContextSectionRef{{
-				SectionID: "market", SectionVersion: "1", SourceOwner: "data",
+				SectionID: "market", SourceOwner: "data",
 				SourceRefs: []string{"snapshot-1"}, EvidenceRefs: []string{"ev-1"},
 				QualityStatus: "valid", Required: true, Included: true, AssembledAt: now, SystemAsOf: now,
 			}},
 			QualitySummary:   researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 			IncludedSections: []string{"market"}, OmittedSections: []researchapp.ContextOmittedSection{},
-			BuilderVersion: "builder-v1", CreatedAt: now,
+			CreatedAt: now,
 		},
 		Evidence: []researchapp.EvidenceRecord{{
 			EvidenceDraft: researchapp.EvidenceDraft{
