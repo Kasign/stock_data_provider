@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-004 StockQA Conversation Owner API
-  version: 1.0.0
+  version: current
   description: Owner 会话、消息历史和问股入口；会话及消息由服务端持久化。
 servers:
   - url: /
 security: []
 paths:
-  /api/v1/stockqa/conversations:
+  /api/stockqa/conversations:
     get:
       operationId: listStockQAConversations
       summary: 查询当前 Owner 的会话列表
@@ -78,7 +78,7 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
-  /api/v1/stockqa/conversations/{conversation_id}:
+  /api/stockqa/conversations/{conversation_id}:
     get:
       operationId: getStockQAConversation
       summary: 读取会话
@@ -127,7 +127,7 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
-  /api/v1/stockqa/conversations/{conversation_id}/messages:
+  /api/stockqa/conversations/{conversation_id}/messages:
     get:
       operationId: listStockQAMessages
       summary: 按消息序号读取会话历史
