@@ -45,13 +45,13 @@ func TestFundamentalsRouteRequiresExplicitPeriod(t *testing.T) {
 		status       int
 		bodyContains string
 	}{
-		{"/api/v1/stocks/600519/fundamentals", http.StatusBadRequest, ""},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=5", http.StatusBadRequest, ""},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=2", http.StatusOK, ""},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T00%3A00%3A00Z", http.StatusServiceUnavailable, "fundamentals point-in-time storage is not enabled"},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T08%3A00%3A00%2B08%3A00", http.StatusServiceUnavailable, "fundamentals point-in-time storage is not enabled"},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T00%3A00%3A00", http.StatusBadRequest, "as_of must be a valid non-future RFC3339 timestamp"},
-		{"/api/v1/stocks/600519/fundamentals?year=2026&quarter=2&as_of=", http.StatusBadRequest, "as_of must be a single RFC3339 timestamp"},
+		{"/api/stocks/600519/fundamentals", http.StatusBadRequest, ""},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=5", http.StatusBadRequest, ""},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=2", http.StatusOK, ""},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T00%3A00%3A00Z", http.StatusServiceUnavailable, "fundamentals point-in-time storage is not enabled"},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T08%3A00%3A00%2B08%3A00", http.StatusServiceUnavailable, "fundamentals point-in-time storage is not enabled"},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=2&as_of=2026-07-01T00%3A00%3A00", http.StatusBadRequest, "as_of must be a valid non-future RFC3339 timestamp"},
+		{"/api/stocks/600519/fundamentals?year=2026&quarter=2&as_of=", http.StatusBadRequest, "as_of must be a single RFC3339 timestamp"},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		w := httptest.NewRecorder()
@@ -94,7 +94,7 @@ func TestFundamentalsRouteRejectsFutureReportPeriod(t *testing.T) {
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	svc.SetFundamentalsProviders([]provider.FundamentalsProvider{p})
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	path := fmt.Sprintf("/api/v1/stocks/600519/fundamentals?year=%d&quarter=%d", now.Year(), futureQuarter)
+	path := fmt.Sprintf("/api/stocks/600519/fundamentals?year=%d&quarter=%d", now.Year(), futureQuarter)
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
