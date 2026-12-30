@@ -169,7 +169,7 @@ func TestStockQAConversationHTTPCreateListAndReadMessages(t *testing.T) {
 	handler := newStockQAConversationTestHandler(t, repository)
 
 	createRequest := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations",
-		strings.NewReader(`{"schema_version":"1.0.0","title":"问股测试"}`))
+		strings.NewReader(`{"title":"问股测试"}`))
 	createRequest.Header.Set("Content-Type", "application/json")
 	createResponse := httptest.NewRecorder()
 	handler.ServeHTTP(createResponse, createRequest)
@@ -300,7 +300,7 @@ func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.
 	}
 
 	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations",
-		strings.NewReader(`{"schema_version":"1.0.0","title":"`+strings.Repeat("中", 256)+`"}`))
+		strings.NewReader(`{"title":"`+strings.Repeat("中", 256)+`"}`))
 	invalidRequest.Header.Set("Content-Type", "application/json")
 	invalidResponse := httptest.NewRecorder()
 	handler.ServeHTTP(invalidResponse, invalidRequest)
@@ -385,7 +385,7 @@ func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testin
 		t.Fatal(err)
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations/conv_ask/messages",
-		strings.NewReader(`{"schema_version":"1.0.0","question":"解释市盈率"}`))
+		strings.NewReader(`{"question":"解释市盈率"}`))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
