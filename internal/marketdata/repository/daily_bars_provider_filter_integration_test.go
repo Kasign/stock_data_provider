@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func TestMariaDBPITDailyBarsProviderAllowlistFiltersSourcesBeforeCoverageSelection(t *testing.T) {
@@ -23,7 +22,7 @@ func TestMariaDBPITDailyBarsProviderAllowlistFiltersSourcesBeforeCoverageSelecti
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer store.Close()
-	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
+	if err := applySchemaForTest(ctx, store); err != nil {
 		t.Fatalf("apply Market Data migrations: %v", err)
 	}
 

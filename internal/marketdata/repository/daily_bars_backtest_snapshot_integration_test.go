@@ -44,7 +44,7 @@ func TestMariaDBDailyBarsBacktestSnapshotIsImmutableAndVerifiable(t *testing.T) 
 		t.Fatalf("open MariaDB: %v", err)
 	}
 	defer store.Close()
-	if err := applyMigrationsForTest(ctx, store); err != nil {
+	if err := applySchemaForTest(ctx, store); err != nil {
 		t.Fatalf("migrate Data schema: %v", err)
 	}
 	if err := store.ValidateSchema(ctx); err != nil {
