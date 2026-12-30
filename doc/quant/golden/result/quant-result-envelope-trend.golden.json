@@ -1,11 +1,10 @@
 {
-  "result_id": "quant_result:sha256:b3b925ba676906c55c178d943abaece3175b78544dfa8e779bdad3662dd9adad",
+  "result_id": "quant_result:sha256:9c8cf270431cc456224f3fdac47a974367979e88984a5427af4101de6f2b161a",
   "result_type": "trend",
   "scope": "stock",
   "security_id": "600000.SH",
   "system_as_of": "2026-11-09T00:59:00Z",
   "period": "20d",
-  "algorithm_version": "trend-algorithm.v1",
   "parameter_fingerprint": "sha256:envelope-test-parameters",
   "input_snapshot_refs": [
     "snapshot:envelope-test"
@@ -22,7 +21,6 @@
     "evidence_metrics": [],
     "conflict_refs": [],
     "quality_status": "valid",
-    "system_as_of": "2026-11-09T00:59:00Z",
-    "algorithm_version": "trend-algorithm.v1"
+    "system_as_of": "2026-11-09T00:59:00Z"
   }
 }
