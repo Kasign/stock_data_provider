@@ -214,7 +214,7 @@ func TestFactorResearchSeriesRejectsInconsistentSummariesAndManifest(t *testing.
 	_, err := BuildRecord(manifest.Input{
 		ResultType: "factor_research_series", Scope: "market", Period: "5d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion: "factor-research-series.v1", ParameterFingerprint: "sha256:series-parameters",
+		ParameterFingerprint: "sha256:series-parameters",
 		SystemAsOf: asOf, InputSnapshotRefs: []string{"child-snapshot-not-parent"},
 	}, payload)
 	if !errors.Is(err, ErrInvalidEnvelope) {

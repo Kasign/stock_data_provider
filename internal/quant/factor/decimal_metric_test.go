@@ -53,14 +53,14 @@ func TestNewDecimalQuantMetricRejectsInvalidInput(t *testing.T) {
 		quality QualityStatus
 		asOf    time.Time
 	}{
-		{"unknown code", DecimalResult{Code: "unknown_factor", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", asOf},
-		{"available too few samples", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 5}, QualityValid, "1.0.0", asOf},
-		{"available non decimal value", DecimalResult{Code: "momentum_5d", Value: "NaN", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", asOf},
-		{"available float formatted value", DecimalResult{Code: "momentum_5d", Value: "0.1 ", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", asOf},
-		{"available invalid quality", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityInvalid, "1.0.0", asOf},
-		{"insufficient with value", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusInsufficientData, SampleCount: 5}, QualityValid, "1.0.0", asOf},
-		{"insufficient not short", DecimalResult{Code: "momentum_5d", Status: StatusInsufficientData, SampleCount: 6}, QualityValid, "1.0.0", asOf},
-		{"zero time", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", time.Time{}},
+		{"unknown code", DecimalResult{Code: "unknown_factor", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValidasOf},
+		{"available too few samples", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 5}, QualityValidasOf},
+		{"available non decimal value", DecimalResult{Code: "momentum_5d", Value: "NaN", Status: StatusAvailable, SampleCount: 6}, QualityValidasOf},
+		{"available float formatted value", DecimalResult{Code: "momentum_5d", Value: "0.1 ", Status: StatusAvailable, SampleCount: 6}, QualityValidasOf},
+		{"available invalid quality", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityInvalidasOf},
+		{"insufficient with value", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusInsufficientData, SampleCount: 5}, QualityValidasOf},
+		{"insufficient not short", DecimalResult{Code: "momentum_5d", Status: StatusInsufficientData, SampleCount: 6}, QualityValidasOf},
+		{"zero time", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValidtime.Time{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

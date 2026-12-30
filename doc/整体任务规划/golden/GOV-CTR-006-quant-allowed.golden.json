@@ -7,11 +7,11 @@
     "purpose_code": "quant_analysis",
     "content_level": "full",
     "subject_ref": "service:researchflow",
-    "resource_ref": "quant_result:sha256:35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
+    "resource_ref": "quant_result:sha256:cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348",
     "decided_at": "2026-11-06T05:02:00Z",
     "expires_at": null,
     "conditions": [],
-    "decision_fingerprint": "05db696d7fb0d060e1e5fbe091f7cb407c3ab95eaad902cb715f7a36c02dda24"
+    "decision_fingerprint": "ff9b3b78fee994ca4b50d538951ef1fe82b0da74756bbeee9f248e146be59ebc"
   },
   "policy_snapshot": {
     "snapshot_ref": "policy-snapshot:quant-result-access:v1",
@@ -30,7 +30,7 @@
     "purpose_code": "quant_analysis",
     "content_level": "full",
     "subject_ref": "service:researchflow",
-    "resource_ref": "quant_result:sha256:35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
+    "resource_ref": "quant_result:sha256:cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348",
     "decided_at": "2026-11-06T05:02:00Z",
     "expires_at": null,
     "conditions": [],
@@ -42,6 +42,6 @@
       }
     ]
   },
-  "canonical_json": "{\"conditions\":[],\"content_level\":\"full\",\"decided_at\":\"2026-11-06T05:02:00Z\",\"decision\":\"allowed\",\"evaluated_policy_versions\":[{\"policy_ref\":\"quant-result-access\",\"policy_type\":\"quant_result_access\",\"policy_version\":\"1.0.0\"}],\"expires_at\":null,\"policy_owner\":\"quant\",\"policy_version\":\"policy-snapshot:quant-result-access:v1\",\"purpose_code\":\"quant_analysis\",\"resource_ref\":\"quant_result:sha256:35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91\",\"subject_ref\":\"service:researchflow\"}",
-  "expected_sha256": "05db696d7fb0d060e1e5fbe091f7cb407c3ab95eaad902cb715f7a36c02dda24"
+  "canonical_json": "{\"conditions\":[],\"content_level\":\"full\",\"decided_at\":\"2026-11-06T05:02:00Z\",\"decision\":\"allowed\",\"evaluated_policy_versions\":[{\"policy_ref\":\"quant-result-access\",\"policy_type\":\"quant_result_access\",\"policy_version\":\"1.0.0\"}],\"expires_at\":null,\"policy_owner\":\"quant\",\"policy_version\":\"policy-snapshot:quant-result-access:v1\",\"purpose_code\":\"quant_analysis\",\"resource_ref\":\"quant_result:sha256:cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348\",\"subject_ref\":\"service:researchflow\"}"conditions\":[],\"content_level\":\"full\",\"decided_at\":\"2026-11-06T05:02:00Z\",\"decision\":\"allowed\",\"evaluated_policy_versions\":[{\"policy_ref\":\"quant-result-access\",\"policy_type\":\"quant_result_access\",\"policy_version\":\"1.0.0\"}],\"expires_at\":null,\"policy_owner\":\"quant\",\"policy_version\":\"policy-snapshot:quant-result-access:v1\",\"purpose_code\":\"quant_analysis\",\"resource_ref\":\"quant_result:sha256:cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348\",\"subject_ref\":\"service:researchflow\"}",
+  "expected_sha256": "ff9b3b78fee994ca4b50d538951ef1fe82b0da74756bbeee9f248e146be59ebc"
 }
