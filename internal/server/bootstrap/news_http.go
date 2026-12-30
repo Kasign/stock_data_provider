@@ -183,7 +183,6 @@ func (b newsEvidenceListRequest) toApplicationRequest(now time.Time) newscontrac
 
 func (h *newsEvidenceHTTPHandler) writeRecord(w http.ResponseWriter, r *http.Request, record newscontract.ResearchEvidenceRecord) {
 	response := newsEvidenceItemResponse{
-		SchemaVersion: "1.1.0",
 		ResourceKind:  "news_evidence",
 		Item:          projectNewsEvidenceItem(record),
 	}
@@ -196,7 +195,6 @@ func (h *newsEvidenceHTTPHandler) writePage(w http.ResponseWriter, r *http.Reque
 		items = append(items, projectNewsEvidenceItem(record))
 	}
 	response := newsEvidencePageResponse{
-		SchemaVersion: "1.1.0",
 		ResourceKind:  "news_evidence_page",
 		SnapshotRef:   page.SnapshotRef,
 		SystemAsOf:    page.SystemAsOf,
@@ -249,13 +247,11 @@ func (h *newsEvidenceHTTPHandler) writeError(w http.ResponseWriter, r *http.Requ
 // projection of ResearchEvidenceRecord; it never carries the full content_ref
 // payload or internal storage fields.
 type newsEvidenceItemResponse struct {
-	SchemaVersion string           `json:"schema_version"`
 	ResourceKind  string           `json:"resource_kind"`
 	Item          newsEvidenceItem `json:"item"`
 }
 
 type newsEvidencePageResponse struct {
-	SchemaVersion string             `json:"schema_version"`
 	ResourceKind  string             `json:"resource_kind"`
 	SnapshotRef   string             `json:"snapshot_ref"`
 	SystemAsOf    time.Time          `json:"system_as_of"`
