@@ -500,14 +500,14 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 	}
 	backend := &fakeDataService{
 		currentBars:     []model.DailyBar{current},
-		currentWarnings: []string{"bars_truncated_to_limit"},
+		currentWarnings: nil,
 		pitBars:         []model.DailyBar{current},
 		pitWarnings:     []string{"daily_bars_reconstructed_from_recorded_revisions"},
 	}
 	reader := &Reader{backend: backend}
 
 	live, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
-		Symbol: "600000.SH", Limit: 120, AdjustmentBasis: app.AdjustmentForward,
+		Symbol: "600000.SH", StartDate: "2026-11-06", EndDate: "2026-11-06", Limit: 120, AdjustmentBasis: app.AdjustmentForward,
 	})
 	if err != nil {
 		t.Fatalf("GetDailyBars(current) error = %v", err)
