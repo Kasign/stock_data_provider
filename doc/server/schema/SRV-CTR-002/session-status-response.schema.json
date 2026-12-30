@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-002:session-status-response",
+  "title": "Current Session Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authenticated",
+    "expires_at"
+  ],
+  "properties": {
+    "authenticated": {
+      "const": true
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  }
+}
