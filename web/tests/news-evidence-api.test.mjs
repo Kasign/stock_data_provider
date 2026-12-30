@@ -37,9 +37,9 @@ test("news evidence 单条读取走 GET 且不传 CSRF，列表走 POST 且带 C
   await withFetch(async (r) => {
     seen.push(r);
     if (r.url.includes("/evidence/") && r.method === "GET") {
-      return jsonResponse({ schema_version: "1.0.0", resource_kind: "news_evidence", item: { news_id: "news-1" } });
+      return jsonResponse({ resource_kind: "news_evidence", item: { news_id: "news-1" } });
     }
-    return jsonResponse({ schema_version: "1.0.0", resource_kind: "news_evidence_page", items: [] });
+    return jsonResponse({ resource_kind: "news_evidence_page", items: [] });
   }, async () => {
     const settings = {};
     await getNewsEvidence(settings, "news-1");
