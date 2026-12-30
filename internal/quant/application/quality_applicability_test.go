@@ -143,7 +143,7 @@ func closeSeriesTestPolicy(t *testing.T) closeSeriesValidationPolicy {
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	entry, err := quantRegistry.LookupActive(registry.ProductionMomentum60Code, factorSchemaVersion)
+	entry, err := quantRegistry.LookupActive(registry.ProductionMomentum60Code)
 	if err != nil {
 		t.Fatalf("lookup momentum_60d entry: %v", err)
 	}

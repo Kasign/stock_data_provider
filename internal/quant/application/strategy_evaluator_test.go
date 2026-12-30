@@ -291,7 +291,7 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 		CalculationVersion: "1.0.0",
 		SampleCount:        21,
 	}
-	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
 		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
@@ -318,7 +318,7 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 		CalculationVersion: "1.0.0",
 		SampleCount:        20,
 	}
-	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, "1.0.0", source)
+	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
 		t.Fatalf("newStrategyMetricInputFromFactor() error = %v", err)
 	}
