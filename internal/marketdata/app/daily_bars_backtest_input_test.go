@@ -292,13 +292,13 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	if len(result.Payload.Warmup.Sources) != 1 || result.Payload.Warmup.Sources[0].SourceVersion != nil {
 		t.Fatal("unknown provider source version must remain unknown rather than copying the interface version")
 	}
-	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload-3.0.0.schema.json")
+	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload.schema.json")
 	payloadJSON, err := json.Marshal(result.Payload)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(schema, payloadJSON); err != nil {
-		t.Fatalf("Payload with warm-up evidence violates DATA-CTR-009 3.0.0 Schema: %v; JSON: %s", err, payloadJSON)
+		t.Fatalf("Payload with warm-up evidence violates DATA-CTR-009 Schema: %v; JSON: %s", err, payloadJSON)
 	}
 
 	result.Payload.Warmup.Bars[0].Close = "999.00"
