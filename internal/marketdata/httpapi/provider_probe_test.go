@@ -31,7 +31,7 @@ func newProviderProbeHTTPTestHandler() http.Handler {
 }
 
 func performProviderProbeRequest(handler http.Handler, body string, _ bool) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/data-sources/probe", bytes.NewBufferString(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/data-sources/probe", bytes.NewBufferString(body))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, req)
 	return response
