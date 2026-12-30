@@ -23,7 +23,7 @@ const (
 var ErrTradingCalendarSnapshotNotFound = errors.New("trading-calendar snapshot not found")
 
 type tradingCalendarSnapshotPayload struct {
-	SourceVersion string                     `json:"source_version"`
+	SourceVersion  string                     `json:"source_version"`
 	EndDate        string                     `json:"end_date"`
 	Items          []model.TradingCalendarDay `json:"items"`
 	Market         string                     `json:"market"`
@@ -225,7 +225,7 @@ func buildTradingCalendarSnapshotPayload(snapshot *model.TradingCalendarSnapshot
 	}
 	items := append([]model.TradingCalendarDay(nil), snapshot.Items...)
 	payload := tradingCalendarSnapshotPayload{
-		SourceVersion: strings.TrimSpace(snapshot.SourceVersion),
+		SourceVersion:  strings.TrimSpace(snapshot.SourceVersion),
 		EndDate:        snapshot.EndDate,
 		Items:          items,
 		Market:         snapshot.Market,
