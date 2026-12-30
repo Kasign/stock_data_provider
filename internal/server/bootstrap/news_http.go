@@ -50,9 +50,9 @@ func newNewsEvidenceHTTPHandler(
 		getEvidence:   getEvidence,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/news/evidence/{news_id}", handler.get)
+	mux.HandleFunc("GET /api/owner/news/evidence/{news_id}", handler.get)
 	if evidence != nil {
-		mux.HandleFunc("POST /api/v1/owner/news/evidence", handler.list)
+		mux.HandleFunc("POST /api/owner/news/evidence", handler.list)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated, ok := handler.authenticate(w, r)
