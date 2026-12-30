@@ -126,13 +126,13 @@ func ToResearchCreateContextCommand(
 	sectionRefs := make([]researchapp.ContextSectionRef, 0, len(candidates))
 	for _, candidate := range candidates {
 		section, exists := metadata[candidate.ID]
-			!validQualityStatus(section.QualityStatus) || section.AssembledAt.IsZero() ||
+		if !exists || !validQualityStatus(section.QualityStatus) || section.AssembledAt.IsZero() ||
 			section.AssembledAt.Location() != time.UTC {
 			return researchapp.CreateContextCommand{}, fmt.Errorf("%w: missing or invalid metadata for section %q", ErrInvalidResearchContextProjection, candidate.ID)
 		}
 		_, selected := included[candidate.ID]
 		sectionRefs = append(sectionRefs, researchapp.ContextSectionRef{
-			SourceOwner:   candidate.SourceOwner,
+			SectionID: candidate.ID, SourceOwner:   candidate.SourceOwner,
 			SourceRefs:    append([]string{}, candidate.SourceRefs...),
 			EvidenceRefs:  append([]string{}, candidate.EvidenceRefs...),
 			QualityStatus: section.QualityStatus, Required: candidate.Required,
