@@ -48,16 +48,16 @@ func testStrategyMetric(value string) StrategyMetricInput {
 		SecurityID: testStrategySecurityID,
 		TradeDate:  testStrategyTradeDate,
 		Metric: metric.Metric{
-			MetricCode:         "momentum_20d",
-			Value:              json.RawMessage(`"` + value + `"`),
-			Unit:               "ratio",
-			Period:             "20d",
-			SystemAsOf:         testStrategySystemAsOf,
-			QualityStatus:      metric.QualityValid,
-			MetricStatus:       metric.StatusAvailable,
-			SampleCount:        &sampleCount,
-			LowerBound:         json.RawMessage("null"),
-			UpperBound:         json.RawMessage("null"),
+			MetricCode:    "momentum_20d",
+			Value:         json.RawMessage(`"` + value + `"`),
+			Unit:          "ratio",
+			Period:        "20d",
+			SystemAsOf:    testStrategySystemAsOf,
+			QualityStatus: metric.QualityValid,
+			MetricStatus:  metric.StatusAvailable,
+			SampleCount:   &sampleCount,
+			LowerBound:    json.RawMessage("null"),
+			UpperBound:    json.RawMessage("null"),
 		},
 	}
 }
@@ -266,14 +266,14 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 	evaluator := newTestStrategyEvaluator(t)
 	value := "0.050000000001"
 	source := factor.DecimalQuantMetric{
-		MetricCode:         "momentum_20d",
-		Value:              &value,
-		Unit:               "ratio",
-		Period:             "20d",
-		SystemAsOf:         testStrategySystemAsOf,
-		QualityStatus:      factor.QualityValid,
-		MetricStatus:       factor.StatusAvailable,
-		SampleCount:        21,
+		MetricCode:    "momentum_20d",
+		Value:         &value,
+		Unit:          "ratio",
+		Period:        "20d",
+		SystemAsOf:    testStrategySystemAsOf,
+		QualityStatus: factor.QualityValid,
+		MetricStatus:  factor.StatusAvailable,
+		SampleCount:   21,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
@@ -293,13 +293,13 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 
 func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 	source := factor.DecimalQuantMetric{
-		MetricCode:         "momentum_20d",
-		Unit:               "ratio",
-		Period:             "20d",
-		SystemAsOf:         testStrategySystemAsOf,
-		QualityStatus:      factor.QualityValid,
-		MetricStatus:       factor.StatusInsufficientData,
-		SampleCount:        20,
+		MetricCode:    "momentum_20d",
+		Unit:          "ratio",
+		Period:        "20d",
+		SystemAsOf:    testStrategySystemAsOf,
+		QualityStatus: factor.QualityValid,
+		MetricStatus:  factor.StatusInsufficientData,
+		SampleCount:   20,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
