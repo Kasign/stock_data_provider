@@ -18,7 +18,7 @@ const (
 	dailyBarsCloseSeriesSnapshotRefPrefix = "data_snapshot:sha256:"
 )
 
-// DailyBarsCloseSeriesManifest 是 DATA-CTR-008 2.0.0 Manifest。
+// DailyBarsCloseSeriesManifest 是 DATA-CTR-008 Manifest。
 type DailyBarsCloseSeriesManifest struct {
 	SnapshotRef         string                       `json:"snapshot_ref"`
 	ManifestFingerprint string                       `json:"manifest_fingerprint"`
