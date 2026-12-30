@@ -53,11 +53,11 @@ func newNotificationAdminHTTPHandler(
 	}
 	h := &notificationAdminHTTPHandler{authenticator: authenticator, cookieName: cookieName, admin: admin}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/notification/channels/{channel_ref}", h.getChannel)
-	mux.HandleFunc("POST /api/v1/owner/notification/channels/{channel_ref}/versions", h.publishChannel)
-	mux.HandleFunc("POST /api/v1/owner/notification/subscriptions", h.createSubscription)
-	mux.HandleFunc("GET /api/v1/owner/notification/subscriptions/{subscription_id}", h.getSubscription)
-	mux.HandleFunc("PUT /api/v1/owner/notification/subscriptions/{subscription_id}/versions", h.appendSubscriptionVersion)
+	mux.HandleFunc("GET /api/owner/notification/channels/{channel_ref}", h.getChannel)
+	mux.HandleFunc("POST /api/owner/notification/channels/{channel_ref}/versions", h.publishChannel)
+	mux.HandleFunc("POST /api/owner/notification/subscriptions", h.createSubscription)
+	mux.HandleFunc("GET /api/owner/notification/subscriptions/{subscription_id}", h.getSubscription)
+	mux.HandleFunc("PUT /api/owner/notification/subscriptions/{subscription_id}/versions", h.appendSubscriptionVersion)
 	return mux, nil
 }
 
