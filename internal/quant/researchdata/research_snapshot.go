@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	ResearchDataSnapshotPayloadKind           = "cross_sectional_research_panel"
-	ResearchDataPurposeCode                   = "quant_analysis"
+	ResearchDataSnapshotPayloadKind = "cross_sectional_research_panel"
+	ResearchDataPurposeCode         = "quant_analysis"
 )
 
 var ErrInvalidResearchDataSnapshotRequest = errors.New("invalid Quant research data snapshot request")
