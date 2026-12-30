@@ -23,7 +23,7 @@ func resultReadFactorPayload(t *testing.T) quantresult.FactorPayload {
 	}
 	metric, err := factorpkg.NewDecimalQuantMetric(factorpkg.DecimalResult{
 		Code: "ma20_distance", Value: "0.1234", Status: factorpkg.StatusAvailable, SampleCount: 20,
-	}, systemAsOf, factorpkg.QualityValid, "1.0.0")
+	}, systemAsOf, factorpkg.QualityValid)
 	if err != nil {
 		t.Fatalf("build factor metric: %v", err)
 	}
