@@ -55,22 +55,22 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		"period":     "20d",
 		"evidence_metrics": []any{
 			map[string]any{
-				"metric_code":         "momentum_20d",
-				"value":               0.2,
-				"unit":                "ratio",
-				"period":              "20d",
-				"system_as_of":        "2026-11-09T01:00:00Z",
-				"quality_status":      "valid",
-				"metric_status":       "available",
-				
-				"sample_count":        21,
-				"lower_bound":         nil,
-				"upper_bound":         nil,
+				"metric_code":    "momentum_20d",
+				"value":          0.2,
+				"unit":           "ratio",
+				"period":         "20d",
+				"system_as_of":   "2026-11-09T01:00:00Z",
+				"quality_status": "valid",
+				"metric_status":  "available",
+
+				"sample_count": 21,
+				"lower_bound":  nil,
+				"upper_bound":  nil,
 			},
 		},
-		"conflict_refs":     []any{"conflict:1"},
-		"quality_status":    "valid",
-		"system_as_of":      "2026-11-09T01:00:00Z",
+		"conflict_refs":  []any{"conflict:1"},
+		"quality_status": "valid",
+		"system_as_of":   "2026-11-09T01:00:00Z",
 		
 	}
 	trendMutations := []struct {
