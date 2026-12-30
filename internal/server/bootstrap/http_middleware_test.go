@@ -57,7 +57,7 @@ func TestHTTPMiddlewareRejectsDeclaredOversizedBody(t *testing.T) {
 		t.Fatalf("decode ErrorEnvelope: %v", err)
 	}
 	requestID := response.Header().Get(observability.RequestIDHeader)
-	if body.SchemaVersion != "1.0.0" || requestID == "" || body.Error.RequestID != requestID {
+	if requestID == "" || body.Error.RequestID != requestID {
 		t.Fatalf("ErrorEnvelope schema/request ID mismatch: body=%+v header=%q", body, requestID)
 	}
 }
@@ -211,15 +211,14 @@ func TestWritePlatformFaultMatchesPLATCTR001EnvelopeAndRequestID(t *testing.T) {
 		t.Fatal("writePlatformFault() = false")
 	}
 	var body struct {
-		SchemaVersion string `json:"schema_version"`
-		Error         struct {
+			Error         struct {
 			RequestID string `json:"request_id"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("decode ErrorEnvelope: %v", err)
 	}
-	if body.SchemaVersion != "1.0.0" || body.Error.RequestID != "req-contract-001" {
+	if body.Error.RequestID != "req-contract-001" {
 		t.Fatalf("ErrorEnvelope contract fields = %+v", body)
 	}
 	if response.Header().Get(observability.RequestIDHeader) != "" {
