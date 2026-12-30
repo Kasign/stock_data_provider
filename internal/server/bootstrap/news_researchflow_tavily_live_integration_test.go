@@ -100,9 +100,8 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 		query = "A股上市公司公告"
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("tavily-live-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "news.search_candidates", TemplateVersion: "2.0.0",
+		TemplateRef:    "news.search_candidates",
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 	})

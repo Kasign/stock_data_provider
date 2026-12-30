@@ -9,6 +9,8 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
+	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
+
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	"example.com/stock-analysis-flow/internal/researchflow/storage"
@@ -58,10 +60,10 @@ func TestMariaDBRunEvidenceMaterializerReusesPersistedLedger(t *testing.T) {
 	runRef := "materialize-run-" + suffix
 	now := time.Now().UTC()
 	if _, err := db.ExecContext(ctx, `INSERT INTO researchflow_runs (
-		run_ref, schema_version, status, version, system_as_of, deadline_at,
-		template_ref, template_version, template_fingerprint, input_snapshot_refs,
+		run_ref, status, version, system_as_of, deadline_at,
+		template_ref, template_fingerprint, input_snapshot_refs,
 		resolved_template_snapshot, parameters_snapshot, correlation_id, created_at
-	) VALUES (?, '1.0.0', 'running', 1, ?, ?, 'report.research', '1.0.0', ?,
+	 ) VALUES (?, 'running', 1, ?, ?, 'report.research', ?,
 		'[]', '{}', '{}', ?, ?)`,
 		runRef, now.Add(-time.Minute).Format(time.RFC3339Nano), now.Add(time.Hour).Format(time.RFC3339Nano),
 		"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",

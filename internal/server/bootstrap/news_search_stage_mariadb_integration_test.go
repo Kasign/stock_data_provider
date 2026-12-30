@@ -85,7 +85,7 @@ func (newsSearchIntegrationParameterRegistry) Get(_ context.Context, ref string)
 		return researchflowparameterschema.Definition{}, researchflowparameterschema.ErrSchemaNotFound
 	}
 	document := json.RawMessage("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"query\",\"limit\"],\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1},\"query_dimension\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":100}}}")
-	return researchflowparameterschema.Definition{Ref: ref, Version: "1.0.0", Document: document}, nil
+	return researchflowparameterschema.Definition{Ref: ref, Document: document}, nil
 }
 
 type newsSearchIntegrationApplicability struct{}

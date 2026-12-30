@@ -280,9 +280,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("create Owner principal: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.research", TemplateVersion: "1.4.1",
+		TemplateRef:    "quant.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -636,8 +635,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode selected strategy Run parameters: %v", err)
 	}
 	strategyRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("quant-research-l3-strategy-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "quant.research", TemplateVersion: "1.4.1",
+		IdempotencyKey: fmt.Sprintf("quant-research-l3-strategy-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "quant.research",
 		InputSnapshotRefs: []string{}, Parameters: selectedStrategyParameters,
 	})
 	if err != nil {
@@ -735,9 +734,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode quant.backtest parameters: %v", err)
 	}
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion:  "1.0.0",
 		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.backtest", TemplateVersion: "1.0.2",
+		TemplateRef:    "quant.backtest",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
@@ -822,16 +820,15 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	if readBack.RunRef != backtestRun.Run.RunRef || readBack.StageCode != "quant.backtest" ||
 		readBack.OutputType != backtestDescriptor.Entries[0].OutputType ||
-		readBack.SchemaVersion != backtestDescriptor.Entries[0].SchemaVersion ||
-		!bytes.Equal(readBack.Payload, backtestOutputResource.Content) {
+				!bytes.Equal(readBack.Payload, backtestOutputResource.Content) {
 		t.Fatalf("Owner Stage Output read-back differs from the persisted backtest output: %+v", readBack)
 	}
 
 	// 停掉第一代 Worker 后，用生产 ClaimAttempt 模拟旧进程崩溃留下的持久化状态，再由新 OS 进程恢复。
 	child.stop(t)
 	recoveryRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "quant.backtest", TemplateVersion: "1.0.2",
+		IdempotencyKey: fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "quant.backtest",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
@@ -957,10 +954,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// 跨 Run：第二个真实持久化 Run 不得读取 Run A 的 result_id。
 	createdB, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion:     "1.0.0",
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-B-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:       "quant.research",
-		TemplateVersion:   "1.4.1",
 		InputSnapshotRefs: []string{},
 		Parameters:        parameters,
 	})
@@ -1020,9 +1015,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
 		t.Helper()
 		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-			SchemaVersion:  "1.0.0",
-			IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
-			TemplateRef:    templateRef, TemplateVersion: "1.0.0",
+				IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
+			TemplateRef:    templateRef,
 			InputSnapshotRefs: []string{}, Parameters: parameters,
 		})
 		if createErr != nil {
@@ -1347,14 +1341,14 @@ func runReportResearchMariaDBRedisL3(
 		oldDisclosureDate := parsedDisclosureDate.AddDate(0, 0, -4).Format("2006-01-02")
 		seedHistoricalReportFeedNews(t, ctx, db, newsConfig, oldDisclosureDate, feedSystemAsOf)
 	}
-	reportTemplateVersion := ""
+	reportTemplateAvailable := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
 		if summary.Ref == "report.research" && summary.OutputKind == "complete_report" {
-			reportTemplateVersion = summary.Version
+			reportTemplateAvailable = true
 			break
 		}
 	}
-	if reportTemplateVersion == "" {
+	if !reportTemplateAvailable {
 		t.Fatal("production WorkflowSet does not expose the current report.research template as complete_report")
 	}
 
@@ -1365,8 +1359,8 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("read report L3 Quant 2.0.0 parameters: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		SchemaVersion: "1.0.0", IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research", TemplateVersion: reportTemplateVersion,
+		IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef: "report.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -1512,15 +1506,14 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("read persisted report after Repository recreation: %v", err)
 	}
 	if freshRecord.RunRef != record.RunRef || freshRecord.ResultRef != record.ResultRef ||
-		freshRecord.SchemaVersion != record.SchemaVersion || !bytes.Equal(freshRecord.Payload, record.Payload) {
+		!bytes.Equal(freshRecord.Payload, record.Payload) {
 		t.Fatalf("report read after Repository recreation changed its identity or payload: before=%+v after=%+v",
 			record, freshRecord)
 	}
-	if record.RunRef != created.Run.RunRef || record.ResultRef == "" || record.SchemaVersion != "2.6.0" {
+	if record.RunRef != created.Run.RunRef || record.ResultRef == "" {
 		t.Fatalf("persisted report identity = %+v", record)
 	}
 	var payload struct {
-		SchemaVersion string `json:"schema_version"`
 		RunRef        string `json:"run_ref"`
 		Sources       struct {
 			QuantResultRefs []string `json:"quant_result_refs"`
@@ -1547,7 +1540,7 @@ func runReportResearchMariaDBRedisL3(
 	if err := json.Unmarshal(record.Payload, &payload); err != nil {
 		t.Fatalf("decode persisted report L3 payload: %v", err)
 	}
-	if payload.SchemaVersion != "2.6.0" || payload.RunRef != created.Run.RunRef ||
+	if payload.RunRef != created.Run.RunRef ||
 		len(payload.Sources.QuantResultRefs) != 4 ||
 		payload.RiskDecision.Status != "pass" || payload.ExplanationStatus != "unconfigured" {
 		t.Fatalf("unexpected persisted report L3 identity or Quant/Risk content: %+v", payload)
