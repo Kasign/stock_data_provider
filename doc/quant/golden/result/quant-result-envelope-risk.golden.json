@@ -1,11 +1,10 @@
 {
-  "result_id": "quant_result:sha256:8a40e56768cb3675d420c91a764add2d0963389b85a31e8e6f8ed7af06bc61cf",
+  "result_id": "quant_result:sha256:471d44abd3a3a6316562fd79c2b41395fdf708f5ba88134e9ac3f51a4bcf71ff",
   "result_type": "risk",
   "scope": "stock",
   "security_id": "600000.SH",
   "system_as_of": "2026-11-09T00:59:00Z",
   "period": "20d",
-  "algorithm_version": "risk-evaluator.v1",
   "parameter_fingerprint": "sha256:risk-parameters",
   "input_snapshot_refs": [],
   "quality_status": "valid",
