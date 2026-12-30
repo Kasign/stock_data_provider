@@ -82,7 +82,7 @@ test("getServerDiagnostics 走统一诊断别名 /api/diagnostics（GET，无 CS
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    return jsonResponse({ schema_version: "1.0.0", diagnostics: { results: [] } });
+    return jsonResponse({ diagnostics: { results: [] } });
   }, async () => {
     await getServerDiagnostics({});
   });
