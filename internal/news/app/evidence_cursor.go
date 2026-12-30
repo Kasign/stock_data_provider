@@ -39,7 +39,6 @@ type EvidenceCursorPosition struct {
 }
 
 type evidenceCursorClaims struct {
-	TokenVersion          int                  `json:"token_version"`
 	KeyID                 string               `json:"key_id"`
 	CallerRef             string               `json:"caller_ref"`
 	PurposeCode           EvidencePurposeCode  `json:"purpose_code"`
@@ -48,7 +47,6 @@ type evidenceCursorClaims struct {
 	PageSize              int                  `json:"page_size"`
 	SystemAsOf            time.Time            `json:"system_as_of"`
 	SnapshotRef           string               `json:"snapshot_ref"`
-	SortVersion           string               `json:"sort_version"`
 	LastSystemObservedAt  time.Time            `json:"last_system_observed_at"`
 	LastNewsID            string               `json:"last_news_id"`
 	LastVersionID         string               `json:"last_version_id"`
@@ -105,7 +103,6 @@ func (c *EvidenceCursorCodec) EncodeNextCursor(
 		return "", ErrEvidenceCursorInvalid
 	}
 	claims := evidenceCursorClaims{
-		TokenVersion:          1,
 		KeyID:                 c.activeKeyID,
 		CallerRef:             request.CallerRef,
 		PurposeCode:           request.PurposeCode,
@@ -114,7 +111,6 @@ func (c *EvidenceCursorCodec) EncodeNextCursor(
 		PageSize:              request.PageSize,
 		SystemAsOf:            request.SystemAsOf.UTC(),
 		SnapshotRef:           snapshotRef,
-		SortVersion:           evidenceSortVersion,
 		LastSystemObservedAt:  last.SystemObservedAt.UTC(),
 		LastNewsID:            last.NewsID,
 		LastVersionID:         last.VersionID,
@@ -184,8 +180,7 @@ func (c *EvidenceCursorCodec) DecodeCursor(
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return EvidenceCursorPosition{}, ErrEvidenceCursorInvalid
 	}
-	if claims.TokenVersion != 1 || claims.KeyID != header.KeyID ||
-		claims.SortVersion != evidenceSortVersion ||
+	if claims.KeyID != header.KeyID ||
 		!validEvidenceOpaqueRef(claims.SnapshotRef) ||
 		!validEvidenceUTC(claims.SystemAsOf) ||
 		claims.SystemAsOf.IsZero() ||
