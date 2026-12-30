@@ -149,10 +149,10 @@ test("降级结果仍展示 Run 状态和服务端质量摘要", () => {
 });
 
 
-test("策略评估结果显示固定策略版本、整体状态和逐条规则", () => {
+test("策略评估结果显示策略引用、整体状态和逐条规则", () => {
   const doc = render(sampleView());
   renderStrategyEvaluationView({ document: doc, evaluation: {
-    strategyRef: "strategy_demo", strategyVersion: 2, securityId: "600519.SH",
+    strategyRef: "strategy_demo", securityId: "600519.SH",
     tradeDate: "2026-11-27", systemAsOf: "2026-11-27T15:00:00Z",
     status: "not_evaluable",
     ruleResults: [{
@@ -162,7 +162,8 @@ test("策略评估结果显示固定策略版本、整体状态和逐条规则",
   }});
   const text = allText(doc);
   assert.match(text, /策略评估结果/);
-  assert.match(text, /strategy_demo v2/);
+  assert.match(text, /strategy_demo/);
+  assert.doesNotMatch(text, /strategy_demo v\d+/);
   assert.match(text, /数据不足/);
   assert.match(text, /metric_quality_not_valid/);
   assert.match(text, /来源 因子 ResultID quant_result:sha256:/);
@@ -173,7 +174,7 @@ test("策略评估结果显示固定策略版本、整体状态和逐条规则",
 test("策略整体 matched 不会误报为全部规则匹配", () => {
   const doc = render(sampleView());
   renderStrategyEvaluationView({ document: doc, evaluation: {
-    strategyRef: "strategy_any", strategyVersion: 1, securityId: "600519.SH",
+    strategyRef: "strategy_any", securityId: "600519.SH",
     tradeDate: "2026-11-27", systemAsOf: "2026-11-27T15:00:00Z",
     status: "matched",
     ruleResults: [
