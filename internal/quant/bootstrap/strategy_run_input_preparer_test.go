@@ -238,7 +238,7 @@ func TestStrategyRunInputPreparerRejectsMismatchedStrategyIdentity(t *testing.T)
 				t.Fatal(err)
 			}
 			if _, err := preparer.PrepareCreateRunParameters(
-				context.Background(), time.Time{}, "", "quant.research", "", input,
+				context.Background(), time.Time{}, "", "quant.research", input,
 			); err == nil {
 				t.Fatal("mismatched strategy identity must be rejected")
 			}

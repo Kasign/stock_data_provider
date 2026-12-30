@@ -143,7 +143,6 @@ func dataPolicyHTTPTestPrincipal(method platformsecurity.AuthMethod) platformsec
 func dataPolicyHTTPTestCurrent() marketdataauthorization.CurrentPolicy {
 	now := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 	policy := marketdataauthorization.DataAccessPolicy{
-		SchemaVersion:   marketdataauthorization.DataAccessPolicySchemaVersion,
 		Status:          marketdataauthorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:quant"},
 		AllowedPurposes: []string{"quant_analysis"},

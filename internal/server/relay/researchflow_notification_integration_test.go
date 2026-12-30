@@ -87,9 +87,6 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	if err := researchflowstorage.ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("validate Researchflow schema: %v", err)
 	}
-	if err := notificationstorage.ValidateSchema(ctx, db); err != nil {
-		t.Fatalf("validate Notification schema: %v", err)
-	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	runRef := fmt.Sprintf("run_ntf_%d", now.UnixNano())

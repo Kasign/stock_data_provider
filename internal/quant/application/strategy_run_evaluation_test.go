@@ -119,8 +119,7 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 	source, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "risk", Scope: "stock", SecurityID: securityID,
 		TradeDate: tradeDate, Period: "1d", QualityStatus: "valid",
-		ResultStatus: "completed", SchemaVersion: result.EnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0", AlgorithmVersion: "risk-rules.v1",
+		ResultStatus: "completed", AlgorithmVersion: "risk-rules.v1",
 		ParameterFingerprint: "sha256:strategy-run-risk-fixture", SystemAsOf: asOf,
 		InputSnapshotRefs: []string{"snapshot:strategy-run-risk-fixture"},
 	}, payloadJSON)
