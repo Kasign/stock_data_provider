@@ -15,7 +15,6 @@ import (
 // explanation after these conclusions exist.
 const (
 	NewsConclusionRuleSet      = "research-news-conclusion-rules/1.1.0"
-	ReportConclusionRuleSet    = "research-report-conclusion-rules/1.2.0"
 	newsConclusionDerivedFrom  = "derived_from_news_evidence"
 	newsConclusionsMissingCode = "news_conclusions_missing"
 	quantStepNotSucceededFmt   = "quant_step_not_succeeded:%s"
@@ -83,7 +82,6 @@ type ReportConclusion struct {
 	DataStatus         string
 	DegradeReasons     []string
 	NewsConclusionRefs []string
-	GeneratorVersion   string
 }
 
 // BuildNewsConclusion derives a reported-fact Claim from a single authorized
@@ -271,7 +269,6 @@ func (s *Service) BuildReportConclusion(ctx context.Context, command BuildReport
 	return ReportConclusion{
 		Text: text, Actionability: actionability, DataStatus: dataStatus,
 		DegradeReasons: reasons, NewsConclusionRefs: newsConclusionRefs,
-		GeneratorVersion: ReportConclusionRuleSet,
 	}, nil
 }
 
