@@ -13,7 +13,6 @@ import (
 
 	researchapp "example.com/stock-analysis-flow/internal/research/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	"example.com/stock-analysis-flow/internal/researchflow/storage"
 )
 
 // TestMariaDBRunEvidenceMaterializerReusesPersistedLedger proves the composition
