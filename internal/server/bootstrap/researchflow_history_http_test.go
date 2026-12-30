@@ -35,7 +35,7 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 	list := &researchflowHTTPListRunsStub{page: researchflowbootstrap.RunHistoryPage{
 		Items: []researchflowbootstrap.RunHistoryItem{{
 			RunRef: "run-history-1", Status: researchflowbootstrap.RunStatusFailed,
-			TemplateRef: "quant.research", TemplateVersion: "1.0.0",
+			TemplateRef: "quant.research",
 			SystemAsOf: now.Add(-time.Hour), CreatedAt: now, ResultAvailable: true,
 		}},
 		NextCursor: &next,

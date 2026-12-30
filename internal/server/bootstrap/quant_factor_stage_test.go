@@ -35,7 +35,6 @@ func (stub *quantFactorStageAdapterStub) Execute(
 func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 	return &quantFactorStageAdapterStub{
 		output: quantstage.FactorOutput{
-			SchemaVersion:      quantstage.FactorSchemaVersion,
 			ResultID:           quantFactorTestResultID,
 			SnapshotRef:        quantFactorTestSnapshotRef,
 			MetricCode:         "ma20_distance",
@@ -51,7 +50,6 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 			CalculationVersion: "1.0.0",
 		},
 		quality: quantstage.FactorQualitySummary{
-			SchemaVersion: quantstage.FactorQualitySchemaVersion,
 			MetricCode:    "ma20_distance",
 			QualityStatus: "valid", CalendarQualityStatus: "valid",
 			ExpectedTradingDays: 20, ObservedBars: 20, MinimumRequiredBars: 20, CoverageSufficient: true,

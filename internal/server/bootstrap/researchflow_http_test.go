@@ -64,7 +64,7 @@ func TestResearchflowAggregateResponseProjectsOnlyFrozenSchemaFields(t *testing.
 	run := researchflowbootstrap.RunSnapshot{
 		RunRef: "run_test", Status: researchflowbootstrap.RunStatusCreated, Version: 1,
 		SystemAsOf: now, DeadlineAt: now.Add(30 * time.Minute), TemplateRef: "news.search",
-		TemplateVersion: "1.0.0", TemplateFingerprint: strings.Repeat("a", 64),
+		TemplateFingerprint: strings.Repeat("a", 64),
 		InputSnapshotRefs: []string{}, CorrelationID: "cor_test", CreatedAt: now,
 	}
 	stage := researchflowbootstrap.StageSnapshot{

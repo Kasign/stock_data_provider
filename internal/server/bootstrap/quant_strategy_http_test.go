@@ -145,7 +145,7 @@ func TestQuantStrategyHTTPCreatesAndOverwritesCurrentDefinition(t *testing.T) {
 		},
 	}
 	handler, cookie := newQuantStrategyHTTPTestHandler(t, stub)
-	body, err := json.Marshal(quantStrategyCreateRequest{SchemaVersion: "2.0.0", Definition: definition})
+	body, err := json.Marshal(quantStrategyCreateRequest{Definition: definition})
 	if err != nil {
 		t.Fatal(err)
 	}
