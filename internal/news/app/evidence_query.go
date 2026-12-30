@@ -32,7 +32,7 @@ const (
 	EvidenceRelationNotProvided = evidence.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidence.EvidenceRelationProvided
 
-	evidenceCursorTTL   = 15 * time.Minute
+	evidenceCursorTTL = 15 * time.Minute
 )
 
 var (
