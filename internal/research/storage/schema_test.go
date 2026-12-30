@@ -5,72 +5,23 @@ import (
 	"testing"
 )
 
-func completeResearchSchemaColumns() map[string]map[string]struct{} {
-	actual := make(map[string]map[string]struct{}, len(requiredResearchSchemaColumns))
-	for table, columns := range requiredResearchSchemaColumns {
-		actual[table] = make(map[string]struct{}, len(columns))
-		for _, column := range columns {
-			actual[table][column] = struct{}{}
+func TestSchemaStatementsCreateOnlyCurrentResearchSchema(t *testing.T) {
+	statements := SchemaStatements()
+	if len(statements) != 6 {
+		t.Fatalf("schema statement count = %d, want six tables", len(statements))
+	}
+	schema := strings.Join(statements, "\n")
+	for _, table := range []string{"research_aggregate_heads", "research_context_versions", "research_evidence_records", "research_event_versions", "research_claim_versions", "research_notification_outbox"} {
+		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table) {
+			t.Errorf("current schema does not create %s", table)
 		}
 	}
-	return actual
-}
-
-func completeResearchSchemaIndexes() map[string]map[string]researchSchemaIndexState {
-	actual := make(map[string]map[string]researchSchemaIndexState)
-	for _, expected := range requiredResearchSchemaIndexes {
-		if actual[expected.table] == nil {
-			actual[expected.table] = make(map[string]researchSchemaIndexState)
-		}
-		actual[expected.table][expected.name] = researchSchemaIndexState{
-			unique: expected.unique, columns: append([]string(nil), expected.columns...),
+	for _, fragment := range []string{"system_as_of CHAR(30)", "system_observed_at CHAR(30)", "available_at CHAR(30)", "event_version BIGINT UNSIGNED NOT NULL", "claim_version BIGINT UNSIGNED NOT NULL", "uq_research_outbox_idempotency"} {
+		if !strings.Contains(schema, fragment) {
+			t.Errorf("current schema missing %q", fragment)
 		}
 	}
-	return actual
-}
-
-func TestValidateResearchSchemaColumnsAcceptsCompleteBaseline(t *testing.T) {
-	if err := validateResearchSchemaColumns(completeResearchSchemaColumns()); err != nil {
-		t.Fatalf("complete Research schema rejected: %v", err)
+	if strings.Contains(strings.ToUpper(schema), "ALTER TABLE") {
+		t.Fatal("current schema must not contain incremental DDL")
 	}
-}
-
-func TestValidateResearchSchemaColumnsRejectsMissingTableAndColumn(t *testing.T) {
-	t.Run("missing table", func(t *testing.T) {
-		actual := completeResearchSchemaColumns()
-		delete(actual, "research_evidence_records")
-		err := validateResearchSchemaColumns(actual)
-		if err == nil || !strings.Contains(err.Error(), "research_evidence_records") {
-			t.Fatalf("missing table error = %v", err)
-		}
-	})
-	t.Run("missing PIT column", func(t *testing.T) {
-		actual := completeResearchSchemaColumns()
-		delete(actual["research_evidence_records"], "published_at")
-		err := validateResearchSchemaColumns(actual)
-		if err == nil || !strings.Contains(err.Error(), "published_at") {
-			t.Fatalf("missing PIT column error = %v", err)
-		}
-	})
-}
-
-func TestValidateResearchSchemaIndexesRejectsMissingAndDriftedIndexes(t *testing.T) {
-	t.Run("missing PIT index", func(t *testing.T) {
-		actual := completeResearchSchemaIndexes()
-		delete(actual["research_evidence_records"], "idx_research_evidence_pit")
-		err := validateResearchSchemaIndexes(actual)
-		if err == nil || !strings.Contains(err.Error(), "idx_research_evidence_pit") {
-			t.Fatalf("missing PIT index error = %v", err)
-		}
-	})
-	t.Run("wrong order and uniqueness", func(t *testing.T) {
-		actual := completeResearchSchemaIndexes()
-		actual["research_notification_outbox"]["idx_research_outbox_delivery"] = researchSchemaIndexState{
-			unique: true, columns: []string{"delivery_status", "created_at", "available_at"},
-		}
-		err := validateResearchSchemaIndexes(actual)
-		if err == nil || !strings.Contains(err.Error(), "idx_research_outbox_delivery") {
-			t.Fatalf("drifted index error = %v", err)
-		}
-	})
 }

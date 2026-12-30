@@ -5,65 +5,25 @@ import (
 	"testing"
 )
 
-func completeQuantSchemaColumns() map[string]map[string]struct{} {
-	actual := make(map[string]map[string]struct{}, len(requiredQuantSchemaColumns))
-	for table, columns := range requiredQuantSchemaColumns {
-		actual[table] = make(map[string]struct{}, len(columns))
-		for _, column := range columns {
-			actual[table][column] = struct{}{}
+func TestSchemaStatementsCreateCurrentQuantSchemaWithoutStrategyHistory(t *testing.T) {
+	statements := SchemaStatements()
+	if len(statements) != 3 {
+		t.Fatalf("schema statement count = %d, want three tables", len(statements))
+	}
+	schema := strings.Join(statements, "\n")
+	for _, table := range []string{"quant_results", "quant_access_audit", "quant_strategies"} {
+		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table+" (") {
+			t.Errorf("schema is missing table %s", table)
 		}
 	}
-	return actual
-}
-
-func completeQuantSchemaIndexes() map[string]map[string]quantSchemaIndexState {
-	actual := make(map[string]map[string]quantSchemaIndexState)
-	for _, expected := range requiredQuantSchemaIndexes {
-		if actual[expected.table] == nil {
-			actual[expected.table] = make(map[string]quantSchemaIndexState)
-		}
-		actual[expected.table][expected.name] = quantSchemaIndexState{
-			unique:  expected.unique,
-			columns: append([]string(nil), expected.columns...),
+	for _, fragment := range []string{"idx_quant_strategies_created_ref", "rules_json", "parameter_schema_json"} {
+		if !strings.Contains(schema, fragment) {
+			t.Errorf("strategy schema is missing %q", fragment)
 		}
 	}
-	return actual
-}
-
-func TestValidateQuantSchemaColumnsAcceptsCompleteBaseline(t *testing.T) {
-	if err := validateQuantSchemaColumns(completeQuantSchemaColumns()); err != nil {
-		t.Fatalf("validateQuantSchemaColumns() error = %v", err)
-	}
-}
-
-func TestValidateQuantSchemaColumnsRejectsMissingTableAndColumn(t *testing.T) {
-	missingTable := completeQuantSchemaColumns()
-	delete(missingTable, "quant_access_audit")
-	if err := validateQuantSchemaColumns(missingTable); err == nil || !strings.Contains(err.Error(), "quant_access_audit") {
-		t.Fatalf("missing table error = %v", err)
-	}
-
-	missingColumn := completeQuantSchemaColumns()
-	delete(missingColumn["quant_access_audit"], "reason_code")
-	if err := validateQuantSchemaColumns(missingColumn); err == nil ||
-		!strings.Contains(err.Error(), "reason_code") {
-		t.Fatalf("missing column error = %v", err)
-	}
-}
-
-func TestValidateQuantSchemaIndexesRejectsMissingAndDriftedIndexes(t *testing.T) {
-	missing := completeQuantSchemaIndexes()
-	delete(missing["quant_access_audit"], "idx_quant_access_audit_run_id")
-	if err := validateQuantSchemaIndexes(missing); err == nil ||
-		!strings.Contains(err.Error(), "idx_quant_access_audit_run_id") {
-		t.Fatalf("missing index error = %v", err)
-	}
-
-	drifted := completeQuantSchemaIndexes()
-	drifted["quant_access_audit"]["idx_quant_access_audit_run_id"] =
-		quantSchemaIndexState{columns: []string{"audit_id", "run_ref"}}
-	if err := validateQuantSchemaIndexes(drifted); err == nil ||
-		!strings.Contains(err.Error(), "idx_quant_access_audit_run_id") {
-		t.Fatalf("drifted index error = %v", err)
+	for _, obsolete := range []string{"quant_strategy_versions", "current_version", "version_number", "ALTER TABLE"} {
+		if strings.Contains(schema, obsolete) {
+			t.Errorf("current schema must not contain %q", obsolete)
+		}
 	}
 }
