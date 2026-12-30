@@ -16,6 +16,6 @@
     "system_as_of": "2026-11-05T16:00:00Z",
     "finished_at": "2026-11-06T04:20:00Z",
     "result_summary_ref": null,
-    "template_ref": "daily_stock_analysis",
+    "template_ref": "daily_stock_analysis"
   }
 }
