@@ -58,7 +58,7 @@ type ownerPasswordLoginRequest struct {
 }
 
 type ownerSetupStatusResponse struct {
-	Mode          string `json:"mode"`
+	Mode string `json:"mode"`
 }
 
 func newOwnerSessionHTTPHandler(composition *ownerSessionComposition, cookie platformsecurity.SessionCookieConfig) (http.Handler, error) {
@@ -306,7 +306,7 @@ func (h *ownerSessionHTTPHandler) current(w http.ResponseWriter, r *http.Request
 	http.SetCookie(w, cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
 		Authenticated: true,
-		ExpiresAt: cookie.Expires.UTC().Format(time.RFC3339Nano),
+		ExpiresAt:     cookie.Expires.UTC().Format(time.RFC3339Nano),
 	})
 }
 
