@@ -27,26 +27,26 @@ func (repository *captureResultRepository) Save(_ context.Context, record result
 func validTrendCreationInput() (manifest.Input, result.TrendPayload) {
 	asOf := "2026-11-23T00:00:00Z"
 	payload, err := result.NewTrendPayload(trend.Result{
-		TrendCode      : "trend.daily",
-		Direction      : trend.DirectionBullish,
-		Phase          : trend.PhaseEmerging,
-		Period         : "1d",
+		TrendCode:       "trend.daily",
+		Direction:       trend.DirectionBullish,
+		Phase:           trend.PhaseEmerging,
+		Period:          "1d",
 		EvidenceMetrics: []metric.Metric{},
-		ConflictRefs   : []string{},
-		QualityStatus  : trend.QualityValid,
-		SystemAsOf     : asOf,
+		ConflictRefs:    []string{},
+		QualityStatus:   trend.QualityValid,
+		SystemAsOf:      asOf,
 	})
 	if err != nil {
 		panic(err)
 	}
 	return manifest.Input{
-		ResultType          : "trend", Scope: "stock", SecurityID: "600000.SH",
-		Period              : "1d",
-		QualityStatus       : "valid",
-		ResultStatus        : "completed",
+		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH",
+		Period:               "1d",
+		QualityStatus:        "valid",
+		ResultStatus:         "completed",
 		ParameterFingerprint: "sha256:parameters",
-		SystemAsOf          : time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
-		InputSnapshotRefs   : []string{"snapshot:daily:600000.SH:2026-11-23"},
+		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		InputSnapshotRefs:    []string{"snapshot:daily:600000.SH:2026-11-23"},
 	}, payload
 }
 
