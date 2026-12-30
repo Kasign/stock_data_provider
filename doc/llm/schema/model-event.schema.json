@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://llm.invalid/contracts/llm-modelresponse-1.0.0.schema.json",
-  "title": "LLM ModelResponse",
+  "$id": "https://llm.invalid/contracts/llm-modelevent.schema.json",
+  "title": "LLM ModelEvent",
   "$defs": {
     "Usage": {
       "type": "object",
@@ -196,140 +196,59 @@
   },
   "type": "object",
   "properties": {
-    "request_id": {
+    "type": {
       "type": "string",
       "minLength": 1
     },
-    "correlation_id": {
-      "type": "string",
-      "minLength": 1
-    },
-    "system_as_of": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "provider_id": {
-      "type": "string",
-      "minLength": 1
+    "sequence_number": {
+      "type": "integer"
     },
     "response_id": {
-      "type": "string",
-      "minLength": 1
-    },
-    "status": {
-      "enum": [
-        "completed",
-        "incomplete",
-        "failed"
-      ]
-    },
-    "sequence_number_status": {
-      "enum": [
-        "available",
-        "unavailable"
-      ]
-    },
-    "output_items": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/OutputItem"
-      }
-    },
-    "output_text": {
       "type": "string"
     },
-    "structured_json": true,
-    "tool_calls": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/ModelToolCall"
-      }
+    "output_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "item_id": {
+      "type": "string"
+    },
+    "call_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "item": {
+      "$ref": "#/$defs/OutputItem"
+    },
+    "content_part": {
+      "$ref": "#/$defs/ContentPart"
+    },
+    "delta": {
+      "type": "string"
+    },
+    "arguments": {
+      "type": "string"
     },
     "usage": {
       "$ref": "#/$defs/Usage"
     },
-    "model_requested": {
-      "type": "string",
-      "minLength": 1
-    },
-    "model_actual": {
-      "type": "string"
-    },
-    "model_version": {
-      "type": "string"
-    },
-    "gateway_request_id": {
-      "type": "string"
-    },
-    "upstream_request_id": {
-      "type": "string"
-    },
-    "incomplete_reason": {
-      "type": "string"
-    },
     "error": {
       "$ref": "#/$defs/ModelErrorInfo"
     },
-    "started_at": {
+    "received_at": {
       "type": "string",
       "format": "date-time"
-    },
-    "finished_at": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "duration_ms": {
-      "type": "integer",
-      "minimum": 0
     }
   },
   "required": [
-    "request_id",
-    "correlation_id",
-    "system_as_of",
-    "provider_id",
-    "status",
-    "output_items",
-    "model_requested",
-    "started_at",
-    "finished_at",
-    "duration_ms"
+    "type",
+    "received_at"
   ],
-  "additionalProperties": false,
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "status": {
-            "const": "completed"
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "then": {
-        "required": [
-          "response_id"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "status": {
-            "const": "failed"
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "then": {
-        "required": [
-          "error"
-        ]
-      }
-    }
-  ]
+  "additionalProperties": false
 }

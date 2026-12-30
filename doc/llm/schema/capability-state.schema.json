@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://llm.invalid/contracts/llm-capabilitystate-1.0.0.schema.json",
+  "$id": "https://llm.invalid/contracts/llm-capabilitystate.schema.json",
   "title": "LLM CapabilityState",
   "$defs": {},
   "type": "object",

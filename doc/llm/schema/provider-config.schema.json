@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://llm.invalid/contracts/llm-providerconfig-2.0.0.schema.json",
-  "title": "LLM ProviderConfig 2.0.0",
+  "$id": "https://llm.invalid/contracts/llm-providerconfig.schema.json",
+  "title": "LLM ProviderConfig",
   "$defs": {},
   "type": "object",
   "properties": {

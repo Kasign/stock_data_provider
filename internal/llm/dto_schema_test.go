@@ -31,7 +31,7 @@ func assertLLMContractSchema(t *testing.T, name string, value any) {
 
 func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 	request := validResponsesRequest()
-	assertLLMContractSchema(t, "model-request-1.0.0.schema.json", request)
+	assertLLMContractSchema(t, "model-request.schema.json", request)
 
 	provider := ProviderConfig{
 		ProviderID: "provider-test", Protocol: ProtocolOpenAIResponses,
@@ -40,7 +40,7 @@ func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 		AllowedModels:   []string{"qwen-local"}, MaxRequestBytes: 1 << 20,
 		MaxResponseBytes: MaxPayloadBytes, StreamEnabled: true,
 	}
-	assertLLMContractSchema(t, "provider-config-2.0.0.schema.json", provider)
+	assertLLMContractSchema(t, "provider-config.schema.json", provider)
 
 	verifiedAt := time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
 	validUntil := verifiedAt.Add(time.Hour)
@@ -54,13 +54,13 @@ func TestLLMPublicDTOJSONSchemas(t *testing.T) {
 			CapabilityResponsesStream: CapabilityUnknown,
 		},
 	}
-	assertLLMContractSchema(t, "capability-state-1.0.0.schema.json", capability)
+	assertLLMContractSchema(t, "capability-state.schema.json", capability)
 
 	modelError := ModelErrorInfo{
 		Kind: ErrorUpstream, StableCode: "llm.provider.request_failed",
 		Retryable: true, SafeMessage: "model provider request failed",
 	}
-	assertLLMContractSchema(t, "model-error-info-1.0.0.schema.json", modelError)
+	assertLLMContractSchema(t, "model-error-info.schema.json", modelError)
 }
 
 func TestLLMResponseAndEventGoldenDTOsSatisfyPublishedSchemas(t *testing.T) {
@@ -77,7 +77,7 @@ func TestLLMResponseAndEventGoldenDTOsSatisfyPublishedSchemas(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse JSON fixture: %v", err)
 			}
-			assertLLMContractSchema(t, "model-response-1.0.0.schema.json", response)
+			assertLLMContractSchema(t, "model-response.schema.json", response)
 		})
 	}
 
@@ -101,11 +101,11 @@ func TestLLMResponseAndEventGoldenDTOsSatisfyPublishedSchemas(t *testing.T) {
 			if err != nil {
 				t.Fatalf("parse SSE fixture: %v", err)
 			}
-			assertLLMContractSchema(t, "model-response-1.0.0.schema.json", response)
+			assertLLMContractSchema(t, "model-response.schema.json", response)
 			if firstEvent == nil {
 				t.Fatal("SSE fixture did not emit an event")
 			}
-			assertLLMContractSchema(t, "model-event-1.0.0.schema.json", *firstEvent)
+			assertLLMContractSchema(t, "model-event.schema.json", *firstEvent)
 		})
 	}
 }
@@ -117,7 +117,7 @@ func TestLLMPublicDTOJSONSchemasRejectInvalidValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateJSONAgainstSchema(readLLMContractSchema(t, "model-request-1.0.0.schema.json"), encoded); err == nil {
+	if err := ValidateJSONAgainstSchema(readLLMContractSchema(t, "model-request.schema.json"), encoded); err == nil {
 		t.Fatal("schema must reject ModelRequest without request_id")
 	}
 
@@ -129,7 +129,7 @@ func TestLLMPublicDTOJSONSchemasRejectInvalidValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateJSONAgainstSchema(readLLMContractSchema(t, "model-error-info-1.0.0.schema.json"), encoded); err == nil {
+	if err := ValidateJSONAgainstSchema(readLLMContractSchema(t, "model-error-info.schema.json"), encoded); err == nil {
 		t.Fatal("schema must reject unknown public ModelErrorKind")
 	}
 }

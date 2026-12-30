@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://llm.invalid/contracts/llm-modelerrorinfo-1.0.0.schema.json",
+  "$id": "https://llm.invalid/contracts/llm-modelerrorinfo.schema.json",
   "title": "LLM ModelErrorInfo",
   "$defs": {},
   "type": "object",

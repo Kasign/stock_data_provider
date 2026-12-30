@@ -22,7 +22,7 @@
 
 ## 机器契约
 
-- `schema/`：版本化机器契约 Schema；当前 ProviderConfig 契约为 [2.0.0](./schema/provider-config-2.0.0.schema.json)，不再定义 Provider 本地请求超时；1.0.0 Schema 仅保留历史记录，当前配置严格拒绝旧字段。
+- `schema/`：当前无内部版本号的机器契约 Schema；ProviderConfig 只维护一份当前定义，不保留旧 Schema 或兼容字段。Provider 本地请求超时不属于 ProviderConfig。
 
 ## 历史协议调查与 Fixture 记录
 

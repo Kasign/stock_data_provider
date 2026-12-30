@@ -114,7 +114,7 @@ actual:   %s
 expected: %s`, name, actualBytes, goldenBytes)
 		}
 	}
-	assertGolden("run-created-1.0.0.golden.json", aggregate.Run)
-	assertGolden("stage-ready-1.0.0.golden.json", aggregate.Stages[0])
+	assertGolden("run-created.golden.json", aggregate.Run)
+	assertGolden("stage-ready.golden.json", aggregate.Stages[0])
 	assertGolden("result-summary-partial.golden.json", aggregate.ResultSummary)
 }
