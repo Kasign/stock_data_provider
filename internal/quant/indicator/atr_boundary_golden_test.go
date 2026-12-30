@@ -9,9 +9,9 @@ import (
 )
 
 type atrBoundaryGolden struct {
-	FixtureType      string `json:"fixture_type"`
-	IndicatorCode    string `json:"indicator_code"`
-	Parameters       struct {
+	FixtureType   string `json:"fixture_type"`
+	IndicatorCode string `json:"indicator_code"`
+	Parameters    struct {
 		Window          int    `json:"window"`
 		SmoothingMethod string `json:"smoothing_method"`
 	} `json:"parameters"`
