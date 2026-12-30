@@ -27,7 +27,7 @@ func validWorkflowTemplateForQuery() template.WorkflowTemplate {
 	retry := template.RetryPolicy{
 		Ref: "retry-current", MaxAttempts: 2,
 		RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 	}
 	propagation := template.PropagationPolicy{
 		OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,
@@ -36,11 +36,11 @@ func validWorkflowTemplateForQuery() template.WorkflowTemplate {
 	return template.WorkflowTemplate{
 		Ref: "stock_research", ParameterSchemaRef: "params-current",
 		OutputRegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		ResourcePolicyRef: "resource-current",
+		ResourcePolicyRef:         "resource-current",
 		Stages: []template.StageDefinition{{
 			Code: "market", Required: true,
 			Applicability: template.ApplicabilityRule{RuleRef: "always"},
-			Retry: retry, Propagation: propagation,
+			Retry:         retry, Propagation: propagation,
 		}},
 	}
 }
