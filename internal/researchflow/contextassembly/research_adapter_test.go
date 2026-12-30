@@ -57,7 +57,7 @@ func TestToResearchCreateContextCommandRejectsInconsistentPlan(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
@@ -77,7 +77,7 @@ func TestToResearchCreateContextCommandRejectsNonUTCMetadata(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now.In(local)}}
@@ -92,7 +92,7 @@ func TestToResearchCreateContextCommandRejectsForgedMandatoryOmissionAndTokenCou
 	metadata := map[string]SectionMetadata{"required": {QualityStatus: "valid", AssembledAt: now}}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "degraded", MissingRequiredCount: 1, ReasonCodes: []string{"required_missing"}},
 	}
 	forged := Plan{
@@ -151,7 +151,7 @@ func TestAssembleResearchContextFailsClosedWhenMandatorySectionsExceedReservedBu
 	candidates := []SectionCandidate{{ID: "required", SourceOwner: "data", Required: true, EstimatedTokens: 31, SourceRefs: []string{"snapshot-1"}}}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"required": {QualityStatus: "valid", AssembledAt: now}}
@@ -250,7 +250,7 @@ func TestAssembleResearchContextWithTokenizerRunsCompleteBudgetAndInputPipeline(
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	result, err := AssembleResearchContextWithTokenizer(snapshot, candidates, metadata, []SectionContent{
@@ -280,7 +280,7 @@ func TestToResearchCreateContextCommandRejectsInvalidUTF8SnapshotAndMetadata(t *
 	}
 	base := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now,
+		SystemAsOf:     now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
