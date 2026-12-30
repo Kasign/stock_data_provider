@@ -13,7 +13,6 @@ import (
 
 	mysql "github.com/go-sql-driver/mysql"
 
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/quant/manifest"
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
@@ -41,8 +40,15 @@ func openQuantIntegrationDB(t *testing.T) *sql.DB {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("ping MariaDB: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, MigrationNamespace, Migrations()); err != nil {
-		t.Fatalf("apply Quant migrations: %v", err)
+	for pass := 0; pass < 2; pass++ {
+		for i, statement := range SchemaStatements() {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("initialize Quant schema pass %d statement %d: %v", pass+1, i+1, err)
+			}
+		}
+	}
+	if err := ValidateSchema(ctx, db); err != nil {
+		t.Fatalf("validate Quant schema: %v", err)
 	}
 	return db
 }
