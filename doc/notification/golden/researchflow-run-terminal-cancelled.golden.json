@@ -7,7 +7,7 @@
   "subject_ref": "run_20261106_002",
   "idempotency_key": "run-terminal:run_20261106_002",
   "correlation_id": "corr_20261106_002",
-  "payload_fingerprint": "1e44ed6a316de148c6b20ffdf26ea630dc9415a7b32ce2d21e30cdc76c4786a7",
+  "payload_fingerprint": "eca7d211f939096bf4e56c34f4ef70dbf696f4445f2ecfab18c4891d316c78a8",
   "payload": {
     "source_event_ref": "run_20261106_002",
     "run_ref": "run_20261106_002",
