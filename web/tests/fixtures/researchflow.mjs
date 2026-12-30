@@ -105,7 +105,7 @@ export function makeResultsResponse({
         quality_status: qualityStatus,
         result_status: resultStatus,
         authorization_ref: "authz-" + runRef,
-        payload_schema_version: "1.0.0"
+
       };
       if (resultType !== "risk" || includeRiskPayload) item.payload = payloads[resultType];
       return item;
