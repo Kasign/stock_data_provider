@@ -51,7 +51,7 @@ func compileNewsEvidencePageSchema(t *testing.T) *jsonschema.Schema {
 		t.Fatal(err)
 	}
 	schemaID, ok := document["$id"].(string)
-	if !ok || !strings.HasSuffix(schemaID, "NEWS-CTR-001-research-evidence-page.schema.json") {
+	if !ok || schemaID != "urn:kasign:stock_data_provider:news:research-evidence-page" {
 		t.Fatalf("schema %s has wrong $id: %v", schemaPath, schemaID)
 	}
 	compiler := jsonschema.NewCompiler()
