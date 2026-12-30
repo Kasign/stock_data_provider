@@ -42,7 +42,7 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 - 所有响应设置 Cache-Control: no-store、X-Content-Type-Options: nosniff。
 - 所有错误按 PLAT-CTR-001 投影，不回显 SQL 错误、内部栈、Cookie、CSRF Token、Authorization Header 或请求凭据。
 
-## 4. Policy Schema 1.0.0
+## 4. Policy Payload
 
 请求策略对象字段：
 - status：approved 或 revoked
