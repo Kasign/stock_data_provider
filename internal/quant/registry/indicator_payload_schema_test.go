@@ -166,7 +166,7 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 			"upper_bound":         json.RawMessage("null"),
 		}
 	}
-	for _, field := range []string{"period", "system_as_of", "quality_status", "metric_status", "calculation_version"} {
+	for _, field := range []string{"period", "system_as_of", "quality_status", "metric_status"} {
 		t.Run(field, func(t *testing.T) {
 			items := []map[string]json.RawMessage{makeMetric(base[0]), makeMetric(base[1]), makeMetric(base[2])}
 			items[2][field] = json.RawMessage("\"drift\"")

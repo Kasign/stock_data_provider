@@ -41,13 +41,12 @@ func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
 	cases := []struct {
 		name                 string
 		resultType           string
-		algorithmVersion     string
 		parameterFingerprint string
 		snapshots            []string
 		payload              result.Payload
 	}{
-		{"trend", "trend", "trend-algorithm.v1", "sha256:envelope-test-parameters", []string{"snapshot:envelope-test"}, trendPayload},
-		{"risk", "risk", "risk-evaluator.v1", "sha256:risk-parameters", []string{}, riskPayload},
+		{"trend", "trend", "sha256:envelope-test-parameters", []string{"snapshot:envelope-test"}, trendPayload},
+		{"risk", "risk", "sha256:risk-parameters", []string{}, riskPayload},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,8 +56,7 @@ func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
 			}
 			manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 				ResultType: tc.resultType, Scope: "stock", SecurityID: "600000.SH", Period: "20d",
-				QualityStatus: "valid", ResultStatus: "completed", AlgorithmVersion: tc.algorithmVersion,
-				ParameterFingerprint: tc.parameterFingerprint, SystemAsOf: asOf,
+				QualityStatus: "valid", ResultStatus: "completed", ParameterFingerprint: tc.parameterFingerprint, SystemAsOf: asOf,
 				InputSnapshotRefs: tc.snapshots,
 			}, payloadJSON)
 			if err != nil {
@@ -112,7 +110,7 @@ func TestQuantResultEnvelopeSchemaAcceptsRegisteredFactorPayload(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			metric, err := factor.NewDecimalQuantMetric(
 				factor.DecimalResult{Code: tc.code, Value: tc.value, Status: factor.StatusAvailable, SampleCount: tc.sampleCount},
-				asOf, factor.QualityValid, "1.0.0",
+				asOf, factor.QualityValid,
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -128,7 +126,6 @@ func TestQuantResultEnvelopeSchemaAcceptsRegisteredFactorPayload(t *testing.T) {
 			manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 				ResultType: "factor", Scope: "stock", SecurityID: "600000.SH", TradeDate: "2026-11-23",
 				Period: metric.Period, QualityStatus: "valid", ResultStatus: tc.resultStatus,
-				AlgorithmVersion:     metric.CalculationVersion,
 				ParameterFingerprint: "sha256:factor-parameters", SystemAsOf: asOf,
 				InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 			}, payloadJSON)

@@ -43,7 +43,7 @@ func TestATRPreviousCloseBoundaryGolden(t *testing.T) {
 		t.Fatalf("decode ATR boundary golden: %v", err)
 	}
 	if fixture.FixtureType != "synthetic_fixture" || fixture.SchemaVersion != "1.0.0" ||
-		fixture.IndicatorCode != "atr" || fixture.AlgorithmVersion != "1.0.0" {
+		fixture.IndicatorCode != "atr" {
 		t.Fatalf("unexpected ATR boundary fixture metadata: %+v", fixture)
 	}
 	if fixture.Parameters.Window < 1 || fixture.Parameters.SmoothingMethod != "wilder" ||
