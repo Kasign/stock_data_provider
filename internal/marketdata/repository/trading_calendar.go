@@ -23,7 +23,7 @@ const (
 var ErrTradingCalendarSnapshotNotFound = errors.New("trading-calendar snapshot not found")
 
 type tradingCalendarSnapshotPayload struct {
-	AdapterVersion string                     `json:"adapter_version"`
+	SourceVersion string                     `json:"source_version"`
 	EndDate        string                     `json:"end_date"`
 	Items          []model.TradingCalendarDay `json:"items"`
 	Market         string                     `json:"market"`
@@ -59,11 +59,11 @@ func (s *Store) SaveTradingCalendarSnapshot(ctx context.Context, snapshot *model
 	fetchedAt := snapshot.FetchedAt.UTC().Truncate(time.Microsecond)
 
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_trading_calendar_snapshots
-(calendar_ref, content_fingerprint, market, start_date, end_date, source, adapter_version, quality_status, fetched_at, observed_at, payload_json)
+(calendar_ref, content_fingerprint, market, start_date, end_date, source, source_version, quality_status, fetched_at, observed_at, payload_json)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE calendar_ref=VALUES(calendar_ref)`,
 		calendarRef, fingerprint, payload.Market, payload.StartDate, payload.EndDate,
-		payload.Source, payload.AdapterVersion, string(payload.QualityStatus),
+		payload.Source, payload.SourceVersion, string(payload.QualityStatus),
 		fetchedAt.Format("2006-01-02 15:04:05.999999"), observedAt.Format("2006-01-02 15:04:05.999999"), canonical)
 	if err != nil {
 		return "", time.Time{}, fmt.Errorf("persist immutable trading-calendar snapshot: %w", err)
@@ -123,7 +123,7 @@ FROM market_data_trading_calendar_snapshots WHERE calendar_ref=?`, calendarRef).
 	snapshot := &model.TradingCalendarSnapshot{
 		Market: payload.Market, StartDate: payload.StartDate, EndDate: payload.EndDate,
 		TotalDays: payload.TotalDays, TradingDays: payload.TradingDays,
-		Items: payload.Items, Source: payload.Source, SourceVersion: payload.AdapterVersion,
+		Items: payload.Items, Source: payload.Source, SourceVersion: payload.SourceVersion,
 		FetchedAt: fetchedAt.UTC(), QualityStatus: payload.QualityStatus,
 		QualityReasons: append([]string(nil), payload.QualityReasons...),
 		CalendarRef:    calendarRef,
@@ -225,7 +225,7 @@ func buildTradingCalendarSnapshotPayload(snapshot *model.TradingCalendarSnapshot
 	}
 	items := append([]model.TradingCalendarDay(nil), snapshot.Items...)
 	payload := tradingCalendarSnapshotPayload{
-		AdapterVersion: strings.TrimSpace(snapshot.SourceVersion),
+		SourceVersion: strings.TrimSpace(snapshot.SourceVersion),
 		EndDate:        snapshot.EndDate,
 		Items:          items,
 		Market:         snapshot.Market,
@@ -277,7 +277,7 @@ func validateTradingCalendarSnapshotPayload(snapshot *model.TradingCalendarSnaps
 	}
 	if strings.TrimSpace(snapshot.Source) == "" || strings.TrimSpace(snapshot.SourceVersion) == "" ||
 		strings.EqualFold(strings.TrimSpace(snapshot.SourceVersion), "unknown") {
-		return errors.New("trading-calendar source and adapter version are required")
+		return errors.New("trading-calendar source and source version are required")
 	}
 	if snapshot.QualityStatus != model.QualityValid && snapshot.QualityStatus != model.QualityDegraded {
 		return fmt.Errorf("unsupported trading-calendar quality status %q", snapshot.QualityStatus)
@@ -298,7 +298,7 @@ func (s *Store) validateTradingCalendarSnapshotSchema(ctx context.Context) error
 		{"start_date", "date", "date"},
 		{"end_date", "date", "date"},
 		{"source", "varchar(64)", "varchar"},
-		{"adapter_version", "varchar(128)", "varchar"},
+		{"source_version", "varchar(128)", "varchar"},
 		{"quality_status", "varchar(16)", "varchar"},
 		{"fetched_at", "datetime(6)", "datetime"},
 		{"observed_at", "datetime(6)", "datetime"},

@@ -17,7 +17,7 @@ func validRepositoryTradingCalendar() *model.TradingCalendarSnapshot {
 			{Date: "2026-10-23", IsTradingDay: true},
 			{Date: "2026-10-24", IsTradingDay: false},
 		},
-		Source: "calendar-test", SourceVersion: "adapter-v1",
+		Source: "calendar-test", SourceVersion: "calendar-provider-v1",
 		FetchedAt:      time.Date(2026, 10, 25, 1, 0, 0, 0, time.UTC),
 		QualityStatus:  model.QualityDegraded,
 		QualityReasons: []string{"timestamp_missing", "calendar_inferred", "timestamp_missing"},
@@ -55,7 +55,7 @@ func TestTradingCalendarSnapshotFingerprintBindsSourceAndQuality(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot.SourceVersion = "adapter-v2"
+	snapshot.SourceVersion = "calendar-provider-v2"
 	_, _, adapterChanged, err := buildTradingCalendarSnapshotPayload(snapshot)
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestTradingCalendarSnapshotFingerprintBindsSourceAndQuality(t *testing.T) {
 	if adapterChanged == first {
 		t.Fatal("adapter version change must produce a different calendar reference")
 	}
-	snapshot.SourceVersion = "adapter-v1"
+	snapshot.SourceVersion = "calendar-provider-v1"
 	snapshot.QualityReasons = append(snapshot.QualityReasons, "source_conflict")
 	_, _, qualityChanged, err := buildTradingCalendarSnapshotPayload(snapshot)
 	if err != nil {
