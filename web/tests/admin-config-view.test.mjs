@@ -35,8 +35,7 @@ test("通知渠道投影只显示真实字段，不伪造凭据或能力", () =>
   assert.deepEqual(view.retryableErrorCodes, ["timeout"]);
 });
 
-test("通知渠道投影拒绝非 1.0.0 包络与结构不符", () => {
-  assert.throws(() => projectNotificationChannel({ schema_version: "2.0.0" }), /1\.0\.0/);
+test("通知渠道投影不依赖技术 Schema 版本并拒绝结构不符", () => {
   assert.throws(() => projectNotificationChannel({ configuration: null }), /configuration/);
   assert.throws(() => projectNotificationChannel(null), /对象/);
 });
