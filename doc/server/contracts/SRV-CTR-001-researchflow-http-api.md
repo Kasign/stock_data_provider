@@ -18,11 +18,11 @@
 
 | 方法 | 路径 | Application | 用途 |
 |---|---|---|---|
-| POST | `/api/v1/researchflow/runs` | `CreateRunService.CreateRun` | 创建 Run 或按幂等键重放 |
-| GET | `/api/v1/researchflow/runs` | `ListRunsService.ListRuns` | 查询当前 Owner 的 Run 历史摘要 |
-| GET | `/api/v1/researchflow/runs/{run_ref}` | `GetRunService.GetRun` | 查询 Run 与 Stage 聚合状态 |
-| GET | `/api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output` | Owner GetRun + allowlisted Stage Output Reader | 读取指定 Run 的策略评估或日线回测结果（仅允许已登记 Stage） |
-| POST | `/api/v1/researchflow/runs/{run_ref}/cancel` | `CancelRunService.CancelRun` | 持久化取消意图并返回最新聚合状态 |
+| POST | `/api/researchflow/runs` | `CreateRunService.CreateRun` | 创建 Run 或按幂等键重放 |
+| GET | `/api/researchflow/runs` | `ListRunsService.ListRuns` | 查询当前 Owner 的 Run 历史摘要 |
+| GET | `/api/researchflow/runs/{run_ref}` | `GetRunService.GetRun` | 查询 Run 与 Stage 聚合状态 |
+| GET | `/api/researchflow/runs/{run_ref}/stages/{stage_code}/output` | Owner GetRun + allowlisted Stage Output Reader | 读取指定 Run 的策略评估或日线回测结果（仅允许已登记 Stage） |
+| POST | `/api/researchflow/runs/{run_ref}/cancel` | `CancelRunService.CancelRun` | 持久化取消意图并返回最新聚合状态 |
 
 不开放通用 Stage Output 内容读取、Run 搜索、模板 CRUD、事件流、通知管理或独立 Quant/Research API。唯一例外是第 9.5 节定义的受限 Stage Output 读取路由；它只允许策略评估和日线回测两个明确登记的 Stage，不接受任意 StageCode 或 OutputRef。历史列表只返回分页摘要，不替代单条 Run、结果或报告授权读取。Run/Stage 聚合状态通过 GET 轮询；受限领域结果读取遵循第 9.2 节。
 
@@ -42,7 +42,7 @@
 
 ### 请求
 
-`POST /api/v1/researchflow/runs`
+`POST /api/researchflow/runs`
 
 必须设置 `Content-Type: application/json` 并提交：
 
@@ -79,7 +79,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ## 4. 查询 Run
 
-`GET /api/v1/researchflow/runs/{run_ref}`
+`GET /api/researchflow/runs/{run_ref}`
 
 - `run_ref` 必须是非空、无首尾空白、长度不超过 255 的现有 Researchflow Run 引用。
 - 必须先由 `GetRunService` 执行 Run 资源级读取授权，再读取 Run/Stage。
@@ -110,7 +110,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ## 6. 取消 Run
 
-`POST /api/v1/researchflow/runs/{run_ref}/cancel`
+`POST /api/researchflow/runs/{run_ref}/cancel`
 
 - 不要求请求体；空请求体允许，非空请求体拒绝，避免客户端误以为可提交未定义参数。
 - 必须通过 Owner Session、Origin/Host 与 CSRF 校验。
@@ -170,7 +170,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 ### 9.2 结果读取响应版本演进：result-read-response-1.1.0（additive 路由与响应）
 
 - `result-read-response-1.1.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-064 决议引入；1.0.0 的三条基础 Run 路由及其响应 Schema 保持冻结、字节不变。
-- **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/results`。认证矩阵与第 2 节完全一致：仅 Root Owner Session（`__Secure-owner_session`），拒绝 Owner Bearer、Service Token、匿名，GET 执行 Session/CredentialVersion/Host/Origin 校验。路径 `run_ref` 必须是非空、无首尾空白、长度不超过 255 的现有 Run 引用。
+- **新增路由**：`GET /api/researchflow/runs/{run_ref}/results`。认证矩阵与第 2 节完全一致：仅 Root Owner Session（`__Secure-owner_session`），拒绝 Owner Bearer、Service Token、匿名，GET 执行 Session/CredentialVersion/Host/Origin 校验。路径 `run_ref` 必须是非空、无首尾空白、长度不超过 255 的现有 Run 引用。
 - **语义**：鉴权后必须先由 `GetRunService.GetRun` 执行 Run 资源级读取授权（禁止旁路 Repository），再由 Server 以进程内可信身份调用当前已接入的领域 Owner 授权读取用例。**这不是完整研究报告**：`resource_kind` 固定为 `authorized_domain_results`，不含 Run/Stage 聚合字段、不含完整报告正文。当前公开 `/results` 响应只投影 Quant `GetResult` 结果；Execution Composition 中构造 News `GetEvidence` 内部读取器，不代表 News Evidence 已纳入该 HTTP 响应。
 - **响应**：`schema_version` 固定 `1.1.0`；`results[]` 每项为已授权 Envelope 的受限投影，只允许 `indicator`/`factor`/`trend`/`risk` 四种 `result_type`。`risk` 项**禁止**携带 `payload`（RiskDecision 原始结构归 RF-BLOCK-008 / 2.4 决议），其 `result_status` 为 `rejected` 或 `unknown`；其余三项携带经 QNT-CTR-004 校验的强类型 `payload`。Stage Output 内容、Attempt 明细、`domain.Run` 内部字段与 `RiskDecision` 原始结构均不得出现在响应中。
 - **可用性门控**：仅当组合根已装配 Quant 授权结果读取链（Stage Output Reader + GetResult）时注册该路由；未装配时返回 404 `researchflow.result_read_unavailable`，不返回空壳结果。
@@ -180,7 +180,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 ### 9.3 完整报告读取：run-report-response-1.0.0（additive 路由与响应）
 
 - `run-report-response-1.0.0.schema.json` 是本契约的**新增响应版本**，由 DEC-PLAT-002-081 决议引入；既有路由与响应 Schema 保持冻结、字节不变。
-- **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/result`。认证矩阵与第 2 节完全一致：仅 Root Owner Session，GET 执行 Session/CredentialVersion/Host/Origin 校验。
+- **新增路由**：`GET /api/researchflow/runs/{run_ref}/result`。认证矩阵与第 2 节完全一致：仅 Root Owner Session，GET 执行 Session/CredentialVersion/Host/Origin 校验。
 - **与 `/results` 的区别**：`/results` 是受限的已授权领域结果投影，**不是**完整报告；`/result` 返回 Storage 中持久化的 FLOW-CTR-005 RunResult 正文。两者不可互相替代。
 - **语义**：鉴权后由 `GetRunResultService` 先执行 Run 资源级读取授权，再读取该 Run 持久化的 RunResult；`report` 字段是持久化载荷的**原样字节**，不接受任何中间层重新序列化。`result_schema_version` 只能为 `2.0.0`。
 - **无报告行为**：Run 存在但无完整报告时返回 `404 researchflow.run_result_not_found`，**不得**返回空壳报告或降级为空对象。
@@ -198,7 +198,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ### 9.4 Owner Run 历史列表：run-history-response-1.0.0（additive 路由）
 
-- **新增路由**：`GET /api/v1/researchflow/runs`，契约 additive 版本为 1.2.0；不改变既有创建、单条读取、取消、领域结果和完整报告路由。
+- **新增路由**：`GET /api/researchflow/runs`，契约 additive 版本为 1.2.0；不改变既有创建、单条读取、取消、领域结果和完整报告路由。
 - **认证**：仅允许通过现有 Root Owner Session。GET 继续执行 Session/CredentialVersion/Host/Origin 校验；拒绝 Owner Bearer、Service Token 和匿名访问。
 - **查询参数**：
   - `limit` 可选，默认 20，范围 1～50。
@@ -214,7 +214,7 @@ HTTP 200，返回 Run 聚合响应（见第 5 节）。新建与幂等重放使�
 
 ### 9.5 策略评估与日线回测 Stage Output 读取：researchflow-stage-output-read-response-1.1.0（additive 路由）
 
-- **新增路由**：`GET /api/v1/researchflow/runs/{run_ref}/stages/{stage_code}/output`，SRV-CTR-001 additive 版本为 1.4.0。路径中的 `stage_code` 只允许 `quant.strategy.evaluate` 或 `quant.backtest`；不提供任意 Stage Output 查询能力。
+- **新增路由**：`GET /api/researchflow/runs/{run_ref}/stages/{stage_code}/output`，SRV-CTR-001 additive 版本为 1.4.0。路径中的 `stage_code` 只允许 `quant.strategy.evaluate` 或 `quant.backtest`；不提供任意 Stage Output 查询能力。
 - **认证与授权**：仅 Root Owner Session，沿用第 2 节 GET 认证规则。读取服务先调用 Owner `GetRun` 完成 Run 资源级授权，再从该 Run 的持久化 Stage 集合取得 StageRef、OutputRef 和 QualitySummaryRef；浏览器不能提交或指定任何底层资源引用。
 - **关联校验**：Researchflow Stage Output Reader 继续校验 Run、Stage、Attempt、Payload、Quality Summary 的关联及各自 Schema/Registry 身份。Server 只返回显式登记的策略评估或日线回测 Payload，不返回 Quality Summary、Attempt 明细或其他 Stage Output。
 - **响应**：Envelope Schema 为 `doc/server/schema/SRV-CTR-001/researchflow-stage-output-read-response-1.1.0.schema.json`。策略评估的 `output_type` 为 `quant.strategy_evaluation`、`output_schema_version` 为 `2.0.0`；日线回测的 `output_type` 为 `quant.daily_backtest`、`output_schema_version` 为 `1.0.0`。Payload 分别引用 Quant 的 QNT-QSR-005 v2 与 QNT-QSR-007 v1 Schema，Server 不复制领域字段定义。
