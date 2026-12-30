@@ -1,28 +1,28 @@
 package bootstrap
 
 import (
-	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
-	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
-	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
-	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
-	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
-	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	serversecurity "example.com/stock-analysis-flow/internal/server/security"
-	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	"context"
 	"errors"
-	newscontract "example.com/stock-analysis-flow/internal/news/contract"
 	"io/fs"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 
+	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	newscontract "example.com/stock-analysis-flow/internal/news/contract"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
 	notificationschema "example.com/stock-analysis-flow/internal/notification/schema"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
+	serversecurity "example.com/stock-analysis-flow/internal/server/security"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 )
 
 func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
@@ -90,7 +90,6 @@ func TestRequiresResearchflowCompositionForFeedOnEveryServerRole(t *testing.T) {
 		})
 	}
 }
-
 
 func TestCurrentSchemaStatementsAreCompleteAndIdempotent(t *testing.T) {
 	groups := []struct {

@@ -78,4 +78,3 @@ func TestNewServiceRejectsDuplicateIDsAcrossModuleGroups(t *testing.T) {
 		t.Fatalf("NewService() error = %v, want duplicate module check ID", err)
 	}
 }
-
