@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:kasign:stock_data_provider:research:evidence:2.1.0",
-  "title": "RSC-CTR-001 Research Evidence 2.1.0",
+  "$id": "urn:kasign:stock_data_provider:research:evidence",
+  "title": "RSC-CTR-001 Research Evidence",
   "type": "object",
   "additionalProperties": false,
   "required": [

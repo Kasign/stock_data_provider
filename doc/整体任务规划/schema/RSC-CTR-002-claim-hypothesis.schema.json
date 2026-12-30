@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:kasign:stock_data_provider:research:claim-hypothesis:1.0.0",
+  "$id": "urn:kasign:stock_data_provider:research:claim-hypothesis",
   "title": "RSC-CTR-002 Claim / Hypothesis",
   "type": "object",
   "additionalProperties": false,
