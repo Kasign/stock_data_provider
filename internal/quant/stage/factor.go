@@ -136,7 +136,6 @@ func (adapter *FactorAdapter) executeWithSnapshot(
 		SystemAsOf:         execution.Manifest.SystemAsOf,
 		QualityStatus:      execution.Manifest.QualityStatus,
 		ResultStatus:       execution.Manifest.ResultStatus,
-		CalculationVersion: execution.Metric.CalculationVersion,
 	}
 	quality := FactorQualitySummary{
 		MetricCode:            execution.Metric.MetricCode,

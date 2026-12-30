@@ -162,7 +162,6 @@ func validateIndicatorPayload(value indicatorPayloadValue) error {
 			item.SystemAsOf != first.SystemAsOf ||
 			item.QualityStatus != first.QualityStatus ||
 			item.MetricStatus != first.MetricStatus ||
-			item.CalculationVersion != first.CalculationVersion ||
 			!sameMetricSampleCount(item.SampleCount, first.SampleCount) {
 			return fmt.Errorf("%w: indicator metrics have inconsistent calculation context", ErrInvalidEnvelope)
 		}
@@ -247,7 +246,6 @@ type Envelope struct {
 	SystemAsOf           string   `json:"system_as_of"`
 	TradeDate            string   `json:"trade_date,omitempty"`
 	Period               string   `json:"period"`
-	AlgorithmVersion     string   `json:"algorithm_version"`
 	ParameterFingerprint string   `json:"parameter_fingerprint"`
 	InputSnapshotRefs    []string `json:"input_snapshot_refs"`
 	QualityStatus        string   `json:"quality_status"`
@@ -273,7 +271,6 @@ func BuildEnvelope(source manifest.Manifest, authorizationRef string, payload Pa
 		SystemAsOf:           source.SystemAsOf,
 		TradeDate:            source.TradeDate,
 		Period:               source.Period,
-		AlgorithmVersion:     source.AlgorithmVersion,
 		ParameterFingerprint: source.ParameterFingerprint,
 		InputSnapshotRefs:    snapshotRefs,
 		QualityStatus:        source.QualityStatus,
@@ -297,7 +294,6 @@ func (envelope Envelope) Validate() error {
 		!canonicalEnvelopeTime(envelope.SystemAsOf) ||
 		!validEnvelopeDate(envelope.TradeDate) ||
 		!validEnvelopeText(envelope.Period) ||
-		!validEnvelopeText(envelope.AlgorithmVersion) ||
 		!validEnvelopeText(envelope.ParameterFingerprint) ||
 		!validEnvelopeSnapshots(envelope.InputSnapshotRefs) ||
 		!validEnvelopeQuality(envelope.QualityStatus) ||
@@ -314,7 +310,6 @@ func (envelope Envelope) Validate() error {
 		value := payload.value
 		if value.Period != envelope.Period ||
 			value.SystemAsOf != envelope.SystemAsOf ||
-			value.AlgorithmVersion != envelope.AlgorithmVersion ||
 			string(value.QualityStatus) != envelope.QualityStatus {
 			return ErrInvalidEnvelope
 		}
@@ -323,7 +318,7 @@ func (envelope Envelope) Validate() error {
 			return ErrInvalidEnvelope
 		}
 	case IndicatorPayload:
-		if err := validateIndicatorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.AlgorithmVersion, envelope.QualityStatus, envelope.ResultStatus); err != nil {
+		if err := validateIndicatorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.QualityStatus, envelope.ResultStatus); err != nil {
 			return err
 		}
 	case FactorResearchPayload:
@@ -335,7 +330,7 @@ func (envelope Envelope) Validate() error {
 			return err
 		}
 	case FactorPayload:
-		if err := validateFactorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.AlgorithmVersion, envelope.QualityStatus, envelope.ResultStatus); err != nil {
+		if err := validateFactorManifestMetadata(payload.value, envelope.Period, envelope.SystemAsOf, envelope.QualityStatus, envelope.ResultStatus); err != nil {
 			return err
 		}
 	default:
@@ -359,7 +354,6 @@ func (envelope Envelope) ValidateAgainstManifest(source manifest.Manifest) error
 		envelope.SystemAsOf != source.SystemAsOf ||
 		envelope.TradeDate != source.TradeDate ||
 		envelope.Period != source.Period ||
-		envelope.AlgorithmVersion != source.AlgorithmVersion ||
 		envelope.ParameterFingerprint != source.ParameterFingerprint ||
 		envelope.QualityStatus != source.QualityStatus ||
 		envelope.ResultStatus != source.ResultStatus ||
@@ -400,7 +394,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		SystemAsOf           string          `json:"system_as_of"`
 		TradeDate            string          `json:"trade_date"`
 		Period               string          `json:"period"`
-		AlgorithmVersion     string          `json:"algorithm_version"`
 		ParameterFingerprint string          `json:"parameter_fingerprint"`
 		InputSnapshotRefs    []string        `json:"input_snapshot_refs"`
 		QualityStatus        string          `json:"quality_status"`
@@ -433,7 +426,6 @@ func (envelope *Envelope) UnmarshalJSON(data []byte) error {
 		SystemAsOf:           wire.SystemAsOf,
 		TradeDate:            wire.TradeDate,
 		Period:               wire.Period,
-		AlgorithmVersion:     wire.AlgorithmVersion,
 		ParameterFingerprint: wire.ParameterFingerprint,
 		InputSnapshotRefs:    snapshotRefs,
 		QualityStatus:        wire.QualityStatus,
@@ -595,7 +587,7 @@ func canonicalEnvelopeTime(value string) bool {
 // validateIndicatorManifestMetadata binds every Indicator Metric to the immutable Manifest.
 // Result lifecycle status is derived from the common metric status; it is not inferred from
 // the numeric value or from the algorithm's domain-specific meaning.
-func validateIndicatorManifestMetadata(value indicatorPayloadValue, period, systemAsOf, algorithmVersion, qualityStatus, resultStatus string) error {
+func validateIndicatorManifestMetadata(value indicatorPayloadValue, period, systemAsOf, qualityStatus, resultStatus string) error {
 	if len(value.Metrics) == 0 {
 		return ErrInvalidEnvelope
 	}
@@ -607,7 +599,6 @@ func validateIndicatorManifestMetadata(value indicatorPayloadValue, period, syst
 	for _, item := range value.Metrics {
 		if item.Period != period ||
 			item.SystemAsOf != systemAsOf ||
-			item.CalculationVersion != algorithmVersion ||
 			string(item.QualityStatus) != qualityStatus ||
 			item.MetricStatus != first.MetricStatus {
 			return ErrInvalidEnvelope
@@ -631,14 +622,13 @@ func indicatorResultStatus(status metric.Status) (string, bool) {
 
 // validateFactorManifestMetadata 把 DecimalQuantMetric 的计算上下文绑定到不可变 Manifest。
 // 生命周期状态从领域 MetricStatus 派生，不从数值或算法含义推断。
-func validateFactorManifestMetadata(value factor.DecimalQuantMetric, period, systemAsOf, algorithmVersion, qualityStatus, resultStatus string) error {
+func validateFactorManifestMetadata(value factor.DecimalQuantMetric, period, systemAsOf, qualityStatus, resultStatus string) error {
 	expectedResultStatus, ok := factorResultStatus(value.MetricStatus)
 	if !ok || expectedResultStatus != resultStatus {
 		return ErrInvalidEnvelope
 	}
 	if value.Period != period ||
 		value.SystemAsOf != systemAsOf ||
-		value.CalculationVersion != algorithmVersion ||
 		string(value.QualityStatus) != qualityStatus {
 		return ErrInvalidEnvelope
 	}
