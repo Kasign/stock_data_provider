@@ -15,7 +15,7 @@ func TestNewQuantMetricWithContextAppliesQualityPolicy(t *testing.T) {
 	}
 	ctx := validFactorContext()
 
-	metric, err := NewQuantMetricWithContext(ctx, result, QualityValid, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityValid)
 	if err != nil {
 		t.Fatalf("valid strict result rejected: %v", err)
 	}
@@ -23,13 +23,13 @@ func TestNewQuantMetricWithContextAppliesQualityPolicy(t *testing.T) {
 		t.Fatalf("unexpected metric projection: %+v", metric)
 	}
 
-	_, err = NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
+	_, err = NewQuantMetricWithContext(ctx, result, QualityDegraded)
 	if !errors.Is(err, ErrQualityPolicyRejected) {
 		t.Fatalf("strict policy should reject degraded result, got %v", err)
 	}
 
 	ctx.QualityPolicy = domain.QualityPolicyAllowDegraded
-	metric, err = NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
+	metric, err = NewQuantMetricWithContext(ctx, result, QualityDegraded)
 	if err != nil {
 		t.Fatalf("allow_degraded policy rejected degraded result: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestNewQuantMetricWithContextPreservesDegradedInsufficientDataUnderStrictPo
 		Status: StatusInsufficientData, SampleCount: 12,
 	}
 
-	metric, err := NewQuantMetricWithContext(ctx, result, QualityDegraded, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityDegraded)
 	if err != nil {
 		t.Fatalf("strict policy must preserve unavailable diagnostic result: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestNewQuantMetricWithContextKeepsInsufficientDataUnavailable(t *testing.T)
 		Status: StatusInsufficientData, SampleCount: 12,
 	}
 
-	metric, err := NewQuantMetricWithContext(ctx, result, QualityUnknown, "1.0.0")
+	metric, err := NewQuantMetricWithContext(ctx, result, QualityUnknown)
 	if err != nil {
 		t.Fatalf("insufficient data should remain representable: %v", err)
 	}

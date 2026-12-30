@@ -17,7 +17,7 @@
   ],
   "properties": {
     "trend_code": {
-      "const": "close_trend_1.0.0"
+      "const": "close_trend"
     },
     "quality_status": {
       "const": "valid"
