@@ -548,7 +548,7 @@ func validateRiskReferences(value RiskDecision, quantResultRefs, quantSnapshotRe
 
 func validateResearchContext(value researchapp.ResearchContext, expectedSystemAsOf time.Time) error {
 	if strings.TrimSpace(value.ContextID) == "" || value.ContextVersion <= 0 ||
-		strings.TrimSpace(value.ResearchQuestion) == "" || strings.TrimSpace(value.BuilderVersion) == "" ||
+		strings.TrimSpace(value.ResearchQuestion) == ""
 		!isUTC(value.SystemAsOf) || !value.SystemAsOf.Equal(expectedSystemAsOf) ||
 		value.SectionRefs == nil || value.IncludedSections == nil || value.OmittedSections == nil ||
 		value.QualitySummary.ReasonCodes == nil || strings.TrimSpace(value.QualitySummary.Status) == "" ||
@@ -560,7 +560,7 @@ func validateResearchContext(value researchapp.ResearchContext, expectedSystemAs
 		return fmt.Errorf("%w: Research Context created_at must be UTC", ErrInvalidResultComposition)
 	}
 	for _, section := range value.SectionRefs {
-		if strings.TrimSpace(section.SectionID) == "" || strings.TrimSpace(section.SectionVersion) == "" ||
+		if strings.TrimSpace(section.SectionID) == ""
 			!validSourceOwner(section.SourceOwner) || section.SourceRefs == nil || section.EvidenceRefs == nil ||
 			strings.TrimSpace(section.QualityStatus) == "" || !isUTC(section.AssembledAt) ||
 			!isUTC(section.SystemAsOf) || !section.SystemAsOf.Equal(expectedSystemAsOf) {
