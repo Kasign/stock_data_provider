@@ -28,7 +28,7 @@ var requiredResearchSchemaColumns = map[string][]string{
 		"payload_sha256", "payload", "created_at",
 	},
 	"research_notification_outbox": {
-		"event_id", "event_type", "schema_version", "source_module", "occurred_at",
+		"event_id", "event_type", "source_module", "occurred_at",
 		"published_at", "subject_ref", "idempotency_key", "correlation_id",
 		"payload_fingerprint", "payload", "delivery_status", "available_at",
 		"lease_owner", "lease_token", "lease_until", "attempt_count", "last_error_code",
