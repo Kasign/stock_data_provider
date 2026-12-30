@@ -141,7 +141,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
 			RecordedAt:       closeSeriesTimePointer(observed.Add(time.Minute)),
 			SystemObservedAt: &observed,
-			QualityStatus: marketdataapp.QualityValid,
+			QualityStatus:    marketdataapp.QualityValid,
 			ExactValues: &marketdataapp.DailyBarExactValues{
 				Close: closeValue,
 				CloseEvidence: &marketdataapp.DailyBarDecimalEvidence{
