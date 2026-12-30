@@ -23,7 +23,6 @@ type publicError struct {
 }
 
 type publicErrorEnvelope struct {
-	SchemaVersion string      `json:"schema_version"`
 	Error         publicError `json:"error"`
 }
 
@@ -132,7 +131,7 @@ func writePublicError(w http.ResponseWriter, r *http.Request, status int, value 
 		}
 	}
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(publicErrorEnvelope{SchemaVersion: "1.0.0", Error: value})
+	_ = json.NewEncoder(w).Encode(publicErrorEnvelope{Error: value})
 }
 
 // writeRequestBodyTooLarge 将 MaxBytesReader 的读取错误统一映射为 413。
