@@ -15,8 +15,7 @@ import (
 )
 
 func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity(t *testing.T) {
-	sampleCount := 20
-	sourceMetric := metric.Metric{
+		sourceMetric := metric.Metric{
 		MetricCode: "sma", Value: json.RawMessage(`"12.345678901234"`),
 		Unit: "CNY/share", Period: "20d", SystemAsOf: testStrategySystemAsOf,
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,

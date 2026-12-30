@@ -37,7 +37,7 @@
       ]
     },
     "trend_code": {
-      "const": "close_trend_1.0.0"
+      "const": "close_trend"
     },
     "direction": {
       "type": "string",
@@ -158,7 +158,6 @@
         "system_as_of",
         "quality_status",
         "metric_status",
-        "calculation_version",
         "sample_count",
         "lower_bound",
         "upper_bound"
@@ -195,10 +194,6 @@
             "available",
             "insufficient_data"
           ]
-        },
-        "calculation_version": {
-          "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
         },
         "sample_count": {
           "type": "integer",

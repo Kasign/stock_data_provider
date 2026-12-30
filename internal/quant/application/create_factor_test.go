@@ -316,9 +316,9 @@ func TestDecimalFactorComputationsMatchRegistry(t *testing.T) {
 		if !ok || compute == nil {
 			t.Fatalf("no decimal computation dispatched for %s", code)
 		}
-		entry, err := quantRegistry.LookupActive(code)
+		entry, err := quantRegistry.Lookup(code)
 		if err != nil {
-			t.Fatalf("LookupActive(%s) error = %v", code, err)
+			t.Fatalf("Lookup(%s) error = %v", code, err)
 		}
 		if err := validateDecimalFactorRegistryEntry(entry); err != nil {
 			t.Fatalf("validateDecimalFactorRegistryEntry(%s) error = %v", code, err)
@@ -338,9 +338,9 @@ func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	base, err := quantRegistry.LookupActive(registry.ProductionMADistanceCode)
+	base, err := quantRegistry.Lookup(registry.ProductionMADistanceCode)
 	if err != nil {
-		t.Fatalf("LookupActive() error = %v", err)
+		t.Fatalf("Lookup() error = %v", err)
 	}
 	mutations := map[string]func(*registry.Entry){
 		"value type":     func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
