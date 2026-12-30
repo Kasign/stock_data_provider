@@ -590,7 +590,7 @@ func TestBuildNewsFeedWorkflowTemplateFreezesConfiguredSourcesAndRetryContract(t
 	}
 	refs := []string{"source-a/primary@" + strings.Repeat("a", 64), "source-b/primary@" + strings.Repeat("b", 64)}
 	value, err := buildNewsFeedWorkflowTemplate(
-		registry, policies, schemas, researchflowApplicabilityEvaluator{}, registry.Fingerprint(), refs,
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, refs,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -635,7 +635,7 @@ func TestBuildNewsFeedWorkflowTemplateRejectsMissingSourceInventory(t *testing.T
 		t.Fatal(err)
 	}
 	if _, err := buildNewsFeedWorkflowTemplate(
-		registry, policies, schemas, researchflowApplicabilityEvaluator{}, registry.Fingerprint(), nil,
+		registry, policies, schemas, researchflowApplicabilityEvaluator{}, nil,
 	); err == nil {
 		t.Fatal("News Feed workflow template accepted empty source inventory")
 	}

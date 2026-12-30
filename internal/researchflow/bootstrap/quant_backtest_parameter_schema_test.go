@@ -22,8 +22,7 @@ func TestQuantBacktestParameterSchemaIsStrictAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid Quant backtest parameters rejected: %v", err)
 	}
-	if snapshot.Ref != quantBacktestParameterSchemaRef ||
-		snapshot.Version != quantBacktestParameterSchemaVersion || len(snapshot.Fingerprint) != 64 {
+	if snapshot.Ref != quantBacktestParameterSchemaRef || len(snapshot.Fingerprint) != 64 {
 		t.Fatalf("unexpected Quant backtest parameter Schema snapshot: %+v", snapshot)
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantBacktestParameterSchemaRef)

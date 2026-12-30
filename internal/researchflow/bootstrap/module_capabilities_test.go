@@ -31,7 +31,7 @@ func capabilityTestModule(moduleCode string, stageCodes ...string) stageport.Mod
 			Registration: stageport.Registration{StageCode: code, Executor: executor},
 		})
 		entries = append(entries, stageport.OutputEntry{
-			StageCode: code, OutputType: code + ".output", SchemaVersion: "1.0.0",
+			StageCode: code, OutputType: code + ".output",
 			PayloadSchemaRef: code + ".payload", QualitySummarySchemaRef: code + ".quality",
 			PayloadValidator:        func(json.RawMessage) error { return nil },
 			QualitySummaryValidator: func(json.RawMessage) error { return nil },
@@ -40,7 +40,7 @@ func capabilityTestModule(moduleCode string, stageCodes ...string) stageport.Mod
 	return stageport.ModuleCapabilities{
 		ModuleCode:       moduleCode,
 		Stages:           stages,
-		OutputRegistries: []stageport.OutputRegistryDescriptor{{Version: map[string]string{"news": "1.0.0", "quant": "1.0.1", "first": "1.0.2", "second": "1.0.3", "sample": "1.0.4"}[moduleCode], Entries: entries}},
+		OutputRegistries: []stageport.OutputRegistryDescriptor{{Entries: entries}},
 	}
 }
 
@@ -56,13 +56,13 @@ func TestBuildModuleOutputRegistriesBuildsEachDescriptorOnceAndMapsEveryStage(t 
 	}
 	for _, code := range []string{"news.search", "news.feed"} {
 		registry, ok := registries.forStage(code)
-		if !ok || registry.Version() != "1.0.0" {
+		if !ok || registry.Fingerprint() == "" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}
 	for _, code := range []string{"quant.sma20", "quant.risk"} {
 		registry, ok := registries.forStage(code)
-		if !ok || registry.Version() != "1.0.1" {
+		if !ok || registry.Fingerprint() == "" {
 			t.Fatalf("Stage %q Registry = %v, found=%t", code, registry, ok)
 		}
 	}

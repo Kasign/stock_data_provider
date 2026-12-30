@@ -15,7 +15,7 @@ type recordingTemplatePublisher struct {
 	published []template.WorkflowTemplate
 }
 
-func (p *recordingTemplatePublisher) Get(context.Context, string, string) (template.WorkflowTemplate, error) {
+func (p *recordingTemplatePublisher) Get(context.Context, string) (template.WorkflowTemplate, error) {
 	return template.WorkflowTemplate{}, nil
 }
 
@@ -28,7 +28,7 @@ func TestPersistencePublishesWorkflowSetWithoutExposingTemplatePort(t *testing.T
 	publisher := &recordingTemplatePublisher{}
 	persistence := &Persistence{templates: publisher}
 	set := &ModuleWorkflowSet{templates: []template.WorkflowTemplate{
-		{Ref: "research.test", Version: "1.0.0"},
+		{Ref: "research.test"},
 	}}
 	if err := persistence.PublishWorkflowSet(context.Background(), set); err != nil {
 		t.Fatal(err)
@@ -110,7 +110,7 @@ func TestStageOutputReaderExposesStableDTOAndPinsExpectedReferences(t *testing.T
 	}}
 	reader := stageOutputAssociationReader{next: underlying}
 	expectation := StageOutputExpectation{
-		StageCode: "quant.factor", OutputType: "factor", SchemaVersion: "1.0.0",
+		StageCode: "quant.factor", OutputType: "factor",
 		SchemaRef: "schema://factor", QualitySummarySchemaRef: "schema://quality",
 		ExpectedStageRef: "stage_001", ExpectedOutputRef: "output_001",
 		ExpectedQualitySummaryRef: "quality_001",
