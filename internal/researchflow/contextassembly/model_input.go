@@ -104,7 +104,7 @@ func ComposeModelInput(
 		}
 		section := metadata[id]
 		sections = append(sections, ModelInputSection{
-			SectionID: id,
+			SectionID:             id,
 			SourceOwner:           candidate.SourceOwner,
 			SourceRefs:            append([]string{}, candidate.SourceRefs...),
 			EvidenceRefs:          append([]string{}, candidate.EvidenceRefs...),
@@ -125,9 +125,9 @@ func ComposeModelInput(
 	}
 	envelope := ModelInputEnvelope{
 		ResearchQuestion: snapshot.ResearchQuestion, Scope: snapshot.Scope,
-		SubjectRefs:    append([]string{}, snapshot.SubjectRefs...),
-		SystemAsOf:     snapshot.SystemAsOf.Format("2006-01-02T15:04:05.999999999Z"),
-		QualitySummary: command.QualitySummary,
+		SubjectRefs:     append([]string{}, snapshot.SubjectRefs...),
+		SystemAsOf:      snapshot.SystemAsOf.Format("2006-01-02T15:04:05.999999999Z"),
+		QualitySummary:  command.QualitySummary,
 		OmittedSections: omittedSections, Sections: sections,
 	}
 	serialized, err := json.Marshal(envelope)
