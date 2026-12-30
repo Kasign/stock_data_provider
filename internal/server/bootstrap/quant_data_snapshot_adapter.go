@@ -115,8 +115,6 @@ func (adapter *quantDataSnapshotAdapter) ReadAuthorizedCloseSeriesSnapshot(
 	}
 	return quantcontract.CloseSeriesSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
-		ManifestSchemaVersion: manifest.SchemaVersion,
-		PayloadSchemaVersion:  payload.SchemaVersion,
 		PayloadKind:           payload.PayloadKind,
 		CallerRef:             manifest.CallerRef,
 		PurposeCode:           manifest.PurposeCode,

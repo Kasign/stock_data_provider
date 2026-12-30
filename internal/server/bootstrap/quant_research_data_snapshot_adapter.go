@@ -120,8 +120,6 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                       manifest.SnapshotRef,
-		ManifestSchemaVersion:             manifest.SchemaVersion,
-		PayloadSchemaVersion:              payload.SchemaVersion,
 		PayloadKind:                       payload.PayloadKind,
 		CallerRef:                         manifest.CallerRef,
 		PurposeCode:                       manifest.PurposeCode,
@@ -258,8 +256,6 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 	}
 	result := quantcontract.ResearchDataSnapshotBatch{
 		BatchSnapshotRef:      batch.SnapshotRef,
-		ManifestSchemaVersion: marketdatacontract.CrossSectionalResearchBatchManifestSchemaVersion,
-		PayloadSchemaVersion:  batch.Payload.SchemaVersion,
 		PayloadKind:           batch.Payload.PayloadKind,
 		CallerRef:             batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
 		ResearchSystemAsOf: batch.Payload.ResearchSystemAsOf,
@@ -275,8 +271,6 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 		result.Snapshots[index] = mapped
 	}
 	if len(result.Snapshots) < 2 || result.BatchSnapshotRef == "" ||
-		result.ManifestSchemaVersion != quantcontract.ResearchDataSnapshotBatchManifestSchemaVersion ||
-		result.PayloadSchemaVersion != quantcontract.ResearchDataSnapshotBatchPayloadSchemaVersion ||
 		result.PayloadKind != quantcontract.ResearchDataSnapshotBatchPayloadKind {
 		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Data returned invalid cross-sectional batch shape")
 	}
@@ -317,8 +311,6 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                       manifest.SnapshotRef,
-		ManifestSchemaVersion:             manifest.SchemaVersion,
-		PayloadSchemaVersion:              payload.SchemaVersion,
 		PayloadKind:                       payload.PayloadKind,
 		CallerRef:                         manifest.CallerRef,
 		PurposeCode:                       manifest.PurposeCode,

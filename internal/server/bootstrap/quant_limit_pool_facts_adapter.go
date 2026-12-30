@@ -97,8 +97,6 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 	return quantcontract.LimitPoolFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		AuthorizationRef:      authorizationRef,
-		ManifestSchemaVersion: manifest.SchemaVersion,
-		PayloadSchemaVersion:  payload.SchemaVersion,
 		PayloadKind:           payload.PayloadKind,
 		CallerRef:             manifest.CallerRef,
 		PurposeCode:           manifest.PurposeCode,
