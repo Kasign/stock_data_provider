@@ -66,8 +66,7 @@ var requiredResearchSchemaIndexes = []researchSchemaIndexDefinition{
 }
 
 // ValidateSchema performs a read-only check of the physical Research tables,
-// required columns and indexes. Applied migration checksums do not detect
-// manual DDL drift after a migration has been recorded as applied.
+// required columns and indexes. 直接检查物理结构，避免代码定义与实际数据库结构脱节。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {
 		return fmt.Errorf("Research schema validation requires context and MariaDB")
