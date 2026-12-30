@@ -34,7 +34,7 @@ func TestDailyBarsCloseSeriesPayloadAndManifestSchemasMatchBuilder(t *testing.T)
 		t.Fatal(err)
 	}
 	if err := validateDailyBarsCloseSeriesSchemaInstance(manifestSchema, manifestJSON); err != nil {
-		t.Fatalf("Builder Manifest violates DATA-CTR-008 2.0.0 Schema: %v; JSON: %s", err, manifestJSON)
+		t.Fatalf("Builder Manifest violates DATA-CTR-008 Schema: %v; JSON: %s", err, manifestJSON)
 	}
 }
 
