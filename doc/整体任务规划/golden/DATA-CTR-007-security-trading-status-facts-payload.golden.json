@@ -1,5 +1,4 @@
 {
-  "schema_version": "1.0.0",
   "payload_kind": "security_trading_status_facts",
   "symbol": "600000.SH",
   "trade_date": "2026-11-26",
