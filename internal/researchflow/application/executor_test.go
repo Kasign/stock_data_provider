@@ -11,7 +11,7 @@ import (
 func stringPointerForTest(value string) *string { return &value }
 
 func TestValidateStageExecutionResult(t *testing.T) {
-	providerResult := &stageoutput.ProviderResult{OutputType: "trend", SchemaVersion: "1.0.0", Payload: []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
+	providerResult := &stageoutput.ProviderResult{OutputType: "trend", Payload: []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
 	retryAt := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	tests := []struct {
 		name   string
