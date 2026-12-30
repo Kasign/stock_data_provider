@@ -36,7 +36,7 @@ func newReportRouteTestHandler(t *testing.T, stub *researchflowReportReadStub) (
 			RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "report.research",
 			TemplateFingerprint: strings.Repeat("a", 64),
-			InputSnapshotRefs: []string{}, CorrelationID: "corr_report", CreatedAt: now,
+			InputSnapshotRefs:   []string{}, CorrelationID: "corr_report", CreatedAt: now,
 		}
 	}
 	owner := &ownerSessionComposition{

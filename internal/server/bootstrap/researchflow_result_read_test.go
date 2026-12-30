@@ -41,16 +41,16 @@ func resultReadEnvelope(resultType string, payload quantresult.Payload) quantres
 		resultStatus = "rejected"
 	}
 	return quantresult.Envelope{
-		ResultID:             "quant_result:sha256:" + strings.Repeat("a", 64),
-		ResultType:           resultType,
-		Scope:                "security",
-		SecurityID:           "000001.SZ",
-		SystemAsOf:           "2026-11-20T08:00:00Z",
-		Period:               "20d",
-		QualityStatus:        "valid",
-		ResultStatus:         resultStatus,
-		AuthorizationRef:     "quant_auth:sha256:" + strings.Repeat("b", 64),
-		Payload:              payload,
+		ResultID:         "quant_result:sha256:" + strings.Repeat("a", 64),
+		ResultType:       resultType,
+		Scope:            "security",
+		SecurityID:       "000001.SZ",
+		SystemAsOf:       "2026-11-20T08:00:00Z",
+		Period:           "20d",
+		QualityStatus:    "valid",
+		ResultStatus:     resultStatus,
+		AuthorizationRef: "quant_auth:sha256:" + strings.Repeat("b", 64),
+		Payload:          payload,
 	}
 }
 

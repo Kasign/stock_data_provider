@@ -590,21 +590,21 @@ func (fake *quantLimitPoolProviderFake) FetchFullLimitPool(
 // 不代表真实 Provider 结果。
 func unknownLimitPoolFactsForTest(systemAsOf time.Time) quantapplication.LimitPoolFactsSnapshot {
 	return quantapplication.LimitPoolFactsSnapshot{
-		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("e", 64),
-		AuthorizationRef:      "data_authorization:limit-pool-opaque",
-		PayloadKind:           quantapplication.LimitPoolFactsPayloadKind,
-		CallerRef:             "principal:service:researchflow",
-		PurposeCode:           tradingFactsPurpose,
-		Symbol:                tradingFactsSymbol,
-		TradeDate:             systemAsOf.Format("2006-01-02"),
-		ObservedAt:            systemAsOf.Add(-time.Minute).Format(time.RFC3339Nano),
-		SystemAsOf:            systemAsOf.Format(time.RFC3339Nano),
-		LimitStatus:           quantapplication.LimitPoolStatusUnknown,
-		UpPoolTotal:           10,
-		UpPoolComplete:        false,
-		DownPoolComplete:      true,
-		Source:                "eastmoney",
-		QualityStatus:         "valid",
+		SnapshotRef:      "data_snapshot:sha256:" + strings.Repeat("e", 64),
+		AuthorizationRef: "data_authorization:limit-pool-opaque",
+		PayloadKind:      quantapplication.LimitPoolFactsPayloadKind,
+		CallerRef:        "principal:service:researchflow",
+		PurposeCode:      tradingFactsPurpose,
+		Symbol:           tradingFactsSymbol,
+		TradeDate:        systemAsOf.Format("2006-01-02"),
+		ObservedAt:       systemAsOf.Add(-time.Minute).Format(time.RFC3339Nano),
+		SystemAsOf:       systemAsOf.Format(time.RFC3339Nano),
+		LimitStatus:      quantapplication.LimitPoolStatusUnknown,
+		UpPoolTotal:      10,
+		UpPoolComplete:   false,
+		DownPoolComplete: true,
+		Source:           "eastmoney",
+		QualityStatus:    "valid",
 	}
 }
 

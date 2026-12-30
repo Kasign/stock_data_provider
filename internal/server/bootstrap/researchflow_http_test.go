@@ -214,7 +214,7 @@ func newResearchflowHTTPRouteTestHandler(t *testing.T) (http.Handler, *http.Cook
 			RunRef: ref, Status: status, Version: 1,
 			SystemAsOf: now, DeadlineAt: now.Add(time.Hour), TemplateRef: "daily",
 			TemplateFingerprint: strings.Repeat("a", 64),
-			InputSnapshotRefs: []string{}, CorrelationID: "corr_http", CreatedAt: now,
+			InputSnapshotRefs:   []string{}, CorrelationID: "corr_http", CreatedAt: now,
 		}
 	}
 	create := &researchflowHTTPCreateRunStub{result: researchflowbootstrap.CreateRunResult{
