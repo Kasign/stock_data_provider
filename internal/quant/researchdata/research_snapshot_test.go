@@ -77,8 +77,6 @@ func TestResearchDataSnapshotValidateSeparatesFeatureAndOutcomeCutoffs(t *testin
 	}
 	snapshot := ResearchDataSnapshot{
 		SnapshotRef:                    "data_snapshot:research:test",
-		ManifestSchemaVersion:          ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:           ResearchDataSnapshotPayloadSchemaVersion,
 		PayloadKind:                    ResearchDataSnapshotPayloadKind,
 		CallerRef:                      "service:quant",
 		PurposeCode:                    ResearchDataPurposeCode,
@@ -232,8 +230,6 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 	baseClose := "10.20"
 	snapshot := ResearchDataSnapshot{
 		SnapshotRef:           "data_snapshot:research:mixed-algorithms",
-		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:  ResearchDataSnapshotPayloadSchemaVersion,
 		PayloadKind:           ResearchDataSnapshotPayloadKind,
 		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate:                   request.DecisionDate,
@@ -285,8 +281,6 @@ func TestResearchDataSnapshotRejectsOutcomeBaseCloseFromWrongTradeDate(t *testin
 	baseClose := "10.25"
 	snapshot := ResearchDataSnapshot{
 		SnapshotRef:           "data_snapshot:research:wrong-base-date",
-		ManifestSchemaVersion: ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:  ResearchDataSnapshotPayloadSchemaVersion,
 		PayloadKind:           ResearchDataSnapshotPayloadKind,
 		CallerRef:             "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate: request.DecisionDate, DecisionAsOf: request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
