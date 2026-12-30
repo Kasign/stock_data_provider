@@ -34,7 +34,6 @@ type ownerSessionHTTPHandler struct {
 }
 
 type ownerSessionResponse struct {
-	SchemaVersion string `json:"schema_version"`
 	Authenticated bool   `json:"authenticated"`
 	CSRFToken     string `json:"csrf_token,omitempty"`
 	ExpiresAt     string `json:"expires_at,omitempty"`
@@ -59,7 +58,6 @@ type ownerPasswordLoginRequest struct {
 }
 
 type ownerSetupStatusResponse struct {
-	SchemaVersion string `json:"schema_version"`
 	Mode          string `json:"mode"`
 }
 
@@ -107,7 +105,7 @@ func (h *ownerSessionHTTPHandler) setupStatus(w http.ResponseWriter, r *http.Req
 	} else if _, ok := h.credentials.(platformsecurity.OwnerPasswordLoginStore); ok && !credential.PasswordLoginEnabled {
 		mode = "open"
 	}
-	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{SchemaVersion: "1.0.0", Mode: mode})
+	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{Mode: mode})
 }
 
 func (h *ownerSessionHTTPHandler) setupPassword(w http.ResponseWriter, r *http.Request) {
@@ -148,7 +146,7 @@ func (h *ownerSessionHTTPHandler) setupPassword(w http.ResponseWriter, r *http.R
 	h.resetState.Complete()
 	http.SetCookie(w, issue.Cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
-		SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken,
+		Authenticated: true, CSRFToken: issue.CSRFToken,
 		ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano),
 	})
 }
@@ -183,7 +181,7 @@ func (h *ownerSessionHTTPHandler) anonymousSession(w http.ResponseWriter, r *htt
 		return
 	}
 	http.SetCookie(w, issue.Cookie)
-	h.writeJSON(w, http.StatusOK, ownerSessionResponse{SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
+	h.writeJSON(w, http.StatusOK, ownerSessionResponse{Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
 }
 
 // setPasswordLogin 关闭时保留当前 Session；重新开启时设置新密码并撤销旧 Session。
@@ -226,7 +224,7 @@ func (h *ownerSessionHTTPHandler) setPasswordLogin(w http.ResponseWriter, r *htt
 		}
 		h.resetState.Complete()
 		http.SetCookie(w, issue.Cookie)
-		h.writeJSON(w, http.StatusOK, ownerSessionResponse{SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
+		h.writeJSON(w, http.StatusOK, ownerSessionResponse{Authenticated: true, CSRFToken: issue.CSRFToken, ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano)})
 		return
 	}
 	if input.NewPassword != "" {
@@ -240,7 +238,7 @@ func (h *ownerSessionHTTPHandler) setPasswordLogin(w http.ResponseWriter, r *htt
 	if sessionCookie != nil {
 		http.SetCookie(w, sessionCookie)
 	}
-	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{SchemaVersion: "1.0.0", Mode: "open"})
+	h.writeJSON(w, http.StatusOK, ownerSetupStatusResponse{Mode: "open"})
 }
 func isOwnerCredentialMissing(err error) bool {
 	if err == nil {
@@ -292,7 +290,7 @@ func (h *ownerSessionHTTPHandler) login(w http.ResponseWriter, r *http.Request) 
 	}
 	http.SetCookie(w, issue.Cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
-		SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken,
+		Authenticated: true, CSRFToken: issue.CSRFToken,
 		ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano),
 	})
 }
@@ -307,7 +305,7 @@ func (h *ownerSessionHTTPHandler) current(w http.ResponseWriter, r *http.Request
 	_ = authenticated
 	http.SetCookie(w, cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
-		SchemaVersion: "1.0.0", Authenticated: true,
+		Authenticated: true,
 		ExpiresAt: cookie.Expires.UTC().Format(time.RFC3339Nano),
 	})
 }
@@ -321,7 +319,7 @@ func (h *ownerSessionHTTPHandler) refreshCSRF(w http.ResponseWriter, r *http.Req
 	}
 	http.SetCookie(w, cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
-		SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: csrfToken,
+		Authenticated: true, CSRFToken: csrfToken,
 	})
 }
 
@@ -367,7 +365,7 @@ func (h *ownerSessionHTTPHandler) rotate(w http.ResponseWriter, r *http.Request)
 	}
 	http.SetCookie(w, issue.Cookie)
 	h.writeJSON(w, http.StatusOK, ownerSessionResponse{
-		SchemaVersion: "1.0.0", Authenticated: true, CSRFToken: issue.CSRFToken,
+		Authenticated: true, CSRFToken: issue.CSRFToken,
 		ExpiresAt: issue.Cookie.Expires.UTC().Format(time.RFC3339Nano),
 	})
 }
