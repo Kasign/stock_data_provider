@@ -6,65 +6,85 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/adapters/storage/mysqlredis"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
+	serversecurity "example.com/stock-analysis-flow/internal/server/security"
 	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 )
 
-// bootstrapDatabase is the single database initialization path shared by the
-// normal Root Server and owner-init. It opens SQL only, applies and verifies
-// every registered module migration, and validates final physical schemas for critical modules.
-// Redis, HTTP clients and repositories must be created only after it succeeds.
-func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config, timeout time.Duration) (*sql.DB, *servermigration.Registry, error) {
+type schemaDefinition struct {
+	name       string
+	statements []string
+}
+
+// bootstrapDatabase 是 Server 唯一的数据库初始化入口。
+// 每次启动都直接确保当前表结构存在，不记录 Migration 版本或维护历史迁移。
+// MariaDB 的 DDL 不支持完整事务回滚，因此按模块顺序执行，失败时停止启动并保留明确错误。
+func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config, timeout time.Duration) (*sql.DB, error) {
 	if ctx == nil || timeout <= 0 {
-		return nil, nil, errors.New("database bootstrap context and timeout are required")
+		return nil, errors.New("database bootstrap context and timeout are required")
 	}
-	registry, err := newMigrationRegistry()
-	if err != nil {
-		return nil, nil, fmt.Errorf("register module migrations: %w", err)
-	}
-	migrationCtx, cancel := context.WithTimeout(ctx, timeout)
+	initCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	db, err := serverresources.OpenSQL(migrationCtx, cfg)
+	db, err := serverresources.OpenSQL(initCtx, cfg)
 	if err != nil {
-		return nil, nil, fmt.Errorf("open MariaDB for database bootstrap: %w", err)
+		return nil, fmt.Errorf("open MariaDB for schema initialization: %w", err)
 	}
-	report, err := registry.RunWithReport(migrationCtx, db)
-	if err != nil {
-		slog.Error("module migrations failed", "report", report, "error", err.Error())
-		return nil, nil, errors.Join(fmt.Errorf("apply module migrations: %w", err), db.Close())
+	groups := []schemaDefinition{
+		{name: "MarketData", statements: marketdatabootstrap.SchemaStatements()},
+		{name: "News", statements: newsmodulebootstrap.SchemaStatements()},
+		{name: "Notification", statements: notificationbootstrap.SchemaStatements()},
+		{name: "Research", statements: researchbootstrap.SchemaStatements()},
+		{name: "Researchflow", statements: researchflowbootstrap.SchemaStatements()},
+		{name: "Quant", statements: quantbootstrap.SchemaStatements()},
+		{name: "StockQA", statements: stockqabootstrap.SchemaStatements()},
+		{name: "Platform Security", statements: platformsecurity.OwnerCredentialSchemaStatements()},
+		{name: "Server Security", statements: serversecurity.SecurityAuditSchemaStatements()},
 	}
-	slog.Info("module migrations completed", "report", report)
-
-	if err := registry.ValidateApplied(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate migration history and checksums: %w", err), db.Close())
+	statementCount := 0
+	for _, group := range groups {
+		if len(group.statements) == 0 {
+			return nil, errors.Join(fmt.Errorf("%s schema statements are empty", group.name), db.Close())
+		}
+		for i, statement := range group.statements {
+			if strings.TrimSpace(statement) == "" {
+				return nil, errors.Join(fmt.Errorf("%s schema statement %d is empty", group.name, i+1), db.Close())
+			}
+			if _, err := db.ExecContext(initCtx, statement); err != nil {
+				return nil, errors.Join(fmt.Errorf("initialize %s schema statement %d: %w", group.name, i+1, err), db.Close())
+			}
+			statementCount++
+		}
 	}
-	if err := marketdatabootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final MarketData schema: %w", err), db.Close())
+	if err := marketdatabootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final MarketData schema: %w", err), db.Close())
 	}
-	if err := newsmodulebootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final News schema: %w", err), db.Close())
+	if err := newsmodulebootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final News schema: %w", err), db.Close())
 	}
-	if err := researchbootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final Research schema: %w", err), db.Close())
+	if err := researchbootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final Research schema: %w", err), db.Close())
 	}
-	if err := quantbootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final Quant schema: %w", err), db.Close())
+	if err := quantbootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final Quant schema: %w", err), db.Close())
 	}
-	if err := researchflowbootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final Researchflow schema: %w", err), db.Close())
+	if err := researchflowbootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final Researchflow schema: %w", err), db.Close())
 	}
-	if err := stockqabootstrap.ValidateSchema(migrationCtx, db); err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("validate final StockQA schema: %w", err), db.Close())
+	if err := stockqabootstrap.ValidateSchema(initCtx, db); err != nil {
+		return nil, errors.Join(fmt.Errorf("validate final StockQA schema: %w", err), db.Close())
 	}
-	return db, registry, nil
+	slog.Info("database schema initialization completed", "modules", len(groups), "statements", statementCount)
+	return db, nil
 }

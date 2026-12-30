@@ -24,7 +24,6 @@ import (
 	"example.com/stock-analysis-flow/internal/platform/eventcontract"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	platformtime "example.com/stock-analysis-flow/internal/platform/time"
 	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
@@ -32,7 +31,6 @@ import (
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverdiagnostics "example.com/stock-analysis-flow/internal/server/diagnostics"
 	serverhealth "example.com/stock-analysis-flow/internal/server/health"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 	serverrelay "example.com/stock-analysis-flow/internal/server/relay"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 	runtime "example.com/stock-analysis-flow/internal/server/runtime"
@@ -86,7 +84,7 @@ func Run(ctx context.Context) (runErr error) {
 		}
 	}
 
-	migrationDB, migrationRegistry, err := bootstrapDatabase(ctx, storageCfg, migrationCfg.Timeout)
+	migrationDB, err := bootstrapDatabase(ctx, storageCfg, migrationCfg.Timeout)
 	if err != nil {
 		return fmt.Errorf("数据库初始化失败: %w", err)
 	}
@@ -439,7 +437,7 @@ func Run(ctx context.Context) (runErr error) {
 	}
 	var httpComponent *httpServerComponent
 	if serverRole != serverconfig.RoleWorker {
-		diagnosticsService, err := newDiagnosticsService(storageResources, migrationRegistry, newsConfig, newsRepository, marketDataModule)
+		diagnosticsService, err := newDiagnosticsService(storageResources, newsConfig, newsRepository, marketDataModule)
 		if err != nil {
 			return fmt.Errorf("创建 Server 诊断服务失败: %w", err)
 		}
@@ -588,7 +586,6 @@ func newResearchflowNotificationRelay(
 // deterministic News parser self-checks. Domain checks remain owned by News.
 func newDiagnosticsService(
 	shared *serverresources.Resources,
-	registry *servermigration.Registry,
 	newsConfig newscontract.Config,
 	newsRepository *newsmodulebootstrap.Repository,
 	marketDataModule *marketdatabootstrap.Module,
@@ -603,8 +600,8 @@ func newDiagnosticsService(
 		return nil, fmt.Errorf("创建 News Feed 诊断检查失败: %w", err)
 	}
 	newsChecks = append(newsChecks, feedChecks...)
-	return serverdiagnostics.NewServiceWithMigration(
-		shared, registry,
+	return serverdiagnostics.NewService(
+		shared,
 		newsmodulebootstrap.StorageChecks(newsRepository),
 		newsmodulebootstrap.ParserChecks(),
 		newsmodulebootstrap.ProviderConfigChecks(newsConfig),
@@ -658,28 +655,3 @@ func logLevel(raw string) slog.Level {
 	}
 }
 
-// newMigrationRegistry assembles only module migrations already present in this
-// root Go module. Module SQL remains in each module's storage package.
-func newMigrationRegistry() (*servermigration.Registry, error) {
-	registry := servermigration.NewRegistry()
-	registrations := []struct {
-		namespace  string
-		migrations []platformstorage.Migration
-	}{
-		{namespace: marketdatabootstrap.MigrationNamespace, migrations: marketdatabootstrap.MigrationDefinitions()},
-		{namespace: newsmodulebootstrap.MigrationNamespace, migrations: newsmodulebootstrap.MigrationDefinitions()},
-		{namespace: platformsecurity.OwnerCredentialMigrationNamespace, migrations: platformsecurity.OwnerCredentialMigrations()},
-		{namespace: researchbootstrap.MigrationNamespace, migrations: researchbootstrap.MigrationDefinitions()},
-		{namespace: researchflowbootstrap.MigrationNamespace, migrations: researchflowbootstrap.MigrationDefinitions()},
-		{namespace: quantbootstrap.MigrationNamespace, migrations: quantbootstrap.MigrationDefinitions()},
-		{namespace: stockqabootstrap.MigrationNamespace, migrations: stockqabootstrap.MigrationDefinitions()},
-		{namespace: notificationbootstrap.MigrationNamespace, migrations: notificationbootstrap.MigrationDefinitions()},
-		{namespace: serversecurity.SecurityAuditMigrationNamespace, migrations: serversecurity.SecurityAuditMigrations()},
-	}
-	for _, registration := range registrations {
-		if err := registry.Register(registration.namespace, registration.migrations); err != nil {
-			return nil, fmt.Errorf("注册 %s Migration: %w", registration.namespace, err)
-		}
-	}
-	return registry, nil
-}
