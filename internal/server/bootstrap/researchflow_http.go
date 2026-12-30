@@ -214,7 +214,7 @@ func (h *researchflowHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
 		response.Items = append(response.Items, researchflowHistoryItemResponse{
 			RunRef: item.RunRef, Status: item.Status,
 			TemplateRef: item.TemplateRef,
-			SystemAsOf: item.SystemAsOf, CreatedAt: item.CreatedAt,
+			SystemAsOf:  item.SystemAsOf, CreatedAt: item.CreatedAt,
 			StartedAt: item.StartedAt, FinishedAt: item.FinishedAt,
 			ResultAvailable: item.ResultAvailable, TerminationReason: item.TerminationReason,
 		})

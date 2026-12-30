@@ -69,10 +69,10 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 		minimumRequired = 0
 	}
 	return application.CloseSeriesSnapshot{
-		SnapshotRef:           factorStageSnapshotRef,
-		PayloadKind:           "daily_bars_close_series",
-		CallerRef:             "principal:service:researchflow",
-		PurposeCode:           QuantPurposeCode,
+		SnapshotRef: factorStageSnapshotRef,
+		PayloadKind: "daily_bars_close_series",
+		CallerRef:   "principal:service:researchflow",
+		PurposeCode: QuantPurposeCode,
 		Sources: []application.CloseSeriesSource{{
 			SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1",
 		}},

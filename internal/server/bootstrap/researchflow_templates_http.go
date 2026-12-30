@@ -24,8 +24,8 @@ type researchflowTemplatesResponse struct {
 }
 
 type researchflowTemplateEntry struct {
-	TemplateRef     string `json:"template_ref"`
-	OutputKind      string `json:"output_kind"`
+	TemplateRef string `json:"template_ref"`
+	OutputKind  string `json:"output_kind"`
 }
 
 // 完整报告不可用的稳定原因码。前端只做文案映射，不解析自由文本。
@@ -61,12 +61,12 @@ func (h *researchflowTemplatesHTTPHandler) getTemplates(w http.ResponseWriter, r
 		return
 	}
 	response := researchflowTemplatesResponse{
-		Templates:     []researchflowTemplateEntry{},
+		Templates: []researchflowTemplateEntry{},
 	}
 	for _, summary := range h.templates {
 		entry := researchflowTemplateEntry{
-			TemplateRef:     summary.Ref,
-			OutputKind:      summary.OutputKind,
+			TemplateRef: summary.Ref,
+			OutputKind:  summary.OutputKind,
 		}
 		if summary.CompleteReport {
 			response.CompleteReportAvailable = true
