@@ -24,7 +24,7 @@ var requiredNewsSchemaColumns = map[string][]string{
 		"version_id", "news_id", "version_no", "fingerprint", "title", "publisher_name", "publisher_domain", "author", "published_date", "published_at", "content_json", "observed_at", "observation_id",
 	},
 	"news_evidence_snapshots": {
-		"snapshot_ref", "caller_ref", "filters_fingerprint", "page_size", "system_as_of", "sort_version", "created_at", "expires_at", "item_count", "payload_json", "payload_hash",
+		"snapshot_ref", "caller_ref", "filters_fingerprint", "page_size", "system_as_of", "created_at", "expires_at", "item_count", "payload_json", "payload_hash",
 	},
 	"news_policy_versions": {
 		"policy_type", "policy_ref", "policy_version", "payload_json", "payload_hash", "created_at",
