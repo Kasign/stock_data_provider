@@ -98,16 +98,16 @@ func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 		}
 	}
 	return quantcontract.TradingFactsSnapshot{
-		SnapshotRef:           manifest.SnapshotRef,
-		AuthorizationRef:      authorizationRef,
-		PayloadKind:           payload.PayloadKind,
-		CallerRef:             manifest.CallerRef,
-		PurposeCode:           manifest.PurposeCode,
-		SystemAsOf:            manifest.SystemAsOf,
-		Symbol:                manifest.Symbol,
-		TradeDate:             manifest.TradeDate,
-		QualityStatus:         string(payload.QualityStatus),
-		Facts:                 facts,
+		SnapshotRef:      manifest.SnapshotRef,
+		AuthorizationRef: authorizationRef,
+		PayloadKind:      payload.PayloadKind,
+		CallerRef:        manifest.CallerRef,
+		PurposeCode:      manifest.PurposeCode,
+		SystemAsOf:       manifest.SystemAsOf,
+		Symbol:           manifest.Symbol,
+		TradeDate:        manifest.TradeDate,
+		QualityStatus:    string(payload.QualityStatus),
+		Facts:            facts,
 	}, nil
 }
 

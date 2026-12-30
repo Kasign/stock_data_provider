@@ -281,7 +281,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey:    fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.research",
+		TemplateRef:       "quant.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {
@@ -735,7 +735,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey:    fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef:    "quant.backtest",
+		TemplateRef:       "quant.backtest",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
@@ -820,7 +820,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	}
 	if readBack.RunRef != backtestRun.Run.RunRef || readBack.StageCode != "quant.backtest" ||
 		readBack.OutputType != backtestDescriptor.Entries[0].OutputType ||
-				!bytes.Equal(readBack.Payload, backtestOutputResource.Content) {
+		!bytes.Equal(readBack.Payload, backtestOutputResource.Content) {
 		t.Fatalf("Owner Stage Output read-back differs from the persisted backtest output: %+v", readBack)
 	}
 
@@ -1015,8 +1015,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
 		t.Helper()
 		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-				IdempotencyKey:    fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
-			TemplateRef:    templateRef,
+			IdempotencyKey:    fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
+			TemplateRef:       templateRef,
 			InputSnapshotRefs: []string{}, Parameters: parameters,
 		})
 		if createErr != nil {
@@ -1360,7 +1360,7 @@ func runReportResearchMariaDBRedisL3(
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
 		IdempotencyKey:    fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "report.research",
+		TemplateRef:       "report.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
 	if err != nil {

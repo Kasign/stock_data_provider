@@ -93,19 +93,19 @@ func (adapter *quantOrderBookFactsAdapter) ReadOrderBookFactsSnapshot(
 		return quantcontract.OrderBookFactsSnapshot{}, err
 	}
 	return quantcontract.OrderBookFactsSnapshot{
-		SnapshotRef:           manifest.SnapshotRef,
-		AuthorizationRef:      authorizationRef,
-		PayloadKind:           payload.PayloadKind,
-		CallerRef:             manifest.CallerRef,
-		PurposeCode:           manifest.PurposeCode,
-		Symbol:                manifest.Symbol,
-		ObservedAt:            payload.ObservedAt.UTC().Format(time.RFC3339Nano),
-		SystemAsOf:            manifest.SystemAsOf,
-		TradableVolumeShares:  payload.TradableVolumeShares,
-		BidLevels:             payload.BidLevels,
-		AskLevels:             payload.AskLevels,
-		Source:                payload.Source,
-		QualityStatus:         string(payload.QualityStatus),
+		SnapshotRef:          manifest.SnapshotRef,
+		AuthorizationRef:     authorizationRef,
+		PayloadKind:          payload.PayloadKind,
+		CallerRef:            manifest.CallerRef,
+		PurposeCode:          manifest.PurposeCode,
+		Symbol:               manifest.Symbol,
+		ObservedAt:           payload.ObservedAt.UTC().Format(time.RFC3339Nano),
+		SystemAsOf:           manifest.SystemAsOf,
+		TradableVolumeShares: payload.TradableVolumeShares,
+		BidLevels:            payload.BidLevels,
+		AskLevels:            payload.AskLevels,
+		Source:               payload.Source,
+		QualityStatus:        string(payload.QualityStatus),
 	}, nil
 }
 

@@ -255,9 +255,9 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshotBat
 		return quantcontract.ResearchDataSnapshotBatch{}, errors.New("Data cross-sectional batch identity mismatch")
 	}
 	result := quantcontract.ResearchDataSnapshotBatch{
-		BatchSnapshotRef:      batch.SnapshotRef,
-		PayloadKind:           batch.Payload.PayloadKind,
-		CallerRef:             batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
+		BatchSnapshotRef: batch.SnapshotRef,
+		PayloadKind:      batch.Payload.PayloadKind,
+		CallerRef:        batch.Payload.CallerRef, PurposeCode: batch.Payload.PurposeCode,
 		ResearchSystemAsOf: batch.Payload.ResearchSystemAsOf,
 		Snapshots:          make([]quantcontract.ResearchDataSnapshot, len(batch.Payload.Snapshots)),
 		QualityStatus:      string(batch.Payload.QualityStatus),

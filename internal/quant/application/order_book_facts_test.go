@@ -28,22 +28,22 @@ func validOrderBookFactsSnapshot() OrderBookFactsSnapshot {
 
 func validLimitPoolFactsSnapshot() LimitPoolFactsSnapshot {
 	return LimitPoolFactsSnapshot{
-		SnapshotRef:          "data_snapshot:sha256:" + repeatHex(64, 'c'),
-		AuthorizationRef:     "data_authorization:limit-pool-opaque",
-		PayloadKind:          LimitPoolFactsPayloadKind,
-		CallerRef:            "principal:service:researchflow",
-		PurposeCode:          TradingFactsPurposeCode,
-		Symbol:               "600519.SH",
+		SnapshotRef:      "data_snapshot:sha256:" + repeatHex(64, 'c'),
+		AuthorizationRef: "data_authorization:limit-pool-opaque",
+		PayloadKind:      LimitPoolFactsPayloadKind,
+		CallerRef:        "principal:service:researchflow",
+		PurposeCode:      TradingFactsPurposeCode,
+		Symbol:           "600519.SH",
 		TradeDate:        "2026-11-25",
-		ObservedAt:           "2026-11-25T07:01:00Z",
-		SystemAsOf:           "2026-11-25T15:00:00Z",
+		ObservedAt:       "2026-11-25T07:01:00Z",
+		SystemAsOf:       "2026-11-25T15:00:00Z",
 		LimitStatus:      LimitPoolStatusUnknown,
 		UpPoolTotal:      10,
 		DownPoolTotal:    0,
 		UpPoolComplete:   false,
 		DownPoolComplete: true,
-		Source:               "eastmoney",
-		QualityStatus:        "valid",
+		Source:           "eastmoney",
+		QualityStatus:    "valid",
 	}
 }
 

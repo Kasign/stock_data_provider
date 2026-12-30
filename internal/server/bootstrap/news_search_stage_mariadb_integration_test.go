@@ -245,7 +245,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
 		Ref:              newsSearchIntegrationTemplateRef,
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
-		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
+		ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
 			Code: newsmodulebootstrap.NewsSearchStageCode, Required: true, Dependencies: []string{},
 			Applicability: researchflowtemplate.ApplicabilityRule{
@@ -362,19 +362,19 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 Expired Attempt 恢复 Researchflow Run 失败: %v", err)
 	}
 	rateLimitedCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey:    "news-search-stage-rate-limited-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"rate-limited\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey: "news-search-stage-rate-limited-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"rate-limited\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 RateLimited Provider 失败 Researchflow Run 失败: %v", err)
 	}
 	timeoutProviderCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey:    "news-search-stage-timeout-provider-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"timeout-provider\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey: "news-search-stage-timeout-provider-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"timeout-provider\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 Timeout Provider 失败 Researchflow Run 失败: %v", err)
 	}
 	malformedResponseCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey:    "news-search-stage-malformed-response-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"malformed-response\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey: "news-search-stage-malformed-response-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"malformed-response\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 Malformed Response Provider 失败 Researchflow Run 失败: %v", err)

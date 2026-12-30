@@ -95,22 +95,22 @@ func (adapter *quantLimitPoolFactsAdapter) ReadLimitPoolFactsSnapshot(
 		return quantcontract.LimitPoolFactsSnapshot{}, err
 	}
 	return quantcontract.LimitPoolFactsSnapshot{
-		SnapshotRef:           manifest.SnapshotRef,
-		AuthorizationRef:      authorizationRef,
-		PayloadKind:           payload.PayloadKind,
-		CallerRef:             manifest.CallerRef,
-		PurposeCode:           manifest.PurposeCode,
-		Symbol:                manifest.Symbol,
-		TradeDate:             manifest.TradeDate,
-		ObservedAt:            payload.ObservedAt.UTC().Format(time.RFC3339Nano),
-		SystemAsOf:            manifest.SystemAsOf,
-		LimitStatus:           string(payload.LimitStatus),
-		UpPoolTotal:           payload.UpPoolTotal,
-		DownPoolTotal:         payload.DownPoolTotal,
-		UpPoolComplete:        payload.UpPoolComplete,
-		DownPoolComplete:      payload.DownPoolComplete,
-		Source:                payload.Source,
-		QualityStatus:         string(payload.QualityStatus),
+		SnapshotRef:      manifest.SnapshotRef,
+		AuthorizationRef: authorizationRef,
+		PayloadKind:      payload.PayloadKind,
+		CallerRef:        manifest.CallerRef,
+		PurposeCode:      manifest.PurposeCode,
+		Symbol:           manifest.Symbol,
+		TradeDate:        manifest.TradeDate,
+		ObservedAt:       payload.ObservedAt.UTC().Format(time.RFC3339Nano),
+		SystemAsOf:       manifest.SystemAsOf,
+		LimitStatus:      string(payload.LimitStatus),
+		UpPoolTotal:      payload.UpPoolTotal,
+		DownPoolTotal:    payload.DownPoolTotal,
+		UpPoolComplete:   payload.UpPoolComplete,
+		DownPoolComplete: payload.DownPoolComplete,
+		Source:           payload.Source,
+		QualityStatus:    string(payload.QualityStatus),
 	}, nil
 }
 

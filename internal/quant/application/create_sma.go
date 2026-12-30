@@ -42,7 +42,7 @@ type CloseSeriesBar struct {
 	NormalizedAt     *string
 	RecordedAt       *string
 	SystemObservedAt *string
-	QualityStatus      string
+	QualityStatus    string
 }
 
 type CloseSeriesSource struct {
@@ -86,7 +86,7 @@ type CloseSeriesSnapshotReader interface {
 }
 
 type CreateSMARequest struct {
-	SnapshotRef        string
+	SnapshotRef          string
 	AuthorizationRef     string
 	SystemAsOf           time.Time
 	Parameters           json.RawMessage
@@ -97,8 +97,8 @@ type CreateSMARequest struct {
 type SMAExecutionResult struct {
 	Manifest     manifest.Manifest
 	Metric       metric.Metric
-	SnapshotRef        string
-	Coverage           CloseSeriesCoverageEvidence
+	SnapshotRef  string
+	Coverage     CloseSeriesCoverageEvidence
 	ObservedBars int
 }
 
