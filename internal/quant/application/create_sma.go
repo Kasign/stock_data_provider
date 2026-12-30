@@ -18,14 +18,14 @@ import (
 )
 
 const (
-	smaMetricCode       = "sma"
-	smaPurposeCode      = "quant_analysis"
-	smaSampleCountUnit  = "bar"
-	smaSampleCountRule  = "window_bars"
+	smaMetricCode      = "sma"
+	smaPurposeCode     = "quant_analysis"
+	smaSampleCountUnit = "bar"
+	smaSampleCountRule = "window_bars"
 
-	smaUnit             = "CNY/share"
-	smaWindow           = 20
-	smaMaximumDigits    = 128
+	smaUnit          = "CNY/share"
+	smaWindow        = 20
+	smaMaximumDigits = 128
 )
 
 var (
@@ -203,7 +203,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		Period: fmt.Sprintf("%dd", parameters.Window), SystemAsOf: snapshot.SystemAsOf,
 		QualityStatus: metric.QualityValid, MetricStatus: metricStatus,
 		SampleCount: &sampleCount,
-		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
+		LowerBound:  json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}
 	metricJSON, err := json.Marshal(item)
 	if err != nil {
@@ -222,7 +222,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		TradeDate: tradeDate, Period: fmt.Sprintf("%dd", parameters.Window),
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
 		ParameterFingerprint: parameterFingerprint,
-		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
+		SystemAsOf:           systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
 	persisted, err := service.persister.persist(ctx, input, payload)
 	if err != nil {
@@ -240,7 +240,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 func validateExactSMRegistryEntry(entry registry.Entry) error {
 	if entry.Code != smaMetricCode ||
 		entry.ValueType != registry.ValueTypeDecimalString || entry.Unit != smaUnit ||
-		 entry.Precision.MaxIntegerDigits != smaMaximumDigits ||
+		entry.Precision.MaxIntegerDigits != smaMaximumDigits ||
 		entry.Precision.MaxFractionDigits != smaMaximumDigits || entry.Precision.RoundingMode != "exact" ||
 		!bytes.Equal(bytes.TrimSpace(entry.Precision.Tolerance), []byte("\"0\"")) ||
 		!entry.SampleCount.RequiredInMetric || entry.SampleCount.Unit != smaSampleCountUnit ||
