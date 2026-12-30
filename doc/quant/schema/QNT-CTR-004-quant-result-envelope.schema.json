@@ -10,7 +10,6 @@
     "scope",
     "system_as_of",
     "period",
-    "algorithm_version",
     "parameter_fingerprint",
     "input_snapshot_refs",
     "quality_status",
@@ -59,11 +58,6 @@
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     },
     "period": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-    },
-    "algorithm_version": {
       "type": "string",
       "minLength": 1,
       "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
@@ -231,8 +225,7 @@
         "evidence_metrics",
         "conflict_refs",
         "quality_status",
-        "system_as_of",
-        "algorithm_version"
+        "system_as_of"
       ],
       "properties": {
         "trend_code": {
@@ -300,11 +293,6 @@
           "type": "string",
           "format": "date-time",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{0,8}[1-9])?Z$"
-        },
-        "algorithm_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
         }
       },
       "$defs": {
@@ -319,7 +307,6 @@
             "system_as_of",
             "quality_status",
             "metric_status",
-            "calculation_version",
             "lower_bound",
             "upper_bound"
           ],
@@ -369,11 +356,6 @@
                 "not_applicable",
                 "unknown"
               ]
-            },
-            "calculation_version": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
             },
             "sample_count": {
               "type": [
@@ -974,7 +956,6 @@
             "system_as_of",
             "quality_status",
             "metric_status",
-            "calculation_version",
             "lower_bound",
             "upper_bound"
           ],
@@ -1036,11 +1017,6 @@
                 "not_applicable",
                 "unknown"
               ]
-            },
-            "calculation_version": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
             },
             "sample_count": {
               "type": [
@@ -1189,7 +1165,6 @@
         "system_as_of",
         "quality_status",
         "metric_status",
-        "calculation_version",
         "lower_bound",
         "upper_bound"
       ],
@@ -1251,11 +1226,6 @@
             "not_applicable",
             "unknown"
           ]
-        },
-        "calculation_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
         },
         "sample_count": {
           "type": [
@@ -1404,7 +1374,6 @@
         "system_as_of",
         "quality_status",
         "metric_status",
-        "calculation_version",
         "sample_count",
         "lower_bound",
         "upper_bound"
@@ -1455,10 +1424,6 @@
             "available",
             "insufficient_data"
           ]
-        },
-        "calculation_version": {
-          "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
         },
         "sample_count": {
           "type": "integer",
