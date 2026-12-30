@@ -149,10 +149,10 @@ type ResearchDataSnapshot struct {
 	OutcomeEndDate                    string
 	FeatureAdjustmentBasis            string
 	FeatureAdjustmentReferenceDate    string
-	FeatureAdjustmentAlgorithmVersion string
+	FeatureAdjustmentMethod string
 	OutcomeAdjustmentBasis            string
 	OutcomeAdjustmentReferenceDate    string
-	OutcomeAdjustmentAlgorithmVersion string
+	OutcomeAdjustmentMethod string
 	TradingCalendarRef                string
 	FeatureTradingDates               []string
 	OutcomeTradingDates               []string
@@ -175,7 +175,7 @@ type ResearchSecurityPanel struct {
 	OutcomeBaseSourceRef                  string
 	OutcomeBaseQualityStatus              string
 	OutcomeBaseEvidence                   *ResearchDecimalEvidence
-	OutcomeBaseAdjustmentAlgorithmVersion string
+	OutcomeBaseAdjustmentMethod string
 	FeatureBars                           []ResearchDailyBar
 	OutcomeBars                           []ResearchDailyBar
 	QualityStatus                         string
@@ -204,7 +204,7 @@ type ResearchDailyBar struct {
 	Volume                     *string
 	Amount                     *string
 	AdjustmentBasis            string
-	AdjustmentAlgorithmVersion string
+	AdjustmentMethod string
 	TradingStatus              string
 	SourceRef                  string
 	ProviderCode               string
@@ -271,10 +271,10 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		!sameResearchUTC(snapshot.ResearchSystemAsOf, request.ResearchSystemAsOf) ||
 		snapshot.HistoryStartDate != request.HistoryStartDate ||
 		!validResearchDate(snapshot.OutcomeEndDate) || snapshot.OutcomeEndDate <= request.DecisionDate || snapshot.OutcomeAdjustmentReferenceDate != snapshot.OutcomeEndDate ||
-		(request.OutcomeAdjustmentBasis == "none" && snapshot.OutcomeAdjustmentAlgorithmVersion != "") ||
+		(request.OutcomeAdjustmentBasis == "none" && snapshot.OutcomeAdjustmentMethod != "") ||
 		snapshot.FeatureAdjustmentBasis != request.FeatureAdjustmentBasis ||
 		snapshot.FeatureAdjustmentReferenceDate != request.DecisionDate ||
-		(request.FeatureAdjustmentBasis == "none" && snapshot.FeatureAdjustmentAlgorithmVersion != "") ||
+		(request.FeatureAdjustmentBasis == "none" && snapshot.FeatureAdjustmentMethod != "") ||
 		snapshot.OutcomeAdjustmentBasis != request.OutcomeAdjustmentBasis ||
 		!validResearchDate(snapshot.OutcomeAdjustmentReferenceDate) ||
 		snapshot.TradingCalendarRef == "" || snapshot.QualityStatus == "" ||
@@ -331,7 +331,7 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		if security.OutcomeBaseClose == nil {
 			if security.OutcomeBaseTradeDate != "" || security.OutcomeBaseSourceRef != "" || security.OutcomeBaseQualityStatus != "" ||
 				security.OutcomeBaseEvidence != nil || security.OutcomeBaseAdjustmentBasis != "" ||
-				security.OutcomeBaseAdjustmentAlgorithmVersion != "" {
+				security.OutcomeBaseAdjustmentMethod != "" {
 				return fmt.Errorf("incomplete outcome base close evidence for %q", member.Symbol)
 			}
 			if len(security.MissingReasons) == 0 {
@@ -342,16 +342,16 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 			security.OutcomeBaseSourceRef == "" || security.OutcomeBaseQualityStatus == "" ||
 			security.OutcomeBaseEvidence == nil ||
 			security.OutcomeBaseAdjustmentBasis != request.OutcomeAdjustmentBasis ||
-			(request.OutcomeAdjustmentBasis != "none" && security.OutcomeBaseAdjustmentAlgorithmVersion == "") ||
+			(request.OutcomeAdjustmentBasis != "none" && security.OutcomeBaseAdjustmentMethod == "") ||
 			security.OutcomeBaseEvidence.EvidenceKind == "" || security.OutcomeBaseEvidence.SourceToken == "" ||
-			(snapshot.OutcomeAdjustmentAlgorithmVersion != "" && security.OutcomeBaseAdjustmentAlgorithmVersion != snapshot.OutcomeAdjustmentAlgorithmVersion && request.OutcomeAdjustmentBasis != "none") ||
-			(security.OutcomeBaseAdjustmentAlgorithmVersion != "" && request.OutcomeAdjustmentBasis == "none") {
+			(snapshot.OutcomeAdjustmentMethod != "" && security.OutcomeBaseAdjustmentMethod != snapshot.OutcomeAdjustmentMethod && request.OutcomeAdjustmentBasis != "none") ||
+			(security.OutcomeBaseAdjustmentMethod != "" && request.OutcomeAdjustmentBasis == "none") {
 			return fmt.Errorf("invalid outcome base close evidence for %q", member.Symbol)
 		}
 		if len(security.FeatureBars) != len(snapshot.FeatureTradingDates) && len(security.MissingReasons) == 0 {
 			return fmt.Errorf("feature bar coverage gap for %q has no explicit reason", member.Symbol)
 		}
-		if err := validateResearchBars(security.FeatureBars, request.HistoryStartDate, request.DecisionDate, request.RequiredFields, request.FeatureAdjustmentBasis, snapshot.FeatureAdjustmentAlgorithmVersion, request.AllowedProviderCodes, security.MissingReasons, false); err != nil {
+		if err := validateResearchBars(security.FeatureBars, request.HistoryStartDate, request.DecisionDate, request.RequiredFields, request.FeatureAdjustmentBasis, snapshot.FeatureAdjustmentMethod, request.AllowedProviderCodes, security.MissingReasons, false); err != nil {
 			return fmt.Errorf("feature bars for %q: %w", member.Symbol, err)
 		}
 		for _, bar := range security.FeatureBars {
@@ -362,12 +362,12 @@ func (snapshot ResearchDataSnapshot) Validate(request ResearchDataSnapshotReques
 		if len(security.OutcomeBars) != len(snapshot.OutcomeTradingDates) && len(security.MissingReasons) == 0 {
 			return fmt.Errorf("outcome bar coverage gap for %q has no explicit reason", member.Symbol)
 		}
-		if err := validateResearchBars(security.OutcomeBars, request.DecisionDate, snapshot.OutcomeEndDate, request.RequiredFields, request.OutcomeAdjustmentBasis, snapshot.OutcomeAdjustmentAlgorithmVersion, request.AllowedProviderCodes, security.MissingReasons, true); err != nil {
+		if err := validateResearchBars(security.OutcomeBars, request.DecisionDate, snapshot.OutcomeEndDate, request.RequiredFields, request.OutcomeAdjustmentBasis, snapshot.OutcomeAdjustmentMethod, request.AllowedProviderCodes, security.MissingReasons, true); err != nil {
 			return fmt.Errorf("outcome bars for %q: %w", member.Symbol, err)
 		}
 		for _, bar := range security.OutcomeBars {
-			if request.OutcomeAdjustmentBasis != "none" && bar.AdjustmentAlgorithmVersion != security.OutcomeBaseAdjustmentAlgorithmVersion {
-				return fmt.Errorf("outcome bar and OutcomeBaseClose adjustment algorithm versions differ for %q", member.Symbol)
+			if request.OutcomeAdjustmentBasis != "none" && bar.AdjustmentMethod != security.OutcomeBaseAdjustmentMethod {
+				return fmt.Errorf("outcome bar and OutcomeBaseClose adjustment methods differ for %q", member.Symbol)
 			}
 			if !containsResearchString(snapshot.OutcomeTradingDates, bar.TradeDate) {
 				return fmt.Errorf("outcome bar %s is not in the snapshot trading calendar", bar.TradeDate)
@@ -405,25 +405,25 @@ func validResearchTradingDates(dates []string, startDate, endDate string, includ
 	return dates[len(dates)-1] == endDate
 }
 
-func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, requiredFields []string, adjustmentBasis, adjustmentAlgorithmVersion string, allowedProviderCodes, missingReasons []string, outcome bool) error {
+func validateResearchBars(bars []ResearchDailyBar, startDate, endDate string, requiredFields []string, adjustmentBasis, adjustmentMethod string, allowedProviderCodes, missingReasons []string, outcome bool) error {
 	previousDate := ""
-	seriesAlgorithmVersion := ""
+	seriesAdjustmentMethod := ""
 	for _, bar := range bars {
 		// 日线以交易日作为业务时间边界；不要求 Provider 额外提供精确到秒的发布时间。
 		if !validResearchDate(bar.TradeDate) || bar.TradeDate < startDate || bar.TradeDate > endDate ||
 			(previousDate != "" && bar.TradeDate <= previousDate) ||
 			bar.SourceRef == "" || bar.ProviderCode == "" || bar.QualityStatus == "" || bar.TradingStatus == "" ||
 			!validResearchAdjustmentBasis(bar.AdjustmentBasis) || bar.AdjustmentBasis != adjustmentBasis ||
-			(adjustmentBasis != "none" && bar.AdjustmentAlgorithmVersion == "") ||
-			(adjustmentAlgorithmVersion != "" && bar.AdjustmentAlgorithmVersion != adjustmentAlgorithmVersion) ||
-			(adjustmentBasis == "none" && bar.AdjustmentAlgorithmVersion != "") ||
+			(adjustmentBasis != "none" && bar.AdjustmentMethod == "") ||
+			(adjustmentMethod != "" && bar.AdjustmentMethod != adjustmentMethod) ||
+			(adjustmentBasis == "none" && bar.AdjustmentMethod != "") ||
 			(len(allowedProviderCodes) > 0 && !containsResearchString(allowedProviderCodes, bar.ProviderCode)) {
 			return fmt.Errorf("invalid daily bar identity, order, or evidence")
 		}
-		if seriesAlgorithmVersion == "" {
-			seriesAlgorithmVersion = bar.AdjustmentAlgorithmVersion
-		} else if seriesAlgorithmVersion != bar.AdjustmentAlgorithmVersion {
-			return fmt.Errorf("daily bars mix adjustment algorithms within one security series")
+		if seriesAdjustmentMethod == "" {
+			seriesAdjustmentMethod = bar.AdjustmentMethod
+		} else if seriesAdjustmentMethod != bar.AdjustmentMethod {
+			return fmt.Errorf("daily bars mix adjustment methods within one security series")
 		}
 		if outcome && bar.TradeDate <= startDate {
 			return fmt.Errorf("outcome bar must be after DecisionDate")

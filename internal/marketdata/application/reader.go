@@ -552,7 +552,6 @@ func mapQuote(source model.Quote) app.QuoteSnapshot {
 		FallbackFrom:         source.FallbackFrom,
 		FallbackReason:       source.FallbackReason,
 		RequestID:            source.RequestID,
-		NormalizationVersion: source.NormalizationVer,
 	}
 }
 
@@ -581,7 +580,6 @@ func mapDailyBar(source model.DailyBar) app.DailyBar {
 		AdjustmentFactorRevisionHash:          source.AdjustmentFactorRevisionHash,
 		AdjustmentFactorSetHash:               source.AdjustmentFactorSetHash,
 		AdjustmentFactorReferenceRevisionHash: source.AdjustmentFactorReferenceRevisionHash,
-		AdjustmentAlgorithmVersion:            source.AdjustmentAlgorithmVersion,
 		AdjustmentFactorSystemObservedAt:      clonePointer(source.AdjustmentFactorSystemObservedAt),
 		Source:                                source.Source,
 		SourceVersion:                         source.SourceVersion,
@@ -601,7 +599,6 @@ func mapDailyBar(source model.DailyBar) app.DailyBar {
 		FallbackFrom:                          source.FallbackFrom,
 		FallbackReason:                        source.FallbackReason,
 		RequestID:                             source.RequestID,
-		NormalizationVersion:                  source.NormalizationVer,
 		ExactValues:                           mapDailyBarExactValues(source.ExactValues),
 	}
 }

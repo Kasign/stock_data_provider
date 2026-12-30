@@ -166,32 +166,32 @@ func TestResearchDataSnapshotBatchReferencesAndReadRequestValidate(t *testing.T)
 	}
 }
 
-func TestResearchDataSnapshotBatchAllowsHistoricalAdjustmentAlgorithmEvolution(t *testing.T) {
+func TestResearchDataSnapshotBatchAllowsHistoricalAdjustmentMethodDifferences(t *testing.T) {
 	request, batch := validResearchSnapshotBatch()
 	for index := range request.Requests {
 		request.Requests[index].FeatureAdjustmentBasis = "backward_adjusted"
 		request.Requests[index].OutcomeAdjustmentBasis = "backward_adjusted"
 
-		featureVersion := "feature-adjustment-v" + string(rune('1'+index))
-		outcomeVersion := "outcome-adjustment-v" + string(rune('1'+index))
+		featureMethod := "feature-adjustment-method-" + string(rune('1'+index))
+		outcomeMethod := "outcome-adjustment-method-" + string(rune('1'+index))
 		snapshot := &batch.Snapshots[index]
 		snapshot.FeatureAdjustmentBasis = "backward_adjusted"
-		snapshot.FeatureAdjustmentAlgorithmVersion = featureVersion
+		snapshot.FeatureAdjustmentMethod = featureMethod
 		snapshot.OutcomeAdjustmentBasis = "backward_adjusted"
-		snapshot.OutcomeAdjustmentAlgorithmVersion = outcomeVersion
+		snapshot.OutcomeAdjustmentMethod = outcomeMethod
 		for barIndex := range snapshot.Securities[0].FeatureBars {
 			snapshot.Securities[0].FeatureBars[barIndex].AdjustmentBasis = "backward_adjusted"
-			snapshot.Securities[0].FeatureBars[barIndex].AdjustmentAlgorithmVersion = featureVersion
+			snapshot.Securities[0].FeatureBars[barIndex].AdjustmentMethod = featureMethod
 		}
 		for barIndex := range snapshot.Securities[0].OutcomeBars {
 			snapshot.Securities[0].OutcomeBars[barIndex].AdjustmentBasis = "backward_adjusted"
-			snapshot.Securities[0].OutcomeBars[barIndex].AdjustmentAlgorithmVersion = outcomeVersion
+			snapshot.Securities[0].OutcomeBars[barIndex].AdjustmentMethod = outcomeMethod
 		}
 		snapshot.Securities[0].OutcomeBaseAdjustmentBasis = "backward_adjusted"
-		snapshot.Securities[0].OutcomeBaseAdjustmentAlgorithmVersion = outcomeVersion
+		snapshot.Securities[0].OutcomeBaseAdjustmentMethod = outcomeMethod
 	}
 	if err := batch.Validate(request); err != nil {
-		t.Fatalf("batch with independently versioned historical child snapshots rejected: %v", err)
+		t.Fatalf("batch with different adjustment methods across historical child snapshots rejected: %v", err)
 	}
 }
 
@@ -210,11 +210,11 @@ func TestResearchDataSnapshotBatchValidateBindsAllDecisionDatesAndCalendar(t *te
 		"mixed trading calendar": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[1].TradingCalendarRef = "calendar:other"
 		},
-		"mixed feature adjustment algorithm": func(batch *ResearchDataSnapshotBatch) {
-			batch.Snapshots[1].FeatureAdjustmentAlgorithmVersion = "adjustment-v2"
+		"mixed feature adjustment method": func(batch *ResearchDataSnapshotBatch) {
+			batch.Snapshots[1].FeatureAdjustmentMethod = "adjustment-method-b"
 		},
-		"mixed outcome adjustment algorithm": func(batch *ResearchDataSnapshotBatch) {
-			batch.Snapshots[1].OutcomeAdjustmentAlgorithmVersion = "adjustment-v2"
+		"mixed outcome adjustment method": func(batch *ResearchDataSnapshotBatch) {
+			batch.Snapshots[1].OutcomeAdjustmentMethod = "adjustment-method-b"
 		},
 		"mixed caller": func(batch *ResearchDataSnapshotBatch) {
 			batch.Snapshots[1].CallerRef = "service:other"

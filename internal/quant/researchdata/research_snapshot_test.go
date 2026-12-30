@@ -220,7 +220,7 @@ func TestResearchDataSnapshotRequestAcceptsZeroOffsetLocation(t *testing.T) {
 	}
 }
 
-func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySeries(t *testing.T) {
+func TestResearchDataSnapshotRejectsMixedAdjustmentMethodsWithinSecuritySeries(t *testing.T) {
 	request := validResearchSnapshotRequest()
 	request.FeatureAdjustmentBasis = "backward_adjusted"
 	request.OutcomeAdjustmentBasis = "forward_adjusted"
@@ -229,7 +229,7 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 	evidence := &ResearchDecimalEvidence{EvidenceKind: "source_token", SourceToken: closeValue}
 	baseClose := "10.20"
 	snapshot := ResearchDataSnapshot{
-		SnapshotRef: "data_snapshot:research:mixed-algorithms",
+		SnapshotRef: "data_snapshot:research:mixed-methods",
 		PayloadKind: ResearchDataSnapshotPayloadKind,
 		CallerRef:   "service:quant", PurposeCode: ResearchDataPurposeCode,
 		DecisionDate:                   request.DecisionDate,
@@ -255,21 +255,21 @@ func TestResearchDataSnapshotRejectsMixedAdjustmentAlgorithmsWithinSecuritySerie
 			},
 			OutcomeBaseClose: &baseClose, OutcomeBaseTradeDate: request.DecisionDate, OutcomeBaseAdjustmentBasis: "forward_adjusted",
 			OutcomeBaseSourceRef: "outcome-base:test", OutcomeBaseQualityStatus: "valid",
-			OutcomeBaseEvidence: evidence, OutcomeBaseAdjustmentAlgorithmVersion: "out-v1",
+			OutcomeBaseEvidence: evidence, OutcomeBaseAdjustmentMethod: "out-method",
 			FeatureBars: []ResearchDailyBar{
-				{TradeDate: "2026-12-10", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentAlgorithmVersion: "feature-v1", SourceRef: "feature-1", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
-				{TradeDate: "2026-12-11", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentAlgorithmVersion: "feature-v2", SourceRef: "feature-2", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
+				{TradeDate: "2026-12-10", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentMethod: "feature-method-a", SourceRef: "feature-1", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
+				{TradeDate: "2026-12-11", Close: &closeValue, AdjustmentBasis: "backward_adjusted", AdjustmentMethod: "feature-method-b", SourceRef: "feature-2", ProviderCode: "baostock", QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence},
 			},
 			OutcomeBars: []ResearchDailyBar{{
 				TradeDate: "2026-12-14", Close: &closeValue, AdjustmentBasis: "forward_adjusted",
-				AdjustmentAlgorithmVersion: "out-v1", SourceRef: "outcome", ProviderCode: "baostock",
+				AdjustmentMethod: "out-method", SourceRef: "outcome", ProviderCode: "baostock",
 				QualityStatus: "valid", TradingStatus: "traded", CloseEvidence: evidence,
 			}},
 			QualityStatus: "valid", MissingReasons: []string{"outcome_window_not_yet_complete"},
 		}},
 	}
 	if err := snapshot.Validate(request); err == nil {
-		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
+		t.Fatal("one security feature series with mixed adjustment methods was accepted")
 	}
 }
 

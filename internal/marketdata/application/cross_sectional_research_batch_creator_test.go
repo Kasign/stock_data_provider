@@ -93,7 +93,7 @@ func crossSectionalBatchTestDailyBar(symbol, tradeDate string, basis app.Adjustm
 	}
 	return app.DailyBar{
 		Symbol: symbol, TradeDate: tradeDate, Period: "1d", AdjustmentBasis: basis,
-		AdjustmentAlgorithmVersion: "test-adjustment-v1", AdjustmentReferenceDate: referenceDate,
+		AdjustmentMethod: "test-adjustment-method", AdjustmentReferenceDate: referenceDate,
 		Source: "baostock", SourceVersion: "interface-v1", QualityStatus: app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
 			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",

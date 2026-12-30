@@ -157,7 +157,7 @@ func TestReaderGetDailyBarsV2PreservesSameEvaluationCalendarRef(t *testing.T) {
 		Open: 10, High: 11, Low: 9, Close: closeValue,
 		Source: "fixture", SourceVersion: "fixture-v1", FetchedAt: now,
 		NormalizedAt: now, RecordedAt: &recordedAt, SystemObservedAt: &observedAt,
-		QualityStatus: model.QualityValid, NormalizationVer: "norm-v1",
+		QualityStatus: model.QualityValid,
 	}
 	currentCoverage := service.DailyBarCoverageEvidence{
 		CalendarRef: "sha256:calendar-current", CalendarQualityStatus: model.QualityValid,
@@ -389,7 +389,7 @@ func TestReaderGetQuotePreservesNullablePrecisionAndMetadata(t *testing.T) {
 		VolumeUnit: "shares", AmountUnit: "CNY", AdjustmentBasis: model.AdjustmentNone,
 		QualityStatus: model.QualityDegraded, QualityReasons: []string{"amount_missing_from_provider"},
 		FallbackFrom: "tushare", FallbackReason: "primary provider timeout",
-		RequestID: "req-123", NormalizationVer: "norm-v1",
+		RequestID: "req-123",
 	}
 	reader := &Reader{backend: &fakeDataService{quote: source}}
 
@@ -409,7 +409,7 @@ func TestReaderGetQuotePreservesNullablePrecisionAndMetadata(t *testing.T) {
 	if got.QuoteTime == nil || !got.QuoteTime.Equal(quoteTime) || got.QuoteTimeSemantics != "provider_snapshot_time" {
 		t.Fatalf("provider quote time metadata was not preserved: %+v", got)
 	}
-	if got.Source != "eastmoney" || got.SourceVersion != "fixture-v1" || got.NormalizationVersion != "norm-v1" {
+	if got.Source != "eastmoney" || got.SourceVersion != "fixture-v1" {
 		t.Fatalf("source/version metadata was not preserved: %+v", got)
 	}
 	if got.QualityStatus != app.QualityDegraded || len(got.QualityReasons) != 1 || got.FallbackFrom != "tushare" || got.RequestID != "req-123" {
@@ -471,7 +471,6 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		AdjustmentFactorRevisionHash:          "factor-revision-v2",
 		AdjustmentFactorSetHash:               "factor-set-v2",
 		AdjustmentFactorReferenceRevisionHash: "reference-revision-v2",
-		AdjustmentAlgorithmVersion:            "cumulative_adj_factor_v1",
 		AdjustmentFactorSystemObservedAt:      &factorObservedAt,
 		Source:                                "eastmoney",
 		SourceVersion:                         "bars-v3",
@@ -490,7 +489,6 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		FallbackFrom:                          "tushare",
 		FallbackReason:                        "primary_timeout",
 		RequestID:                             "req-bars",
-		NormalizationVer:                      "norm-v1",
 		ExactValues: &model.DailyBarExactValues{
 			Open: "10.0001", High: "11.0002", Low: "9.0003", Close: "10.5004",
 			RawVolume: "12345", RawAmount: &exactRawAmount, AmountCNY: &exactAmountCNY,
@@ -528,8 +526,7 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		live.Bars[0].AdjustmentFactorRevisionHash != "factor-revision-v2" ||
 		live.Bars[0].AdjustmentFactorSetHash != "factor-set-v2" ||
 		live.Bars[0].AdjustmentFactorReferenceRevisionHash != "reference-revision-v2" ||
-		live.Bars[0].AdjustmentAlgorithmVersion != "cumulative_adj_factor_v1" ||
-		live.Bars[0].NormalizationVersion != "norm-v1" ||
+
 		!live.Bars[0].IsPartial || live.Bars[0].ChangePercent == nil || *live.Bars[0].ChangePercent != changePercent ||
 		live.Bars[0].MA20 == nil || *live.Bars[0].MA20 != ma20 ||
 		live.Bars[0].MA120 == nil || *live.Bars[0].MA120 != ma120 ||

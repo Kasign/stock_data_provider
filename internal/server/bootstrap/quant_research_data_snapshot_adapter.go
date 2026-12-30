@@ -110,13 +110,13 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		payload.PayloadKind != quantcontract.ResearchDataSnapshotPayloadKind {
 		return quantcontract.ResearchDataSnapshot{}, errors.New("Data cross-sectional Snapshot identity mismatch")
 	}
-	featureAlgorithm := payload.FeatureAdjustmentAlgorithmVersion
+	featureMethod := payload.FeatureAdjustmentMethod
 	if string(payload.FeatureAdjustmentBasis) == "none" {
-		featureAlgorithm = ""
+		featureMethod = ""
 	}
-	outcomeAlgorithm := payload.OutcomeAdjustmentAlgorithmVersion
+	outcomeMethod := payload.OutcomeAdjustmentMethod
 	if string(payload.OutcomeAdjustmentBasis) == "none" {
-		outcomeAlgorithm = ""
+		outcomeMethod = ""
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                       manifest.SnapshotRef,
@@ -130,10 +130,10 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 		OutcomeEndDate:                    payload.OutcomeEndDate,
 		FeatureAdjustmentBasis:            string(payload.FeatureAdjustmentBasis),
 		FeatureAdjustmentReferenceDate:    payload.DecisionDate,
-		FeatureAdjustmentAlgorithmVersion: featureAlgorithm,
+		FeatureAdjustmentMethod: featureMethod,
 		OutcomeAdjustmentBasis:            string(payload.OutcomeAdjustmentBasis),
 		OutcomeAdjustmentReferenceDate:    payload.OutcomeEndDate,
-		OutcomeAdjustmentAlgorithmVersion: outcomeAlgorithm,
+		OutcomeAdjustmentMethod: outcomeMethod,
 		TradingCalendarRef:                payload.TradingCalendarRef,
 		FeatureTradingDates:               append([]string(nil), payload.FeatureTradingDates...),
 		OutcomeTradingDates:               append([]string(nil), payload.OutcomeTradingDates...),
@@ -158,14 +158,14 @@ func (a *quantResearchDataSnapshotAdapter) ReadAuthorizedResearchDataSnapshot(
 			OutcomeBaseSourceRef:                  security.OutcomeBaseSourceRef,
 			OutcomeBaseQualityStatus:              string(security.OutcomeBaseQualityStatus),
 			OutcomeBaseEvidence:                   mapCrossSectionalDecimalEvidence(security.OutcomeBaseEvidence),
-			OutcomeBaseAdjustmentAlgorithmVersion: security.OutcomeBaseAdjustmentAlgorithmVersion,
+			OutcomeBaseAdjustmentMethod: security.OutcomeBaseAdjustmentMethod,
 			FeatureBars:                           mapCrossSectionalDailyBars(security.FeatureBars),
 			OutcomeBars:                           mapCrossSectionalDailyBars(security.OutcomeBars),
 			QualityStatus:                         string(security.QualityStatus),
 			MissingReasons:                        append([]string(nil), security.MissingReasons...),
 		}
 		if string(payload.OutcomeAdjustmentBasis) == "none" {
-			panel.OutcomeBaseAdjustmentAlgorithmVersion = ""
+			panel.OutcomeBaseAdjustmentMethod = ""
 		}
 		result.Securities[index] = panel
 	}
@@ -301,13 +301,13 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 	if payload.PayloadKind != quantcontract.ResearchDataSnapshotPayloadKind {
 		return quantcontract.ResearchDataSnapshot{}, errors.New("Data cross-sectional Snapshot payload kind mismatch")
 	}
-	featureAlgorithm := payload.FeatureAdjustmentAlgorithmVersion
+	featureMethod := payload.FeatureAdjustmentMethod
 	if string(payload.FeatureAdjustmentBasis) == "none" {
-		featureAlgorithm = ""
+		featureMethod = ""
 	}
-	outcomeAlgorithm := payload.OutcomeAdjustmentAlgorithmVersion
+	outcomeMethod := payload.OutcomeAdjustmentMethod
 	if string(payload.OutcomeAdjustmentBasis) == "none" {
-		outcomeAlgorithm = ""
+		outcomeMethod = ""
 	}
 	result := quantcontract.ResearchDataSnapshot{
 		SnapshotRef:                       manifest.SnapshotRef,
@@ -321,10 +321,10 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 		OutcomeEndDate:                    payload.OutcomeEndDate,
 		FeatureAdjustmentBasis:            string(payload.FeatureAdjustmentBasis),
 		FeatureAdjustmentReferenceDate:    payload.DecisionDate,
-		FeatureAdjustmentAlgorithmVersion: featureAlgorithm,
+		FeatureAdjustmentMethod: featureMethod,
 		OutcomeAdjustmentBasis:            string(payload.OutcomeAdjustmentBasis),
 		OutcomeAdjustmentReferenceDate:    payload.OutcomeEndDate,
-		OutcomeAdjustmentAlgorithmVersion: outcomeAlgorithm,
+		OutcomeAdjustmentMethod: outcomeMethod,
 		TradingCalendarRef:                payload.TradingCalendarRef,
 		FeatureTradingDates:               append([]string(nil), payload.FeatureTradingDates...),
 		OutcomeTradingDates:               append([]string(nil), payload.OutcomeTradingDates...),
@@ -349,14 +349,14 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 			OutcomeBaseSourceRef:                  security.OutcomeBaseSourceRef,
 			OutcomeBaseQualityStatus:              string(security.OutcomeBaseQualityStatus),
 			OutcomeBaseEvidence:                   mapCrossSectionalDecimalEvidence(security.OutcomeBaseEvidence),
-			OutcomeBaseAdjustmentAlgorithmVersion: security.OutcomeBaseAdjustmentAlgorithmVersion,
+			OutcomeBaseAdjustmentMethod: security.OutcomeBaseAdjustmentMethod,
 			FeatureBars:                           mapCrossSectionalDailyBars(security.FeatureBars),
 			OutcomeBars:                           mapCrossSectionalDailyBars(security.OutcomeBars),
 			QualityStatus:                         string(security.QualityStatus),
 			MissingReasons:                        append([]string(nil), security.MissingReasons...),
 		}
 		if string(payload.OutcomeAdjustmentBasis) == "none" {
-			panel.OutcomeBaseAdjustmentAlgorithmVersion = ""
+			panel.OutcomeBaseAdjustmentMethod = ""
 		}
 		result.Securities[index] = panel
 	}
@@ -368,17 +368,17 @@ func crossSectionalAdjustmentBasis(value string) (marketdatacontract.AdjustmentB
 	case "none", "forward_adjusted", "backward_adjusted":
 		return marketdatacontract.AdjustmentBasis(value), nil
 	default:
-		return "", fmt.Errorf("Data DailyBarsV2 does not support adjustment basis %q", value)
+		return "", fmt.Errorf("Data DailyBars does not support adjustment basis %q", value)
 	}
 }
 
 func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearchBar) []quantcontract.ResearchDailyBar {
 	result := make([]quantcontract.ResearchDailyBar, len(bars))
 	for index, bar := range bars {
-		// 无复权数据在 Quant 契约中用空版本表示，Data 内部的 none 仅用于明确区分口径。
-		algorithmVersion := bar.AdjustmentAlgorithmVersion
+		// 无复权数据在 Quant 契约中用空方法表示，Data 内部的 none 仅用于明确区分口径。
+		adjustmentMethod := bar.AdjustmentMethod
 		if string(bar.AdjustmentBasis) == "none" {
-			algorithmVersion = ""
+			adjustmentMethod = ""
 		}
 		result[index] = quantcontract.ResearchDailyBar{
 			TradeDate:                  bar.TradeDate,
@@ -389,7 +389,7 @@ func mapCrossSectionalDailyBars(bars []marketdatacontract.CrossSectionalResearch
 			Volume:                     cloneStringPointer(bar.Volume),
 			Amount:                     cloneStringPointer(bar.Amount),
 			AdjustmentBasis:            string(bar.AdjustmentBasis),
-			AdjustmentAlgorithmVersion: algorithmVersion,
+			AdjustmentMethod: adjustmentMethod,
 			TradingStatus:              bar.TradingStatus,
 			SourceRef:                  bar.SourceRef,
 			ProviderCode:               bar.ProviderCode,

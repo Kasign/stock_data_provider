@@ -360,7 +360,7 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 			security.OutcomeBaseSourceRef = ""
 			security.OutcomeBaseQualityStatus = ""
 			security.OutcomeBaseEvidence = nil
-			security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+			security.OutcomeBaseAdjustmentMethod = ""
 			security.MissingReasons = append(security.MissingReasons, "outcome_base_source_version_conflict")
 		}
 		if len(security.FeatureBars) == 0 && len(security.MissingReasons) == 0 {
@@ -372,7 +372,7 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 			payload.QualityStatus = app.QualityDegraded
 		}
 	}
-	normalizeCrossSectionalAdjustmentVersions(&payload)
+	normalizeCrossSectionalAdjustmentMethods(&payload)
 	pruneUnusedCrossSectionalSources(payload, sourceVersions)
 	payload.Warnings = canonicalCrossSectionalWarnings(payload.Warnings)
 	sources := make([]app.CrossSectionalResearchSource, 0, len(sourceVersions))
@@ -557,11 +557,11 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 						security.MissingReasons = append(security.MissingReasons, "outcome_base_close_quality_degraded")
 					}
 					security.OutcomeBaseEvidence = mapCrossSectionalEvidence(bar.ExactValues.CloseEvidence)
-					algorithm := bar.AdjustmentAlgorithmVersion
-					if algorithm == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
-						algorithm = "none"
+					method := bar.AdjustmentMethod
+					if method == "" && request.OutcomeAdjustmentBasis == app.AdjustmentNone {
+						method = "none"
 					}
-					security.OutcomeBaseAdjustmentAlgorithmVersion = algorithm
+					security.OutcomeBaseAdjustmentMethod = method
 					recordSource(bar.Source, bar.SourceVersion)
 				} else {
 					security.MissingReasons = append(security.MissingReasons, "outcome_base_close_unavailable")
@@ -612,7 +612,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		security.OutcomeBaseSourceRef = ""
 		security.OutcomeBaseQualityStatus = ""
 		security.OutcomeBaseEvidence = nil
-		security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+		security.OutcomeBaseAdjustmentMethod = ""
 		security.MissingReasons = append(security.MissingReasons, "outcome_base_source_version_conflict")
 	}
 	if len(security.FeatureBars) == 0 {
@@ -639,11 +639,11 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 	if quality == "" {
 		quality = app.QualityUnknown
 	}
-	algorithm := bar.AdjustmentAlgorithmVersion
-	if algorithm == "" && bar.AdjustmentBasis == app.AdjustmentNone {
-		algorithm = "none"
+	method := bar.AdjustmentMethod
+	if method == "" && bar.AdjustmentBasis == app.AdjustmentNone {
+		method = "none"
 	}
-	if algorithm == "" {
+	if method == "" {
 		return app.CrossSectionalResearchBar{}, false
 	}
 	return app.CrossSectionalResearchBar{
@@ -655,7 +655,7 @@ func mapCrossSectionalResearchBar(bar app.DailyBar) (app.CrossSectionalResearchB
 		Volume:                     optionalCrossSectionalValueWithEvidence(bar.ExactValues.RawVolume, bar.ExactValues.RawVolumeEvidence),
 		Amount:                     optionalCrossSectionalValueWithEvidence(crossSectionalOptionalString(bar.ExactValues.AmountCNY), bar.ExactValues.AmountCNYEvidence),
 		AdjustmentBasis:            bar.AdjustmentBasis,
-		AdjustmentAlgorithmVersion: algorithm,
+		AdjustmentMethod: method,
 		TradingStatus:              "traded",
 		SourceRef:                  bar.Source, ProviderCode: bar.Source,
 		QualityStatus: quality, QualityReasons: append([]string(nil), bar.QualityReasons...),
@@ -729,23 +729,23 @@ func invalidateCrossSectionalHistoricalIdentity(security *app.CrossSectionalRese
 	security.OutcomeBaseSourceRef = ""
 	security.OutcomeBaseQualityStatus = ""
 	security.OutcomeBaseEvidence = nil
-	security.OutcomeBaseAdjustmentAlgorithmVersion = ""
+	security.OutcomeBaseAdjustmentMethod = ""
 	security.QualityStatus = app.QualityDegraded
 	security.MissingReasons = append(security.MissingReasons, reason)
 }
 
-func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResearchPayload) {
-	// 算法版本属于具体证券的数据序列，不要求整个证券池使用同一实现版本。
-	// 只有全体数据版本一致时才填写快照级摘要；版本不同时保留每根 K 线的真实版本。
+func normalizeCrossSectionalAdjustmentMethods(payload *app.CrossSectionalResearchPayload) {
+	// 复权方法属于具体证券的数据序列，不要求整个证券池使用同一复权方法。
+	// 只有全体证券的复权方法一致时才填写快照级摘要；方法不同时保留每根 K 线的实际方法。
 	if payload.FeatureAdjustmentBasis == app.AdjustmentNone {
-		payload.FeatureAdjustmentAlgorithmVersion = "none"
+		payload.FeatureAdjustmentMethod = "none"
 	} else {
-		payload.FeatureAdjustmentAlgorithmVersion = commonCrossSectionalFeatureAlgorithm(payload.Securities)
+		payload.FeatureAdjustmentMethod = commonCrossSectionalFeatureMethod(payload.Securities)
 	}
 	if payload.OutcomeAdjustmentBasis == app.AdjustmentNone {
-		payload.OutcomeAdjustmentAlgorithmVersion = "none"
+		payload.OutcomeAdjustmentMethod = "none"
 	} else {
-		payload.OutcomeAdjustmentAlgorithmVersion = commonCrossSectionalOutcomeAlgorithm(payload.Securities)
+		payload.OutcomeAdjustmentMethod = commonCrossSectionalOutcomeMethod(payload.Securities)
 	}
 	for index := range payload.Securities {
 		security := &payload.Securities[index]
@@ -766,54 +766,54 @@ func normalizeCrossSectionalAdjustmentVersions(payload *app.CrossSectionalResear
 	}
 }
 
-func commonCrossSectionalFeatureAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+func commonCrossSectionalFeatureMethod(securities []app.CrossSectionalResearchSecurity) string {
 	if len(securities) == 0 {
 		return ""
 	}
-	version := ""
+	method := ""
 	for _, security := range securities {
 		for _, bar := range security.FeatureBars {
-			if version == "" {
-				version = bar.AdjustmentAlgorithmVersion
+			if method == "" {
+				method = bar.AdjustmentMethod
 				continue
 			}
-			if version != bar.AdjustmentAlgorithmVersion {
+			if method != bar.AdjustmentMethod {
 				return ""
 			}
 		}
 	}
-	if version == "" {
+	if method == "" {
 		return ""
 	}
-	return version
+	return method
 }
 
-func commonCrossSectionalOutcomeAlgorithm(securities []app.CrossSectionalResearchSecurity) string {
+func commonCrossSectionalOutcomeMethod(securities []app.CrossSectionalResearchSecurity) string {
 	if len(securities) == 0 {
 		return ""
 	}
-	version := ""
+	method := ""
 	observe := func(candidate string) bool {
 		if candidate == "" {
 			return false
 		}
-		if version == "" {
-			version = candidate
+		if method == "" {
+			method = candidate
 			return true
 		}
-		return version == candidate
+		return method == candidate
 	}
 	for _, security := range securities {
-		if security.OutcomeBaseClose != nil && !observe(security.OutcomeBaseAdjustmentAlgorithmVersion) {
+		if security.OutcomeBaseClose != nil && !observe(security.OutcomeBaseAdjustmentMethod) {
 			return ""
 		}
 		for _, bar := range security.OutcomeBars {
-			if !observe(bar.AdjustmentAlgorithmVersion) {
+			if !observe(bar.AdjustmentMethod) {
 				return ""
 			}
 		}
 	}
-	return version
+	return method
 }
 
 func pruneUnusedCrossSectionalSources(payload app.CrossSectionalResearchPayload, sources map[string]string) {

@@ -73,8 +73,8 @@ func TestCrossSectionalCreatorReadsFeatureAndOutcomeAtDifferentCutoffs(t *testin
 		security.OutcomeBaseClose == nil || *security.OutcomeBaseClose != "10.25" || security.OutcomeBaseTradeDate != "2026-12-24" {
 		t.Fatalf("unexpected feature/outcome split: %+v", security)
 	}
-	if security.OutcomeBaseAdjustmentAlgorithmVersion != "test-adjustment-v1" {
-		t.Fatalf("outcome base adjustment algorithm was not preserved: %+v", security)
+	if security.OutcomeBaseAdjustmentMethod != "test-adjustment-method" {
+		t.Fatalf("outcome base adjustment method was not preserved: %+v", security)
 	}
 	if security.QualityStatus != app.QualityValid || len(security.MissingReasons) != 0 {
 		t.Fatalf("complete member should remain valid: %+v", security)
@@ -130,7 +130,7 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 	}
 	return app.DailyBar{
 		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
-		AdjustmentAlgorithmVersion: "test-adjustment-v1", Source: "baostock", SourceVersion: "interface-v1",
+		AdjustmentMethod: "test-adjustment-method", Source: "baostock", SourceVersion: "interface-v1",
 		AdjustmentReferenceDate: crossSectionalTestReferenceDate(basis),
 		QualityStatus:           app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
@@ -155,9 +155,9 @@ func stringPointer(value string) *string {
 	return &value
 }
 
-func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *testing.T) {
+func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *testing.T) {
 	closeValue := "10.25"
-	makeSecurity := func(symbol, featureVersion, outcomeVersion string) app.CrossSectionalResearchSecurity {
+	makeSecurity := func(symbol, featureMethod, outcomeMethod string) app.CrossSectionalResearchSecurity {
 		return app.CrossSectionalResearchSecurity{
 			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
@@ -167,14 +167,14 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 			OutcomeBaseClose: &closeValue, OutcomeBaseTradeDate: "2026-12-24", OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
 			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
 			OutcomeBaseEvidence:                   &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
-			OutcomeBaseAdjustmentAlgorithmVersion: outcomeVersion,
+			OutcomeBaseAdjustmentMethod: outcomeMethod,
 			FeatureBars: []app.CrossSectionalResearchBar{{
 				TradeDate: "2026-12-24", Close: &closeValue,
-				AdjustmentBasis: app.AdjustmentBackward, AdjustmentAlgorithmVersion: featureVersion,
+				AdjustmentBasis: app.AdjustmentBackward, AdjustmentMethod: featureMethod,
 			}},
 			OutcomeBars: []app.CrossSectionalResearchBar{{
 				TradeDate: "2026-12-25", Close: &closeValue,
-				AdjustmentBasis: app.AdjustmentForward, AdjustmentAlgorithmVersion: outcomeVersion,
+				AdjustmentBasis: app.AdjustmentForward, AdjustmentMethod: outcomeMethod,
 			}},
 			QualityStatus: app.QualityValid, MissingReasons: []string{},
 		}
@@ -189,10 +189,10 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 			makeSecurity("600001.SH", "feature-v2", "outcome-v2"),
 		},
 	}
-	normalizeCrossSectionalAdjustmentVersions(&payload)
-	if payload.FeatureAdjustmentAlgorithmVersion != "" || payload.OutcomeAdjustmentAlgorithmVersion != "" {
-		t.Fatalf("mixed per-security algorithms must not be misrepresented as one global version: feature=%q outcome=%q",
-			payload.FeatureAdjustmentAlgorithmVersion, payload.OutcomeAdjustmentAlgorithmVersion)
+	normalizeCrossSectionalAdjustmentMethods(&payload)
+	if payload.FeatureAdjustmentMethod != "" || payload.OutcomeAdjustmentMethod != "" {
+		t.Fatalf("mixed per-security methods must not be misrepresented as one global method: feature=%q outcome=%q",
+			payload.FeatureAdjustmentMethod, payload.OutcomeAdjustmentMethod)
 	}
 	for _, security := range payload.Securities {
 		if len(security.FeatureBars) != 1 || len(security.OutcomeBars) != 1 ||
@@ -202,7 +202,7 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsEachSecuritySeries(t *tes
 	}
 }
 
-func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
+func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
 	payload := app.CrossSectionalResearchPayload{
 		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
 		DecisionDate:                   "2026-12-24",
@@ -234,10 +234,10 @@ func TestNormalizeCrossSectionalAdjustmentVersionsKeepsNoneBasisWhenAllBarsAreMi
 		}},
 		Warnings: []string{},
 	}
-	normalizeCrossSectionalAdjustmentVersions(&payload)
-	if payload.FeatureAdjustmentAlgorithmVersion != "none" || payload.OutcomeAdjustmentAlgorithmVersion != "none" {
-		t.Fatalf("unadjusted basis must keep its explicit version even without bars: feature=%q outcome=%q",
-			payload.FeatureAdjustmentAlgorithmVersion, payload.OutcomeAdjustmentAlgorithmVersion)
+	normalizeCrossSectionalAdjustmentMethods(&payload)
+	if payload.FeatureAdjustmentMethod != "none" || payload.OutcomeAdjustmentMethod != "none" {
+		t.Fatalf("unadjusted basis must keep its explicit method even without bars: feature=%q outcome=%q",
+			payload.FeatureAdjustmentMethod, payload.OutcomeAdjustmentMethod)
 	}
 	if err := payload.Validate(); err != nil {
 		t.Fatalf("a fully degraded member with missing bars should remain a valid snapshot: %v", err)

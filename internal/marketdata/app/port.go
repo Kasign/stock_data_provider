@@ -63,7 +63,6 @@ type QuoteSnapshot struct {
 	FallbackFrom         string
 	FallbackReason       string
 	RequestID            string
-	NormalizationVersion string
 }
 
 // DailyBarExactValues 保留 Provider 入口解析出的精确十进制值，不从 float64 反向生成。
@@ -122,7 +121,6 @@ type DailyBar struct {
 	AdjustmentFactorRevisionHash          string
 	AdjustmentFactorSetHash               string
 	AdjustmentFactorReferenceRevisionHash string
-	AdjustmentAlgorithmVersion            string
 	AdjustmentFactorSystemObservedAt      *time.Time
 	Source                                string
 	SourceVersion                         string
@@ -142,7 +140,6 @@ type DailyBar struct {
 	FallbackFrom                          string
 	FallbackReason                        string
 	RequestID                             string
-	NormalizationVersion                  string
 	ExactValues                           *DailyBarExactValues
 }
 

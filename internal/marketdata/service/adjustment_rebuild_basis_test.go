@@ -80,7 +80,7 @@ func TestRebuildAdjustedDailyBarsAppliesBackwardAffineTransformAndPreservesVolum
 			t.Fatalf("affine price adjustment must preserve raw Volume and Amount: %+v", bar)
 		}
 		if bar.AdjustmentPriceScale != 2 || bar.AdjustmentPriceOffsetCNY != 5 ||
-			bar.AdjustmentAlgorithmVersion != "cumulative_affine_adjustment_v2" {
+			bar.AdjustmentMethod != "cumulative_affine_adjustment" {
 			t.Fatalf("applied affine transform metadata missing: %+v", bar)
 		}
 	}
@@ -331,7 +331,7 @@ func TestRebuildAdjustedDailyBarsEmitsDeterministicFactorProvenance(t *testing.T
 	}
 	for i := range first {
 		if first[i].AdjustmentFactorRevisionHash == "" || first[i].AdjustmentFactorSetHash == "" ||
-			first[i].AdjustmentFactorReferenceRevisionHash == "" || first[i].AdjustmentAlgorithmVersion != "cumulative_affine_adjustment_v2" {
+			first[i].AdjustmentFactorReferenceRevisionHash == "" || first[i].AdjustmentMethod != "cumulative_affine_adjustment" {
 			t.Fatalf("bar %s missing factor provenance: %+v", first[i].TradeDate, first[i])
 		}
 		if first[i].AdjustmentFactorSetHash != second[i].AdjustmentFactorSetHash ||

@@ -50,10 +50,10 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 		OutcomeEndDate:                    "2026-12-25",
 		FeatureAdjustmentBasis:            AdjustmentNone,
 		FeatureAdjustmentReferenceDate:    "2026-12-24",
-		FeatureAdjustmentAlgorithmVersion: "none",
+		FeatureAdjustmentMethod: "none",
 		OutcomeAdjustmentBasis:            AdjustmentNone,
 		OutcomeAdjustmentReferenceDate:    "2026-12-25",
-		OutcomeAdjustmentAlgorithmVersion: "none",
+		OutcomeAdjustmentMethod: "none",
 		TradingCalendarRef:                "calendar:2026-12",
 		FeatureTradingDates:               []string{"2026-12-24"},
 		OutcomeTradingDates:               []string{"2026-12-25"},
@@ -76,7 +76,7 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 				Close:                      &closeValue,
 				CloseEvidence:              &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.25"},
 				AdjustmentBasis:            AdjustmentNone,
-				AdjustmentAlgorithmVersion: "none",
+				AdjustmentMethod: "none",
 				TradingStatus:              "traded",
 				SourceRef:                  "provider-a",
 				ProviderCode:               "provider-a",
@@ -88,13 +88,13 @@ func validCrossSectionalResearchPayload() CrossSectionalResearchPayload {
 			OutcomeBaseSourceRef:                  "provider-a",
 			OutcomeBaseQualityStatus:              QualityValid,
 			OutcomeBaseEvidence:                   &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.20"},
-			OutcomeBaseAdjustmentAlgorithmVersion: "none",
+			OutcomeBaseAdjustmentMethod: "none",
 			OutcomeBars: []CrossSectionalResearchBar{{
 				TradeDate:                  "2026-12-25",
 				Close:                      &outcomeCloseValue,
 				CloseEvidence:              &CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: "10.30"},
 				AdjustmentBasis:            AdjustmentNone,
-				AdjustmentAlgorithmVersion: "none",
+				AdjustmentMethod: "none",
 				TradingStatus:              "traded",
 				SourceRef:                  "provider-a",
 				ProviderCode:               "provider-a",
@@ -125,41 +125,41 @@ func TestBuildCrossSectionalResearchSnapshotBindsManifestAndPayload(t *testing.T
 	}
 }
 
-func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentAlgorithms(t *testing.T) {
+func TestCrossSectionalResearchPayloadAllowsPerSecurityAdjustmentMethods(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	first := payload.Securities[0]
 	second := first
 	second.Membership.Symbol = "600001.SH"
 	second.Membership.SecurityID = "CN_SECURITY_SYMBOL:600001.SH"
 	second.OutcomeBaseSourceRef = "provider-b"
-	second.OutcomeBaseAdjustmentAlgorithmVersion = "adjust-v2"
+	second.OutcomeBaseAdjustmentMethod = "adjustment-method-b"
 	second.OutcomeBaseAdjustmentBasis = AdjustmentForward
 	second.FeatureBars = append([]CrossSectionalResearchBar(nil), first.FeatureBars...)
 	second.OutcomeBars = append([]CrossSectionalResearchBar(nil), first.OutcomeBars...)
 	for i := range second.FeatureBars {
 		second.FeatureBars[i].AdjustmentBasis = AdjustmentBackward
-		second.FeatureBars[i].AdjustmentAlgorithmVersion = "feature-v2"
+		second.FeatureBars[i].AdjustmentMethod = "feature-method-b"
 	}
 	for i := range second.OutcomeBars {
 		second.OutcomeBars[i].AdjustmentBasis = AdjustmentForward
-		second.OutcomeBars[i].AdjustmentAlgorithmVersion = "adjust-v2"
+		second.OutcomeBars[i].AdjustmentMethod = "adjustment-method-b"
 		second.OutcomeBars[i].SourceRef = "provider-b"
 		second.OutcomeBars[i].ProviderCode = "provider-b"
 	}
 	payload.Securities[0].FeatureBars[0].AdjustmentBasis = AdjustmentBackward
-	payload.Securities[0].FeatureBars[0].AdjustmentAlgorithmVersion = "feature-v1"
+	payload.Securities[0].FeatureBars[0].AdjustmentMethod = "feature-method-a"
 	payload.Securities[0].OutcomeBaseAdjustmentBasis = AdjustmentForward
-	payload.Securities[0].OutcomeBaseAdjustmentAlgorithmVersion = "adjust-v1"
+	payload.Securities[0].OutcomeBaseAdjustmentMethod = "adjustment-method-a"
 	payload.Securities[0].OutcomeBars[0].AdjustmentBasis = AdjustmentForward
-	payload.Securities[0].OutcomeBars[0].AdjustmentAlgorithmVersion = "adjust-v1"
+	payload.Securities[0].OutcomeBars[0].AdjustmentMethod = "adjustment-method-a"
 	payload.FeatureAdjustmentBasis = AdjustmentBackward
 	payload.OutcomeAdjustmentBasis = AdjustmentForward
 	payload.Securities = append(payload.Securities, second)
 	payload.ExpectedMemberCount = 2
-	payload.FeatureAdjustmentAlgorithmVersion = ""
-	payload.OutcomeAdjustmentAlgorithmVersion = ""
+	payload.FeatureAdjustmentMethod = ""
+	payload.OutcomeAdjustmentMethod = ""
 	if err := payload.Validate(); err != nil {
-		t.Fatalf("different securities may carry their own adjustment algorithm versions: %v", err)
+		t.Fatalf("different securities may carry their own adjustment methods: %v", err)
 	}
 }
 
@@ -190,20 +190,20 @@ func TestCrossSectionalResearchPayloadRejectsUnknownTradingStatus(t *testing.T) 
 	}
 }
 
-func TestCrossSectionalResearchPayloadRejectsMixedAlgorithmsWithinOneFeatureSeries(t *testing.T) {
+func TestCrossSectionalResearchPayloadRejectsMixedMethodsWithinOneFeatureSeries(t *testing.T) {
 	payload := validCrossSectionalResearchPayload()
 	payload.FeatureAdjustmentBasis = AdjustmentBackward
-	payload.FeatureAdjustmentAlgorithmVersion = ""
+	payload.FeatureAdjustmentMethod = ""
 	payload.Securities[0].FeatureBars[0].AdjustmentBasis = AdjustmentBackward
-	payload.Securities[0].FeatureBars[0].AdjustmentAlgorithmVersion = "feature-v1"
+	payload.Securities[0].FeatureBars[0].AdjustmentMethod = "feature-method-a"
 	second := payload.Securities[0].FeatureBars[0]
 	second.TradeDate = "2026-12-23"
-	second.AdjustmentAlgorithmVersion = "feature-v2"
+	second.AdjustmentMethod = "feature-method-b"
 	payload.HistoryStartDate = "2026-12-23"
 	payload.FeatureTradingDates = []string{"2026-12-23", "2026-12-24"}
 	payload.Securities[0].FeatureBars = append([]CrossSectionalResearchBar{second}, payload.Securities[0].FeatureBars...)
 	if err := payload.Validate(); err == nil {
-		t.Fatal("one security feature series with mixed adjustment algorithms was accepted")
+		t.Fatal("one security feature series with mixed adjustment methods was accepted")
 	}
 }
 
