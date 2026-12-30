@@ -21,7 +21,7 @@ func readQuantSchema(t *testing.T, name string) []byte {
 
 func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
-	entry := validEntry("momentum_20d", "1.0.0")
+	entry := validEntry("momentum_20d")
 	entry.SampleCount.RequiredInMetric = true
 	encoded, err := json.Marshal(entry)
 	if err != nil {
@@ -52,7 +52,7 @@ func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
 		{"missing counting rule", func(p *SampleCountPolicy) { p.CountingRule = "" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			candidate := validEntry("momentum_20d", "1.0.0")
+			candidate := validEntry("momentum_20d")
 			tc.mutate(&candidate.SampleCount)
 			raw, err := json.Marshal(candidate)
 			if err != nil {
@@ -73,7 +73,7 @@ func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
 	}{
 		{
 			name:     "QNT-CTR-001-registry-entry.schema.json",
-			instance: mustJSON(t, validEntry("momentum_20d", "1.0.0")),
+			instance: mustJSON(t, validEntry("momentum_20d")),
 			invalid:  `{"code":"momentum_20d","unexpected":true}`,
 		},
 		{
@@ -88,8 +88,8 @@ func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
 		},
 		{
 			name:     "QNT-CTR-004-quant-result-ref.schema.json",
-			instance: `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","security_id":"security-1","system_as_of":"2026-11-09T00:00:00Z","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-			invalid:  `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+			instance: `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","security_id":"security-1","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+			invalid:  `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 		},
 	}
 
@@ -160,7 +160,7 @@ func TestCompileJSONSchemaRejectsUnsupportedDraftAndExternalReferences(t *testin
 }
 
 func TestEntryValidateRejectsInvalidParameterSchema(t *testing.T) {
-	entry := validEntry("momentum_20d", "1.0.0")
+	entry := validEntry("momentum_20d")
 	entry.ParametersSchema = json.RawMessage(`{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object"}`)
 	if err := entry.Validate(); err == nil {
 		t.Fatal("expected open-root parameter schema to be rejected")
@@ -254,7 +254,7 @@ func compileQuantSchemaFile(t *testing.T, name string) *jsonschema.Schema {
 func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 
-	decimalEntry := validEntry("decimal_metric", "1.0.0")
+	decimalEntry := validEntry("decimal_metric")
 	decimalEntry.ValueType = ValueTypeDecimalString
 	decimalEntry.Precision.Tolerance = json.RawMessage(`"0.000001"`)
 	decimalEntry.Range = NumericRange{
@@ -277,7 +277,7 @@ func TestRegistryEntrySchemaEnforcesValueTypeConditionals(t *testing.T) {
 		t.Fatal("decimal_string entry with numeric tolerance unexpectedly passed")
 	}
 
-	integerEntry := validEntry("integer_metric", "1.0.0")
+	integerEntry := validEntry("integer_metric")
 	integerEntry.ValueType = ValueTypeInteger
 	integerEntry.Precision.MaxFractionDigits = 0
 	integerEntry.Precision.Tolerance = json.RawMessage("1")
@@ -374,7 +374,7 @@ func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T)
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			entry := validEntry("momentum_20d", "1.0.0")
+			entry := validEntry("momentum_20d")
 			tc.mutate(&entry)
 			encoded, err := json.Marshal(entry)
 			if err != nil {
@@ -546,10 +546,10 @@ func TestFirstFactorQuantMetricSchemaAllowsDegradedAvailabilityForRegistryPolicy
 func TestQuantResultRefSchemaEnforcesConditionalAndReferenceConstraints(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-ref.schema.json")
 	invalid := []string{
-		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00Z","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1","snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00+08:00","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","trade_date":"2026-02-30","system_as_of":"2026-11-09T00:00:00Z","period":"20d","algorithm_version":"momentum.v1","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1","snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","system_as_of":"2026-11-09T00:00:00+08:00","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+		`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"market","trade_date":"2026-02-30","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 	}
 	for i, instance := range invalid {
 		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
