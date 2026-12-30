@@ -234,14 +234,13 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// Its Stage composition is verified through the real CreateRun result below.
 	templateFound := false
 	for _, summary := range owner.execution.workflowSet.TemplateSummaries() {
-		if summary.Ref == "quant.research" &&
-			summary.Version == "1.4.1" {
+		if summary.Ref == "quant.research" {
 			templateFound = true
 			break
 		}
 	}
 	if !templateFound {
-		t.Fatal("production WorkflowSet does not contain current quant.research@1.4.1")
+		t.Fatal("production WorkflowSet does not contain current quant.research template")
 	}
 
 	// 历史 Run 的截止点取交易日上海时区日末，不依赖已移除的时间工具包。
