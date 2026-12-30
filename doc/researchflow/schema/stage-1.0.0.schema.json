@@ -1,11 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://researchflow.invalid/schema/stage-1.0.0",
+  "$id": "https://researchflow.invalid/schema/stage",
   "title": "Researchflow Stage",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version",
     "stage_ref",
     "run_ref",
     "stage_code",
@@ -24,9 +23,6 @@
     "diagnostic_refs"
   ],
   "properties": {
-    "schema_version": {
-      "const": "1.0.0"
-    },
     "stage_ref": {
       "type": "string",
       "minLength": 1

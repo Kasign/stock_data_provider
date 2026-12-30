@@ -1,19 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://researchflow.invalid/schema/run-1.1.0",
+  "$id": "https://researchflow.invalid/schema/run",
   "title": "Researchflow Run",
   "description": "Run 1.1.0 is additive over frozen 1.0.0: optional result_ref references the Researchflow-owned complete RunResult only for report-bearing terminal states.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version",
     "run_ref",
     "status",
     "version",
     "system_as_of",
     "deadline_at",
     "template_ref",
-    "template_version",
     "template_fingerprint",
     "input_snapshot_refs",
     "result_summary_ref",
@@ -25,9 +23,6 @@
     "finished_at"
   ],
   "properties": {
-    "schema_version": {
-      "const": "1.1.0"
-    },
     "run_ref": {
       "type": "string",
       "minLength": 1
@@ -57,10 +52,6 @@
       "format": "date-time"
     },
     "template_ref": {
-      "type": "string",
-      "minLength": 1
-    },
-    "template_version": {
       "type": "string",
       "minLength": 1
     },

@@ -11,18 +11,18 @@
   ],
   "properties": {
     "run": {
-      "$ref": "../../../researchflow/schema/run-1.0.0.schema.json"
+      "$ref": "../../../researchflow/schema/run.schema.json"
     },
     "stages": {
       "type": "array",
       "items": {
-        "$ref": "../../../researchflow/schema/stage-1.0.0.schema.json"
+        "$ref": "../../../researchflow/schema/stage.schema.json"
       }
     },
     "result_summary": {
       "oneOf": [
         {
-          "$ref": "../../../researchflow/schema/result-summary-1.0.0.schema.json"
+          "$ref": "../../../researchflow/schema/result-summary.schema.json"
         },
         {
           "type": "null"
@@ -54,7 +54,7 @@
       "then": {
         "properties": {
           "result_summary": {
-            "$ref": "../../../researchflow/schema/result-summary-1.0.0.schema.json"
+            "$ref": "../../../researchflow/schema/result-summary.schema.json"
           }
         }
       }
