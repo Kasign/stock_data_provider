@@ -48,7 +48,7 @@ func TestDecimalFactorQuantMetricSchemaMatchesGoOutputAndGoldens(t *testing.T) {
 	goldenDir := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor", "decimal")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			metric, err := factor.NewDecimalQuantMetric(tc.result, asOf, factor.QualityValid, "1.0.0")
+			metric, err := factor.NewDecimalQuantMetric(tc.result, asOf, factor.QualityValid)
 			if err != nil {
 				t.Fatalf("NewDecimalQuantMetric: %v", err)
 			}

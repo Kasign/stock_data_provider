@@ -23,7 +23,7 @@ func validFactorMetric(t *testing.T, code, value string, sampleCount int) factor
 	if value != "" {
 		fixture.Value = value
 	}
-	metric, err := factor.NewDecimalQuantMetric(fixture, asOf, factor.QualityValid, "1.0.0")
+	metric, err := factor.NewDecimalQuantMetric(fixture, asOf, factor.QualityValid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,6 @@ func TestFactorEnvelopeRejectsManifestContextDrift(t *testing.T) {
 	}{
 		{"period", func(e *Envelope) { e.Period = "5d" }},
 		{"system as of", func(e *Envelope) { e.SystemAsOf = "2026-11-22T00:00:00Z" }},
-		{"algorithm version", func(e *Envelope) { e.AlgorithmVersion = "9.9.9" }},
 		{"quality status", func(e *Envelope) { e.QualityStatus = "degraded" }},
 		{"result status", func(e *Envelope) { e.ResultStatus = "insufficient_data" }},
 	}
@@ -170,7 +169,6 @@ func TestFactorPayloadRejectsInvalidMetric(t *testing.T) {
 		{"null value on available", func(m *factor.DecimalQuantMetric) { m.Value = nil }},
 		{"below minimum samples", func(m *factor.DecimalQuantMetric) { m.SampleCount = 19 }},
 		{"period mismatch", func(m *factor.DecimalQuantMetric) { m.Period = "5d" }},
-		{"non semver", func(m *factor.DecimalQuantMetric) { m.CalculationVersion = "v1" }},
 		{"invalid quality", func(m *factor.DecimalQuantMetric) { m.QualityStatus = factor.QualityInvalid }},
 		{"non canonical time", func(m *factor.DecimalQuantMetric) { m.SystemAsOf = "2026-11-23T08:00:00+08:00" }},
 		{"unknown metric code", func(m *factor.DecimalQuantMetric) { m.MetricCode = "made_up" }},

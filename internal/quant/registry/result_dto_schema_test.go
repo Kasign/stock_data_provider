@@ -33,8 +33,7 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 		Phase: trend.PhaseEmerging, Strength: &strength, Period: "20d",
 		EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{},
 		QualityStatus: trend.QualityValid, SystemAsOf: "2026-11-09T01:00:00Z",
-		AlgorithmVersion: "1.0.0",
-	}
+}
 
 	riskDecision := risk.Decision{
 		DecisionID: "risk-decision-001", Status: risk.DecisionUnknown,

@@ -24,8 +24,7 @@ func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
 		TrendCode: "price_trend", Direction: trend.DirectionUnknown, Phase: trend.PhaseEmerging,
 		Period: "20d", EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{},
 		QualityStatus: trend.QualityValid, SystemAsOf: "2026-11-09T00:59:00Z",
-		AlgorithmVersion: "trend-algorithm.v1",
-	})
+})
 	if err != nil {
 		t.Fatal(err)
 	}

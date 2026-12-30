@@ -27,7 +27,7 @@ func TestFactorQuantMetricSchemaMatchesGoOutputAndGoldens(t *testing.T) {
 	goldenDir := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor")
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := factor.NewQuantMetric(tc.result, asOf, factor.QualityValid, "1.0.0")
+			got, err := factor.NewQuantMetric(tc.result, asOf, factor.QualityValid)
 			if err != nil {
 				t.Fatalf("NewQuantMetric: %v", err)
 			}

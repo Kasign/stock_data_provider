@@ -10,7 +10,7 @@ func TestMetricValidateAvailableAndUnavailable(t *testing.T) {
 		MetricCode: "sample_metric", Value: json.RawMessage("0.25"),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("0.2"),
+LowerBound: json.RawMessage("0.2"),
 		UpperBound: json.RawMessage("0.3"),
 	}
 	if err := value.Validate(); err != nil {
@@ -30,7 +30,7 @@ func TestMetricValidateRejectsUnsafeCombinations(t *testing.T) {
 		MetricCode: "sample_metric", Value: json.RawMessage("0.25"),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("0.2"),
+LowerBound: json.RawMessage("0.2"),
 		UpperBound: json.RawMessage("0.3"),
 	}
 	cases := []Metric{
@@ -64,7 +64,7 @@ func TestMetricValidateComparesDecimalStringBoundsExactly(t *testing.T) {
 		MetricCode: "decimal_metric", Value: json.RawMessage("\"0.3000000000000000001\""),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("\"0.3\""),
+LowerBound: json.RawMessage("\"0.3\""),
 		UpperBound: json.RawMessage("\"0.3000000000000000002\""),
 	}
 	if err := value.Validate(); err != nil {
@@ -81,7 +81,7 @@ func TestMetricValidateAllowsUnavailableBoundsForAvailableValue(t *testing.T) {
 		MetricCode: "sample_metric", Value: json.RawMessage("0.25"),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("null"),
+LowerBound: json.RawMessage("null"),
 		UpperBound: json.RawMessage("null"),
 	}
 	if err := value.Validate(); err != nil {
@@ -94,7 +94,7 @@ func TestMetricValidateRejectsInvalidUTF8TextAndJSONValues(t *testing.T) {
 		MetricCode: "sample_metric", Value: json.RawMessage("0.25"),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("null"),
+LowerBound: json.RawMessage("null"),
 		UpperBound: json.RawMessage("null"),
 	}
 	cases := []struct {
@@ -107,8 +107,6 @@ func TestMetricValidateRejectsInvalidUTF8TextAndJSONValues(t *testing.T) {
 		{"unit padded", func(m *Metric) { m.Unit = " ratio " }},
 		{"period", func(m *Metric) { m.Period = string([]byte{0xff}) }},
 		{"period padded", func(m *Metric) { m.Period = " 20d " }},
-		{"calculation version", func(m *Metric) { m.CalculationVersion = string([]byte{0xff}) }},
-		{"calculation version padded", func(m *Metric) { m.CalculationVersion = " 1.0.0 " }},
 		{"value JSON", func(m *Metric) { m.Value = json.RawMessage(append([]byte{'"'}, 0xff, '"')) }},
 		{"lower bound JSON", func(m *Metric) { m.LowerBound = json.RawMessage(append([]byte{'"'}, 0xff, '"')) }},
 		{"upper bound JSON", func(m *Metric) { m.UpperBound = json.RawMessage(append([]byte{'"'}, 0xff, '"')) }},
@@ -129,7 +127,7 @@ func TestMetricValidateEnforcesSafeJSONIntegerForSampleCount(t *testing.T) {
 		MetricCode: "sample_metric", Value: json.RawMessage("0.25"),
 		Unit: "ratio", Period: "20d", SystemAsOf: "2026-11-09T01:00:00Z",
 		QualityStatus: QualityValid, MetricStatus: StatusAvailable,
-		CalculationVersion: "1.0.0", LowerBound: json.RawMessage("null"),
+LowerBound: json.RawMessage("null"),
 		UpperBound: json.RawMessage("null"),
 	}
 	maxSafe := int(MaxSafeJSONInteger)
