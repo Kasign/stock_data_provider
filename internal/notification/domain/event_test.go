@@ -42,7 +42,7 @@ func TestCalculatePayloadFingerprintExcludesTransportMetadata(t *testing.T) {
 
 func TestCalculatePayloadFingerprintRejectsDuplicateObjectKeys(t *testing.T) {
 	event := EventEnvelope{
-		EventType: "test.event",
+		EventType:    "test.event",
 		SourceModule: "test", SubjectRef: "subject",
 		OccurredAt: "2026-11-06T00:00:00Z",
 		Payload:    []byte(`{"value":1,"value":2}`),
@@ -54,7 +54,7 @@ func TestCalculatePayloadFingerprintRejectsDuplicateObjectKeys(t *testing.T) {
 
 func TestVerifyPayloadFingerprint(t *testing.T) {
 	event := EventEnvelope{
-		EventType: "test.event",
+		EventType:    "test.event",
 		SourceModule: "test", SubjectRef: "subject",
 		OccurredAt: "2026-11-06T00:00:00Z", Payload: []byte(`{"value":1}`),
 	}
