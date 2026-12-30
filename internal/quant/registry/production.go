@@ -3,14 +3,14 @@ package registry
 import "encoding/json"
 
 const (
-	ProductionSMA20Code             = "sma"
-		ProductionSMA20Unit             = "CNY/share"
+	ProductionSMA20Code = "sma"
+	ProductionSMA20Unit = "CNY/share"
 )
 
 const productionSMA20ParametersSchema = "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:kasign:quant:sma\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"window\"],\"properties\":{\"window\":{\"type\":\"integer\",\"const\":20}}}"
 
-// NewProductionRegistry 返回当前可执行的 Quant 指标 Registry。
-// SMA20 使用 Data 下发的来源 Close Token 做精确 Decimal 运算；不舍入，结果精度上限由输入 Token 长度推导。
+// NewProductionRegistry 构建并冻结唯一的当前指标定义集合。
+// SMA20 使用 Data 下发的来源 Close Token 做精确 Decimal 运算，不舍入。
 func NewProductionRegistry() (*Registry, error) {
 	registry := New()
 	entry := Entry{
@@ -23,26 +23,18 @@ func NewProductionRegistry() (*Registry, error) {
 			RoundingMode:      "exact",
 			Tolerance:         json.RawMessage("\"0\""),
 		},
-		Range:            NumericRange{Unbounded: true},
+		Range: NumericRange{Unbounded: true},
 		InputRequirements: []InputRequirement{{
-			Fields:           []string{"close"},
-			Interval:         "1d",
-			Adjustment:       "none",
-			PIT:              true,
-			Quality:          []string{"valid"},
-			RequiresSnapshot: true,
+			Fields: []string{"close"}, Interval: "1d", Adjustment: "none",
+			PIT: true, Quality: []string{"valid"}, RequiresSnapshot: true,
 		}},
 		ParametersSchema: json.RawMessage(productionSMA20ParametersSchema),
 		QualityPolicy: QualityPolicy{
-			MinimumCoverage:       1,
-			MissingHandling:       "reject",
-			QualityStates:         []string{"valid"},
-			UnavailableConditions: []string{"insufficient_data"},
+			MinimumCoverage: 1, MissingHandling: "reject",
+			QualityStates: []string{"valid"}, UnavailableConditions: []string{"insufficient_data"},
 		},
 		SampleCount: SampleCountPolicy{
-			RequiredInMetric: true,
-			Unit:             "bar",
-			CountingRule:     "window_bars",
+			RequiredInMetric: true, Unit: "bar", CountingRule: "window_bars",
 		},
 		SupportsInterval: false,
 	}
