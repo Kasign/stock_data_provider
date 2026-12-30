@@ -60,7 +60,7 @@ type Quote struct {
 	RequestID          string          `json:"request_id,omitempty"`
 }
 
-// DailyBarExactValues keeps exact decimal values for Data v2. OHLC are the final values after the requested adjustment; RawVolume/RawAmount retain the source values before unit normalization.
+// DailyBarExactValues keeps exact decimal values for daily bars. OHLC are the final values after the requested adjustment; RawVolume/RawAmount retain the source values before unit normalization.
 type DailyBarPrecisionEvidenceKind string
 
 const (
@@ -145,7 +145,7 @@ type DailyBar struct {
 	FallbackFrom                          string          `json:"fallback_from,omitempty"`
 	FallbackReason                        string          `json:"fallback_reason,omitempty"`
 	RequestID                             string          `json:"request_id,omitempty"`
-	// ExactValues 保留 DailyBars v2 所需的精确值；只进入 Data revision metadata，不暴露到旧 HTTP JSON。
+	// ExactValues 保留日线数据所需的精确值；只进入 Data revision metadata，不暴露到 HTTP JSON。
 	ExactValues *DailyBarExactValues `json:"-"`
 }
 

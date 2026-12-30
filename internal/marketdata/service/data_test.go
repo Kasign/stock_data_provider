@@ -314,6 +314,27 @@ func validQuote(source string) *model.Quote {
 	qt := now
 	return &model.Quote{Symbol: "600519.SH", Name: "贵州茅台", CurrentPrice: &p, Change: &change, ChangePercent: &pct, Open: &open, High: &high, Low: &low, PrevClose: &prev, Volume: &vol, Amount: &amount, QuoteTime: &qt, FetchedAt: now, NormalizedAt: now, Source: source, SourceVersion: source + "-quote-v1", VolumeUnit: "shares", AmountUnit: "CNY", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid}
 }
+func TestQuoteIgnoresLegacyVersionedCacheKey(t *testing.T) {
+	mem := newMemoryCache()
+	legacy := validQuote("eastmoney")
+	payload, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem.values["md:v4:quote:600519.SH"] = payload
+
+	fresh := validQuote("tencent")
+	svc := New([]provider.Provider{fakeProvider{name: "tencent", quote: fresh}}, mem, nil,
+		time.Second, time.Second, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	got, hit, err := svc.Quote(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("legacy cache key must not be read: hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "tencent" {
+		t.Fatalf("expected a fresh quote from the current Provider, got %+v", got)
+	}
+}
+
 func TestHasIdentifiableSourceVersion(t *testing.T) {
 	for _, value := range []string{"", "  ", "unknown", " UNKNOWN ", "UnKnOwN"} {
 		if hasIdentifiableSourceVersion(value) {
@@ -871,7 +892,7 @@ func dailyBarFixtureForTest(sourceVersion, tradeDate string) model.DailyBar {
 	// 测试样本的来源身份必须与其 source_version 对应，避免被生产契约校验误判为跨 Provider 数据。
 	source := strings.SplitN(strings.TrimSpace(sourceVersion), "-", 2)[0]
 	if source != "eastmoney" && source != "tencent" && source != "pytdx" {
-		// unknown/placeholder 版本样本用于验证版本拒绝路径，默认归属主 Provider，避免身份错误掩盖版本校验。
+		// unknown/placeholder 来源版本样本用于验证来源版本拒绝路径，默认归属主 Provider，避免身份错误掩盖版本校验。
 		source = "eastmoney"
 	}
 	return model.DailyBar{
@@ -879,6 +900,28 @@ func dailyBarFixtureForTest(sourceVersion, tradeDate string) model.DailyBar {
 		Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount,
 		AdjustmentBasis: model.AdjustmentForward, Source: source, SourceVersion: sourceVersion,
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityDegraded,
+	}
+}
+
+func TestDailyBarsIgnoresLegacyVersionedCacheKey(t *testing.T) {
+	mem := newMemoryCache()
+	legacy := dailyBarFixtureForTest("eastmoney-daily-bars-v1", "2026-10-20")
+	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{legacy}, "warnings": []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem.values["md:v5:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
+
+	fresh := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
+	fresh.Source = "tencent"
+	svc := New([]provider.Provider{fakeProvider{name: "tencent", bars: []model.DailyBar{fresh}}}, mem, nil,
+		time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	bars, hit, _, err := svc.DailyBars(context.Background(), "600519.SH", "2026-10-20", "2026-10-20", 1, model.AdjustmentForward)
+	if err != nil || hit {
+		t.Fatalf("legacy cache key must not be read: hit=%v err=%v", hit, err)
+	}
+	if len(bars) != 1 || bars[0].Source != "tencent" {
+		t.Fatalf("expected fresh daily bars from the current Provider, got %+v", bars)
 	}
 }
 
@@ -2229,6 +2272,31 @@ func stockBasicIdentityFixtureForTest(symbol string) *model.StockBasic {
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney",
 		SourceVersion: "eastmoney-stock-basic-v2", FetchedAt: time.Now().UTC(),
 		QualityStatus: model.QualityDegraded,
+	}
+}
+
+func TestStockBasicIgnoresLegacyVersionedCacheKey(t *testing.T) {
+	legacy := stockBasicIdentityFixtureForTest("600519.SH")
+	encoded, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem := newMemoryCache()
+	mem.values["md:v1:stock-basic:600519.SH"] = encoded
+
+	fresh := stockBasicIdentityFixtureForTest("600519.SH")
+	fresh.Source = "tushare"
+	fresh.SourceVersion = "tushare-stock-basic-v1"
+	current := &stockBasicFakeProvider{name: "tushare", item: fresh}
+	svc := NewWithCapabilities([]provider.NamedProvider{current}, nil, nil, mem, nil,
+		time.Second, time.Minute, 120, 2000, ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
+	svc.SetStockBasicProviders([]provider.StockBasicProvider{current})
+	got, hit, err := svc.StockBasic(context.Background(), "600519.SH")
+	if err != nil || hit {
+		t.Fatalf("legacy cache key must not be read: hit=%v err=%v", hit, err)
+	}
+	if got == nil || got.Source != "tushare" || current.calls != 1 {
+		t.Fatalf("expected a fresh stock-basic record from the current Provider, got %+v calls=%d", got, current.calls)
 	}
 }
 
