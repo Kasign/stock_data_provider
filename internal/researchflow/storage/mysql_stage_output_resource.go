@@ -93,7 +93,7 @@ func persistStageOutputResources(
 			resource_ref, run_ref, stage_ref, attempt_ref, resource_kind, stage_code,
 			registry_fingerprint, output_type,
 			schema_ref, content, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			ref, runRef, stageRef, attemptRef, kind, output.Envelope.StageCode,
 			output.RegistryFingerprint,
 			output.Envelope.OutputType, schemaRef, string(content), createdAt)
