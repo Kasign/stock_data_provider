@@ -1,14 +1,16 @@
-## 2026-12-30 内部技术版本清理续进度（OpenAPI / Research Schema）
+## 2026-12-30 内部技术版本清理续进度（Data）
 
-- **代码基线**：本轮从 `repair_all` HEAD `46e07075d1ed2f9eea2a14756a1dc1eb50a15ee7` 接续；当前文档提交基线为 `33ae3153f9708b67155b5c5a63f6dec8ad27acba`。
+- **代码基线**：Data 清理代码提交：`ab2156137628912b183b00fc86ce6c2bd4dc4b9e`、`20db19c95afe7d12c7b58b77c87d5f32308b2b08`、`1b87ce9e01e1153bc1c35daf0d923a959685fae1`。
 - **OpenAPI 当前结构收敛**：修复 Data Owner Policy、News Evidence、Owner Session、Researchflow 四份 OpenAPI 中仍指向已删除版本化 JSON Schema 的引用；全部改为当前无版本文件名。Researchflow CreateRun 删除旧请求 Schema 的 `oneOf` 双版本入口，OpenAPI 说明不再宣称保留历史 DTO 版本。
 - **Research Schema 收敛**：RSC-CTR-001 以当前 Evidence 结构（包含 discovery_provider、publisher_name、publisher_domain、published_date）作为唯一 Schema/Golden；RSC-CTR-002 的 Claim/Hypothesis、ResearchEvent、Scenario 也改为稳定无版本文件名和 `$id`。删除旧 Evidence Schema/Golden 及旧版文件名；当前 Golden 与当前 Schema 的必填字段已核对。
 - **业务版本保留**：Evidence 的 source_version、ClaimVersion、EventVersion、ScenarioVersion 等实际来源/领域记录身份保留；Run/Stage.version 继续作为 CAS 并发状态版本。它们不是 Schema 版本。
 - **数据库/API 基线核对**：Server 只有一个 `bootstrapDatabase` 初始化入口，按模块当前 `SchemaStatements()` 顺序初始化并校验；未发现 Migration Runner、Migration History 表或 SQL Migration 文件。HTTP Router 当前注册无版本前缀的 `/api/...` 路径。
 - **提交**：`3913284130012b20e228ae1a81c550d34de96d76`（修复 OpenAPI 引用）；`33ae3153f9708b67155b5c5a63f6dec8ad27acba`（收敛 Research 当前 Schema/Golden）。
-- **Data 版本审查发现**：`NormalizationVer` 由内部 `normalize.Version = "4"` 写入，并用于拒绝旧缓存/旧 Provider DTO；`AdjustmentAlgorithmVersion` 由 `adjustment_rebuild.go` 硬编码为 `cumulative_affine_adjustment_v2`，不是外部 Provider 版本。二者属于内部算法标识，下一步核对其对缓存正确性的真实作用，再决定直接删除并要求重建数据，还是保留必要的内容事实；不得误称为外部版本。
-- **待办**：完成 Data 内部标准化/复权算法版本审查与生产者、缓存、API、测试同步清理；清理 Quant-Research 旧 DTO 设计稿及其他过时文档；全量 Required Checks、Integration CI、Go Test Suite 尚待本轮最新 HEAD 完成，当前不宣称通过。
-- **验收边界**：数据库结构可清空重建；本轮未做数据库清空或 NAS 部署。CI 通过不代表真实 Provider、LLM 或真实 Run 已完成现场验收。
+- **Data 内部版本清理完成**：从 Quote、DailyBar、StockBasic 模型、所有 Provider 适配器、DataService 校验/缓存/历史序列分组及 HTTP/OpenAPI 中删除 `NormalizationVer` / `normalization_version`；删除 `normalize.Version`。删除内部 `AdjustmentAlgorithmVersion` / `adjustment_algorithm_version`，复权方法名改为稳定的语义标识（如 `cumulative_affine_adjustment`、`tushare_adj_factor_qfq/hfq`）。
+- **缓存处理**：MarketData 缓存键从 `md:vN:*` 收敛为无版本的 `md:*`；旧命名空间不再读取，遗留 Redis 键由 TTL 自然过期，不做双轨兼容。缓存有效性继续由来源、来源版本、证券、复权口径、质量和时间戳校验。
+- **业务事实保留**：Provider `source_version`、复权因子来源/来源版本、因子 revision/set/reference Hash、复权口径与参考日期、PIT 时间、采集/入库时间、Run/Stage CAS 均保留。数据库无新增迁移；不再用内部标准化版本拒绝历史记录。
+
+- **待验收**：`1b87ce9` 已补齐 Provider 和 Repository 测试中的残留字段，并修复首轮 CI 暴露的 gofmt 问题；该 SHA 的 Required Checks、Integration CI、Go Test Suite 仍需重新确认。未完成前不宣称通过。数据库结构可清空重建；本轮未做 NAS 部署。CI 通过不代表真实 Provider、LLM 或真实 Run 已完成现场验收。
 
 ---
 
