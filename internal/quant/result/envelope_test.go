@@ -486,7 +486,7 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 		MetricCode: "sma", Value: json.RawMessage("10.5"), Unit: "CNY",
 		Period: "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
-		CalculationVersion: "sma.v1", SampleCount: &count,
+SampleCount: &count,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}})
 	if err != nil {
@@ -495,7 +495,7 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "5d", QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion: "sma.v1", ParameterFingerprint: "sha256:sma-parameters",
+ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 	}
 	record, err := BuildRecord(input, payload)
@@ -535,7 +535,7 @@ func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
 		MetricCode: "sma", Value: json.RawMessage("10.5"), Unit: "CNY",
 		Period: "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
-		CalculationVersion: "sma.v1", SampleCount: &count,
+SampleCount: &count,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}})
 	if err != nil {
@@ -544,7 +544,7 @@ func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "10d", QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion: "sma.v1", ParameterFingerprint: "sha256:sma-parameters",
+ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"snapshot:sma"},
 	}
 	if _, err := BuildRecord(input, payload); !errors.Is(err, ErrInvalidEnvelope) {
