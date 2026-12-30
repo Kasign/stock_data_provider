@@ -17,7 +17,6 @@ import (
 type quantStageAssociationSpec struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	PayloadValidator        func(json.RawMessage) error
@@ -62,7 +61,7 @@ func quantStageAssociationSpecs() []quantStageAssociationSpec {
 	for _, descriptor := range declaration.OutputRegistries {
 		for _, entry := range descriptor.Entries {
 			specs = append(specs, quantStageAssociationSpec{
-				StageCode: entry.StageCode, OutputType: entry.OutputType, SchemaVersion: entry.SchemaVersion,
+				StageCode: entry.StageCode, OutputType: entry.OutputType,
 				PayloadSchemaRef: entry.PayloadSchemaRef, QualitySummarySchemaRef: entry.QualitySummarySchemaRef,
 				PayloadValidator: entry.PayloadValidator, QualitySummaryValidator: entry.QualitySummaryValidator,
 			})
@@ -101,7 +100,7 @@ func quantStageAssociationSpecFor(stageCode string) (quantStageAssociationSpec, 
 
 func (spec quantStageAssociationSpec) expectation() researchflowbootstrap.StageOutputExpectation {
 	return researchflowbootstrap.StageOutputExpectation{
-		StageCode: spec.StageCode, OutputType: spec.OutputType, SchemaVersion: spec.SchemaVersion,
+		StageCode: spec.StageCode, OutputType: spec.OutputType,
 		SchemaRef: spec.PayloadSchemaRef, QualitySummarySchemaRef: spec.QualitySummarySchemaRef,
 		PayloadValidator: spec.PayloadValidator, QualitySummaryValidator: spec.QualitySummaryValidator,
 	}

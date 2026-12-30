@@ -20,7 +20,6 @@ import (
 	notificationstorage "example.com/stock-analysis-flow/internal/notification/storage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
 
 type failOnceNotificationReceiver struct {
@@ -82,16 +81,15 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 	defer db.Close()
 	db.SetMaxOpenConns(8)
 
-	migrations := servermigration.NewRegistry()
-	if err := migrations.Register(researchflowstorage.MigrationNamespace, researchflowstorage.Migrations()); err != nil {
-		t.Fatalf("register Researchflow migrations: %v", err)
-	}
-	if err := migrations.Register("notification", notificationstorage.Migrations()); err != nil {
-		t.Fatalf("register Notification migrations: %v", err)
-	}
-	if _, err := migrations.RunWithReport(ctx, db); err != nil {
-		t.Fatalf("apply Researchflow and Notification migrations: %v", err)
-	}
+	if err := applyRelaySchemaStatements(ctx, db, researchflowstorage.SchemaStatements(), notificationstorage.SchemaStatements()); err != nil {
+		t.Fatalf("initialize Researchflow and Notification schema: %v", err)
+}
+if err := researchflowstorage.ValidateSchema(ctx, db); err != nil {
+	t.Fatalf("validate Researchflow schema: %v", err)
+}
+if err := notificationstorage.ValidateSchema(ctx, db); err != nil {
+	t.Fatalf("validate Notification schema: %v", err)
+}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	runRef := fmt.Sprintf("run_ntf_%d", now.UnixNano())

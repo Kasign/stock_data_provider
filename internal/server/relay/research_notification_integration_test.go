@@ -19,8 +19,18 @@ import (
 	researchcontext "example.com/stock-analysis-flow/internal/research/context"
 	researchevidence "example.com/stock-analysis-flow/internal/research/evidence"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
+
+func applyRelaySchemaStatements(ctx context.Context, db *sql.DB, groups ...[]string) error {
+	for groupIndex, statements := range groups {
+		for statementIndex, statement := range statements {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				return fmt.Errorf("initialize relay schema group %d statement %d: %w", groupIndex+1, statementIndex+1, err)
+			}
+		}
+	}
+	return nil
+}
 
 type relayIntegrationContextRepository struct{}
 
@@ -79,16 +89,15 @@ func TestResearchOutboxRelayMariaDB(t *testing.T) {
 		t.Fatalf("ping MariaDB: %v", err)
 	}
 
-	migrations := servermigration.NewRegistry()
-	if err := migrations.Register(researchstorage.MigrationNamespace, researchstorage.Migrations()); err != nil {
-		t.Fatalf("register Research migrations: %v", err)
-	}
-	if err := migrations.Register("notification", notificationstorage.Migrations()); err != nil {
-		t.Fatalf("register Notification migrations: %v", err)
-	}
-	if _, err := migrations.RunWithReport(ctx, db); err != nil {
-		t.Fatalf("apply Research and Notification migrations: %v", err)
-	}
+	if err := applyRelaySchemaStatements(ctx, db, researchstorage.SchemaStatements(), notificationstorage.SchemaStatements()); err != nil {
+		t.Fatalf("initialize Research and Notification schema: %v", err)
+}
+if err := researchstorage.ValidateSchema(ctx, db); err != nil {
+	t.Fatalf("validate Research schema: %v", err)
+}
+if err := notificationstorage.ValidateSchema(ctx, db); err != nil {
+	t.Fatalf("validate Notification schema: %v", err)
+}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	clock := func() time.Time { return now }
