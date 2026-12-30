@@ -38,7 +38,6 @@ type EvidenceSnapshot struct {
 	FiltersFingerprint    string                 `json:"filters_fingerprint"`
 	PageSize              int                    `json:"page_size"`
 	SystemAsOf            time.Time              `json:"system_as_of"`
-	SortVersion           string                 `json:"sort_version"`
 	CreatedAt             time.Time              `json:"created_at"`
 	ExpiresAt             time.Time              `json:"expires_at"`
 	Items                 []EvidenceSnapshotItem `json:"items"`
@@ -52,7 +51,6 @@ func (s EvidenceSnapshot) Validate() error {
 		!validEvidenceContentLevel(s.RequestedContentLevel) ||
 		len(s.FiltersFingerprint) != sha256.Size*2 || s.FiltersFingerprint != strings.ToLower(s.FiltersFingerprint) ||
 		s.PageSize < 1 || s.PageSize > 100 ||
-		s.SortVersion != evidenceSortVersion ||
 		s.SystemAsOf.IsZero() || !validEvidenceUTC(s.SystemAsOf) ||
 		s.CreatedAt.IsZero() || !validEvidenceUTC(s.CreatedAt) ||
 		s.ExpiresAt.IsZero() || !validEvidenceUTC(s.ExpiresAt) ||
