@@ -231,7 +231,7 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 		DelistingStatus: string(record.DelistingStatus),
 		TradingDayKnown: record.TradingDayKnown, IsTradingDay: record.IsTradingDay,
 		QualityStatus: app.QualityStatus(record.QualityStatus), QualityReasons: cloneStrings(record.QualityReasons),
-		Source:     record.Source, SourceVersion: record.SourceVersion,
+		Source: record.Source, SourceVersion: record.SourceVersion,
 		AvailableAt: clonePointer(record.AvailableAt), SystemObservedAt: clonePointer(record.SystemObservedAt),
 	}, nil
 }
@@ -360,14 +360,14 @@ func (r *Reader) GetDailyBars(ctx context.Context, query app.DailyBarsQuery) (ap
 	}
 	warnings = dedupeReaderStrings(append(append([]string(nil), warnings...), evidence.Warnings...))
 	result := app.DailyBarsSnapshot{
-		Symbol:     query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
-		QualityStatus:     aggregateQuality(bars, warnings), Warnings: cloneStrings(warnings),
+		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
+		QualityStatus: aggregateQuality(bars, warnings), Warnings: cloneStrings(warnings),
 		SystemObservedAtCutoff: clonePointer(query.SystemObservedAtCutoff),
 		CoverageEvidence: app.DailyBarCoverageEvidence{
 			CalendarQualityStatus: app.QualityStatus(evidence.CalendarQualityStatus),
 			ExpectedTradingDays:   evidence.ExpectedTradingDays, MinimumRequiredBars: evidence.MinimumRequiredBars,
-			CoverageBasis:         evidence.CoverageBasis, CoverageSufficient: evidence.CoverageSufficient,
-			Warnings:              cloneStrings(evidence.Warnings),
+			CoverageBasis: evidence.CoverageBasis, CoverageSufficient: evidence.CoverageSufficient,
+			Warnings: cloneStrings(evidence.Warnings),
 		},
 		Bars: make([]app.DailyBar, 0, len(bars)),
 	}

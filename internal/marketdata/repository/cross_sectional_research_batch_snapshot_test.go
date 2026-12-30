@@ -121,7 +121,7 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 			PayloadKind:  app.CrossSectionalResearchPayloadKind,
 			DecisionDate: decisionDate, DecisionAsOf: decisionDate + "T08:00:00Z",
 			ResearchSystemAsOf: "2026-12-27T08:00:00Z", HistoryStartDate: "2026-12-24",
-			OutcomeEndDate: outcomeDate,
+			OutcomeEndDate:         outcomeDate,
 			FeatureAdjustmentBasis: app.AdjustmentNone, FeatureAdjustmentReferenceDate: decisionDate,
 			FeatureAdjustmentMethod: "none",
 			OutcomeAdjustmentBasis:  app.AdjustmentNone, OutcomeAdjustmentReferenceDate: outcomeDate,
@@ -138,11 +138,11 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 				},
 				OutcomeBaseClose: &baseClose, OutcomeBaseTradeDate: decisionDate,
 				OutcomeBaseAdjustmentBasis: app.AdjustmentNone, OutcomeBaseSourceRef: "provider-a",
-				OutcomeBaseQualityStatus:   app.QualityValid,
+				OutcomeBaseQualityStatus:    app.QualityValid,
 				OutcomeBaseEvidence:         &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: baseClose},
 				OutcomeBaseAdjustmentMethod: "none",
 				FeatureBars:                 featureBars,
-				OutcomeBars:                 []app.CrossSectionalResearchBar{{
+				OutcomeBars: []app.CrossSectionalResearchBar{{
 					TradeDate: outcomeDate, Close: &outcomeClose,
 					AdjustmentBasis: app.AdjustmentNone, AdjustmentMethod: "none",
 					TradingStatus: "traded", SourceRef: "provider-a", ProviderCode: "provider-a",
@@ -165,10 +165,10 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 		return snapshot
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
-		PayloadKind:        app.CrossSectionalResearchBatchPayloadKind,
-		CallerRef:          "principal:service:quant", PurposeCode: "quant_analysis",
+		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef:   "principal:service:quant", PurposeCode: "quant_analysis",
 		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
-		Snapshots:          []app.CrossSectionalResearchSnapshot{
+		Snapshots: []app.CrossSectionalResearchSnapshot{
 			buildChild("2026-12-24", "2026-12-25"),
 			buildChild("2026-12-25", "2026-12-26"),
 		},

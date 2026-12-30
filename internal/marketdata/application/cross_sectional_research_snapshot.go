@@ -209,7 +209,7 @@ func (c *CrossSectionalResearchSnapshotCreator) CreateBatch(
 		ResearchSystemAsOf: request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		TradingCalendarRef: calendar.CalendarRef,
 		Snapshots:          make([]app.CrossSectionalResearchSnapshot, 0, len(request.Decisions)),
-		QualityStatus:   app.QualityValid, Warnings: []string{},
+		QualityStatus:      app.QualityValid, Warnings: []string{},
 	}
 	for _, decision := range request.Decisions {
 		if err := ctx.Err(); err != nil {
@@ -279,15 +279,15 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 	}
 
 	payload := app.CrossSectionalResearchPayload{
-		PayloadKind:             app.CrossSectionalResearchPayloadKind,
+		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
 		DecisionDate:                   request.DecisionDate,
 		DecisionAsOf:                   request.DecisionAsOf.UTC().Format(time.RFC3339Nano),
 		ResearchSystemAsOf:             request.ResearchSystemAsOf.UTC().Format(time.RFC3339Nano),
 		HistoryStartDate:               request.HistoryStartDate,
 		OutcomeEndDate:                 request.OutcomeEndDate,
-		FeatureAdjustmentBasis:       request.FeatureAdjustmentBasis,
+		FeatureAdjustmentBasis:         request.FeatureAdjustmentBasis,
 		FeatureAdjustmentReferenceDate: request.DecisionDate,
-		OutcomeAdjustmentBasis:       request.OutcomeAdjustmentBasis,
+		OutcomeAdjustmentBasis:         request.OutcomeAdjustmentBasis,
 		OutcomeAdjustmentReferenceDate: request.OutcomeEndDate,
 		TradingCalendarRef:             calendar.CalendarRef,
 		FeatureTradingDates:            featureDates,
@@ -296,7 +296,7 @@ func (c *CrossSectionalResearchSnapshotCreator) buildSnapshot(
 		UniverseComplete:               true,
 		ExpectedMemberCount:            len(symbols),
 		Securities:                     make([]app.CrossSectionalResearchSecurity, 0, len(symbols)),
-		QualityStatus:               app.QualityValid,
+		QualityStatus:                  app.QualityValid,
 		Warnings:                       []string{},
 	}
 	sourceVersions := map[string]string{}
@@ -408,7 +408,7 @@ func (c *CrossSectionalResearchSnapshotCreator) readCrossSectionalSecurity(
 		Symbol:           symbol,
 		StatusOnDecision: "historical_identity_unavailable",
 		SourceRef:        "explicit_symbols",
-		QualityStatus: app.QualityDegraded,
+		QualityStatus:    app.QualityDegraded,
 	}
 	security := app.CrossSectionalResearchSecurity{
 		Membership: membership, FeatureBars: []app.CrossSectionalResearchBar{},

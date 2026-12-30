@@ -98,7 +98,7 @@ func TestCrossSectionalCreatorKeepsExplicitMemberWhenHistoricalIdentityIsMissing
 	}
 	_, security, _, warnings := creator.readCrossSectionalSecurity(context.Background(), "000001", CrossSectionalResearchCreateRequest{
 		DecisionDate: "2026-12-24", HistoryStartDate: "2020-01-01", OutcomeEndDate: "2026-12-26",
-		DecisionAsOf: time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		DecisionAsOf:           time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
 		ResearchSystemAsOf:     time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentBasis: app.AdjustmentNone,
 	}, nil, nil)
@@ -129,13 +129,13 @@ func crossSectionalTestBar(date string, basis app.AdjustmentBasis) app.DailyBar 
 		EvidenceKind: "observed_token", SourceToken: "10.25", SourceFractionDigits: &fractionDigits,
 	}
 	return app.DailyBar{
-		Symbol:      "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
-		AdjustmentMethod:        "test-adjustment-method", Source: "baostock", SourceVersion: "interface-v1",
+		Symbol: "600000", TradeDate: date, Period: "1d", AdjustmentBasis: basis,
+		AdjustmentMethod: "test-adjustment-method", Source: "baostock", SourceVersion: "interface-v1",
 		AdjustmentReferenceDate: crossSectionalTestReferenceDate(basis),
 		QualityStatus:           app.QualityValid,
 		ExactValues: &app.DailyBarExactValues{
-			Open:         "10.20", High: "10.30", Low: "10.10", Close: "10.25",
-			RawVolume:    "1000", AmountCNY: stringPointer("10250"),
+			Open: "10.20", High: "10.30", Low: "10.10", Close: "10.25",
+			RawVolume: "1000", AmountCNY: stringPointer("10250"),
 			OpenEvidence: evidence, HighEvidence: evidence, LowEvidence: evidence, CloseEvidence: evidence,
 		},
 	}
@@ -169,8 +169,8 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *test
 		return app.CrossSectionalResearchSecurity{
 			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
-				Symbol:     symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
-				SourceRef:  "explicit_symbols", QualityStatus: app.QualityValid,
+				Symbol: symbol, StatusOnDecision: "listing_date_on_or_before_decision_date",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityValid,
 			},
 			OutcomeBaseClose: &closeValue, OutcomeBaseTradeDate: "2026-12-24", OutcomeBaseAdjustmentBasis: app.AdjustmentForward,
 			OutcomeBaseSourceRef: "provider-a", OutcomeBaseQualityStatus: app.QualityValid,
@@ -192,7 +192,7 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *test
 		OutcomeAdjustmentBasis: app.AdjustmentForward,
 		FeatureTradingDates:    []string{"2026-12-24"},
 		OutcomeTradingDates:    []string{"2026-12-25"},
-		Securities:             []app.CrossSectionalResearchSecurity{
+		Securities: []app.CrossSectionalResearchSecurity{
 			makeSecurity("600000.SH", "feature-method-a", "outcome-method-a"),
 			makeSecurity("600001.SH", "feature-method-b", "outcome-method-b"),
 		},
@@ -213,8 +213,8 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsEachSecuritySeries(t *test
 func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMissing(t *testing.T) {
 	payload := app.CrossSectionalResearchPayload{
 		PayloadKind:                    app.CrossSectionalResearchPayloadKind,
-		DecisionDate:         "2026-12-24",
-		DecisionAsOf:         "2026-12-24T08:00:00Z",
+		DecisionDate:                   "2026-12-24",
+		DecisionAsOf:                   "2026-12-24T08:00:00Z",
 		ResearchSystemAsOf:             "2026-12-27T08:00:00Z",
 		HistoryStartDate:               "2026-12-24",
 		OutcomeEndDate:                 "2026-12-25",
@@ -232,8 +232,8 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMis
 		Securities:                     []app.CrossSectionalResearchSecurity{{
 			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
-				Symbol:     "600000.SH", StatusOnDecision: "historical_identity_unavailable",
-				SourceRef:  "explicit_symbols", QualityStatus: app.QualityDegraded,
+				Symbol: "600000.SH", StatusOnDecision: "historical_identity_unavailable",
+				SourceRef: "explicit_symbols", QualityStatus: app.QualityDegraded,
 			},
 			FeatureBars:    []app.CrossSectionalResearchBar{},
 			OutcomeBars:    []app.CrossSectionalResearchBar{},
