@@ -49,7 +49,7 @@ func quantTrendEvidence(t *testing.T, values [4]string, longAvailable bool) []me
 		evidence[index] = metric.Metric{
 			MetricCode: codes[index], Value: value, Unit: "ratio", Period: periods[index],
 			SystemAsOf: "2026-11-20T08:00:00Z", QualityStatus: metric.QualityValid,
-			MetricStatus: status, CalculationVersion: "1.0.0", SampleCount: &sampleCount,
+			MetricStatus: status, SampleCount: &sampleCount,
 			LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 		}
 	}
@@ -67,7 +67,7 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 				Phase: trend.PhaseUnknown, Period: trend.CloseTrendPeriod,
 				EvidenceMetrics: quantTrendEvidence(t, [4]string{"0.0325", "0.011", "0.048", "0.092"}, true),
 				ConflictRefs:    []string{}, QualityStatus: trend.QualityValid,
-				SystemAsOf: "2026-11-20T08:00:00Z", AlgorithmVersion: trend.CloseTrendAlgorithmVersion,
+				SystemAsOf: "2026-11-20T08:00:00Z",
 			},
 		},
 		quality: quantstage.TrendQualitySummary{
