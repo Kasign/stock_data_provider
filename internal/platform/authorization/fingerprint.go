@@ -24,8 +24,8 @@ type policyVersion struct {
 }
 
 type policySnapshot struct {
-	SnapshotRef   string          `json:"snapshot_ref"`
-	Policies      []policyVersion `json:"policies"`
+	SnapshotRef string          `json:"snapshot_ref"`
+	Policies    []policyVersion `json:"policies"`
 }
 
 // VerifyFingerprint verifies the GOV-CTR-006 decision fingerprint.
