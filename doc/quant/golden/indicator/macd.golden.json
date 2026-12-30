@@ -1,8 +1,6 @@
 {
   "fixture_type": "synthetic_fixture",
-  "schema_version": "1.0.0",
   "indicator_code": "macd",
-  "algorithm_version": "1.0.0",
   "parameters": {
     "fast_window": 2,
     "slow_window": 3,
