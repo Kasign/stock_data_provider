@@ -294,7 +294,7 @@ try {
       // Return an explicit disabled response so unrelated feature tests remain unauthenticated.
       if (pathname.endsWith("/api/owner/setup") && route.request().method() === "GET") {
         return json(404, {
-          schema_version: "1.0.0",
+
           error: { class: "not_found", code: "server.owner_session_disabled", message: "Owner Session disabled", retryable: false }
         });
       }
