@@ -1,12 +1,11 @@
 {
-  "result_id": "quant_result:sha256:6206e8d775b1315bdc62b145840c7ef5fc887b10a250ea45de7f05f682f312ad",
+  "result_id": "quant_result:sha256:e70448716350f477958a81f1e28fd0e9b46ee9317e9dc6746cab8e971744c98b",
   "result_type": "factor",
   "scope": "stock",
   "security_id": "600000.SH",
   "system_as_of": "2026-11-23T00:00:00Z",
   "trade_date": "2026-11-23",
   "period": "20d",
-  "algorithm_version": "1.0.0",
   "parameter_fingerprint": "sha256:factor-parameters",
   "input_snapshot_refs": [
     "data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -22,7 +21,6 @@
     "system_as_of": "2026-11-23T00:00:00Z",
     "quality_status": "valid",
     "metric_status": "available",
-    "calculation_version": "1.0.0",
     "sample_count": 20,
     "lower_bound": null,
     "upper_bound": null
