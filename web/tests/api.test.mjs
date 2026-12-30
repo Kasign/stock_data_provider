@@ -125,7 +125,7 @@ test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async ()
     return jsonResponse({
       run_ref: "run-1",
       stage_code: "quant.strategy.evaluate", output_type: "quant.strategy_evaluation",
-      output_payload: {
+      payload: {
         run_ref: "run-1", strategy_ref: "strategy_demo",
         security_id: "600519.SH", trade_date: "2026-11-27",
         system_as_of: "2026-11-27T15:00:00Z",
