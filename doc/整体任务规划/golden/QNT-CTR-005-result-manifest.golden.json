@@ -1,7 +1,7 @@
 {
   "manifest": {
-    "result_id": "quant_result:sha256:35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
-    "manifest_fingerprint": "35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91",
+    "result_id": "quant_result:sha256:cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348",
+    "manifest_fingerprint": "cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348",
     "result_type": "stock",
     "scope": "stock",
     "security_id": "600000.SH",
@@ -29,6 +29,6 @@
     "security_id": "600000.SH",
     "system_as_of": "2026-11-06T05:02:00Z"
   },
-  "canonical_json": "{\"algorithm_version\":\"quant-test-v1\",\"input_snapshot_refs\":[\"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"parameter_fingerprint\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"period\":\"1d\",\"quality_status\":\"valid\",\"result_fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"result_status\":\"completed\",\"result_type\":\"stock\",\"scope\":\"stock\",\"security_id\":\"600000.SH\",\"system_as_of\":\"2026-11-06T05:02:00Z\"}",
-  "expected_sha256": "35e40fa8b74270b4b20ae4a3371fa140d7ac3621031d592c1727b0f812defe91"
+  "canonical_json": "{\"input_snapshot_refs\":[\"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"],\"parameter_fingerprint\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"period\":\"1d\",\"quality_status\":\"valid\",\"result_fingerprint\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"result_status\":\"completed\",\"result_type\":\"stock\",\"scope\":\"stock\",\"security_id\":\"600000.SH\",\"system_as_of\":\"2026-11-06T05:02:00Z\"}",
+  "expected_sha256": "cfb060bbdfab244997bab8c8dc2d596e35cd38b08fd1390511e3327bc04e5348"
 }
