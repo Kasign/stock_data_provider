@@ -1,6 +1,4 @@
 # SRV-CTR-003：Quant 策略 Owner HTTP API
-
-- 契约版本：2.0.0
 - 状态：生效
 - OpenAPI：[`../openapi/quant-strategy.openapi.yaml`](../openapi/quant-strategy.openapi.yaml)
 - 实现：`internal/server/bootstrap/quant_strategy_http.go`
@@ -19,7 +17,6 @@
 - POST 写请求还必须携带 CSRF Token；默认请求头为 `X-CSRF-Token`，可由 `OWNER_SESSION_CSRF_HEADER` 覆盖；仓库自带 WebUI 固定使用默认 `X-CSRF-Token`，使用默认 WebUI 时不要修改该配置。`Origin` 必须与配置的 Owner Session 公共来源一致。
 - Owner 身份由 Session Principal 注入；请求体和查询参数不得指定 Owner ID、Caller Ref 或其他主体身份。
 - 响应使用 `Cache-Control: no-store` 和 `X-Content-Type-Options: nosniff`。
-- 策略 API 成功请求和成功响应的 JSON 契约版本固定为 `schema_version: "2.0.0"`；公共 Error Envelope 仍使用 Platform 的 1.0.0。
 
 ## 3. 路由
 
@@ -36,7 +33,6 @@
 
 ```json
 {
-  "schema_version": "2.0.0",
   "definition": {
     "name": "动量策略",
     "description": "",
@@ -47,8 +43,6 @@
           {
             "rule_id": "momentum_5d",
             "metric_code": "momentum_5d",
-            "schema_version": "1.0.0",
-            "algorithm_version": "1.0.0",
             "operator": "gt",
             "threshold": "0.05"
           }
@@ -60,8 +54,6 @@
           {
             "rule_id": "momentum_20d_exit",
             "metric_code": "momentum_20d",
-            "schema_version": "1.0.0",
-            "algorithm_version": "1.0.0",
             "operator": "lt",
             "threshold": "-0.02"
           }
@@ -75,7 +67,7 @@
 ```
 
 - `definition.name` 必填，最多 120 字节；`description` 最多 2000 字节。
-- `rules` 必须是严格 RuleSet 对象，包含 `entry` 与 `exit` 两个 RuleGroup；每组独立设置 `combination`（`all` 或 `any`）和至少一条规则。每条规则包含 `rule_id`、`metric_code`、`schema_version`、`algorithm_version`、`operator`、`threshold`；两组的 `rule_id` 必须全局唯一。
+- `rules` 必须是严格 RuleSet 对象，包含 `entry` 与 `exit` 两个 RuleGroup；每组独立设置 `combination`（`all` 或 `any`）和至少一条规则。每条规则包含 `rule_id`、`metric_code`、`operator`、`threshold`；两组的 `rule_id` 必须全局唯一。
 - `operator` 支持 `gt/gte/lt/lte/eq/neq`；`threshold` 使用十进制字符串，禁止用 JSON 浮点数表达阈值。
 - `rules` 的 JSON 内容最大 64 KiB；`parameter_schema` 必须是 JSON 对象且最大 32 KiB；`default_parameters` 必须是 JSON 对象且最大 16 KiB。未知的 RuleSet/Rule 字段拒绝接收。
 - 更新请求使用 PUT，并提交完整的 `definition`；服务端直接覆盖当前策略定义。所有写请求使用 `Content-Type: application/json`；请求体受 Root Server 全局 `HTTP_MAX_REQUEST_BYTES` 限制，默认 4 MiB，可配置范围为 1 KiB–64 MiB；超限返回 413 `server.request_too_large`。
