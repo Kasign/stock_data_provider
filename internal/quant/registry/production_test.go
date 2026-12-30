@@ -10,18 +10,18 @@ func TestNewProductionRegistryFreezesExactSMA20Entry(t *testing.T) {
 	if !registry.IsFrozen() {
 		t.Fatal("production Quant Registry must be frozen")
 	}
-	entry, err := registry.LookupActive(ProductionSMA20Code)
+	entry, err := registry.LookupProductionSMA20Code)
 	if err != nil {
-		t.Fatalf("LookupActive() error = %v", err)
+		t.Fatalf("Lookup) error = %v", err)
 	}
-	if entry.AlgorithmVersion != ProductionSMA20AlgorithmVersion ||
+	if 
 		entry.ValueType != ValueTypeDecimalString || entry.Unit != ProductionSMA20Unit ||
 		entry.Precision.RoundingMode != "exact" || string(entry.Precision.Tolerance) != "\"0\"" ||
 		entry.Precision.MaxIntegerDigits != 128 || entry.Precision.MaxFractionDigits != 128 ||
 		entry.SampleCount.CountingRule != "window_bars" || !entry.SampleCount.RequiredInMetric {
 		t.Fatalf("production SMA20 Registry Entry is incomplete: %+v", entry)
 	}
-	if err := registry.Register(entry, false); err != ErrRegistryFrozen {
+	if err := registry.Register(entry); err != ErrRegistryFrozen {
 		t.Fatalf("Register() error = %v, want ErrRegistryFrozen", err)
 	}
 }
