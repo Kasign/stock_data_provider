@@ -11,7 +11,7 @@
 
 ## 1. 设计目标与边界
 
-为 Data 已有的 DailyBars v2 Snapshot 授权策略提供唯一 Root Server 管理入口。策略管理属于 Owner 管理控制面，沿用项目现有 /api/v1/owner/** 命名空间。
+为 Data 已有的 DailyBars v2 Snapshot 授权策略提供唯一 Root Server 管理入口。策略管理属于 Owner 管理控制面，沿用项目现有 /api/owner/** 命名空间。
 
 URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner 所有，也不意味着 Owner Session 自动获得 Data 读取权限。Owner Session 只证明浏览器 Owner 身份；Data Application 继续独立验证可信 Principal、策略内容和 CAS。
 
@@ -26,8 +26,8 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 
 | 方法 | 路径 | 成功状态 | 用途 | 身份 |
 |---|---|---:|---|---|
-| GET | /api/v1/owner/data/daily-bars-access-policy | 200 | 读取当前已发布策略 | owner_session |
-| POST | /api/v1/owner/data/daily-bars-access-policy/versions | 201 | 创建并发布新的不可变策略版本 | owner_session |
+| GET | /api/owner/data/daily-bars-access-policy | 200 | 读取当前已发布策略 | owner_session |
+| POST | /api/owner/data/daily-bars-access-policy/versions | 201 | 创建并发布新的不可变策略版本 | owner_session |
 
 采用 POST /versions，而不是 PUT 当前策略资源：每次发布都会新增不可变版本并 CAS 推进 current pointer；历史版本 ID 永不复用。该操作不是幂等替换，POST 语义更准确。2026-11-30 增加的 Security Status Facts 与 Order Book Facts 路由见第 12 节；第 2 节只保留最初 DailyBars 路由，不代表当前代码只有这一类路由。
 
@@ -68,7 +68,7 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 
 ## 5. GET 当前策略
 
-GET /api/v1/owner/data/daily-bars-access-policy
+GET /api/owner/data/daily-bars-access-policy
 
 成功 HTTP 200 的 JSON：
 {
@@ -95,7 +95,7 @@ GET /api/v1/owner/data/daily-bars-access-policy
 
 ## 6. POST 发布新版本
 
-POST /api/v1/owner/data/daily-bars-access-policy/versions
+POST /api/owner/data/daily-bars-access-policy/versions
 
 请求 JSON：
 {
@@ -180,12 +180,12 @@ Data Migration V9 增加 Data 自有 append-only 发布审计记录，至少包�
 
 | 方法 | 路径 | 成功状态 | 数据类 |
 |---|---|---:|---|
-| GET | /api/v1/owner/data/daily-bars-access-policy | 200 | `dailybars-v2-access` |
-| POST | /api/v1/owner/data/daily-bars-access-policy/versions | 201 | `dailybars-v2-access` |
-| GET | /api/v1/owner/data/security-status-facts-access-policy | 200 | `security-status-facts-access` |
-| POST | /api/v1/owner/data/security-status-facts-access-policy/versions | 201 | `security-status-facts-access` |
-| GET | /api/v1/owner/data/order-book-facts-access-policy | 200 | `order-book-facts-access` |
-| POST | /api/v1/owner/data/order-book-facts-access-policy/versions | 201 | `order-book-facts-access` |
+| GET | /api/owner/data/daily-bars-access-policy | 200 | `dailybars-v2-access` |
+| POST | /api/owner/data/daily-bars-access-policy/versions | 201 | `dailybars-v2-access` |
+| GET | /api/owner/data/security-status-facts-access-policy | 200 | `security-status-facts-access` |
+| POST | /api/owner/data/security-status-facts-access-policy/versions | 201 | `security-status-facts-access` |
+| GET | /api/owner/data/order-book-facts-access-policy | 200 | `order-book-facts-access` |
+| POST | /api/owner/data/order-book-facts-access-policy/versions | 201 | `order-book-facts-access` |
 
 - 请求/响应结构、策略 Schema、身份与安全要求、错误映射、事务与审计要求六条路由完全一致；差异只有绑定的 `policy_ref`。
 - 当前 HTTP Handler 绑定的策略引用为闭集：`dailybars-v2-access`、`security-status-facts-access`、`order-book-facts-access`。领域代码另已登记 `limit-pool-facts-access`，但当前 Handler 尚未注册该数据类路由；未知引用在校验层拒绝，不接受运行时任意值。
