@@ -38,7 +38,7 @@ func TestBarsRejectsFutureAsOfUsingInjectedClock(t *testing.T) {
 	now := time.Date(2026, 11, 17, 16, 0, 0, 0, time.UTC)
 	server := NewWithApplicationAndClock("forward_adjusted", ApplicationDependencies{}, nil, 0, 0, nil, httpAPIFixedClock{now: now})
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/bars/600519.SH/daily?as_of=2026-11-17T16:00:01Z", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/bars/600519.SH/daily?as_of=2026-11-17T16:00:01Z", nil)
 	server.routes().ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("future as_of status = %d, want %d; body=%s", response.Code, http.StatusBadRequest, response.Body.String())
