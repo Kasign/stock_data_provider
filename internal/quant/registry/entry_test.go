@@ -212,13 +212,10 @@ func TestRegistryRejectsDuplicateCodeAndUnknownLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := r.Register(entry); !errors.Is(err, ErrDuplicateEntry) {
-		t.Fatalf("expected ErrDuplicateVersion, got %v", err)
+		t.Fatalf("expected ErrDuplicateEntry, got %v", err)
 	}
 	if _, err := r.Lookup("unknown"); !errors.Is(err, ErrUnknownEntry) {
 		t.Fatalf("expected ErrUnknownEntry, got %v", err)
-	}
-	if _, err := r.Lookup("unknown"); !errors.Is(err, ErrUnknownEntry) {
-		t.Fatalf("expected ErrNoActiveVersion, got %v", err)
 	}
 }
 
