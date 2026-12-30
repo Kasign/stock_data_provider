@@ -60,7 +60,8 @@ type Input struct {
 	TradeDate            string
 	Period               string
 	QualityStatus        string
-	ResultStatus         string	ParameterFingerprint string
+	ResultStatus         string
+	ParameterFingerprint string
 	SystemAsOf           time.Time
 	InputSnapshotRefs    []string
 	ResultFingerprint    string
