@@ -17,7 +17,7 @@ import (
 func TestDailyBarsAsOfReturnsUnavailableWhenRevisionStorageIsDisabled(t *testing.T) {
 	handler := New("none", &service.DataService{}, nil, nil).InProcessHandler()
 	req := httptest.NewRequest(http.MethodGet,
-		"/api/v1/bars/600519.SH/daily?as_of=2026-10-01T00%3A00%3A00Z", nil)
+		"/api/bars/600519.SH/daily?as_of=2026-10-01T00%3A00%3A00Z", nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusServiceUnavailable {
@@ -30,7 +30,7 @@ func TestDailyBarsAsOfReturnsUnavailableWhenRevisionStorageIsDisabled(t *testing
 
 func TestDailyBarsAsOfRejectsInvalidTimestamp(t *testing.T) {
 	handler := New("none", &service.DataService{}, nil, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/bars/600519.SH/daily?as_of=invalid", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/bars/600519.SH/daily?as_of=invalid", nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusBadRequest {
@@ -57,9 +57,9 @@ func TestPITDatabaseQueryFailureReturnsStorageUnavailable(t *testing.T) {
 	asOf := url.QueryEscape(time.Now().UTC().Add(-time.Minute).Format(time.RFC3339Nano))
 	tradeDate := time.Now().In(time.FixedZone("Asia/Shanghai", 8*60*60)).AddDate(0, 0, -1).Format("2006-01-02")
 	paths := []string{
-		"/api/v1/bars/600519.SH/daily?as_of=" + asOf,
-		"/api/v1/stocks/600519.SH/fundamentals?year=2026&quarter=3&as_of=" + asOf,
-		"/api/v1/stocks/600519.SH/trading-status?date=" + tradeDate + "&as_of=" + asOf,
+		"/api/bars/600519.SH/daily?as_of=" + asOf,
+		"/api/stocks/600519.SH/fundamentals?year=2026&quarter=3&as_of=" + asOf,
+		"/api/stocks/600519.SH/trading-status?date=" + tradeDate + "&as_of=" + asOf,
 	}
 	for _, path := range paths {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
