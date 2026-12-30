@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-001 News Evidence HTTP API
-  version: 1.0.0
+  version: current
   description: >-
     Owner-only, read-only News Evidence query surface (DEC-PLAT-002-082).
     CallerRef, PurposeCode, RequestedContentLevel and SystemAsOf are server-injected
@@ -14,7 +14,7 @@ servers:
 security:
   - ownerSession: []
 paths:
-  /api/v1/owner/news/evidence/{news_id}:
+  /api/owner/news/evidence/{news_id}:
     get:
       operationId: getNewsEvidence
       summary: Read one immutable News Evidence item by NewsID
@@ -36,7 +36,7 @@ paths:
         '404': { $ref: '#/components/responses/PublicError' }
         '503': { $ref: '#/components/responses/PublicError' }
         '5XX': { $ref: '#/components/responses/PublicError' }
-  /api/v1/owner/news/evidence:
+  /api/owner/news/evidence:
     post:
       operationId: listNewsEvidence
       summary: Paginate a closed-filter set of News Evidence items
