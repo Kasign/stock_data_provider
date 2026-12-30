@@ -251,7 +251,7 @@ func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *te
 	handler := &researchflowHTTPHandler{stageOutputRead: reader}
 
 	request := httptest.NewRequest(http.MethodGet,
-		"/api/v1/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
+		"/api/researchflow/runs/run_strategy/stages/quant.strategy.evaluate/output", nil)
 	request.SetPathValue("run_ref", "run_strategy")
 	request.SetPathValue("stage_code", "quant.strategy.evaluate")
 	response := httptest.NewRecorder()

@@ -168,7 +168,7 @@ func TestStockQAConversationHTTPCreateListAndReadMessages(t *testing.T) {
 	repository := newStockQAHTTPTestRepository()
 	handler := newStockQAConversationTestHandler(t, repository)
 
-	createRequest := httptest.NewRequest(http.MethodPost, "/api/v1/stockqa/conversations",
+	createRequest := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations",
 		strings.NewReader(`{"schema_version":"1.0.0","title":"问股测试"}`))
 	createRequest.Header.Set("Content-Type", "application/json")
 	createResponse := httptest.NewRecorder()
@@ -202,14 +202,14 @@ func TestStockQAConversationHTTPCreateListAndReadMessages(t *testing.T) {
 	}
 
 	listResponse := httptest.NewRecorder()
-	handler.ServeHTTP(listResponse, httptest.NewRequest(http.MethodGet, "/api/v1/stockqa/conversations", nil))
+	handler.ServeHTTP(listResponse, httptest.NewRequest(http.MethodGet, "/api/stockqa/conversations", nil))
 	if listResponse.Code != http.StatusOK || !strings.Contains(listResponse.Body.String(), created.Conversation.ID) {
 		t.Fatalf("list status = %d, body = %s", listResponse.Code, listResponse.Body.String())
 	}
 
 	messagesResponse := httptest.NewRecorder()
 	handler.ServeHTTP(messagesResponse, httptest.NewRequest(http.MethodGet,
-		"/api/v1/stockqa/conversations/"+created.Conversation.ID+"/messages", nil))
+		"/api/stockqa/conversations/"+created.Conversation.ID+"/messages", nil))
 	if messagesResponse.Code != http.StatusOK || !strings.Contains(messagesResponse.Body.String(), "查询贵州茅台最近的日线") {
 		t.Fatalf("messages status = %d, body = %s", messagesResponse.Code, messagesResponse.Body.String())
 	}
@@ -232,7 +232,7 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 	}
 	handler := newStockQAConversationTestHandler(t, repository)
 	first := httptest.NewRecorder()
-	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/stockqa/conversations?limit=2", nil))
+	handler.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/stockqa/conversations?limit=2", nil))
 	if first.Code != http.StatusOK {
 		t.Fatalf("first page status = %d, body = %s", first.Code, first.Body.String())
 	}
@@ -249,7 +249,7 @@ func TestStockQAConversationHTTPListsAllPages(t *testing.T) {
 	}
 	second := httptest.NewRecorder()
 	handler.ServeHTTP(second, httptest.NewRequest(http.MethodGet,
-		"/api/v1/stockqa/conversations?limit=2&cursor="+page.NextCursor, nil))
+		"/api/stockqa/conversations?limit=2&cursor="+page.NextCursor, nil))
 	if second.Code != http.StatusOK {
 		t.Fatalf("second page status = %d, body = %s", second.Code, second.Body.String())
 	}
@@ -270,7 +270,7 @@ func TestStockQAConversationHTTPRejectsBearerAndHidesMissingOwnerConversation(t 
 	repository := newStockQAHTTPTestRepository()
 	handler := newStockQAConversationTestHandler(t, repository)
 
-	bearerRequest := httptest.NewRequest(http.MethodGet, "/api/v1/stockqa/conversations", nil)
+	bearerRequest := httptest.NewRequest(http.MethodGet, "/api/stockqa/conversations", nil)
 	bearerRequest.Header.Set("Authorization", "Bearer some-token")
 	bearerResponse := httptest.NewRecorder()
 	handler.ServeHTTP(bearerResponse, bearerRequest)
@@ -280,7 +280,7 @@ func TestStockQAConversationHTTPRejectsBearerAndHidesMissingOwnerConversation(t 
 
 	missingResponse := httptest.NewRecorder()
 	handler.ServeHTTP(missingResponse, httptest.NewRequest(http.MethodGet,
-		"/api/v1/stockqa/conversations/conv_missing", nil))
+		"/api/stockqa/conversations/conv_missing", nil))
 	if missingResponse.Code != http.StatusNotFound {
 		t.Fatalf("missing conversation status = %d, want not found", missingResponse.Code)
 	}
@@ -291,7 +291,7 @@ func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.
 	handler := newStockQAConversationTestHandler(t, repository)
 
 	// 空请求体必须返回参数错误，不能因 MaxBytesReader 包装 nil Body 而触发 panic。
-	emptyRequest := httptest.NewRequest(http.MethodPost, "/api/v1/stockqa/conversations", nil)
+	emptyRequest := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations", nil)
 	emptyRequest.Header.Set("Content-Type", "application/json")
 	emptyResponse := httptest.NewRecorder()
 	handler.ServeHTTP(emptyResponse, emptyRequest)
@@ -299,7 +299,7 @@ func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.
 		t.Fatalf("empty body status = %d, want bad request", emptyResponse.Code)
 	}
 
-	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/v1/stockqa/conversations",
+	invalidRequest := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations",
 		strings.NewReader(`{"schema_version":"1.0.0","title":"`+strings.Repeat("中", 256)+`"}`))
 	invalidRequest.Header.Set("Content-Type", "application/json")
 	invalidResponse := httptest.NewRecorder()
@@ -317,7 +317,7 @@ func TestStockQAConversationHTTPRejectsInvalidTitleAndDeletesHistory(t *testing.
 	}
 	deleteResponse := httptest.NewRecorder()
 	handler.ServeHTTP(deleteResponse, httptest.NewRequest(http.MethodDelete,
-		"/api/v1/stockqa/conversations/conv_delete", nil))
+		"/api/stockqa/conversations/conv_delete", nil))
 	if deleteResponse.Code != http.StatusNoContent {
 		t.Fatalf("delete status = %d, body = %s", deleteResponse.Code, deleteResponse.Body.String())
 	}
@@ -341,7 +341,7 @@ func TestStockQAConversationHTTPRequiresOwnerSessionPrincipal(t *testing.T) {
 		t.Fatal(err)
 	}
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/stockqa/conversations", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/stockqa/conversations", nil))
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("service principal status = %d, want forbidden", response.Code)
 	}
@@ -384,7 +384,7 @@ func TestStockQAConversationHTTPSubmitsQuestionAndPersistsBothMessages(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/stockqa/conversations/conv_ask/messages",
+	request := httptest.NewRequest(http.MethodPost, "/api/stockqa/conversations/conv_ask/messages",
 		strings.NewReader(`{"schema_version":"1.0.0","question":"解释市盈率"}`))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()

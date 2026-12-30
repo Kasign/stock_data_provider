@@ -247,7 +247,7 @@ func TestResultReadHTTPHandlerProjectsOnlyRestrictedFields(t *testing.T) {
 		resultReadEnvelope("risk", nil),
 	}}
 	handler := &researchflowHTTPHandler{resultRead: port}
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 	request.SetPathValue("run_ref", "run-1")
 	response := httptest.NewRecorder()
 	handler.getResults(response, request)
@@ -291,7 +291,7 @@ func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 		handler := &researchflowHTTPHandler{
 			resultRead: &resultReadHTTPPortStub{err: researchflowbootstrap.ErrRunAccessDenied},
 		}
-		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 		request.SetPathValue("run_ref", "run-1")
 		response := httptest.NewRecorder()
 		handler.getResults(response, request)
@@ -302,7 +302,7 @@ func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 
 	t.Run("unconfigured read port maps to 404", func(t *testing.T) {
 		handler := &researchflowHTTPHandler{}
-		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 		request.SetPathValue("run_ref", "run-1")
 		response := httptest.NewRecorder()
 		handler.getResults(response, request)
@@ -313,7 +313,7 @@ func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 
 	t.Run("missing result read dependencies map to 503", func(t *testing.T) {
 		handler := &researchflowHTTPHandler{resultRead: &resultReadHTTPPortStub{err: errResearchflowResultReadUnavailable}}
-		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 		request.SetPathValue("run_ref", "run-1")
 		response := httptest.NewRecorder()
 		handler.getResults(response, request)
@@ -326,7 +326,7 @@ func TestResultReadHTTPHandlerDeniedAndUnavailable(t *testing.T) {
 		handler := &researchflowHTTPHandler{resultRead: &resultReadHTTPPortStub{envelopes: []quantresult.Envelope{
 			resultReadEnvelope("unknown_type", nil),
 		}}}
-		request := httptest.NewRequest(http.MethodGet, "/api/v1/researchflow/runs/run-1/results", nil)
+		request := httptest.NewRequest(http.MethodGet, "/api/researchflow/runs/run-1/results", nil)
 		request.SetPathValue("run_ref", "run-1")
 		response := httptest.NewRecorder()
 		handler.getResults(response, request)

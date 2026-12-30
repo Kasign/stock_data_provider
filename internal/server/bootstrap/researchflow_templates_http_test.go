@@ -33,7 +33,7 @@ func TestResearchflowTemplatesReportsCompleteReportAvailable(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/researchflow/templates", nil,
+		http.MethodGet, "/api/owner/researchflow/templates", nil,
 	))
 	if response.Code != http.StatusOK {
 		t.Fatalf("状态码 = %d，期望 200", response.Code)
@@ -63,7 +63,7 @@ func TestResearchflowTemplatesReportsBlockerWhenReportMissing(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/researchflow/templates", nil,
+		http.MethodGet, "/api/owner/researchflow/templates", nil,
 	))
 	payload := decodeTemplateCatalog(t, response)
 	if payload.CompleteReportAvailable {
@@ -86,7 +86,7 @@ func TestResearchflowTemplatesRejectsNonOwnerSessionPrincipal(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/researchflow/templates", nil,
+		http.MethodGet, "/api/owner/researchflow/templates", nil,
 	))
 	if response.Code != http.StatusForbidden {
 		t.Fatalf("状态码 = %d，期望 403", response.Code)
@@ -103,7 +103,7 @@ func TestResearchflowTemplatesEmptyCatalogStillReturnsArray(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/researchflow/templates", nil,
+		http.MethodGet, "/api/owner/researchflow/templates", nil,
 	))
 	payload := decodeTemplateCatalog(t, response)
 	if payload.Templates == nil || len(payload.Templates) != 0 {

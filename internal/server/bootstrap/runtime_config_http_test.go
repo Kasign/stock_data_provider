@@ -149,7 +149,7 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	newRuntimeConfigTestHandler(t, facts).ServeHTTP(
-		response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/runtime-config", nil),
+		response, httptest.NewRequest(http.MethodGet, "/api/owner/runtime-config", nil),
 	)
 	if response.Code != http.StatusOK {
 		t.Fatalf("状态码 = %d，期望 200，响应=%s", response.Code, response.Body.String())
@@ -193,7 +193,7 @@ func TestRuntimeConfigReportsDisabledLLMWithEmptyModelList(t *testing.T) {
 	newRuntimeConfigTestHandler(t, runtimeConfigFacts{
 		Notification: &runtimeConfigAdminFake{},
 		Clock:        fixedRuntimeConfigClock{now: time.Now()},
-	}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/runtime-config", nil))
+	}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/owner/runtime-config", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("状态码 = %d，期望 200", response.Code)
 	}
@@ -217,7 +217,7 @@ func TestRuntimeConfigKeepsChannelListEmptyWhenReadFails(t *testing.T) {
 	newRuntimeConfigTestHandler(t, runtimeConfigFacts{
 		Notification: &runtimeConfigAdminFake{err: errors.New("db down")},
 		Clock:        fixedRuntimeConfigClock{now: time.Now()},
-	}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/runtime-config", nil))
+	}).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/owner/runtime-config", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("状态码 = %d，期望 200", response.Code)
 	}
@@ -238,7 +238,7 @@ func TestRuntimeConfigRejectsBearerAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("构造 Handler 失败: %v", err)
 	}
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/runtime-config", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/runtime-config", nil)
 	request.Header.Set("Authorization", "Bearer owner-token")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
