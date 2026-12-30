@@ -216,14 +216,14 @@ func TestBuildRankICInputKeepsFeatureAndOutcomeAdjustmentBasesSeparate(t *testin
 	request, snapshot := rankICSnapshotFixture()
 	request.OutcomeAdjustmentBasis = "total_return_adjusted"
 	snapshot.OutcomeAdjustmentBasis = request.OutcomeAdjustmentBasis
-	snapshot.OutcomeAdjustmentMethod = "test_adjustment_method"
+	snapshot.OutcomeAdjustmentMethod = "1.0.0"
 	for index := range snapshot.Securities {
 		security := &snapshot.Securities[index]
 		security.OutcomeBaseAdjustmentBasis = request.OutcomeAdjustmentBasis
-		security.OutcomeBaseAdjustmentMethod = "test_adjustment_method"
+		security.OutcomeBaseAdjustmentMethod = "1.0.0"
 		for barIndex := range security.OutcomeBars {
 			security.OutcomeBars[barIndex].AdjustmentBasis = request.OutcomeAdjustmentBasis
-			security.OutcomeBars[barIndex].AdjustmentMethod = "test_adjustment_method"
+			security.OutcomeBars[barIndex].AdjustmentMethod = "1.0.0"
 		}
 	}
 	built, err := BuildRankICInput(snapshot, request, "momentum_5d")

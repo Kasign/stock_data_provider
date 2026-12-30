@@ -76,7 +76,7 @@ func NewDataAuthorizationOwner(
 
 // Issue 为一个已持久化 Snapshot 签发日线数据类授权。策略缺失、主体缺失或权限不足均拒绝。
 func (o *DataAuthorizationOwner) Issue(ctx context.Context, snapshotRef, purpose string) (string, error) {
-	return o.IssueFor(ctx, snapshotRef, purpose, authorization.DailyBarsV2PolicyRef)
+	return o.IssueFor(ctx, snapshotRef, purpose, authorization.DailyBarsPolicyRef)
 }
 
 // IssueFor 为指定数据类的已持久化 Snapshot 签发授权。
@@ -162,7 +162,7 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 // AuthorizeRead 在返回数据前重新检查当前策略、调用主体、资源、用途、有效期和撤销状态。
 // Payload 读取由调用方在成功后执行；后续 Snapshot Reader 应将这两个步骤放入同一事务边界。
 func (o *DataAuthorizationOwner) AuthorizeRead(ctx context.Context, authorizationRef, snapshotRef, purpose string) error {
-	return o.AuthorizeReadFor(ctx, authorizationRef, snapshotRef, purpose, authorization.DailyBarsV2PolicyRef)
+	return o.AuthorizeReadFor(ctx, authorizationRef, snapshotRef, purpose, authorization.DailyBarsPolicyRef)
 }
 
 // AuthorizeReadFor 按指定数据类授权复核读取权限。
@@ -219,7 +219,7 @@ func (o *DataAuthorizationOwner) AuthorizeReadFor(ctx context.Context, authoriza
 // 日线数据类继续走既有方法，保持所有现有仓储实现的行为不变；
 // 其他数据类必须由仓储显式实现按引用解析，否则失败——不允许回落到日线策略。
 func (o *DataAuthorizationOwner) resolveCurrentPolicy(ctx context.Context, policyRef string) (authorization.CurrentPolicy, error) {
-	if policyRef == authorization.DailyBarsV2PolicyRef {
+	if policyRef == authorization.DailyBarsPolicyRef {
 		return o.policies.ResolveCurrentDataAuthorizationPolicy(ctx)
 	}
 	resolver, ok := o.policies.(app.DataAuthorizationPolicyRefResolver)

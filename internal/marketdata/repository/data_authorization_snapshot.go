@@ -43,7 +43,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsCloseSeriesSnapshot(
 	defer tx.Rollback()
 
 	decision, currentPolicy, err := readAuthorizedSnapshotDecision(
-		ctx, tx, authorizationRef, authorization.DailyBarsV2PolicyRef,
+		ctx, tx, authorizationRef, authorization.DailyBarsPolicyRef,
 	)
 	if err != nil {
 		return app.DataAuthorizationDecision{}, app.DailyBarsCloseSeriesSnapshot{}, authorization.CurrentPolicy{}, err

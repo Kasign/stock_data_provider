@@ -26,7 +26,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsBacktestSnapshot(ctx context.Context,
 		return app.DataAuthorizationDecision{}, app.DailyBarsBacktestSnapshot{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: begin backtest snapshot read: %v", ErrDataAuthorizationDecisionUnavailable, err)
 	}
 	defer tx.Rollback()
-	decision, current, err := readAuthorizedSnapshotDecision(ctx, tx, authorizationRef, authorization.DailyBarsV2PolicyRef)
+	decision, current, err := readAuthorizedSnapshotDecision(ctx, tx, authorizationRef, authorization.DailyBarsPolicyRef)
 	if err != nil {
 		return app.DataAuthorizationDecision{}, app.DailyBarsBacktestSnapshot{}, authorization.CurrentPolicy{}, err
 	}

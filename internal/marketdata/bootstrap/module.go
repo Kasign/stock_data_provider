@@ -30,7 +30,7 @@ import (
 // Dependencies 是由调用方创建并拥有的基础设施依赖；Module 不负责关闭 Store/Cache。
 type Dependencies struct {
 	// RequireEgressDependencies requires generic Root-owned binders for active provider destinations.
-	RequireEgressDependencies bool
+	RequireEgressDependencies     bool
 	// Generic Root-owned egress binders; Provider endpoint selection remains inside Data.
 	BindHTTPDestination           func(rawURL, dependency string) (marketdatacontract.HTTPDoer, error)
 	BindTCPDestinations           func(endpoints []string) (marketdatacontract.DialContextFunc, error)
@@ -103,12 +103,12 @@ type ProviderSummary struct {
 
 // Module 封装 Data Application、Root 内部 HTTP Adapter、诊断能力及模块自有资源。
 type Module struct {
-	inProcessHandler http.Handler
-	application      marketdataapp.MarketDataReader
-	securitySearch   marketdataapp.SecuritySearchReader
-	diagnostics      Diagnostics
-	summary          ProviderSummary
-	store            *repository.Store
+	inProcessHandler             http.Handler
+	application                  marketdataapp.MarketDataReader
+	securitySearch               marketdataapp.SecuritySearchReader
+	diagnostics                  Diagnostics
+	summary                      ProviderSummary
+	store                        *repository.Store
 	// securityTradingStatus 是快照 Creator 的 PIT 交易状态来源。
 	// 它必须来自 Data 自己的 Service（只读本地 append-only 版本表），不得由调用方注入。
 	securityTradingStatus        application.SecurityTradingStatusPITReader
@@ -154,11 +154,11 @@ func new(cfg config.Config, deps Dependencies) (*Module, error) {
 		deps.Logger = slog.Default()
 	}
 	module := &Module{
-		store: deps.store,
-		cache: deps.cache,
-		logger: deps.Logger,
-		retentionStore deps.store,
-		retention: cfg.QuoteRetention,
+		store:          deps.store,
+		cache:          deps.cache,
+		logger:         deps.Logger,
+		retentionStore: deps.store,
+		retention:      cfg.QuoteRetention,
 	}
 	if err := module.build(cfg, deps); err != nil {
 		_ = module.Close(context.Background())
@@ -248,9 +248,9 @@ func (m *Module) ProviderSummary() ProviderSummary {
 		return ProviderSummary{}
 	}
 	return ProviderSummary{
-		All: append([]string(nil), m.summary.All...),
-		Quotes: append([]string(nil), m.summary.Quotes...),
-		DailyBars append([]string(nil), m.summary.DailyBars...),
+		All:       append([]string(nil), m.summary.All...),
+		Quotes:    append([]string(nil), m.summary.Quotes...),
+		DailyBars: append([]string(nil), m.summary.DailyBars...),
 	}
 }
 
@@ -260,13 +260,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	c := m.cache
 	logger := m.logger
 	baostockClient := baostock.NewClient(baostock.Config{
-		Host: cfg.BaostockHost,
-		Port: cfg.BaostockPort,
-		UserID: cfg.BaostockUserID,
-		Password: cfg.BaostockPassword,
-		ConnectTimeout cfg.BaostockConnectTimeout,
-		RequestTimeout cfg.BaostockRequestTimeout,
-		DialContext: deps.baoStockDialContext,
+		Host:           cfg.BaostockHost,
+		Port:           cfg.BaostockPort,
+		UserID:         cfg.BaostockUserID,
+		Password:       cfg.BaostockPassword,
+		ConnectTimeout: cfg.BaostockConnectTimeout,
+		RequestTimeout: cfg.BaostockRequestTimeout,
+		DialContext:    deps.baoStockDialContext,
 	})
 	m.baostockClient = baostockClient
 	available := map[string]provider.NamedProvider{
@@ -610,20 +610,20 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	}
 
 	sourceStatuses := httpapi.BuildSourceStatuses(httpapi.SourceCapabilities{
-		All: allProviders, Quotes: quoteProviders, DailyBars: barProviders,
-		StockBasic: stockBasicProviders, StockSearch: stockSearchProviders,
-		SectorRankings: sectorRankingProviders, IndexQuotes: indexQuoteProviders,
-		MarketBreadth: marketBreadthProviders, LimitPools: limitPoolProviders,
-		DragonTiger: dragonTigerProviders, Announcements: announcementProviders,
-		StockBoards: stockBoardsProviders, TradingCalendar: tradingCalendarProviders,
-		SecurityTradingStatus securityTradingStatusProviders, Fundamentals: fundamentalsProviders,
-		Valuations: valuationProviders, IndexCatalog: indexCatalogProviders,
-		ChipDistribution: chipDistributionProviders, CapitalFlow: capitalFlowProviders,
-		MarketCapitalFlow: marketCapitalFlowProviders, HotRankings: hotRankingProviders,
+		All:                   allProviders, Quotes: quoteProviders, DailyBars: barProviders,
+		StockBasic:            stockBasicProviders, StockSearch: stockSearchProviders,
+		SectorRankings:        sectorRankingProviders, IndexQuotes: indexQuoteProviders,
+		MarketBreadth:         marketBreadthProviders, LimitPools: limitPoolProviders,
+		DragonTiger:           dragonTigerProviders, Announcements: announcementProviders,
+		StockBoards:           stockBoardsProviders, TradingCalendar: tradingCalendarProviders,
+		SecurityTradingStatus: securityTradingStatusProviders, Fundamentals: fundamentalsProviders,
+		Valuations:            valuationProviders, IndexCatalog: indexCatalogProviders,
+		ChipDistribution:      chipDistributionProviders, CapitalFlow: capitalFlowProviders,
+		MarketCapitalFlow:     marketCapitalFlowProviders, HotRankings: hotRankingProviders,
 	})
 	handler := httpapi.NewWithApplication(cfg.Adjustment, httpapi.ApplicationDependencies{
-		Quotes ds, MarketOverview: ds, Securities: ds, Fundamentals: ds,
-		Index: ds, Trading: ds, Diagnostics: ds,
+		Quotes: ds, MarketOverview: ds, Securities: ds, Fundamentals: ds,
+		Index:  ds, Trading: ds, Diagnostics: ds,
 	}, sourceStatuses, cfg.MaxDailyBars, cfg.RequestTimeout, logger)
 	m.diagnostics = ds
 	m.securityTradingStatus = ds
@@ -638,13 +638,12 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		return err
 	}
 	m.application = reader
-	m.application = reader
 	m.securitySearch = reader
 	m.inProcessHandler = handler.InProcessHandler()
 	m.summary = ProviderSummary{
-		All: providerNames(allProviders),
-		Quotes: providerNames(quoteProviders),
-		DailyBars providerNames(barProviders),
+		All:       providerNames(allProviders),
+		Quotes:    providerNames(quoteProviders),
+		DailyBars: providerNames(barProviders),
 	}
 	return nil
 

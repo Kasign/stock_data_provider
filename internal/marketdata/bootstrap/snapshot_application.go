@@ -97,14 +97,14 @@ func (m *Module) ReadAuthorizedDailyBarsBacktestSnapshot(ctx context.Context, sn
 func (m *Module) CreateCrossSectionalResearchSnapshot(
 	ctx context.Context, request application.CrossSectionalResearchCreateRequest, purpose string,
 ) (application.CrossSectionalResearchSnapshotReferences, error) {
-	if m == nil || m.store == nil || m.dailyBarsV2 == nil {
+	if m == nil || m.store == nil || m.application == nil {
 		return application.CrossSectionalResearchSnapshotReferences{}, errors.New("Market Data cross-sectional Snapshot persistence is unavailable")
 	}
 	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
 	if err != nil {
 		return application.CrossSectionalResearchSnapshotReferences{}, err
 	}
-	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.dailyBarsV2, m.store, owner)
+	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.application, m.store, owner)
 	if err != nil {
 		return application.CrossSectionalResearchSnapshotReferences{}, err
 	}
@@ -115,14 +115,14 @@ func (m *Module) CreateCrossSectionalResearchSnapshot(
 func (m *Module) CreateCrossSectionalResearchBatchSnapshot(
 	ctx context.Context, request application.CrossSectionalResearchBatchCreateRequest, purpose string,
 ) (application.CrossSectionalResearchBatchSnapshotReferences, error) {
-	if m == nil || m.store == nil || m.dailyBarsV2 == nil {
+	if m == nil || m.store == nil || m.application == nil {
 		return application.CrossSectionalResearchBatchSnapshotReferences{}, errors.New("Market Data cross-sectional batch Snapshot persistence is unavailable")
 	}
 	owner, err := application.NewDataAuthorizationOwner(m.store, m.store)
 	if err != nil {
 		return application.CrossSectionalResearchBatchSnapshotReferences{}, err
 	}
-	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.dailyBarsV2, m.store, owner)
+	creator, err := application.NewCrossSectionalResearchSnapshotCreator(m, m, m.application, m.store, owner)
 	if err != nil {
 		return application.CrossSectionalResearchBatchSnapshotReferences{}, err
 	}

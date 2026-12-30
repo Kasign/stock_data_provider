@@ -137,7 +137,7 @@ func validRepositoryDailyBarsCloseSeriesSnapshot(t *testing.T) app.DailyBarsClos
 		Symbol: "600036.SH", StartDate: "2026-11-17", EndDate: "2026-11-18",
 		Limit: 2, AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff,
 	}
-	snapshot := app.DailyBarsV2Snapshot{
+	snapshot := app.DailyBarsSnapshot{
 		Symbol: "600036.SH", Interval: "1d", AdjustmentBasis: app.AdjustmentNone,
 		QualityStatus: app.QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: repositoryStringPointer("data_calendar:sha256:" + strings.Repeat("a", 64)),
@@ -216,13 +216,13 @@ func TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent(t *testing
 	if err != nil {
 		t.Fatalf("resolve migration-provided current policy: %v", err)
 	}
-	if current.Version.PolicyRef != authorization.DailyBarsV2PolicyRef {
-		t.Fatalf("migration-provided current policy ref = %q, want %q", current.Version.PolicyRef, authorization.DailyBarsV2PolicyRef)
+	if current.Version.PolicyRef != authorization.DailyBarsPolicyRef {
+		t.Fatalf("migration-provided current policy ref = %q, want %q", current.Version.PolicyRef, authorization.DailyBarsPolicyRef)
 	}
 	expectedCurrentVersion := current.Version.PolicyVersion
 	var initialPublicationAuditCount int
 	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_publications
-WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsV2PolicyRef).Scan(&initialPublicationAuditCount); err != nil {
+WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef).Scan(&initialPublicationAuditCount); err != nil {
 		t.Fatalf("count initial policy publication audit: %v", err)
 	}
 
@@ -242,7 +242,7 @@ WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, autho
 	sum := sha256.Sum256(payload)
 	value := authorization.PolicyVersion{
 		PolicyType:    authorization.DataAccessPolicyType,
-		PolicyRef:     authorization.DailyBarsV2PolicyRef,
+		PolicyRef:     authorization.DailyBarsPolicyRef,
 		PolicyVersion: version,
 		Payload:       payload,
 		PayloadHash:   hex.EncodeToString(sum[:]),
@@ -274,7 +274,7 @@ WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, autho
 	var staleVersionCount int
 	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_versions
 WHERE policy_type=? AND policy_ref=? AND policy_version=?`,
-		authorization.DataAccessPolicyType, authorization.DailyBarsV2PolicyRef, stale.PolicyVersion).Scan(&staleVersionCount); err != nil || staleVersionCount != 0 {
+		authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef, stale.PolicyVersion).Scan(&staleVersionCount); err != nil || staleVersionCount != 0 {
 		t.Fatalf("stale publication must roll back its immutable version row: count=%d err=%v", staleVersionCount, err)
 	}
 
@@ -323,7 +323,7 @@ WHERE policy_type=? AND policy_ref=? AND policy_version=?`,
 	}
 	var publicationAuditCount int
 	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_publications
-WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsV2PolicyRef).Scan(&publicationAuditCount); err != nil {
+WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef).Scan(&publicationAuditCount); err != nil {
 		t.Fatalf("count policy publication audit: %v", err)
 	}
 	if publicationAuditCount != initialPublicationAuditCount+2 {

@@ -419,14 +419,14 @@ func TestEvidenceStrictPITAcceptsDateOnlyAfterShanghaiDayEnds(t *testing.T) {
 // TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision 验证 Research Evidence Schema
 // 与 Go 严格 PIT 规则一致：新闻必须是精确时刻或日期级时间，不能两者都填或都缺失。
 func TestEvidenceSchemaAcceptsExactlyOneNewsPublicationPrecision(t *testing.T) {
-	document, err := os.ReadFile(filepath.Join("..", "..", "..", "doc/整体任务规划/schema/RSC-CTR-001-evidence-2.1.0.schema.json"))
+	document, err := os.ReadFile(filepath.Join("..", "..", "..", "doc/整体任务规划/schema/RSC-CTR-001-evidence.schema.json"))
 	if err != nil {
 		t.Fatalf("read Research Evidence schema: %v", err)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.Draft = jsonschema.Draft2020
 	compiler.AssertFormat = true
-	const schemaURL = "https://research.invalid/RSC-CTR-001-evidence-2.1.0.schema.json"
+	const schemaURL = "https://research.invalid/RSC-CTR-001-evidence.schema.json"
 	if err := compiler.AddResource(schemaURL, bytes.NewReader(document)); err != nil {
 		t.Fatalf("add Research Evidence schema: %v", err)
 	}

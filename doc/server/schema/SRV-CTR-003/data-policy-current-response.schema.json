@@ -19,7 +19,7 @@
     },
     "policy_ref": {
       "type": "string",
-      "const": "dailybars-v2-access"
+      "const": "dailybars-access"
     },
     "policy_version": {
       "type": "string",

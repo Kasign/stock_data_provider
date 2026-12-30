@@ -21,13 +21,13 @@ type DailyBarsCloseSeriesSnapshotReferences struct {
 // 它负责串起一次 PIT 日线读取、Payload/Manifest 构建、持久化和授权签发。
 // 创建接口只返回两个引用，不把行情内容直接交给 Quant；下游必须再通过授权读取入口取数。
 type DailyBarsCloseSeriesSnapshotCreator struct {
-	reader     app.DailyBarsV2Reader
+	reader     app.DailyBarsReader
 	repository snapshotport.DailyBarsCloseSeriesSnapshotRepository
 	owner      *DataAuthorizationOwner
 }
 
 func NewDailyBarsCloseSeriesSnapshotCreator(
-	reader app.DailyBarsV2Reader,
+	reader app.DailyBarsReader,
 	repository snapshotport.DailyBarsCloseSeriesSnapshotRepository,
 	owner *DataAuthorizationOwner,
 ) (*DailyBarsCloseSeriesSnapshotCreator, error) {
@@ -54,7 +54,7 @@ func (c *DailyBarsCloseSeriesSnapshotCreator) Create(
 	}
 	// 只读取一次 V2 快照。交易日历、覆盖率和日线必须来自同一次评估，
 	// 不能读取完日线后再查一份新日历拼进旧结果。
-	read, err := c.reader.GetDailyBarsV2(ctx, query)
+	read, err := c.reader.GetDailyBars(ctx, query)
 	if err != nil {
 		return DailyBarsCloseSeriesSnapshotReferences{}, fmt.Errorf(
 			"read PIT daily bars for Snapshot: %w", classifyDailyBarsReadError(err))

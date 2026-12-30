@@ -42,7 +42,7 @@ func NewDataAuthorizationPolicyOwner(repository app.DataAuthorizationPolicyRepos
 
 // Current 返回日线数据类的当前已发布策略。
 func (owner *DataAuthorizationPolicyOwner) Current(ctx context.Context) (authorization.CurrentPolicy, error) {
-	return owner.CurrentFor(ctx, authorization.DailyBarsV2PolicyRef)
+	return owner.CurrentFor(ctx, authorization.DailyBarsPolicyRef)
 }
 
 // CurrentFor 返回指定数据类的当前已发布策略。未发布或存储不可用时均返回错误，不合成默认策略。
@@ -78,7 +78,7 @@ func (owner *DataAuthorizationPolicyOwner) Publish(
 	expectedCurrentVersion, newVersion string,
 	policy authorization.DataAccessPolicy,
 ) (authorization.CurrentPolicy, error) {
-	return owner.PublishFor(ctx, authorization.DailyBarsV2PolicyRef, expectedCurrentVersion, newVersion, policy)
+	return owner.PublishFor(ctx, authorization.DailyBarsPolicyRef, expectedCurrentVersion, newVersion, policy)
 }
 
 // PublishFor 发布指定数据类的一个新的不可变策略版本。
@@ -156,7 +156,7 @@ func (owner *DataAuthorizationPolicyOwner) PublishFor(
 // resolveCurrent 按数据类解析当前策略：日线走既有方法以保持实现兼容，
 // 其他数据类必须由仓储显式支持，否则失败而不是回落到日线策略。
 func (owner *DataAuthorizationPolicyOwner) resolveCurrent(ctx context.Context, policyRef string) (authorization.CurrentPolicy, error) {
-	if policyRef == authorization.DailyBarsV2PolicyRef {
+	if policyRef == authorization.DailyBarsPolicyRef {
 		return owner.repository.ResolveCurrentDataAuthorizationPolicy(ctx)
 	}
 	resolver, ok := owner.repository.(app.DataAuthorizationPolicyRefResolver)

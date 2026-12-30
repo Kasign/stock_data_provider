@@ -10,14 +10,14 @@ import (
 
 func dailyBarsPlan(asOf, systemAsOf time.Time, windowFrom *time.Time, mode AnalysisTimeMode) QuestionPlan {
 	return QuestionPlan{
-		Domains: []DataDomain{DomainDailyBars},
-		Security: &SecurityRef{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH", Source: "eastmoney"},
-		DailyBarsLimit 120,
-		AnalysisTime: AnalysisTime{
-			SystemAsOf systemAsOf.UTC(),
-			AsOf: asOf.UTC(),
-			WindowFrom windowFrom,
-			Mode: mode,
+		Domains:        []DataDomain{DomainDailyBars},
+		Security:       &SecurityRef{Symbol: "600519.SH", Code: "600519", Name: "贵州茅台", Exchange: "SH", Source: "eastmoney"},
+		DailyBarsLimit: 120,
+		AnalysisTime:   AnalysisTime{
+			SystemAsOf: systemAsOf.UTC(),
+			AsOf:       asOf.UTC(),
+			WindowFrom: windowFrom,
+			Mode:       mode,
 		},
 	}
 }
@@ -88,12 +88,12 @@ func TestReadDailyBarsPreservesDataSnapshotAndValidatesCutoff(t *testing.T) {
 	cutoff := now
 	reader := &stubDailyBarsReader{
 		snapshot: marketdataapp.DailyBarsSnapshot{
-			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
-			QualityStatus marketdataapp.QualityDegraded,
-			Warnings: []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
-			Bars: []marketdataapp.DailyBar{{
-				Symbol: "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
-				AdjustmentBasis marketdataapp.AdjustmentForward, QualityStatus: marketdataapp.QualityValid,
+			Symbol:        "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
+			QualityStatus: marketdataapp.QualityDegraded,
+			Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
+			Bars:          []marketdataapp.DailyBar{{
+				Symbol:          "600519.SH", TradeDate: "2026-12-18", Source: "tushare", SourceVersion: "api-v1",
+				AdjustmentBasis: marketdataapp.AdjustmentForward, QualityStatus: marketdataapp.QualityValid,
 			}},
 		},
 	}
@@ -122,8 +122,8 @@ func TestReadDailyBarsRejectsMismatchedAdjustmentBasis(t *testing.T) {
 
 	t.Run("snapshot", func(t *testing.T) {
 		reader := &stubDailyBarsReader{snapshot: marketdataapp.DailyBarsSnapshot{
-			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward,
-			SystemObservedAtCutoff &cutoff,
+			Symbol:                 "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward,
+			SystemObservedAtCutoff: &cutoff,
 		}}
 		if _, err := ReadDailyBars(context.Background(), reader, plan, marketdataapp.AdjustmentForward); err == nil {
 			t.Fatal("snapshot with mismatched adjustment basis unexpectedly accepted")
@@ -132,11 +132,11 @@ func TestReadDailyBarsRejectsMismatchedAdjustmentBasis(t *testing.T) {
 
 	t.Run("bar", func(t *testing.T) {
 		reader := &stubDailyBarsReader{snapshot: marketdataapp.DailyBarsSnapshot{
-			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward,
-			SystemObservedAtCutoff &cutoff,
-			Bars: []marketdataapp.DailyBar{{
-				Symbol: "600519.SH", TradeDate: "2026-12-18",
-				AdjustmentBasis marketdataapp.AdjustmentBackward,
+			Symbol:                 "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward,
+			SystemObservedAtCutoff: &cutoff,
+			Bars:                   []marketdataapp.DailyBar{{
+				Symbol:          "600519.SH", TradeDate: "2026-12-18",
+				AdjustmentBasis: marketdataapp.AdjustmentBackward,
 			}},
 		}}
 		if _, err := ReadDailyBars(context.Background(), reader, plan, marketdataapp.AdjustmentForward); err == nil {
@@ -151,10 +151,10 @@ func TestReadDailyBarsRejectsOutOfRangeBar(t *testing.T) {
 	cutoff := now
 	reader := &stubDailyBarsReader{
 		snapshot: marketdataapp.DailyBarsSnapshot{
-			Symbol "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
-			Bars: []marketdataapp.DailyBar{{
-				Symbol: "600519.SH", TradeDate: "2026-12-19", Source: "tushare", SourceVersion: "api-v1",
-				AdjustmentBasis marketdataapp.AdjustmentForward,
+			Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
+			Bars:   []marketdataapp.DailyBar{{
+				Symbol:          "600519.SH", TradeDate: "2026-12-19", Source: "tushare", SourceVersion: "api-v1",
+				AdjustmentBasis: marketdataapp.AdjustmentForward,
 			}},
 		},
 	}

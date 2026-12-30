@@ -24,11 +24,11 @@ const (
 // 不同数据类必须各有独立策略引用：日线访问权限不得隐含交易状态事实访问权限。
 // 新增数据类必须在此登记，否则发布、解析与授权读取一律失败（fail-closed）。
 var dataPolicyRefs = map[string]struct{}{
-	DailyBarsPolicyRef              {},
-	SecurityStatusFactsPolicyRef    {},
-	OrderBookFactsPolicyRef         {},
-	LimitPoolFactsPolicyRef         {},
-	CrossSectionalResearchPolicyRef {},
+	DailyBarsPolicyRef:              {},
+	SecurityStatusFactsPolicyRef:    {},
+	OrderBookFactsPolicyRef:         {},
+	LimitPoolFactsPolicyRef:         {},
+	CrossSectionalResearchPolicyRef: {},
 }
 
 // ValidDataPolicyRef 判断策略引用是否属于已登记的数据类。
@@ -81,7 +81,7 @@ type AccessRequest struct {
 	Now         time.Time
 }
 
-// DecodePolicyVersion 默认按日线数据类策略引用解码：只接受 dailybars-access。
+// DecodePolicyVersion 保持日线数据类的历史语义：只接受 dailybars-access。
 // 需要其他数据类时使用 DecodePolicyVersionFor，避免调用方误用默认引用。
 func DecodePolicyVersion(value PolicyVersion) (DataAccessPolicy, error) {
 	return DecodePolicyVersionFor(value, DailyBarsPolicyRef)

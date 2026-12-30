@@ -133,7 +133,7 @@ func nullablePolicyVersion(value string) any {
 
 // ResolveCurrentDataAuthorizationPolicy 保持日线数据类的历史语义。
 func (s *Store) ResolveCurrentDataAuthorizationPolicy(ctx context.Context) (authorization.CurrentPolicy, error) {
-	return s.ResolveCurrentDataAuthorizationPolicyByRef(ctx, authorization.DailyBarsV2PolicyRef)
+	return s.ResolveCurrentDataAuthorizationPolicyByRef(ctx, authorization.DailyBarsPolicyRef)
 }
 
 // ResolveCurrentDataAuthorizationPolicyByRef 按数据类解析当前策略。

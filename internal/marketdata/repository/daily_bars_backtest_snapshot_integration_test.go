@@ -128,7 +128,7 @@ func validRepositoryDailyBarsBacktestSnapshot(t *testing.T) app.DailyBarsBacktes
 		Symbol: "600036.SH", StartDate: "2026-10-01", EndDate: "2026-10-30", Limit: 20,
 		AdjustmentBasis: app.AdjustmentNone, SystemObservedAtCutoff: &cutoff, AllowedProviderCodes: []string{"eastmoney"},
 	}
-	inputSnapshot := app.DailyBarsV2Snapshot{
+	inputSnapshot := app.DailyBarsSnapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: app.AdjustmentNone,
 		QualityStatus: app.QualityValid, SystemObservedAtCutoff: &cutoff, TradingCalendarRef: &calendarRef,
 		CoverageEvidence: app.DailyBarCoverageEvidence{

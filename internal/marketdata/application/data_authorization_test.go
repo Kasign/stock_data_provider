@@ -73,7 +73,7 @@ func newDataAuthorizationTestOwner(t *testing.T, now time.Time) (*DataAuthorizat
 	sum := sha256.Sum256(payload)
 	version := authorization.PolicyVersion{
 		PolicyType:    authorization.DataAccessPolicyType,
-		PolicyRef:     authorization.DailyBarsV2PolicyRef,
+		PolicyRef:     authorization.DailyBarsPolicyRef,
 		PolicyVersion: "policy-v1",
 		Payload:       payload,
 		PayloadHash:   hex.EncodeToString(sum[:]),

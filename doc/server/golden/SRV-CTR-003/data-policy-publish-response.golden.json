@@ -1,6 +1,6 @@
 {
   "policy_type": "data_access",
-  "policy_ref": "dailybars-v2-access",
+  "policy_ref": "dailybars-access",
   "policy_version": "policy-v2",
   "payload_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "created_at": "2026-11-23T12:00:01Z",

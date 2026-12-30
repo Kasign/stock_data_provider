@@ -20,13 +20,13 @@ type DailyBarsBacktestSnapshotReferences struct {
 
 // DailyBarsBacktestSnapshotCreator 在同一 Run PIT 截止时间下读取正式与预热行情，再构建不可变快照并签发授权。
 type DailyBarsBacktestSnapshotCreator struct {
-	reader         app.DailyBarsV2Reader
+	reader         app.DailyBarsReader
 	calendarReader app.TradingCalendarReader
 	repository     snapshotport.DailyBarsBacktestSnapshotRepository
 	owner          *DataAuthorizationOwner
 }
 
-func NewDailyBarsBacktestSnapshotCreator(reader app.DailyBarsV2Reader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
+func NewDailyBarsBacktestSnapshotCreator(reader app.DailyBarsReader, repository snapshotport.DailyBarsBacktestSnapshotRepository, owner *DataAuthorizationOwner) (*DailyBarsBacktestSnapshotCreator, error) {
 	if reader == nil || repository == nil || owner == nil {
 		return nil, errors.New("daily-bars backtest snapshot creator unavailable")
 	}
@@ -43,7 +43,7 @@ func (c *DailyBarsBacktestSnapshotCreator) Create(ctx context.Context, query app
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, err
 	}
-	read, err := c.reader.GetDailyBarsV2(ctx, query)
+	read, err := c.reader.GetDailyBars(ctx, query)
 	if err != nil {
 		return DailyBarsBacktestSnapshotReferences{}, fmt.Errorf("read PIT daily bars for backtest: %w", classifyDailyBarsReadError(err))
 	}
@@ -136,11 +136,11 @@ func (c *DailyBarsBacktestSnapshotCreator) recordMissingFormalTradingDays(
 func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, query app.DailyBarsQuery, firstBacktestDate string) app.DailyBarsBacktestWarmup {
 	cutoff := query.SystemObservedAtCutoff
 	warmup := app.DailyBarsBacktestWarmup{
-		Status: "unavailable", CalendarQualityStatus: app.QualityUnknown,
+		Status:                 "unavailable", CalendarQualityStatus: app.QualityUnknown,
 		CalendarQualityReasons: []string{}, TradingDates: []string{},
-		CoverageEvidence: app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
-		Sources:          []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
-		ExcludedBars: []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
+		CoverageEvidence:       app.DailyBarsBacktestCoverage{CalendarQualityStatus: app.QualityUnknown, Warnings: []string{}},
+		Sources:                []app.DailyBarsBacktestSource{}, Bars: []app.DailyBarsBacktestBar{},
+		ExcludedBars:           []app.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
 	}
 	if c.calendarReader == nil {
 		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_reader_unavailable")
@@ -209,8 +209,8 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 	warmup.CoverageEvidence = app.DailyBarsBacktestCoverage{
 		CalendarQualityStatus: calendar.QualityStatus,
 		ExpectedTradingDays:   len(warmup.TradingDates), RequestedLimit: len(warmup.TradingDates),
-		MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
-		CoverageSufficient: false, Warnings: []string{},
+		MinimumRequiredBars:   1, CoverageBasis: "exchange_calendar",
+		CoverageSufficient:    false, Warnings: []string{},
 	}
 	if len(warmup.TradingDates) < 20 {
 		warmup.Warnings = append(warmup.Warnings, "warmup_history_contains_fewer_than_20_trading_days")
@@ -219,12 +219,12 @@ func (c *DailyBarsBacktestSnapshotCreator) buildWarmup(ctx context.Context, quer
 		warmup.Warnings = append(warmup.Warnings, "warmup_trading_calendar_quality_degraded")
 	}
 	warmupQuery := app.DailyBarsQuery{
-		Symbol: query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
-		Limit: len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
+		Symbol:                 query.Symbol, StartDate: warmup.StartDate, EndDate: warmup.EndDate,
+		Limit:                  len(warmup.TradingDates), AdjustmentBasis: query.AdjustmentBasis,
 		SystemObservedAtCutoff: cutoff,
 		AllowedProviderCodes:   append([]string(nil), query.AllowedProviderCodes...),
 	}
-	read, readErr := c.reader.GetDailyBarsV2(ctx, warmupQuery)
+	read, readErr := c.reader.GetDailyBars(ctx, warmupQuery)
 	if readErr != nil {
 		warmup.Status = "insufficient"
 		warmup.Warnings = append(warmup.Warnings, "warmup_daily_bars_unavailable: "+readErr.Error())
@@ -349,7 +349,7 @@ func (r *AuthorizedDailyBarsBacktestSnapshotReader) Read(ctx context.Context, sn
 		ref.PurposeCode != purpose || len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
 		policySnapshot.SnapshotRef != ref.PolicyVersion ||
 		len(policySnapshot.Policies) != 1 || policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
-		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsV2PolicyRef ||
+		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsPolicyRef ||
 		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion || snapshot.Manifest.SnapshotRef != snapshotRef {
 		return app.DailyBarsBacktestSnapshot{}, ErrDataAuthorizationDenied
 	}

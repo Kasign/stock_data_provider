@@ -108,51 +108,51 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 		for _, date := range featureDates {
 			closeValue := "10.25"
 			featureBars = append(featureBars, app.CrossSectionalResearchBar{
-				TradeDate: date, Close: &closeValue,
-				AdjustmentBasis app.AdjustmentNone, AdjustmentMethod: "none",
-				TradingStatus: "traded", SourceRef: "provider-a", ProviderCode: "provider-a",
-				QualityStatus: app.QualityValid,
-				CloseEvidence: &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
-				QualityReasons: []string{},
+				TradeDate:       date, Close: &closeValue,
+				AdjustmentBasis: app.AdjustmentNone, AdjustmentMethod: "none",
+				TradingStatus:   "traded", SourceRef: "provider-a", ProviderCode: "provider-a",
+				QualityStatus:   app.QualityValid,
+				CloseEvidence:   &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: closeValue},
+				QualityReasons:  []string{},
 			})
 		}
 		baseClose, outcomeClose := "10.20", "10.30"
 		payload := app.CrossSectionalResearchPayload{
-			PayloadKind: app.CrossSectionalResearchPayloadKind,
-			DecisionDate: decisionDate, DecisionAsOf: decisionDate + "T08:00:00Z",
-			ResearchSystemAsOf: "2026-12-27T08:00:00Z", HistoryStartDate: "2026-12-24",
-			OutcomeEndDate: outcomeDate,
-			FeatureAdjustmentBasis: app.AdjustmentNone, FeatureAdjustmentReferenceDate: decisionDate,
-			FeatureAdjustmentMethod "none",
-			OutcomeAdjustmentBasis: app.AdjustmentNone, OutcomeAdjustmentReferenceDate: outcomeDate,
-			OutcomeAdjustmentMethod "none",
-			TradingCalendarRef: "calendar:2026-12",
-			FeatureTradingDates: featureDates, OutcomeTradingDates: []string{outcomeDate},
-			UniverseKind: "explicit_symbols", UniverseComplete: true, ExpectedMemberCount: 1,
-			Securities: []app.CrossSectionalResearchSecurity{{
-				Membership: app.CrossSectionalResearchMembership{
-					SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
-					Symbol: "600000.SH", StatusOnDecision: "listing_date_on_or_before_decision_date",
-					SourceRef: "explicit_symbols", IdentitySourceRef: "security-status",
+			PayloadKind:             app.CrossSectionalResearchPayloadKind,
+			DecisionDate:            decisionDate, DecisionAsOf: decisionDate + "T08:00:00Z",
+			ResearchSystemAsOf:      "2026-12-27T08:00:00Z", HistoryStartDate: "2026-12-24",
+			OutcomeEndDate:          outcomeDate,
+			FeatureAdjustmentBasis:  app.AdjustmentNone, FeatureAdjustmentReferenceDate: decisionDate,
+			FeatureAdjustmentMethod: "none",
+			OutcomeAdjustmentBasis:  app.AdjustmentNone, OutcomeAdjustmentReferenceDate: outcomeDate,
+			OutcomeAdjustmentMethod: "none",
+			TradingCalendarRef:      "calendar:2026-12",
+			FeatureTradingDates:     featureDates, OutcomeTradingDates: []string{outcomeDate},
+			UniverseKind:            "explicit_symbols", UniverseComplete: true, ExpectedMemberCount: 1,
+			Securities:              []app.CrossSectionalResearchSecurity{{
+				Membership:                  app.CrossSectionalResearchMembership{
+					SecurityID:    "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
+					Symbol:        "600000.SH", StatusOnDecision: "listing_date_on_or_before_decision_date",
+					SourceRef:     "explicit_symbols", IdentitySourceRef: "security-status",
 					QualityStatus: app.QualityValid,
 				},
-				OutcomeBaseClose: &baseClose, OutcomeBaseTradeDate: decisionDate,
-				OutcomeBaseAdjustmentBasis: app.AdjustmentNone, OutcomeBaseSourceRef: "provider-a",
-				OutcomeBaseQualityStatus: app.QualityValid,
-				OutcomeBaseEvidence: &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: baseClose},
-				OutcomeBaseAdjustmentMethod "none",
-				FeatureBars: featureBars,
-				OutcomeBars: []app.CrossSectionalResearchBar{{
-					TradeDate: outcomeDate, Close: &outcomeClose,
-					AdjustmentBasis app.AdjustmentNone, AdjustmentMethod: "none",
-					TradingStatus: "traded", SourceRef: "provider-a", ProviderCode: "provider-a",
-					QualityStatus: app.QualityValid,
-					CloseEvidence: &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: outcomeClose},
-					QualityReasons: []string{},
+				OutcomeBaseClose:            &baseClose, OutcomeBaseTradeDate: decisionDate,
+				OutcomeBaseAdjustmentBasis:  app.AdjustmentNone, OutcomeBaseSourceRef: "provider-a",
+				OutcomeBaseQualityStatus:    app.QualityValid,
+				OutcomeBaseEvidence:         &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: baseClose},
+				OutcomeBaseAdjustmentMethod: "none",
+				FeatureBars:                 featureBars,
+				OutcomeBars:                 []app.CrossSectionalResearchBar{{
+					TradeDate:       outcomeDate, Close: &outcomeClose,
+					AdjustmentBasis: app.AdjustmentNone, AdjustmentMethod: "none",
+					TradingStatus:   "traded", SourceRef: "provider-a", ProviderCode: "provider-a",
+					QualityStatus:   app.QualityValid,
+					CloseEvidence:   &app.CrossSectionalResearchDecimalEvidence{EvidenceKind: "observed_token", SourceToken: outcomeClose},
+					QualityReasons:  []string{},
 				}},
-				QualityStatus: app.QualityValid, MissingReasons: []string{},
+				QualityStatus:               app.QualityValid, MissingReasons: []string{},
 			}},
-			QualityStatus: app.QualityValid, Warnings: []string{},
+			QualityStatus:           app.QualityValid, Warnings: []string{},
 		}
 		snapshot, err := app.BuildCrossSectionalResearchSnapshot(payload, []app.CrossSectionalResearchSource{
 			{SourceRef: "explicit_symbols", SourceKind: "user_input", SourceVersion: "user-supplied-symbol-list-v1"},
@@ -165,14 +165,14 @@ func validRepositoryCrossSectionalResearchBatch(t *testing.T) app.CrossSectional
 		return snapshot
 	}
 	payload := app.CrossSectionalResearchBatchPayload{
-		PayloadKind: app.CrossSectionalResearchBatchPayloadKind,
-		CallerRef: "principal:service:quant", PurposeCode: "quant_analysis",
-		ResearchSystemAsOf "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
-		Snapshots: []app.CrossSectionalResearchSnapshot{
+		PayloadKind:        app.CrossSectionalResearchBatchPayloadKind,
+		CallerRef:          "principal:service:quant", PurposeCode: "quant_analysis",
+		ResearchSystemAsOf: "2026-12-27T08:00:00Z", TradingCalendarRef: "calendar:2026-12",
+		Snapshots:          []app.CrossSectionalResearchSnapshot{
 			buildChild("2026-12-24", "2026-12-25"),
 			buildChild("2026-12-25", "2026-12-26"),
 		},
-		QualityStatus: app.QualityValid, Warnings: []string{},
+		QualityStatus:      app.QualityValid, Warnings: []string{},
 	}
 	batch, err := app.BuildCrossSectionalResearchBatchSnapshot(payload)
 	if err != nil {

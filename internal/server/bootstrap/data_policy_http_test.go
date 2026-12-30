@@ -67,7 +67,7 @@ func (fake *dataPolicyHTTPManagerFake) Publish(
 func (fake *dataPolicyHTTPManagerFake) CurrentFor(
 	ctx context.Context, policyRef string,
 ) (marketdataauthorization.CurrentPolicy, error) {
-	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
+	if policyRef != marketdataauthorization.DailyBarsPolicyRef {
 		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
 	}
 	return fake.Current(ctx)
@@ -76,7 +76,7 @@ func (fake *dataPolicyHTTPManagerFake) CurrentFor(
 func (fake *dataPolicyHTTPManagerFake) PublishFor(
 	ctx context.Context, policyRef, expected, version string, policy marketdataauthorization.DataAccessPolicy,
 ) (marketdataauthorization.CurrentPolicy, error) {
-	if policyRef != marketdataauthorization.DailyBarsV2PolicyRef {
+	if policyRef != marketdataauthorization.DailyBarsPolicyRef {
 		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
 	}
 	return fake.Publish(ctx, expected, version, policy)
@@ -152,7 +152,7 @@ func dataPolicyHTTPTestCurrent() marketdataauthorization.CurrentPolicy {
 	return marketdataauthorization.CurrentPolicy{
 		Version: marketdataauthorization.PolicyVersion{
 			PolicyType:    marketdataauthorization.DataAccessPolicyType,
-			PolicyRef:     marketdataauthorization.DailyBarsV2PolicyRef,
+			PolicyRef:     marketdataauthorization.DailyBarsPolicyRef,
 			PolicyVersion: "policy-v1",
 			PayloadHash:   strings.Repeat("a", 64),
 			CreatedAt:     now,
@@ -364,7 +364,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 	}
 	if len(manager.currentRefs) != 2 ||
 		manager.currentRefs[0] != marketdataauthorization.SecurityStatusFactsPolicyRef ||
-		manager.currentRefs[1] != marketdataauthorization.DailyBarsV2PolicyRef {
+		manager.currentRefs[1] != marketdataauthorization.DailyBarsPolicyRef {
 		t.Fatalf("facts and daily-bars GET must each resolve their own policy ref, refs = %v", manager.currentRefs)
 	}
 
