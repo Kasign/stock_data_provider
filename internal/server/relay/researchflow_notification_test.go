@@ -41,7 +41,6 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 		SystemAsOf:        "2026-11-05T16:00:00.000000000Z",
 		FinishedAt:        "2026-11-06T04:10:00.000000000Z",
 		ResultSummaryRef:  summaryRef, TemplateRef: "daily_stock_analysis",
-		TemplateVersion: "1.0.0",
 	}
 	createdAt, err := time.Parse(time.RFC3339Nano, payload.FinishedAt)
 	if err != nil {
@@ -49,7 +48,7 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 	}
 	return researchflowbootstrap.TerminalOutboxEvent{
 		Ref: "outbox_001", RunRef: "run_001",
-		EventType: "researchflow.run.terminal", SchemaVersion: "1.0.0",
+		EventType: "researchflow.run.terminal",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",
 		Payload: payload, CreatedAt: createdAt,
 	}
@@ -119,7 +118,7 @@ func TestResearchflowNotificationPublisherBuildsFrozenEnvelope(t *testing.T) {
 		t.Fatalf("Notification domain rejected its own envelope fingerprint: %v", err)
 	}
 	if envelope.EventID != message.Ref || envelope.EventType != "researchflow.run.terminal" ||
-		envelope.SchemaVersion != "1.0.0" || envelope.SourceModule != "researchflow" ||
+		envelope.SourceModule != "researchflow" ||
 		envelope.SubjectRef != message.RunRef || envelope.IdempotencyKey != message.IdempotencyKey ||
 		envelope.CorrelationID != message.CorrelationID ||
 		envelope.OccurredAt != "2026-11-06T04:10:00.000000000Z" ||

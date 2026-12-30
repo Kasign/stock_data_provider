@@ -110,7 +110,6 @@ func TestNewsEvidenceAssociationMatchesFeedOutput(t *testing.T) {
 	expectation := outputs.expectations[0]
 	if expectation.StageCode != newsmodulebootstrap.NewsPrepareEvidenceStageCode ||
 		expectation.OutputType != newsstage.PrepareEvidenceOutputType ||
-		expectation.SchemaVersion != newsstage.PrepareEvidenceSchemaVersion ||
 		expectation.PayloadSchemaRef != newsstage.PrepareEvidencePayloadSchemaRef ||
 		expectation.QualitySummarySchemaRef != newsstage.PrepareEvidenceQualitySummarySchemaRef ||
 		expectation.ExpectedStageRef != newsAssociationTestPrepareEvidenceStageRef ||
