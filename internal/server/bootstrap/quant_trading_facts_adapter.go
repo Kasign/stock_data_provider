@@ -100,8 +100,6 @@ func (adapter *quantTradingFactsAdapter) ReadTradingFactsSnapshot(
 	return quantcontract.TradingFactsSnapshot{
 		SnapshotRef:           manifest.SnapshotRef,
 		AuthorizationRef:      authorizationRef,
-		ManifestSchemaVersion: manifest.SchemaVersion,
-		PayloadSchemaVersion:  payload.SchemaVersion,
 		PayloadKind:           payload.PayloadKind,
 		CallerRef:             manifest.CallerRef,
 		PurposeCode:           manifest.PurposeCode,

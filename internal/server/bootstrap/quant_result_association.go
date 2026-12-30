@@ -60,7 +60,7 @@ func (adapter quantStageOutputAssociationReader) Read(
 	}
 	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
-		SchemaVersion: expectation.SchemaVersion, SchemaRef: expectation.PayloadSchemaRef,
+		SchemaRef: expectation.PayloadSchemaRef,
 		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
 		ExpectedStageRef:          expectation.ExpectedStageRef,
 		ExpectedOutputRef:         expectation.ExpectedOutputRef,

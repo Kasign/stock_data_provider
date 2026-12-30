@@ -254,8 +254,7 @@ func Run(ctx context.Context) (runErr error) {
 			"template_count", len(templateSummaries))
 		for _, summary := range templateSummaries {
 			slog.Info("Researchflow Workflow Template 已注册",
-				"template_ref", summary.Ref, "template_version", summary.Version,
-				"output_registry_version", summary.OutputRegistryVersion,
+				"template_ref", summary.Ref, "output_registry_fingerprint", summary.OutputRegistryFingerprint,
 				"resource_policy_ref", summary.ResourcePolicyRef)
 		}
 	}
