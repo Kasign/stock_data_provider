@@ -70,8 +70,7 @@ func TestCreateTrendServicePersistsBullishTrendFromExactEvidence(t *testing.T) {
 		t.Fatalf("Result = %+v, want bullish/valid", execution.Result)
 	}
 	if execution.Manifest.ResultType != "trend" || execution.Manifest.ResultStatus != "completed" ||
-		execution.Manifest.QualityStatus != "valid" || execution.Manifest.Period != trend.CloseTrendPeriod ||
-		execution
+		execution.Manifest.QualityStatus != "valid" || execution.Manifest.Period != trend.CloseTrendPeriod {
 		t.Fatalf("Manifest metadata does not describe a trend result: %+v", execution.Manifest)
 	}
 	if reader.lastPurpose != trendPurposeCode || reader.lastRef != execution.SnapshotRef || reader.calls != 1 {
