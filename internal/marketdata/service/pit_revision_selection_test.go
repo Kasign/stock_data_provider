@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 )
 
 // TestPreferPITSourceRevisionPrioritizesBusinessTimeWithinSource 验证同一来源的修订顺序
@@ -80,7 +79,6 @@ func makePITSelectionTestBars(t *testing.T, source string, count int, newest str
 			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
 			AdjustmentBasis: model.AdjustmentNone,
 			Source:          source, SourceVersion: "provider-v1",
-			NormalizationVer: normalize.Version,
 			QualityStatus:    quality,
 		})
 	}

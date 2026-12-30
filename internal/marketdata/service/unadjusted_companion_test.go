@@ -12,7 +12,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
@@ -340,7 +339,6 @@ func TestAdjustedDailyBarsReadAlsoPreparesUnadjustedPITRevision(t *testing.T) {
 		adjusted[index].AdjustmentRefDate = unadjustedCompanionTestEnd
 		adjusted[index].FetchedAt = observedAt
 		adjusted[index].NormalizedAt = observedAt
-		adjusted[index].NormalizationVer = normalize.Version
 	}
 	if err := store.UpsertBars(ctx, adjusted); err != nil {
 		t.Fatalf("seed adjusted daily bars: %v", err)

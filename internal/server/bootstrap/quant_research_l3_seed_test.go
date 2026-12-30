@@ -18,7 +18,6 @@ import (
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
 	"example.com/stock-analysis-flow/internal/marketdata/markettime"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	"example.com/stock-analysis-flow/internal/platform/security"
 )
@@ -159,7 +158,7 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
 			FetchedAt: fetchedAt, NormalizedAt: normalizedAt,
 			SystemObservedAt: &sysObserved,
-			QualityStatus:    model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus:    model.QualityValid, 
 			ExactValues: &model.DailyBarExactValues{
 				Open: fmt.Sprintf("%.2f", close-0.1), High: fmt.Sprintf("%.2f", close+0.2),
 				Low: fmt.Sprintf("%.2f", close-0.2), Close: closeToken, RawVolume: "1000000",
