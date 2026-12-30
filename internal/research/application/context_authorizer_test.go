@@ -39,13 +39,11 @@ func (f *evidenceContextAuthorizerFake) AuthorizeEvidence(_ context.Context, cal
 
 func validEvidenceContextForAuthorizationTest(systemAsOf time.Time) researchcontext.Context {
 	return researchcontext.Context{
-		SchemaVersion:  researchcontext.SchemaVersion,
 		ContextID:      "ctx-1",
 		ContextVersion: 1,
 		SystemAsOf:     systemAsOf,
 		SectionRefs: []researchcontext.SectionRef{{
 			SectionID:      "news",
-			SectionVersion: "1.0.0",
 			SourceOwner:    researchcontext.SourceOwnerNews,
 			EvidenceRefs:   []string{"ev-1"},
 			Included:       true,
