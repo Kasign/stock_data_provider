@@ -155,7 +155,6 @@ export function normalizeStockQAQuestionTurnResponse(response, conversationID, a
     throw new Error("问股提交响应格式不正确。");
   }
   const messages = normalizeStockQAMessagePage({
-    schema_version: response.schema_version,
     conversation_id: response.conversation_id,
     items: [response.user_message, response.assistant_message]
   }, conversationID);
