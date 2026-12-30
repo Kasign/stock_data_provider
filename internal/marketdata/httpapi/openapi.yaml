@@ -1239,7 +1239,7 @@ components:
         sources: {type: array, items: {$ref: '#/components/schemas/SourceStatus'}}
         normalization_version: {type: string}
 paths:
-  /api/v1/market/quotes:
+  /api/market/quotes:
     get:
       summary: 批量获取指定 A 股证券的实时行情
       description: 仅查询调用方明确提供的证券列表，不代表全市场扫描。最多 50 个不重复证券；部分证券失败时仍返回逐项结果和整体降级质量。
@@ -1288,7 +1288,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/quotes/{symbol}:
+  /api/quotes/{symbol}:
     get:
       parameters:
         - {name: symbol, in: path, required: true, schema: {type: string}}
@@ -1322,7 +1322,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/bars/{symbol}/daily:
+  /api/bars/{symbol}/daily:
     get:
       description: Without as_of, returns the current provider-selected series. With as_of, reads only locally recorded versions observed by that timestamp; it never calls live Providers or falls back to the current-value table.
       parameters:
@@ -1374,7 +1374,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/bundles/{symbol}:
+  /api/bundles/{symbol}:
     get:
       parameters:
         - {name: symbol, in: path, required: true, schema: {type: string}}
@@ -1411,7 +1411,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/data-sources/probe:
+  /api/data-sources/probe:
     post:
       tags: [Data Sources]
       summary: 主动诊断 Provider 能力
@@ -1458,7 +1458,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/data-sources/probe/history:
+  /api/data-sources/probe/history:
     get:
       summary: List recent persisted Provider probe runs
       parameters:
@@ -1487,7 +1487,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/data-sources/diagnostics:
+  /api/data-sources/diagnostics:
     get:
       tags: [Data Sources]
       summary: 查询数据源运行诊断
@@ -1533,7 +1533,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/data-sources:
+  /api/data-sources:
     get:
       responses:
         '200':
@@ -1548,7 +1548,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/stocks/search:
+  /api/stocks/search:
     get:
       summary: 搜索 A 股证券名称或代码
       description: >-
@@ -1589,7 +1589,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/stocks/{symbol}/announcements:
+  /api/stocks/{symbol}/announcements:
     get:
       summary: 获取单只 A 股指定日期区间内的公告
       description: >-
@@ -1626,7 +1626,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/profile:
+  /api/stocks/{symbol}/profile:
     get:
       summary: Get single-security identity, listing metadata and current market-profile fields
       description: PE/PB, industry, market capitalization, ROE, margins and net profit come from Eastmoney quote fields. The upstream does not expose a verifiable timestamp for these fields, so profile quality is degraded; use quarterly fundamentals for report-period and publication-date semantics.
@@ -1665,7 +1665,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/price-limit-rule:
+  /api/stocks/{symbol}/price-limit-rule:
     get:
       summary: Resolve the effective A-share price-limit rule
       description: Combines historical security status, official rule tables and independently sourced special-event evidence. Missing status/event evidence returns an unknown rule and never assumes that no special event occurred.
@@ -1712,7 +1712,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/trading-status:
+  /api/stocks/{symbol}/trading-status:
     get:
       summary: Get historical trading-status evidence for one A-share
       description: Uses Tushare historical name-change, trading-calendar and suspension records to provide date-specific risk-warning, delisting and suspension evidence. Each source-content change is appended to local revision storage when MariaDB is enabled. Optional as_of reads only locally recorded versions known by that system timestamp and never falls back to live Providers. Missing or ambiguous evidence remains unknown; no-limit exception events are not inferred.
@@ -1756,7 +1756,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/fundamentals:
+  /api/stocks/{symbol}/fundamentals:
     get:
       summary: Get quarterly indicators and financial statement sections
       description: >-
@@ -1812,7 +1812,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/chip-distribution:
+  /api/stocks/{symbol}/chip-distribution:
     get:
       summary: Get a stock chip-distribution snapshot
       description: >-
@@ -1851,7 +1851,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/capital-flow:
+  /api/stocks/{symbol}/capital-flow:
     get:
       summary: Get a stock capital-flow summary
       description: >-
@@ -1890,7 +1890,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/stocks/{symbol}/boards:
+  /api/stocks/{symbol}/boards:
     get:
       summary: Get the boards associated with one A-share
       parameters:
@@ -1926,7 +1926,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/valuations:
+  /api/market/valuations:
     get:
       summary: Get valuation snapshots for up to 100 A-share symbols
       description: >-
@@ -1974,7 +1974,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/sectors:
+  /api/market/sectors:
     get:
       summary: Get live industry or concept board rankings
       parameters:
@@ -2024,7 +2024,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/index-catalog:
+  /api/market/index-catalog:
     get:
       summary: 获取同花顺或 Tushare 国内指数目录
       description: tag=tushare 返回 Tushare index_basic 目录；其他 tag 由兼容的同花顺 Provider 提供。Tushare 指数代码保留 .SH/.SZ/.CSI 后缀。
@@ -2061,7 +2061,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/indices/{symbol}/constituents:
+  /api/market/indices/{symbol}/constituents:
     get:
       summary: 获取指定指数的最近或指定日期之前的成分权重报告快照
       description: 未提供 as_of 时保持原有当前/最近快照行为。提供 as_of 时只使用显式支持历史查询的 Provider；as_of 仅支持自动选择来源或 source=tushare，指定 source=hithink 时会被拒绝，因为同花顺只支持当前成分。Tushare 返回不晚于请求日期的最新 index_weight 报告日。as_of_date 是请求日期，provider_report_date 是实际报告日。该接口不表示成分在报告日至下次报告日之间持续有效，也不是严格历史成员生效区间回放。
@@ -2117,7 +2117,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/indices/{symbol}/daily:
+  /api/market/indices/{symbol}/daily:
     get:
       summary: 获取指定指数的历史日线
       description: Tushare 日线成交量以手为单位，成交额按千元换算为人民币元。start 与 end 均必填，日期范围首尾包含且不得超过 10 年 / 3660 个自然日。
@@ -2157,7 +2157,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/indices:
+  /api/market/indices:
     get:
       summary: Get quotes for an allow-listed set of core market indices
       responses:
@@ -2185,7 +2185,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/trading-calendar:
+  /api/market/trading-calendar:
     get:
       summary: Get the explicit A-share trading calendar for an inclusive date range
       description: Returns one row for every calendar date, including weekends and holidays. The inclusive start/end range must not exceed 3660 calendar days. The endpoint rejects missing date coverage and does not infer trading days from weekdays.
@@ -2222,7 +2222,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/latest-trading-day:
+  /api/market/latest-trading-day:
     get:
       summary: Get the most recent A-share trading day on or before today (Asia/Shanghai)
       description: Resolves the latest trading day from the provider-backed calendar, rolling back over weekends and holidays. Intended as the default asOfDate for quant research Runs; analysis windows must not end on a non-trading day or PIT gating rejects them.
@@ -2254,7 +2254,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/session:
+  /api/market/session:
     get:
       summary: Get the scheduled A-share market session for a timestamp
       description: Uses the provider-backed trading calendar for the requested date and the standard Asia/Shanghai session schedule. It does not determine individual-stock suspension, security-specific price limits, or emergency exchange interruptions. When at is omitted, current server time is used. When supplied, at must be a single RFC3339 timestamp.
@@ -2290,7 +2290,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/stocks:
+  /api/market/stocks:
     get:
       summary: Get a paginated A-share market overview with quotes and optional moving averages
       description: >-
@@ -2333,7 +2333,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/capital-flow:
+  /api/market/capital-flow:
     get:
       summary: Get Tushare market-wide daily capital-flow history
       description: >-
@@ -2375,14 +2375,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/v1/market/sentiment:
+  /api/market/sentiment:
     get:
       summary: Get and persist the current A-share market sentiment snapshot
       description: >-
         Combines the market breadth snapshot with same-date limit-up, limit-down and broken-board pool counts.
         Missing or unverifiable pool counts remain null, never zero. A snapshot is persisted only when MariaDB storage
         is configured. Live collection is limited to the current China market date; a historical date is rejected by this endpoint.
-        Use GET /api/v1/market/sentiment/history to read persisted historical snapshots.
+        Use GET /api/market/sentiment/history to read persisted historical snapshots.
       parameters:
         - {name: date, in: query, required: false, schema: {type: string, format: date}, description: Defaults to the current Asia/Shanghai date; only the current date can be collected}
       responses:
@@ -2409,7 +2409,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/sentiment/history:
+  /api/market/sentiment/history:
     get:
       summary: Get persisted daily A-share market sentiment snapshots
       description: start/end are required, inclusive and limited to 366 calendar days. limit is 1..500 with a default of 366.
@@ -2441,7 +2441,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/breadth:
+  /api/market/breadth:
     get:
       summary: Get Eastmoney A-share market-breadth distribution
       description: Aggregates Eastmoney market-wide change-distribution buckets and date-aligned limit-pool totals. total_securities is the sum of distribution bucket counts, not an independently verified security-master count. total_amount_cny is populated only when CLIST turnover pages are complete, contain valid unique securities with quote dates matching provider_report_date, and their coverage count matches the distribution total; otherwise it remains null and amount_coverage_count is zero. The multi-page collection is not an atomic snapshot, and the source exposes no verifiable intraday timestamp, so quality remains degraded.
@@ -2469,7 +2469,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/hot-stocks:
+  /api/market/hot-stocks:
     get:
       summary: Get domestic popularity, surge-proxy or follower ranking
       description: Eastmoney is preferred, Tonghuashun is the next optional fallback, and Xueqiu is an opt-in last fallback. Xueqiu surge uses the market-wide percentage-mover order as a proxy and is not equivalent to Eastmoney's hot-up list. Ranking data may be delayed, so successful snapshots remain degraded. total counts rows returned in this bounded response, not all securities in the market.
@@ -2506,7 +2506,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/dragon-tiger:
+  /api/market/dragon-tiger:
     get:
       summary: 获取指定交易日龙虎榜盘后分页
       description: 金额为人民币元，涨跌幅和成交占比为百分点。源端未提供精确快照时间时保持 degraded；空报表为 unknown，不证明当日零上榜。
@@ -2538,7 +2538,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /api/v1/market/limit-pools:
+  /api/market/limit-pools:
     get:
       summary: Get limit-up, limit-down or broken-board pool
       parameters:
