@@ -52,7 +52,6 @@ func validEvidenceSnapshot(now time.Time) EvidenceSnapshot {
 		FiltersFingerprint:    strings.Repeat("a", 64),
 		PageSize:              20,
 		SystemAsOf:            asOf,
-		SortVersion:           evidenceSortVersion,
 		CreatedAt:             now,
 		ExpiresAt:             now.Add(EvidenceSnapshotTTL),
 		Items: []EvidenceSnapshotItem{
