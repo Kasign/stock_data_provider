@@ -339,9 +339,9 @@ func mapCrossSectionalResearchSnapshot(snapshot marketdatacontract.CrossSectiona
 		member := security.Membership
 		panel := quantcontract.ResearchSecurityPanel{
 			Membership: quantcontract.ResearchUniverseMembership{
-				SecurityID:       member.SecurityID, Symbol: member.Symbol, Name: member.Name,
+				SecurityID: member.SecurityID, Symbol: member.Symbol, Name: member.Name,
 				StatusOnDecision: member.StatusOnDecision, SourceRef: member.SourceRef,
-				QualityStatus:    string(member.QualityStatus),
+				QualityStatus: string(member.QualityStatus),
 			},
 			OutcomeBaseClose:            cloneStringPointer(security.OutcomeBaseClose),
 			OutcomeBaseTradeDate:        security.OutcomeBaseTradeDate,

@@ -488,7 +488,7 @@ func mapQuote(source model.Quote) app.QuoteSnapshot {
 		QuoteTimeSemantics: source.QuoteTimeSemantics,
 		FetchedAt:          source.FetchedAt,
 		NormalizedAt:       source.NormalizedAt,
-		Source: source.Source,
+		Source:             source.Source,
 		SourceVersion:      source.SourceVersion,
 		RawVolume:          clonePointer(source.RawVolume),
 		RawVolumeUnit:      source.RawVolumeUnit,
