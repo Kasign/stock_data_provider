@@ -10,8 +10,6 @@ import (
 
 const (
 	ResearchDataSnapshotBatchPayloadKind           = "cross_sectional_research_panel_batch"
-	ResearchDataSnapshotBatchManifestSchemaVersion = "1.0.0"
-	ResearchDataSnapshotBatchPayloadSchemaVersion  = "1.1.0"
 	MaxResearchDataSnapshotBatchSize               = 500
 )
 
@@ -110,8 +108,6 @@ func (request ResearchDataSnapshotBatchReadRequest) Validate() error {
 // Snapshots 必须按请求日期顺序返回；父级 BatchSnapshotRef 是本批次唯一的输入证据引用。
 type ResearchDataSnapshotBatch struct {
 	BatchSnapshotRef      string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string
@@ -125,8 +121,6 @@ func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatc
 	if request.Validate() != nil ||
 		strings.TrimSpace(batch.BatchSnapshotRef) == "" ||
 		batch.BatchSnapshotRef != strings.TrimSpace(batch.BatchSnapshotRef) ||
-		batch.ManifestSchemaVersion != ResearchDataSnapshotBatchManifestSchemaVersion ||
-		batch.PayloadSchemaVersion != ResearchDataSnapshotBatchPayloadSchemaVersion ||
 		batch.PayloadKind != ResearchDataSnapshotBatchPayloadKind ||
 		strings.TrimSpace(batch.CallerRef) == "" ||
 		batch.CallerRef != strings.TrimSpace(batch.CallerRef) ||
