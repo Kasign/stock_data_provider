@@ -61,10 +61,10 @@ func newQuantStrategyHTTPHandler(owner *ownerSessionComposition) (http.Handler, 
 		definitions:   owner.researchflow.strategyDefinitions,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/quant/strategies", handler.list)
-	mux.HandleFunc("POST /api/v1/owner/quant/strategies", handler.create)
-	mux.HandleFunc("GET /api/v1/owner/quant/strategies/{strategy_ref}", handler.get)
-	mux.HandleFunc("PUT /api/v1/owner/quant/strategies/{strategy_ref}", handler.update)
+	mux.HandleFunc("GET /api/owner/quant/strategies", handler.list)
+	mux.HandleFunc("POST /api/owner/quant/strategies", handler.create)
+	mux.HandleFunc("GET /api/owner/quant/strategies/{strategy_ref}", handler.get)
+	mux.HandleFunc("PUT /api/owner/quant/strategies/{strategy_ref}", handler.update)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authenticated, ok := authenticateOwnerSessionRequest(
 			w, r, handler.authenticator, handler.cookieName,
