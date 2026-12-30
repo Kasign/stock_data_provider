@@ -43,10 +43,10 @@ func BuildDailyBarsQuery(plan QuestionPlan, adjustmentBasis marketdataapp.Adjust
 	// 不得把 FetchedAt、RecordedAt 或 SystemObservedAt 当成历史事实可用性的门槛。
 	cutoff := plan.AnalysisTime.AsOf.UTC()
 	query := marketdataapp.DailyBarsQuery{
-		Symbol                 plan.Security.Symbol,
-		EndDate                cutoff.In(location).Format("2006-01-02"),
-		Limit                  plan.DailyBarsLimit,
-		AdjustmentBasis        adjustmentBasis,
+		Symbol: plan.Security.Symbol,
+		EndDate: cutoff.In(location).Format("2006-01-02"),
+		Limit: plan.DailyBarsLimit,
+		AdjustmentBasis: adjustmentBasis,
 		SystemObservedAtCutoff &cutoff,
 	}
 	// 只有用户明确给出查询窗口时才设置 StartDate；不把 Limit 条数换算成自然日，

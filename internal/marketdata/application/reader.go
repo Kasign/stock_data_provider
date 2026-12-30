@@ -122,10 +122,10 @@ func (r *Reader) SearchStocks(ctx context.Context, query app.SecuritySearchQuery
 		return app.SecuritySearchSnapshot{}, errors.New("DataService returned an empty stock-search snapshot without error")
 	}
 	result := app.SecuritySearchSnapshot{
-		Query          snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
-		Items          make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
-		Source         snapshot.Source, SourceVersion: snapshot.SourceVersion,
-		FetchedAt      snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		Query: snapshot.Query, Total: snapshot.Total, TotalIsExact: snapshot.TotalIsExact,
+		Items: make([]app.SecuritySearchItem, 0, len(snapshot.Items)),
+		Source: snapshot.Source, SourceVersion: snapshot.SourceVersion,
+		FetchedAt: snapshot.FetchedAt, QualityStatus: app.QualityStatus(snapshot.QualityStatus),
 		QualityReasons cloneStrings(snapshot.QualityReasons),
 	}
 	for _, item := range snapshot.Items {
@@ -224,15 +224,15 @@ func mapHistoricalSecurityIdentity(record *model.SecurityTradingStatusSnapshot, 
 		}
 	}
 	return app.HistoricalSecurityIdentitySnapshot{
-		Symbol             symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
-		TradeDate          tradeDate, SecurityName: record.SecurityName, NameEffectiveFrom: record.NameEffectiveFrom,
-		NameEffectiveTo    record.NameEffectiveTo, ListingDate: record.ListingDate,
+		Symbol: symbol, Identifier: "CN_SECURITY_SYMBOL:" + symbol, IdentifierKind: "normalized_symbol",
+		TradeDate: tradeDate, SecurityName: record.SecurityName, NameEffectiveFrom: record.NameEffectiveFrom,
+		NameEffectiveTo: record.NameEffectiveTo, ListingDate: record.ListingDate,
 		ListingStatusKnown record.ListingStatusKnown, ListedByDate: listedByDate,
-		DelistingStatus    string(record.DelistingStatus),
-		TradingDayKnown    record.TradingDayKnown, IsTradingDay: record.IsTradingDay,
-		QualityStatus      app.QualityStatus(record.QualityStatus), QualityReasons: cloneStrings(record.QualityReasons),
-		Source             record.Source, SourceVersion: record.SourceVersion,
-		AvailableAt        clonePointer(record.AvailableAt), SystemObservedAt: clonePointer(record.SystemObservedAt),
+		DelistingStatus: string(record.DelistingStatus),
+		TradingDayKnown: record.TradingDayKnown, IsTradingDay: record.IsTradingDay,
+		QualityStatus: app.QualityStatus(record.QualityStatus), QualityReasons: cloneStrings(record.QualityReasons),
+		Source: record.Source, SourceVersion: record.SourceVersion,
+		AvailableAt: clonePointer(record.AvailableAt), SystemObservedAt: clonePointer(record.SystemObservedAt),
 	}, nil
 }
 
@@ -259,11 +259,11 @@ func (r *Reader) GetTradingCalendarAsOf(ctx context.Context, startDate, endDate 
 		return app.TradingCalendarSnapshot{}, errors.New("historical trading calendar has no immutable reference")
 	}
 	result := app.TradingCalendarSnapshot{
-		CalendarRef      snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
-		QualityStatus    app.QualityStatus(snapshot.QualityStatus),
-		QualityReasons   append([]string(nil), snapshot.QualityReasons...),
+		CalendarRef: snapshot.CalendarRef, StartDate: snapshot.StartDate, EndDate: snapshot.EndDate,
+		QualityStatus: app.QualityStatus(snapshot.QualityStatus),
+		QualityReasons: append([]string(nil), snapshot.QualityReasons...),
 		SystemObservedAt cloneResearchCalendarObservedAt(snapshot.SystemObservedAt),
-		TradingDates     make([]string, 0, snapshot.TradingDays),
+		TradingDates: make([]string, 0, snapshot.TradingDays),
 	}
 	for _, day := range snapshot.Items {
 		if day.IsTradingDay {
@@ -360,16 +360,16 @@ func (r *Reader) GetDailyBars(ctx context.Context, query app.DailyBarsQuery) (ap
 	}
 	warnings = dedupeReaderStrings(append(append([]string(nil), warnings...), evidence.Warnings...))
 	result := app.DailyBarsSnapshot{
-		Symbol                 query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
-		QualityStatus          aggregateQuality(bars, warnings), Warnings: cloneStrings(warnings),
+		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: query.AdjustmentBasis,
+		QualityStatus: aggregateQuality(bars, warnings), Warnings: cloneStrings(warnings),
 		SystemObservedAtCutoff clonePointer(query.SystemObservedAtCutoff),
-		CoverageEvidence       app.DailyBarCoverageEvidence{
+		CoverageEvidence: app.DailyBarCoverageEvidence{
 			CalendarQualityStatus app.QualityStatus(evidence.CalendarQualityStatus),
-			ExpectedTradingDays   evidence.ExpectedTradingDays, MinimumRequiredBars: evidence.MinimumRequiredBars,
-			CoverageBasis         evidence.CoverageBasis, CoverageSufficient: evidence.CoverageSufficient,
-			Warnings              cloneStrings(evidence.Warnings),
+			ExpectedTradingDays: evidence.ExpectedTradingDays, MinimumRequiredBars: evidence.MinimumRequiredBars,
+			CoverageBasis: evidence.CoverageBasis, CoverageSufficient: evidence.CoverageSufficient,
+			Warnings: cloneStrings(evidence.Warnings),
 		},
-		Bars                   make([]app.DailyBar, 0, len(bars)),
+		Bars: make([]app.DailyBar, 0, len(bars)),
 	}
 	if strings.TrimSpace(evidence.CalendarRef) != "" {
 		calendarRef := evidence.CalendarRef
@@ -421,17 +421,17 @@ func dedupeReaderStrings(values []string) []string {
 
 func mapFundamentals(source model.FundamentalsSnapshot) app.FundamentalsSnapshot {
 	result := app.FundamentalsSnapshot{
-		Symbol           source.Symbol, Year: source.Year, Quarter: source.Quarter, HasData: source.HasData,
-		Sections         make([]app.FundamentalSection, 0, len(source.Sections)),
-		Source           source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
+		Symbol: source.Symbol, Year: source.Year, Quarter: source.Quarter, HasData: source.HasData,
+		Sections: make([]app.FundamentalSection, 0, len(source.Sections)),
+		Source: source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
 		SystemObservedAt clonePointer(source.SystemObservedAt),
-		QualityStatus    app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
+		QualityStatus: app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
 	}
 	for _, section := range source.Sections {
 		mapped := app.FundamentalSection{
-			Category      section.Category, ReportDate: section.ReportDate, PublicationDate: section.PublicationDate,
-			AvailableAt   clonePointer(section.AvailableAt), HasData: section.HasData,
-			Metrics       make([]app.FundamentalMetric, 0, len(section.Metrics)),
+			Category: section.Category, ReportDate: section.ReportDate, PublicationDate: section.PublicationDate,
+			AvailableAt: clonePointer(section.AvailableAt), HasData: section.HasData,
+			Metrics: make([]app.FundamentalMetric, 0, len(section.Metrics)),
 			QualityStatus app.QualityStatus(section.QualityStatus), QualityReasons: cloneStrings(section.QualityReasons),
 		}
 		for _, metric := range section.Metrics {
@@ -446,24 +446,24 @@ func mapFundamentals(source model.FundamentalsSnapshot) app.FundamentalsSnapshot
 
 func mapValuations(source model.ValuationSnapshot) app.ValuationsSnapshot {
 	result := app.ValuationsSnapshot{
-		RequestedSymbols   cloneStrings(source.RequestedSymbols), Total: source.Total,
-		Items              make([]app.ValuationItem, 0, len(source.Items)), MissingSymbols: cloneStrings(source.MissingSymbols),
+		RequestedSymbols: cloneStrings(source.RequestedSymbols), Total: source.Total,
+		Items: make([]app.ValuationItem, 0, len(source.Items)), MissingSymbols: cloneStrings(source.MissingSymbols),
 		ProviderReportDate source.ProviderReportDate, ProviderTimestamp: clonePointer(source.ProviderTimestamp),
-		Source             source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
-		SystemObservedAt   clonePointer(source.SystemObservedAt),
-		QualityStatus      app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
+		Source: source.Source, SourceVersion: source.SourceVersion, FetchedAt: source.FetchedAt,
+		SystemObservedAt: clonePointer(source.SystemObservedAt),
+		QualityStatus: app.QualityStatus(source.QualityStatus), QualityReasons: cloneStrings(source.QualityReasons),
 	}
 	for _, item := range source.Items {
 		result.Items = append(result.Items, app.ValuationItem{
-			Symbol                   item.Symbol, Code: item.Code, Name: item.Name,
-			PETTM                    clonePointer(item.PETTM), PEMRQ: clonePointer(item.PEMRQ), PEStatic: clonePointer(item.PEStatic),
-			PBMRQ                    clonePointer(item.PBMRQ), PSTTM: clonePointer(item.PSTTM), PCFTTM: clonePointer(item.PCFTTM),
-			TurnoverRatePercent      clonePointer(item.TurnoverRatePercent),
+			Symbol: item.Symbol, Code: item.Code, Name: item.Name,
+			PETTM: clonePointer(item.PETTM), PEMRQ: clonePointer(item.PEMRQ), PEStatic: clonePointer(item.PEStatic),
+			PBMRQ: clonePointer(item.PBMRQ), PSTTM: clonePointer(item.PSTTM), PCFTTM: clonePointer(item.PCFTTM),
+			TurnoverRatePercent: clonePointer(item.TurnoverRatePercent),
 			FloatTurnoverRatePercent clonePointer(item.FloatTurnoverRatePercent),
-			VolumeRatio              clonePointer(item.VolumeRatio), DividendYieldPercent: clonePointer(item.DividendYieldPercent),
-			DividendYieldTTMPercent  clonePointer(item.DividendYieldTTMPercent),
-			Source                   item.Source, SourceVersion: item.SourceVersion, FetchedAt: item.FetchedAt,
-			QualityStatus            app.QualityStatus(item.QualityStatus), QualityReasons: cloneStrings(item.QualityReasons),
+			VolumeRatio: clonePointer(item.VolumeRatio), DividendYieldPercent: clonePointer(item.DividendYieldPercent),
+			DividendYieldTTMPercent: clonePointer(item.DividendYieldTTMPercent),
+			Source: item.Source, SourceVersion: item.SourceVersion, FetchedAt: item.FetchedAt,
+			QualityStatus: app.QualityStatus(item.QualityStatus), QualityReasons: cloneStrings(item.QualityReasons),
 		})
 	}
 	return result
@@ -471,86 +471,86 @@ func mapValuations(source model.ValuationSnapshot) app.ValuationsSnapshot {
 
 func mapQuote(source model.Quote) app.QuoteSnapshot {
 	return app.QuoteSnapshot{
-		Symbol             source.Symbol,
-		Name               source.Name,
-		CurrentPrice       clonePointer(source.CurrentPrice),
-		Change             clonePointer(source.Change),
-		ChangePercent      clonePointer(source.ChangePercent),
-		Open               clonePointer(source.Open),
-		High               clonePointer(source.High),
-		Low                clonePointer(source.Low),
-		PrevClose          clonePointer(source.PrevClose),
-		Volume             clonePointer(source.Volume),
-		Amount             clonePointer(source.Amount),
-		VolumeRatio        clonePointer(source.VolumeRatio),
-		TurnoverRate       clonePointer(source.TurnoverRate),
-		QuoteTime          clonePointer(source.QuoteTime),
+		Symbol: source.Symbol,
+		Name: source.Name,
+		CurrentPrice: clonePointer(source.CurrentPrice),
+		Change: clonePointer(source.Change),
+		ChangePercent: clonePointer(source.ChangePercent),
+		Open: clonePointer(source.Open),
+		High: clonePointer(source.High),
+		Low: clonePointer(source.Low),
+		PrevClose: clonePointer(source.PrevClose),
+		Volume: clonePointer(source.Volume),
+		Amount: clonePointer(source.Amount),
+		VolumeRatio: clonePointer(source.VolumeRatio),
+		TurnoverRate: clonePointer(source.TurnoverRate),
+		QuoteTime: clonePointer(source.QuoteTime),
 		QuoteTimeSemantics source.QuoteTimeSemantics,
-		FetchedAt          source.FetchedAt,
-		NormalizedAt       source.NormalizedAt,
-		Source             source.Source,
-		SourceVersion      source.SourceVersion,
-		RawVolume          clonePointer(source.RawVolume),
-		RawVolumeUnit      source.RawVolumeUnit,
-		RawAmount          clonePointer(source.RawAmount),
-		RawAmountUnit      source.RawAmountUnit,
-		RawAmountField     source.RawAmountField,
-		VolumeUnit         source.VolumeUnit,
-		AmountUnit         source.AmountUnit,
-		AdjustmentBasis    app.AdjustmentBasis(source.AdjustmentBasis),
-		QualityStatus      app.QualityStatus(source.QualityStatus),
-		QualityReasons     cloneStrings(source.QualityReasons),
-		FallbackFrom       source.FallbackFrom,
-		FallbackReason     source.FallbackReason,
-		RequestID          source.RequestID,
+		FetchedAt: source.FetchedAt,
+		NormalizedAt: source.NormalizedAt,
+		Source: source.Source,
+		SourceVersion: source.SourceVersion,
+		RawVolume: clonePointer(source.RawVolume),
+		RawVolumeUnit: source.RawVolumeUnit,
+		RawAmount: clonePointer(source.RawAmount),
+		RawAmountUnit: source.RawAmountUnit,
+		RawAmountField: source.RawAmountField,
+		VolumeUnit: source.VolumeUnit,
+		AmountUnit: source.AmountUnit,
+		AdjustmentBasis: app.AdjustmentBasis(source.AdjustmentBasis),
+		QualityStatus: app.QualityStatus(source.QualityStatus),
+		QualityReasons: cloneStrings(source.QualityReasons),
+		FallbackFrom: source.FallbackFrom,
+		FallbackReason: source.FallbackReason,
+		RequestID: source.RequestID,
 	}
 }
 
 func mapDailyBar(source model.DailyBar) app.DailyBar {
 	return app.DailyBar{
-		Symbol                                source.Symbol,
-		TradeDate                             source.TradeDate,
-		IsPartial                             source.IsPartial,
-		Period                                source.Period,
-		Open                                  source.Open,
-		High                                  source.High,
-		Low                                   source.Low,
-		Close                                 source.Close,
-		MA5                                   clonePointer(source.MA5),
-		MA20                                  clonePointer(source.MA20),
-		MA120                                 clonePointer(source.MA120),
-		MA250                                 clonePointer(source.MA250),
-		Volume                                clonePointer(source.Volume),
-		Amount                                clonePointer(source.Amount),
-		ChangePercent                         clonePointer(source.ChangePercent),
-		AdjustmentBasis                       app.AdjustmentBasis(source.AdjustmentBasis),
-		AdjustmentMethod                      source.AdjustmentMethod,
-		AdjustmentReferenceDate               source.AdjustmentRefDate,
-		AdjustmentFactorSource                source.AdjustmentFactorSource,
-		AdjustmentFactorSourceVersion         source.AdjustmentFactorSourceVersion,
-		AdjustmentFactorRevisionHash          source.AdjustmentFactorRevisionHash,
-		AdjustmentFactorSetHash               source.AdjustmentFactorSetHash,
+		Symbol: source.Symbol,
+		TradeDate: source.TradeDate,
+		IsPartial: source.IsPartial,
+		Period: source.Period,
+		Open: source.Open,
+		High: source.High,
+		Low: source.Low,
+		Close: source.Close,
+		MA5: clonePointer(source.MA5),
+		MA20: clonePointer(source.MA20),
+		MA120: clonePointer(source.MA120),
+		MA250: clonePointer(source.MA250),
+		Volume: clonePointer(source.Volume),
+		Amount: clonePointer(source.Amount),
+		ChangePercent: clonePointer(source.ChangePercent),
+		AdjustmentBasis: app.AdjustmentBasis(source.AdjustmentBasis),
+		AdjustmentMethod: source.AdjustmentMethod,
+		AdjustmentReferenceDate: source.AdjustmentRefDate,
+		AdjustmentFactorSource: source.AdjustmentFactorSource,
+		AdjustmentFactorSourceVersion: source.AdjustmentFactorSourceVersion,
+		AdjustmentFactorRevisionHash: source.AdjustmentFactorRevisionHash,
+		AdjustmentFactorSetHash: source.AdjustmentFactorSetHash,
 		AdjustmentFactorReferenceRevisionHash source.AdjustmentFactorReferenceRevisionHash,
-		AdjustmentFactorSystemObservedAt      clonePointer(source.AdjustmentFactorSystemObservedAt),
-		Source                                source.Source,
-		SourceVersion                         source.SourceVersion,
-		FetchedAt                             source.FetchedAt,
-		NormalizedAt                          source.NormalizedAt,
-		RecordedAt                            clonePointer(source.RecordedAt),
-		SystemObservedAt                      clonePointer(source.SystemObservedAt),
-		RawVolume                             clonePointer(source.RawVolume),
-		RawVolumeUnit                         source.RawVolumeUnit,
-		RawAmount                             clonePointer(source.RawAmount),
-		RawAmountUnit                         source.RawAmountUnit,
-		RawAmountField                        source.RawAmountField,
-		VolumeUnit                            source.VolumeUnit,
-		AmountUnit                            source.AmountUnit,
-		QualityStatus                         app.QualityStatus(source.QualityStatus),
-		QualityReasons                        cloneStrings(source.QualityReasons),
-		FallbackFrom                          source.FallbackFrom,
-		FallbackReason                        source.FallbackReason,
-		RequestID                             source.RequestID,
-		ExactValues                           mapDailyBarExactValues(source.ExactValues),
+		AdjustmentFactorSystemObservedAt: clonePointer(source.AdjustmentFactorSystemObservedAt),
+		Source: source.Source,
+		SourceVersion: source.SourceVersion,
+		FetchedAt: source.FetchedAt,
+		NormalizedAt: source.NormalizedAt,
+		RecordedAt: clonePointer(source.RecordedAt),
+		SystemObservedAt: clonePointer(source.SystemObservedAt),
+		RawVolume: clonePointer(source.RawVolume),
+		RawVolumeUnit: source.RawVolumeUnit,
+		RawAmount: clonePointer(source.RawAmount),
+		RawAmountUnit: source.RawAmountUnit,
+		RawAmountField: source.RawAmountField,
+		VolumeUnit: source.VolumeUnit,
+		AmountUnit: source.AmountUnit,
+		QualityStatus: app.QualityStatus(source.QualityStatus),
+		QualityReasons: cloneStrings(source.QualityReasons),
+		FallbackFrom: source.FallbackFrom,
+		FallbackReason: source.FallbackReason,
+		RequestID: source.RequestID,
+		ExactValues: mapDailyBarExactValues(source.ExactValues),
 	}
 }
 
@@ -559,17 +559,17 @@ func mapDailyBarExactValues(source *model.DailyBarExactValues) *app.DailyBarExac
 		return nil
 	}
 	return &app.DailyBarExactValues{
-		Open                  source.Open, High: source.High, Low: source.Low, Close: source.Close,
-		RawVolume             source.RawVolume, RawAmount: clonePointer(source.RawAmount), AmountCNY: clonePointer(source.AmountCNY),
-		ChangePercent         clonePointer(source.ChangePercent), ChangePercentSourceField: source.ChangePercentSourceField,
+		Open: source.Open, High: source.High, Low: source.Low, Close: source.Close,
+		RawVolume: source.RawVolume, RawAmount: clonePointer(source.RawAmount), AmountCNY: clonePointer(source.AmountCNY),
+		ChangePercent: clonePointer(source.ChangePercent), ChangePercentSourceField: source.ChangePercentSourceField,
 		ChangePercentEvidence mapDailyBarDecimalEvidence(source.ChangePercentEvidence),
-		OpenEvidence          mapDailyBarDecimalEvidence(source.OpenEvidence),
-		HighEvidence          mapDailyBarDecimalEvidence(source.HighEvidence),
-		LowEvidence           mapDailyBarDecimalEvidence(source.LowEvidence),
-		CloseEvidence         mapDailyBarDecimalEvidence(source.CloseEvidence),
-		RawVolumeEvidence     mapDailyBarDecimalEvidence(source.RawVolumeEvidence),
-		RawAmountEvidence     mapDailyBarDecimalEvidence(source.RawAmountEvidence),
-		AmountCNYEvidence     mapDailyBarDecimalEvidence(source.AmountCNYEvidence),
+		OpenEvidence: mapDailyBarDecimalEvidence(source.OpenEvidence),
+		HighEvidence: mapDailyBarDecimalEvidence(source.HighEvidence),
+		LowEvidence: mapDailyBarDecimalEvidence(source.LowEvidence),
+		CloseEvidence: mapDailyBarDecimalEvidence(source.CloseEvidence),
+		RawVolumeEvidence: mapDailyBarDecimalEvidence(source.RawVolumeEvidence),
+		RawAmountEvidence: mapDailyBarDecimalEvidence(source.RawAmountEvidence),
+		AmountCNYEvidence: mapDailyBarDecimalEvidence(source.AmountCNYEvidence),
 	}
 }
 
@@ -578,9 +578,9 @@ func mapDailyBarDecimalEvidence(source *model.DailyBarDecimalEvidence) *app.Dail
 		return nil
 	}
 	return &app.DailyBarDecimalEvidence{
-		EvidenceKind         string(source.EvidenceKind), SourceToken: source.SourceToken,
+		EvidenceKind: string(source.EvidenceKind), SourceToken: source.SourceToken,
 		SourceFractionDigits clonePointer(source.SourceFractionDigits),
-		ProtocolScale        clonePointer(source.ProtocolScale),
+		ProtocolScale: clonePointer(source.ProtocolScale),
 		UnitConversionFactor source.UnitConversionFactor,
 	}
 }
