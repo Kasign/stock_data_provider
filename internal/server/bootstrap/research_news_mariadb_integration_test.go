@@ -25,12 +25,11 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
 	researchstorage "example.com/stock-analysis-flow/internal/research/storage"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
 
 // 本文件是 News→Research 跨模块 MariaDB 联调验收（交接文档第 3 节第 3 项的 A 组）。
 // 与 research_news_test.go 的空壳 &sql.DB{} 构造测试不同，这里所有依赖都是真实实例：
-// 真实 MariaDB、双 namespace Migration、News Query、Research Bootstrap Service/Adapter 和当前策略版本。
+// 真实 MariaDB、当前 News/Research Schema、News Query、Research Bootstrap Service/Adapter。
 // 成功持久化链路先验证无来源时间证据时严格 PIT fail-closed，
 // 再通过测试专用 verified Evidence/Decision 夹具验证真实 Facade → Importer →
 // research_evidence_records 成功链路。夹具只证明门禁通过后的跨模块行为，不代表
@@ -90,16 +89,23 @@ func openNewsResearchMariaDB(t *testing.T, ctx context.Context) *sql.DB {
 		t.Fatalf("连接隔离 database 失败: %v", err)
 	}
 
-	// 与生产 Bootstrap 一致：两个 namespace 在同一 DB 上共存，表名前缀互不冲突。
-	registry := servermigration.NewRegistry()
-	if err := registry.Register("news", newsstorage.Migrations()); err != nil {
-		t.Fatalf("注册 News Migration 失败: %v", err)
-	}
-	if err := registry.Register(researchstorage.MigrationNamespace, researchstorage.Migrations()); err != nil {
-		t.Fatalf("注册 Research Migration 失败: %v", err)
-	}
-	if _, err := registry.RunWithReport(ctx, db); err != nil {
-		t.Fatalf("应用 News/Research Migration 失败: %v", err)
+	// 与生产 Bootstrap 一致：在同一 DB 上按模块顺序初始化当前完整 Schema。
+	for _, module := range []struct {
+		name string
+		statements []string
+		validate func(context.Context, *sql.DB) error
+	}{
+		{name: "News", statements: newsstorage.SchemaStatements(), validate: newsstorage.ValidateSchema},
+		{name: "Research", statements: researchstorage.SchemaStatements(), validate: researchstorage.ValidateSchema},
+	} {
+		for i, statement := range module.statements {
+			if _, err := db.ExecContext(ctx, statement); err != nil {
+				t.Fatalf("初始化 %s Schema 语句 %d 失败: %v", module.name, i+1, err)
+			}
+		}
+		if err := module.validate(ctx, db); err != nil {
+			t.Fatalf("校验 %s Schema 失败: %v", module.name, err)
+		}
 	}
 	return db
 }

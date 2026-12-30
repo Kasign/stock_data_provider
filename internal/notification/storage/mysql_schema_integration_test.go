@@ -35,7 +35,7 @@ func TestNotificationMariaDBSchemaInitializationIsIdempotentIntegration(t *testi
 		t.Fatalf("initial subscription revision = %d, want 0", currentRevision)
 	}
 	var boundedIndexCount int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.statistics
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics
 		WHERE table_schema = DATABASE() AND table_name = 'notification_deliveries'
 		AND index_name = 'idx_notification_deliveries_unknown_scan'`).Scan(&boundedIndexCount); err != nil {
 		t.Fatalf("inspect bounded Unknown scan index: %v", err)

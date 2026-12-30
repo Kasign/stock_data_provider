@@ -10,13 +10,13 @@ import (
 type runInputPreparerFunc func(context.Context, time.Time, string, string, string, json.RawMessage) (json.RawMessage, error)
 
 func (fn runInputPreparerFunc) PrepareCreateRunParameters(
-	ctx context.Context, asOf time.Time, key, ref, version string, raw json.RawMessage,
+	ctx context.Context, asOf time.Time, key, ref string, raw json.RawMessage,
 ) (json.RawMessage, error) {
-	return fn(ctx, asOf, key, ref, version, raw)
+	return fn(ctx, asOf, key, ref, raw)
 }
 
 func TestCompositeCreateRunInputPreparerPreservesChangesFromEachModule(t *testing.T) {
-	news := runInputPreparerFunc(func(_ context.Context, _ time.Time, _, _, _ string, raw json.RawMessage) (json.RawMessage, error) {
+	news := runInputPreparerFunc(func(_ context.Context, _ time.Time, _, _ string, raw json.RawMessage) (json.RawMessage, error) {
 		var value map[string]any
 		if err := json.Unmarshal(raw, &value); err != nil {
 			return nil, err
@@ -33,7 +33,7 @@ func TestCompositeCreateRunInputPreparerPreservesChangesFromEachModule(t *testin
 		return json.Marshal(value)
 	})
 	preparer := NewCompositeCreateRunInputPreparer(news, quant)
-	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "", "", json.RawMessage(`{}`))
+	prepared, err := preparer.PrepareCreateRunParameters(context.Background(), time.Time{}, "", "", json.RawMessage(`{}`))
 	if err != nil {
 		t.Fatal(err)
 	}
