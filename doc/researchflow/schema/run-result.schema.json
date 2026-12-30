@@ -71,8 +71,7 @@
         "actionability",
         "data_status",
         "degrade_reasons",
-        "news_conclusion_refs",
-        "generator_version"
+        "news_conclusion_refs"
       ],
       "properties": {
         "text": {

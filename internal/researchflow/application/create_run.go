@@ -229,7 +229,7 @@ func (s *CreateRunService) createRunDomain(ctx context.Context, command domain.C
 		return CreateRunResult{}, fmt.Errorf("%w: template registry returned another ref", template.ErrInvalidTemplate)
 	}
 	if tmpl.ResolvedOutputKind() == template.OutputKindCompleteReport && !s.completeReports {
-		return CreateRunResult{}, fmt.Errorf("%w: %w: template %q version %q", domain.ErrInvalidCommand,
+		return CreateRunResult{}, fmt.Errorf("%w: %w: template %q", domain.ErrInvalidCommand,
 			ErrReportProjectionUnavailable, command.TemplateRef)
 	}
 	if err := domain.ValidateCreateRunCommand(command, tmpl.AllowEmptyInputs); err != nil {
