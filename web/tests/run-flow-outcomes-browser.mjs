@@ -15,12 +15,12 @@ await mkdir(screenshotDir, { recursive: true });
 
 // 服务端 Run 历史摘要不包含证券列表；本测试只用 RunRef 打开真实聚合与结果接口。
 const historyItems = [
-  { run_ref: "run-partial", status: "partial", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: "2026-10-30T06:21:00Z", result_available: true, termination_reason: null },
-  { run_ref: "run-failed", status: "failed", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:19:00Z", created_at: "2026-10-30T06:19:00Z", started_at: "2026-10-30T06:19:01Z", finished_at: "2026-10-30T06:19:30Z", result_available: true, termination_reason: "market_snapshot_failed" },
-  { run_ref: "run-strategy-only", status: "succeeded", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:22:00Z", created_at: "2026-10-30T06:22:00Z", started_at: "2026-10-30T06:22:01Z", finished_at: "2026-10-30T06:22:30Z", result_available: true, termination_reason: null },
-  { run_ref: "run-unavailable", status: "succeeded", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:18:00Z", created_at: "2026-10-30T06:18:00Z", started_at: "2026-10-30T06:18:01Z", finished_at: "2026-10-30T06:18:30Z", result_available: true, termination_reason: null },
-  { run_ref: "run-race-a", status: "succeeded", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:17:00Z", created_at: "2026-10-30T06:17:00Z", started_at: "2026-10-30T06:17:01Z", finished_at: "2026-10-30T06:17:30Z", result_available: true, termination_reason: null },
-  { run_ref: "run-race-b", status: "running", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:16:00Z", created_at: "2026-10-30T06:16:00Z", started_at: "2026-10-30T06:16:01Z", finished_at: null, result_available: false, termination_reason: null }
+  { run_ref: "run-partial", status: "partial", template_ref: "quant.research", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: "2026-10-30T06:21:00Z", result_available: true, termination_reason: null },
+  { run_ref: "run-failed", status: "failed", template_ref: "quant.research", system_as_of: "2026-10-30T06:19:00Z", created_at: "2026-10-30T06:19:00Z", started_at: "2026-10-30T06:19:01Z", finished_at: "2026-10-30T06:19:30Z", result_available: true, termination_reason: "market_snapshot_failed" },
+  { run_ref: "run-strategy-only", status: "succeeded", template_ref: "quant.research", system_as_of: "2026-10-30T06:22:00Z", created_at: "2026-10-30T06:22:00Z", started_at: "2026-10-30T06:22:01Z", finished_at: "2026-10-30T06:22:30Z", result_available: true, termination_reason: null },
+  { run_ref: "run-unavailable", status: "succeeded", template_ref: "quant.research", system_as_of: "2026-10-30T06:18:00Z", created_at: "2026-10-30T06:18:00Z", started_at: "2026-10-30T06:18:01Z", finished_at: "2026-10-30T06:18:30Z", result_available: true, termination_reason: null },
+  { run_ref: "run-race-a", status: "succeeded", template_ref: "quant.research", system_as_of: "2026-10-30T06:17:00Z", created_at: "2026-10-30T06:17:00Z", started_at: "2026-10-30T06:17:01Z", finished_at: "2026-10-30T06:17:30Z", result_available: true, termination_reason: null },
+  { run_ref: "run-race-b", status: "running", template_ref: "quant.research", system_as_of: "2026-10-30T06:16:00Z", created_at: "2026-10-30T06:16:00Z", started_at: "2026-10-30T06:16:01Z", finished_at: null, result_available: false, termination_reason: null }
 ];
 const server = createServer(async (req, res) => {
   const p = decodeURIComponent(new URL(req.url || "/", "http://127.0.0.1").pathname);
@@ -64,7 +64,7 @@ try {
     if (p === "/api/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
     if (p === "/api/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-outcomes-csrf" });
     if (p === "/api/researchflow/runs" && route.request().method() === "GET") {
-      return json(200, { schema_version: "1.0.0", items: historyItems, next_cursor: null });
+      return json(200, { items: historyItems, next_cursor: null });
     }
     const attemptsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
     if (attemptsMatch) {
@@ -73,7 +73,7 @@ try {
         startPartialAttempts();
         await new Promise(resolve => releasePartialAttempts = resolve);
       }
-      return json(200, { schema_version: "1.1.0", run_ref: runRef, attempts: [] });
+      return json(200, { run_ref: runRef, attempts: [] });
     }
     const aggregateMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)$/);
     if (aggregateMatch) {
@@ -132,11 +132,9 @@ try {
       const runRef = strategyOutputMatch[1];
       strategyReads.push(runRef);
       return json(200, {
-        schema_version: "1.1.0", run_ref: runRef, stage_code: "quant.strategy.evaluate",
-        output_type: "quant.strategy_evaluation", output_schema_version: "2.0.0",
-        payload: {
-          schema_version: "2.0.0", run_ref: runRef, entry_status: "matched", exit_status: "not_matched", strategy_ref: "strategy_momentum", strategy_version: 2,
-          security_id: "600000.SH", trade_date: "2026-10-30", system_as_of: "2026-10-30T15:59:59Z",
+        run_ref: runRef, stage_code: "quant.strategy.evaluate",
+        output_type: "quant.strategy_evaluation", output_payload: {
+          run_ref: runRef, entry_status: "matched", exit_status: "not_matched", strategy_ref: "strategy_momentum", security_id: "600000.SH", trade_date: "2026-10-30", system_as_of: "2026-10-30T15:59:59Z",
           status: "matched", rule_results: [{
           group: "entry", rule_id: "momentum_5d", status: "matched", actual: "0.05",
           result_type: "factor", result_id: "quant_result:sha256:" + "c".repeat(64)
