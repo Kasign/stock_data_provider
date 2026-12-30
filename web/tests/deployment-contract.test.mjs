@@ -46,20 +46,21 @@ test("Root Server is the only API upstream and Owner Session is mandatory", () =
   assert.ok(readme.includes("不要覆盖"));
 });
 
-test("deployment script matches Root Server, automatic migrations and authenticated readiness", () => {
+test("deployment script matches Root Server, direct Schema initialization and authenticated readiness", () => {
   assert.ok(deployScript.includes("build stock-analysis-server stock-analysis-web"));
   assert.equal(deployScript.includes("build stock-analysis-data"), false);
   assert.equal(deployScript.includes("DB_AUTO_MIGRATE"), false);
   assert.equal(deployScript.includes("MIGRATION_ENABLED"), false);
   assert.ok(deployScript.includes("curl_ready http://127.0.0.1:8092/readyz"));
   assert.ok(deployScript.includes("PLATFORM_ADMIN_TOKEN"));
-  assert.ok(envExample.includes("MIGRATION_TIMEOUT=2m"));
+  assert.equal(envExample.includes("MIGRATION_TIMEOUT=2m"), false);
   assert.equal(envExample.includes("DB_AUTO_MIGRATE="), false);
   assert.equal(envExample.includes("MIGRATION_ENABLED="), false);
   assert.ok(readme.includes("首次设置密码"));
   assert.ok(readme.includes("OWNER_SESSION_RESET_REQUIRED"));
   assert.equal(readme.includes("owner-init"), false);
-  assert.ok(readme.includes("启动自动执行尚未应用的 Migration"));
+  assert.ok(readme.includes("Server 每次启动都会执行当前 Schema 初始化语句"));
+  assert.equal(readme.includes("启动自动执行尚未应用的 Migration"), false);
 });
 
 test("Nginx proxies the same-origin API path to Root Server without cookie rewriting", () => {
