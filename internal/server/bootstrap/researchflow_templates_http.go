@@ -18,7 +18,6 @@ type researchflowTemplatesHTTPHandler struct {
 }
 
 type researchflowTemplatesResponse struct {
-	SchemaVersion           string                      `json:"schema_version"`
 	Templates               []researchflowTemplateEntry `json:"templates"`
 	CompleteReportAvailable bool                        `json:"complete_report_available"`
 	Blocker                 string                      `json:"blocker,omitempty"`
@@ -26,7 +25,6 @@ type researchflowTemplatesResponse struct {
 
 type researchflowTemplateEntry struct {
 	TemplateRef     string `json:"template_ref"`
-	TemplateVersion string `json:"template_version"`
 	OutputKind      string `json:"output_kind"`
 }
 
@@ -63,13 +61,11 @@ func (h *researchflowTemplatesHTTPHandler) getTemplates(w http.ResponseWriter, r
 		return
 	}
 	response := researchflowTemplatesResponse{
-		SchemaVersion: "1.0.0",
 		Templates:     []researchflowTemplateEntry{},
 	}
 	for _, summary := range h.templates {
 		entry := researchflowTemplateEntry{
 			TemplateRef:     summary.Ref,
-			TemplateVersion: summary.Version,
 			OutputKind:      summary.OutputKind,
 		}
 		if summary.CompleteReport {

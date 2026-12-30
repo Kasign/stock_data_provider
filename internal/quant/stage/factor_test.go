@@ -70,8 +70,6 @@ func factorStageSnapshot(closes []string) application.CloseSeriesSnapshot {
 	}
 	return application.CloseSeriesSnapshot{
 		SnapshotRef:           factorStageSnapshotRef,
-		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.5.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           QuantPurposeCode,

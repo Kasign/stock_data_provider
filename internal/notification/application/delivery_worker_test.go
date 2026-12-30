@@ -66,7 +66,7 @@ func (s deliveryWorkerClockStub) Now() time.Time { return s.now }
 func validDeliveryWorkerEvent() domain.EventEnvelope {
 	event := domain.EventEnvelope{
 		SourceModule: "quant", EventID: "event-1", EventType: "quant.risk_decision.changed",
-		SchemaVersion: "1.0.0", SubjectRef: "stock:600000", OccurredAt: "2026-11-11T09:00:00Z",
+		SubjectRef: "stock:600000", OccurredAt: "2026-11-11T09:00:00Z",
 		Payload: []byte(`{"decision":"watch"}`),
 	}
 	event.PayloadFingerprint, _ = event.CalculatePayloadFingerprint()

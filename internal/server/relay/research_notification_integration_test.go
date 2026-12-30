@@ -95,9 +95,6 @@ func TestResearchOutboxRelayMariaDB(t *testing.T) {
 	if err := researchstorage.ValidateSchema(ctx, db); err != nil {
 		t.Fatalf("validate Research schema: %v", err)
 	}
-	if err := notificationstorage.ValidateSchema(ctx, db); err != nil {
-		t.Fatalf("validate Notification schema: %v", err)
-	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	clock := func() time.Time { return now }

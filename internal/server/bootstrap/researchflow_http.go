@@ -159,7 +159,6 @@ type researchflowHistoryItemResponse struct {
 	RunRef            string     `json:"run_ref"`
 	Status            string     `json:"status"`
 	TemplateRef       string     `json:"template_ref"`
-	TemplateVersion   string     `json:"template_version"`
 	SystemAsOf        time.Time  `json:"system_as_of"`
 	CreatedAt         time.Time  `json:"created_at"`
 	StartedAt         *time.Time `json:"started_at"`
@@ -214,7 +213,7 @@ func (h *researchflowHTTPHandler) list(w http.ResponseWriter, r *http.Request) {
 	for _, item := range page.Items {
 		response.Items = append(response.Items, researchflowHistoryItemResponse{
 			RunRef: item.RunRef, Status: item.Status,
-			TemplateRef: item.TemplateRef, TemplateVersion: item.TemplateVersion,
+			TemplateRef: item.TemplateRef,
 			SystemAsOf: item.SystemAsOf, CreatedAt: item.CreatedAt,
 			StartedAt: item.StartedAt, FinishedAt: item.FinishedAt,
 			ResultAvailable: item.ResultAvailable, TerminationReason: item.TerminationReason,

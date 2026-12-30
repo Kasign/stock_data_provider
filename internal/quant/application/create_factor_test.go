@@ -61,8 +61,6 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 	}
 	return CloseSeriesSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		ManifestSchemaVersion: "2.0.0",
-		PayloadSchemaVersion:  "1.5.0",
 		PayloadKind:           "daily_bars_close_series",
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           "quant_analysis",

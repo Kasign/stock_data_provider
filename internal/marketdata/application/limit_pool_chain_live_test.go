@@ -50,8 +50,8 @@ func TestLiveLimitPoolFactsProductionChain(t *testing.T) {
 		t.Fatalf("open MariaDB handle: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, repository.MigrationNamespace, repository.MigrationDefinitions()); err != nil {
-		t.Fatalf("migrate Data schema: %v", err)
+	if err := initializeLiveLimitPoolSchema(ctx, db); err != nil {
+		t.Fatalf("initialize Data schema: %v", err)
 	}
 	store, err := repository.OpenMySQL(ctx, dsn)
 	if err != nil {
@@ -124,8 +124,8 @@ func TestLiveLimitPoolFactsRejectsHistoricalObservationWithoutSourceTime(t *test
 		t.Fatalf("open MariaDB handle: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, repository.MigrationNamespace, repository.MigrationDefinitions()); err != nil {
-		t.Fatalf("migrate Data schema: %v", err)
+	if err := initializeLiveLimitPoolSchema(ctx, db); err != nil {
+		t.Fatalf("initialize Data schema: %v", err)
 	}
 	store, err := repository.OpenMySQL(ctx, dsn)
 	if err != nil {

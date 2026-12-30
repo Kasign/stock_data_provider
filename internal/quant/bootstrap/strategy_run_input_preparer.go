@@ -46,7 +46,7 @@ type strategyRunStageParameters struct {
 // PrepareCreateRunParameters 将策略定义复制到 Run 输入快照，并用快照规则覆盖前端传入的 factor_codes。
 // 指标集合只由服务端读取的策略定义决定，前端提交的列表不作为生产依据。
 func (p *StrategyRunInputPreparer) PrepareCreateRunParameters(
-	ctx context.Context, _ time.Time, _ string, templateRef, _ string, parameters json.RawMessage,
+	ctx context.Context, _ time.Time, _ string, templateRef string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
 	if p == nil {
 		return append(json.RawMessage(nil), parameters...), nil
