@@ -112,13 +112,13 @@ func (store *quantFactorEndToEndStore) ReadDataAuthorizedDailyBarsCloseSeriesSna
 // quantFactorEndToEndPITReader 返回一次 PIT V2 日线读取结果；
 // CoverageEvidence 与 Bars 一起构成 Data 的覆盖率事实，Quant 只能原样消费。
 type quantFactorEndToEndPITReader struct {
-	snapshot app.DailyBarsV2Snapshot
+	snapshot app.DailyBarsSnapshot
 }
 
-func (reader *quantFactorEndToEndPITReader) GetDailyBarsV2(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsV2Snapshot, error) {
+func (reader *quantFactorEndToEndPITReader) GetDailyBars(_ context.Context, query app.DailyBarsQuery) (app.DailyBarsSnapshot, error) {
 	if query.Symbol != reader.snapshot.Symbol || query.SystemObservedAtCutoff == nil ||
 		!query.SystemObservedAtCutoff.Equal(*reader.snapshot.SystemObservedAtCutoff) {
-		return app.DailyBarsV2Snapshot{}, errors.New("PIT query does not match the recorded daily-bars read")
+		return app.DailyBarsSnapshot{}, errors.New("PIT query does not match the recorded daily-bars read")
 	}
 	return reader.snapshot, nil
 }
@@ -211,7 +211,6 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 			Close: 0, AdjustmentBasis: app.AdjustmentNone,
 			Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: fetchedAt, NormalizedAt: fetchedAt, SystemObservedAt: &observedAt,
-			NormalizationVersion: "daily-bars-normalize-v1",
 			QualityStatus:        app.QualityValid,
 			ExactValues:          &app.DailyBarExactValues{Close: closes[index], CloseEvidence: closeEvidence},
 		}
@@ -223,7 +222,7 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	if minimumRequiredBars < 1 {
 		minimumRequiredBars = 1
 	}
-	pit := &quantFactorEndToEndPITReader{snapshot: app.DailyBarsV2Snapshot{
+	pit := &quantFactorEndToEndPITReader{snapshot: app.DailyBarsSnapshot{
 		Symbol: quantFactorEndToEndSymbol, Interval: "1d", AdjustmentBasis: app.AdjustmentNone,
 		QualityStatus: app.QualityValid, Warnings: []string{},
 		SystemObservedAtCutoff: &cutoff, TradingCalendarRef: &calendarRef,
@@ -252,7 +251,7 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	policySum := sha256.Sum256(policyPayload)
 	store := newQuantFactorEndToEndStore(authorization.CurrentPolicy{
 		Version: authorization.PolicyVersion{
-			PolicyType: authorization.DataAccessPolicyType, PolicyRef: authorization.DailyBarsV2PolicyRef,
+			PolicyType: authorization.DataAccessPolicyType, PolicyRef: authorization.DailyBarsPolicyRef,
 			PolicyVersion: "policy-2026-11", Payload: policyPayload,
 			PayloadHash: hex.EncodeToString(policySum[:]), CreatedAt: cutoff.Add(-24 * time.Hour).UTC(),
 		},

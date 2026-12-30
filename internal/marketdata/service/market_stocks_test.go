@@ -7,7 +7,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
 
@@ -31,7 +30,7 @@ func (p marketStocksFake) FetchQuote(_ context.Context, symbol string) (*model.Q
 		Open: &open, High: &high, Low: &low, PrevClose: &prev, Volume: &volume, Amount: &amount,
 		QuoteTime: &now, QuoteTimeSemantics: "provider_snapshot_time", FetchedAt: now, NormalizedAt: now,
 		Source: "eastmoney", SourceVersion: "test-quote-v1", VolumeUnit: "shares", AmountUnit: "CNY",
-		AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid,
 	}, nil
 }
 

@@ -92,7 +92,7 @@ func TestSchemaStatementsAvailableWithoutStorage(t *testing.T) {
 	var hasSnapshotPayloadKind, hasBuiltInPolicy bool
 	for _, statement := range statements {
 		hasSnapshotPayloadKind = hasSnapshotPayloadKind || strings.Contains(statement, "payload_kind")
-		hasBuiltInPolicy = hasBuiltInPolicy || strings.Contains(statement, "dailybars-v2-access")
+		hasBuiltInPolicy = hasBuiltInPolicy || strings.Contains(statement, "dailybars-access")
 		if strings.Contains(strings.ToUpper(statement), "ALTER TABLE") {
 			t.Fatalf("current MarketData schema contains historical ALTER statement: %s", statement)
 		}

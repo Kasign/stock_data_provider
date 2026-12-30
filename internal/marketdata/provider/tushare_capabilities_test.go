@@ -1707,12 +1707,12 @@ func TestTushareDailyAppliesAdjustmentFactors(t *testing.T) {
 	}{
 		{
 			name: "forward adjusted", basis: model.AdjustmentForward,
-			wantMethod: "tushare_adj_factor_qfq_v1", wantFirstOpen: 5, wantFirstHigh: 6, wantFirstLow: 4.5, wantFirstClose: 5.5,
+			wantMethod: "tushare_adj_factor_qfq", wantFirstOpen: 5, wantFirstHigh: 6, wantFirstLow: 4.5, wantFirstClose: 5.5,
 			wantLastOpen: 20, wantLastHigh: 22, wantLastLow: 18, wantLastClose: 21, wantReference: endDate,
 		},
 		{
 			name: "backward adjusted", basis: model.AdjustmentBackward,
-			wantMethod: "tushare_adj_factor_hfq_v1", wantFirstOpen: 20, wantFirstHigh: 24, wantFirstLow: 18, wantFirstClose: 22,
+			wantMethod: "tushare_adj_factor_hfq", wantFirstOpen: 20, wantFirstHigh: 24, wantFirstLow: 18, wantFirstClose: 22,
 			wantLastOpen: 80, wantLastHigh: 88, wantLastLow: 72, wantLastClose: 84,
 		},
 	} {

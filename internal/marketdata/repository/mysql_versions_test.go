@@ -233,7 +233,7 @@ func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
 			t.Errorf("current schema is missing fragment %q", fragment)
 		}
 	}
-	for _, policyRef := range []string{"dailybars-v2-access", "security-status-facts-access", "order-book-facts-access", "limit-pool-facts-access"} {
+	for _, policyRef := range []string{"dailybars-access", "security-status-facts-access", "order-book-facts-access", "limit-pool-facts-access"} {
 		if !strings.Contains(schema, policyRef) {
 			t.Errorf("built-in policy seed is missing %s", policyRef)
 		}

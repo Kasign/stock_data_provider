@@ -176,7 +176,7 @@ func newResearchflowCompositionWithDependencies(
 				TradingFactsPreparer:     tradingFactsAdapter,
 				OrderBookFactsPreparer:   orderBookAdapter,
 				LimitPoolFactsPreparer:   limitPoolAdapter,
-				DailyBarsPreparer:        dataModule,
+				DailyBarsPreparer:        dataModule.Application(),
 				OrderBookSnapshotCreator: orderBookAdapter, OrderBookFactsReader: orderBookAdapter,
 				LimitPoolSnapshotCreator: limitPoolAdapter, LimitPoolFactsReader: limitPoolAdapter,
 				RiskDecisionIDs: quantRiskDecisionIDs{generator: researchflowIDGenerator{}},

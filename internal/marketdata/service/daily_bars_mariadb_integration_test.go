@@ -11,7 +11,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
@@ -41,7 +40,7 @@ func TestDailyBarsMariaDBFallbackPreservesNormalizationWarnings(t *testing.T) {
 		Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 		AdjustmentBasis: model.AdjustmentNone, Source: "integration-fallback",
 		SourceVersion: "integration-fallback-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 	}
 	invalid := valid
 	invalid.TradeDate = "1990-01-03"
@@ -116,7 +115,7 @@ func TestDailyBarsMariaDBStaleFallbackDoesNotOverrideDegradedProvider(t *testing
 		Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 		AdjustmentBasis: model.AdjustmentNone, Source: "integration-stale-fallback",
 		SourceVersion: "integration-stale-fallback-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 	}
 	if err := store.UpsertBars(ctx, []model.DailyBar{stored}); err != nil {
 		t.Fatalf("seed MariaDB fallback row: %v", err)
@@ -192,7 +191,7 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 		Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 		AdjustmentBasis: model.AdjustmentNone, Source: "redis-cache-integration",
 		SourceVersion: "redis-cache-integration-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 	}
 	payload, err := json.Marshal(struct {
 		Bars     []model.DailyBar `json:"bars"`
@@ -259,7 +258,6 @@ func TestDailyBarsAsOfAcceptsLateCollectedHistoricalTradeDateAndExcludesFutureTr
 			NormalizedAt:     lateCollectedAt,
 			SystemObservedAt: &lateCollectedAt,
 			QualityStatus:    model.QualityValid,
-			NormalizationVer: normalize.Version,
 		}
 	}
 	// 12 月 16 日才采集的 12 月 11 日日线，按 trade_date 仍可用于 12 月 11 日收盘后的研究。

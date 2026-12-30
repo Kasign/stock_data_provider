@@ -189,7 +189,7 @@ func validQuantDailyBarsBacktestSnapshot(t *testing.T) marketdataapp.DailyBarsBa
 		Limit: 20, AdjustmentBasis: marketdataapp.AdjustmentNone,
 		SystemObservedAtCutoff: &cutoff, AllowedProviderCodes: []string{"eastmoney"},
 	}
-	read := marketdataapp.DailyBarsV2Snapshot{
+	read := marketdataapp.DailyBarsSnapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentNone,
 		QualityStatus: marketdataapp.QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: &calendarRef,

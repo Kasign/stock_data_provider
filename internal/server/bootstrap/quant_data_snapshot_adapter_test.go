@@ -140,7 +140,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 			Source:          "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: cutoff.Add(-2 * time.Minute), NormalizedAt: observed,
 			RecordedAt:       closeSeriesTimePointer(observed.Add(time.Minute)),
-			SystemObservedAt: &observed, NormalizationVersion: "4",
+			SystemObservedAt: &observed,
 			QualityStatus: marketdataapp.QualityValid,
 			ExactValues: &marketdataapp.DailyBarExactValues{
 				Close: closeValue,
@@ -151,7 +151,7 @@ func validQuantDataCloseSeriesSnapshot(t *testing.T) marketdataapp.DailyBarsClos
 		}
 	}
 	calendarRef := "data_calendar:sha256:" + strings.Repeat("a", 64)
-	dailyBars := marketdataapp.DailyBarsV2Snapshot{
+	dailyBars := marketdataapp.DailyBarsSnapshot{
 		Symbol: query.Symbol, Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentNone,
 		QualityStatus: marketdataapp.QualityValid, SystemObservedAtCutoff: &cutoff,
 		TradingCalendarRef: &calendarRef,
