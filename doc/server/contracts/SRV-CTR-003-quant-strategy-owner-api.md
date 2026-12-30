@@ -25,10 +25,10 @@
 
 | 方法 | 路径 | 用途 | 成功状态 |
 |---|---|---|---:|
-| GET | `/api/v1/owner/quant/strategies` | 策略列表与游标分页 | 200 |
-| POST | `/api/v1/owner/quant/strategies` | 创建策略 | 201 |
-| GET | `/api/v1/owner/quant/strategies/{strategy_ref}` | 读取当前策略定义 | 200 |
-| PUT | `/api/v1/owner/quant/strategies/{strategy_ref}` | 覆盖当前策略定义 | 200 |
+| GET | `/api/owner/quant/strategies` | 策略列表与游标分页 | 200 |
+| POST | `/api/owner/quant/strategies` | 创建策略 | 201 |
+| GET | `/api/owner/quant/strategies/{strategy_ref}` | 读取当前策略定义 | 200 |
+| PUT | `/api/owner/quant/strategies/{strategy_ref}` | 覆盖当前策略定义 | 200 |
 
 ## 4. 请求与领域结构
 
