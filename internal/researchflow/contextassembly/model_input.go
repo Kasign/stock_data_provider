@@ -19,7 +19,6 @@ var (
 // provenance.
 type ModelInputSection struct {
 	SectionID             string   `json:"section_id"`
-	SectionVersion        string   `json:"section_version"`
 	SourceOwner           string   `json:"source_owner"`
 	SourceRefs            []string `json:"source_refs"`
 	EvidenceRefs          []string `json:"evidence_refs"`
@@ -32,12 +31,10 @@ type ModelInputSection struct {
 
 // ModelInputEnvelope is the deterministic JSON payload passed as LLM input.
 type ModelInputEnvelope struct {
-	SchemaVersion    string                              `json:"schema_version"`
 	ResearchQuestion string                              `json:"research_question"`
 	Scope            string                              `json:"scope"`
 	SubjectRefs      []string                            `json:"subject_refs"`
 	SystemAsOf       string                              `json:"system_as_of"`
-	BuilderVersion   string                              `json:"builder_version"`
 	QualitySummary   researchapp.ContextQualitySummary   `json:"quality_summary"`
 	OmittedSections  []researchapp.ContextOmittedSection `json:"omitted_sections"`
 	Sections         []ModelInputSection                 `json:"sections"`
@@ -107,7 +104,7 @@ func ComposeModelInput(
 		}
 		section := metadata[id]
 		sections = append(sections, ModelInputSection{
-			SectionID: id, SectionVersion: section.Version,
+			SectionID: id,
 			SourceOwner:           candidate.SourceOwner,
 			SourceRefs:            append([]string{}, candidate.SourceRefs...),
 			EvidenceRefs:          append([]string{}, candidate.EvidenceRefs...),
@@ -127,11 +124,10 @@ func ComposeModelInput(
 		})
 	}
 	envelope := ModelInputEnvelope{
-		SchemaVersion:    "researchflow.context-input.v1",
 		ResearchQuestion: snapshot.ResearchQuestion, Scope: snapshot.Scope,
 		SubjectRefs:    append([]string{}, snapshot.SubjectRefs...),
 		SystemAsOf:     snapshot.SystemAsOf.Format("2006-01-02T15:04:05.999999999Z"),
-		BuilderVersion: snapshot.BuilderVersion, QualitySummary: command.QualitySummary,
+		QualitySummary: command.QualitySummary,
 		OmittedSections: omittedSections, Sections: sections,
 	}
 	serialized, err := json.Marshal(envelope)
