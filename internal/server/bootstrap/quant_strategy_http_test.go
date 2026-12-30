@@ -108,7 +108,7 @@ func newQuantStrategyHTTPTestHandler(t *testing.T, definitions quantcontract.Str
 func testQuantStrategyDefinition() quantcontract.StrategyDefinition {
 	return quantcontract.StrategyDefinition{
 		Name: "均线策略", Description: "测试策略",
-		Rules:             json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"gt","threshold":"10"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","schema_version":"1.0.0","algorithm_version":"sma20-decimal-exact-v1","operator":"lt","threshold":"8"}]}}`),
+		Rules:             json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"r1","metric_code":"sma","operator":"gt","threshold":"10"}]},"exit":{"combination":"all","rules":[{"rule_id":"r2","metric_code":"sma","operator":"lt","threshold":"8"}]}}`),
 		ParameterSchema:   json.RawMessage(`{"type":"object"}`),
 		DefaultParameters: json.RawMessage(`{}`),
 	}
@@ -158,7 +158,7 @@ func TestQuantStrategyHTTPCreatesAndOverwritesCurrentDefinition(t *testing.T) {
 		t.Fatalf("create status = %d, calls = %d, body = %s", response.Code, stub.createCalls, response.Body.String())
 	}
 
-	updateBody, err := json.Marshal(quantStrategyUpdateRequest{SchemaVersion: "2.0.0", Definition: definition})
+	updateBody, err := json.Marshal(quantStrategyUpdateRequest{Definition: definition})
 	if err != nil {
 		t.Fatal(err)
 	}
