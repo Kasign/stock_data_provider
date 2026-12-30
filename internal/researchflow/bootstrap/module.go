@@ -20,3 +20,8 @@ func MigrationDefinitions() []platformstorage.Migration {
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	return storage.ValidateSchema(ctx, db)
 }
+
+// SchemaStatements 返回模块当前完整数据库结构，供 Root Server 启动时初始化。
+func SchemaStatements() []string {
+	return storage.SchemaStatements()
+}

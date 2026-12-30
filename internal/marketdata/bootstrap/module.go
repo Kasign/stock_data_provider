@@ -675,3 +675,8 @@ func providerNames[T provider.NamedProvider](providers []T) []string {
 	}
 	return names
 }
+
+// SchemaStatements 返回模块当前完整数据库结构，供 Root Server 启动时初始化。
+func SchemaStatements() []string {
+	return repository.SchemaStatements()
+}
