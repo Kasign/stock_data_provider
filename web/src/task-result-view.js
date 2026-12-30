@@ -205,7 +205,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
   if (signals.length) {
     signals.forEach((signal, index) => {
       appendResultCard(document, signalGrid, (signal.symbol || "标的未报告") + " · " + (signal.direction || "方向未报告"), resultPairs(signal, [
-        ["信号 ID", "id"], ["策略", "strategy_id"], ["策略版本", "strategy_version"],
+        ["信号 ID", "id"], ["策略", "strategy_id"],
         ["信号时间", "signal_at"], ["参考价格", "reference_price"],
         ["有效截止", "valid_until"], ["预期持有天数", "expected_hold_days"],
         ["入场规则", "entry_rule"], ["退出规则", "exit_rule"],
