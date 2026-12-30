@@ -25,12 +25,12 @@
 
 | 方法 | 路径 | 用途 | 成功状态 |
 |---|---|---|---:|
-| GET | `/api/v1/stockqa/conversations` | 会话列表 | 200 |
-| POST | `/api/v1/stockqa/conversations` | 创建会话 | 201 |
-| GET | `/api/v1/stockqa/conversations/{conversation_id}` | 读取会话 | 200 |
-| DELETE | `/api/v1/stockqa/conversations/{conversation_id}` | 删除会话及其消息 | 204 |
-| GET | `/api/v1/stockqa/conversations/{conversation_id}/messages` | 按消息序号读取历史 | 200 |
-| POST | `/api/v1/stockqa/conversations/{conversation_id}/messages` | 在会话中提问 | 200 |
+| GET | `/api/stockqa/conversations` | 会话列表 | 200 |
+| POST | `/api/stockqa/conversations` | 创建会话 | 201 |
+| GET | `/api/stockqa/conversations/{conversation_id}` | 读取会话 | 200 |
+| DELETE | `/api/stockqa/conversations/{conversation_id}` | 删除会话及其消息 | 204 |
+| GET | `/api/stockqa/conversations/{conversation_id}/messages` | 按消息序号读取历史 | 200 |
+| POST | `/api/stockqa/conversations/{conversation_id}/messages` | 在会话中提问 | 200 |
 
 当前没有单独的会话重命名接口；创建请求未提供标题或标题为空时，服务端使用默认标题“新建问股”。
 
