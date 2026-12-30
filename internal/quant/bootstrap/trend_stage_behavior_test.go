@@ -58,16 +58,16 @@ func quantTrendEvidence(t *testing.T, values [4]string, longAvailable bool) []me
 			sampleCount = 30
 		}
 		evidence[index] = metric.Metric{
-			MetricCode:         codes[index],
-			Value:              value,
-			Unit:               "ratio",
-			Period:             periods[index],
-			SystemAsOf:         "2026-11-20T08:00:00Z",
-			QualityStatus:      metric.QualityValid,
-			MetricStatus:       status,
-			SampleCount:        &sampleCount,
-			LowerBound:         json.RawMessage("null"),
-			UpperBound:         json.RawMessage("null"),
+			MetricCode:    codes[index],
+			Value:         value,
+			Unit:          "ratio",
+			Period:        periods[index],
+			SystemAsOf:    "2026-11-20T08:00:00Z",
+			QualityStatus: metric.QualityValid,
+			MetricStatus:  status,
+			SampleCount:   &sampleCount,
+			LowerBound:    json.RawMessage("null"),
+			UpperBound:    json.RawMessage("null"),
 		}
 	}
 	return evidence
@@ -81,15 +81,15 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 			SnapshotRef:  quantTrendTestSnapshotRef,
 			ResultStatus: "completed",
 			Result: trend.Result{
-				TrendCode:        trend.CloseTrendCode,
-				Direction:        trend.DirectionBullish,
-				Phase:            trend.PhaseUnknown,
-				Strength:         nil,
-				Period:           trend.CloseTrendPeriod,
-				EvidenceMetrics:  quantTrendEvidence(t, [4]string{"0.0325", "0.011", "0.048", "0.092"}, true),
-				ConflictRefs:     []string{},
-				QualityStatus:    trend.QualityValid,
-				SystemAsOf:       "2026-11-20T08:00:00Z",
+				TrendCode:       trend.CloseTrendCode,
+				Direction:       trend.DirectionBullish,
+				Phase:           trend.PhaseUnknown,
+				Strength:        nil,
+				Period:          trend.CloseTrendPeriod,
+				EvidenceMetrics: quantTrendEvidence(t, [4]string{"0.0325", "0.011", "0.048", "0.092"}, true),
+				ConflictRefs:    []string{},
+				QualityStatus:   trend.QualityValid,
+				SystemAsOf:      "2026-11-20T08:00:00Z",
 			},
 		},
 		quality: quantstage.TrendQualitySummary{
