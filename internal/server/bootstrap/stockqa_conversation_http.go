@@ -25,7 +25,7 @@ type stockQAConversationHTTPHandler struct {
 
 // stockQACreateConversationRequest 是浏览器创建空会话时允许提交的字段；Owner 身份由服务端注入。
 type stockQACreateConversationRequest struct {
-	Title         string `json:"title"`
+	Title string `json:"title"`
 }
 
 // stockQAAskQuestionRequest 是问股提交接口唯一接受的输入；不接受角色、状态、Owner 或模型字段。
