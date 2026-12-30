@@ -492,8 +492,8 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 		return map[string]any{
 			"metric_code": code, "value": nil, "unit": "ratio", "period": period,
 			"system_as_of": "2026-11-09T00:00:00Z", "quality_status": "valid",
-			"metric_status": status, 
-			"sample_count": count, "lower_bound": nil, "upper_bound": nil,
+			"metric_status": status,
+			"sample_count":  count, "lower_bound": nil, "upper_bound": nil,
 		}
 	}
 	valid := []map[string]any{
