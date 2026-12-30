@@ -164,7 +164,7 @@ func projectionRequest() application.RunResultProjectionRequest {
 		// SystemAsOf 是历史研究时点；DeadlineAt 是本次执行的真实等待截止时间，
 		// 两者不能共用固定历史日期，否则测试运行时会得到负数 LLM 超时预算。
 		DeadlineAt:  time.Now().UTC().Add(time.Hour),
-		TemplateRef: "report.research", TemplateVersion: "1.0.0",
+		TemplateRef: "report.research",
 		StageOutcomes: map[string]string{
 			"news.prepare_evidence": "succeeded",
 			"quant.sma20":           "failed", "quant.factor": "failed",
@@ -925,7 +925,7 @@ func TestAuthoritativeQuantResultsExcludesNonSuccessfulStages(t *testing.T) {
 func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	deps := validDeps()
 	rules := resultvalidation.NewRegistry()
-	if err := rules.Register("trend", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
+	if err := rules.Register("trend", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error { return nil })); err != nil {
 		t.Fatal(err)
 	}
 	deps.QuantRules = rules
@@ -937,7 +937,7 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
 	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
 	validTrend := resultvalidation.QuantResultEnvelope{
-		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
+		ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
@@ -969,7 +969,7 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	deps := validDeps()
 	rules := resultvalidation.NewRegistry()
-	if err := rules.Register("indicator", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
+	if err := rules.Register("indicator", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
 		return nil
 	})); err != nil {
 		t.Fatal(err)
@@ -981,7 +981,7 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
+		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
@@ -1099,8 +1099,8 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		// must be filtered before validation and never reach report consumers.
 		{ResultType: "indicator", Payload: json.RawMessage("{")},
 		{ResultType: "factor", Payload: json.RawMessage("{")},
-		envelope("trend", "quant_result:sha256:"+strings.Repeat("a", 64), "1.0.0", "20d", []string{"snapshot-trend"}, trendRaw),
-		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1.0.0", "1d", []string{}, riskRaw),
+		envelope("trend", "quant_result:sha256:"+strings.Repeat("a", 64), "20d", []string{"snapshot-trend"}, trendRaw),
+		envelope("risk", "quant_result:sha256:"+strings.Repeat("b", 64), "1d", []string{}, riskRaw),
 	}}
 	deps.QuantRules = quantRegistry
 	model := &modelStub{response: llm.ModelResponse{
@@ -1351,7 +1351,7 @@ func stringPtr(value string) *string { return &value }
 func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing.T) {
 	deps := validDeps()
 	deps.QuantRules = resultvalidation.NewRegistry()
-	if err := deps.QuantRules.Register("trend", "1.0.0", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
+	if err := deps.QuantRules.Register("trend", resultvalidation.PayloadValidatorFunc(func(json.RawMessage) error {
 		return nil
 	})); err != nil {
 		t.Fatal(err)
