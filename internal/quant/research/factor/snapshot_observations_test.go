@@ -42,8 +42,6 @@ func rankICSnapshotFixture() (researchdata.ResearchDataSnapshotRequest, research
 	}
 	snapshot := researchdata.ResearchDataSnapshot{
 		SnapshotRef:                    "data_snapshot:rank-ic:test",
-		ManifestSchemaVersion:          researchdata.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:           researchdata.ResearchDataSnapshotPayloadSchemaVersion,
 		PayloadKind:                    researchdata.ResearchDataSnapshotPayloadKind,
 		CallerRef:                      "service:quant",
 		PurposeCode:                    researchdata.ResearchDataPurposeCode,
