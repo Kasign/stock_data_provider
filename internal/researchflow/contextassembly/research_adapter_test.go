@@ -20,15 +20,15 @@ func TestToResearchCreateContextCommandMapsPlanWithoutInventingQuality(t *testin
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析目标证券", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "context-builder-v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{
 			Status: "degraded", MissingRequiredCount: 0, MissingOptionalCount: 0,
 			ConflictCount: 2, StaleCount: 1, ReasonCodes: []string{"budget_exceeded", "stale_source"},
 		},
 	}
 	metadata := map[string]SectionMetadata{
-		"market": {Version: "1.0.0", QualityStatus: "valid", AssembledAt: now},
-		"news":   {Version: "2.0.0", QualityStatus: "degraded", AssembledAt: now},
+		"market": {QualityStatus: "valid", AssembledAt: now},
+		"news":   {QualityStatus: "degraded", AssembledAt: now},
 	}
 	command, err := ToResearchCreateContextCommand(snapshot, candidates, metadata, plan)
 	if err != nil {
@@ -37,7 +37,7 @@ func TestToResearchCreateContextCommandMapsPlanWithoutInventingQuality(t *testin
 	if len(command.SectionRefs) != 2 || !command.SectionRefs[0].Included || command.SectionRefs[1].Included {
 		t.Fatalf("unexpected section refs: %+v", command.SectionRefs)
 	}
-	if command.SectionRefs[0].SystemAsOf != now || command.SectionRefs[1].SectionVersion != "2.0.0" {
+	if command.SectionRefs[0].SystemAsOf != now || command.SectionRefs[1].QualityStatus != "degraded" {
 		t.Fatalf("section metadata was not preserved: %+v", command.SectionRefs)
 	}
 	if len(command.OmittedSections) != 1 || command.OmittedSections[0].ReasonCode != OmissionBudgetExceeded {
@@ -57,10 +57,10 @@ func TestToResearchCreateContextCommandRejectsInconsistentPlan(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	plan.IncludedSections = append(plan.IncludedSections, "unknown")
 	if _, err := ToResearchCreateContextCommand(snapshot, candidates, metadata, plan); !errors.Is(err, ErrInvalidResearchContextProjection) {
 		t.Fatalf("expected invalid projection, got %v", err)
@@ -77,10 +77,10 @@ func TestToResearchCreateContextCommandRejectsNonUTCMetadata(t *testing.T) {
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now.In(local)}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now.In(local)}}
 	if _, err := ToResearchCreateContextCommand(snapshot, candidates, metadata, plan); !errors.Is(err, ErrInvalidResearchContextProjection) {
 		t.Fatalf("expected non-UTC metadata rejection, got %v", err)
 	}
@@ -89,10 +89,10 @@ func TestToResearchCreateContextCommandRejectsNonUTCMetadata(t *testing.T) {
 func TestToResearchCreateContextCommandRejectsForgedMandatoryOmissionAndTokenCount(t *testing.T) {
 	now := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	candidates := []SectionCandidate{{ID: "required", SourceOwner: "data", Required: true, EstimatedTokens: 2, SourceRefs: []string{"snapshot-1"}}}
-	metadata := map[string]SectionMetadata{"required": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"required": {QualityStatus: "valid", AssembledAt: now}}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "degraded", MissingRequiredCount: 1, ReasonCodes: []string{"required_missing"}},
 	}
 	forged := Plan{
@@ -123,14 +123,14 @@ func TestAssembleResearchContextReservesModelWindowBeforeSelectingSections(t *te
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{
 			Status: "degraded", MissingOptionalCount: 0, ReasonCodes: []string{"budget_exceeded"},
 		},
 	}
 	metadata := map[string]SectionMetadata{
-		"required": {Version: "1", QualityStatus: "valid", AssembledAt: now},
-		"optional": {Version: "1", QualityStatus: "valid", AssembledAt: now},
+		"required": {QualityStatus: "valid", AssembledAt: now},
+		"optional": {QualityStatus: "valid", AssembledAt: now},
 	}
 	result, err := AssembleResearchContext(snapshot, candidates, metadata, BudgetInput{
 		ModelContextTokens: 100, SystemTokens: 20, ToolSchemaTokens: 10,
@@ -151,10 +151,10 @@ func TestAssembleResearchContextFailsClosedWhenMandatorySectionsExceedReservedBu
 	candidates := []SectionCandidate{{ID: "required", SourceOwner: "data", Required: true, EstimatedTokens: 31, SourceRefs: []string{"snapshot-1"}}}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"required": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"required": {QualityStatus: "valid", AssembledAt: now}}
 	_, err := AssembleResearchContext(snapshot, candidates, metadata, BudgetInput{
 		ModelContextTokens: 100, SystemTokens: 20, ToolSchemaTokens: 10,
 		OutputReserve: 30, SafetyMargin: 10,
@@ -176,15 +176,15 @@ func TestToResearchCreateContextCommandKeepsQualityCountsIndependentFromBudgetOm
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{
 			Status: "degraded", MissingOptionalCount: 3, ConflictCount: 1,
 			ReasonCodes: []string{"source_missing"},
 		},
 	}
 	metadata := map[string]SectionMetadata{
-		"required": {Version: "1", QualityStatus: "valid", AssembledAt: now},
-		"optional": {Version: "1", QualityStatus: "valid", AssembledAt: now},
+		"required": {QualityStatus: "valid", AssembledAt: now},
+		"optional": {QualityStatus: "valid", AssembledAt: now},
 	}
 	command, err := ToResearchCreateContextCommand(snapshot, candidates, metadata, plan)
 	if err != nil {
@@ -205,7 +205,7 @@ func TestToResearchCreateContextCommandRejectsInvalidQualitySummary(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	for _, quality := range []researchapp.ContextQualitySummary{
 		{Status: "pass", ReasonCodes: []string{}},
 		{Status: "valid", MissingRequiredCount: -1, ReasonCodes: []string{}},
@@ -213,7 +213,7 @@ func TestToResearchCreateContextCommandRejectsInvalidQualitySummary(t *testing.T
 	} {
 		snapshot := ResearchContextSnapshot{
 			ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-			SystemAsOf: now, BuilderVersion: "v1", QualitySummary: quality,
+			SystemAsOf: now, QualitySummary: quality,
 		}
 		if _, err := ToResearchCreateContextCommand(snapshot, candidates, metadata, plan); !errors.Is(err, ErrInvalidResearchContextProjection) {
 			t.Fatalf("quality %+v should be rejected, got %v", quality, err)
@@ -245,12 +245,12 @@ func TestAssembleResearchContextWithTokenizerRunsCompleteBudgetAndInputPipeline(
 		{ID: "optional", SourceOwner: "news", SourceRefs: []string{"news-1"}},
 	}
 	metadata := map[string]SectionMetadata{
-		"required": {Version: "1", QualityStatus: "valid", AssembledAt: now},
-		"optional": {Version: "1", QualityStatus: "valid", AssembledAt: now},
+		"required": {QualityStatus: "valid", AssembledAt: now},
+		"optional": {QualityStatus: "valid", AssembledAt: now},
 	}
 	snapshot := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
 	result, err := AssembleResearchContextWithTokenizer(snapshot, candidates, metadata, []SectionContent{
@@ -280,10 +280,10 @@ func TestToResearchCreateContextCommandRejectsInvalidUTF8SnapshotAndMetadata(t *
 	}
 	base := ResearchContextSnapshot{
 		ResearchQuestion: "分析", Scope: "stock", SubjectRefs: []string{"600000.SH"},
-		SystemAsOf: now, BuilderVersion: "v1",
+		SystemAsOf: now,
 		QualitySummary: researchapp.ContextQualitySummary{Status: "valid", ReasonCodes: []string{}},
 	}
-	metadata := map[string]SectionMetadata{"market": {Version: "1", QualityStatus: "valid", AssembledAt: now}}
+	metadata := map[string]SectionMetadata{"market": {QualityStatus: "valid", AssembledAt: now}}
 	cases := []struct {
 		name string
 		edit func(*ResearchContextSnapshot, map[string]SectionMetadata)
@@ -293,10 +293,6 @@ func TestToResearchCreateContextCommandRejectsInvalidUTF8SnapshotAndMetadata(t *
 		{name: "subject ref", edit: func(v *ResearchContextSnapshot, _ map[string]SectionMetadata) { v.SubjectRefs = []string{invalid} }},
 		{name: "reason code", edit: func(v *ResearchContextSnapshot, _ map[string]SectionMetadata) {
 			v.QualitySummary.ReasonCodes = []string{invalid}
-		}},
-		{name: "builder version", edit: func(v *ResearchContextSnapshot, _ map[string]SectionMetadata) { v.BuilderVersion = invalid }},
-		{name: "section version", edit: func(_ *ResearchContextSnapshot, m map[string]SectionMetadata) {
-			m["market"] = SectionMetadata{Version: invalid, QualityStatus: "valid", AssembledAt: now}
 		}},
 	}
 	for _, testCase := range cases {
