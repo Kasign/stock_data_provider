@@ -239,7 +239,6 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	}}
 
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:researchflow"},
 		AllowedPurposes: []string{quantstage.QuantPurposeCode},
@@ -404,14 +403,12 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 		t.Fatalf("Factor Stage execution over a real Data Snapshot failed: %v", err)
 	}
 	payload, err := json.Marshal(quantstage.FactorBatchOutput{
-		SchemaVersion: quantstage.FactorBatchSchemaVersion,
 		Results:       []quantstage.FactorOutput{output},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	qualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
-		SchemaVersion: quantstage.FactorBatchQualitySchemaVersion,
 		Results:       []quantstage.FactorQualitySummary{quality},
 	})
 	if err != nil {
@@ -495,13 +492,13 @@ func TestQuantFactorBatchEndToEndProducesMultiplePersistedResultsForOneRunStage(
 	}
 
 	payload, err := json.Marshal(quantstage.FactorBatchOutput{
-		SchemaVersion: quantstage.FactorBatchSchemaVersion, Results: outputs,
+		Results: outputs,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	qualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
-		SchemaVersion: quantstage.FactorBatchQualitySchemaVersion, Results: qualities,
+		Results: qualities,
 	})
 	if err != nil {
 		t.Fatal(err)
