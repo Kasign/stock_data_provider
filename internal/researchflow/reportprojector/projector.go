@@ -276,7 +276,7 @@ func (p *Projector) ProjectRunResult(
 		Conclusion: resultvalidation.ReportConclusionInput{
 			Text: conclusion.Text, Actionability: conclusion.Actionability,
 			DataStatus: conclusion.DataStatus, DegradeReasons: conclusion.DegradeReasons,
-			NewsConclusionRefs: conclusion.NewsConclusionRefs, GeneratorVersion: conclusion.GeneratorVersion,
+			NewsConclusionRefs: conclusion.NewsConclusionRefs,
 		},
 		ExplanationStatus: explanationStatus,
 		LLMResponse:       modelResponse,
