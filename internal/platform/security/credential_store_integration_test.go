@@ -45,7 +45,6 @@ func TestMariaDBCredentialStoreIntegration(t *testing.T) {
 
 	suffix := strconv.FormatInt(time.Now().UnixNano(), 10)
 	tableName := "platform_owner_credentials_it_" + suffix
-	namespace := "platform.security.it." + suffix
 	for i, statement := range ownerCredentialSchemaStatements(tableName) {
 		if _, err := db.ExecContext(ctx, statement); err != nil {
 			t.Fatalf("initialize owner credential schema statement %d: %v", i+1, err)

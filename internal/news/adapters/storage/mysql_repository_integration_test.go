@@ -248,7 +248,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	defer db.Close()
 
 	applyNewsBaselineAndVerifySchema(t, ctx, db)
-	// Re-applying the same immutable migration set must be a no-op.
+	// Repeating the current Schema initialization must be a no-op.
 	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatalf("repeat News schema initialization: %v", err)
 	}
@@ -1625,7 +1625,7 @@ func TestObservationRetentionPurgeIntegration(t *testing.T) {
 		t.Fatalf("MariaDB ping failed: %v", err)
 	}
 	if err := applyNewsSchemaForTest(ctx, db); err != nil {
-		t.Fatalf("apply News migrations: %v", err)
+		t.Fatalf("initialize News Schema: %v", err)
 	}
 	repository, err := NewMySQLRepository(db)
 	if err != nil {

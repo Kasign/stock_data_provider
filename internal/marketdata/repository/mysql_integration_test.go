@@ -23,7 +23,7 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open MariaDB: %v", err)
 	}
-	if err := applyMigrationsForTest(ctx, store); err != nil {
+	if err := applySchemaForTest(ctx, store); err != nil {
 		store.Close()
 		t.Fatalf("initialize current schema: %v", err)
 	}
