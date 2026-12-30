@@ -180,7 +180,7 @@ func TestOrderBookPayloadSchemaRejectsUnknownAndInvalidFields(t *testing.T) {
 
 func compileOrderBookPayloadSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
-	path := filepath.Join("..", "..", "..", "doc", "整体任务规划", "schema", "DATA-CTR-007-order-book-payload-1.0.0.schema.json")
+	path := filepath.Join("..", "..", "..", "doc", "整体任务规划", "schema", "DATA-CTR-007-order-book-payload.schema.json")
 	document, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read schema %s: %v", path, err)
