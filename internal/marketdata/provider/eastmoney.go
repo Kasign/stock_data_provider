@@ -573,7 +573,7 @@ func (p *Eastmoney) FetchStockBasic(ctx context.Context, rawSymbol string) (*mod
 		ListingStatus: status, ListingStatusLabel: statusLabel,
 		Source: p.Name(), SourceVersion: "eastmoney-f10-market-profile-v3",
 		FetchedAt: providerNowUTC(), QualityStatus: model.QualityDegraded,
-		QualityReasons:   []string{"market_profile_timestamp_not_exposed"},
+		QualityReasons: []string{"market_profile_timestamp_not_exposed"},
 	}
 
 	// 详情字段优先取 F10 数据中心：datacenter 端点在 quote 行情域名整段不可用时仍可访问，

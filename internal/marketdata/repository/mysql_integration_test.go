@@ -240,7 +240,7 @@ WHERE symbol=? AND trade_date=? AND source=?`, basisSymbol, "2026-10-30", "baost
 			Source: "integration-fixture", SourceVersion: "integration-bars-v1",
 			Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &barVolume, Amount: &barAmount,
 			VolumeUnit: "shares", AmountUnit: "CNY", FetchedAt: barFetchedAt, NormalizedAt: barFetchedAt,
-			QualityStatus: model.QualityDegraded, NormalizationVer: "4",
+			QualityStatus: model.QualityDegraded,
 		}
 	}
 	if err := store.UpsertBars(ctx, []model.DailyBar{

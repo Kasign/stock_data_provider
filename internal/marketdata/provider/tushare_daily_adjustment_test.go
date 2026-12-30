@@ -27,7 +27,7 @@ func TestApplyTushareAdjustmentUsesExplicitReferenceDate(t *testing.T) {
 	if bars[0].AdjustmentRefDate != referenceDate || bars[1].AdjustmentRefDate != referenceDate {
 		t.Fatalf("forward-adjusted bars must expose the same reference date: %+v", bars)
 	}
-	if bars[0].AdjustmentMethod != "tushare_adj_factor_qfq_v1" || bars[1].AdjustmentMethod != "tushare_adj_factor_qfq_v1" {
+	if bars[0].AdjustmentMethod != "tushare_adj_factor_qfq" || bars[1].AdjustmentMethod != "tushare_adj_factor_qfq" {
 		t.Fatalf("unexpected forward-adjustment method: %+v", bars)
 	}
 	if bars[0].Close != 5 || bars[1].Close != 20 {
@@ -55,7 +55,7 @@ func TestApplyTushareBackwardAdjustmentKeepsRawVolumeAndAmount(t *testing.T) {
 	if bars[0].Volume == nil || *bars[0].Volume != volume || bars[0].Amount == nil || *bars[0].Amount != amount {
 		t.Fatalf("adjustment must not rescale raw volume or amount: %+v", bars[0])
 	}
-	if bars[0].AdjustmentMethod != "tushare_adj_factor_hfq_v1" {
+	if bars[0].AdjustmentMethod != "tushare_adj_factor_hfq" {
 		t.Fatalf("unexpected adjustment method %q", bars[0].AdjustmentMethod)
 	}
 }

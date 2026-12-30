@@ -1443,7 +1443,7 @@ func (p *TickFlow) FetchDailyBars(ctx context.Context, rawSymbol, startDate, end
 			RawVolume: float64PointerIfValid(rawVolume, volumeParseErr == nil), RawVolumeUnit: volumeRawUnit,
 			RawAmount: rawAmount, RawAmountUnit: rawAmountUnit, RawAmountField: rawAmountField,
 			VolumeUnit: optionalVolumeUnit(volume, "shares"), AmountUnit: amountUnit, QualityStatus: quality, QualityReasons: reasons,
-			ExactValues:      dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], volumeExactRaw, amountExactRaw, rawAmountUnit, amountUnit),
+			ExactValues: dailyBarExactValuesFromJSON(data.Open[i], data.High[i], data.Low[i], data.Close[i], volumeExactRaw, amountExactRaw, rawAmountUnit, amountUnit),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].TradeDate < out[j].TradeDate })

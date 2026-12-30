@@ -1499,7 +1499,7 @@ func TestDailyBarsFallbackWarningsExposeMissingAmount(t *testing.T) {
 			Source: "tencent", VolumeUnit: "shares", AmountUnit: "unknown",
 			QualityStatus:  model.QualityDegraded,
 			QualityReasons: []string{"tencent_daily_kline_has_no_verified_amount_field"},
-		}},
+	}},
 	}
 	s := NewConfiguredWithResilience(
 		[]provider.Provider{primary, fallback},
@@ -2416,7 +2416,7 @@ func TestStockBasicRetainsUnknownAfterFallbackExhaustion(t *testing.T) {
 			SecurityType: 1, SecurityTypeLabel: "stock",
 			ListingStatus: 1, ListingStatusLabel: "listed",
 			Source: "eastmoney", SourceVersion: "test-v1", FetchedAt: now,
-			QualityStatus:    model.QualityUnknown,
+			QualityStatus: model.QualityUnknown,
 			},
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
@@ -2653,7 +2653,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:chip:600519.SH"] = encoded
+		mem.values["md:v1:chip:600519.SH"] = encoded
 		fresh := &model.ChipDistribution{Symbol: "600519.SH", AverageCost: 12.5, ProfitRatio: &ratio,
 			SourceVersion: "current", FetchedAt: now, QualityStatus: model.QualityDegraded}
 		p := &supplementCountingFakeProvider{chip: fresh}
@@ -2678,7 +2678,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:capital-flow:600519.SH"] = encoded
+		mem.values["md:v1:capital-flow:600519.SH"] = encoded
 		fresh := &model.CapitalFlow{Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), Observations: 5, Inflow5D: &fiveDay,
 			SourceVersion: "current", FetchedAt: now, QualityStatus: model.QualityDegraded}
 		p := &supplementCountingFakeProvider{flow: fresh}
@@ -2959,7 +2959,7 @@ func TestDailyBarTimestampsAreStampedByService(t *testing.T) {
 			Open: 10, High: 11, Low: 9, Close: 10.5,
 			Volume: &volume, Amount: &amount, AdjustmentBasis: model.AdjustmentNone,
 			Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY",
-			QualityStatus: model.QualityValid, FetchedAt: future, NormalizedAt: future,
+			QualityStatus: model.QualityValid, FetchedAt:     future, NormalizedAt: future,
 		}},
 	}
 	svc := New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Second, 120,
@@ -3188,12 +3188,12 @@ func TestCoherentStoredSeriesSeparatesAdjustmentMethods(t *testing.T) {
 	}
 	first := base
 	first.TradeDate = "2026-10-20"
-	first.AdjustmentMethod = "yahoo_adjclose_ratio_rebased_to_end_v1"
+	first.AdjustmentMethod = "yahoo_adjclose_ratio_rebased_to_start"
 	second := first
 	second.TradeDate = "2026-10-21"
 	third := base
 	third.TradeDate = "2026-10-22"
-	third.AdjustmentMethod = "yahoo_adjclose_ratio_rebased_to_end_v2"
+	third.AdjustmentMethod = "yahoo_adjclose_ratio_rebased_to_end"
 	series, reason := coherentStoredSeries([]model.DailyBar{first, second, third}, model.AdjustmentForward)
 	if reason != "" || len(series) != 1 || series[0].TradeDate != third.TradeDate ||
 		series[0].AdjustmentMethod != third.AdjustmentMethod {
@@ -3204,8 +3204,8 @@ func TestCoherentStoredSeriesSeparatesAdjustmentMethods(t *testing.T) {
 func TestCoherentStoredSeriesAllowsBackwardCumulativeFactorWithoutReferenceDate(t *testing.T) {
 	bar := model.DailyBar{
 		SourceVersion: "tushare-daily-bars-v1", Source: "tushare", TradeDate: "2026-10-20",
-		AdjustmentBasis: model.AdjustmentBackward, AdjustmentMethod: "cumulative_adj_factor_v1",
-		}
+		AdjustmentBasis: model.AdjustmentBackward, AdjustmentMethod: "cumulative_adj_factor",
+	}
 	series, reason := coherentStoredSeries([]model.DailyBar{bar}, model.AdjustmentBackward)
 	if reason != "" || len(series) != 1 {
 		t.Fatalf("backward cumulative-factor series without a reference date is valid: series=%+v reason=%s", series, reason)
@@ -3216,7 +3216,7 @@ func TestCoherentStoredSeriesRejectsAdjustedBarsWithoutMethod(t *testing.T) {
 	bar := model.DailyBar{
 		SourceVersion: "test-v1", Source: "yahoo", TradeDate: "2026-10-20",
 		AdjustmentBasis: model.AdjustmentForward, AdjustmentRefDate: "2026-10-22",
-		}
+	}
 	series, reason := coherentStoredSeries([]model.DailyBar{bar}, model.AdjustmentForward)
 	if reason == "" || len(series) != 0 {
 		t.Fatalf("adjusted series without a method must be rejected: series=%+v reason=%s", series, reason)
@@ -3284,7 +3284,7 @@ func TestDailyBarAdjustmentMetadataRejectsFutureReferenceDate(t *testing.T) {
 func TestDailyBarAdjustmentMetadataAllowsCumulativeHFQWithoutReferenceDate(t *testing.T) {
 	bars := []model.DailyBar{{
 		TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentBackward,
-		AdjustmentMethod: "tushare_adj_factor_hfq_v1", QualityStatus: model.QualityValid,
+		AdjustmentMethod: "tushare_adj_factor_hfq", QualityStatus: model.QualityValid,
 	}}
 	warnings, err := applyDailyBarAdjustmentMetadataQuality(bars, model.AdjustmentBackward)
 	if err != nil || len(warnings) != 0 || bars[0].QualityStatus != model.QualityValid {
@@ -3293,7 +3293,7 @@ func TestDailyBarAdjustmentMetadataAllowsCumulativeHFQWithoutReferenceDate(t *te
 }
 
 func TestDailyBarAdjustmentMetadataAllowsKnownBackwardAnchorsWithoutReferenceDate(t *testing.T) {
-	for _, method := range []string{"tushare_adj_factor_hfq_v1", "baostock_pct_change"} {
+	for _, method := range []string{"tushare_adj_factor_hfq", "baostock_pct_change"} {
 		t.Run(method, func(t *testing.T) {
 			bar := model.DailyBar{
 				TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentBackward,

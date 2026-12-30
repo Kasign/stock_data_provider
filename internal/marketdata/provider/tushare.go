@@ -519,9 +519,9 @@ func applyTushareAdjustment(bars []model.DailyBar, factors map[string]float64, a
 	if adjustment == model.AdjustmentForward && referenceFactor <= 0 {
 		return "", errors.New("Tushare forward adjustment has no valid reference factor")
 	}
-	method := "tushare_adj_factor_qfq_v1"
+	method := "tushare_adj_factor_qfq"
 	if adjustment == model.AdjustmentBackward {
-		method = "tushare_adj_factor_hfq_v1"
+		method = "tushare_adj_factor_hfq"
 	}
 	for i := range bars {
 		factor, ok := factors[bars[i].TradeDate]

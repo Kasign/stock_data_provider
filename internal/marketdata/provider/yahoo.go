@@ -498,8 +498,8 @@ func (p *YahooFinance) FetchDailyBars(ctx context.Context, rawSymbol, startDate,
 			FetchedAt: now, NormalizedAt: now, RawVolume: &rawVolume,
 			RawVolumeUnit: "shares", RawAmountUnit: "unknown", VolumeUnit: "shares",
 			AmountUnit: "unknown", QualityStatus: model.QualityDegraded,
-			QualityReasons:   []string{"provider_amount_unavailable"},
-			ExactValues:      raw.exactValues,
+			QualityReasons: []string{"provider_amount_unavailable"},
+			ExactValues:    raw.exactValues,
 		}
 		if adjustment == model.AdjustmentNone {
 			bar.AdjustmentRefDate = ""

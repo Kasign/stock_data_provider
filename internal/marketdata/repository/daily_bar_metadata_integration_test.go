@@ -42,7 +42,6 @@ func TestMariaDBDailyBarExactValuesPersistAcrossCurrentAndPITReads(t *testing.T)
 		RawVolume: dailyBarExactFloat64Ptr(12345), RawVolumeUnit: "hands",
 		RawAmount: dailyBarExactFloat64Ptr(987654.321), RawAmountUnit: "CNY",
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
-		NormalizationVer: "normalization-v1",
 		ExactValues: &model.DailyBarExactValues{
 			Open: "10.123", High: "10.456", Low: "10.001", Close: "10.321",
 			RawVolume: "12345", RawAmount: &rawAmount, AmountCNY: &rawAmount,
