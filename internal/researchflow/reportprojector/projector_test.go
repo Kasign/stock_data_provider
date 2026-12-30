@@ -56,14 +56,14 @@ func (s *contextWriterStub) CreateContext(_ context.Context, command researchapp
 	s.lastCmd = command
 	if s.value.ContextID == "" {
 		s.value = researchapp.ResearchContext{
-			SchemaVersion: "1.0.0", ContextID: "ctx-1", ContextVersion: 1,
+			ContextID: "ctx-1", ContextVersion: 1,
 			ResearchQuestion: command.ResearchQuestion, Scope: command.Scope,
 			SubjectRefs: append([]string{}, command.SubjectRefs...), SystemAsOf: command.SystemAsOf,
 			SectionRefs:      append([]researchapp.ContextSectionRef{}, command.SectionRefs...),
 			QualitySummary:   command.QualitySummary,
 			IncludedSections: append([]string{}, command.IncludedSections...),
 			OmittedSections:  append([]researchapp.ContextOmittedSection{}, command.OmittedSections...),
-			BuilderVersion:   command.BuilderVersion, CreatedAt: command.SystemAsOf,
+			CreatedAt: command.SystemAsOf,
 		}
 	}
 	return s.value, nil
@@ -152,7 +152,7 @@ func validDeps() Dependencies {
 			"quant.trend": "trend", "quant.risk": "risk",
 		},
 		NewsStageCode: "news.prepare_evidence",
-		TemplateRef:   "report.research", TemplateVersion: "1.0.0",
+		TemplateRef:   "report.research",
 		CallerRef: "service:researchflow",
 		Purpose:   "research_analysis",
 	}
@@ -292,18 +292,6 @@ func TestNewsStageDegradeReasonPreservesRunOutcome(t *testing.T) {
 	request.ExcludedStageCodes = append(request.ExcludedStageCodes, "news.prepare_evidence")
 	if got, err := projector.newsStageDegradeReason(request); err != nil || got != "news_stage_excluded" {
 		t.Fatalf("excluded News Stage => reason %q, err %v", got, err)
-	}
-}
-
-func TestProjectRunResultRejectsOldReportTemplateVersion(t *testing.T) {
-	projector, err := NewProjector(validDeps())
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := projectionRequest()
-	request.TemplateVersion = "1.0.1"
-	if _, err := projector.ProjectRunResult(context.Background(), request); !errors.Is(err, ErrReportNotAvailable) {
-		t.Fatalf("old report template version must not be projected, got %v", err)
 	}
 }
 
@@ -605,8 +593,6 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 		t.Fatal(err)
 	}
 	risk := resultvalidation.QuantResultEnvelope{
-		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
 		ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
 		ResultType:           "risk",
 		Scope:                "stock",
@@ -951,7 +937,6 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
 	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
 	validTrend := resultvalidation.QuantResultEnvelope{
-		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
@@ -996,7 +981,6 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
 		PayloadSchemaVersion: "1.0.0", ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
@@ -1039,7 +1023,6 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 
 	if _, err := buildRiskSummary([]resultvalidation.QuantResultEnvelope{{
 		ResultType:           "risk",
-		PayloadSchemaVersion: "1.0.0",
 		Payload:              []byte(`{}`),
 	}}); !errors.Is(err, ErrReportNotAvailable) {
 		t.Fatalf("invalid risk payload must fail closed, got %v", err)
@@ -1091,10 +1074,9 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 		t.Fatal(err)
 	}
 	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z","algorithm_version":"trend-algorithm.v1"}`)
-	envelope := func(resultType, resultID, payloadVersion, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
+	envelope := func(resultType, resultID, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
 		return resultvalidation.QuantResultEnvelope{
-			SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
-			PayloadSchemaVersion: payloadVersion, ResultID: resultID, ResultType: resultType,
+				ResultID: resultID, ResultType: resultType,
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
 			ParameterFingerprint: "sha256:parameter-fingerprint",
@@ -1272,9 +1254,7 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	t.Run("indicator without input refs is rejected before LLM", func(t *testing.T) {
 		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
 		indicator := resultvalidation.QuantResultEnvelope{
-			SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
-			PayloadSchemaVersion: "1.0.0",
-			ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
+					ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
 			ResultType:           "indicator",
 			Scope:                "stock",
 			SecurityID:           "600519.SH",
@@ -1382,8 +1362,6 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		SchemaVersion:        resultvalidation.DefaultQuantEnvelopeSchemaVersion,
-		PayloadSchemaVersion: "1.0.0",
 		ResultID:             "quant_result:sha256:" + strings.Repeat("d", 64),
 		ResultType:           "trend", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
