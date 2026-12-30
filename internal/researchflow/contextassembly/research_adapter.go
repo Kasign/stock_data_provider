@@ -16,7 +16,6 @@ var ErrInvalidResearchContextProjection = errors.New("invalid Research Context p
 // SectionMetadata carries Research-owned semantic metadata that the planner
 // must not invent or infer from token-budget decisions.
 type SectionMetadata struct {
-	Version       string
 	QualityStatus string
 	AssembledAt   time.Time
 }
@@ -29,7 +28,6 @@ type ResearchContextSnapshot struct {
 	Scope            string
 	SubjectRefs      []string
 	SystemAsOf       time.Time
-	BuilderVersion   string
 	QualitySummary   researchapp.ContextQualitySummary
 }
 
@@ -42,11 +40,10 @@ func ToResearchCreateContextCommand(
 	metadata map[string]SectionMetadata,
 	plan Plan,
 ) (researchapp.CreateContextCommand, error) {
-	if !validUTF8(snapshot.ResearchQuestion) || !validUTF8(snapshot.Scope) || !validUTF8(snapshot.BuilderVersion) ||
+	if !validUTF8(snapshot.ResearchQuestion) || !validUTF8(snapshot.Scope) ||
 		strings.TrimSpace(snapshot.ResearchQuestion) == "" ||
 		snapshot.ResearchQuestion != strings.TrimSpace(snapshot.ResearchQuestion) ||
 		strings.TrimSpace(snapshot.Scope) == "" || snapshot.Scope != strings.TrimSpace(snapshot.Scope) ||
-		snapshot.BuilderVersion == "" || snapshot.BuilderVersion != strings.TrimSpace(snapshot.BuilderVersion) ||
 		snapshot.SystemAsOf.IsZero() || snapshot.SystemAsOf.Location() != time.UTC ||
 		snapshot.SubjectRefs == nil || !validUTF8Strings(snapshot.SubjectRefs) || snapshot.QualitySummary.ReasonCodes == nil {
 		return researchapp.CreateContextCommand{}, ErrInvalidResearchContextProjection
@@ -129,14 +126,12 @@ func ToResearchCreateContextCommand(
 	sectionRefs := make([]researchapp.ContextSectionRef, 0, len(candidates))
 	for _, candidate := range candidates {
 		section, exists := metadata[candidate.ID]
-		if !exists || section.Version == "" || !validUTF8(section.Version) || section.Version != strings.TrimSpace(section.Version) ||
 			!validQualityStatus(section.QualityStatus) || section.AssembledAt.IsZero() ||
 			section.AssembledAt.Location() != time.UTC {
 			return researchapp.CreateContextCommand{}, fmt.Errorf("%w: missing or invalid metadata for section %q", ErrInvalidResearchContextProjection, candidate.ID)
 		}
 		_, selected := included[candidate.ID]
 		sectionRefs = append(sectionRefs, researchapp.ContextSectionRef{
-			SectionID: candidate.ID, SectionVersion: section.Version,
 			SourceOwner:   candidate.SourceOwner,
 			SourceRefs:    append([]string{}, candidate.SourceRefs...),
 			EvidenceRefs:  append([]string{}, candidate.EvidenceRefs...),
@@ -162,7 +157,6 @@ func ToResearchCreateContextCommand(
 		SubjectRefs: append([]string{}, snapshot.SubjectRefs...),
 		SystemAsOf:  snapshot.SystemAsOf, SectionRefs: sectionRefs,
 		QualitySummary: quality, IncludedSections: includedIDs,
-		OmittedSections: omittedSections, BuilderVersion: snapshot.BuilderVersion,
 	}, nil
 }
 
