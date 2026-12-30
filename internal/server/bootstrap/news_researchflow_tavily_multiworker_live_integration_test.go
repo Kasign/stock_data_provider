@@ -97,12 +97,8 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 		_ = admin.Close()
 	})
 
-	migrationRegistry, err := newMigrationRegistry()
-	if err != nil {
-		t.Fatalf("创建 Server 完整 Migration Registry 失败: %v", err)
-	}
-	if report, err := migrationRegistry.RunWithReport(ctx, db); err != nil {
-		t.Fatalf("应用 Server 完整 Migration 失败: report=%+v error=%v", report, err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("初始化当前数据库 Schema 失败: %v", err)
 	}
 
 	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {

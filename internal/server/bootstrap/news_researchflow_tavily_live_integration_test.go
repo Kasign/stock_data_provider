@@ -16,10 +16,8 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 )
@@ -41,8 +39,8 @@ func TestNewsResearchflowTavilyMariaDBLive(t *testing.T) {
 	defer cancel()
 
 	db := openNewsResearchMariaDB(t, ctx)
-	if err := platformstorage.ApplyMigrations(ctx, db, researchflowstorage.MigrationNamespace, researchflowstorage.Migrations()); err != nil {
-		t.Fatalf("应用 Researchflow Migration 失败: %v", err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("初始化当前数据库 Schema 失败: %v", err)
 	}
 
 	newsCfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {

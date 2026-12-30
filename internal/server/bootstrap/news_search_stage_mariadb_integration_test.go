@@ -18,7 +18,6 @@ import (
 	newsresearchflow "example.com/stock-analysis-flow/internal/news/researchflow"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	researchflowapplication "example.com/stock-analysis-flow/internal/researchflow/application"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 	researchflowdomain "example.com/stock-analysis-flow/internal/researchflow/domain"
@@ -213,8 +212,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	// 复用现有隔离 MariaDB 测试夹具，再追加 Researchflow 自有 Migration；
 	// 测试不访问外部 Provider，也不将 fixture 作为真实市场数据。
 	db := openNewsResearchMariaDB(t, ctx)
-	if err := platformstorage.ApplyMigrations(ctx, db, researchflowstorage.MigrationNamespace, researchflowstorage.Migrations()); err != nil {
-		t.Fatalf("应用 Researchflow Migration 失败: %v", err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("初始化当前数据库 Schema 失败: %v", err)
 	}
 
 	clock := newsSearchIntegrationClock{db: db}

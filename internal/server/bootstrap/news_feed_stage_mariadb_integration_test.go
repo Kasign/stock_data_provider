@@ -7,15 +7,12 @@ import (
 	"testing"
 	"time"
 
-	newsstorage "example.com/stock-analysis-flow/internal/news/adapters/storage"
 	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
 	newsconfig "example.com/stock-analysis-flow/internal/news/config"
 	newsstage "example.com/stock-analysis-flow/internal/news/stage"
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformhttpclient "example.com/stock-analysis-flow/internal/platform/httpclient"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
-	researchflowstorage "example.com/stock-analysis-flow/internal/researchflow/storage"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
 	serverresources "example.com/stock-analysis-flow/internal/server/resources"
 
@@ -66,14 +63,8 @@ func TestNewsFeedStageCompositionMariaDBPublishesBuiltInCNINFOPolicies(t *testin
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatalf("MariaDB ping: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, db, newsstorage.MigrationNamespace, newsstorage.Migrations()); err != nil {
-		t.Fatalf("apply News migrations: %v", err)
-	}
-	if err := newsstorage.ValidateSchema(ctx, db); err != nil {
-		t.Fatalf("validate News schema: %v", err)
-	}
-	if err := platformstorage.ApplyMigrations(ctx, db, researchflowstorage.MigrationNamespace, researchflowstorage.Migrations()); err != nil {
-		t.Fatalf("apply Researchflow migrations: %v", err)
+	if err := initializeDatabaseSchema(ctx, db); err != nil {
+		t.Fatalf("initialize current database schema: %v", err)
 	}
 	repository, err := newsmodulebootstrap.NewRepository(db)
 	if err != nil {
