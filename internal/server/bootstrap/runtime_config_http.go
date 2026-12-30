@@ -78,7 +78,7 @@ func newRuntimeConfigHTTPHandler(
 	}
 	h := &runtimeConfigHTTPHandler{authenticator: authenticator, cookieName: cookieName, facts: facts}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/runtime-config", h.getRuntimeConfig)
+	mux.HandleFunc("GET /api/owner/runtime-config", h.getRuntimeConfig)
 	return mux, nil
 }
 
