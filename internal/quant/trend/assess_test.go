@@ -18,23 +18,23 @@ func assessEvidence(t *testing.T, values [4]string, statuses [4]metric.Status, s
 	codes := [4]string{EvidenceMADistanceCode, EvidenceMomentum5Code, EvidenceMomentum20Code, EvidenceMomentum60Code}
 	periods := [4]string{"20d", "5d", "20d", "60d"}
 	evidence := make([]metric.Metric, 4)
-	for index  := range codes {
+	for index := range codes {
 		value := json.RawMessage("null")
 		if statuses[index] == metric.StatusAvailable {
 			value = json.RawMessage(`"` + values[index] + `"`)
 		}
 		sampleCount := samples[index]
 		evidence[index] = metric.Metric{
-			MetricCode:     codes[index],
-			Value:          value,
-			Unit:           "ratio",
-			Period:         periods[index],
-			SystemAsOf:     assessSystemAsOf().Format(time.RFC3339Nano),
-			QualityStatus:  metric.QualityValid,
-			MetricStatus:   statuses[index],
-			SampleCount:    &sampleCount,
-			LowerBound:     json.RawMessage("null"),
-			UpperBound:     json.RawMessage("null"),
+			MetricCode   : codes[index],
+			Value        : value,
+			Unit         : "ratio",
+			Period       : periods[index],
+			SystemAsOf   : assessSystemAsOf().Format(time.RFC3339Nano),
+			QualityStatus: metric.QualityValid,
+			MetricStatus : statuses[index],
+			SampleCount  : &sampleCount,
+			LowerBound   : json.RawMessage("null"),
+			UpperBound   : json.RawMessage("null"),
 		}
 	}
 	return evidence
@@ -54,9 +54,9 @@ func TestDirectionOfUsesPureSignsWithoutThresholds(t *testing.T) {
 		{"both zero", "0", "0", DirectionSideways},
 		{"negative zero form", "-0", "-0.05", DirectionSideways},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			got, err  := DirectionOf(testCase.ma, testCase.momentum)
+			got, err := DirectionOf(testCase.ma, testCase.momentum)
 			if err != nil {
 				t.Fatalf("DirectionOf() error = %v", err)
 			}
@@ -65,7 +65,7 @@ func TestDirectionOfUsesPureSignsWithoutThresholds(t *testing.T) {
 			}
 		})
 	}
-	if _, err  := DirectionOf("1e5", "0.1"); !errors.Is(err, ErrInvalidAssessmentInput) {
+	if _, err := DirectionOf("1e5", "0.1"); !errors.Is(err, ErrInvalidAssessmentInput) {
 		t.Fatalf("DirectionOf() accepted a non-canonical decimal: %v", err)
 	}
 }
@@ -100,10 +100,10 @@ func TestAssessProducesDirectionPhaseStrengthAndQualityByClosedTable(t *testing.
 			[4]int{19, 6, 20, 30}, DirectionUnknown, QualityUnknown,
 		},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			evidence := assessEvidence(t, testCase.values, testCase.statuses, testCase.samples)
-			result, err  := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf(), Evidence: evidence})
+			result, err := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf(), Evidence: evidence})
 			if err != nil {
 				t.Fatalf("Assess() error = %v", err)
 			}
@@ -155,15 +155,15 @@ func TestAssessRejectsNonCanonicalEvidence(t *testing.T) {
 			return e
 		}},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			evidence := testCase.mutate(baseline())
-			if _, err  := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf(), Evidence: evidence}); !errors.Is(err, ErrInvalidAssessmentInput) {
+			if _, err := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf(), Evidence: evidence}); !errors.Is(err, ErrInvalidAssessmentInput) {
 				t.Fatalf("Assess() error = %v, want ErrInvalidAssessmentInput", err)
 			}
 		})
 	}
-	if _, err  := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf().In(time.FixedZone("CST", 8*3600)), Evidence: baseline()}); !errors.Is(err, ErrInvalidAssessmentInput) {
+	if _, err := Assess(AssessmentInput{SystemAsOf: assessSystemAsOf().In(time.FixedZone("CST", 8*3600)), Evidence: baseline()}); !errors.Is(err, ErrInvalidAssessmentInput) {
 		t.Fatalf("Assess() accepted a non-UTC SystemAsOf: %v", err)
 	}
 }
