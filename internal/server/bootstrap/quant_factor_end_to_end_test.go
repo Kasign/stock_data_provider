@@ -211,8 +211,8 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 			Close: 0, AdjustmentBasis: app.AdjustmentNone,
 			Source: "eastmoney", SourceVersion: "eastmoney-stock-api-v1",
 			FetchedAt: fetchedAt, NormalizedAt: fetchedAt, SystemObservedAt: &observedAt,
-			QualityStatus:        app.QualityValid,
-			ExactValues:          &app.DailyBarExactValues{Close: closes[index], CloseEvidence: closeEvidence},
+			QualityStatus: app.QualityValid,
+			ExactValues:   &app.DailyBarExactValues{Close: closes[index], CloseEvidence: closeEvidence},
 		}
 	}
 	calendarRef := "trading_calendar:sha256:" + strings.Repeat("7", 64)
