@@ -20,7 +20,7 @@ func TestCalculationContextAndRegistryGate(t *testing.T) {
 	validContext := domain.CalculationContext{
 		SystemAsOf: now.Add(-time.Minute), TradeDate: "2026-11-06",
 		InputSnapshotRefs: []string{"data_snapshot:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-		AdjustmentBasis: domain.AdjustmentBasisForward, QualityPolicy: domain.QualityPolicyStrict,
+		AdjustmentBasis:   domain.AdjustmentBasisForward, QualityPolicy: domain.QualityPolicyStrict,
 	}
 	resolve := func(ctx domain.CalculationContext, code string) (Entry, error) {
 		if err := ctx.Validate(true); err != nil {
