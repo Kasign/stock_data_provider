@@ -1,0 +1,18 @@
+{
+  "name": "owner_csrf_refresh",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/owner/session/csrf",
+    "headers": {
+      "Cookie": "SESSION_COOKIE_REDACTED",
+      "Origin": "https://stocks.example.com"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "authenticated": true,
+      "csrf_token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  }
+}
