@@ -45,6 +45,19 @@ func TestVerifyFingerprintGOV006Goldens(t *testing.T) {
 	}
 }
 
+func TestFingerprintDoesNotIgnoreTechnicalFields(t *testing.T) {
+	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"source-1","policy_version":"1"}]}`)
+	base := []byte(`{"policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
+	baseFingerprint, err := Fingerprint(base, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withTechnicalField := []byte(`{"policy_version":"snapshot-1","schema_version":"1.0.0","decision_fingerprint":"` + baseFingerprint + `"}`)
+	if err := VerifyFingerprint(withTechnicalField, snapshot); err == nil {
+		t.Fatal("VerifyFingerprint() ignored an unexpected technical field")
+	}
+}
+
 func TestVerifyFingerprintRejectsChangedPolicyVersion(t *testing.T) {
 	ref := []byte(`{"policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
 	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"source-1","policy_version":"1.0.1"}]}`)
