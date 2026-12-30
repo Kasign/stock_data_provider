@@ -260,9 +260,9 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t, ctx, l3DataStore, l3SeedSymbol, l3SeedRiskTradeDate, expectedSystemAsOf,
 	)
 
-	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters-2.0.0.golden.json")
+	parameters, err := os.ReadFile("../../../doc/researchflow/golden/quant-research-parameters.golden.json")
 	if err != nil {
-		t.Fatalf("read quant.research 2.0.0 golden: %v", err)
+		t.Fatalf("read quant.research golden: %v", err)
 	}
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(parameters, &envelope); err != nil {
