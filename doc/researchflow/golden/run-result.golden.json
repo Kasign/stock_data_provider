@@ -33,7 +33,6 @@
     "news_conclusion_refs": [
       "clm-0000000000000001"
     ],
-    "generator_version": "research-conclusion-rules/1.0.0"
   },
   "explanation_status": "absent",
   "risk_decision": {
