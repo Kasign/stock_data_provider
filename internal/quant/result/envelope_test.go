@@ -18,7 +18,7 @@ import (
 
 func validTrendPayload(t *testing.T) TrendPayload {
 	t.Helper()
-	value: = trend.Result{
+	value := trend.Result{
 		TrendCode:       "price_trend",
 		Direction:       trend.DirectionUnknown,
 		Phase:           trend.PhaseEmerging,
@@ -29,7 +29,7 @@ func validTrendPayload(t *testing.T) TrendPayload {
 		QualityStatus:   trend.QualityValid,
 		SystemAsOf:      "2026-11-09T00:59:00Z",
 	}
-	payload, err:= NewTrendPayload(value)
+	payload, err := NewTrendPayload(value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func validTrendPayload(t *testing.T) TrendPayload {
 
 func validRiskPayload(t *testing.T) RiskPayload {
 	t.Helper()
-	value: = risk.Decision{
+	value := risk.Decision{
 		DecisionID:     "risk-decision-001",
 		Status:         risk.DecisionReject,
 		RuleSetVersion: "risk-rules.v7",
@@ -53,7 +53,7 @@ func validRiskPayload(t *testing.T) RiskPayload {
 		}},
 		InputRefs: []string{},
 	}
-	payload, err:= NewRiskPayload(value)
+	payload, err := NewRiskPayload(value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +61,13 @@ func validRiskPayload(t *testing.T) RiskPayload {
 }
 
 func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
-	payload: = validTrendPayload(t)
+	payload := validTrendPayload(t)
 	// result_type 属于 Manifest 身份，必须在构造时确定。
-	payloadJSON, err:= payload.marshalPayload()
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend",
 		Scope:                "stock",
 		SecurityID:           "600000.SH",
@@ -81,7 +81,7 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,26 +91,26 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 		envelope.AuthorizationRef != "authorization-ref:current" {
 		t.Fatalf("Envelope did not project Manifest metadata: %+v", envelope)
 	}
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var decoded Envelope
-	if err:= json.Unmarshal(encoded, &decoded); err != nil {
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatalf("unmarshal Envelope: %v", err)
 	}
-	if err:= decoded.ValidateAgainstManifest(manifestValue); err != nil {
+	if err := decoded.ValidateAgainstManifest(manifestValue); err != nil {
 		t.Fatalf("round-tripped Envelope did not validate: %v", err)
 	}
 }
 
 func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T) {
-	payload: = validRiskPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validRiskPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "risk",
 		Scope:                "stock",
 		SecurityID:           "600000.SH",
@@ -124,7 +124,7 @@ func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,12 +135,12 @@ func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T
 }
 
 func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
-	payload: = validTrendPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validTrendPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus:        "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
@@ -150,11 +150,11 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mutations: = []struct {
+	mutations := []struct {
 		name   string
 		mutate func(*Envelope)
 	}{
@@ -163,11 +163,11 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 		{"input snapshots", func(e *Envelope) { e.InputSnapshotRefs = []string{"snapshot:other"} }},
 		{"result id", func(e *Envelope) { e.ResultID = "quant_result:sha256:" + strings.Repeat("f", 64) }},
 	}
-	for _, tc:= range mutations {
+	for _, tc := range mutations {
 		t.Run(tc.name, func(t *testing.T) {
-			changed: = envelope
+			changed := envelope
 			tc.mutate(&changed)
-			if err:= changed.ValidateAgainstManifest(manifestValue); !errors.Is(err, ErrInvalidEnvelope) {
+			if err := changed.ValidateAgainstManifest(manifestValue); !errors.Is(err, ErrInvalidEnvelope) {
 				t.Fatalf("ValidateAgainstManifest() = %v, want ErrInvalidEnvelope", err)
 			}
 		})
@@ -175,26 +175,26 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 }
 
 func TestDecodePayloadRejectsUnregisteredTypeAndInvalidPayload(t *testing.T) {
-	valid: = json.RawMessage(`{"trend_code":"x"}`)
-	if _, err:= DecodePayload("stock", valid); !errors.Is(err, ErrUnsupportedPayload) {
+	valid := json.RawMessage(`{"trend_code":"x"}`)
+	if _, err := DecodePayload("stock", valid); !errors.Is(err, ErrUnsupportedPayload) {
 		t.Fatalf("unregistered result_type error = %v", err)
 	}
-	if _, err:= DecodePayload("trend", valid); !errors.Is(err, ErrInvalidEnvelope) {
+	if _, err := DecodePayload("trend", valid); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("unexpected trend payload decode error = %v", err)
 	}
-	unknownField: = json.RawMessage(`{"trend_code":"x","unknown":"value"}`)
-	if _, err:= DecodePayload("trend", unknownField); err == nil {
+	unknownField := json.RawMessage(`{"trend_code":"x","unknown":"value"}`)
+	if _, err := DecodePayload("trend", unknownField); err == nil {
 		t.Fatal("strict Trend payload decoder accepted an unknown field")
 	}
 }
 
 func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
-	payload: = validTrendPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validTrendPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus:        "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
@@ -204,36 +204,36 @@ func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var fields map[string]json.RawMessage
-	if err:= json.Unmarshal(encoded, &fields); err != nil {
+	if err := json.Unmarshal(encoded, &fields); err != nil {
 		t.Fatal(err)
 	}
 	delete(fields, "input_snapshot_refs")
-	missing, err:= json.Marshal(fields)
+	missing, err := json.Marshal(fields)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var decoded Envelope
-	if err:= json.Unmarshal(missing, &decoded); !errors.Is(err, ErrInvalidEnvelope) {
+	if err := json.Unmarshal(missing, &decoded); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("UnmarshalJSON() = %v, want ErrInvalidEnvelope", err)
 	}
 }
 
 func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T) {
-	payload: = validTrendPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validTrendPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus:        "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
@@ -242,24 +242,24 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	duplicateTopLevel: = strings.Replace(string(encoded), "{", `{"result_type":"trend",`, 1)
-	escapedDuplicate:  = strings.Replace(string(encoded), "{", `{"result_\u0074ype":"trend",`, 1)
-	for name, raw:= range map[string]string{
+	duplicateTopLevel := strings.Replace(string(encoded), "{", `{"result_type":"trend",`, 1)
+	escapedDuplicate: = strings.Replace(string(encoded), "{", `{"result_\u0074ype":"trend",`, 1)
+	for name, raw := range map[string]string{
 		"duplicate top-level key": duplicateTopLevel,
 		"escaped duplicate top-level key": escapedDuplicate,
 	} {
 		t.Run(name, func(t *testing.T) {
 			var decoded Envelope
-			if err:= json.Unmarshal([]byte(raw), &decoded); !errors.Is(err, ErrInvalidEnvelope) {
+			if err := json.Unmarshal([]byte(raw), &decoded); !errors.Is(err, ErrInvalidEnvelope) {
 				t.Fatalf("UnmarshalJSON() = %v, want ErrInvalidEnvelope", err)
 			}
 		})
@@ -267,12 +267,12 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 }
 
 func TestPayloadConstructorsCopyCallerOwnedMemory(t *testing.T) {
-	value: = trend.Result{
+	value := trend.Result{
 		TrendCode:     "price_trend", Direction: trend.DirectionUnknown, Phase: trend.PhaseUnknown,
 		Period:        "20d", EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{"conflict:one"},
 		QualityStatus: trend.QualityValid, SystemAsOf: "2026-11-09T00:59:00Z",
 	}
-	payload, err:= NewTrendPayload(value)
+	payload, err := NewTrendPayload(value)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func TestPayloadConstructorsCopyCallerOwnedMemory(t *testing.T) {
 
 func envelopeTestTime(t *testing.T) time.Time {
 	t.Helper()
-	value, err:= time.Parse(time.RFC3339Nano, "2026-11-09T00:59:00Z")
+	value, err := time.Parse(time.RFC3339Nano, "2026-11-09T00:59:00Z")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,18 +292,18 @@ func envelopeTestTime(t *testing.T) time.Time {
 }
 
 func TestEnvelopeMarshalRejectsInvalidEnvelope(t *testing.T) {
-	if _, err:= json.Marshal(Envelope{}); !errors.Is(err, ErrInvalidEnvelope) {
+	if _, err := json.Marshal(Envelope{}); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("MarshalJSON() = %v, want ErrInvalidEnvelope", err)
 	}
 }
 
 func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
-	payload: = validTrendPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validTrendPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus:        "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
@@ -313,7 +313,7 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,20 +325,20 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 
 func assertEnvelopeGolden(t *testing.T, name string, envelope Envelope) {
 	t.Helper()
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path: = filepath.Join("../../../doc/quant/golden/result", name)
-	raw, err:= os.ReadFile(path)
+	path := filepath.Join("../../../doc/quant/golden/result", name)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got, want any
-	if err:= json.Unmarshal(encoded, &got); err != nil {
+	if err := json.Unmarshal(encoded, &got); err != nil {
 		t.Fatal(err)
 	}
-	if err:= json.Unmarshal(raw, &want); err != nil {
+	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -347,7 +347,7 @@ func assertEnvelopeGolden(t *testing.T, name string, envelope Envelope) {
 }
 
 func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t *testing.T) {
-	mappings: = map[string][]string{
+	mappings := map[string][]string{
 		"sma": {"sma"},
 		"ema": {"ema"},
 		"return": {"return"},
@@ -357,8 +357,8 @@ func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t
 		"macd": {"macd_dif", "macd_dea", "macd_histogram"},
 		"bollinger": {"bollinger_middle", "bollinger_upper", "bollinger_lower"},
 	}
-	for indicatorCode, metricCodes:= range mappings {
-		for _, state:= range []struct {
+	for indicatorCode, metricCodes := range mappings {
+		for _, state := range []struct {
 			name        string
 			value       json.RawMessage
 			quality     metric.QualityStatus
@@ -369,9 +369,9 @@ func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t
 			{name: "insufficient_data", value: json.RawMessage("null"), quality: metric.QualityUnknown, status: metric.StatusInsufficientData, sampleCount: 3},
 		} {
 			t.Run(indicatorCode+"/"+state.name, func(t *testing.T) {
-				items: = make([]metric.Metric, 0, len(metricCodes))
-				for _, code:= range metricCodes {
-					count: = state.sampleCount
+				items := make([]metric.Metric, 0, len(metricCodes))
+				for _, code := range metricCodes {
+					count := state.sampleCount
 					items = append(items, metric.Metric{
 						MetricCode:    code,
 						Value:         append(json.RawMessage{}, state.value...),
@@ -385,14 +385,14 @@ func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t
 						UpperBound:    json.RawMessage("null"),
 					})
 				}
-				payload, err:= NewIndicatorPayload(indicatorCode, items)
+				payload, err := NewIndicatorPayload(indicatorCode, items)
 				if err != nil {
 					t.Fatalf("NewIndicatorPayload rejected fixed mapping: %v", err)
 				}
 				if payload.IndicatorCode() != indicatorCode || len(payload.Metrics()) != len(metricCodes) {
 					t.Fatalf("payload mapping shape changed: indicator=%q metrics=%d", payload.IndicatorCode(), len(payload.Metrics()))
 				}
-				for index, item:= range payload.Metrics() {
+				for index, item := range payload.Metrics() {
 					if item.MetricCode != metricCodes[index] {
 						t.Fatalf("metric[%d] = %q, want %q", index, item.MetricCode, metricCodes[index])
 					}
@@ -406,15 +406,15 @@ func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t
 }
 
 func TestIndicatorPayloadRejectsPartialCompositeResult(t *testing.T) {
-	mappings: = map[string][]string{
+	mappings := map[string][]string{
 		"macd": {"macd_dif", "macd_dea", "macd_histogram"},
 		"bollinger": {"bollinger_middle", "bollinger_upper", "bollinger_lower"},
 	}
-	for indicatorCode, metricCodes:= range mappings {
+	for indicatorCode, metricCodes := range mappings {
 		t.Run(indicatorCode, func(t *testing.T) {
-			items: = make([]metric.Metric, 0, len(metricCodes)-1)
-			for _, code:= range metricCodes[:len(metricCodes)-1] {
-				count: = 10
+			items := make([]metric.Metric, 0, len(metricCodes)-1)
+			for _, code := range metricCodes[:len(metricCodes)-1] {
+				count := 10
 				items = append(items, metric.Metric{
 					MetricCode:    code,
 					Value:         json.RawMessage("1.25"),
@@ -428,7 +428,7 @@ func TestIndicatorPayloadRejectsPartialCompositeResult(t *testing.T) {
 					UpperBound:    json.RawMessage("null"),
 				})
 			}
-			if _, err:= NewIndicatorPayload(indicatorCode, items); err == nil {
+			if _, err := NewIndicatorPayload(indicatorCode, items); err == nil {
 				t.Fatal("NewIndicatorPayload accepted a partially published composite indicator")
 			}
 		})
@@ -436,12 +436,12 @@ func TestIndicatorPayloadRejectsPartialCompositeResult(t *testing.T) {
 }
 
 func TestEnvelopePreservesExplicitEmptySnapshotRefs(t *testing.T) {
-	payload: = validTrendPayload(t)
-	payloadJSON, err:= payload.marshalPayload()
+	payload := validTrendPayload(t)
+	payloadJSON, err := payload.marshalPayload()
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifestValue, err:= manifest.BuildWithPayload(manifest.Input{
+	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType:           "trend",
 		Scope:                "stock",
 		SecurityID:           "600000.SH",
@@ -456,7 +456,7 @@ func TestEnvelopePreservesExplicitEmptySnapshotRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	envelope, err:= BuildEnvelope(manifestValue, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(manifestValue, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatalf("BuildEnvelope() error = %v", err)
 	}
@@ -464,25 +464,25 @@ func TestEnvelopePreservesExplicitEmptySnapshotRefs(t *testing.T) {
 		t.Fatalf("BuildEnvelope() refs = %#v, want explicit empty array", envelope.InputSnapshotRefs)
 	}
 
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var decoded Envelope
-	if err:= json.Unmarshal(encoded, &decoded); err != nil {
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
 		t.Fatalf("UnmarshalJSON() error = %v", err)
 	}
 	if decoded.InputSnapshotRefs == nil || len(decoded.InputSnapshotRefs) != 0 {
 		t.Fatalf("round-trip refs = %#v, want explicit empty array", decoded.InputSnapshotRefs)
 	}
-	if err:= decoded.ValidateAgainstManifest(manifestValue); err != nil {
+	if err := decoded.ValidateAgainstManifest(manifestValue); err != nil {
 		t.Fatalf("round-tripped Envelope does not match Manifest: %v", err)
 	}
 }
 
 func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
-	count: = 5
-	payload, err:= NewIndicatorPayload("sma", []metric.Metric{{
+	count := 5
+	payload, err := NewIndicatorPayload("sma", []metric.Metric{{
 		MetricCode:    "sma", Value: json.RawMessage("10.5"), Unit: "CNY",
 		Period:        "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
@@ -492,46 +492,46 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input: = manifest.Input{
+	input := manifest.Input{
 		ResultType:           "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period:               "5d", QualityStatus: "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 	}
-	record, err:= BuildRecord(input, payload)
+	record, err := BuildRecord(input, payload)
 	if err != nil {
 		t.Fatalf("BuildRecord() error = %v", err)
 	}
-	if err:= record.Validate(); err != nil {
+	if err := record.Validate(); err != nil {
 		t.Fatalf("record validation error = %v", err)
 	}
-	decoded, err:= DecodePayload(record.Manifest.ResultType, record.Payload)
+	decoded, err := DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		t.Fatalf("DecodePayload() error = %v", err)
 	}
 	if !supportedPayloadValue(decoded) {
 		t.Fatal("decoded Indicator payload is not registered in the result union")
 	}
-	envelope, err:= BuildEnvelope(record.Manifest, "authorization-ref:current", payload)
+	envelope, err := BuildEnvelope(record.Manifest, "authorization-ref:current", payload)
 	if err != nil {
 		t.Fatalf("BuildEnvelope() error = %v", err)
 	}
-	encoded, err:= json.Marshal(envelope)
+	encoded, err := json.Marshal(envelope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var roundTrip Envelope
-	if err:= json.Unmarshal(encoded, &roundTrip); err != nil {
+	if err := json.Unmarshal(encoded, &roundTrip); err != nil {
 		t.Fatalf("Envelope round-trip failed: %v", err)
 	}
-	if err:= roundTrip.ValidateAgainstManifest(record.Manifest); err != nil {
+	if err := roundTrip.ValidateAgainstManifest(record.Manifest); err != nil {
 		t.Fatalf("round-trip Manifest binding failed: %v", err)
 	}
 }
 
 func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
-	count: = 5
-	payload, err:= NewIndicatorPayload("sma", []metric.Metric{{
+	count := 5
+	payload, err := NewIndicatorPayload("sma", []metric.Metric{{
 		MetricCode:    "sma", Value: json.RawMessage("10.5"), Unit: "CNY",
 		Period:        "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
@@ -541,13 +541,13 @@ func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input: = manifest.Input{
+	input := manifest.Input{
 		ResultType:           "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period:               "10d", QualityStatus: "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:sma-parameters",
 		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"snapshot:sma"},
 	}
-	if _, err:= BuildRecord(input, payload); !errors.Is(err, ErrInvalidEnvelope) {
+	if _, err := BuildRecord(input, payload); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("BuildRecord() error = %v, want ErrInvalidEnvelope", err)
 	}
 }
