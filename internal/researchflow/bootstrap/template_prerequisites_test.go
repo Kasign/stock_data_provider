@@ -98,13 +98,13 @@ func TestNewsSearchApplicabilityRuleUsesCurrentDefinition(t *testing.T) {
 	evaluator := newsSearchApplicabilityEvaluator{}
 	parameters := json.RawMessage(`{"query":"market","limit":10}`)
 	applicable, reason, err := evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: "news.search.unsupported",
+		RuleRef: newsSearchApplicabilityRuleRef,
 	}, parameters)
 	if err != nil || !applicable || reason != "" {
 		t.Fatalf("exact News Search rule should include the stage: applicable=%v reason=%q err=%v", applicable, reason, err)
 	}
 	_, _, err = evaluator.Evaluate(context.Background(), template.ApplicabilityRule{
-		RuleRef: newsSearchApplicabilityRuleRef,
+		RuleRef: "news.search.unsupported",
 	}, parameters)
 	if !errors.Is(err, errUnsupportedNewsSearchApplicabilityRule) {
 		t.Fatalf("unknown rule ref must fail closed, got %v", err)

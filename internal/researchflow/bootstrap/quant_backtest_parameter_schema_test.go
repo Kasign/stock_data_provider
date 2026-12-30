@@ -14,7 +14,7 @@ func TestQuantBacktestParameterSchemaIsStrictAndDocumented(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-backtest-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-backtest-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}

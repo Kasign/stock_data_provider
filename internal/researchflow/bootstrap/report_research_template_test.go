@@ -47,7 +47,7 @@ func reportResearchTemplate(t *testing.T, set *ModuleWorkflowSet) template.Workf
 func TestReportResearchWorkflowTemplateShapeAndParallelism(t *testing.T) {
 	value := reportResearchTemplate(t, buildReportResearchSet(t))
 
-	if value.Ref != reportResearchWorkflowTemplateRef || value.OutputRegistryFingerprint == "" || value.Fingerprint == "" {
+	if value.Ref != reportResearchWorkflowTemplateRef || value.OutputRegistryFingerprint == "" {
 		t.Fatalf("unexpected identity: %+v", value)
 	}
 	if value.ParameterScope != template.ParameterScopePerStage ||

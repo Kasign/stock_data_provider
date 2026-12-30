@@ -755,9 +755,16 @@ func TestQuantResearchCombinedOutputRegistryContainsAllStagesAndResolvesByFinger
 			t.Fatalf("Registry Set cannot resolve current fingerprint %q: %v", registry.Fingerprint(), resolveErr)
 		}
 	}
-	resolvedCombined, resolveErr := set.outputRegistries.Resolve(combined.Fingerprint())
-	if resolveErr != nil || resolvedCombined.Fingerprint() != combined.Fingerprint() {
-		t.Fatalf("Registry Set cannot resolve combined fingerprint %q: %v", combined.Fingerprint(), resolveErr)
+	combinedFingerprint := ""
+	for _, value := range set.templates {
+		if value.Ref == quantResearchWorkflowTemplateRef {
+			combinedFingerprint = value.OutputRegistryFingerprint
+			break
+		}
+	}
+	resolvedCombined, resolveErr := set.outputRegistries.Resolve(combinedFingerprint)
+	if combinedFingerprint == "" || resolveErr != nil || resolvedCombined.Fingerprint() != combinedFingerprint {
+		t.Fatalf("Registry Set cannot resolve the quant.research template fingerprint %q: %v", combinedFingerprint, resolveErr)
 	}
 }
 

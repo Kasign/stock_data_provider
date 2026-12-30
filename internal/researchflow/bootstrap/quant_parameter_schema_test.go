@@ -35,7 +35,7 @@ func TestQuantFactorParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) 
 		}
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantFactorParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters-2.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-factor-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestQuantTrendParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		}
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantTrendParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-trend-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestQuantRiskParameterSchemaIsStrictImmutableAndDocumented(t *testing.T) {
 		}
 	}
 	assertParameterSchemaDocMatchesEmbedded(t, quantRiskParameterSchemaRef)
-	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters-1.0.0.golden.json")
+	golden, err := os.ReadFile("../../../doc/researchflow/golden/quant-risk-parameters.golden.json")
 	if err != nil {
 		t.Fatal(err)
 	}
