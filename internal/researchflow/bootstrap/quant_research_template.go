@@ -45,7 +45,7 @@ type quantResearchTemplateContract struct {
 // 若在此手抄 Entry，单 Stage 契约发生漂移时将无法被发现。
 func buildQuantResearchOutputRegistry(
 	descriptors []stageport.OutputRegistryDescriptor,
-	discriminators [][3]string,
+	discriminators [][2]string,
 ) (*stageoutput.Registry, error) {
 	entries := make([]stageport.OutputEntry, 0, len(descriptors))
 	for i, descriptor := range descriptors {
@@ -87,7 +87,7 @@ func quantResearchRetry(ref string) template.RetryPolicy {
 		Ref:                  ref,
 		MaxAttempts:          2,
 		RetryableReasonCodes: []string{},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 	}
 }
 
