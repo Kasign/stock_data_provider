@@ -14,7 +14,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-
 var (
 	ErrInvalidCreateFactorResearchSeriesRequest = errors.New("invalid Quant FactorResearchSeries request")
 	ErrInvalidFactorResearchSeriesSnapshot      = errors.New("invalid Quant FactorResearchSeries snapshot")
