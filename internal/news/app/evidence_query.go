@@ -32,7 +32,6 @@ const (
 	EvidenceRelationNotProvided = evidence.EvidenceRelationNotProvided
 	EvidenceRelationProvided    = evidence.EvidenceRelationProvided
 
-	evidenceSortVersion = "news-evidence-v1"
 	evidenceCursorTTL   = 15 * time.Minute
 )
 
