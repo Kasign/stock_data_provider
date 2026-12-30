@@ -1076,7 +1076,7 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 			ResultID: resultID, ResultType: resultType,
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 			TradeDate: "2026-12-05", Period: period, ParameterFingerprint: "sha256:parameter-fingerprint",
-			InputSnapshotRefs:    refs, QualityStatus: "valid", ResultStatus: func() string {
+			InputSnapshotRefs: refs, QualityStatus: "valid", ResultStatus: func() string {
 				if resultType == "risk" {
 					return "rejected"
 				}
@@ -1361,7 +1361,7 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
 		ParameterFingerprint: "sha256:parameters",
-		InputSnapshotRefs: nil, QualityStatus: "valid", ResultStatus: "completed",
+		InputSnapshotRefs:    nil, QualityStatus: "valid", ResultStatus: "completed",
 		AuthorizationRef: "authorization-1", Payload: json.RawMessage(`{}`),
 	}
 	_, err = projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,

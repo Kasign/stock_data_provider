@@ -16,7 +16,7 @@ func validQuantResult() QuantResultEnvelope {
 		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64), ResultType: "trend",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
 		TradeDate: "2026-11-09", Period: "20d", ParameterFingerprint: "sha256:parameter-fingerprint",
-		InputSnapshotRefs:    []string{"snapshot-1"}, QualityStatus: "valid",
+		InputSnapshotRefs: []string{"snapshot-1"}, QualityStatus: "valid",
 		ResultStatus: "completed", AuthorizationRef: "auth-1",
 		Payload: json.RawMessage(validTrendPayload),
 	}
