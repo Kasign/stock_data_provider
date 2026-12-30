@@ -49,7 +49,7 @@ func newResearchflowTemplatesHTTPHandler(
 		blocker:   blocker,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/researchflow/templates", h.getTemplates)
+	mux.HandleFunc("GET /api/owner/researchflow/templates", h.getTemplates)
 	return mux, nil
 }
 
