@@ -73,7 +73,7 @@ func TestNewsEvidenceReadSchemaRejectsInternalFields(t *testing.T) {
 	}
 	// authorization_ref 与 content_ref 是内部存储字段，禁止进入公开投影。
 	bad := map[string]any{
-		"resource_kind":  "news_evidence",
+		"resource_kind": "news_evidence",
 		"item": map[string]any{
 			"news_id":                 "news_01",
 			"observation_id":          "obs_01",
@@ -109,7 +109,7 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 		t.Fatalf("status = %d; body=%s", response.Code, response.Body.String())
 	}
 	var payload struct {
-			Item          struct {
+			Item struct {
 			PublishedAt   *time.Time `json:"published_at"`
 			PublishedDate string     `json:"published_date"`
 		} `json:"item"`
