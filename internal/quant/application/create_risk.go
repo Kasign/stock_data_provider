@@ -32,7 +32,7 @@ const (
 	riskPurposeCode      = TradingFactsPurposeCode
 	riskInputResultType  = "risk"
 	riskPeriod           = "1d"
-	riskAlgorithmVersion = "1.0.0"
+
 	riskMaxParamsBytes   = 4096
 
 	// orderBookIntradayMaxAge 只约束盘中评估：盘口是日内事实，超过 15 分钟不能
@@ -205,7 +205,7 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		// quality_status 描述证据质量（两份快照中较差者），不是结论；结论在 decision.Status。
 		QualityStatus:    qualityStatus,
 		ResultStatus:     riskResultStatus(decision.Status),
-		AlgorithmVersion: riskAlgorithmVersion, ParameterFingerprint: parameterFingerprint,
+		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:        request.SystemAsOf,
 		InputSnapshotRefs: inputSnapshotRefs,
 	}

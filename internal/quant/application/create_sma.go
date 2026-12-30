@@ -22,7 +22,7 @@ const (
 	smaPurposeCode      = "quant_analysis"
 	smaSampleCountUnit  = "bar"
 	smaSampleCountRule  = "window_bars"
-	smaAlgorithmVersion = "sma20-decimal-exact-v1"
+
 	smaUnit             = "CNY/share"
 	smaWindow           = 20
 	smaMaximumDigits    = 128
@@ -145,7 +145,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 	if err := validateExactSMRegistryEntry(entry); err != nil {
 		return SMAExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(entry.Code, entry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(entry.Code, request.Parameters); err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateSMARequest, err)
 	}
 	var parameters struct {
@@ -202,14 +202,14 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		MetricCode: smaMetricCode, Value: metricValue, Unit: entry.Unit,
 		Period: fmt.Sprintf("%dd", parameters.Window), SystemAsOf: snapshot.SystemAsOf,
 		QualityStatus: metric.QualityValid, MetricStatus: metricStatus,
-		CalculationVersion: entry.AlgorithmVersion, SampleCount: &sampleCount,
+		SampleCount: &sampleCount,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}
 	metricJSON, err := json.Marshal(item)
 	if err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("encode SMA QuantMetric: %w", err)
 	}
-	if err := service.registry.ValidateMetric(entry.Code, entry.AlgorithmVersion, metricJSON); err != nil {
+	if err := service.registry.ValidateMetric(entry.Code, metricJSON); err != nil {
 		return SMAExecutionResult{}, fmt.Errorf("validate SMA QuantMetric against active Registry Entry: %w", err)
 	}
 	payload, err := result.NewIndicatorPayload(smaMetricCode, []metric.Metric{item})
@@ -221,7 +221,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 		ResultType: "indicator", Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: fmt.Sprintf("%dd", parameters.Window),
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
-		AlgorithmVersion: entry.AlgorithmVersion, ParameterFingerprint: parameterFingerprint,
+		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
 	persisted, err := service.persister.persist(ctx, input, payload)
@@ -240,7 +240,7 @@ func (service *CreateSMAService) Execute(ctx context.Context, request CreateSMAR
 func validateExactSMRegistryEntry(entry registry.Entry) error {
 	if entry.Code != smaMetricCode ||
 		entry.ValueType != registry.ValueTypeDecimalString || entry.Unit != smaUnit ||
-		entry.AlgorithmVersion != smaAlgorithmVersion || entry.Precision.MaxIntegerDigits != smaMaximumDigits ||
+		 entry.Precision.MaxIntegerDigits != smaMaximumDigits ||
 		entry.Precision.MaxFractionDigits != smaMaximumDigits || entry.Precision.RoundingMode != "exact" ||
 		!bytes.Equal(bytes.TrimSpace(entry.Precision.Tolerance), []byte("\"0\"")) ||
 		!entry.SampleCount.RequiredInMetric || entry.SampleCount.Unit != smaSampleCountUnit ||

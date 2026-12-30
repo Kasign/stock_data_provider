@@ -15,7 +15,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-const factorResearchAlgorithmVersion = "factor-research.v2"
 
 var (
 	ErrInvalidCreateFactorResearchRequest = errors.New("invalid Quant FactorResearch request")
@@ -206,7 +205,6 @@ func (service *CreateFactorResearchService) Execute(
 		Period:               fmt.Sprintf("%dd", request.SnapshotRequest.ForwardReturnTradingDays),
 		QualityStatus:        snapshot.QualityStatus,
 		ResultStatus:         resultStatus,
-		AlgorithmVersion:     factorResearchAlgorithmVersion,
 		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf:           request.SnapshotRequest.ResearchSystemAsOf,
 		InputSnapshotRefs:    []string{snapshot.SnapshotRef},

@@ -103,14 +103,14 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	}
 
 	// momentum_60d 是最长窗口：它的 Entry 同时定义趋势输入的最小样本与覆盖率门禁。
-	longEntry, err := service.registry.LookupActive(registry.ProductionMomentum60Code)
+	longEntry, err := service.registry.Lookup(registry.ProductionMomentum60Code)
 	if err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("lookup active momentum_60d registry entry: %w", err)
 	}
 	if err := validateDecimalFactorRegistryEntry(longEntry); err != nil {
 		return TrendExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(longEntry.Code, longEntry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(longEntry.Code, request.Parameters); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateTrendRequest, err)
 	}
 	if err := validateFactorParameters(request.Parameters); err != nil {
@@ -153,7 +153,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 		return TrendExecutionResult{}, fmt.Errorf("%w: calculation context: %v", ErrInvalidTrendSnapshot, err)
 	}
 
-	evidence, err := trendEvidenceMetrics(closes, systemAsOf, registry.ProductionFactorAlgorithmVersion)
+	evidence, err := trendEvidenceMetrics(closes, systemAsOf)
 	if err != nil {
 		return TrendExecutionResult{}, err
 	}
@@ -163,7 +163,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 	if err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("encode momentum_60d evidence: %w", err)
 	}
-	if err := service.registry.ValidateMetric(longEntry.Code, longEntry.AlgorithmVersion, longEvidenceJSON); err != nil {
+	if err := service.registry.ValidateMetric(longEntry.Code, longEvidenceJSON); err != nil {
 		return TrendExecutionResult{}, fmt.Errorf("validate momentum_60d evidence against its registry entry: %w", err)
 	}
 	assessed, err := trend.Assess(trend.AssessmentInput{SystemAsOf: systemAsOf, Evidence: evidence})
@@ -206,7 +206,7 @@ func (service *CreateTrendService) Execute(ctx context.Context, request CreateTr
 
 // trendEvidenceMetrics 按 D1 的固定顺序（MA20 距离、5d、20d、60d）计算四个精确证据。
 // 顺序即契约：TrendResult.evidence_metrics 的排列不随调用方变化。
-func trendEvidenceMetrics(closes []string, systemAsOf time.Time, calculationVersion string) ([]metric.Metric, error) {
+func trendEvidenceMetrics(closes []string, systemAsOf time.Time) ([]metric.Metric, error) {
 	computations := []func([]string) (factor.DecimalResult, error){
 		factor.DecimalMADistance20,
 		factor.DecimalMomentum5,
@@ -219,7 +219,7 @@ func trendEvidenceMetrics(closes []string, systemAsOf time.Time, calculationVers
 		if err != nil {
 			return nil, fmt.Errorf("calculate trend evidence metric: %w", err)
 		}
-		decimalMetric, err := factor.NewDecimalQuantMetric(calculated, systemAsOf, factor.QualityValid, calculationVersion)
+		decimalMetric, err := factor.NewDecimalQuantMetric(calculated, systemAsOf, factor.QualityValid)
 		if err != nil {
 			return nil, fmt.Errorf("%w: build DecimalQuantMetric: %v", ErrInvalidCreateTrendRequest, err)
 		}

@@ -133,7 +133,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if err := validateDecimalFactorRegistryEntry(entry); err != nil {
 		return FactorExecutionResult{}, err
 	}
-	if err := service.registry.ValidateParameters(entry.Code, entry.AlgorithmVersion, request.Parameters); err != nil {
+	if err := service.registry.ValidateParameters(entry.Code, request.Parameters); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("%w: parameters: %v", ErrInvalidCreateFactorRequest, err)
 	}
 	if err := validateFactorParameters(request.Parameters); err != nil {
@@ -184,7 +184,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if calculated.Code != entry.Code {
 		return FactorExecutionResult{}, fmt.Errorf("%w: computation returned code %s, want %s", ErrUnsupportedFactorEntry, calculated.Code, entry.Code)
 	}
-	decimalMetric, err := factor.NewDecimalQuantMetric(calculated, systemAsOf, factor.QualityValid, entry.AlgorithmVersion)
+	decimalMetric, err := factor.NewDecimalQuantMetric(calculated, systemAsOf, factor.QualityValid)
 	if err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("%w: build DecimalQuantMetric: %v", ErrUnsupportedFactorEntry, err)
 	}
@@ -196,7 +196,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 	if err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("encode Factor QuantMetric: %w", err)
 	}
-	if err := service.registry.ValidateMetric(entry.Code, entry.AlgorithmVersion, registryMetricJSON); err != nil {
+	if err := service.registry.ValidateMetric(entry.Code, registryMetricJSON); err != nil {
 		return FactorExecutionResult{}, fmt.Errorf("validate Factor QuantMetric against active Registry Entry: %w", err)
 	}
 
@@ -208,7 +208,7 @@ func (service *CreateFactorService) Execute(ctx context.Context, request CreateF
 		ResultType: "factor", Scope: "stock", SecurityID: snapshot.Symbol,
 		TradeDate: tradeDate, Period: decimalMetric.Period,
 		QualityStatus: snapshot.QualityStatus, ResultStatus: resultStatus,
-		AlgorithmVersion: entry.AlgorithmVersion, ParameterFingerprint: parameterFingerprint,
+		ParameterFingerprint: parameterFingerprint,
 		SystemAsOf: systemAsOf, InputSnapshotRefs: []string{snapshot.SnapshotRef},
 	}
 	payload, err := result.NewFactorPayload(decimalMetric)
@@ -294,7 +294,6 @@ func registryMetricFromDecimalMetric(source factor.DecimalQuantMetric, sampleCou
 		SystemAsOf:         source.SystemAsOf,
 		QualityStatus:      metric.QualityStatus(source.QualityStatus),
 		MetricStatus:       metric.Status(source.MetricStatus),
-		CalculationVersion: source.CalculationVersion,
 		SampleCount:        &sampleCount,
 		LowerBound:         json.RawMessage("null"),
 		UpperBound:         json.RawMessage("null"),
