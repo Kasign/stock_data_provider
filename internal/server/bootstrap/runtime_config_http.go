@@ -32,8 +32,8 @@ type runtimeConfigFacts struct {
 }
 
 type runtimeConfigResponse struct {
-	LLM           runtimeLLMStatus          `json:"llm"`
-	Notification  runtimeNotificationStatus `json:"notification"`
+	LLM          runtimeLLMStatus          `json:"llm"`
+	Notification runtimeNotificationStatus `json:"notification"`
 }
 
 type runtimeLLMStatus struct {
@@ -90,8 +90,8 @@ func (h *runtimeConfigHTTPHandler) getRuntimeConfig(w http.ResponseWriter, r *ht
 		return
 	}
 	response := runtimeConfigResponse{
-		LLM:           projectRuntimeLLM(h.facts.LLM, h.facts.Clock.Now()),
-		Notification:  h.projectRuntimeNotification(authenticated),
+		LLM:          projectRuntimeLLM(h.facts.LLM, h.facts.Clock.Now()),
+		Notification: h.projectRuntimeNotification(authenticated),
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	_ = json.NewEncoder(w).Encode(response)
