@@ -10,11 +10,11 @@ import (
 func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
 	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result.golden.json")
-	golden, err  := os.ReadFile(path)
+	golden, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read TrendResult Golden: %v", err)
 	}
-	if err  := validateJSONSchemaInstance(schema, golden); err != nil {
+	if err := validateJSONSchemaInstance(schema, golden); err != nil {
 		t.Fatalf("TrendResult Golden violates schema: %v", err)
 	}
 
@@ -24,8 +24,8 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 		`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":1.01,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`,
 		`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":0.2,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00.000Z",}`,
 	}
-	for _, instance  := range invalid {
-		if err  := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
+	for _, instance := range invalid {
+		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
 			t.Errorf("invalid TrendResult unexpectedly passed: %s", instance)
 		}
 	}
@@ -37,9 +37,9 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 		`{"metric_code":"sample","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":0.1,"upper_bound":null}`,
 		`{"metric_code":"sample","value":"0.2","unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":0.1,"upper_bound":0.3}`,
 	}
-	for _, metric  := range invalidMetrics {
+	for _, metric := range invalidMetrics {
 		instance := `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":0.2,"period":"20d","evidence_metrics":[` + metric + `],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`
-		if err  := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
+		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
 			t.Errorf("invalid evidence metric unexpectedly passed: %s", metric)
 		}
 	}
@@ -48,29 +48,29 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 	trendSchema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
 	trendInstance := map[string]any{
-		"trend_code":        "price_trend",
-		"direction":         "unknown",
-		"phase":             "emerging",
-		"strength":          0.2,
-		"period":            "20d",
-		"evidence_metrics":  []any{
+		"trend_code"      : "price_trend",
+		"direction"       : "unknown",
+		"phase"           : "emerging",
+		"strength"        : 0.2,
+		"period"          : "20d",
+		"evidence_metrics": []any{
 			map[string]any{
-				"metric_code":     "momentum_20d",
-				"value":           0.2,
-				"unit":            "ratio",
-				"period":          "20d",
-				"system_as_of":    "2026-11-09T01:00:00Z",
-				"quality_status":  "valid",
-				"metric_status":   "available",
+				"metric_code"   : "momentum_20d",
+				"value"         : 0.2,
+				"unit"          : "ratio",
+				"period"        : "20d",
+				"system_as_of"  : "2026-11-09T01:00:00Z",
+				"quality_status": "valid",
+				"metric_status" : "available",
 
-				"sample_count":  21,
-				"lower_bound":   nil,
-				"upper_bound":   nil,
+				"sample_count": 21,
+				"lower_bound" : nil,
+				"upper_bound" : nil,
 			},
 		},
-		"conflict_refs":   []any{"conflict:1"},
-		"quality_status":  "valid",
-		"system_as_of":    "2026-11-09T01:00:00Z",
+		"conflict_refs" : []any{"conflict:1"},
+		"quality_status": "valid",
+		"system_as_of"  : "2026-11-09T01:00:00Z",
 
 	}
 	trendMutations := []struct {
@@ -92,11 +92,11 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 			v["evidence_metrics"].([]any)[0].(map[string]any)["calculation_version"] = "1.0.0 "
 		}},
 	}
-	for _, tc  := range trendMutations {
+	for _, tc := range trendMutations {
 		t.Run("trend/"+tc.name, func(t *testing.T) {
 			instance := cloneSchemaMap(trendInstance)
 			tc.mutate(instance)
-			if err  := trendSchema.Validate(instance); err == nil {
+			if err := trendSchema.Validate(instance); err == nil {
 				t.Fatal("TrendResult Schema unexpectedly accepted non-canonical text")
 			}
 		})
@@ -104,18 +104,18 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 
 	riskSchema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
 	riskInstance := map[string]any{
-		"decision_id":       "decision-1",
-		"status":            "unknown",
-		"rule_set_version":  "1.0.0",
-		"evaluated_at":      "2026-11-09T01:00:00Z",
-		"system_as_of":      "2026-11-09T00:59:00Z",
-		"reasons":           []any{
+		"decision_id"     : "decision-1",
+		"status"          : "unknown",
+		"rule_set_version": "1.0.0",
+		"evaluated_at"    : "2026-11-09T01:00:00Z",
+		"system_as_of"    : "2026-11-09T00:59:00Z",
+		"reasons"         : []any{
 			map[string]any{
-				"code":           "INPUT_UNKNOWN",
-				"severity":       "block",
-				"status":         "unknown",
-				"safe_message":   "input unavailable",
-				"evidence_refs":  []any{"evidence:1"},
+				"code"         : "INPUT_UNKNOWN",
+				"severity"     : "block",
+				"status"       : "unknown",
+				"safe_message" : "input unavailable",
+				"evidence_refs": []any{"evidence:1"},
 			},
 		},
 		"input_refs": []any{"input:1"},
@@ -135,11 +135,11 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		}},
 		{"input ref trailing whitespace", func(v map[string]any) { v["input_refs"] = []any{"input:1 "} }},
 	}
-	for _, tc  := range riskMutations {
+	for _, tc := range riskMutations {
 		t.Run("risk/"+tc.name, func(t *testing.T) {
 			instance := cloneSchemaMap(riskInstance)
 			tc.mutate(instance)
-			if err  := riskSchema.Validate(instance); err == nil {
+			if err := riskSchema.Validate(instance); err == nil {
 				t.Fatal("RiskDecision Schema unexpectedly accepted non-canonical text")
 			}
 		})
@@ -147,12 +147,12 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 }
 
 func cloneSchemaMap(source map[string]any) map[string]any {
-	encoded, err  := json.Marshal(source)
+	encoded, err := json.Marshal(source)
 	if err != nil {
 		panic(err)
 	}
 	var clone map[string]any
-	if err  := json.Unmarshal(encoded, &clone); err != nil {
+	if err := json.Unmarshal(encoded, &clone); err != nil {
 		panic(err)
 	}
 	return clone
