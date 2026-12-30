@@ -68,7 +68,6 @@ func quantStorageRecord(t *testing.T, payload string) result.Record {
 	value, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH",
 		Period: "1d", QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "trend.test.v1",
 		ParameterFingerprint: strings.Repeat("a", 64),
 		SystemAsOf:           time.Date(2026, 11, 20, 2, 0, 0, 0, time.UTC),
 		InputSnapshotRefs:    []string{"data_snapshot:sha256:" + strings.Repeat("b", 64)},
@@ -272,7 +271,6 @@ func factorResearchStorageRecord(t *testing.T) result.Record {
 		Period:               "5d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "factor-research.v2",
 		ParameterFingerprint: strings.Repeat("c", 64),
 		SystemAsOf:           systemAsOf,
 		InputSnapshotRefs:    []string{payload.SnapshotRef},
