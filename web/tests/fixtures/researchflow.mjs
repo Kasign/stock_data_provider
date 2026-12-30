@@ -16,7 +16,7 @@ const CREATED_AT = "2026-10-30T06:20:00Z";
 const SYSTEM_AS_OF = "2026-10-30";
 
 /**
- * 构造 GET /api/v1/researchflow/runs/{run_ref} 的聚合响应。
+ * 构造 GET /api/researchflow/runs/{run_ref} 的聚合响应。
  * stageStatuses 可覆盖各 Stage 状态；未覆盖时按 Run 终态给出 succeeded，非终态给出 pending。
  */
 export function makeRunAggregate({
@@ -76,7 +76,7 @@ export function makeRunAggregate({
 }
 
 /**
- * 构造 GET /api/v1/researchflow/runs/{run_ref}/results 的降级视图响应。
+ * 构造 GET /api/researchflow/runs/{run_ref}/results 的降级视图响应。
  * risk 项不带 payload；indicator/factor/trend 带对象 payload。
  */
 export function makeResultsResponse({

@@ -106,16 +106,16 @@ export function mockResponse(path, { method = "GET", body } = {}) {
 
   if (clean === "/healthz" || clean === "/api/readyz") return mockDelay(mockHealth());
 
-  if (clean === "/api/v1/owner/setup") return mockDelay({ mode: "login" });
-  if (clean === "/api/v1/owner/session") {
+  if (clean === "/api/owner/setup") return mockDelay({ mode: "login" });
+  if (clean === "/api/owner/session") {
     if (verb === "POST") return mockDelay({ csrf_token: "mock-csrf", expires_at: new Date(Date.now() + 86400000).toISOString() });
     return mockDelay({ authenticated: true, expires_at: new Date(Date.now() + 86400000).toISOString() });
   }
-  if (clean === "/api/v1/owner/session/csrf") return mockDelay({ csrf_token: "mock-csrf" });
+  if (clean === "/api/owner/session/csrf") return mockDelay({ csrf_token: "mock-csrf" });
 
-  if (clean === "/api/v1/market/indices") return mockDelay(mockMarketIndices());
-  if (clean === "/api/v1/market/breadth") return mockDelay(mockBreadth());
-  if (clean === "/api/v1/market/sectors") {
+  if (clean === "/api/market/indices") return mockDelay(mockMarketIndices());
+  if (clean === "/api/market/breadth") return mockDelay(mockBreadth());
+  if (clean === "/api/market/sectors") {
     return mockDelay(mockSectors({
       type: params.get("type") || "industry",
       limit: params.get("limit") || 10,
@@ -123,36 +123,36 @@ export function mockResponse(path, { method = "GET", body } = {}) {
       sortBy: params.get("sort_by") || "change_percent"
     }));
   }
-  if (clean === "/api/v1/market/limit-pools") {
+  if (clean === "/api/market/limit-pools") {
     return mockDelay(mockLimitPool({ type: params.get("type") || "up", limit: params.get("limit") || 30 }));
   }
-  if (clean === "/api/v1/market/hot-stocks") {
+  if (clean === "/api/market/hot-stocks") {
     return mockDelay(mockHotStocks({ type: params.get("type") || "popular", limit: params.get("limit") || 20 }));
   }
-  if (clean === "/api/v1/market/capital-flow") {
+  if (clean === "/api/market/capital-flow") {
     return mockDelay(mockMarketCapitalFlow({ start: params.get("start") || "", end: params.get("end") || "" }));
   }
-  if (clean === "/api/v1/market/sentiment/history") {
+  if (clean === "/api/market/sentiment/history") {
     return mockDelay(mockMarketSentimentHistory({
       start: params.get("start") || "",
       end: params.get("end") || "",
       limit: params.get("limit") || 120
     }));
   }
-  if (clean === "/api/v1/market/sentiment") return mockDelay({ score: 62.4, quality_status: "valid", quality_reasons: [] });
-  if (clean === "/api/v1/market/stocks") {
+  if (clean === "/api/market/sentiment") return mockDelay({ score: 62.4, quality_status: "valid", quality_reasons: [] });
+  if (clean === "/api/market/stocks") {
     return mockDelay(mockMarketStocks({ page: params.get("page") || 1, pageSize: params.get("page_size") || 50 }));
   }
-  if (clean === "/api/v1/market/quotes") return mockDelay(mockQuotes(params.get("symbols")));
-  if (clean === "/api/v1/market/session") {
+  if (clean === "/api/market/quotes") return mockDelay(mockQuotes(params.get("symbols")));
+  if (clean === "/api/market/session") {
     return mockDelay({ session: "closed", session_label: "演示：已收盘", as_of: new Date().toISOString(), quality_status: "valid" });
   }
 
-  if (clean === "/api/v1/data-sources") return mockDelay(mockDataSources());
-  if (clean === "/api/v1/data-sources/diagnostics") return mockDelay(mockDiagnostics());
-  if (clean === "/api/v1/data-sources/probe") return mockDelay({ items: [], total: 0, status: "ok", quality_status: "valid" });
+  if (clean === "/api/data-sources") return mockDelay(mockDataSources());
+  if (clean === "/api/data-sources/diagnostics") return mockDelay(mockDiagnostics());
+  if (clean === "/api/data-sources/probe") return mockDelay({ items: [], total: 0, status: "ok", quality_status: "valid" });
 
-  if (clean === "/api/v1/researchflow/runs") {
+  if (clean === "/api/researchflow/runs") {
     const runRef = "run-mock-" + String(Date.now()).slice(-6);
     if (verb === "POST") {
       runStates.set(runRef, { createdAt: Date.now(), canceled: false });
@@ -197,7 +197,7 @@ export function mockResponse(path, { method = "GET", body } = {}) {
     return mockDelay(mockRunAggregate(runRef, statusForRun(runRef)));
   }
 
-  if (clean === "/api/v1/stocks/search") return mockDelay(mockSearch(params.get("q") || params.get("query") || ""));
+  if (clean === "/api/stocks/search") return mockDelay(mockSearch(params.get("q") || params.get("query") || ""));
 
   const stockMatch = clean.match(/^\/api\/v1\/stocks\/([^/]+)\/(profile|boards|fundamentals|announcements|chip-distribution|capital-flow|price-limit-rule|trading-status)$/);
   if (stockMatch) {
@@ -219,7 +219,7 @@ export function mockResponse(path, { method = "GET", body } = {}) {
     }
   }
 
-  if (clean === "/api/v1/market/valuations") return mockDelay(mockValuations(String(params.get("symbols") || "").split(",")[0]));
+  if (clean === "/api/market/valuations") return mockDelay(mockValuations(String(params.get("symbols") || "").split(",")[0]));
 
   const quoteMatch = clean.match(/^\/api\/v1\/quotes\/([^/]+)$/);
   if (quoteMatch) return mockDelay(mockQuote(decodeURIComponent(quoteMatch[1])));
