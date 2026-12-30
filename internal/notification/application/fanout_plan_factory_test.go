@@ -141,6 +141,7 @@ func TestProductionFanoutPlanFactoryPreservesDependencyFailure(t *testing.T) {
 
 func TestProductionFanoutPlanFactoryRejectsInvalidSubscription(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
+	subscription.Version = 0
 	factory, _ := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
 	if _, err := factory.Build(context.Background(), event, subscription); !errors.Is(err, domain.ErrInvalidSubscription) {
 		t.Fatalf("expected invalid subscription, got %v", err)
