@@ -12,7 +12,6 @@
     "period",
     "quality_status",
     "result_status",
-    "algorithm_version",
     "parameter_fingerprint",
     "system_as_of",
     "input_snapshot_refs",
@@ -43,11 +42,6 @@
         "factor_research",
         "factor_research_series"
       ]
-    },
-    "algorithm_version": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
     },
     "parameter_fingerprint": {
       "type": "string",
