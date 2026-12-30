@@ -92,7 +92,7 @@ type templateRegistryFake struct {
 	err   error
 }
 
-func (f templateRegistryFake) Get(context.Context, string, string) (template.WorkflowTemplate, error) {
+func (f templateRegistryFake) Get(context.Context, string) (template.WorkflowTemplate, error) {
 	return f.value, f.err
 }
 
@@ -104,7 +104,7 @@ func (runtimeProjectorTestFake) ProjectRunResult(context.Context, application.Ru
 
 func TestValidateRuntimeProjectorRequiresProjectorForCompleteReportTemplates(t *testing.T) {
 	completeReportSet := &ModuleWorkflowSet{templates: []template.WorkflowTemplate{{
-		Ref: "report.research", Version: "1.0.0", OutputKind: template.OutputKindCompleteReport,
+		Ref: "report.research", OutputKind: template.OutputKindCompleteReport,
 	}}}
 	if err := validateRuntimeProjector(completeReportSet, nil); err == nil {
 		t.Fatal("complete-report template must not start without a RunResult projector")
@@ -114,7 +114,7 @@ func TestValidateRuntimeProjectorRequiresProjectorForCompleteReportTemplates(t *
 	}
 
 	summaryOnlySet := &ModuleWorkflowSet{templates: []template.WorkflowTemplate{{
-		Ref: "quant.research", Version: "3.0.0", OutputKind: template.OutputKindSummaryOnly,
+		Ref: "quant.research", OutputKind: template.OutputKindSummaryOnly,
 	}}}
 	if err := validateRuntimeProjector(summaryOnlySet, nil); err != nil {
 		t.Fatalf("summary-only templates must not require a RunResult projector: %v", err)
@@ -124,34 +124,34 @@ func TestValidateRuntimeProjectorRequiresProjectorForCompleteReportTemplates(t *
 func TestTemplateOutputKindReaderNormalizesAndFailsClosed(t *testing.T) {
 	ctx := context.Background()
 	reader := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
-		Ref: "report.research", Version: "1.0.0", OutputKind: template.OutputKindCompleteReport,
+		Ref: "report.research", OutputKind: template.OutputKindCompleteReport,
 	}}}
-	kind, err := reader.OutputKind(ctx, "report.research", "1.0.0")
+	kind, err := reader.OutputKind(ctx, "report.research")
 	if err != nil || kind != template.OutputKindCompleteReport {
 		t.Fatalf("kind = %q, err = %v", kind, err)
 	}
 
 	legacy := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
-		Ref: "quant.research", Version: "2.0.0",
+		Ref: "quant.research",
 	}}}
-	if kind, err := legacy.OutputKind(ctx, "quant.research", "2.0.0"); err != nil || kind != template.OutputKindSummaryOnly {
+	if kind, err := legacy.OutputKind(ctx, "quant.research"); err != nil || kind != template.OutputKindSummaryOnly {
 		t.Fatalf("legacy template kind = %q, err = %v; the zero value must normalize to summary_only", kind, err)
 	}
 
 	mismatched := templateOutputKindReader{templates: templateRegistryFake{value: template.WorkflowTemplate{
-		Ref: "quant.research", Version: "2.1.0",
+		Ref: "other.template",
 	}}}
-	if _, err := mismatched.OutputKind(ctx, "quant.research", "2.0.0"); err == nil {
-		t.Fatal("a registry row that does not match the requested version must fail closed")
+	if _, err := mismatched.OutputKind(ctx, "quant.research"); err == nil {
+		t.Fatal("a registry row for a different template ref must fail closed")
 	}
 
 	unconfigured := templateOutputKindReader{}
-	if _, err := unconfigured.OutputKind(ctx, "report.research", "1.0.0"); err == nil {
+	if _, err := unconfigured.OutputKind(ctx, "report.research"); err == nil {
 		t.Fatal("a missing template registry must fail closed")
 	}
 
 	storeErr := templateOutputKindReader{templates: templateRegistryFake{err: errors.New("template not found")}}
-	if _, err := storeErr.OutputKind(ctx, "report.research", "1.0.0"); err == nil {
+	if _, err := storeErr.OutputKind(ctx, "report.research"); err == nil {
 		t.Fatal("a template read error must fail closed")
 	}
 }

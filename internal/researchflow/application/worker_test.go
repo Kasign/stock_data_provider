@@ -390,6 +390,7 @@ func TestWorkerExecuteClaimsExecutesAndCommits(t *testing.T) {
 		PayloadValidator:        stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
 		QualitySummaryValidator: stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
 	}})
+	store.snapshot.OutputRegistryFingerprint = registry.Fingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
