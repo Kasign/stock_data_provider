@@ -9,9 +9,9 @@ import (
 )
 
 type factorGolden struct {
-	FixtureType      string `json:"fixture_type"`
-	FactorCode       string `json:"factor_code"`
-	Input            struct {
+	FixtureType string `json:"fixture_type"`
+	FactorCode  string `json:"factor_code"`
+	Input       struct {
 		Close []float64 `json:"close"`
 	} `json:"input"`
 	Expected struct {
