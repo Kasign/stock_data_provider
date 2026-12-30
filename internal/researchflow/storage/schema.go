@@ -105,8 +105,7 @@ var requiredResearchflowSchemaIndexes = []researchflowSchemaIndexDefinition{
 }
 
 // ValidateSchema performs a read-only check of the physical Researchflow
-// tables, columns and indexes. Applied migration checksums do not detect
-// manual DDL drift after a migration has been recorded as applied.
+// tables, columns and indexes. 直接检查物理结构，避免代码定义与实际数据库结构脱节。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {
 		return fmt.Errorf("Researchflow schema validation requires context and MariaDB")
