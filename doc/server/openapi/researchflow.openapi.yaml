@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SRV-CTR-001 Researchflow HTTP API
   version: current
-  description: Root Server API. Base Run operations remain 1.0.0; authorized domain-result read is 1.1.0; Owner Run history is additive 1.2.0; strategy and daily backtest Stage Output reads are additive 1.4.0. Owner Session only.
+  description: Current Root Server Researchflow API. Owner Session only.
 servers:
   - url: /
 security:
@@ -34,7 +34,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/run-history-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/run-history-response.schema.json'
         '400': { $ref: '#/components/responses/PublicError' }
         '401': { $ref: '#/components/responses/PublicError' }
         '5XX': { $ref: '#/components/responses/PublicError' }
@@ -51,22 +51,15 @@ paths:
         content:
           application/json:
             schema:
-              description: >-
-                Both request schema versions are accepted. 1.0.0 binds parameters to
-                News Search; 1.1.0 treats parameters as an opaque object whose shape is
-                owned by the parameter schema of the addressed template (see
-                DEC-PLAT-002-063). The Server does not runtime-validate against these
-                schemas; parameters are validated against the resolved template.
-              oneOf:
-                - $ref: '../schema/SRV-CTR-001/create-run-request-1.0.0.schema.json'
-                - $ref: '../schema/SRV-CTR-001/create-run-request-1.1.0.schema.json'
+              description: Current Run request structure. Parameters are validated against the resolved template.
+              $ref: '../schema/SRV-CTR-001/create-run-request.schema.json'
       responses:
         '200':
           description: Run created or existing idempotent Run replayed
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/run-aggregate-response.schema.json'
         '400': { $ref: '#/components/responses/PublicError' }
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
@@ -88,7 +81,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/run-aggregate-response.schema.json'
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
@@ -100,7 +93,7 @@ paths:
       description: >-
         Not a complete research report. Returns only already-authorized Quant
         result views; Stage Output content, Attempt details and RiskDecision
-        raw structure are excluded (DEC-PLAT-002-064, SRV-CTR-001 1.1.0 additive).
+        raw structure are excluded (DEC-PLAT-002-064).
         Available only when the Quant authorized result read chain is assembled.
       parameters:
         - name: run_ref
@@ -113,7 +106,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/result-read-response-1.1.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/result-read-response.schema.json'
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
@@ -138,7 +131,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/run-report-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/run-report-response.schema.json'
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
@@ -167,7 +160,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/researchflow-stage-output-read-response-1.1.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/researchflow-stage-output-read-response.schema.json'
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }
         '404': { $ref: '#/components/responses/PublicError' }
@@ -189,7 +182,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-001/run-aggregate-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-001/run-aggregate-response.schema.json'
         '400': { $ref: '#/components/responses/PublicError' }
         '401': { $ref: '#/components/responses/PublicError' }
         '403': { $ref: '#/components/responses/PublicError' }

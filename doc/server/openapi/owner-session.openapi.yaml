@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SRV-CTR-002 Owner Session API
   version: current
-  description: SRV-CTR-002 Owner Session API 1.3.0. DTO Schema versions remain independently versioned; CSRF token stays in browser runtime memory.
+  description: Current Owner Session API. DTO schemas use one current structure; CSRF token stays in browser runtime memory.
 servers:
   - url: /
 security: []
@@ -16,7 +16,7 @@ paths:
           description: Current Owner setup mode.
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/owner-setup-status-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/owner-setup-status-response.schema.json' }
         '503': { $ref: '#/components/responses/Unavailable' }
     post:
       operationId: setupOwnerPassword
@@ -27,7 +27,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '../schema/SRV-CTR-002/owner-password-setup-request-1.0.0.schema.json' }
+            schema: { $ref: '../schema/SRV-CTR-002/owner-password-setup-request.schema.json' }
       responses:
         '200':
           description: Password stored; new session cookie and CSRF token issued.
@@ -35,7 +35,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response.schema.json' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -50,7 +50,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '../schema/SRV-CTR-002/owner-login-request-1.0.0.schema.json' }
+            schema: { $ref: '../schema/SRV-CTR-002/owner-login-request.schema.json' }
       responses:
         '200':
           description: Session created; token is delivered only in HttpOnly cookie.
@@ -58,7 +58,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response.schema.json' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -75,7 +75,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/session-status-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/session-status-response.schema.json' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     delete:
@@ -109,7 +109,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/csrf-refresh-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/csrf-refresh-response.schema.json' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /api/owner/session/rotate:
@@ -128,7 +128,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response.schema.json' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -146,7 +146,7 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SessionCookie' }
           content:
             application/json:
-              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+              schema: { $ref: '../schema/SRV-CTR-002/session-issued-response.schema.json' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -163,7 +163,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '../schema/SRV-CTR-002/owner-password-login-request-1.0.0.schema.json' }
+            schema: { $ref: '../schema/SRV-CTR-002/owner-password-login-request.schema.json' }
       responses:
         '200':
           description: Password login disabled, or new password stored and a fresh session issued.
@@ -173,8 +173,8 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - { $ref: '../schema/SRV-CTR-002/owner-setup-status-response-1.0.0.schema.json' }
-                  - { $ref: '../schema/SRV-CTR-002/session-issued-response-1.0.0.schema.json' }
+                  - { $ref: '../schema/SRV-CTR-002/owner-setup-status-response.schema.json' }
+                  - { $ref: '../schema/SRV-CTR-002/session-issued-response.schema.json' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -193,7 +193,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '../schema/SRV-CTR-002/password-change-request-1.0.0.schema.json' }
+            schema: { $ref: '../schema/SRV-CTR-002/password-change-request.schema.json' }
       responses:
         '204':
           description: Password changed; previous credential-version sessions are invalid.

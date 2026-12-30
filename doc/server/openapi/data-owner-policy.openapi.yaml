@@ -24,7 +24,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
@@ -45,7 +45,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
       responses:
         '201':
           description: New immutable policy version published.
@@ -55,7 +55,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -78,7 +78,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
@@ -99,7 +99,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
       responses:
         '201':
           description: New immutable policy version published.
@@ -109,7 +109,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -132,7 +132,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
@@ -153,7 +153,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
       responses:
         '201':
           description: New immutable policy version published.
@@ -163,7 +163,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -186,7 +186,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
@@ -207,7 +207,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request-1.0.0.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
       responses:
         '201':
           description: New immutable policy version published.
@@ -217,7 +217,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '../schema/SRV-CTR-003/data-policy-current-response-1.0.0.schema.json'
+                $ref: '../schema/SRV-CTR-003/data-policy-current-response.schema.json'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
