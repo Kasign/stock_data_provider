@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	ResearchDataSnapshotBatchPayloadKind           = "cross_sectional_research_panel_batch"
-	MaxResearchDataSnapshotBatchSize               = 500
+	ResearchDataSnapshotBatchPayloadKind = "cross_sectional_research_panel_batch"
+	MaxResearchDataSnapshotBatchSize     = 500
 )
 
 var ErrInvalidResearchDataSnapshotBatchRequest = errors.New("invalid Quant research data snapshot batch request")
@@ -107,14 +107,14 @@ func (request ResearchDataSnapshotBatchReadRequest) Validate() error {
 // ResearchDataSnapshotBatch 是 Data 在一次授权读取中返回的完整多决策日数据面板。
 // Snapshots 必须按请求日期顺序返回；父级 BatchSnapshotRef 是本批次唯一的输入证据引用。
 type ResearchDataSnapshotBatch struct {
-	BatchSnapshotRef      string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	ResearchSystemAsOf    string
-	Snapshots             []ResearchDataSnapshot
-	QualityStatus         string
-	Warnings              []string
+	BatchSnapshotRef   string
+	PayloadKind        string
+	CallerRef          string
+	PurposeCode        string
+	ResearchSystemAsOf string
+	Snapshots          []ResearchDataSnapshot
+	QualityStatus      string
+	Warnings           []string
 }
 
 func (batch ResearchDataSnapshotBatch) Validate(request ResearchDataSnapshotBatchRequest) error {
