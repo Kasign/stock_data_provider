@@ -1,8 +1,6 @@
 {
   "fixture_type": "synthetic_fixture",
-  "schema_version": "1.0.0",
   "indicator_code": "rsi",
-  "algorithm_version": "1.0.0",
   "parameters": {
     "window": 2,
     "smoothing_method": "wilder"
