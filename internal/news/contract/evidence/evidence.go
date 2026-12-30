@@ -53,11 +53,6 @@ const (
 	EvidenceQualityUnknown  EvidenceQualityStatus = "unknown"
 )
 
-const (
-	evidenceSortVersion = "news-evidence-v1"
-	evidenceCursorTTL   = 15 * time.Minute
-)
-
 var (
 	ErrInvalidEvidenceQuery             = errors.New("news.evidence.invalid_query")
 	ErrEvidencePITNotFound              = errors.New("news.evidence.pit_not_found")
