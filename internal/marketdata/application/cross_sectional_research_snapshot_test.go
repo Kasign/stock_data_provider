@@ -229,7 +229,7 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMis
 		UniverseComplete:               true,
 		ExpectedMemberCount:            1,
 		QualityStatus:                  app.QualityDegraded,
-		Securities:                     []app.CrossSectionalResearchSecurity{{
+		Securities: []app.CrossSectionalResearchSecurity{{
 			Membership: app.CrossSectionalResearchMembership{
 				SecurityID: "CN_SECURITY_SYMBOL:600000.SH", IdentifierKind: "normalized_symbol",
 				Symbol: "600000.SH", StatusOnDecision: "historical_identity_unavailable",
@@ -255,10 +255,10 @@ func TestNormalizeCrossSectionalAdjustmentMethodsKeepsNoneBasisWhenAllBarsAreMis
 func TestValidCrossSectionalRequestAcceptsEquivalentZeroOffsetLocation(t *testing.T) {
 	request := CrossSectionalResearchCreateRequest{
 		Symbols:                  []string{"600000.SH"},
-		DecisionDate:   "2026-12-24",
+		DecisionDate:             "2026-12-24",
 		HistoryStartDate:         "2026-12-01",
 		ForwardReturnTradingDays: 5,
-		DecisionAsOf:   time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
+		DecisionAsOf:             time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC),
 		ResearchSystemAsOf:       time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC),
 		FeatureAdjustmentBasis:   app.AdjustmentNone,
 		OutcomeAdjustmentBasis:   app.AdjustmentNone,
