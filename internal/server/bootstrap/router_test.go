@@ -56,6 +56,7 @@ func TestHTTPHandlerEnforcesExplicitRoutePolicies(t *testing.T) {
 		{name: "Service Scope 不得访问 Diagnostics", method: http.MethodGet, path: "/diagnostics", authorization: "Bearer " + serviceToken, want: http.StatusForbidden},
 		{name: "Owner 读取 Diagnostics", method: http.MethodGet, path: "/diagnostics", authorization: "Bearer " + token, want: http.StatusOK},
 		{name: "旧 Analysis Run 路由已退役", method: http.MethodGet, path: "/api/v1/analysis/runs/run-1", authorization: "Bearer " + token, want: http.StatusNotFound},
+		{name: "旧 API 版本前缀不再兼容", method: http.MethodGet, path: "/api/v1/owner/session", want: http.StatusNotFound},
 		{name: "Owner 访问 Data Handler", method: http.MethodGet, path: "/api/quotes/600519.SH", authorization: "Bearer " + token, want: http.StatusAccepted},
 		{name: "Owner 访问 Data Source 根路由", method: http.MethodGet, path: "/api/data-sources", authorization: "Bearer " + token, want: http.StatusAccepted},
 		{name: "Owner 访问根路径", method: http.MethodGet, path: "/", authorization: "Bearer " + token, want: http.StatusOK},
