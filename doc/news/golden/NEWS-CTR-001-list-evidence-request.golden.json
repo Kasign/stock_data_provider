@@ -10,15 +10,8 @@
     "source_refs": [
       "source-example-001"
     ],
-    "canonical_symbols": [
-      "SSE:600000"
-    ],
-    "quality_statuses": [
-      "valid",
-      "degraded"
-    ]
+    "published_at_from": "2026-11-01T00:00:00Z",
+    "published_at_to": "2026-11-06T00:00:00Z"
   },
-  "business_time_from": "2026-11-01T00:00:00Z",
-  "business_time_to": "2026-11-06T00:00:00Z",
   "page_size": 20
 }
