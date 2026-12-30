@@ -102,7 +102,6 @@ func (u *CreateEvidenceSnapshotForQuery) Execute(
 		FiltersFingerprint:    fingerprint,
 		PageSize:              request.PageSize,
 		SystemAsOf:            request.SystemAsOf.UTC(),
-		SortVersion:           evidenceSortVersion,
 		CreatedAt:             now,
 		ExpiresAt:             now.Add(EvidenceSnapshotTTL),
 		Items:                 items,
