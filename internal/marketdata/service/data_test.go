@@ -1499,7 +1499,7 @@ func TestDailyBarsFallbackWarningsExposeMissingAmount(t *testing.T) {
 			Source: "tencent", VolumeUnit: "shares", AmountUnit: "unknown",
 			QualityStatus:  model.QualityDegraded,
 			QualityReasons: []string{"tencent_daily_kline_has_no_verified_amount_field"},
-	}},
+		}},
 	}
 	s := NewConfiguredWithResilience(
 		[]provider.Provider{primary, fallback},
@@ -2356,13 +2356,13 @@ func TestStockBasicFallsBackWhenProviderHasInconsistentShareCounts(t *testing.T)
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
 		TotalShares: &total, FloatShares: &invalidFloat, FetchedAt: now, QualityStatus: model.QualityDegraded,
-		}}
+	}}
 	goodTotal, goodFloat := 1_000_000.0, 800_000.0
 	second := &stockBasicFakeProvider{name: "tushare", item: &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "tushare", SourceVersion: "tushare-stock-basic-v1",
 		TotalShares: &goodTotal, FloatShares: &goodFloat, FetchedAt: now, QualityStatus: model.QualityDegraded,
-		}}
+	}}
 	svc := NewWithCapabilities([]provider.NamedProvider{first, second}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetStockBasicProviders([]provider.StockBasicProvider{first, second})
@@ -2417,7 +2417,7 @@ func TestStockBasicRetainsUnknownAfterFallbackExhaustion(t *testing.T) {
 			ListingStatus: 1, ListingStatusLabel: "listed",
 			Source: "eastmoney", SourceVersion: "test-v1", FetchedAt: now,
 			QualityStatus: model.QualityUnknown,
-			},
+		},
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
@@ -2959,7 +2959,7 @@ func TestDailyBarTimestampsAreStampedByService(t *testing.T) {
 			Open: 10, High: 11, Low: 9, Close: 10.5,
 			Volume: &volume, Amount: &amount, AdjustmentBasis: model.AdjustmentNone,
 			Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY",
-			QualityStatus: model.QualityValid, FetchedAt:     future, NormalizedAt: future,
+			QualityStatus: model.QualityValid, FetchedAt: future, NormalizedAt: future,
 		}},
 	}
 	svc := New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Second, 120,
@@ -3018,7 +3018,7 @@ func TestDailyBarsCacheWithFutureServiceTimestampsIsBypassed(t *testing.T) {
 		Volume: &volume, Amount: &amount, AdjustmentBasis: model.AdjustmentForward,
 		Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY",
 		QualityStatus: model.QualityValid,
-		FetchedAt: future, NormalizedAt: future,
+		FetchedAt:     future, NormalizedAt: future,
 	}
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{cached}, "warnings": []string{}})
 	if err != nil {

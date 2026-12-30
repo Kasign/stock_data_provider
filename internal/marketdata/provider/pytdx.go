@@ -511,7 +511,7 @@ func buildPytdxQuote(ctx context.Context, symbol string, current, prevClose, ope
 		Low:             &low,
 		PrevClose:       &prevClose,
 		Volume:          &volume,
-		Amount:           amount,
+		Amount:          amount,
 		FetchedAt:       now,
 		NormalizedAt:    now,
 		Source:          "pytdx",

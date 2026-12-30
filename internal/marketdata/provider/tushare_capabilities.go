@@ -311,7 +311,7 @@ func (p *Tushare) FetchStockBasic(ctx context.Context, rawSymbol string) (*model
 		ListingStatus: listingStatus, ListingStatusLabel: listingLabel,
 		Industry: industry, Source: p.Name(), SourceVersion: tushareStockBasicVersion,
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
-		QualityReasons:   []string{"tushare_stock_basic_does_not_include_current_valuation_metrics", "provider_exact_snapshot_time_not_exposed"},
+		QualityReasons: []string{"tushare_stock_basic_does_not_include_current_valuation_metrics", "provider_exact_snapshot_time_not_exposed"},
 	}, nil
 }
 
