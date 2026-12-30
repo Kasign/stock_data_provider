@@ -30,11 +30,13 @@ type schemaDefinition struct {
 // bootstrapDatabase 是 Server 唯一的数据库初始化入口。
 // 每次启动都直接确保当前表结构存在，不记录 Migration 版本或维护历史迁移。
 // MariaDB 的 DDL 不支持完整事务回滚，因此按模块顺序执行，失败时停止启动并保留明确错误。
-func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config, timeout time.Duration) (*sql.DB, error) {
-	if ctx == nil || timeout <= 0 {
+const schemaInitializationTimeout = 2 * time.Minute
+
+func bootstrapDatabase(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, error) {
+	if ctx == nil {
 		return nil, errors.New("database bootstrap context and timeout are required")
 	}
-	initCtx, cancel := context.WithTimeout(ctx, timeout)
+	initCtx, cancel := context.WithTimeout(ctx, schemaInitializationTimeout)
 	defer cancel()
 
 	db, err := serverresources.OpenSQL(initCtx, cfg)

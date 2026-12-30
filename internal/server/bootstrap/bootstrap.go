@@ -70,7 +70,6 @@ func Run(ctx context.Context) (runErr error) {
 	if err != nil {
 		return fmt.Errorf("News 配置无效: %w", err)
 	}
-	migrationCfg := processConfig.Migration
 	serverRole := processConfig.Role
 	shutdownTimeout := 10 * time.Second
 	if serverRole != serverconfig.RoleWorker {
@@ -84,7 +83,7 @@ func Run(ctx context.Context) (runErr error) {
 		}
 	}
 
-	migrationDB, err := bootstrapDatabase(ctx, storageCfg, migrationCfg.Timeout)
+	migrationDB, err := bootstrapDatabase(ctx, storageCfg)
 	if err != nil {
 		return fmt.Errorf("数据库初始化失败: %w", err)
 	}

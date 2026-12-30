@@ -67,7 +67,6 @@ func TestLoadProcessRejectsInvalidProcessSettings(t *testing.T) {
 		raw  string
 	}{
 		{name: "log level", key: "LOG_LEVEL", raw: "trace"},
-		{name: "migration timeout", key: "MIGRATION_TIMEOUT", raw: "0s"},
 		{name: "News retention interval too short", key: "NEWS_RETENTION_INTERVAL", raw: "500ms"},
 		{name: "News retention batch too large", key: "NEWS_RETENTION_BATCH_SIZE", raw: "1001"},
 	}
