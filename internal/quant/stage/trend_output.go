@@ -26,7 +26,6 @@ var ErrInvalidTrendStageOutput = errors.New("invalid Quant Trend stage output")
 
 var (
 	trendStageResultIDPattern = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
-	trendStageCalculationRE   = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 	// trendStageEvidenceOrder 是 D1 周期集合的固定证据顺序，与 TrendResult 一致。
 	trendStageEvidenceOrder = []struct {
 		code   string
@@ -77,8 +76,6 @@ func ValidateTrendStageOutputJSON(payload []byte) error {
 	if !trendStageResultIDPattern.MatchString(output.ResultID) ||
 		!factorStageOpaqueRef(output.SnapshotRef) ||
 		output.TrendCode != trend.CloseTrendCode ||
-		output.AlgorithmVersion != trend.CloseTrendAlgorithmVersion ||
-		!trendStageCalculationRE.MatchString(output.AlgorithmVersion) ||
 		output.Phase != trend.PhaseUnknown || output.Strength != nil ||
 		output.Period != trend.CloseTrendPeriod ||
 		len(output.EvidenceMetrics) != len(trendStageEvidenceOrder) ||

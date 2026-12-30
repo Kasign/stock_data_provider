@@ -65,7 +65,6 @@ func quantTrendEvidence(t *testing.T, values [4]string, longAvailable bool) []me
 			SystemAsOf:         "2026-11-20T08:00:00Z",
 			QualityStatus:      metric.QualityValid,
 			MetricStatus:       status,
-			CalculationVersion: "1.0.0",
 			SampleCount:        &sampleCount,
 			LowerBound:         json.RawMessage("null"),
 			UpperBound:         json.RawMessage("null"),
@@ -91,7 +90,6 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 				ConflictRefs:     []string{},
 				QualityStatus:    trend.QualityValid,
 				SystemAsOf:       "2026-11-20T08:00:00Z",
-				AlgorithmVersion: trend.CloseTrendAlgorithmVersion,
 			},
 		},
 		quality: quantstage.TrendQualitySummary{

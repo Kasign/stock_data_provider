@@ -46,7 +46,6 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 				SystemAsOf:         "2026-11-26T06:00:00Z",
 				QualityStatus:      "valid",
 				ResultStatus:       tc.resultStatus,
-				CalculationVersion: "1.0.0",
 			}
 			batch := FactorBatchOutput{Results: []FactorOutput{output}}
 			encoded := mustMarshalStageJSON(t, batch)
@@ -88,7 +87,6 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 		SystemAsOf:         "2026-11-26T06:00:00Z",
 		QualityStatus:      "valid",
 		ResultStatus:       "completed",
-		CalculationVersion: "1.0.0",
 	}
 	mutations := []struct {
 		name   string
@@ -101,7 +99,6 @@ func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 		{"short sample", func(o *FactorOutput) { o.SampleCount = 5 }},
 		{"wrong result status", func(o *FactorOutput) { o.ResultStatus = "insufficient_data" }},
 		{"degraded quality", func(o *FactorOutput) { o.QualityStatus = "degraded" }},
-		{"non-semver calculation version", func(o *FactorOutput) { o.CalculationVersion = "momentum-decimal-v1" }},
 		{"non-utc system as of", func(o *FactorOutput) { o.SystemAsOf = "2026-11-26T14:00:00+08:00" }},
 	}
 	for _, tc := range mutations {

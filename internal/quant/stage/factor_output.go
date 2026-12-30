@@ -23,7 +23,6 @@ var ErrInvalidFactorStageOutput = errors.New("invalid Quant Factor stage output"
 var (
 	factorStageResultIDPattern   = regexp.MustCompile(`^quant_result:sha256:[0-9a-f]{64}$`)
 	factorStageDecimalPattern    = regexp.MustCompile(`^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$`)
-	factorStageCalculationRE     = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 	factorStageMinimumBarsByCode = map[string]int{
 		"ma20_distance": 20,
 		"momentum_5d":   6,
@@ -51,7 +50,6 @@ type FactorOutput struct {
 	SystemAsOf         string          `json:"system_as_of"`
 	QualityStatus      string          `json:"quality_status"`
 	ResultStatus       string          `json:"result_status"`
-	CalculationVersion string          `json:"calculation_version"`
 }
 
 // FactorQualitySummary 是首批 Decimal 因子的 Researchflow Stage quality_summary。
@@ -80,7 +78,6 @@ func ValidateFactorStageOutputJSON(payload []byte) error {
 		!factorStageResultIDPattern.MatchString(output.ResultID) ||
 		!factorStageOpaqueRef(output.SnapshotRef) || output.Unit != "ratio" ||
 		output.Period != period || output.QualityStatus != "valid" ||
-		!factorStageCalculationRE.MatchString(output.CalculationVersion) ||
 		!validISODate(output.TradeDate) || !validCanonicalUTC(output.SystemAsOf) {
 		return ErrInvalidFactorStageOutput
 	}

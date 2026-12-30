@@ -38,7 +38,6 @@ func trendEvidenceFixture(t *testing.T, maDistance, momentum5, momentum20, momen
 			SystemAsOf:         "2026-11-26T06:00:00Z",
 			QualityStatus:      metric.QualityValid,
 			MetricStatus:       status,
-			CalculationVersion: "1.0.0",
 			SampleCount:        &sampleCount,
 			LowerBound:         json.RawMessage("null"),
 			UpperBound:         json.RawMessage("null"),
@@ -70,7 +69,6 @@ func trendOutputFixture(
 			ConflictRefs:     []string{},
 			QualityStatus:    quality,
 			SystemAsOf:       "2026-11-26T06:00:00Z",
-			AlgorithmVersion: trend.CloseTrendAlgorithmVersion,
 		},
 	}
 }
