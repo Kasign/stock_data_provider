@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: SRV-CTR-003 Quant Strategy Owner API
-  version: 2.0.0
+  version: current
   description: 当前策略定义和 Owner Session 管理接口；Run 输入快照负责冻结执行定义，策略求值结果由 SRV-CTR-001 提供。
 servers:
   - url: /
 security: []
 paths:
-  /api/v1/owner/quant/strategies:
+  /api/owner/quant/strategies:
     get:
       operationId: listQuantStrategies
       summary: 查询策略列表
@@ -82,7 +82,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
         '504':
           $ref: '#/components/responses/Timeout'
-  /api/v1/owner/quant/strategies/{strategy_ref}:
+  /api/owner/quant/strategies/{strategy_ref}:
     put:
       operationId: updateQuantStrategy
       summary: 覆盖当前策略定义
