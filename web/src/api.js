@@ -899,7 +899,7 @@ export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
   // 不让调用方遗漏必填字段导致无意义的 400。
   const requestBody = { schema_version: "1.0.0", ...payload };
   return ownerRequest(settings, base + "/versions", {
-    method: "POST", body: requestBody, signal, csrf: true
+    method: "POST", body: payload, signal, csrf: true
   });
 }
 
