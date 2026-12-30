@@ -164,7 +164,7 @@ func TestInProcessHandlerDelegatesTransportSecurityToRootServer(t *testing.T) {
 	server := NewWithApplication("forward_adjusted", ApplicationDependencies{}, nil, 0, 0, nil)
 	handler := server.InProcessHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -221,7 +221,7 @@ func TestNewWithApplicationUsesInjectedUseCasesAndCopiesSourceSnapshot(t *testin
 	)
 	sources[0].Name = "mutated-after-construction"
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	rec := httptest.NewRecorder()
 	server.InProcessHandler().ServeHTTP(rec, req)
 
@@ -235,7 +235,7 @@ func TestNewWithApplicationUsesInjectedUseCasesAndCopiesSourceSnapshot(t *testin
 		t.Fatalf("server retained caller-owned source slice: %s", rec.Body.String())
 	}
 
-	diagnosticsReq := httptest.NewRequest(http.MethodGet, "/api/v1/data-sources/diagnostics", nil)
+	diagnosticsReq := httptest.NewRequest(http.MethodGet, "/api/data-sources/diagnostics", nil)
 	diagnosticsRec := httptest.NewRecorder()
 	server.InProcessHandler().ServeHTTP(diagnosticsRec, diagnosticsReq)
 	if diagnosticsRec.Code != http.StatusOK || !strings.Contains(diagnosticsRec.Body.String(), `"items":[]`) {
@@ -248,7 +248,7 @@ func TestMarketCapitalFlowRouteIsRegisteredAndReturnsHistory(t *testing.T) {
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	svc.SetMarketCapitalFlowProviders([]provider.MarketCapitalFlowProvider{p})
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/capital-flow?start=2026-10-29&end=2026-10-29", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/capital-flow?start=2026-10-29&end=2026-10-29", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -263,7 +263,7 @@ func TestQuoteRouteReturnsNormalizedUnits(t *testing.T) {
 	p := httpFakeProvider{}
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/quotes/600519", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/quotes/600519", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != 200 {
@@ -277,7 +277,7 @@ func TestUnsupportedBShareReturnsValidationErrorNotProviderFailure(t *testing.T)
 	p := httpFakeProvider{}
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/quotes/900901", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/quotes/900901", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -289,7 +289,7 @@ func TestMismatchedExchangeSuffixReturnsValidationError(t *testing.T) {
 	p := httpFakeProvider{}
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, nil)
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/quotes/600519.SZ", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/quotes/600519.SZ", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -302,8 +302,8 @@ func TestBundleAsOfRejectsEmptyOrRepeatedValues(t *testing.T) {
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
 	for _, path := range []string{
-		"/api/v1/bundles/600519?as_of=",
-		"/api/v1/bundles/600519?as_of=2026-11-12T10%3A00%3A00Z&as_of=2026-11-12T11%3A00%3A00Z",
+		"/api/bundles/600519?as_of=",
+		"/api/bundles/600519?as_of=2026-11-12T10%3A00%3A00Z&as_of=2026-11-12T11%3A00%3A00Z",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		w := httptest.NewRecorder()
@@ -319,7 +319,7 @@ func TestFutureAsOfIsValidationError(t *testing.T) {
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
 	future := time.Now().Add(5 * time.Minute).UTC().Format(time.RFC3339)
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/bundles/600519?as_of="+future, nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/bundles/600519?as_of="+future, nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest {
@@ -349,7 +349,7 @@ func TestStockBasicProfileEndpointReturnsIndependentProviderData(t *testing.T) {
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc,
 		[]provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, 2000, time.Second, nil,
 	).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600519.SH/profile", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600519.SH/profile", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -361,7 +361,7 @@ func TestStockBasicProfileEndpointReturnsIndependentProviderData(t *testing.T) {
 		}
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK ||
@@ -377,25 +377,25 @@ func TestDomesticMarketBreadthAndLimitPoolRoutes(t *testing.T) {
 	svc.SetMarketBreadthProviders([]provider.MarketBreadthProvider{p})
 	svc.SetLimitPoolProviders([]provider.LimitPoolProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/breadth", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/breadth", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"advancing_count":1`) || !strings.Contains(w.Body.String(), `"covered_securities":3`) {
 		t.Fatalf("breadth route status=%d body=%s", w.Code, w.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/market/limit-pools?type=up&date=2026-10-23&limit=10", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/market/limit-pools?type=up&date=2026-10-23&limit=10", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"type":"up"`) || !strings.Contains(w.Body.String(), `"trade_date":"2026-10-23"`) {
 		t.Fatalf("limit-pool route status=%d body=%s", w.Code, w.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/market/limit-pools?type=invalid", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/market/limit-pools?type=invalid", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
 		t.Fatalf("invalid pool type status=%d body=%s", w.Code, w.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"market_breadth_capable":true`) || !strings.Contains(w.Body.String(), `"limit_pool_capable":true`) {
@@ -408,13 +408,13 @@ func TestStockBoardsRouteAndCapabilityAdvertisement(t *testing.T) {
 	svc := service.NewWithCapabilities([]provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, 2000, service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetStockBoardsProviders([]provider.StockBoardsProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600519.SH/boards", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600519.SH/boards", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"symbol":"600519.SH"`) || !strings.Contains(w.Body.String(), `"code":"BK0477"`) {
 		t.Fatalf("stock-boards route status=%d body=%s", w.Code, w.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"stock_boards_capable":true`) {
@@ -428,7 +428,7 @@ func TestDragonTigerEndpointUsesDedicatedCapabilityAndAdvertisesIt(t *testing.T)
 		service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetDragonTigerProviders([]provider.DragonTigerProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/dragon-tiger?date=2026-10-22&page=1&page_size=50", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/dragon-tiger?date=2026-10-22&page=1&page_size=50", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -439,7 +439,7 @@ func TestDragonTigerEndpointUsesDedicatedCapabilityAndAdvertisesIt(t *testing.T)
 			t.Fatalf("response missing %s: %s", want, w.Body.String())
 		}
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"dragon_tiger_capable":true`) {
@@ -453,7 +453,7 @@ func TestDragonTigerRejectsInvalidPagination(t *testing.T) {
 		service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetDragonTigerProviders([]provider.DragonTigerProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/dragon-tiger?page=0", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/dragon-tiger?page=0", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -467,7 +467,7 @@ func TestStockAnnouncementsEndpointAndCapabilityAdvertisement(t *testing.T) {
 		service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetAnnouncementProviders([]provider.AnnouncementProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600036.SH/announcements?start_date=2026-10-20&end_date=2026-10-26", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600036.SH/announcements?start_date=2026-10-20&end_date=2026-10-26", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -478,7 +478,7 @@ func TestStockAnnouncementsEndpointAndCapabilityAdvertisement(t *testing.T) {
 			t.Fatalf("announcement response missing %s: %s", want, w.Body.String())
 		}
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"announcements_capable":true`) {
@@ -492,7 +492,7 @@ func TestStockAnnouncementsRejectsInvalidPagination(t *testing.T) {
 		service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetAnnouncementProviders([]provider.AnnouncementProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600036/announcements?page_size=101", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600036/announcements?page_size=101", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -509,7 +509,7 @@ func TestDataSourcesReportsQuoteOnlyProviderWithoutDailyBars(t *testing.T) {
 		nil, 2000, time.Second, nil,
 	).InProcessHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 
@@ -558,7 +558,7 @@ func TestSectorRankingEndpointAcceptsFiveDayMetric(t *testing.T) {
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	svc.SetSectorRankingProviders([]provider.SectorRankingProvider{p})
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/sectors?type=industry&sort_by=change_5d", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/sectors?type=industry&sort_by=change_5d", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -582,7 +582,7 @@ func TestSectorRankingEndpointSeparatesIndustryAndConcept(t *testing.T) {
 	).InProcessHandler()
 	for _, category := range []string{"industry", "concept"} {
 		for _, direction := range []string{"up", "down"} {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/market/sectors?type="+category+"&direction="+direction+"&limit=5", nil)
+			req := httptest.NewRequest(http.MethodGet, "/api/market/sectors?type="+category+"&direction="+direction+"&limit=5", nil)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, req)
 			if w.Code != http.StatusOK {
@@ -595,13 +595,13 @@ func TestSectorRankingEndpointSeparatesIndustryAndConcept(t *testing.T) {
 			}
 		}
 	}
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/sectors?type=all", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/sectors?type=all", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
 		t.Fatalf("invalid sector category should be rejected, got status=%d body=%s", w.Code, w.Body.String())
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/market/sectors?type=industry&direction=sideways", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/market/sectors?type=industry&direction=sideways", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
@@ -614,7 +614,7 @@ func TestMarketIndicesEndpointUsesDedicatedIndexCapability(t *testing.T) {
 	svc := service.NewWithCapabilities([]provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, cache.NewDisabled(), nil, time.Second, time.Second, 120, 2000, service.ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetIndexQuoteProviders([]provider.IndexQuoteProvider{p})
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, 2000, time.Second, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/indices", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/indices", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -625,7 +625,7 @@ func TestMarketIndicesEndpointUsesDedicatedIndexCapability(t *testing.T) {
 			t.Fatalf("index snapshot missing %s: %s", want, w.Body.String())
 		}
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"index_quote_capable":true`) {
@@ -643,7 +643,7 @@ func TestStockSearchEndpointReturnsCanonicalMatchesAndValidatesParameters(t *tes
 		[]provider.NamedProvider{p}, []provider.QuoteProvider{p}, []provider.DailyBarProvider{p}, 2000, time.Second, nil,
 	).InProcessHandler()
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=10", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=10", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -658,14 +658,14 @@ func TestStockSearchEndpointReturnsCanonicalMatchesAndValidatesParameters(t *tes
 		}
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/stocks/search?q=", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/stocks/search?q=", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"code":"VALIDATION_ERROR"`) {
 		t.Fatalf("empty query status=%d body=%s", w.Code, w.Body.String())
 	}
 
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=51", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=51", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest {
@@ -715,7 +715,7 @@ func TestIndexConstituentsAsOfEndpointReturnsRequestedDateAndReportDate(t *testi
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
 	location := marketLocationForHTTPTest()
 	asOfDate := time.Now().In(location).AddDate(0, 0, -4).Format("2006-01-02")
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/indices/000300.SH/constituents?as_of="+asOfDate+"&source=tushare", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/indices/000300.SH/constituents?as_of="+asOfDate+"&source=tushare", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
@@ -726,7 +726,7 @@ func TestIndexConstituentsAsOfEndpointReturnsRequestedDateAndReportDate(t *testi
 			t.Fatalf("historical constituent response missing %s: %s", want, w.Body.String())
 		}
 	}
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/data-sources", nil)
+	req = httptest.NewRequest(http.MethodGet, "/api/data-sources", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"historical_index_constituents_capable":true`) {
@@ -742,8 +742,8 @@ func TestIndexConstituentsRejectsInvalidAsOfQueryAndCurrentOnlySource(t *testing
 	h := NewWithCapabilityInterfaces("forward_adjusted", svc, []provider.NamedProvider{p}, nil, nil, 2000, time.Second, nil).InProcessHandler()
 	validPastDate := time.Now().In(marketLocationForHTTPTest()).AddDate(0, 0, -2).Format("2006-01-02")
 	for _, path := range []string{
-		"/api/v1/market/indices/000300.SH/constituents?as_of=2026-1-5",
-		"/api/v1/market/indices/000300.SH/constituents?as_of=" + validPastDate + "&source=hithink",
+		"/api/market/indices/000300.SH/constituents?as_of=2026-1-5",
+		"/api/market/indices/000300.SH/constituents?as_of=" + validPastDate + "&source=hithink",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		w := httptest.NewRecorder()
@@ -762,21 +762,21 @@ func TestHighRiskQueryParameterUpperAndLowerBounds(t *testing.T) {
 		name string
 		path string
 	}{
-		{name: "market stocks page below minimum", path: "/api/v1/market/stocks?page=0"},
-		{name: "market stocks page above maximum", path: "/api/v1/market/stocks?page=10001"},
-		{name: "market stocks page size above maximum", path: "/api/v1/market/stocks?page_size=101"},
-		{name: "market stocks invalid include_ma", path: "/api/v1/market/stocks?include_ma=maybe"},
-		{name: "market stocks invalid adjustment", path: "/api/v1/market/stocks?adjustment=unknown"},
-		{name: "sector limit above maximum", path: "/api/v1/market/sectors?limit=101"},
-		{name: "limit-pool limit above maximum", path: "/api/v1/market/limit-pools?limit=101"},
-		{name: "dragon-tiger page above maximum", path: "/api/v1/market/dragon-tiger?page=1001"},
-		{name: "dragon-tiger page size above maximum", path: "/api/v1/market/dragon-tiger?page_size=501"},
-		{name: "stock search missing query", path: "/api/v1/stocks/search"},
-		{name: "stock search query above maximum", path: "/api/v1/stocks/search?q=" + strings.Repeat("a", 65)},
-		{name: "stock search limit above maximum", path: "/api/v1/stocks/search?q=maotai&limit=51"},
-		{name: "announcements page above maximum", path: "/api/v1/stocks/600519/announcements?page=1001"},
-		{name: "announcements page size above maximum", path: "/api/v1/stocks/600519/announcements?page_size=101"},
-		{name: "bundle lookback below minimum", path: "/api/v1/bundles/600519?lookback_days=19"},
+		{name: "market stocks page below minimum", path: "/api/market/stocks?page=0"},
+		{name: "market stocks page above maximum", path: "/api/market/stocks?page=10001"},
+		{name: "market stocks page size above maximum", path: "/api/market/stocks?page_size=101"},
+		{name: "market stocks invalid include_ma", path: "/api/market/stocks?include_ma=maybe"},
+		{name: "market stocks invalid adjustment", path: "/api/market/stocks?adjustment=unknown"},
+		{name: "sector limit above maximum", path: "/api/market/sectors?limit=101"},
+		{name: "limit-pool limit above maximum", path: "/api/market/limit-pools?limit=101"},
+		{name: "dragon-tiger page above maximum", path: "/api/market/dragon-tiger?page=1001"},
+		{name: "dragon-tiger page size above maximum", path: "/api/market/dragon-tiger?page_size=501"},
+		{name: "stock search missing query", path: "/api/stocks/search"},
+		{name: "stock search query above maximum", path: "/api/stocks/search?q=" + strings.Repeat("a", 65)},
+		{name: "stock search limit above maximum", path: "/api/stocks/search?q=maotai&limit=51"},
+		{name: "announcements page above maximum", path: "/api/stocks/600519/announcements?page=1001"},
+		{name: "announcements page size above maximum", path: "/api/stocks/600519/announcements?page_size=101"},
+		{name: "bundle lookback below minimum", path: "/api/bundles/600519?lookback_days=19"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
