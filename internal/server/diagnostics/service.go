@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 	"example.com/stock-analysis-flow/internal/server/resources"
 )
 
@@ -18,12 +17,7 @@ type Service struct {
 }
 
 func NewService(shared *resources.Resources, moduleChecks ...[]platformdiagnostics.Check) (*Service, error) {
-	return NewServiceWithMigration(shared, nil, moduleChecks...)
-}
-
-// NewServiceWithMigration includes the required read-only Schema readiness check.
-func NewServiceWithMigration(shared *resources.Resources, registry *servermigration.Registry, moduleChecks ...[]platformdiagnostics.Check) (*Service, error) {
-	checks := StorageChecks(shared, registry)
+	checks := StorageChecks(shared)
 	for _, group := range moduleChecks {
 		checks = append(checks, group...)
 	}
