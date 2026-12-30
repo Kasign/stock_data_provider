@@ -895,9 +895,6 @@ export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
     base = dataPolicyPath(policyRef);
     payload = adminWriteBody(body, "数据类策略发布请求");
   } catch (error) { return Promise.reject(error); }
-  // 后端 dataPolicyPublishRequest 要求 schema_version=1.0.0；统一在此补齐，
-  // 不让调用方遗漏必填字段导致无意义的 400。
-  const requestBody = { schema_version: "1.0.0", ...payload };
   return ownerRequest(settings, base + "/versions", {
     method: "POST", body: payload, signal, csrf: true
   });
