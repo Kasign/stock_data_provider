@@ -9,7 +9,7 @@ import (
 
 func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 	decimalRegistry := New()
-	decimal := validEntry("decimal_metric", "1.0.0")
+	decimal := validEntry("decimal_metric")
 	decimal.ValueType = ValueTypeDecimalString
 	decimal.Precision.MaxIntegerDigits = 2
 	decimal.Precision.MaxFractionDigits = 8
@@ -41,7 +41,7 @@ func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 	}
 
 	integerRegistry := New()
-	integer := validEntry("sample_count_metric", "1.0.0")
+	integer := validEntry("sample_count_metric")
 	integer.ValueType = ValueTypeInteger
 	integer.Unit = "count"
 	integer.Precision.MaxIntegerDigits = 4
@@ -63,7 +63,7 @@ func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 
 func TestRegistryValidateMetricEnforcesSampleCountRequiredness(t *testing.T) {
 	registry := New()
-	entry := validEntry("required_sample_metric", "1.0.0")
+	entry := validEntry("required_sample_metric")
 	entry.SampleCount.RequiredInMetric = true
 	if err := registry.Register(entry); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestRegistryValidateMetricEnforcesSampleCountRequiredness(t *testing.T) {
 
 func TestRegistryValidateMetricAcceptsUnavailableNullValue(t *testing.T) {
 	registry := New()
-	entry := validEntry("sample_metric", "1.0.0")
+	entry := validEntry("sample_metric")
 	if err := registry.Register(entry); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestRegistryValidateMetricHonorsSupportsInterval(t *testing.T) {
 	result := json.RawMessage(`{"metric_code":"bounded_metric","value":0.5,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":0.4,"upper_bound":0.6}`)
 
 	withoutInterval := New()
-	entry := validEntry("bounded_metric", "1.0.0")
+	entry := validEntry("bounded_metric")
 	if err := withoutInterval.Register(entry); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRegistryValidateMetricHonorsSupportsInterval(t *testing.T) {
 
 func TestRegistryValidateMetricRejectsInvalidUTF8BeforeJSONDecode(t *testing.T) {
 	registry := New()
-	entry := validEntry("utf8_metric", "1.0.0")
+	entry := validEntry("utf8_metric")
 	if err := registry.Register(entry); err != nil {
 		t.Fatal(err)
 	}
