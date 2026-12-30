@@ -77,17 +77,17 @@ func newDataPolicyHTTPHandlerWithDependencies(
 		policyRef:     marketdatacontract.CrossSectionalResearchPolicyRef,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/owner/data/daily-bars-access-policy", handler.current)
-	mux.HandleFunc("POST /api/v1/owner/data/daily-bars-access-policy/versions", handler.publish)
+	mux.HandleFunc("GET /api/owner/data/daily-bars-access-policy", handler.current)
+	mux.HandleFunc("POST /api/owner/data/daily-bars-access-policy/versions", handler.publish)
 	// 交易状态事实是独立数据类：策略必须分开发布、分开撤销。
-	mux.HandleFunc("GET /api/v1/owner/data/security-status-facts-access-policy", factsHandler.current)
-	mux.HandleFunc("POST /api/v1/owner/data/security-status-facts-access-policy/versions", factsHandler.publish)
+	mux.HandleFunc("GET /api/owner/data/security-status-facts-access-policy", factsHandler.current)
+	mux.HandleFunc("POST /api/owner/data/security-status-facts-access-policy/versions", factsHandler.publish)
 	// 盘口事实是日内快照数据类：策略与交易状态事实分开发布、分开撤销。
-	mux.HandleFunc("GET /api/v1/owner/data/order-book-facts-access-policy", orderBookHandler.current)
-	mux.HandleFunc("POST /api/v1/owner/data/order-book-facts-access-policy/versions", orderBookHandler.publish)
+	mux.HandleFunc("GET /api/owner/data/order-book-facts-access-policy", orderBookHandler.current)
+	mux.HandleFunc("POST /api/owner/data/order-book-facts-access-policy/versions", orderBookHandler.publish)
 	// 横截面研究快照是独立数据类，必须使用独立授权策略，不复用日线策略。
-	mux.HandleFunc("GET /api/v1/owner/data/cross-sectional-research-access-policy", researchHandler.current)
-	mux.HandleFunc("POST /api/v1/owner/data/cross-sectional-research-access-policy/versions", researchHandler.publish)
+	mux.HandleFunc("GET /api/owner/data/cross-sectional-research-access-policy", researchHandler.current)
+	mux.HandleFunc("POST /api/owner/data/cross-sectional-research-access-policy/versions", researchHandler.publish)
 	return mux, nil
 }
 
