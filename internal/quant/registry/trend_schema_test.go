@@ -8,8 +8,8 @@ import (
 )
 
 func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result.golden.json")
+	schema:= compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
+	path:= filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result.golden.json")
 	golden, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read TrendResult Golden: %v", err)
@@ -18,7 +18,7 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 		t.Fatalf("TrendResult Golden violates schema: %v", err)
 	}
 
-	invalid := []string{
+	invalid:= []string{
 		`{"trend_code":"price_trend","direction":"unknownish","phase":"emerging","strength":0.2,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`,
 		`{"trend_code":"price_trend","direction":"bullish","phase":"sideways","strength":0.2,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`,
 		`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":1.01,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`,
@@ -30,7 +30,7 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 		}
 	}
 
-	invalidMetrics := []string{
+	invalidMetrics:= []string{
 		`{"metric_code":"sample","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`,
 		`{"metric_code":"sample","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"insufficient_sample","lower_bound":null,"upper_bound":null}`,
 		`{"metric_code":"sample","value":0.2,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"unknown","metric_status":"available","lower_bound":null,"upper_bound":null}`,
@@ -38,7 +38,7 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 		`{"metric_code":"sample","value":"0.2","unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":0.1,"upper_bound":0.3}`,
 	}
 	for _, metric := range invalidMetrics {
-		instance := `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":0.2,"period":"20d","evidence_metrics":[` + metric + `],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`
+		instance:= `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":0.2,"period":"20d","evidence_metrics":[` + metric + `],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T01:00:00Z",}`
 		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {
 			t.Errorf("invalid evidence metric unexpectedly passed: %s", metric)
 		}
@@ -46,13 +46,13 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 }
 
 func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
-	trendSchema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
-	trendInstance := map[string]any{
-		"trend_code": "price_trend",
-		"direction":  "unknown",
-		"phase":      "emerging",
-		"strength":   0.2,
-		"period":     "20d",
+	trendSchema:= compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
+	trendInstance:= map[string]any{
+		"trend_code":       "price_trend",
+		"direction":        "unknown",
+		"phase":            "emerging",
+		"strength":         0.2,
+		"period":           "20d",
 		"evidence_metrics": []any{
 			map[string]any{
 				"metric_code":    "momentum_20d",
@@ -72,7 +72,7 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		"quality_status": "valid",
 		"system_as_of":   "2026-11-09T01:00:00Z",
 	}
-	trendMutations := []struct {
+	trendMutations:= []struct {
 		name   string
 		mutate func(map[string]any)
 	}{
@@ -93,7 +93,7 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 	}
 	for _, tc := range trendMutations {
 		t.Run("trend/"+tc.name, func(t *testing.T) {
-			instance := cloneSchemaMap(trendInstance)
+			instance:= cloneSchemaMap(trendInstance)
 			tc.mutate(instance)
 			if err := trendSchema.Validate(instance); err == nil {
 				t.Fatal("TrendResult Schema unexpectedly accepted non-canonical text")
@@ -101,14 +101,14 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		})
 	}
 
-	riskSchema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
-	riskInstance := map[string]any{
+	riskSchema:= compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
+	riskInstance:= map[string]any{
 		"decision_id":      "decision-1",
 		"status":           "unknown",
 		"rule_set_version": "1.0.0",
 		"evaluated_at":     "2026-11-09T01:00:00Z",
 		"system_as_of":     "2026-11-09T00:59:00Z",
-		"reasons": []any{
+		"reasons":          []any{
 			map[string]any{
 				"code":          "INPUT_UNKNOWN",
 				"severity":      "block",
@@ -119,7 +119,7 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		},
 		"input_refs": []any{"input:1"},
 	}
-	riskMutations := []struct {
+	riskMutations:= []struct {
 		name   string
 		mutate func(map[string]any)
 	}{
@@ -136,7 +136,7 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 	}
 	for _, tc := range riskMutations {
 		t.Run("risk/"+tc.name, func(t *testing.T) {
-			instance := cloneSchemaMap(riskInstance)
+			instance:= cloneSchemaMap(riskInstance)
 			tc.mutate(instance)
 			if err := riskSchema.Validate(instance); err == nil {
 				t.Fatal("RiskDecision Schema unexpectedly accepted non-canonical text")
