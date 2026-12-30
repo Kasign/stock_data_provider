@@ -54,31 +54,31 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 	bars := make([]CloseSeriesBar, len(closes))
 	for index, close := range closes {
 		bars[index] = CloseSeriesBar{
-			TradeDate    : time.Date(2026, 9, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			Close        : close,
+			TradeDate:     time.Date(2026, 9, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
+			Close:         close,
 			QualityStatus: "valid",
 		}
 	}
 	return CloseSeriesSnapshot{
-		SnapshotRef       : "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		PayloadKind       : "daily_bars_close_series",
-		CallerRef         : "principal:service:researchflow",
-		PurposeCode       : "quant_analysis",
-		Sources           : []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
-		Symbol            : "600000.SH",
-		StartDate         : bars[0].TradeDate,
-		EndDate           : bars[len(bars)-1].TradeDate,
-		AdjustmentBasis   : "none",
-		SystemAsOf        : "2026-11-23T00:00:00Z",
-		Interval          : "1d",
+		SnapshotRef:        "data_snapshot:sha256:" + strings.Repeat("a", 64),
+		PayloadKind:        "daily_bars_close_series",
+		CallerRef:          "principal:service:researchflow",
+		PurposeCode:        "quant_analysis",
+		Sources:            []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
+		Symbol:             "600000.SH",
+		StartDate:          bars[0].TradeDate,
+		EndDate:            bars[len(bars)-1].TradeDate,
+		AdjustmentBasis:    "none",
+		SystemAsOf:         "2026-11-23T00:00:00Z",
+		Interval:           "1d",
 		TradingCalendarRef: "trading_calendar:sha256:" + strings.Repeat("b", 64),
-		QualityStatus     : "valid",
-		Coverage          : CloseSeriesCoverageEvidence{
+		QualityStatus:      "valid",
+		Coverage:           CloseSeriesCoverageEvidence{
 			CalendarQualityStatus: "valid",
-			ExpectedTradingDays  : len(bars),
-			RequestedLimit       : len(bars),
-			MinimumRequiredBars  : len(bars),
-			CoverageSufficient   : true,
+			ExpectedTradingDays:   len(bars),
+			RequestedLimit:        len(bars),
+			MinimumRequiredBars:   len(bars),
+			CoverageSufficient:    true,
 		},
 		Bars: bars,
 	}
@@ -94,11 +94,11 @@ func sequenceCloses(start, count int) []string {
 
 func validCreateFactorRequest(code string) CreateFactorRequest {
 	return CreateFactorRequest{
-		FactorCode          : code,
-		SnapshotRef         : "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		AuthorizationRef    : "data_authorization:sha256:" + strings.Repeat("c", 64),
-		SystemAsOf          : time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
-		Parameters          : json.RawMessage(`{}`),
+		FactorCode:           code,
+		SnapshotRef:          "data_snapshot:sha256:" + strings.Repeat("a", 64),
+		AuthorizationRef:     "data_authorization:sha256:" + strings.Repeat("c", 64),
+		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		Parameters:           json.RawMessage(`{}`),
 		AllowedProviderCodes: []string{"eastmoney"},
 	}
 }
@@ -343,14 +343,14 @@ func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
 	mutations := map[string]func(*registry.Entry){
-		"value type"    : func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
-		"unit"          : func(entry *registry.Entry) { entry.Unit = "percent" },
-		"scale"         : func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
-		"rounding"      : func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
-		"tolerance"     : func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
-		"sample count"  : func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
-		"interval"      : func(entry *registry.Entry) { entry.SupportsInterval = true },
-		"unbounded"     : func(entry *registry.Entry) { entry.Range.Unbounded = false },
+		"value type":     func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
+		"unit":           func(entry *registry.Entry) { entry.Unit = "percent" },
+		"scale":          func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
+		"rounding":       func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
+		"tolerance":      func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
+		"sample count":   func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
+		"interval":       func(entry *registry.Entry) { entry.SupportsInterval = true },
+		"unbounded":      func(entry *registry.Entry) { entry.Range.Unbounded = false },
 		"missing policy": func(entry *registry.Entry) { entry.QualityPolicy.MissingHandling = "ignore" },
 	}
 	for name, mutate := range mutations {
