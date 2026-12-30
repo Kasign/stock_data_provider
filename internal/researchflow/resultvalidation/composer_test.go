@@ -51,7 +51,6 @@ func validCompositionInput() ResultCompositionInput {
 		Conclusion: ReportConclusionInput{
 			Text: "本次任务覆盖量化与新闻结论，报告仅供研究参考。", Actionability: "research_only",
 			DataStatus: "complete", DegradeReasons: []string{}, NewsConclusionRefs: []string{"clm-1"},
-			GeneratorVersion: "research-report-conclusion-rules/1.0.0",
 		},
 		ExplanationStatus: "complete",
 		LLMResponse: &llmapp.ModelResponse{
