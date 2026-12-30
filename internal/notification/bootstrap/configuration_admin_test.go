@@ -48,7 +48,7 @@ func TestConfigurationAdminDTOConversionsPreserveValuesAndCopyMutableData(t *tes
 	subscription := domain.Subscription{
 		SubscriptionID: "sub-1", OwnerRef: "owner", Version: 2,
 		Status: domain.SubscriptionActive, EventType: "research.run.completed",
-		Filters: json.RawMessage(`{"symbols":["600000"]}`),
+		Filters:    json.RawMessage(`{"symbols":["600000"]}`),
 		ChannelRef: "primary", TemplateID: "run-completed",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
 	}
