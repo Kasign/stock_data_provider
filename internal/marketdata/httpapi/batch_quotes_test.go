@@ -18,7 +18,7 @@ func TestBatchQuotesRejectsDuplicateSymbols(t *testing.T) {
 	p := httpFakeProvider{}
 	svc := service.New([]provider.Provider{p}, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h := New("forward_adjusted", svc, []provider.Provider{p}, nil).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/quotes?symbols=600519.SH,600519", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/quotes?symbols=600519.SH,600519", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "duplicates") {
@@ -35,7 +35,7 @@ func TestBatchQuotesRejectsMoreThanFiftySymbols(t *testing.T) {
 		symbols[i] = "600519.SH"
 	}
 	// 超限检查必须先于重复检查。
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/quotes?symbols="+strings.Join(symbols, ","), nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/quotes?symbols="+strings.Join(symbols, ","), nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "no more than 50") {
