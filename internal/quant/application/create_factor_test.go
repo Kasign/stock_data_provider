@@ -28,7 +28,7 @@ func (reader *createFactorSnapshotReader) ReadAuthorizedCloseSeriesSnapshot(ctx 
 	reader.lastRef = snapshotRef
 	reader.lastAuthRef = authorizationRef
 	reader.lastPurpose = purposeCode
-	if err  := ctx.Err(); err != nil {
+	if err := ctx.Err(); err != nil {
 		return CloseSeriesSnapshot{}, err
 	}
 	if reader.err != nil {
@@ -39,11 +39,11 @@ func (reader *createFactorSnapshotReader) ReadAuthorizedCloseSeriesSnapshot(ctx 
 
 func newTestCreateFactorService(t *testing.T, reader CloseSeriesSnapshotReader, _ time.Time) *CreateFactorService {
 	t.Helper()
-	quantRegistry, err  := registry.NewProductionRegistry()
+	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err  := NewCreateFactorService(reader, quantRegistry, result.NewMemoryRepository())
+	service, err := NewCreateFactorService(reader, quantRegistry, result.NewMemoryRepository())
 	if err != nil {
 		t.Fatalf("NewCreateFactorService() error = %v", err)
 	}
@@ -52,33 +52,33 @@ func newTestCreateFactorService(t *testing.T, reader CloseSeriesSnapshotReader, 
 
 func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 	bars := make([]CloseSeriesBar, len(closes))
-	for index, close  := range closes {
+	for index, close := range closes {
 		bars[index] = CloseSeriesBar{
-			TradeDate:      time.Date(2026, 9, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
-			Close:          close,
-			QualityStatus:  "valid",
+			TradeDate    : time.Date(2026, 9, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02"),
+			Close        : close,
+			QualityStatus: "valid",
 		}
 	}
 	return CloseSeriesSnapshot{
-		SnapshotRef:         "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		PayloadKind:         "daily_bars_close_series",
-		CallerRef:           "principal:service:researchflow",
-		PurposeCode:         "quant_analysis",
-		Sources:             []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
-		Symbol:              "600000.SH",
-		StartDate:           bars[0].TradeDate,
-		EndDate:             bars[len(bars)-1].TradeDate,
-		AdjustmentBasis:     "none",
-		SystemAsOf:          "2026-11-23T00:00:00Z",
-		Interval:            "1d",
-		TradingCalendarRef:  "trading_calendar:sha256:" + strings.Repeat("b", 64),
-		QualityStatus:       "valid",
-		Coverage:            CloseSeriesCoverageEvidence{
-			CalendarQualityStatus:  "valid",
-			ExpectedTradingDays:    len(bars),
-			RequestedLimit:         len(bars),
-			MinimumRequiredBars:    len(bars),
-			CoverageSufficient:     true,
+		SnapshotRef       : "data_snapshot:sha256:" + strings.Repeat("a", 64),
+		PayloadKind       : "daily_bars_close_series",
+		CallerRef         : "principal:service:researchflow",
+		PurposeCode       : "quant_analysis",
+		Sources           : []CloseSeriesSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "eastmoney-stock-api-v1"}},
+		Symbol            : "600000.SH",
+		StartDate         : bars[0].TradeDate,
+		EndDate           : bars[len(bars)-1].TradeDate,
+		AdjustmentBasis   : "none",
+		SystemAsOf        : "2026-11-23T00:00:00Z",
+		Interval          : "1d",
+		TradingCalendarRef: "trading_calendar:sha256:" + strings.Repeat("b", 64),
+		QualityStatus     : "valid",
+		Coverage          : CloseSeriesCoverageEvidence{
+			CalendarQualityStatus: "valid",
+			ExpectedTradingDays  : len(bars),
+			RequestedLimit       : len(bars),
+			MinimumRequiredBars  : len(bars),
+			CoverageSufficient   : true,
 		},
 		Bars: bars,
 	}
@@ -86,7 +86,7 @@ func validCreateFactorSnapshot(closes []string) CloseSeriesSnapshot {
 
 func sequenceCloses(start, count int) []string {
 	closes := make([]string, count)
-	for index  := range closes {
+	for index := range closes {
 		closes[index] = fmt.Sprintf("%d", start+index)
 	}
 	return closes
@@ -94,12 +94,12 @@ func sequenceCloses(start, count int) []string {
 
 func validCreateFactorRequest(code string) CreateFactorRequest {
 	return CreateFactorRequest{
-		FactorCode:            code,
-		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("a", 64),
-		AuthorizationRef:      "data_authorization:sha256:" + strings.Repeat("c", 64),
-		SystemAsOf:            time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
-		Parameters:            json.RawMessage(`{}`),
-		AllowedProviderCodes:  []string{"eastmoney"},
+		FactorCode          : code,
+		SnapshotRef         : "data_snapshot:sha256:" + strings.Repeat("a", 64),
+		AuthorizationRef    : "data_authorization:sha256:" + strings.Repeat("c", 64),
+		SystemAsOf          : time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+		Parameters          : json.RawMessage(`{}`),
+		AllowedProviderCodes: []string{"eastmoney"},
 	}
 }
 
@@ -114,7 +114,7 @@ func TestCreateFactorServiceCoverageUsesRequestedLimitAsDenominator(t *testing.T
 	snapshot.Coverage.MinimumRequiredBars = 4
 	reader := &createFactorSnapshotReader{snapshot: snapshot}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
-	execution, err  := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
+	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
 	if err != nil {
 		t.Fatalf("complete 6-bar Factor request must pass a wider date-range denominator: %v", err)
 	}
@@ -134,11 +134,11 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 		{registry.ProductionMomentum5Code, sequenceCloses(95, 6), "0.052631578947", 6},
 		{registry.ProductionMomentum20Code, sequenceCloses(100, 21), "0.2", 21},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.code, func(t *testing.T) {
 			reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(testCase.closes)}
 			service := newTestCreateFactorService(t, reader, factorExecutionNow())
-			execution, err  := service.Execute(context.Background(), validCreateFactorRequest(testCase.code))
+			execution, err := service.Execute(context.Background(), validCreateFactorRequest(testCase.code))
 			if err != nil {
 				t.Fatalf("Execute() error = %v", err)
 			}
@@ -162,12 +162,12 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 				execution.Manifest.ParameterFingerprint != execution.ParameterFingerprint {
 				t.Fatalf("ManifestInput not bound to factor result/snapshot: %+v", execution.Manifest)
 			}
-			registryJSON, err  := json.Marshal(execution.Metric)
+			registryJSON, err := json.Marshal(execution.Metric)
 			if err != nil {
 				t.Fatalf("marshal metric: %v", err)
 			}
 			var fields map[string]json.RawMessage
-			if err  := json.Unmarshal(registryJSON, &fields); err != nil {
+			if err := json.Unmarshal(registryJSON, &fields); err != nil {
 				t.Fatalf("unmarshal metric: %v", err)
 			}
 			if !strings.Contains(string(fields["value"]), testCase.wantValue) {
@@ -184,7 +184,7 @@ func TestCreateFactorServiceReturnsInsufficientDataAsNullMetric(t *testing.T) {
 	snapshot.Coverage.MinimumRequiredBars = 4
 	reader := &createFactorSnapshotReader{snapshot: snapshot}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
-	execution, err  := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
+	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
@@ -218,13 +218,13 @@ func TestCreateFactorServiceRejectsInvalidRequests(t *testing.T) {
 		{"empty provider set", func(request *CreateFactorRequest) { request.AllowedProviderCodes = nil }, ErrInvalidCreateFactorRequest},
 		{"unsorted provider set", func(request *CreateFactorRequest) { request.AllowedProviderCodes = []string{"pytdx", "eastmoney"} }, ErrInvalidCreateFactorRequest},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			reader := &createFactorSnapshotReader{snapshot: snapshot}
 			service := newTestCreateFactorService(t, reader, now)
 			request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 			testCase.mutate(&request)
-			if _, err  := service.Execute(context.Background(), request); !errors.Is(err, testCase.want) {
+			if _, err := service.Execute(context.Background(), request); !errors.Is(err, testCase.want) {
 				t.Fatalf("Execute() error = %v, want %v", err, testCase.want)
 			}
 			if testCase.name != "unsupported code" && reader.calls != 0 {
@@ -254,13 +254,13 @@ func TestCreateFactorServiceRejectsWeakSnapshot(t *testing.T) {
 			snapshot.SnapshotRef = "data_snapshot:sha256:" + strings.Repeat("d", 64)
 		}, ErrInvalidFactorSnapshot, ""},
 	}
-	for _, testCase  := range cases {
+	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			snapshot := validCreateFactorSnapshot(sequenceCloses(1, 20))
 			testCase.mutate(&snapshot)
 			reader := &createFactorSnapshotReader{snapshot: snapshot}
 			service := newTestCreateFactorService(t, reader, now)
-			_, err  := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode))
+			_, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode))
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("Execute() error = %v, want %v", err, testCase.want)
 			}
@@ -272,7 +272,7 @@ func TestCreateFactorServiceRejectsWeakSnapshot(t *testing.T) {
 		service := newTestCreateFactorService(t, reader, now)
 		request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 		request.SystemAsOf = request.SystemAsOf.Add(time.Minute)
-		_, err  := service.Execute(context.Background(), request)
+		_, err := service.Execute(context.Background(), request)
 		if !errors.Is(err, ErrFactorSnapshotQuality) {
 			t.Fatalf("Execute() error = %v, want ErrFactorSnapshotQuality", err)
 		}
@@ -284,7 +284,7 @@ func TestCreateFactorServicePropagatesReaderError(t *testing.T) {
 	readerErr := errors.New("data authorization revoked")
 	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20)), err: readerErr}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
-	if _, err  := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode)); !errors.Is(err, readerErr) {
+	if _, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode)); !errors.Is(err, readerErr) {
 		t.Fatalf("Execute() error = %v, want reader error", err)
 	}
 }
@@ -292,9 +292,9 @@ func TestCreateFactorServicePropagatesReaderError(t *testing.T) {
 func TestCreateFactorServiceRejectsCanceledContext(t *testing.T) {
 	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
-	ctx, cancel  := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err  := service.Execute(ctx, validCreateFactorRequest(registry.ProductionMADistanceCode)); !errors.Is(err, context.Canceled) {
+	if _, err := service.Execute(ctx, validCreateFactorRequest(registry.ProductionMADistanceCode)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute() error = %v, want context.Canceled", err)
 	}
 	if reader.calls != 0 {
@@ -303,61 +303,61 @@ func TestCreateFactorServiceRejectsCanceledContext(t *testing.T) {
 }
 
 func TestDecimalFactorComputationsMatchRegistry(t *testing.T) {
-	quantRegistry, err  := registry.NewProductionRegistry()
+	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	for _, code  := range []string{
+	for _, code := range []string{
 		registry.ProductionMADistanceCode,
 		registry.ProductionMomentum5Code,
 		registry.ProductionMomentum20Code,
 	} {
-		compute, ok  := decimalFactorComputationFor(code)
+		compute, ok := decimalFactorComputationFor(code)
 		if !ok || compute == nil {
 			t.Fatalf("no decimal computation dispatched for %s", code)
 		}
-		entry, err  := quantRegistry.LookupActive(code)
+		entry, err := quantRegistry.LookupActive(code)
 		if err != nil {
 			t.Fatalf("LookupActive(%s) error = %v", code, err)
 		}
-		if err  := validateDecimalFactorRegistryEntry(entry); err != nil {
+		if err := validateDecimalFactorRegistryEntry(entry); err != nil {
 			t.Fatalf("validateDecimalFactorRegistryEntry(%s) error = %v", code, err)
 		}
-		result, err  := compute(sequenceCloses(1, 20))
+		result, err := compute(sequenceCloses(1, 20))
 		if err != nil || result.Code != code {
 			t.Fatalf("compute(%s) = %+v, %v", code, result, err)
 		}
 	}
-	if _, ok  := decimalFactorComputationFor("momentum_60d"); ok {
+	if _, ok := decimalFactorComputationFor("momentum_60d"); ok {
 		t.Fatalf("momentum_60d must not be dispatched by the Close-only Factor facade")
 	}
 }
 
 func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
-	quantRegistry, err  := registry.NewProductionRegistry()
+	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	base, err  := quantRegistry.LookupActive(registry.ProductionMADistanceCode)
+	base, err := quantRegistry.LookupActive(registry.ProductionMADistanceCode)
 	if err != nil {
 		t.Fatalf("LookupActive() error = %v", err)
 	}
 	mutations := map[string]func(*registry.Entry){
-		"value type":      func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
-		"unit":            func(entry *registry.Entry) { entry.Unit = "percent" },
-		"scale":           func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
-		"rounding":        func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
-		"tolerance":       func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
-		"sample count":    func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
-		"interval":        func(entry *registry.Entry) { entry.SupportsInterval = true },
-		"unbounded":       func(entry *registry.Entry) { entry.Range.Unbounded = false },
-		"missing policy":  func(entry *registry.Entry) { entry.QualityPolicy.MissingHandling = "ignore" },
+		"value type"    : func(entry *registry.Entry) { entry.ValueType = registry.ValueTypeNumber },
+		"unit"          : func(entry *registry.Entry) { entry.Unit = "percent" },
+		"scale"         : func(entry *registry.Entry) { entry.Precision.MaxFractionDigits-- },
+		"rounding"      : func(entry *registry.Entry) { entry.Precision.RoundingMode = "half_up" },
+		"tolerance"     : func(entry *registry.Entry) { entry.Precision.Tolerance = json.RawMessage(`"0.1"`) },
+		"sample count"  : func(entry *registry.Entry) { entry.SampleCount.RequiredInMetric = false },
+		"interval"      : func(entry *registry.Entry) { entry.SupportsInterval = true },
+		"unbounded"     : func(entry *registry.Entry) { entry.Range.Unbounded = false },
+		"missing policy": func(entry *registry.Entry) { entry.QualityPolicy.MissingHandling = "ignore" },
 	}
-	for name, mutate  := range mutations {
+	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {
 			entry := base
 			mutate(&entry)
-			if err  := validateDecimalFactorRegistryEntry(entry); !errors.Is(err, ErrUnsupportedFactorEntry) {
+			if err := validateDecimalFactorRegistryEntry(entry); !errors.Is(err, ErrUnsupportedFactorEntry) {
 				t.Fatalf("validateDecimalFactorRegistryEntry() error = %v, want ErrUnsupportedFactorEntry", err)
 			}
 		})
@@ -365,19 +365,19 @@ func TestValidateDecimalFactorRegistryEntryRejectsPrecisionDrift(t *testing.T) {
 }
 
 func TestCreateFactorServiceRejectsNilDependencies(t *testing.T) {
-	quantRegistry, err  := registry.NewProductionRegistry()
+	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
 	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	repository := result.NewMemoryRepository()
-	if _, err  := NewCreateFactorService(nil, quantRegistry, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(nil, quantRegistry, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil reader error = %v", err)
 	}
-	if _, err  := NewCreateFactorService(reader, nil, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(reader, nil, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil registry error = %v", err)
 	}
-	if _, err  := NewCreateFactorService(reader, quantRegistry, nil); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := NewCreateFactorService(reader, quantRegistry, nil); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil repository error = %v", err)
 	}
 }
@@ -388,11 +388,11 @@ func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
 	service := newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
 	request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 
-	first, err  := service.Execute(context.Background(), request)
+	first, err := service.Execute(context.Background(), request)
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	second, err  := service.Execute(context.Background(), request)
+	second, err := service.Execute(context.Background(), request)
 	if err != nil {
 		t.Fatalf("repeated Execute() error = %v", err)
 	}
@@ -403,22 +403,22 @@ func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
 	if first.Manifest.ResultType != "factor" || first.Manifest.ResultID == "" {
 		t.Fatalf("Manifest missing persistence-ready metadata: %+v", first.Manifest)
 	}
-	if err  := first.Manifest.Verify(); err != nil {
+	if err := first.Manifest.Verify(); err != nil {
 		t.Fatalf("persisted Manifest is not content-addressed: %v", err)
 	}
 	record := repository.records[0]
-	if err  := record.Validate(); err != nil {
+	if err := record.Validate(); err != nil {
 		t.Fatalf("persisted Record is not payload-bound: %v", err)
 	}
-	decoded, err  := result.DecodePayload(record.Manifest.ResultType, record.Payload)
+	decoded, err := result.DecodePayload(record.Manifest.ResultType, record.Payload)
 	if err != nil {
 		t.Fatalf("DecodePayload() error = %v", err)
 	}
-	factorPayload, ok  := decoded.(result.FactorPayload)
+	factorPayload, ok := decoded.(result.FactorPayload)
 	if !ok {
 		t.Fatalf("decoded payload type = %T, want result.FactorPayload", decoded)
 	}
-	if got  := factorPayload.Metric(); got.MetricCode != registry.ProductionMADistanceCode ||
+	if got := factorPayload.Metric(); got.MetricCode != registry.ProductionMADistanceCode ||
 		got.Value == nil || *got.Value != "0.904761904762" || got.SampleCount != 20 {
 		t.Fatalf("decoded factor metric = %+v, want ma20_distance 0.904761904762/20", got)
 	}
@@ -430,7 +430,7 @@ func TestCreateFactorServiceDoesNotPersistOnInvalidInput(t *testing.T) {
 	service := newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
 	request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 	request.AllowedProviderCodes = nil
-	if _, err  := service.Execute(context.Background(), request); !errors.Is(err, ErrInvalidCreateFactorRequest) {
+	if _, err := service.Execute(context.Background(), request); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorRequest", err)
 	}
 	if len(repository.records) != 0 {
@@ -444,7 +444,7 @@ type createFactorRecordingRepository struct {
 }
 
 func (repository *createFactorRecordingRepository) Save(ctx context.Context, record result.Record) error {
-	if err  := repository.inner.Save(ctx, record); err != nil {
+	if err := repository.inner.Save(ctx, record); err != nil {
 		return err
 	}
 	repository.records = append(repository.records, record)
@@ -453,11 +453,11 @@ func (repository *createFactorRecordingRepository) Save(ctx context.Context, rec
 
 func newTestCreateFactorServiceWithRepository(t *testing.T, reader CloseSeriesSnapshotReader, repository result.Repository, _ time.Time) *CreateFactorService {
 	t.Helper()
-	quantRegistry, err  := registry.NewProductionRegistry()
+	quantRegistry, err := registry.NewProductionRegistry()
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	service, err  := NewCreateFactorService(reader, quantRegistry, repository)
+	service, err := NewCreateFactorService(reader, quantRegistry, repository)
 	if err != nil {
 		t.Fatalf("NewCreateFactorService() error = %v", err)
 	}
