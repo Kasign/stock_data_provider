@@ -487,7 +487,7 @@ func TestIndicatorPayloadBuildsImmutableRecordAndEnvelope(t *testing.T) {
 		Period: "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
 		SampleCount: &count,
-		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
+		LowerBound:  json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -535,7 +535,7 @@ func TestIndicatorPayloadRejectsManifestContextDrift(t *testing.T) {
 		MetricCode: "sma", Value: json.RawMessage("10.5"), Unit: "CNY",
 		Period: "5d", SystemAsOf: "2026-11-23T00:00:00Z",
 		QualityStatus: metric.QualityValid, MetricStatus: metric.StatusAvailable,
-SampleCount: &count,
+		SampleCount: &count,
 		LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 	}})
 	if err != nil {
@@ -544,8 +544,8 @@ SampleCount: &count,
 	input := manifest.Input{
 		ResultType: "indicator", Scope: "stock", SecurityID: "600000.SH",
 		Period: "10d", QualityStatus: "valid", ResultStatus: "completed",
-ParameterFingerprint: "sha256:sma-parameters",
-		SystemAsOf: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"snapshot:sma"},
+		ParameterFingerprint: "sha256:sma-parameters",
+		SystemAsOf:           time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), InputSnapshotRefs: []string{"snapshot:sma"},
 	}
 	if _, err := BuildRecord(input, payload); !errors.Is(err, ErrInvalidEnvelope) {
 		t.Fatalf("BuildRecord() error = %v, want ErrInvalidEnvelope", err)
