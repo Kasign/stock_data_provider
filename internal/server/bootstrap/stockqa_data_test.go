@@ -9,8 +9,8 @@ import (
 
 type stockQADailyBarsReaderStub struct{}
 
-func (stockQADailyBarsReaderStub) GetDailyBarsV2(context.Context, marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
-	return marketdataapp.DailyBarsV2Snapshot{}, nil
+func (stockQADailyBarsReaderStub) GetDailyBars(context.Context, marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsSnapshot, error) {
+	return marketdataapp.DailyBarsSnapshot{}, nil
 }
 
 type stockQAQuoteReaderStub struct{}

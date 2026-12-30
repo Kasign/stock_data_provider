@@ -164,13 +164,13 @@ func Run(ctx context.Context) (runErr error) {
 		ownerSession.timeSource = platformtime.SystemSource{}
 
 		// 问股直接复用 Data 已装配的只读 Application Port，不另建行情 Provider 或数据访问链。
-		// Quote 用于当前行情，DailyBarsV2 用于带 PIT 截止时点的历史日线。
+		// Quote 用于当前行情，DailyBars 用于带 PIT 截止时点的历史日线。
 		ownerSession.quote, err = newStockQAQuoteApplication(marketDataModule.Application())
 		if err != nil {
 			return fmt.Errorf("装配 StockQA 当前行情读取应用失败: %w", err)
 		}
 		ownerSession.dailyBars, err = newStockQADailyBarsApplication(
-			marketDataModule, marketdataapp.AdjustmentBasis(marketDataCfg.Adjustment),
+			marketDataModule.Application(), marketdataapp.AdjustmentBasis(marketDataCfg.Adjustment),
 		)
 		if err != nil {
 			return fmt.Errorf("装配 StockQA 日线读取应用失败: %w", err)

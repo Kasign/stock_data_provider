@@ -105,7 +105,6 @@ type ProviderSummary struct {
 type Module struct {
 	inProcessHandler http.Handler
 	application      marketdataapp.MarketDataReader
-	dailyBarsV2      marketdataapp.DailyBarsV2Reader
 	securitySearch   marketdataapp.SecuritySearchReader
 	diagnostics      Diagnostics
 	summary          ProviderSummary
@@ -155,11 +154,11 @@ func new(cfg config.Config, deps Dependencies) (*Module, error) {
 		deps.Logger = slog.Default()
 	}
 	module := &Module{
-		store:          deps.store,
-		cache:          deps.cache,
-		logger:         deps.Logger,
-		retentionStore: deps.store,
-		retention:      cfg.QuoteRetention,
+		store          deps.store,
+		cache          deps.cache,
+		logger         deps.Logger,
+		retentionStore deps.store,
+		retention      cfg.QuoteRetention,
 	}
 	if err := module.build(cfg, deps); err != nil {
 		_ = module.Close(context.Background())
@@ -185,15 +184,6 @@ func (m *Module) Application() marketdataapp.MarketDataReader {
 		return nil
 	}
 	return m.application
-}
-
-// GetDailyBarsV2 通过 Data 自有 Application Port 读取当前视图或 PIT 日线。
-// SystemObservedAtCutoff=nil 时复用 Data 的缓存、数据库和 Provider 缺口补齐流程。
-func (m *Module) GetDailyBarsV2(ctx context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
-	if m == nil || m.dailyBarsV2 == nil {
-		return marketdataapp.DailyBarsV2Snapshot{}, errors.New("Market Data DailyBarsV2 Application Port is unavailable")
-	}
-	return m.dailyBarsV2.GetDailyBarsV2(ctx, query)
 }
 
 // GetTradingCalendarAsOf 通过现有 Reader 读取不可变历史交易日历。
@@ -258,9 +248,9 @@ func (m *Module) ProviderSummary() ProviderSummary {
 		return ProviderSummary{}
 	}
 	return ProviderSummary{
-		All:       append([]string(nil), m.summary.All...),
-		Quotes:    append([]string(nil), m.summary.Quotes...),
-		DailyBars: append([]string(nil), m.summary.DailyBars...),
+		All       append([]string(nil), m.summary.All...),
+		Quotes    append([]string(nil), m.summary.Quotes...),
+		DailyBars append([]string(nil), m.summary.DailyBars...),
 	}
 }
 
@@ -270,13 +260,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	c := m.cache
 	logger := m.logger
 	baostockClient := baostock.NewClient(baostock.Config{
-		Host:           cfg.BaostockHost,
-		Port:           cfg.BaostockPort,
-		UserID:         cfg.BaostockUserID,
-		Password:       cfg.BaostockPassword,
-		ConnectTimeout: cfg.BaostockConnectTimeout,
-		RequestTimeout: cfg.BaostockRequestTimeout,
-		DialContext:    deps.baoStockDialContext,
+		Host           cfg.BaostockHost,
+		Port           cfg.BaostockPort,
+		UserID         cfg.BaostockUserID,
+		Password       cfg.BaostockPassword,
+		ConnectTimeout cfg.BaostockConnectTimeout,
+		RequestTimeout cfg.BaostockRequestTimeout,
+		DialContext    deps.baoStockDialContext,
 	})
 	m.baostockClient = baostockClient
 	available := map[string]provider.NamedProvider{
@@ -620,20 +610,20 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 	}
 
 	sourceStatuses := httpapi.BuildSourceStatuses(httpapi.SourceCapabilities{
-		All: allProviders, Quotes: quoteProviders, DailyBars: barProviders,
-		StockBasic: stockBasicProviders, StockSearch: stockSearchProviders,
-		SectorRankings: sectorRankingProviders, IndexQuotes: indexQuoteProviders,
-		MarketBreadth: marketBreadthProviders, LimitPools: limitPoolProviders,
-		DragonTiger: dragonTigerProviders, Announcements: announcementProviders,
-		StockBoards: stockBoardsProviders, TradingCalendar: tradingCalendarProviders,
-		SecurityTradingStatus: securityTradingStatusProviders, Fundamentals: fundamentalsProviders,
-		Valuations: valuationProviders, IndexCatalog: indexCatalogProviders,
-		ChipDistribution: chipDistributionProviders, CapitalFlow: capitalFlowProviders,
-		MarketCapitalFlow: marketCapitalFlowProviders, HotRankings: hotRankingProviders,
+		All                   allProviders, Quotes: quoteProviders, DailyBars: barProviders,
+		StockBasic            stockBasicProviders, StockSearch: stockSearchProviders,
+		SectorRankings        sectorRankingProviders, IndexQuotes: indexQuoteProviders,
+		MarketBreadth         marketBreadthProviders, LimitPools: limitPoolProviders,
+		DragonTiger           dragonTigerProviders, Announcements: announcementProviders,
+		StockBoards           stockBoardsProviders, TradingCalendar: tradingCalendarProviders,
+		SecurityTradingStatus securityTradingStatusProviders, Fundamentals: fundamentalsProviders,
+		Valuations            valuationProviders, IndexCatalog: indexCatalogProviders,
+		ChipDistribution      chipDistributionProviders, CapitalFlow: capitalFlowProviders,
+		MarketCapitalFlow     marketCapitalFlowProviders, HotRankings: hotRankingProviders,
 	})
 	handler := httpapi.NewWithApplication(cfg.Adjustment, httpapi.ApplicationDependencies{
-		Quotes: ds, MarketOverview: ds, Securities: ds, Fundamentals: ds,
-		Index: ds, Trading: ds, Diagnostics: ds,
+		Quotes ds, MarketOverview: ds, Securities: ds, Fundamentals: ds,
+		Index  ds, Trading: ds, Diagnostics: ds,
 	}, sourceStatuses, cfg.MaxDailyBars, cfg.RequestTimeout, logger)
 	m.diagnostics = ds
 	m.securityTradingStatus = ds
@@ -648,13 +638,13 @@ func (m *Module) build(cfg config.Config, deps Dependencies) error {
 		return err
 	}
 	m.application = reader
-	m.dailyBarsV2 = reader
+	m.application = reader
 	m.securitySearch = reader
 	m.inProcessHandler = handler.InProcessHandler()
 	m.summary = ProviderSummary{
-		All:       providerNames(allProviders),
-		Quotes:    providerNames(quoteProviders),
-		DailyBars: providerNames(barProviders),
+		All       providerNames(allProviders),
+		Quotes    providerNames(quoteProviders),
+		DailyBars providerNames(barProviders),
 	}
 	return nil
 

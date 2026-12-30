@@ -1,3 +1,11 @@
+## 2026-12-30 Data 日线接口单一化补充
+
+- **DailyBars 双轨接口清理**：将 Data 的 `DailyBarsV2Reader` / `DailyBarsV2Snapshot` 收敛为唯一的 `DailyBarsReader` / `DailyBarsSnapshot`；删除 Bootstrap 独立 V2 Reader 字段，横截面研究、回测快照、Close Series 与 StockQA 统一通过当前 Reader。保留 PIT 截止、覆盖率证据、同次评估的交易日历引用和复权方法信息。
+- **授权引用收敛**：日线授权引用从 `dailybars-v2-access` 改为 `dailybars-access`，与当前唯一日线读取契约一致；横截面研究继续使用独立的 `cross-sectional-research-access`。
+- **当前状态**：代码已合并接口和消费者改名，CI 曾发现 gofmt 格式问题，已按 CI 输出修正；当前提交的 Required Checks / Go Test Suite / Integration CI 尚待本轮提交后重新确认。
+
+---
+
 ## 2026-12-30 内部技术版本清理续进度（Data）
 
 - **代码基线**：Data 清理代码提交：`ab2156137628912b183b00fc86ce6c2bd4dc4b9e`、`20db19c95afe7d12c7b58b77c87d5f32308b2b08`、`1b87ce9e01e1153bc1c35daf0d923a959685fae1`。
@@ -32,7 +40,7 @@
 - **Quant ↔ Researchflow 结果读取复核**：确认 Owner 结果读取先经 Researchflow `GetRun` 完成 Owner 身份和 Run 归属授权，再进入 Quant `GetResultsForRun`；Quant 从持久化 Run/Stage 集合发现已登记的 Quant Output，校验 Run/Stage/Output/Attempt 身份、Output 类型和 Schema，再经带内部 Worker 身份的 `GetResult` 读取不可变结果。Server 的 ResultType 白名单和 Risk Payload 隐藏投影仍独立执行。当前未发现可证明的越权或重复协议问题，不修改这条链。
 - **Researchflow Stage Output 复核**：Bootstrap Reader 负责重新读取 Run/Stage、核对预期 Stage/Output/Quality 引用、验证 payload 与 quality schema，并核对 Attempt 状态、编号、FencingToken 和 OutputRef。Server 不直接读取 Storage；Owner GetRun 授权与 Stage Output 读取分层明确。当前未发现应删除的必要关联校验。
 - **Data → Quant 复核**：Data 的公开 Application Port 不暴露 Provider/Repository；Quant Snapshot Adapter 通过 Data Bootstrap 能力创建并授权读取快照，校验 Snapshot 内容、引用、Purpose 和 PayloadKind 后显式映射 DTO。横截面研究的单日/批次扩展保持可选接口，未把批次能力强加给单日 Port。当前未发现应新增统一 Snapshot Contract 或重复 Data 校验的理由。
-- **StockQA → Data / LLM 复核**：StockQA 通过 Data Quote、DailyBarsV2、Security Search 和 Platform Time Port 读取数据；问股 Application 串联准备、受控读取、回答生成和消息持久化。LLM Provider 由 Server 组合根创建一次，解释器和回答生成器共享 Provider，但用途、提示词、超时和请求参数各自独立；回答生成不开放工具调用。HTTP Handler 不直接访问 Conversation Repository。
+- **StockQA → Data / LLM 复核**：StockQA 通过 Data Quote、DailyBars、Security Search 和 Platform Time Port 读取数据；问股 Application 串联准备、受控读取、回答生成和消息持久化。LLM Provider 由 Server 组合根创建一次，解释器和回答生成器共享 Provider，但用途、提示词、超时和请求参数各自独立；回答生成不开放工具调用。HTTP Handler 不直接访问 Conversation Repository。
 - **本轮修改判断**：上述边界均有实际消费者和明确职责，未发现值得为“统一接口”而改造的具体问题；因此没有改动生产代码，也没有增加重复校验。此前测试装配修复已包含在 `c538cb4f` 并由完整 CI 验证。
 - **下一步**：继续检查 Research、News、Report 的 Evidence 读取/授权链与 Server 的 Run-bound 适配器，随后检查各模块 Bootstrap 是否有未被消费的 Port、重复装配或 Server 越界调用。只对可复现、影响实际行为的问题修改；真实 NAS 部署和真实 Provider/LLM/Run 验收仍单独记录，不能由 CI 替代。
 
@@ -176,7 +184,7 @@
 - **已修复**：同步两处测试 Fixture 到当天最后一个纳秒。没有改动生产时间逻辑，没有放宽校验。
 - **问股澄清提示优化**：PrepareQuestion 的通用澄清文案原先举例要求证券/公司名称、比较对象或时间范围；一般知识问题并不需要这些字段。现改为只要求补充当前问题真正缺少的必要信息，并明确不必拆分复合问题，也不必补充无关证券或时间条件；增加回归断言。
 - **Researchflow 可选 Stage 复核**：`quant.research` 的 SMA20、Factor、Trend、Risk 独立执行，失败/降级只影响 Run 汇总状态，不阻断其他指标；未选策略时 Strategy Stage 跳过且不产生影响。策略 Stage 对 SMA20/Factor 使用 `DependencyFailureContinue`，缺少指标时由 Evaluator 给出 `not_evaluable`，不伪造数值。Report Research 的 News/SMA20/Factor/Trend/Risk Stage 也互不依赖；但完整报告仍要求有效 Risk 结果，保留风险底线。
-- **StockQA 首版边界复核**：当前只支持 Quote、DailyBarsV2、General。News/Research/Quant 读取尚未接入属于已记录的首版边界，不应在 StockQA 中伪造读取能力；常见财务、估值、新闻、公告、策略、量化、多证券比较问题应走 General 自然语言分析，并明确本轮没有项目证据，不应因缺少专用接口而直接拒绝。
+- **StockQA 首版边界复核**：当前只支持 Quote、DailyBars、General。News/Research/Quant 读取尚未接入属于已记录的首版边界，不应在 StockQA 中伪造读取能力；常见财务、估值、新闻、公告、策略、量化、多证券比较问题应走 General 自然语言分析，并明确本轮没有项目证据，不应因缺少专用接口而直接拒绝。
 - **验证状态**：`999e1f89` 的 Required Checks、Go Test Suite、Integration CI 均已触发，当前为 pending；没有把上一 HEAD 的失败或其他 HEAD 的通过结果套用到新提交。NAS 和真实 LLM Gateway 验收仍未执行。
 
 ---

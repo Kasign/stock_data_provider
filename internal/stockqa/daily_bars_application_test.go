@@ -11,10 +11,10 @@ import (
 func TestDailyBarsApplicationUsesConfiguredAdjustmentAndPreservesSnapshot(t *testing.T) {
 	now := time.Date(2026, 12, 18, 2, 30, 0, 0, time.UTC)
 	cutoff := now
-	reader := &stubDailyBarsV2Reader{snapshot: marketdataapp.DailyBarsV2Snapshot{
-		Symbol: "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward, SystemObservedAtCutoff: &cutoff,
-		QualityStatus: marketdataapp.QualityDegraded,
-		Warnings:      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
+	reader := &stubDailyBarsReader{snapshot: marketdataapp.DailyBarsSnapshot{
+		Symbol        "600519.SH", Interval: "1d", AdjustmentBasis: marketdataapp.AdjustmentBackward, SystemObservedAtCutoff: &cutoff,
+		QualityStatus marketdataapp.QualityDegraded,
+		Warnings      []string{"daily_bar_coverage_explicit_range_required_for_calendar_ref"},
 	}}
 	application, err := NewDailyBarsApplication(reader, marketdataapp.AdjustmentBackward)
 	if err != nil {
@@ -36,7 +36,7 @@ func TestNewDailyBarsApplicationRejectsMissingReaderOrUnknownAdjustment(t *testi
 	if _, err := NewDailyBarsApplication(nil, marketdataapp.AdjustmentForward); err == nil {
 		t.Fatal("nil reader unexpectedly accepted")
 	}
-	if _, err := NewDailyBarsApplication(&stubDailyBarsV2Reader{}, marketdataapp.AdjustmentUnknown); err == nil {
+	if _, err := NewDailyBarsApplication(&stubDailyBarsReader{}, marketdataapp.AdjustmentUnknown); err == nil {
 		t.Fatal("unknown adjustment unexpectedly accepted")
 	}
 }

@@ -14,17 +14,17 @@ import (
 // Query 用于还原本次读取条件；Snapshot 中的来源、版本、质量和时间证据仍以 Data 返回值为准。
 type DailyBarsReadResult struct {
 	Query    marketdataapp.DailyBarsQuery
-	Snapshot marketdataapp.DailyBarsV2Snapshot
+	Snapshot marketdataapp.DailyBarsSnapshot
 }
 
-// BuildDailyBarsV2Query 将已校验的问股计划映射为 Data PIT 日线查询参数，不执行数据读取。
+// BuildDailyBarsQuery 将已校验的问股计划映射为 Data PIT 日线查询参数，不执行数据读取。
 // 复权口径必须由 Server 从 Data 配置中传入，StockQA 不自行猜测或覆盖配置。
-func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.AdjustmentBasis) (marketdataapp.DailyBarsQuery, error) {
+func BuildDailyBarsQuery(plan QuestionPlan, adjustmentBasis marketdataapp.AdjustmentBasis) (marketdataapp.DailyBarsQuery, error) {
 	if err := ValidateQuestionPlan(plan); err != nil {
 		return marketdataapp.DailyBarsQuery{}, fmt.Errorf("问股日线计划无效: %w", err)
 	}
 	if len(plan.Domains) != 1 || plan.Domains[0] != DomainDailyBars {
-		return marketdataapp.DailyBarsQuery{}, errors.New("Data DailyBarsV2 只接受日线检索计划")
+		return marketdataapp.DailyBarsQuery{}, errors.New("Data DailyBars 只接受日线检索计划")
 	}
 
 	switch adjustmentBasis {
@@ -43,11 +43,11 @@ func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.Adju
 	// 不得把 FetchedAt、RecordedAt 或 SystemObservedAt 当成历史事实可用性的门槛。
 	cutoff := plan.AnalysisTime.AsOf.UTC()
 	query := marketdataapp.DailyBarsQuery{
-		Symbol:                 plan.Security.Symbol,
-		EndDate:                cutoff.In(location).Format("2006-01-02"),
-		Limit:                  plan.DailyBarsLimit,
-		AdjustmentBasis:        adjustmentBasis,
-		SystemObservedAtCutoff: &cutoff,
+		Symbol                 plan.Security.Symbol,
+		EndDate                cutoff.In(location).Format("2006-01-02"),
+		Limit                  plan.DailyBarsLimit,
+		AdjustmentBasis        adjustmentBasis,
+		SystemObservedAtCutoff &cutoff,
 	}
 	// 只有用户明确给出查询窗口时才设置 StartDate；不把 Limit 条数换算成自然日，
 	// 也不为了生成交易日历覆盖率证据而虚构起始日期。
@@ -57,12 +57,12 @@ func BuildDailyBarsV2Query(plan QuestionPlan, adjustmentBasis marketdataapp.Adju
 	return query, nil
 }
 
-// ReadDailyBarsV2 通过 Data 已公开的 Bootstrap Application Port 读取 PIT 日线。
+// ReadDailyBars 通过 Data 已公开的 Bootstrap Application Port 读取 PIT 日线。
 // 来源业务可用时间筛选由 Data 实现；StockQA 只校验请求与返回结构，不重复筛选历史事实。
 // FetchedAt、RecordedAt、SystemObservedAt 只作诊断，不能替代业务 PIT；原始质量、覆盖率和时间证据必须完整保留。
-func ReadDailyBarsV2(
+func ReadDailyBars(
 	ctx context.Context,
-	reader marketdataapp.DailyBarsV2Reader,
+	reader marketdataapp.DailyBarsReader,
 	plan QuestionPlan,
 	adjustmentBasis marketdataapp.AdjustmentBasis,
 ) (DailyBarsReadResult, error) {
@@ -70,19 +70,19 @@ func ReadDailyBarsV2(
 		return DailyBarsReadResult{}, errors.New("问股日线读取 context 不能为空")
 	}
 	if reader == nil {
-		return DailyBarsReadResult{}, errors.New("Data DailyBarsV2 Reader 未装配")
+		return DailyBarsReadResult{}, errors.New("Data DailyBars Reader 未装配")
 	}
 	if err := ctx.Err(); err != nil {
 		return DailyBarsReadResult{}, err
 	}
 
-	query, err := BuildDailyBarsV2Query(plan, adjustmentBasis)
+	query, err := BuildDailyBarsQuery(plan, adjustmentBasis)
 	if err != nil {
 		return DailyBarsReadResult{}, err
 	}
-	snapshot, err := reader.GetDailyBarsV2(ctx, query)
+	snapshot, err := reader.GetDailyBars(ctx, query)
 	if err != nil {
-		return DailyBarsReadResult{}, fmt.Errorf("读取 Data DailyBarsV2 失败: %w", err)
+		return DailyBarsReadResult{}, fmt.Errorf("读取 Data DailyBars 失败: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return DailyBarsReadResult{}, err
@@ -91,17 +91,17 @@ func ReadDailyBarsV2(
 	// 以下检查只防止 Data Port 返回错证券、错周期、错截止时点或越界交易日；
 	// 数据是否在历史时点可见、来源修订是否符合 PIT，仍由 Data 的读取实现负责。
 	if snapshot.Symbol != query.Symbol {
-		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回证券不匹配: got=%q want=%q", snapshot.Symbol, query.Symbol)
+		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBars 返回证券不匹配: got=%q want=%q", snapshot.Symbol, query.Symbol)
 	}
 	if snapshot.Interval != "1d" {
-		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回周期不匹配: got=%q want=1d", snapshot.Interval)
+		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBars 返回周期不匹配: got=%q want=1d", snapshot.Interval)
 	}
 	// Snapshot 和逐条 Bar 都必须与请求复权口径一致，防止不同口径的数据混入同一份研究证据。
 	if snapshot.AdjustmentBasis != query.AdjustmentBasis {
-		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBarsV2 返回复权口径不匹配: got=%q want=%q", snapshot.AdjustmentBasis, query.AdjustmentBasis)
+		return DailyBarsReadResult{}, fmt.Errorf("Data DailyBars 返回复权口径不匹配: got=%q want=%q", snapshot.AdjustmentBasis, query.AdjustmentBasis)
 	}
 	if snapshot.SystemObservedAtCutoff == nil || !snapshot.SystemObservedAtCutoff.Equal(*query.SystemObservedAtCutoff) {
-		return DailyBarsReadResult{}, errors.New("Data DailyBarsV2 未保留本轮业务截止时点")
+		return DailyBarsReadResult{}, errors.New("Data DailyBars 未保留本轮业务截止时点")
 	}
 
 	// 逐条核对证券、复权口径和交易日期，防止一个 Snapshot 内混入其他证券或不同复权口径。

@@ -18,11 +18,11 @@ func newStockQAQuoteApplication(reader marketdataapp.QuoteReader) (*stockqaapp.Q
 // newStockQADailyBarsApplication 将 Server 已装配的 Data Module 交给 StockQA。
 // 复权口径直接使用 Data 配置，避免问股侧另设默认值或绕过 Data Bootstrap。
 func newStockQADailyBarsApplication(
-	reader marketdataapp.DailyBarsV2Reader,
+	reader marketdataapp.DailyBarsReader,
 	adjustment marketdataapp.AdjustmentBasis,
 ) (*stockqaapp.DailyBarsApplication, error) {
 	if reader == nil {
-		return nil, errors.New("Server 未装配 Data DailyBarsV2 Reader")
+		return nil, errors.New("Server 未装配 Data DailyBars Reader")
 	}
 	return stockqaapp.NewDailyBarsApplication(reader, adjustment)
 }

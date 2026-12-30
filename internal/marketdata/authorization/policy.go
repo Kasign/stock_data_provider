@@ -24,11 +24,11 @@ const (
 // 不同数据类必须各有独立策略引用：日线访问权限不得隐含交易状态事实访问权限。
 // 新增数据类必须在此登记，否则发布、解析与授权读取一律失败（fail-closed）。
 var dataPolicyRefs = map[string]struct{}{
-	DailyBarsPolicyRef:              {},
-	SecurityStatusFactsPolicyRef:    {},
-	OrderBookFactsPolicyRef:         {},
-	LimitPoolFactsPolicyRef:         {},
-	CrossSectionalResearchPolicyRef: {},
+	DailyBarsPolicyRef              {},
+	SecurityStatusFactsPolicyRef    {},
+	OrderBookFactsPolicyRef         {},
+	LimitPoolFactsPolicyRef         {},
+	CrossSectionalResearchPolicyRef {},
 }
 
 // ValidDataPolicyRef 判断策略引用是否属于已登记的数据类。
