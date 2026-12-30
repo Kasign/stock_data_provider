@@ -46,7 +46,7 @@ test("notification admin helpers 走 Owner Session 路由且带 CSRF", async () 
     if (r.url.includes("subscriptions") && r.method === "POST") {
       return jsonResponse({ subscription: { subscription_id: "sub-1" } }, 201);
     }
-    return jsonResponse({ schema_version: "1.0.0" });
+    return jsonResponse({});
   }, async () => {
     const settings = {};
     await getNotificationChannel(settings, "wecom-primary");
@@ -117,7 +117,7 @@ test("data policy publish 发送 expected_current_version 而不发送 schema_ve
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    return jsonResponse({ schema_version: "1.0.0" }, 201);
+    return jsonResponse({}, 201);
   }, async () => {
     await publishAccessPolicyVersion({}, "daily-bars-access-policy", {
       expected_current_version: "v1",
