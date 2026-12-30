@@ -56,13 +56,13 @@ func TestCreateFactorResearchSeriesServicePersistsOneBatchResult(t *testing.T) {
 	firstRequest, firstSnapshot := factorResearchEarlierFixture(request, secondSnapshot)
 	batchRequest := researchdata.ResearchDataSnapshotBatchRequest{Requests: []researchdata.ResearchDataSnapshotRequest{firstRequest, request}}
 	batch := researchdata.ResearchDataSnapshotBatch{
-		BatchSnapshotRef:      "data_snapshot_batch:factor-series:test",
-		PayloadKind:           researchdata.ResearchDataSnapshotBatchPayloadKind,
-		CallerRef:             "service:quant",
-		PurposeCode:           researchdata.ResearchDataPurposeCode,
-		ResearchSystemAsOf:    request.ResearchSystemAsOf.Format(time.RFC3339Nano),
-		Snapshots:             []researchdata.ResearchDataSnapshot{firstSnapshot, secondSnapshot},
-		QualityStatus:         "valid",
+		BatchSnapshotRef:   "data_snapshot_batch:factor-series:test",
+		PayloadKind:        researchdata.ResearchDataSnapshotBatchPayloadKind,
+		CallerRef:          "service:quant",
+		PurposeCode:        researchdata.ResearchDataPurposeCode,
+		ResearchSystemAsOf: request.ResearchSystemAsOf.Format(time.RFC3339Nano),
+		Snapshots:          []researchdata.ResearchDataSnapshot{firstSnapshot, secondSnapshot},
+		QualityStatus:      "valid",
 	}
 	creator := &factorResearchSeriesCreatorStub{references: researchdata.ResearchDataSnapshotBatchReferences{
 		BatchSnapshotRef: batch.BatchSnapshotRef, AuthorizationRef: "authorization:factor-series:test",
