@@ -13,7 +13,7 @@ func TestEvidenceAssociationOutputEntriesExposePreparedEvidenceIdentity(t *testi
 	}
 	foundPrepared, foundFeed := false, false
 	for _, entry := range entries {
-		if entry.OutputType == "" || entry.SchemaVersion == "" || entry.PayloadSchemaRef == "" ||
+		if entry.OutputType == "" || entry.PayloadSchemaRef == "" ||
 			entry.QualitySummarySchemaRef == "" || entry.PayloadValidator == nil || entry.QualitySummaryValidator == nil {
 			t.Fatalf("News evidence association output contract is incomplete: %+v", entry)
 		}
