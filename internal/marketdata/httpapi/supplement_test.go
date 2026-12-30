@@ -53,10 +53,10 @@ func TestSupplementEndpointsAndDataSourceCapability(t *testing.T) {
 		path string
 		want string
 	}{
-		{"/api/v1/stocks/600519.SH/chip-distribution", `"average_cost":12.5`},
-		{"/api/v1/stocks/600519.SH/capital-flow", `"main_net_inflow_yuan":1000000`},
-		{"/api/v1/data-sources", `"chip_capable":true`},
-		{"/api/v1/data-sources", `"capital_flow_capable":true`},
+		{"/api/stocks/600519.SH/chip-distribution", `"average_cost":12.5`},
+		{"/api/stocks/600519.SH/capital-flow", `"main_net_inflow_yuan":1000000`},
+		{"/api/data-sources", `"chip_capable":true`},
+		{"/api/data-sources", `"capital_flow_capable":true`},
 	}
 	for _, item := range cases {
 		req := httptest.NewRequest(http.MethodGet, item.path, nil)
@@ -78,7 +78,7 @@ func TestDisabledSupplementReturnsProviderUnavailable(t *testing.T) {
 		time.Second, time.Minute, 120, 1000, service.ResilienceConfig{}, logger)
 	h := NewWithCapabilityInterfaces("forward_adjusted", ds,
 		nil, nil, nil, 1000, time.Second, logger).InProcessHandler()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600519.SH/chip-distribution", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600519.SH/chip-distribution", nil)
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusServiceUnavailable {
