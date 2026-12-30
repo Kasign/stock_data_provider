@@ -1,6 +1,15 @@
 package bootstrap
 
 import (
+	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
+	newsmodulebootstrap "example.com/stock-analysis-flow/internal/news/bootstrap"
+	notificationbootstrap "example.com/stock-analysis-flow/internal/notification/bootstrap"
+	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	quantbootstrap "example.com/stock-analysis-flow/internal/quant/bootstrap"
+	researchbootstrap "example.com/stock-analysis-flow/internal/research/bootstrap"
+	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
+	serversecurity "example.com/stock-analysis-flow/internal/server/security"
+	stockqabootstrap "example.com/stock-analysis-flow/internal/stockqa/bootstrap"
 	"context"
 	"errors"
 	newscontract "example.com/stock-analysis-flow/internal/news/contract"
@@ -14,7 +23,6 @@ import (
 	platformconfig "example.com/stock-analysis-flow/internal/platform/config"
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 	serverconfig "example.com/stock-analysis-flow/internal/server/config"
-	servermigration "example.com/stock-analysis-flow/internal/server/migration"
 )
 
 func TestNotificationPayloadSchemasValidateGoldenEvents(t *testing.T) {
@@ -83,14 +91,40 @@ func TestRequiresResearchflowCompositionForFeedOnEveryServerRole(t *testing.T) {
 	}
 }
 
-func TestNewMigrationRegistryRegistersAvailableModules(t *testing.T) {
-	registry, err := newMigrationRegistry()
-	if err != nil {
-		t.Fatalf("newMigrationRegistry() error = %v", err)
+
+func TestCurrentSchemaStatementsAreCompleteAndIdempotent(t *testing.T) {
+	groups := []struct {
+		name       string
+		statements []string
+	}{
+		{name: "MarketData", statements: marketdatabootstrap.SchemaStatements()},
+		{name: "News", statements: newsmodulebootstrap.SchemaStatements()},
+		{name: "Notification", statements: notificationbootstrap.SchemaStatements()},
+		{name: "Research", statements: researchbootstrap.SchemaStatements()},
+		{name: "Researchflow", statements: researchflowbootstrap.SchemaStatements()},
+		{name: "Quant", statements: quantbootstrap.SchemaStatements()},
+		{name: "StockQA", statements: stockqabootstrap.SchemaStatements()},
+		{name: "Platform Security", statements: platformsecurity.OwnerCredentialSchemaStatements()},
+		{name: "Server Security", statements: serversecurity.SecurityAuditSchemaStatements()},
 	}
-	want := []string{"market_data", "news", "notification", "platform.security", "quant", "research", "researchflow", "server.security_audit", "stockqa"}
-	if got := registry.Namespaces(); !reflect.DeepEqual(got, want) {
-		t.Fatalf("registered namespaces = %v, want %v", got, want)
+	for _, group := range groups {
+		t.Run(group.name, func(t *testing.T) {
+			if len(group.statements) == 0 {
+				t.Fatal("current schema statements are empty")
+			}
+			for i, statement := range group.statements {
+				trimmed := strings.TrimSpace(statement)
+				if trimmed == "" {
+					t.Fatalf("schema statement %d is empty", i+1)
+				}
+				if strings.HasPrefix(trimmed, "CREATE TABLE ") && !strings.HasPrefix(trimmed, "CREATE TABLE IF NOT EXISTS ") {
+					t.Fatalf("schema statement %d is not restart-safe: %s", i+1, trimmed[:min(len(trimmed), 80)])
+				}
+				if strings.HasPrefix(trimmed, "ALTER TABLE ") {
+					t.Fatalf("schema statement %d still contains a migration-style ALTER: %s", i+1, trimmed)
+				}
+			}
+		})
 	}
 }
 
@@ -178,7 +212,7 @@ func TestNewDiagnosticsServiceRegistersNewsParserAndProviderConfigChecks(t *test
 	if err != nil {
 		t.Fatalf("newscontract.Load() error = %v", err)
 	}
-	service, err := newDiagnosticsService(nil, servermigration.NewRegistry(), newsConfig, nil, nil)
+	service, err := newDiagnosticsService(nil, newsConfig, nil, nil)
 	if err != nil {
 		t.Fatalf("newDiagnosticsService() error = %v", err)
 	}
