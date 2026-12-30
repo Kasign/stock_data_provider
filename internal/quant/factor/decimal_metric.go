@@ -18,7 +18,6 @@ type DecimalQuantMetric struct {
 	SystemAsOf         string        `json:"system_as_of"`
 	QualityStatus      QualityStatus `json:"quality_status"`
 	MetricStatus       Status        `json:"metric_status"`
-	CalculationVersion string        `json:"calculation_version"`
 	SampleCount        int           `json:"sample_count"`
 	LowerBound         *string       `json:"lower_bound"`
 	UpperBound         *string       `json:"upper_bound"`
@@ -27,8 +26,8 @@ type DecimalQuantMetric struct {
 // NewDecimalQuantMetric 将精确因子计算结果转换为固定字段、固定类型的公开指标对象。
 // systemAsOf 必须由可信调用上下文提供；本函数不会推导当前时间或输入快照质量。
 // 结果值必须是 decimal_factor.go 生成的十进制字符串语法；不接受空串、指数、NaN 或前导零。
-func NewDecimalQuantMetric(result DecimalResult, systemAsOf time.Time, quality QualityStatus, calculationVersion string) (DecimalQuantMetric, error) {
-	if systemAsOf.IsZero() || !validQualityStatus(quality) || !semanticVersionPattern.MatchString(calculationVersion) {
+func NewDecimalQuantMetric(result DecimalResult, systemAsOf time.Time, quality QualityStatus) (DecimalQuantMetric, error) {
+	if systemAsOf.IsZero() || !validQualityStatus(quality) {
 		return DecimalQuantMetric{}, ErrInvalidMetric
 	}
 	period, minimumSamples, ok := factorPeriod(result.Code)
@@ -43,7 +42,6 @@ func NewDecimalQuantMetric(result DecimalResult, systemAsOf time.Time, quality Q
 		SystemAsOf:         systemAsOf.UTC().Format(time.RFC3339Nano),
 		QualityStatus:      quality,
 		MetricStatus:       result.Status,
-		CalculationVersion: calculationVersion,
 		SampleCount:        result.SampleCount,
 	}
 	switch result.Status {
@@ -71,13 +69,12 @@ func NewDecimalQuantMetric(result DecimalResult, systemAsOf time.Time, quality Q
 }
 
 // Validate 校验一个已反序列化的 DecimalQuantMetric 是否满足 QNT-CTR-004 首批 Decimal
-// 因子的字段级约束：metric_code→period 映射、十进制字符串语法、semver、样本边界、
+// 因子的字段级约束：metric_code→period 映射、十进制字符串语法、样本边界、
 // 质量/状态一致性与规范 UTC 时间。NewDecimalQuantMetric 亦在末尾复用同一校验，
 // 确保"构造时"与"从持久化 Payload 恢复时"使用同一份规则，避免两处漂移。
 func (metric DecimalQuantMetric) Validate() error {
 	period, minimumSamples, ok := factorPeriod(metric.MetricCode)
 	if !ok || metric.Unit != "ratio" || metric.Period != period ||
-		!semanticVersionPattern.MatchString(metric.CalculationVersion) ||
 		!validQualityStatus(metric.QualityStatus) || metric.SampleCount < 0 ||
 		!canonicalDecimalMetricTime(metric.SystemAsOf) ||
 		metric.LowerBound != nil || metric.UpperBound != nil {

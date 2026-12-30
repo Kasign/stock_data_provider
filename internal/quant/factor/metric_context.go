@@ -13,7 +13,6 @@ func NewQuantMetricWithContext(
 	ctx domain.CalculationContext,
 	result Result,
 	quality QualityStatus,
-	calculationVersion string,
 ) (QuantMetric, error) {
 	if err := ctx.Validate(true); err != nil {
 		return QuantMetric{}, err
@@ -21,5 +20,5 @@ func NewQuantMetricWithContext(
 	if result.Status == StatusAvailable && quality == QualityDegraded && ctx.QualityPolicy == domain.QualityPolicyStrict {
 		return QuantMetric{}, ErrQualityPolicyRejected
 	}
-	return NewQuantMetric(result, ctx.SystemAsOf, quality, calculationVersion)
+	return NewQuantMetric(result, ctx.SystemAsOf, quality)
 }

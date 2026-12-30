@@ -3,7 +3,6 @@ package factor
 import (
 	"errors"
 	"math"
-	"regexp"
 	"time"
 )
 
@@ -28,18 +27,16 @@ type QuantMetric struct {
 	SystemAsOf         string        `json:"system_as_of"`
 	QualityStatus      QualityStatus `json:"quality_status"`
 	MetricStatus       Status        `json:"metric_status"`
-	CalculationVersion string        `json:"calculation_version"`
 	SampleCount        int           `json:"sample_count"`
 	LowerBound         *float64      `json:"lower_bound"`
 	UpperBound         *float64      `json:"upper_bound"`
 }
 
-var semanticVersionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$`)
 
 // NewQuantMetric 将 Factor 纯计算结果转换为固定字段、固定类型的公开指标对象。
 // systemAsOf 必须由可信调用上下文提供；本函数不会推导当前时间或输入快照质量。
-func NewQuantMetric(result Result, systemAsOf time.Time, quality QualityStatus, calculationVersion string) (QuantMetric, error) {
-	if systemAsOf.IsZero() || !validQualityStatus(quality) || !semanticVersionPattern.MatchString(calculationVersion) {
+func NewQuantMetric(result Result, systemAsOf time.Time, quality QualityStatus) (QuantMetric, error) {
+	if systemAsOf.IsZero() || !validQualityStatus(quality) {
 		return QuantMetric{}, ErrInvalidMetric
 	}
 	period, minimumSamples, ok := factorPeriod(result.Code)
@@ -54,7 +51,6 @@ func NewQuantMetric(result Result, systemAsOf time.Time, quality QualityStatus, 
 		SystemAsOf:         systemAsOf.UTC().Format(time.RFC3339Nano),
 		QualityStatus:      quality,
 		MetricStatus:       result.Status,
-		CalculationVersion: calculationVersion,
 		SampleCount:        result.SampleCount,
 	}
 	switch result.Status {

@@ -50,7 +50,6 @@ type Metric struct {
 	SystemAsOf         string          `json:"system_as_of"`
 	QualityStatus      QualityStatus   `json:"quality_status"`
 	MetricStatus       Status          `json:"metric_status"`
-	CalculationVersion string          `json:"calculation_version"`
 	SampleCount        *int            `json:"sample_count,omitempty"`
 	LowerBound         json.RawMessage `json:"lower_bound"`
 	UpperBound         json.RawMessage `json:"upper_bound"`
@@ -59,7 +58,7 @@ type Metric struct {
 // Validate 只验证通用结构，不猜测 metric_code 的单位、精度、数值类型或样本口径。
 func (m Metric) Validate() error {
 	if !nonBlank(m.MetricCode) || !nonBlank(m.Unit) || !nonBlank(m.Period) ||
-		!nonBlank(m.CalculationVersion) || !canonicalUTCTimestamp(m.SystemAsOf) ||
+		!canonicalUTCTimestamp(m.SystemAsOf) ||
 		!utf8.Valid(m.Value) || !utf8.Valid(m.LowerBound) || !utf8.Valid(m.UpperBound) ||
 		!validQuality(m.QualityStatus) || !validStatus(m.MetricStatus) ||
 		len(m.Value) == 0 || len(m.LowerBound) == 0 || len(m.UpperBound) == 0 {
