@@ -583,6 +583,7 @@ func (s *Service) GetEvidence(ctx context.Context, ref EvidenceRef) (EvidenceRec
 
 func fromDomainContext(value researchcontext.Context) ResearchContext {
 	out := ResearchContext{
+		ContextID: value.ContextID, ContextVersion: value.ContextVersion,
 		ResearchQuestion: value.ResearchQuestion, Scope: string(value.Scope), SubjectRefs: cloneStrings(value.SubjectRefs),
 		SystemAsOf: value.SystemAsOf, QualitySummary: ContextQualitySummary{
 			Status: string(value.QualitySummary.Status), MissingRequiredCount: value.QualitySummary.MissingRequiredCount,
