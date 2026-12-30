@@ -12,7 +12,7 @@ test("切换 Run、切换服务地址和创建新 Run 时清空旧完整报告",
 });
 
 test("完整报告读取走 /result 且 404 视为无报告", () => {
-  assert.match(api, /\/api\/v1\/researchflow\/runs\/" \+ encodeURIComponent\(value\) \+ "\/result"/);
+  assert.match(api, /\/api\/researchflow\/runs\/" \+ encodeURIComponent\(value\) \+ "\/result"/);
   assert.match(api, /\.then\(\(response\) => projectReportView\(response\)\)/);
   assert.match(api, /if \(error && error\.status === 404\) return null;/);
   assert.match(api, /import \{ projectReportView \} from "\.\/run-report-view\.js";/);
