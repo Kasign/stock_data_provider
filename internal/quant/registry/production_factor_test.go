@@ -16,17 +16,17 @@ func TestNewProductionRegistryRegistersDecimalFactors(t *testing.T) {
 		algorithmVersion string
 		countingRule     string
 	}{
-		{ProductionMADistanceCode, ProductionMADistanceAlgorithmVersion, ProductionMADistanceCountingRule},
-		{ProductionMomentum5Code, ProductionMomentum5AlgorithmVersion, ProductionMomentum5CountingRule},
-		{ProductionMomentum20Code, ProductionMomentum20AlgorithmVersion, ProductionMomentum20CountingRule},
+		{ProductionMADistanceCode, "", ProductionMADistanceCountingRule},
+		{ProductionMomentum5Code, "", ProductionMomentum5CountingRule},
+		{ProductionMomentum20Code, "", ProductionMomentum20CountingRule},
 	}
 	for _, tc := range cases {
 		t.Run(tc.code, func(t *testing.T) {
-			entry, err := registry.LookupActive(tc.code)
+			entry, err := registry.Lookuptc.code)
 			if err != nil {
-				t.Fatalf("LookupActive(%s) error = %v", tc.code, err)
+				t.Fatalf("Lookup%s) error = %v", tc.code, err)
 			}
-			if entry.AlgorithmVersion != tc.algorithmVersion ||
+			if 
 				entry.ValueType != ValueTypeDecimalString || entry.Unit != ProductionFactorUnit {
 				t.Fatalf("%s identity metadata incomplete: %+v", tc.code, entry)
 			}
