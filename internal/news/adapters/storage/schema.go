@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// requiredNewsSchemaColumns 是从 News 当前 Migration V1 提取的物理列契约。
-// Migration 仍是唯一 DDL 来源；这里仅声明启动校验需要的列名。
+// requiredNewsSchemaColumns 是News 当前完整建表结构的物理列契约。
+// 当前建表 SQL 是唯一结构定义；这里声明启动校验需要的列名。
 var requiredNewsSchemaColumns = map[string][]string{
 	"news_items": {
 		"news_id", "canonical_url", "canonical_url_hash", "title", "publisher_name", "publisher_domain", "author", "published_date", "published_at", "content_json", "content_fingerprint", "created_at", "updated_at",
@@ -46,7 +46,7 @@ type newsSchemaIndexState struct {
 	columns []string
 }
 
-// requiredNewsSchemaIndexes 覆盖 Migration V1 声明的全部主键、唯一键和普通索引。
+// requiredNewsSchemaIndexes 覆盖 当前建表 SQL 声明的主键、唯一键和普通索引。
 var requiredNewsSchemaIndexes = []newsSchemaIndexDefinition{
 	{table: "news_items", name: "PRIMARY", unique: true, columns: []string{"news_id"}},
 	{table: "news_items", name: "uk_news_items_canonical_url_hash", unique: true, columns: []string{"canonical_url_hash"}},
@@ -87,7 +87,7 @@ type newsSchemaForeignKeyState struct {
 	referencedColumns []string
 }
 
-// requiredNewsSchemaForeignKeys 覆盖 Migration V1 的全部外键及列顺序。
+// requiredNewsSchemaForeignKeys 覆盖 当前建表 SQL 的外键及列顺序。
 var requiredNewsSchemaForeignKeys = []newsSchemaForeignKeyDefinition{
 	{table: "news_identifiers", name: "fk_news_identifiers_item", columns: []string{"news_id"}, referencedTable: "news_items", referencedColumns: []string{"news_id"}},
 	{table: "news_observations", name: "fk_news_observations_item", columns: []string{"news_id"}, referencedTable: "news_items", referencedColumns: []string{"news_id"}},
@@ -96,7 +96,7 @@ var requiredNewsSchemaForeignKeys = []newsSchemaForeignKeyDefinition{
 	{table: "news_current_policy_versions", name: "fk_news_current_policy_version", columns: []string{"policy_type", "policy_ref", "policy_version"}, referencedTable: "news_policy_versions", referencedColumns: []string{"policy_type", "policy_ref", "policy_version"}},
 }
 
-// ValidateSchema 只读检查 News 物理表、必需列、Migration V1 索引及外键。
+// ValidateSchema 只读检查 News 物理表、必需列、当前结构定义中的索引及外键。
 // Migration History/Checksum 无法发现迁移完成后的人工 DDL 漂移；
 // 因此 Root Server 必须在创建业务 Repository 前执行本检查。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
