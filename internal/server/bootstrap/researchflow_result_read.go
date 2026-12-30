@@ -160,7 +160,7 @@ func newResearchflowRunStageOutputReadService(
 		return nil, errResearchflowStageOutputReadUnavailable
 	}
 	return &researchflowRunStageOutputReadService{
-		runs: runs, reader: reader,
+		runs: runs, reader: reader, outputType: descriptor.OutputType,
 		expectation: researchflowbootstrap.StageOutputExpectation{
 			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
 			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
