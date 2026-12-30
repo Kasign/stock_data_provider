@@ -43,16 +43,16 @@ const (
 // Metric 是跨 Indicator/Factor 使用的 QuantMetric 结构。
 // value/bounds 的具体 JSON 类型由 metric_code 对应的 Registry Schema 决定。
 type Metric struct {
-	MetricCode         string          `json:"metric_code"`
-	Value              json.RawMessage `json:"value"`
-	Unit               string          `json:"unit"`
-	Period             string          `json:"period"`
-	SystemAsOf         string          `json:"system_as_of"`
-	QualityStatus      QualityStatus   `json:"quality_status"`
-	MetricStatus       Status          `json:"metric_status"`
-	SampleCount        *int            `json:"sample_count,omitempty"`
-	LowerBound         json.RawMessage `json:"lower_bound"`
-	UpperBound         json.RawMessage `json:"upper_bound"`
+	MetricCode    string          `json:"metric_code"`
+	Value         json.RawMessage `json:"value"`
+	Unit          string          `json:"unit"`
+	Period        string          `json:"period"`
+	SystemAsOf    string          `json:"system_as_of"`
+	QualityStatus QualityStatus   `json:"quality_status"`
+	MetricStatus  Status          `json:"metric_status"`
+	SampleCount   *int            `json:"sample_count,omitempty"`
+	LowerBound    json.RawMessage `json:"lower_bound"`
+	UpperBound    json.RawMessage `json:"upper_bound"`
 }
 
 // Validate 只验证通用结构，不猜测 metric_code 的单位、精度、数值类型或样本口径。
