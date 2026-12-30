@@ -30,7 +30,6 @@ type llmProbeHTTPHandler struct {
 }
 
 type llmProbeResponse struct {
-	SchemaVersion  string `json:"schema_version"`
 	Pass           bool   `json:"pass"`
 	Status         string `json:"status,omitempty"`
 	ProviderID     string `json:"provider_id,omitempty"`
@@ -61,7 +60,7 @@ func newLLMProbeHTTPHandler(
 		resources: resources, llm: llmConfig, clock: clock,
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v1/owner/runtime-config/llm-probe", h.postProbe)
+	mux.HandleFunc("POST /api/owner/runtime-config/llm-probe", h.postProbe)
 	return mux, nil
 }
 
@@ -91,7 +90,6 @@ func (h *llmProbeHTTPHandler) postProbe(w http.ResponseWriter, r *http.Request) 
 func (h *llmProbeHTTPHandler) writeProbeResult(w http.ResponseWriter, r *http.Request) {
 	checkedAt := h.clock.Now().UTC()
 	response := llmProbeResponse{
-		SchemaVersion: "1.0.0",
 		CheckedAt:     checkedAt.Format(time.RFC3339),
 	}
 	if !h.llm.Configured {
