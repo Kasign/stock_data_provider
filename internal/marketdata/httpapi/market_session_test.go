@@ -55,7 +55,7 @@ func marketSessionHTTPHandler() http.Handler {
 
 func TestMarketSessionRouteReturnsScheduledPhase(t *testing.T) {
 	handler := marketSessionHTTPHandler()
-	path := "/api/v1/market/session?at=" + url.QueryEscape("2026-10-22T09:30:00+08:00")
+	path := "/api/market/session?at=" + url.QueryEscape("2026-10-22T09:30:00+08:00")
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, req)
@@ -76,7 +76,7 @@ func TestMarketSessionRouteReturnsScheduledPhase(t *testing.T) {
 }
 
 func TestMarketSessionRouteRejectsInvalidTimestamp(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/market/session?at=not-a-timestamp", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/market/session?at=not-a-timestamp", nil)
 	recorder := httptest.NewRecorder()
 	marketSessionHTTPHandler().ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusBadRequest {
