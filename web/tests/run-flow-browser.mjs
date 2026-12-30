@@ -15,8 +15,8 @@ const viewports = [{ width: 320, height: 800 }, { width: 768, height: 1024 }, { 
 
 // 服务端历史只返回 Run 摘要，不虚构证券列表；详情和 Stage 仍通过 RunRef 重新读取。
 const historyItems = [
-  { run_ref: "run-flow-b", status: "queued", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:30:00Z", created_at: "2026-10-30T06:30:00Z", started_at: null, finished_at: null, result_available: false, termination_reason: null },
-  { run_ref: "run-flow-a", status: "running", template_ref: "quant.research", template_version: "1.4.0", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: null, result_available: false, termination_reason: null }
+  { run_ref: "run-flow-b", status: "queued", template_ref: "quant.research", system_as_of: "2026-10-30T06:30:00Z", created_at: "2026-10-30T06:30:00Z", started_at: null, finished_at: null, result_available: false, termination_reason: null },
+  { run_ref: "run-flow-a", status: "running", template_ref: "quant.research", system_as_of: "2026-10-30T06:20:00Z", created_at: "2026-10-30T06:20:00Z", started_at: "2026-10-30T06:20:01Z", finished_at: null, result_available: false, termination_reason: null }
 ];
 
 const server = createServer(async (req, res) => {
@@ -66,7 +66,7 @@ try {
       if (pathname === "/api/owner/session" && route.request().method() === "GET") return json(200, { authenticated: true, expires_at: "2026-10-30T12:00:00Z" });
       if (pathname === "/api/owner/session/csrf" && route.request().method() === "POST") return json(200, { authenticated: true, csrf_token: "run-flow-browser-csrf" });
       if (pathname === "/api/researchflow/runs" && route.request().method() === "GET") {
-        return json(200, { schema_version: "1.0.0", items: historyItems, next_cursor: null });
+        return json(200, { items: historyItems, next_cursor: null });
       }
       // Run/Stage 聚合：无事件分页、无 next_after_sequence。
       const aggregateMatch = pathname.match(/^\/api\/v1\/researchflow\/runs\/(run-flow-[ab])$/);
