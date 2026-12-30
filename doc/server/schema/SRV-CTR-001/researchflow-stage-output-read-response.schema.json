@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:researchflow-stage-output-read-response",
+  "title": "Researchflow Stage Output Read Response",
+  "type": "object",
+  "properties": {
+    "run_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "stage_code": {
+      "enum": [
+        "quant.strategy.evaluate",
+        "quant.backtest"
+      ]
+    },
+    "output_type": {
+      "enum": [
+        "quant.strategy_evaluation",
+        "quant.daily_backtest"
+      ]
+    },
+    "payload": {
+      "oneOf": [
+        {
+          "$ref": "../../../quant/schema/QNT-QSR-005-strategy-evaluation-stage-output-2.0.0.schema.json"
+        },
+        {
+          "$ref": "../../../quant/schema/QNT-QSR-007-daily-backtest-stage-output-1.0.0.schema.json"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stage_code": {
+            "const": "quant.strategy.evaluate"
+          }
+        },
+        "required": [
+          "stage_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "output_type": {
+            "const": "quant.strategy_evaluation"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "stage_code": {
+            "const": "quant.backtest"
+          }
+        },
+        "required": [
+          "stage_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "output_type": {
+            "const": "quant.daily_backtest"
+          }
+        }
+      }
+    }
+  ],
+  "required": [
+    "run_ref",
+    "stage_code",
+    "output_type",
+    "payload"
+  ],
+  "additionalProperties": false
+}
