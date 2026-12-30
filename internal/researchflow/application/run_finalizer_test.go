@@ -259,7 +259,7 @@ func TestRunFinalizerPropagatesStorageError(t *testing.T) {
 
 func TestRunFinalizerPersistsValidatedRunResultProjection(t *testing.T) {
 	snapshot := validRunFinalizationSnapshot()
-	snapshot.Run.ExcludedStages = []domain.ExcludedStage{{StageCode: "optional", RuleVersion: "v1", ReasonCode: "not_applicable"}}
+	snapshot.Run.ExcludedStages = []domain.ExcludedStage{{StageCode: "optional", ReasonCode: "not_applicable"}}
 	store := &runFinalizerStoreFake{snapshot: snapshot, finalized: true}
 	projector := &runFinalizerProjectorFake{projection: &RunResultProjection{
 		ResultRef: "resolver-ref",
