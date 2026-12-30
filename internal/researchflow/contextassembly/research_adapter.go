@@ -132,7 +132,7 @@ func ToResearchCreateContextCommand(
 		}
 		_, selected := included[candidate.ID]
 		sectionRefs = append(sectionRefs, researchapp.ContextSectionRef{
-			SectionID: candidate.ID, SourceOwner:   candidate.SourceOwner,
+			SectionID: candidate.ID, SourceOwner: candidate.SourceOwner,
 			SourceRefs:    append([]string{}, candidate.SourceRefs...),
 			EvidenceRefs:  append([]string{}, candidate.EvidenceRefs...),
 			QualityStatus: section.QualityStatus, Required: candidate.Required,
