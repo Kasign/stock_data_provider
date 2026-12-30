@@ -17,18 +17,18 @@ import (
 func TestDiagnosticsApplicationBuildsChecksFromExactVersions(t *testing.T) {
 	now := time.Date(2026, 11, 9, 5, 0, 0, 0, time.UTC)
 	contextRepo := &contextRepoFake{value: researchcontext.Context{
-		SchemaVersion: researchcontext.SchemaVersion, ContextID: "ctx_diag", ContextVersion: 1,
+		ContextID: "ctx_diag", ContextVersion: 1,
 		ResearchQuestion: "诊断快照", Scope: researchcontext.ScopeStock,
 		SubjectRefs: []string{"security:600000"}, SystemAsOf: now,
 		SectionRefs: []researchcontext.SectionRef{{
-			SectionID: "profile", SectionVersion: "v1", SourceOwner: researchcontext.SourceOwnerData,
+			SectionID: "profile", SourceOwner: researchcontext.SourceOwnerData,
 			SourceRefs: []string{"data:profile:1"}, EvidenceRefs: []string{},
 			QualityStatus: researchcontext.QualityValid, Required: true, Included: true,
 			AssembledAt: now, SystemAsOf: now,
 		}},
 		QualitySummary:   researchcontext.QualitySummary{Status: researchcontext.QualityValid, ReasonCodes: []string{}},
 		IncludedSections: []string{"profile"}, OmittedSections: []researchcontext.OmittedSection{},
-		BuilderVersion: "test", CreatedAt: now,
+		CreatedAt: now,
 	}}
 	eventRepo := &eventRepoFake{value: researchevent.ResearchEvent{
 		EventID: "evt_diag", EventVersion: 1, EventType: "earnings_guidance",
