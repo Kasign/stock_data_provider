@@ -63,8 +63,6 @@ type CloseSeriesCoverageEvidence struct {
 // 来源、Provider 版本、PIT 和复权证据由 Data Authorized Reader 在返回前完整校验。
 type CloseSeriesSnapshot struct {
 	SnapshotRef           string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string

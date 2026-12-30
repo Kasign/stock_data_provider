@@ -14,7 +14,6 @@ import (
 // 只读 Data 已授权、已持久化且通过双指纹复核的盘口快照。
 const (
 	OrderBookFactsPayloadKind          = "order_book"
-	OrderBookFactsPayloadSchemaVersion = "1.0.0"
 	OrderBookLevels                    = 5
 )
 
@@ -25,8 +24,6 @@ var ErrInvalidOrderBookFactsSnapshot = errors.New("invalid order-book facts snap
 type OrderBookFactsSnapshot struct {
 	SnapshotRef           string
 	AuthorizationRef      string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string
@@ -46,12 +43,11 @@ func (snapshot OrderBookFactsSnapshot) Validate() error {
 	if !nonBlankTradingFacts(snapshot.SnapshotRef) || !nonBlankTradingFacts(snapshot.AuthorizationRef) ||
 		!nonBlankTradingFacts(snapshot.Symbol) || !nonBlankTradingFacts(snapshot.CallerRef) ||
 		!nonBlankTradingFacts(snapshot.SystemAsOf) || !nonBlankTradingFacts(snapshot.ObservedAt) ||
-		!nonBlankTradingFacts(snapshot.Source) || !nonBlankTradingFacts(snapshot.ManifestSchemaVersion) {
+		!nonBlankTradingFacts(snapshot.Source) {
 		return fmt.Errorf("%w: identity or evidence references are missing", ErrInvalidOrderBookFactsSnapshot)
 	}
-	if snapshot.PayloadKind != OrderBookFactsPayloadKind ||
-		snapshot.PayloadSchemaVersion != OrderBookFactsPayloadSchemaVersion {
-		return fmt.Errorf("%w: payload kind or schema version mismatch", ErrInvalidOrderBookFactsSnapshot)
+	if snapshot.PayloadKind != OrderBookFactsPayloadKind {
+		return fmt.Errorf("%w: payload kind mismatch", ErrInvalidOrderBookFactsSnapshot)
 	}
 	if snapshot.TradableVolumeShares <= 0 || snapshot.BidLevels != OrderBookLevels ||
 		snapshot.AskLevels != OrderBookLevels {

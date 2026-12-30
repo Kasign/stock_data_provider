@@ -14,7 +14,6 @@ import (
 // 且通过双指纹复核的 limit_pool 快照。
 const (
 	LimitPoolFactsPayloadKind          = "limit_pool"
-	LimitPoolFactsPayloadSchemaVersion = "2.0.0"
 )
 
 const (
@@ -34,8 +33,6 @@ var ErrInvalidLimitPoolFactsSnapshot = errors.New("invalid limit-pool facts snap
 type LimitPoolFactsSnapshot struct {
 	SnapshotRef           string
 	AuthorizationRef      string
-	ManifestSchemaVersion string
-	PayloadSchemaVersion  string
 	PayloadKind           string
 	CallerRef             string
 	PurposeCode           string
@@ -58,13 +55,12 @@ func (snapshot LimitPoolFactsSnapshot) Validate() error {
 	if !nonBlankTradingFacts(snapshot.SnapshotRef) || !nonBlankTradingFacts(snapshot.AuthorizationRef) ||
 		!nonBlankTradingFacts(snapshot.Symbol) || !nonBlankTradingFacts(snapshot.CallerRef) ||
 		!nonBlankTradingFacts(snapshot.SystemAsOf) || !nonBlankTradingFacts(snapshot.ObservedAt) ||
-		!nonBlankTradingFacts(snapshot.Source) || !nonBlankTradingFacts(snapshot.ManifestSchemaVersion) ||
+		!nonBlankTradingFacts(snapshot.Source) ||
 		!nonBlankTradingFacts(snapshot.TradeDate) {
 		return fmt.Errorf("%w: identity or evidence references are missing", ErrInvalidLimitPoolFactsSnapshot)
 	}
-	if snapshot.PayloadKind != LimitPoolFactsPayloadKind ||
-		snapshot.PayloadSchemaVersion != LimitPoolFactsPayloadSchemaVersion {
-		return fmt.Errorf("%w: payload kind or schema version mismatch", ErrInvalidLimitPoolFactsSnapshot)
+	if snapshot.PayloadKind != LimitPoolFactsPayloadKind {
+		return fmt.Errorf("%w: payload kind mismatch", ErrInvalidLimitPoolFactsSnapshot)
 	}
 	if snapshot.UpPoolTotal < 0 || snapshot.DownPoolTotal < 0 {
 		return fmt.Errorf("%w: pool totals must not be negative", ErrInvalidLimitPoolFactsSnapshot)
