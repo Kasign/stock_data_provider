@@ -9,7 +9,6 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/template"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
@@ -24,7 +23,7 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, "notification", Migrations()); err != nil {
+	if err := initializeNotificationSchema(ctx, db); err != nil {
 		t.Fatalf("apply Notification migrations: %v", err)
 	}
 	channelRepository, err := NewMySQLChannelConfigRepository(db)

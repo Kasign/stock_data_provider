@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/notification/template"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 func TestNotificationMariaDBTemplateRepositoryIntegration(t *testing.T) {
@@ -24,7 +23,7 @@ func TestNotificationMariaDBTemplateRepositoryIntegration(t *testing.T) {
 		t.Fatalf("open MariaDB through Platform Storage: %v", err)
 	}
 	defer db.Close()
-	if err := platformstorage.ApplyMigrations(ctx, db, "notification", Migrations()); err != nil {
+	if err := initializeNotificationSchema(ctx, db); err != nil {
 		t.Fatalf("apply Notification migrations: %v", err)
 	}
 	limits := template.Limits{MaxTemplateBytes: 8192, MaxOutputBytes: 8192, MaxPayloadDepth: 16}
