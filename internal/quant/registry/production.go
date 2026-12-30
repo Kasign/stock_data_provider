@@ -4,8 +4,7 @@ import "encoding/json"
 
 const (
 	ProductionSMA20Code             = "sma"
-	ProductionSMA20AlgorithmVersion = "sma20-decimal-exact-v1"
-	ProductionSMA20Unit             = "CNY/share"
+		ProductionSMA20Unit             = "CNY/share"
 )
 
 const productionSMA20ParametersSchema = "{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"urn:kasign:quant:sma\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"window\"],\"properties\":{\"window\":{\"type\":\"integer\",\"const\":20}}}"
@@ -25,7 +24,6 @@ func NewProductionRegistry() (*Registry, error) {
 			Tolerance:         json.RawMessage("\"0\""),
 		},
 		Range:            NumericRange{Unbounded: true},
-		AlgorithmVersion: ProductionSMA20AlgorithmVersion,
 		InputRequirements: []InputRequirement{{
 			Fields:           []string{"close"},
 			Interval:         "1d",
@@ -48,7 +46,7 @@ func NewProductionRegistry() (*Registry, error) {
 		},
 		SupportsInterval: false,
 	}
-	if err := registry.Register(entry, true); err != nil {
+	if err := registry.Register(entry); err != nil {
 		return nil, err
 	}
 	if err := registerProductionDecimalFactors(registry); err != nil {
