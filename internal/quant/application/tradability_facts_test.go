@@ -11,15 +11,15 @@ import (
 
 func validTradingFactsSnapshot() TradingFactsSnapshot {
 	return TradingFactsSnapshot{
-		SnapshotRef:           "data_snapshot:sha256:" + repeatHex(64, 'a'),
-		AuthorizationRef:      "data_authorization:opaque",
-		PayloadKind:           TradingFactsPayloadKind,
-		CallerRef:             "principal:service:researchflow",
-		PurposeCode:           TradingFactsPurposeCode,
-		SystemAsOf:            "2026-11-25T15:00:00Z",
-		Symbol:                "600519.SH",
-		TradeDate:             "2026-11-25",
-		QualityStatus:         "valid",
+		SnapshotRef:      "data_snapshot:sha256:" + repeatHex(64, 'a'),
+		AuthorizationRef: "data_authorization:opaque",
+		PayloadKind:      TradingFactsPayloadKind,
+		CallerRef:        "principal:service:researchflow",
+		PurposeCode:      TradingFactsPurposeCode,
+		SystemAsOf:       "2026-11-25T15:00:00Z",
+		Symbol:           "600519.SH",
+		TradeDate:        "2026-11-25",
+		QualityStatus:    "valid",
 		Facts: []TradingFact{
 			{Key: "risk_warning_status", Availability: tradingFactAvailable, Value: "normal"},
 			{Key: "suspension_status", Availability: tradingFactAvailable, Value: "no_suspension_event"},
