@@ -339,7 +339,7 @@ func mapQuantEnvelopes(envelopes []quantcontract.ResultEnvelope) ([]researchflow
 		mapped = append(mapped, researchflowbootstrap.ReportQuantResult{
 			ResultID: envelope.ResultID, ResultType: envelope.ResultType, Scope: envelope.Scope,
 			SecurityID: envelope.SecurityID, SystemAsOf: systemAsOf.UTC(), TradeDate: envelope.TradeDate,
-			Period: envelope.Period, AlgorithmVersion: envelope.AlgorithmVersion,
+			Period: envelope.Period,
 			ParameterFingerprint: envelope.ParameterFingerprint,
 			InputSnapshotRefs:    inputSnapshotRefs,
 			QualityStatus:        envelope.QualityStatus, ResultStatus: envelope.ResultStatus,

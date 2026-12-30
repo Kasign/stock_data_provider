@@ -36,7 +36,6 @@ type QuantResultEnvelope struct {
 	SystemAsOf           time.Time       `json:"system_as_of"`
 	TradeDate            string          `json:"trade_date,omitempty"`
 	Period               string          `json:"period"`
-	AlgorithmVersion     string          `json:"algorithm_version"`
 	ParameterFingerprint string          `json:"parameter_fingerprint"`
 	InputSnapshotRefs    []string        `json:"input_snapshot_refs"`
 	QualityStatus        string          `json:"quality_status"`
@@ -168,8 +167,7 @@ func (r *Registry) Validate(result QuantResultEnvelope, policy ValidationPolicy)
 
 func validateEnvelope(result QuantResultEnvelope, policy ValidationPolicy) error {
 	if !quantResultIDRE.MatchString(result.ResultID) || strings.TrimSpace(result.Scope) == "" ||
-		strings.TrimSpace(result.Period) == "" || strings.TrimSpace(result.AlgorithmVersion) == "" ||
-		strings.TrimSpace(result.ParameterFingerprint) == "" || strings.TrimSpace(result.AuthorizationRef) == "" {
+		strings.TrimSpace(result.Period) == "" || strings.TrimSpace(result.ParameterFingerprint) == "" || strings.TrimSpace(result.AuthorizationRef) == "" {
 		return fmt.Errorf("%w: required envelope field is empty or invalid", ErrInvalidQuantResult)
 	}
 	if !validScope(result.Scope) {

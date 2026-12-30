@@ -27,7 +27,6 @@ type ReportQuantResult struct {
 	SystemAsOf           time.Time
 	TradeDate            string
 	Period               string
-	AlgorithmVersion     string
 	ParameterFingerprint string
 	InputSnapshotRefs    []string
 	QualityStatus        string
@@ -182,7 +181,7 @@ func (s reportQuantResults) ReadResultsForRun(ctx context.Context, runRef string
 		mapped = append(mapped, resultvalidation.QuantResultEnvelope{
 			ResultID: value.ResultID, ResultType: value.ResultType, Scope: value.Scope,
 			SecurityID: value.SecurityID, SystemAsOf: value.SystemAsOf, TradeDate: value.TradeDate,
-			Period: value.Period, AlgorithmVersion: value.AlgorithmVersion,
+			Period: value.Period,
 			ParameterFingerprint: value.ParameterFingerprint,
 			InputSnapshotRefs:    inputSnapshotRefs,
 			QualityStatus:        value.QualityStatus, ResultStatus: value.ResultStatus,

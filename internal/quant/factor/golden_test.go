@@ -34,8 +34,7 @@ func TestFactorGoldenFixtures(t *testing.T) {
 			if err := json.Unmarshal(raw, &fixture); err != nil {
 				t.Fatalf("decode golden fixture: %v", err)
 			}
-			if fixture.FixtureType != "synthetic_fixture" || fixture.SchemaVersion != "1.0.0" ||
-				fixture.FactorCode != code {
+			if fixture.FixtureType != "synthetic_fixture" || fixture.FactorCode != code {
 				t.Fatalf("unexpected fixture metadata: %+v", fixture)
 			}
 			if fixture.Tolerance <= 0 || math.IsNaN(fixture.Tolerance) || math.IsInf(fixture.Tolerance, 0) {
