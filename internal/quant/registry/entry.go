@@ -78,11 +78,11 @@ type Entry struct {
 }
 
 var (
-	ErrInvalidEntry        = errors.New("invalid registry entry")
-	ErrDuplicateEntry      = errors.New("registry entry already registered")
-	ErrUnknownEntry        = errors.New("registry entry not found")
-	ErrRegistryFrozen      = errors.New("registry is frozen")
-	ErrInvalidParameters   = errors.New("invalid quant metric parameters")
+	ErrInvalidEntry      = errors.New("invalid registry entry")
+	ErrDuplicateEntry    = errors.New("registry entry already registered")
+	ErrUnknownEntry      = errors.New("registry entry not found")
+	ErrRegistryFrozen    = errors.New("registry is frozen")
+	ErrInvalidParameters = errors.New("invalid quant metric parameters")
 )
 
 var (
