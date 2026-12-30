@@ -235,7 +235,7 @@ func TestWorkerPersistsProviderDiagnosticOutputForRetryWaitStage(t *testing.T) {
 		AttemptStatus: domain.AttemptFailed, StageStatus: domain.StageRetryWait,
 		ReasonCodes: []string{"provider_unavailable"},
 		ProviderResult: &stageoutput.ProviderResult{
-			OutputType: "trend",
+			OutputType:     "trend",
 			Payload:        []byte(`{"trend":"partial_unavailable"}`),
 			QualitySummary: []byte(`{"quality":"partial_unavailable"}`),
 			DiagnosticRefs: []string{},
@@ -287,7 +287,7 @@ func TestWorkerPersistsProviderDiagnosticOutputForFailedStage(t *testing.T) {
 		AttemptStatus: domain.AttemptFailed, StageStatus: domain.StageFailed,
 		ReasonCodes: []string{"news_all_providers_skipped"},
 		ProviderResult: &stageoutput.ProviderResult{
-			OutputType: "trend",
+			OutputType:     "trend",
 			Payload:        []byte(`{"trend":"unavailable"}`),
 			QualitySummary: []byte(`{"quality":"unavailable"}`),
 			DiagnosticRefs: []string{},
@@ -420,7 +420,7 @@ func TestWorkerRejectsProviderOwnedOutputReferences(t *testing.T) {
 		AttemptStatus: domain.AttemptSucceeded, StageStatus: domain.StageSucceeded,
 		OutputRef: &ref, ProviderResult: &stageoutput.ProviderResult{
 			OutputType: "trend",
-			Payload: []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`),
+			Payload:    []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`),
 		},
 	}
 	if _, err := newWorker(t, store, result).Execute(context.Background(), "run-1", "stage-1", "attempt-new"); err == nil {

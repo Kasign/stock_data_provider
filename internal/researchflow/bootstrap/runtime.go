@@ -63,12 +63,12 @@ func (r templateOutputKindReader) OutputKind(ctx context.Context, templateRef st
 }
 
 type RuntimeConfig struct {
-	MaxWorkers           int
-	LocalWorkers         int
-	MaxReplans           int
-	BatchSize            int
-	LeaseDuration        time.Duration
-	HeartbeatInterval    time.Duration
+	MaxWorkers        int
+	LocalWorkers      int
+	MaxReplans        int
+	BatchSize         int
+	LeaseDuration     time.Duration
+	HeartbeatInterval time.Duration
 }
 
 // Runtime owns only the in-process execution lifecycle.

@@ -18,17 +18,14 @@ type notificationAdminHTTPHandler struct {
 }
 
 type notificationChannelPublishRequest struct {
-	SchemaVersion          string                                      `json:"schema_version"`
 	ExpectedCurrentVersion *int64                                      `json:"expected_current_version"`
 	Configuration          notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
 }
 
 type notificationSubscriptionWriteRequest struct {
-	SchemaVersion       string                                   `json:"schema_version"`
 	SubscriptionID      string                                   `json:"subscription_id,omitempty"`
 	Status              notificationbootstrap.SubscriptionStatus `json:"status"`
 	EventType           string                                   `json:"event_type"`
-	FilterSchemaVersion string                                   `json:"filter_schema_version,omitempty"`
 	Filters             json.RawMessage                          `json:"filters,omitempty"`
 	ChannelRef          string                                   `json:"channel_ref"`
 	TemplateID          string                                   `json:"template_id"`
@@ -37,12 +34,10 @@ type notificationSubscriptionWriteRequest struct {
 }
 
 type notificationSubscriptionResponse struct {
-	SchemaVersion string                             `json:"schema_version"`
 	Subscription  notificationbootstrap.Subscription `json:"subscription"`
 }
 
 type notificationChannelResponse struct {
-	SchemaVersion string                                      `json:"schema_version"`
 	Configuration notificationbootstrap.ChannelConfigSnapshot `json:"configuration"`
 	Digest        string                                      `json:"digest"`
 	Duplicate     bool                                        `json:"duplicate"`
@@ -127,7 +122,7 @@ func (h *notificationAdminHTTPHandler) getChannel(w http.ResponseWriter, r *http
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(notificationChannelResponse{
-		SchemaVersion: "1.0.0", Configuration: snapshot, Digest: digest,
+		Configuration: snapshot, Digest: digest,
 	})
 }
 
@@ -147,7 +142,7 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" || input.ExpectedCurrentVersion == nil || *input.ExpectedCurrentVersion < 0 {
+	if input.ExpectedCurrentVersion == nil || *input.ExpectedCurrentVersion < 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_channel_config",
 			Message: "Notification channel configuration request is invalid",
@@ -200,7 +195,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion != 0 {
+	if input.ExpectedVersion == nil || *input.ExpectedVersion != 0 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription",
 			Message: "Notification subscription request is invalid",
@@ -227,7 +222,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 	}
 	subscription := notificationbootstrap.Subscription{
 		SubscriptionID: subscriptionID, OwnerRef: "owner", Version: 1, Status: input.Status,
-		EventType: input.EventType, FilterSchemaVersion: input.FilterSchemaVersion,
+		EventType: input.EventType,
 		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
 		TemplateID: input.TemplateID, CreatedAt: now, UpdatedAt: now, EffectiveAt: effectiveAt,
 	}
@@ -274,7 +269,7 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 		})
 		return
 	}
-	if input.SchemaVersion != "1.0.0" || input.ExpectedVersion == nil || *input.ExpectedVersion < 1 {
+	if input.ExpectedVersion == nil || *input.ExpectedVersion < 1 {
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_notification_subscription_version",
 			Message: "Notification subscription version request is invalid",
@@ -308,7 +303,7 @@ func (h *notificationAdminHTTPHandler) appendSubscriptionVersion(w http.Response
 	}
 	next := notificationbootstrap.Subscription{
 		SubscriptionID: current.SubscriptionID, OwnerRef: current.OwnerRef, Version: *input.ExpectedVersion + 1,
-		Status: input.Status, EventType: input.EventType, FilterSchemaVersion: input.FilterSchemaVersion,
+		Status: input.Status, EventType: input.EventType,
 		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
 		TemplateID: input.TemplateID, CreatedAt: current.CreatedAt, UpdatedAt: now, EffectiveAt: effectiveAt,
 	}
@@ -323,7 +318,7 @@ func (h *notificationAdminHTTPHandler) writeSubscription(w http.ResponseWriter, 
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(notificationSubscriptionResponse{SchemaVersion: "1.0.0", Subscription: subscription})
+	_ = json.NewEncoder(w).Encode(notificationSubscriptionResponse{Subscription: subscription})
 }
 
 func (h *notificationAdminHTTPHandler) writeError(w http.ResponseWriter, r *http.Request, err error) {
