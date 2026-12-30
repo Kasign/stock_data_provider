@@ -118,7 +118,8 @@ func newWorkerFixture() (*workerStoreFake, StageExecutionResult) {
 	run := domain.Run{Ref: "run-1", Status: domain.RunRunning, DeadlineAt: deadline, SystemAsOf: time.Now().UTC(), CorrelationID: "corr-1"}
 	stage := domain.Stage{Ref: "stage-1", RunRef: "run-1", Code: "quant", Status: domain.StageRunning, Version: 3, AttemptNo: 1}
 	attempt := domain.Attempt{Ref: "attempt-1", StageRef: stage.Ref, Number: 1, Status: domain.AttemptRunning, LeaseOwner: "worker-1", FencingToken: 7, StartedAt: time.Now().UTC()}
-	providerResult := &stageoutput.ProviderResult{OutputType: "trend", Payload: []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
+	providerResult := &stageoutput.ProviderResult{OutputType: "trend", Payload: []byte(`{"trend":"up"}`),
+			QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
 	policyRegistry, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		panic(err)
@@ -164,7 +165,7 @@ func newWorker(t *testing.T, store *workerStoreFake, result StageExecutionResult
 func newWorkerWithExecutor(t *testing.T, store *workerStoreFake, executor StageExecutor) *Worker {
 	t.Helper()
 	registry, err := stageoutput.NewRegistry([]stageoutput.Entry{{
-		StageCode: "quant", OutputType: "trend", 
+		StageCode: "quant", OutputType: "trend",
 		PayloadSchemaRef: "schema://quant/trend", QualitySummarySchemaRef: "schema://quality/trend",
 		PayloadValidator:        stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
 		QualitySummaryValidator: stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
@@ -234,7 +235,7 @@ func TestWorkerPersistsProviderDiagnosticOutputForRetryWaitStage(t *testing.T) {
 		AttemptStatus: domain.AttemptFailed, StageStatus: domain.StageRetryWait,
 		ReasonCodes: []string{"provider_unavailable"},
 		ProviderResult: &stageoutput.ProviderResult{
-			OutputType: "trend", 
+			OutputType: "trend",
 			Payload:        []byte(`{"trend":"partial_unavailable"}`),
 			QualitySummary: []byte(`{"quality":"partial_unavailable"}`),
 			DiagnosticRefs: []string{},
@@ -259,8 +260,8 @@ func TestWorkerPersistsProviderOutputForDegradedStage(t *testing.T) {
 		QualityStatus: "degraded",
 		ReasonCodes:   []string{"quant_strategy_not_evaluable"},
 		ProviderResult: &stageoutput.ProviderResult{
-			OutputType:     "trend",
-			
+			OutputType: "trend",
+
 			Payload:        []byte(`{"trend":"not_evaluable"}`),
 			QualitySummary: []byte(`{"quality":"degraded"}`),
 			DiagnosticRefs: []string{},
@@ -286,7 +287,7 @@ func TestWorkerPersistsProviderDiagnosticOutputForFailedStage(t *testing.T) {
 		AttemptStatus: domain.AttemptFailed, StageStatus: domain.StageFailed,
 		ReasonCodes: []string{"news_all_providers_skipped"},
 		ProviderResult: &stageoutput.ProviderResult{
-			OutputType: "trend", 
+			OutputType: "trend",
 			Payload:        []byte(`{"trend":"unavailable"}`),
 			QualitySummary: []byte(`{"quality":"unavailable"}`),
 			DiagnosticRefs: []string{},
@@ -383,7 +384,7 @@ func TestWorkerExecuteClaimsExecutesAndCommits(t *testing.T) {
 	captured := &StageExecutionRequest{}
 	executor := workerExecutorFake{result: result, captured: captured}
 	registry, err := stageoutput.NewRegistry([]stageoutput.Entry{{
-		StageCode: "quant", OutputType: "trend", 
+		StageCode: "quant", OutputType: "trend",
 		PayloadSchemaRef: "schema://quant/trend", QualitySummarySchemaRef: "schema://quality/trend",
 		PayloadValidator:        stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
 		QualitySummaryValidator: stageoutput.ValidatorFunc(func(json.RawMessage) error { return nil }),
@@ -418,7 +419,7 @@ func TestWorkerRejectsProviderOwnedOutputReferences(t *testing.T) {
 	result := StageExecutionResult{
 		AttemptStatus: domain.AttemptSucceeded, StageStatus: domain.StageSucceeded,
 		OutputRef: &ref, ProviderResult: &stageoutput.ProviderResult{
-			OutputType: "trend", 
+			OutputType: "trend",
 			Payload: []byte(`{"trend":"up"}`), QualitySummary: []byte(`{"quality":"valid"}`),
 		},
 	}
