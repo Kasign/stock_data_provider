@@ -1,11 +1,10 @@
 # SRV-CTR-002 Owner Session HTTP API 契约
 
 - 契约编号：SRV-CTR-002
-- 契约版本：1.3.0
 - 状态：freeze-ready（待项目负责人确认冻结）
 - 生产方：Root Server（HTTP Handler、Cookie、Session Middleware、路由认证矩阵）
 - 消费者：WebUI；部署者
-- 依赖：PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003 1.1.0、GOV-CTR-004
+- 依赖：PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003、GOV-CTR-004
 - 范围：单一 Owner 的浏览器登录态，不定义 Researchflow 业务 API，也不定义领域资源授权策略。
 
 ## 1. 目标与硬边界
@@ -44,10 +43,10 @@ Root Server 同源 API 前缀固定为 `/api/owner`：
 `GET /api/owner/setup`
 
 - anonymous，只读返回当前 WebUI 应展示的认证模式；响应不包含 Credential、密码哈希或 Session 材料。
-- 数据库尚无 Owner Credential 且 `OWNER_PASSWORD_SETUP_ENABLED=true` 时返回 `{"schema_version":"1.0.0","mode":"setup_required"}`；配置为 false 时返回 `setup_blocked`。
-- 已有 Credential 且 `password_login_enabled=false` 时返回 `{"schema_version":"1.0.0","mode":"open"}`；WebUI 应直接创建免密 Session。
-- 已有 Credential 且启动配置 `OWNER_SESSION_RESET_REQUIRED=true` 时返回 `{"schema_version":"1.0.0","mode":"reset_required"}`。
-- 已有 Credential 且启动配置为 false 时返回 `{"schema_version":"1.0.0","mode":"login"}`。
+- 数据库尚无 Owner Credential 且 `OWNER_PASSWORD_SETUP_ENABLED=true` 时返回 `{"mode":"setup_required"}`；配置为 false 时返回 `setup_blocked`。
+- 已有 Credential 且 `password_login_enabled=false` 时返回 `{"mode":"open"}`；WebUI 应直接创建免密 Session。
+- 已有 Credential 且启动配置 `OWNER_SESSION_RESET_REQUIRED=true` 时返回 `{"mode":"reset_required"}`。
+- 已有 Credential 且启动配置为 false 时返回 `{"mode":"login"}`。
 - 必须设置 `Cache-Control: no-store`。
 
 `POST /api/owner/setup`
@@ -89,7 +88,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 - 登录由 Server 从 RemoteAddr 取得来源 IP；仅在显式可信代理配置下解析转发链，不默认信任 X-Forwarded-For。
 - 成功：HTTP 200，发放 HttpOnly Session Cookie；JSON：
   ```json
-  {"schema_version":"1.0.0","authenticated":true,"csrf_token":"<csrf-token>","expires_at":"<RFC3339Nano UTC>"}
+  {"authenticated":true,"csrf_token":"<csrf-token>","expires_at":"<RFC3339Nano UTC>"}
   ```
 - 失败凭证统一返回 401，不泄露 Owner Credential 是否存在；限流拒绝按 PLAT-CTR-001 的稳定错误投影返回 429，并提供 Retry-After（若可确定）。
 - 登录成功后立即提供 CSRF Token，避免首次状态变更必须额外猜测接口。
@@ -99,7 +98,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 `GET /api/owner/session`
 
 - 只接受 owner_session；必须完成 Cookie、Session、CredentialVersion 校验。
-- 返回 HTTP 200：`{"schema_version":"1.0.0","authenticated":true,"expires_at":"<RFC3339Nano UTC>"}`。
+- 返回 HTTP 200：`{"authenticated":true,"expires_at":"<RFC3339Nano UTC>"}`。
 - 不返回 CSRF Token；不得返回 Session Token、摘要或 CredentialVersion。
 - 未认证/过期返回 401。
 
@@ -169,7 +168,7 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 4. 已登录 Session 的所有非安全方法必须由 Platform `CSRFSafeSessionStore` 在原子 Touch 操作中比较 CSRF Digest；错误/缺失 CSRF 不得刷新 idle TTL。首次设置/强制重设是尚未建立新 Session 的例外，只要求精确 Origin/Host 校验。
 5. Session 请求必须校验 Host 与配置 PublicOrigin；非安全方法必须有恰好一个匹配 Origin。登录也执行同等 Origin/Host 校验以防 Login CSRF。
 6. GET/HEAD/OPTIONS 不得执行任何业务状态变更。CSRF Token 恢复属于凭证状态变更，必须使用专用 POST 端点，不得借 GET 执行。
-7. `POST /api/owner/session/csrf` 是唯一 CSRF 恢复例外：只接受有效 owner_session Cookie，必须严格校验恰好一个匹配的 Origin 和 Host，并通过 Platform 原子操作确认 Session 有效、替换 CSRF Digest。该端点不要求旧 CSRF Header（因为页面刷新后 Token 已丢失），但不得执行其他业务状态变更；其防跨站依据是强制 Origin/Host 校验与同源部署。返回 `{"schema_version":"1.0.0","csrf_token":"<csrf-token>"}`。新登录和 Session 轮换响应直接返回新 CSRF Token；页面刷新后 WebUI 使用此端点恢复内存 Token。该端点不得 Touch 后才验证 CSRF。
+7. `POST /api/owner/session/csrf` 是唯一 CSRF 恢复例外：只接受有效 owner_session Cookie，必须严格校验恰好一个匹配的 Origin 和 Host，并通过 Platform 原子操作确认 Session 有效、替换 CSRF Digest。该端点不要求旧 CSRF Header（因为页面刷新后 Token 已丢失），但不得执行其他业务状态变更；其防跨站依据是强制 Origin/Host 校验与同源部署。返回 `{"csrf_token":"<csrf-token>"}`。新登录和 Session 轮换响应直接返回新 CSRF Token；页面刷新后 WebUI 使用此端点恢复内存 Token。该端点不得 Touch 后才验证 CSRF。
 
 ## 5. 错误、审计与隐私
 
@@ -206,7 +205,6 @@ CSRF 请求头默认是 `X-CSRF-Token`。Server 可通过 `OWNER_SESSION_CSRF_HE
 
 - 为每个 JSON 请求/响应建立独立 Schema/Golden，统一放在 `doc/server/schema/SRV-CTR-002/` 与 `doc/server/golden/SRV-CTR-002/`。
 - OpenAPI 权威文件为 `doc/server/openapi/owner-session.openapi.yaml`；它只描述本契约路由，不合并/复用已退役旧 Analysis API Schema。
-- DTO schema_version 固定 1.0.0；本次 1.3.0 新增免密 Session 与密码登录开关 DTO，并扩展 setup 状态，不改变既有 Session DTO Schema。
 - 任何路径、方法、字段、认证矩阵、Cookie/CSRF/Origin 语义或错误语义的非兼容变化必须升级 SRV-CTR-002 主版本并评估 WebUI 迁移。
 - 当前定义不等于实现已完成；实现符合性必须通过 Schema/Golden、HTTP 集成测试、真实 MariaDB/Redis、Nginx 同源部署验收。
 
