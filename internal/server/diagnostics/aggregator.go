@@ -20,8 +20,8 @@ type Readiness struct {
 
 // Report is the current Server HTTP diagnostics representation.
 type Report struct {
-	Diagnostics   platformdiagnostics.Report `json:"diagnostics"`
-	Readiness     Readiness                  `json:"readiness"`
+	Diagnostics platformdiagnostics.Report `json:"diagnostics"`
+	Readiness   Readiness                  `json:"readiness"`
 }
 
 // Aggregator delegates execution, limits, panic recovery and status aggregation
