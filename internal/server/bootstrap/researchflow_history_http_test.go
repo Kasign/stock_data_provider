@@ -36,7 +36,7 @@ func TestResearchflowHistoryRouteReturnsOwnerRunSummariesAndCursor(t *testing.T)
 		Items: []researchflowbootstrap.RunHistoryItem{{
 			RunRef: "run-history-1", Status: researchflowbootstrap.RunStatusFailed,
 			TemplateRef: "quant.research",
-			SystemAsOf: now.Add(-time.Hour), CreatedAt: now, ResultAvailable: true,
+			SystemAsOf:  now.Add(-time.Hour), CreatedAt: now, ResultAvailable: true,
 		}},
 		NextCursor: &next,
 	}}

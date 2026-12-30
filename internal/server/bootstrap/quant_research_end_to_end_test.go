@@ -27,13 +27,13 @@ func TestQuantResearchEndToEndFactorAndRiskResultsAssociateToSameRun(t *testing.
 		t.Fatalf("Factor Stage over real data failed: %v", err)
 	}
 	factorPayload, err := json.Marshal(quantstage.FactorBatchOutput{
-		Results:       []quantstage.FactorOutput{factorOutput},
+		Results: []quantstage.FactorOutput{factorOutput},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	factorQualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
-		Results:       []quantstage.FactorQualitySummary{factorQuality},
+		Results: []quantstage.FactorQualitySummary{factorQuality},
 	})
 	if err != nil {
 		t.Fatal(err)

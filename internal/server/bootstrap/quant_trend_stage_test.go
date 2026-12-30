@@ -60,7 +60,7 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 	t.Helper()
 	return &quantTrendStageAdapterStub{
 		output: quantstage.TrendOutput{
-			ResultID: quantTrendTestResultID,
+			ResultID:    quantTrendTestResultID,
 			SnapshotRef: quantTrendTestSnapshotRef, ResultStatus: "completed",
 			Result: trend.Result{
 				TrendCode: trend.CloseTrendCode, Direction: trend.DirectionBullish,
@@ -71,7 +71,7 @@ func validQuantTrendStageAdapterStub(t *testing.T) *quantTrendStageAdapterStub {
 			},
 		},
 		quality: quantstage.TrendQualitySummary{
-			TrendCode: trend.CloseTrendCode,
+			TrendCode:     trend.CloseTrendCode,
 			QualityStatus: "valid", ResultQualityStatus: "valid", CalendarQualityStatus: "valid",
 			ExpectedTradingDays: 61, ObservedBars: 61, MinimumRequiredBars: 20, CoverageSufficient: true,
 		},

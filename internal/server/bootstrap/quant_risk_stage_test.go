@@ -39,7 +39,7 @@ func (stub *quantRiskContractAdapterStub) Execute(_ context.Context, _ quantstag
 func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 	return &quantRiskContractAdapterStub{
 		output: quantstage.RiskOutput{
-			ResultID: quantRiskTestResultID,
+			ResultID:     quantRiskTestResultID,
 			ResultStatus: "rejected", MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 			Decision: risk.Decision{
 				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
@@ -55,7 +55,7 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 		},
 		quality: quantstage.RiskQualitySummary{
 			RuleSetVersion: risk.TradabilityRuleSetVersion,
-			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			QualityStatus:  "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}
