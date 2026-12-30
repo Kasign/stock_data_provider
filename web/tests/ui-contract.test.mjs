@@ -2305,18 +2305,18 @@ test("全市场分页行情只调用分页概览 API 并正确展示覆盖与质
 
 test("市场股票与情绪历史 API 封装保持真实接口契约", () => {
   assert.match(apiClient, /export function getMarketStocks/);
-  assert.match(apiClient, /\/api\/v1\/market\/stocks\?/);
+  assert.match(apiClient, /\/api\/market\/stocks\?/);
   assert.match(apiClient, /page_size: String\(normalizedPageSize\)/);
   assert.match(apiClient, /export function getMarketSentiment\(/);
-  assert.match(apiClient, /\/api\/v1\/market\/sentiment/);
+  assert.match(apiClient, /\/api\/market\/sentiment/);
   assert.match(apiClient, /export function getMarketSentimentHistory/);
-  assert.match(apiClient, /\/api\/v1\/market\/sentiment\/history\?/);
-  assert.match(marketHTTPServer, /register\("GET \/api\/v1\/market\/stocks"/);
-  assert.match(marketHTTPServer, /register\("GET \/api\/v1\/market\/sentiment"/);
-  assert.match(marketHTTPServer, /register\("GET \/api\/v1\/market\/sentiment\/history"/);
-  assert.match(marketOpenAPI, /\/api\/v1\/market\/stocks:/);
-  assert.match(marketOpenAPI, /\/api\/v1\/market\/sentiment:/);
-  assert.match(marketOpenAPI, /\/api\/v1\/market\/sentiment\/history:/);
+  assert.match(apiClient, /\/api\/market\/sentiment\/history\?/);
+  assert.match(marketHTTPServer, /register\("GET \/api\/market\/stocks"/);
+  assert.match(marketHTTPServer, /register\("GET \/api\/market\/sentiment"/);
+  assert.match(marketHTTPServer, /register\("GET \/api\/market\/sentiment\/history"/);
+  assert.match(marketOpenAPI, /\/api\/market\/stocks:/);
+  assert.match(marketOpenAPI, /\/api\/market\/sentiment:/);
+  assert.match(marketOpenAPI, /\/api\/market\/sentiment\/history:/);
   assert.match(html, /id="market-sentiment-history-start"/);
   assert.match(html, /id="market-sentiment-history-end"/);
   assert.match(app, /getMarketSentimentHistory/);
