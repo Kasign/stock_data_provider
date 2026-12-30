@@ -63,7 +63,7 @@ func (f *backtestWarmupReaderFake) GetDailyBars(_ context.Context, query app.Dai
 			Symbol: query.Symbol, TradeDate: date, Period: "1d",
 			AdjustmentBasis: app.AdjustmentNone, Source: "eastmoney",
 			SourceVersion: "eastmoney-stock-api-v1",
-			FetchedAt: f.cutoff.Add(-time.Hour), NormalizedAt: f.cutoff.Add(-time.Minute),
+			FetchedAt:     f.cutoff.Add(-time.Hour), NormalizedAt: f.cutoff.Add(-time.Minute),
 			QualityStatus: app.QualityValid,
 			ExactValues: &app.DailyBarExactValues{
 				Open: open, High: high, Low: low, Close: closeValue,

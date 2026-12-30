@@ -81,7 +81,7 @@ type AccessRequest struct {
 	Now         time.Time
 }
 
-// DecodePolicyVersion 保持日线数据类的历史语义：只接受 dailybars-access。
+// DecodePolicyVersion 默认按日线数据类策略引用解码：只接受 dailybars-access。
 // 需要其他数据类时使用 DecodePolicyVersionFor，避免调用方误用默认引用。
 func DecodePolicyVersion(value PolicyVersion) (DataAccessPolicy, error) {
 	return DecodePolicyVersionFor(value, DailyBarsPolicyRef)

@@ -41,7 +41,7 @@ type ResearchflowDependencies struct {
 	TradingFactsPreparer             quantcontract.TradingFactsPreparer
 	OrderBookFactsPreparer           quantcontract.OrderBookFactsPreparer
 	LimitPoolFactsPreparer           quantcontract.LimitPoolFactsPreparer
-	DailyBarsPreparer                marketdataapp.DailyBarsV2Reader
+	DailyBarsPreparer                marketdataapp.DailyBarsReader
 	OrderBookSnapshotCreator         quantcontract.OrderBookSnapshotCreator
 	OrderBookFactsReader             quantcontract.OrderBookFactsReader
 	LimitPoolSnapshotCreator         quantcontract.LimitPoolSnapshotCreator
@@ -64,7 +64,7 @@ type ResearchflowCapabilities struct {
 	tradingFactsPreparer             quantcontract.TradingFactsPreparer
 	orderBookFactsPreparer           quantcontract.OrderBookFactsPreparer
 	limitPoolFactsPreparer           quantcontract.LimitPoolFactsPreparer
-	dailyBarsPreparer                marketdataapp.DailyBarsV2Reader
+	dailyBarsPreparer                marketdataapp.DailyBarsReader
 	dailyBarsBacktestCreator         quantcontract.DailyBarsBacktestSnapshotCreator
 	dailyBarsBacktestReader          quantcontract.DailyBarsBacktestSnapshotReader
 	researchDataSnapshotCreator      quantcontract.ResearchDataSnapshotCreator
@@ -370,7 +370,7 @@ func (c *ResearchflowCapabilities) PrepareRunInputs(ctx context.Context, paramet
 			sort.Strings(symbols)
 			for _, symbol := range symbols {
 				window := windows[symbol]
-				snapshot, err := c.dailyBarsPreparer.GetDailyBarsV2(ctx, marketdataapp.DailyBarsQuery{
+				snapshot, err := c.dailyBarsPreparer.GetDailyBars(ctx, marketdataapp.DailyBarsQuery{
 					Symbol: symbol, StartDate: window.start, EndDate: window.end, Limit: window.limit,
 					AdjustmentBasis:        marketdataapp.AdjustmentNone,
 					SystemObservedAtCutoff: nil,

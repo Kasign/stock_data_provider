@@ -307,12 +307,12 @@ type quantCapabilityDailyBarsPreparer struct {
 	errorsBySymbol map[string]error
 }
 
-func (p *quantCapabilityDailyBarsPreparer) GetDailyBarsV2(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsV2Snapshot, error) {
+func (p *quantCapabilityDailyBarsPreparer) GetDailyBars(_ context.Context, query marketdataapp.DailyBarsQuery) (marketdataapp.DailyBarsSnapshot, error) {
 	p.queries = append(p.queries, query)
 	if err := p.errorsBySymbol[query.Symbol]; err != nil {
-		return marketdataapp.DailyBarsV2Snapshot{}, err
+		return marketdataapp.DailyBarsSnapshot{}, err
 	}
-	return marketdataapp.DailyBarsV2Snapshot{}, p.err
+	return marketdataapp.DailyBarsSnapshot{}, p.err
 }
 
 func TestPrepareRunInputsPreparesHistoricalFactsButSkipsCurrentOrderBook(t *testing.T) {

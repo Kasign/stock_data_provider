@@ -88,7 +88,7 @@ func TestDailyBarsAsOfIncludesCarryInAdjustmentFactorBeforeRequestedStart(t *tes
 		Open: 10, High: 11, Low: 9, Close: 10,
 		Source: source, SourceVersion: sourceVersion,
 		AdjustmentBasis: model.AdjustmentNone,
-		FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
+		FetchedAt:       fetchedAt, NormalizedAt: fetchedAt,
 		QualityStatus: model.QualityValid,
 	}
 	if err := store.UpsertBars(ctx, []model.DailyBar{bar}); err != nil {
