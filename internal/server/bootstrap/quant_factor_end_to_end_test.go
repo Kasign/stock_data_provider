@@ -403,13 +403,13 @@ func TestQuantFactorStageEndToEndResultIDBindsResearchflowRunStage(t *testing.T)
 		t.Fatalf("Factor Stage execution over a real Data Snapshot failed: %v", err)
 	}
 	payload, err := json.Marshal(quantstage.FactorBatchOutput{
-		Results:       []quantstage.FactorOutput{output},
+		Results: []quantstage.FactorOutput{output},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	qualityPayload, err := json.Marshal(quantstage.FactorBatchQualitySummary{
-		Results:       []quantstage.FactorQualitySummary{quality},
+		Results: []quantstage.FactorQualitySummary{quality},
 	})
 	if err != nil {
 		t.Fatal(err)
