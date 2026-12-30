@@ -41,7 +41,7 @@ func factorManifestInput(t *testing.T, metric factor.DecimalQuantMetric) manifes
 		TradeDate: "2026-11-23", Period: metric.Period,
 		QualityStatus: "valid", ResultStatus: "completed",
 		ParameterFingerprint: "sha256:factor-parameters",
-		SystemAsOf: asOf, InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
+		SystemAsOf:           asOf, InputSnapshotRefs: []string{"data_snapshot:sha256:" + strings.Repeat("a", 64)},
 	}
 }
 
