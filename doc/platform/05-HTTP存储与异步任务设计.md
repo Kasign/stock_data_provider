@@ -19,13 +19,13 @@
 
 ## 2. 存储原语
 
-`internal/platform/storage` 负责共享 SQL/Redis 资源生命周期、Ping、Migration Runner、锁和通用存储错误分类。
+`internal/platform/storage` 负责共享 SQL/Redis 资源生命周期、Ping 和通用存储错误分类。
 
 - MariaDB 是领域持久化事实源；Redis 仅用于明确允许丢失或可重建的短期状态。
-- 每个领域模块拥有自己的 Repository、表结构、Migration 定义、保留策略和领域事务。
+- 每个领域模块拥有自己的 Repository、当前完整 Schema Statements、保留策略和领域事务。
 - Platform 不拥有领域表，不创建万能 Repository，不把领域 SQL 放入公共包。
 - Server Bootstrap 创建共享连接池并装配模块；模块不得重复创建共享 DB/Redis 连接池。
-- Migration 启用/禁用、checksum、历史记录、物理 Schema Readiness 和领域存储可用性必须分别验收。
+- 当前 Schema 初始化、物理 Schema 校验和领域存储可用性必须分别验收；不维护 Migration 版本、历史记录、checksum 或迁移锁。
 
 ## 3. 异步执行所有权
 
@@ -43,5 +43,5 @@
 - 请求取消必须传递到 HTTP Client/DB 调用；超时与取消不能被包装成成功或空结果。
 - Worker 停止不等于任务已完成；领域状态机负责确认 Attempt 停止、fencing 和终态提交。
 - Redis 不可用时，不能把依赖 Redis 的 Session/限流操作降级为放行。
-- Migration 部分失败必须保留可诊断状态；不得在未确认版本和 Schema 时静默继续启动。
+- Schema 初始化部分失败必须停止启动；不尝试自动恢复历史 Migration。个人数据库可清理重建后重新初始化。
 - Server 按依赖逆序释放资源；后台 Worker/Relay 必须先停止接收新任务并完成约定的 Drain。
