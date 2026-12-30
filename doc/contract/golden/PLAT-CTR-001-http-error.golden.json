@@ -10,7 +10,6 @@
         "X-Request-ID": "req_validation_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "validation",
           "code": "server.invalid_request",
@@ -30,7 +29,6 @@
         "X-Request-ID": "req_size_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "validation",
           "code": "server.request_too_large",
@@ -49,7 +47,6 @@
         "X-Request-ID": "req_media_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "validation",
           "code": "server.unsupported_media_type",
@@ -68,7 +65,6 @@
         "X-Request-ID": "req_auth_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "unauthenticated",
           "code": "auth.missing_credentials",
@@ -87,7 +83,6 @@
         "X-Request-ID": "req_forbidden_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "forbidden",
           "code": "auth.permission_denied",
@@ -106,7 +101,6 @@
         "X-Request-ID": "req_not_found_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "not_found",
           "code": "resource.not_found",
@@ -125,7 +119,6 @@
         "X-Request-ID": "req_conflict_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "conflict",
           "code": "request.conflict",
@@ -145,7 +138,6 @@
         "Retry-After": "1"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "unavailable",
           "code": "server.overloaded",
@@ -164,7 +156,6 @@
         "X-Request-ID": "req_timeout_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "timeout",
           "code": "dependency.timeout",
@@ -183,7 +174,6 @@
         "X-Request-ID": "req_internal_001"
       },
       "body": {
-        "schema_version": "1.0.0",
         "error": {
           "class": "internal",
           "code": "server.invalid_fault",
