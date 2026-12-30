@@ -2,7 +2,7 @@ package repository
 
 import "context"
 
-func applyMigrationsForTest(ctx context.Context, store *Store) error {
+func applySchemaForTest(ctx context.Context, store *Store) error {
 	if store == nil || store.db == nil {
 		return nil
 	}

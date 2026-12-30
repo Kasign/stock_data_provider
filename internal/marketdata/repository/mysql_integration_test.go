@@ -27,7 +27,7 @@ func TestMariaDBRevisionPersistenceAndPointInTimeQueries(t *testing.T) {
 		store.Close()
 		t.Fatalf("initialize current schema: %v", err)
 	}
-	if err := platformstorage.ApplyMigrations(ctx, store.db, MigrationNamespace, MigrationDefinitions()); err != nil {
+	if err := applySchemaForTest(ctx, store); err != nil {
 		store.Close()
 		t.Fatalf("repeat schema initialization: %v", err)
 	}

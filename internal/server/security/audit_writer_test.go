@@ -144,12 +144,3 @@ func TestSQLSecurityAuditWriterRequiresDatabase(t *testing.T) {
 		t.Fatal("nil writer Write() error = nil")
 	}
 }
-
-func TestSecurityAuditMigrationsExposeOneVersionedSchema(t *testing.T) {
-	migrations := SecurityAuditMigrations()
-	if len(migrations) != 1 || migrations[0].Version != 1 ||
-		migrations[0].Description == "" || len(migrations[0].Statements) != 1 ||
-		!strings.Contains(migrations[0].Statements[0], securityAuditTable) {
-		t.Fatalf("invalid Security Audit migrations: %+v", migrations)
-	}
-}
