@@ -33,40 +33,40 @@ func TestOpenAPIContainsOnlyDataRoutesAndNoRetiredDataAuthentication(t *testing.
 	// Keep this route inventory aligned with Data InProcessHandler(). A mismatch means
 	// either an HTTP route is undocumented or an OpenAPI operation is stale.
 	expected := map[string]map[string]bool{
-		"/api/v1/quotes/{symbol}":                      {"get": true},
-		"/api/v1/market/quotes":                        {"get": true},
-		"/api/v1/market/stocks":                        {"get": true},
-		"/api/v1/bars/{symbol}/daily":                  {"get": true},
-		"/api/v1/bundles/{symbol}":                     {"get": true},
-		"/api/v1/data-sources":                         {"get": true},
-		"/api/v1/data-sources/diagnostics":             {"get": true},
-		"/api/v1/data-sources/probe":                   {"post": true},
-		"/api/v1/data-sources/probe/history":           {"get": true},
-		"/api/v1/market/sectors":                       {"get": true},
-		"/api/v1/market/indices":                       {"get": true},
-		"/api/v1/market/valuations":                    {"get": true},
-		"/api/v1/market/index-catalog":                 {"get": true},
-		"/api/v1/market/indices/{symbol}/constituents": {"get": true},
-		"/api/v1/market/indices/{symbol}/daily":        {"get": true},
-		"/api/v1/market/capital-flow":                  {"get": true},
-		"/api/v1/market/breadth":                       {"get": true},
-		"/api/v1/market/sentiment":                     {"get": true},
-		"/api/v1/market/sentiment/history":             {"get": true},
-		"/api/v1/market/hot-stocks":                    {"get": true},
-		"/api/v1/market/limit-pools":                   {"get": true},
-		"/api/v1/market/dragon-tiger":                  {"get": true},
-		"/api/v1/market/trading-calendar":              {"get": true},
-		"/api/v1/market/latest-trading-day":            {"get": true},
-		"/api/v1/market/session":                       {"get": true},
-		"/api/v1/stocks/search":                        {"get": true},
-		"/api/v1/stocks/{symbol}/trading-status":       {"get": true},
-		"/api/v1/stocks/{symbol}/price-limit-rule":     {"get": true},
-		"/api/v1/stocks/{symbol}/profile":              {"get": true},
-		"/api/v1/stocks/{symbol}/boards":               {"get": true},
-		"/api/v1/stocks/{symbol}/announcements":        {"get": true},
-		"/api/v1/stocks/{symbol}/fundamentals":         {"get": true},
-		"/api/v1/stocks/{symbol}/chip-distribution":    {"get": true},
-		"/api/v1/stocks/{symbol}/capital-flow":         {"get": true},
+		"/api/quotes/{symbol}":                      {"get": true},
+		"/api/market/quotes":                        {"get": true},
+		"/api/market/stocks":                        {"get": true},
+		"/api/bars/{symbol}/daily":                  {"get": true},
+		"/api/bundles/{symbol}":                     {"get": true},
+		"/api/data-sources":                         {"get": true},
+		"/api/data-sources/diagnostics":             {"get": true},
+		"/api/data-sources/probe":                   {"post": true},
+		"/api/data-sources/probe/history":           {"get": true},
+		"/api/market/sectors":                       {"get": true},
+		"/api/market/indices":                       {"get": true},
+		"/api/market/valuations":                    {"get": true},
+		"/api/market/index-catalog":                 {"get": true},
+		"/api/market/indices/{symbol}/constituents": {"get": true},
+		"/api/market/indices/{symbol}/daily":        {"get": true},
+		"/api/market/capital-flow":                  {"get": true},
+		"/api/market/breadth":                       {"get": true},
+		"/api/market/sentiment":                     {"get": true},
+		"/api/market/sentiment/history":             {"get": true},
+		"/api/market/hot-stocks":                    {"get": true},
+		"/api/market/limit-pools":                   {"get": true},
+		"/api/market/dragon-tiger":                  {"get": true},
+		"/api/market/trading-calendar":              {"get": true},
+		"/api/market/latest-trading-day":            {"get": true},
+		"/api/market/session":                       {"get": true},
+		"/api/stocks/search":                        {"get": true},
+		"/api/stocks/{symbol}/trading-status":       {"get": true},
+		"/api/stocks/{symbol}/price-limit-rule":     {"get": true},
+		"/api/stocks/{symbol}/profile":              {"get": true},
+		"/api/stocks/{symbol}/boards":               {"get": true},
+		"/api/stocks/{symbol}/announcements":        {"get": true},
+		"/api/stocks/{symbol}/fundamentals":         {"get": true},
+		"/api/stocks/{symbol}/chip-distribution":    {"get": true},
+		"/api/stocks/{symbol}/capital-flow":         {"get": true},
 	}
 	paths, ok := document["paths"].(map[string]any)
 	if !ok {
@@ -592,16 +592,16 @@ func TestOpenAPIDocumentsHandlerParameterBounds(t *testing.T) {
 		method  string
 		phrases []string
 	}{
-		{"/api/v1/market/indices/{symbol}/daily", "get", []string{"10 年 / 3660 个自然日"}},
-		{"/api/v1/market/trading-calendar", "get", []string{"3660 calendar days"}},
-		{"/api/v1/market/sentiment", "get", []string{"historical date is rejected by this endpoint", "Use GET /api/v1/market/sentiment/history to read persisted historical snapshots"}},
-		{"/api/v1/market/valuations", "get", []string{"100-token cap applies before deduplication", "normalized duplicate symbols are deduplicated", "empty tokens are rejected"}},
-		{"/api/v1/market/indices/{symbol}/constituents", "get", []string{"as_of 仅支持自动选择来源或 source=tushare", "指定 source=hithink 时会被拒绝"}},
-		{"/api/v1/market/sentiment/history", "get", []string{"366 calendar days", "1..500", "default of 366"}},
-		{"/api/v1/stocks/{symbol}/fundamentals", "get", []string{"2007 through the current calendar year", "single non-future RFC3339 timestamp"}},
-		{"/api/v1/market/session", "get", []string{"single RFC3339 timestamp"}},
-		{"/api/v1/market/capital-flow", "get", []string{"inclusive and capped at 2000 calendar days", "end must not be later than the current Asia/Shanghai calendar date"}},
-		{"/api/v1/data-sources/probe", "post", []string{"8 KiB", "恰好包含一个 JSON 对象", "未知字段拒绝", "必须同时提供", "最多 31 个自然日", "结束日期不能晚于今日"}},
+		{"/api/market/indices/{symbol}/daily", "get", []string{"10 年 / 3660 个自然日"}},
+		{"/api/market/trading-calendar", "get", []string{"3660 calendar days"}},
+		{"/api/market/sentiment", "get", []string{"historical date is rejected by this endpoint", "Use GET /api/market/sentiment/history to read persisted historical snapshots"}},
+		{"/api/market/valuations", "get", []string{"100-token cap applies before deduplication", "normalized duplicate symbols are deduplicated", "empty tokens are rejected"}},
+		{"/api/market/indices/{symbol}/constituents", "get", []string{"as_of 仅支持自动选择来源或 source=tushare", "指定 source=hithink 时会被拒绝"}},
+		{"/api/market/sentiment/history", "get", []string{"366 calendar days", "1..500", "default of 366"}},
+		{"/api/stocks/{symbol}/fundamentals", "get", []string{"2007 through the current calendar year", "single non-future RFC3339 timestamp"}},
+		{"/api/market/session", "get", []string{"single RFC3339 timestamp"}},
+		{"/api/market/capital-flow", "get", []string{"inclusive and capped at 2000 calendar days", "end must not be later than the current Asia/Shanghai calendar date"}},
+		{"/api/data-sources/probe", "post", []string{"8 KiB", "恰好包含一个 JSON 对象", "未知字段拒绝", "必须同时提供", "最多 31 个自然日", "结束日期不能晚于今日"}},
 	}
 	for _, check := range checks {
 		pathItem, ok := paths[check.path].(map[string]any)
@@ -641,39 +641,39 @@ func TestOpenAPIParameterInventoryMatchesReviewedHandlerMatrix(t *testing.T) {
 		t.Fatal("OpenAPI paths object missing")
 	}
 	expected := map[string][]string{
-		"GET /api/v1/market/quotes":                        {"symbols@query!required"},
-		"GET /api/v1/quotes/{symbol}":                      {"symbol@path!required"},
-		"GET /api/v1/bars/{symbol}/daily":                  {"symbol@path!required", "start@query!optional", "end@query!optional", "limit@query!optional", "adjustment@query!optional", "as_of@query!optional"},
-		"GET /api/v1/bundles/{symbol}":                     {"symbol@path!required", "lookback_days@query!optional", "adjustment@query!optional", "as_of@query!optional"},
-		"POST /api/v1/data-sources/probe":                  {},
-		"GET /api/v1/data-sources/probe/history":           {"limit@query!optional"},
-		"GET /api/v1/data-sources/diagnostics":             {},
-		"GET /api/v1/data-sources":                         {},
-		"GET /api/v1/stocks/search":                        {"q@query!required", "limit@query!optional"},
-		"GET /api/v1/stocks/{symbol}/announcements":        {"symbol@path!required", "start_date@query!optional", "end_date@query!optional", "page@query!optional", "page_size@query!optional"},
-		"GET /api/v1/stocks/{symbol}/profile":              {"symbol@path!required"},
-		"GET /api/v1/stocks/{symbol}/price-limit-rule":     {"symbol@path!required", "date@query!required"},
-		"GET /api/v1/stocks/{symbol}/trading-status":       {"symbol@path!required", "date@query!required", "as_of@query!optional"},
-		"GET /api/v1/stocks/{symbol}/fundamentals":         {"symbol@path!required", "year@query!required", "quarter@query!required", "as_of@query!optional"},
-		"GET /api/v1/stocks/{symbol}/chip-distribution":    {"symbol@path!required"},
-		"GET /api/v1/stocks/{symbol}/capital-flow":         {"symbol@path!required"},
-		"GET /api/v1/stocks/{symbol}/boards":               {"symbol@path!required"},
-		"GET /api/v1/market/valuations":                    {"symbols@query!required"},
-		"GET /api/v1/market/sectors":                       {"type@query!optional", "limit@query!optional", "direction@query!optional", "sort_by@query!optional"},
-		"GET /api/v1/market/index-catalog":                 {"tag@query!optional"},
-		"GET /api/v1/market/indices/{symbol}/constituents": {"symbol@path!required", "source@query!optional", "as_of@query!optional"},
-		"GET /api/v1/market/indices/{symbol}/daily":        {"symbol@path!required", "start@query!required", "end@query!required", "source@query!optional"},
-		"GET /api/v1/market/indices":                       {},
-		"GET /api/v1/market/trading-calendar":              {"start@query!required", "end@query!required"},
-		"GET /api/v1/market/session":                       {"at@query!optional"},
-		"GET /api/v1/market/stocks":                        {"page@query!optional", "page_size@query!optional", "include_ma@query!optional", "adjustment@query!optional"},
-		"GET /api/v1/market/capital-flow":                  {"start@query!required", "end@query!required"},
-		"GET /api/v1/market/sentiment":                     {"date@query!optional"},
-		"GET /api/v1/market/sentiment/history":             {"start@query!required", "end@query!required", "limit@query!optional"},
-		"GET /api/v1/market/breadth":                       {},
-		"GET /api/v1/market/hot-stocks":                    {"type@query!optional", "limit@query!optional"},
-		"GET /api/v1/market/dragon-tiger":                  {"date@query!optional", "page@query!optional", "page_size@query!optional"},
-		"GET /api/v1/market/limit-pools":                   {"type@query!optional", "date@query!optional", "limit@query!optional"},
+		"GET /api/market/quotes":                        {"symbols@query!required"},
+		"GET /api/quotes/{symbol}":                      {"symbol@path!required"},
+		"GET /api/bars/{symbol}/daily":                  {"symbol@path!required", "start@query!optional", "end@query!optional", "limit@query!optional", "adjustment@query!optional", "as_of@query!optional"},
+		"GET /api/bundles/{symbol}":                     {"symbol@path!required", "lookback_days@query!optional", "adjustment@query!optional", "as_of@query!optional"},
+		"POST /api/data-sources/probe":                  {},
+		"GET /api/data-sources/probe/history":           {"limit@query!optional"},
+		"GET /api/data-sources/diagnostics":             {},
+		"GET /api/data-sources":                         {},
+		"GET /api/stocks/search":                        {"q@query!required", "limit@query!optional"},
+		"GET /api/stocks/{symbol}/announcements":        {"symbol@path!required", "start_date@query!optional", "end_date@query!optional", "page@query!optional", "page_size@query!optional"},
+		"GET /api/stocks/{symbol}/profile":              {"symbol@path!required"},
+		"GET /api/stocks/{symbol}/price-limit-rule":     {"symbol@path!required", "date@query!required"},
+		"GET /api/stocks/{symbol}/trading-status":       {"symbol@path!required", "date@query!required", "as_of@query!optional"},
+		"GET /api/stocks/{symbol}/fundamentals":         {"symbol@path!required", "year@query!required", "quarter@query!required", "as_of@query!optional"},
+		"GET /api/stocks/{symbol}/chip-distribution":    {"symbol@path!required"},
+		"GET /api/stocks/{symbol}/capital-flow":         {"symbol@path!required"},
+		"GET /api/stocks/{symbol}/boards":               {"symbol@path!required"},
+		"GET /api/market/valuations":                    {"symbols@query!required"},
+		"GET /api/market/sectors":                       {"type@query!optional", "limit@query!optional", "direction@query!optional", "sort_by@query!optional"},
+		"GET /api/market/index-catalog":                 {"tag@query!optional"},
+		"GET /api/market/indices/{symbol}/constituents": {"symbol@path!required", "source@query!optional", "as_of@query!optional"},
+		"GET /api/market/indices/{symbol}/daily":        {"symbol@path!required", "start@query!required", "end@query!required", "source@query!optional"},
+		"GET /api/market/indices":                       {},
+		"GET /api/market/trading-calendar":              {"start@query!required", "end@query!required"},
+		"GET /api/market/session":                       {"at@query!optional"},
+		"GET /api/market/stocks":                        {"page@query!optional", "page_size@query!optional", "include_ma@query!optional", "adjustment@query!optional"},
+		"GET /api/market/capital-flow":                  {"start@query!required", "end@query!required"},
+		"GET /api/market/sentiment":                     {"date@query!optional"},
+		"GET /api/market/sentiment/history":             {"start@query!required", "end@query!required", "limit@query!optional"},
+		"GET /api/market/breadth":                       {},
+		"GET /api/market/hot-stocks":                    {"type@query!optional", "limit@query!optional"},
+		"GET /api/market/dragon-tiger":                  {"date@query!optional", "page@query!optional", "page_size@query!optional"},
+		"GET /api/market/limit-pools":                   {"type@query!optional", "date@query!optional", "limit@query!optional"},
 	}
 	if len(expected) != 33 {
 		t.Fatalf("reviewed parameter matrix has %d operations, want 33", len(expected))
@@ -734,7 +734,7 @@ func TestOpenAPIParameterInventoryMatchesReviewedHandlerMatrix(t *testing.T) {
 			}
 		}
 		_, hasBody := operation["requestBody"]
-		wantBody := route == "POST /api/v1/data-sources/probe"
+		wantBody := route == "POST /api/data-sources/probe"
 		if hasBody != wantBody {
 			t.Errorf("%s requestBody presence=%v, want %v", route, hasBody, wantBody)
 		}
@@ -783,73 +783,73 @@ func TestOpenAPIParameterDefaultsMatchHandlerDefaults(t *testing.T) {
 	}
 
 	// 这些默认值与对应 Handler 中的初始化值保持一致。
-	assertParameterSchema("/api/v1/market/limit-pools", "limit", map[string]any{
+	assertParameterSchema("/api/market/limit-pools", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 100,
 	})
-	assertParameterSchema("/api/v1/market/limit-pools", "type", map[string]any{
+	assertParameterSchema("/api/market/limit-pools", "type", map[string]any{
 		"type": "string", "enum": []any{"up", "down", "broken"}, "default": "up",
 	})
-	assertParameterSchema("/api/v1/market/stocks", "page", map[string]any{
+	assertParameterSchema("/api/market/stocks", "page", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 10000, "default": 1,
 	})
-	assertParameterSchema("/api/v1/market/stocks", "page_size", map[string]any{
+	assertParameterSchema("/api/market/stocks", "page_size", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 50,
 	})
-	assertParameterSchema("/api/v1/market/stocks", "include_ma", map[string]any{
+	assertParameterSchema("/api/market/stocks", "include_ma", map[string]any{
 		"type": "boolean", "default": true,
 	})
-	assertParameterSchema("/api/v1/market/dragon-tiger", "page_size", map[string]any{
+	assertParameterSchema("/api/market/dragon-tiger", "page_size", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 500, "default": 100,
 	})
-	assertParameterSchema("/api/v1/market/sentiment/history", "limit", map[string]any{
+	assertParameterSchema("/api/market/sentiment/history", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 500, "default": 366,
 	})
-	assertParameterSchema("/api/v1/market/sectors", "type", map[string]any{
+	assertParameterSchema("/api/market/sectors", "type", map[string]any{
 		"type": "string", "enum": []any{"industry", "concept"}, "default": "industry",
 	})
-	assertParameterSchema("/api/v1/market/sectors", "limit", map[string]any{
+	assertParameterSchema("/api/market/sectors", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 10,
 	})
-	assertParameterSchema("/api/v1/market/sectors", "direction", map[string]any{
+	assertParameterSchema("/api/market/sectors", "direction", map[string]any{
 		"type": "string", "enum": []any{"up", "down"}, "default": "up",
 	})
-	assertParameterSchema("/api/v1/market/sectors", "sort_by", map[string]any{
+	assertParameterSchema("/api/market/sectors", "sort_by", map[string]any{
 		"type": "string", "enum": []any{"change_percent", "amount", "change_5d"}, "default": "change_percent",
 	})
-	assertParameterSchema("/api/v1/market/hot-stocks", "type", map[string]any{
+	assertParameterSchema("/api/market/hot-stocks", "type", map[string]any{
 		"type": "string", "enum": []any{"popular", "surge", "followers"}, "default": "popular",
 	})
-	assertParameterSchema("/api/v1/market/hot-stocks", "limit", map[string]any{
+	assertParameterSchema("/api/market/hot-stocks", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 10,
 	})
-	assertParameterSchema("/api/v1/stocks/search", "limit", map[string]any{
+	assertParameterSchema("/api/stocks/search", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 50, "default": 10,
 	})
-	assertParameterSchema("/api/v1/stocks/{symbol}/announcements", "page", map[string]any{
+	assertParameterSchema("/api/stocks/{symbol}/announcements", "page", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 1000, "default": 1,
 	})
-	assertParameterSchema("/api/v1/stocks/{symbol}/announcements", "page_size", map[string]any{
+	assertParameterSchema("/api/stocks/{symbol}/announcements", "page_size", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 20,
 	})
-	assertParameterSchema("/api/v1/data-sources/probe/history", "limit", map[string]any{
+	assertParameterSchema("/api/data-sources/probe/history", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 100, "default": 20,
 	})
-	assertParameterSchema("/api/v1/market/index-catalog", "tag", map[string]any{
+	assertParameterSchema("/api/market/index-catalog", "tag", map[string]any{
 		"type": "string", "enum": []any{"cn_concept", "region", "tszs", "industry", "tushare"}, "default": "cn_concept",
 	})
-	assertParameterSchema("/api/v1/market/dragon-tiger", "page", map[string]any{
+	assertParameterSchema("/api/market/dragon-tiger", "page", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 1000, "default": 1,
 	})
-	assertParameterSchema("/api/v1/bars/{symbol}/daily", "limit", map[string]any{
+	assertParameterSchema("/api/bars/{symbol}/daily", "limit", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 2000,
 	})
-	assertParameterSchema("/api/v1/bundles/{symbol}", "lookback_days", map[string]any{
+	assertParameterSchema("/api/bundles/{symbol}", "lookback_days", map[string]any{
 		"type": "integer", "minimum": 20, "maximum": 2000,
 	})
-	assertParameterSchema("/api/v1/stocks/{symbol}/fundamentals", "year", map[string]any{
+	assertParameterSchema("/api/stocks/{symbol}/fundamentals", "year", map[string]any{
 		"type": "integer", "minimum": 2007,
 	})
-	assertParameterSchema("/api/v1/stocks/{symbol}/fundamentals", "quarter", map[string]any{
+	assertParameterSchema("/api/stocks/{symbol}/fundamentals", "quarter", map[string]any{
 		"type": "integer", "minimum": 1, "maximum": 4,
 	})
 }
@@ -957,7 +957,7 @@ func TestProviderProbeRequestSchemaMatchesHandlerValidation(t *testing.T) {
 	})
 
 	paths := document["paths"].(map[string]any)
-	probeOperation := paths["/api/v1/data-sources/probe"].(map[string]any)["post"].(map[string]any)
+	probeOperation := paths["/api/data-sources/probe"].(map[string]any)["post"].(map[string]any)
 	requestBody := probeOperation["requestBody"].(map[string]any)
 	if requestBody["required"] != false {
 		t.Error("Provider Probe request body must remain optional; an empty body runs the default all-capability probe")
@@ -980,7 +980,7 @@ func TestStockSearchQueryDocumentsTrimmedValueSemantics(t *testing.T) {
 		t.Fatalf("OpenAPI must be valid YAML: %v", err)
 	}
 	paths := document["paths"].(map[string]any)
-	operation := paths["/api/v1/stocks/search"].(map[string]any)["get"].(map[string]any)
+	operation := paths["/api/stocks/search"].(map[string]any)["get"].(map[string]any)
 	parameters := operation["parameters"].([]any)
 	for _, raw := range parameters {
 		parameter, ok := raw.(map[string]any)
@@ -1013,67 +1013,67 @@ func TestOpenAPIParameterTypesAndFormatsMatchReviewedHandlerMatrix(t *testing.T)
 	}
 	paths := document["paths"].(map[string]any)
 	expected := map[string]map[string]map[string]any{
-		"POST /api/v1/data-sources/probe":      {},
-		"GET /api/v1/data-sources/diagnostics": {},
-		"GET /api/v1/data-sources":             {},
-		"GET /api/v1/market/indices":           {},
-		"GET /api/v1/market/breadth":           {},
-		"GET /api/v1/market/quotes":            {"symbols": {"type": "string"}},
-		"GET /api/v1/quotes/{symbol}":          {"symbol": {"type": "string"}},
-		"GET /api/v1/bars/{symbol}/daily": {
+		"POST /api/data-sources/probe":      {},
+		"GET /api/data-sources/diagnostics": {},
+		"GET /api/data-sources":             {},
+		"GET /api/market/indices":           {},
+		"GET /api/market/breadth":           {},
+		"GET /api/market/quotes":            {"symbols": {"type": "string"}},
+		"GET /api/quotes/{symbol}":          {"symbol": {"type": "string"}},
+		"GET /api/bars/{symbol}/daily": {
 			"symbol": {"type": "string"}, "start": {"type": "string", "format": "date"},
 			"end": {"type": "string", "format": "date"}, "limit": {"type": "integer"},
 			"adjustment": {"$ref": "#/components/schemas/RequestAdjustmentBasis"}, "as_of": {"type": "string", "format": "date-time"},
 		},
-		"GET /api/v1/bundles/{symbol}": {
+		"GET /api/bundles/{symbol}": {
 			"symbol": {"type": "string"}, "lookback_days": {"type": "integer"},
 			"adjustment": {"$ref": "#/components/schemas/RequestAdjustmentBasis"}, "as_of": {"type": "string", "format": "date-time"},
 		},
-		"GET /api/v1/data-sources/probe/history": {"limit": {"type": "integer"}},
-		"GET /api/v1/stocks/search":              {"q": {"type": "string"}, "limit": {"type": "integer"}},
-		"GET /api/v1/stocks/{symbol}/announcements": {
+		"GET /api/data-sources/probe/history": {"limit": {"type": "integer"}},
+		"GET /api/stocks/search":              {"q": {"type": "string"}, "limit": {"type": "integer"}},
+		"GET /api/stocks/{symbol}/announcements": {
 			"symbol": {"type": "string"}, "start_date": {"type": "string", "format": "date"},
 			"end_date": {"type": "string", "format": "date"}, "page": {"type": "integer"}, "page_size": {"type": "integer"},
 		},
-		"GET /api/v1/stocks/{symbol}/profile":          {"symbol": {"type": "string"}},
-		"GET /api/v1/stocks/{symbol}/price-limit-rule": {"symbol": {"type": "string"}, "date": {"type": "string", "format": "date"}},
-		"GET /api/v1/stocks/{symbol}/trading-status": {
+		"GET /api/stocks/{symbol}/profile":          {"symbol": {"type": "string"}},
+		"GET /api/stocks/{symbol}/price-limit-rule": {"symbol": {"type": "string"}, "date": {"type": "string", "format": "date"}},
+		"GET /api/stocks/{symbol}/trading-status": {
 			"symbol": {"type": "string"}, "date": {"type": "string", "format": "date"}, "as_of": {"type": "string", "format": "date-time"},
 		},
-		"GET /api/v1/stocks/{symbol}/fundamentals": {
+		"GET /api/stocks/{symbol}/fundamentals": {
 			"symbol": {"type": "string"}, "year": {"type": "integer"}, "quarter": {"type": "integer"}, "as_of": {"type": "string", "format": "date-time"},
 		},
-		"GET /api/v1/stocks/{symbol}/chip-distribution": {"symbol": {"type": "string"}},
-		"GET /api/v1/stocks/{symbol}/capital-flow":      {"symbol": {"type": "string"}},
-		"GET /api/v1/stocks/{symbol}/boards":            {"symbol": {"type": "string"}},
-		"GET /api/v1/market/valuations":                 {"symbols": {"type": "string"}},
-		"GET /api/v1/market/sectors": {
+		"GET /api/stocks/{symbol}/chip-distribution": {"symbol": {"type": "string"}},
+		"GET /api/stocks/{symbol}/capital-flow":      {"symbol": {"type": "string"}},
+		"GET /api/stocks/{symbol}/boards":            {"symbol": {"type": "string"}},
+		"GET /api/market/valuations":                 {"symbols": {"type": "string"}},
+		"GET /api/market/sectors": {
 			"type": {"type": "string"}, "limit": {"type": "integer"}, "direction": {"type": "string"}, "sort_by": {"type": "string"},
 		},
-		"GET /api/v1/market/index-catalog": {"tag": {"type": "string"}},
-		"GET /api/v1/market/indices/{symbol}/constituents": {
+		"GET /api/market/index-catalog": {"tag": {"type": "string"}},
+		"GET /api/market/indices/{symbol}/constituents": {
 			"symbol": {"type": "string"}, "source": {"type": "string"}, "as_of": {"type": "string", "format": "date"},
 		},
-		"GET /api/v1/market/indices/{symbol}/daily": {
+		"GET /api/market/indices/{symbol}/daily": {
 			"symbol": {"type": "string"}, "start": {"type": "string", "format": "date"},
 			"end": {"type": "string", "format": "date"}, "source": {"type": "string"},
 		},
-		"GET /api/v1/market/trading-calendar": {"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}},
-		"GET /api/v1/market/session":          {"at": {"type": "string", "format": "date-time"}},
-		"GET /api/v1/market/stocks": {
+		"GET /api/market/trading-calendar": {"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}},
+		"GET /api/market/session":          {"at": {"type": "string", "format": "date-time"}},
+		"GET /api/market/stocks": {
 			"page": {"type": "integer"}, "page_size": {"type": "integer"}, "include_ma": {"type": "boolean"},
 			"adjustment": {"$ref": "#/components/schemas/RequestAdjustmentBasis"},
 		},
-		"GET /api/v1/market/capital-flow": {"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}},
-		"GET /api/v1/market/sentiment":    {"date": {"type": "string", "format": "date"}},
-		"GET /api/v1/market/sentiment/history": {
+		"GET /api/market/capital-flow": {"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}},
+		"GET /api/market/sentiment":    {"date": {"type": "string", "format": "date"}},
+		"GET /api/market/sentiment/history": {
 			"start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"}, "limit": {"type": "integer"},
 		},
-		"GET /api/v1/market/hot-stocks": {"type": {"type": "string"}, "limit": {"type": "integer"}},
-		"GET /api/v1/market/dragon-tiger": {
+		"GET /api/market/hot-stocks": {"type": {"type": "string"}, "limit": {"type": "integer"}},
+		"GET /api/market/dragon-tiger": {
 			"date": {"type": "string", "format": "date"}, "page": {"type": "integer"}, "page_size": {"type": "integer"},
 		},
-		"GET /api/v1/market/limit-pools": {
+		"GET /api/market/limit-pools": {
 			"type": {"type": "string"}, "date": {"type": "string", "format": "date"}, "limit": {"type": "integer"},
 		},
 	}
@@ -1136,7 +1136,7 @@ func TestBatchQuotesParameterDocumentsHandlerConstraints(t *testing.T) {
 		t.Fatalf("OpenAPI must be valid YAML: %v", err)
 	}
 	paths := document["paths"].(map[string]any)
-	operation := paths["/api/v1/market/quotes"].(map[string]any)["get"].(map[string]any)
+	operation := paths["/api/market/quotes"].(map[string]any)["get"].(map[string]any)
 	parameters := operation["parameters"].([]any)
 	for _, raw := range parameters {
 		parameter, ok := raw.(map[string]any)
@@ -1198,8 +1198,8 @@ func TestIndexProviderSourceValidationMatchesOpenAPIEnum(t *testing.T) {
 	}
 	paths := document["paths"].(map[string]any)
 	for _, path := range []string{
-		"/api/v1/market/indices/{symbol}/constituents",
-		"/api/v1/market/indices/{symbol}/daily",
+		"/api/market/indices/{symbol}/constituents",
+		"/api/market/indices/{symbol}/daily",
 	} {
 		operation, ok := paths[path].(map[string]any)["get"].(map[string]any)
 		if !ok {
