@@ -48,8 +48,9 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 				ResultStatus:       tc.resultStatus,
 				CalculationVersion: "1.0.0",
 			}
-			encoded := mustMarshalStageJSON(t, output)
-			if err := ValidateFactorStageOutputJSON(encoded); err != nil {
+			batch := FactorBatchOutput{Results: []FactorOutput{output}}
+			encoded := mustMarshalStageJSON(t, batch)
+			if err := ValidateFactorBatchOutputJSON(encoded); err != nil {
 				t.Fatalf("runtime validator rejected valid output: %v; JSON: %s", err, encoded)
 			}
 			validateStageSchemaInstance(t, outputSchema, encoded)
@@ -63,8 +64,9 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 				MinimumRequiredBars:   1,
 				CoverageSufficient:    true,
 			}
-			qualityJSON := mustMarshalStageJSON(t, quality)
-			if err := ValidateFactorQualitySummaryJSON(qualityJSON); err != nil {
+			qualityBatch := FactorBatchQualitySummary{Results: []FactorQualitySummary{quality}}
+			qualityJSON := mustMarshalStageJSON(t, qualityBatch)
+			if err := ValidateFactorBatchQualitySummaryJSON(qualityJSON); err != nil {
 				t.Fatalf("runtime validator rejected valid quality summary: %v; JSON: %s", err, qualityJSON)
 			}
 			validateStageSchemaInstance(t, qualitySchema, qualityJSON)

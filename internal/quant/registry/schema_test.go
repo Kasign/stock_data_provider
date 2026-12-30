@@ -73,7 +73,7 @@ func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
 	}{
 		{
 			name:     "QNT-CTR-001-registry-entry.schema.json",
-			instance: mustLegacyEntryV1JSON(t, validEntry("momentum_20d", "1.0.0")),
+			instance: mustJSON(t, validEntry("momentum_20d", "1.0.0")),
 			invalid:  `{"code":"momentum_20d","unexpected":true}`,
 		},
 		{
@@ -174,24 +174,6 @@ func mustJSON(t *testing.T, value any) string {
 		t.Fatalf("marshal fixture: %v", err)
 	}
 	return string(encoded)
-}
-
-func mustLegacyEntryV1JSON(t *testing.T, entry Entry) string {
-	t.Helper()
-	encoded, err := json.Marshal(entry)
-	if err != nil {
-		t.Fatalf("marshal current Registry entry: %v", err)
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(encoded, &object); err != nil {
-		t.Fatalf("decode current Registry entry: %v", err)
-	}
-	delete(object, "sample_count")
-	legacy, err := json.Marshal(object)
-	if err != nil {
-		t.Fatalf("marshal Registry Entry 1.0.0 fixture: %v", err)
-	}
-	return string(legacy)
 }
 
 func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T) {

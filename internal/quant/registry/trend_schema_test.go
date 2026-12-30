@@ -8,8 +8,8 @@ import (
 )
 
 func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *testing.T) {
-	schema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result-1.0.0.schema.json")
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result-1.0.0.golden.json")
+	schema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "trend-result.golden.json")
 	golden, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read TrendResult Golden: %v", err)
@@ -46,7 +46,7 @@ func TestTrendResultSchemaValidatesGoldenAndRejectsInvalidDiscriminators(t *test
 }
 
 func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
-	trendSchema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result-1.0.0.schema.json")
+	trendSchema := compileQuantSchemaFile(t, "QNT-CTR-004-trend-result.schema.json")
 	trendInstance := map[string]any{
 		"trend_code": "price_trend",
 		"direction":  "unknown",
@@ -102,7 +102,7 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		})
 	}
 
-	riskSchema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision-1.0.0.schema.json")
+	riskSchema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
 	riskInstance := map[string]any{
 		"decision_id":      "decision-1",
 		"status":           "unknown",

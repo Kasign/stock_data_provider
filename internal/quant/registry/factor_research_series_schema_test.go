@@ -13,7 +13,7 @@ import (
 
 // TestFactorResearchSeriesPayloadMatchesSchema 验证实际结果与正式 Payload/Envelope Schema 一致。
 func TestFactorResearchSeriesPayloadMatchesSchema(t *testing.T) {
-	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series-1.0.0.golden.json")
+	path := filepath.Join("..", "..", "..", "doc", "quant", "golden", "result", "factor-research-series.golden.json")
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
