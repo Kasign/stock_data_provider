@@ -12,6 +12,7 @@ import (
 	quantbacktest "example.com/stock-analysis-flow/internal/quant/backtest"
 	quantcontract "example.com/stock-analysis-flow/internal/quant/contract"
 	"example.com/stock-analysis-flow/internal/quant/registry"
+	quantstrategy "example.com/stock-analysis-flow/internal/quant/research/strategy"
 	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	"example.com/stock-analysis-flow/internal/researchflow/stageport"
 )
@@ -206,8 +207,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		},
 	}
 	definition := quantcontract.StrategyDefinition{
-		Name: "回测链路测试策略", RuleSetVersion: quantstrategy.RuleSetVersionV2,
-		AlgorithmVersion: quantstrategy.AlgorithmVersionV2,
+		Name: "回测链路测试策略",
 		Rules:            json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_momentum","metric_code":"momentum_5d","operator":"gt","threshold":"-1"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_momentum","metric_code":"momentum_5d","operator":"lt","threshold":"-1"}]}}`),
 		ParameterSchema:  json.RawMessage(`{}`), DefaultParameters: json.RawMessage(`{}`),
 	}
