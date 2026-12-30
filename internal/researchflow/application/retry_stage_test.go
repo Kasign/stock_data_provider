@@ -60,7 +60,7 @@ func retryStageSnapshot() StageExecutionSnapshot {
 			ReasonCodes: []string{"provider_unavailable"},
 		},
 		RetryPolicy: template.RetryPolicy{
-			Ref: "retry-v1", MaxAttempts: 3,
+			Ref: "retry.default", MaxAttempts: 3,
 			RetryableReasonCodes: []string{"provider_unavailable"},
 		},
 	}

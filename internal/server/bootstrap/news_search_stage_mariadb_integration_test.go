@@ -243,7 +243,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		OnBlocked:  researchflowdomain.PropagateFail,
 	}
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
-		Ref: newsSearchIntegrationTemplateRef, Version: "1.0.0",
+		Ref: newsSearchIntegrationTemplateRef,
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
