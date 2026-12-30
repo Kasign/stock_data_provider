@@ -119,7 +119,7 @@ try {
       const method = route.request().method();
       const json = (status, body) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-      if (pathname.includes("/api/v1/analysis/")) {
+      if (pathname.includes("/api/analysis/")) {
         legacyCalls += 1;
         return json(410, { error: "legacy analysis endpoint is retired" });
       }
