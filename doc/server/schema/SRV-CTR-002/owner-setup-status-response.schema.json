@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-002:owner-setup-status-response",
+  "title": "Owner Setup Status Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mode"
+  ],
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "login",
+        "open",
+        "setup_required",
+        "setup_blocked",
+        "reset_required"
+      ]
+    }
+  }
+}
