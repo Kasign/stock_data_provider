@@ -222,7 +222,7 @@ func NewConfigurationAdmin(db *sql.DB, payloadSchemas []eventcontract.PayloadSch
 	}
 	eventTypes := make(eventTypeSet, len(payloadSchemas))
 	for _, schema := range payloadSchemas {
-		if schema.EventType == "" || schema.Version == "" {
+		if schema.EventType == "" {
 			return nil, errors.New("notification bootstrap: producer event schema identity is invalid")
 		}
 		eventTypes[schema.EventType] = struct{}{}
