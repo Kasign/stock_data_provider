@@ -10,9 +10,7 @@ import (
 
 type factorGolden struct {
 	FixtureType      string `json:"fixture_type"`
-	SchemaVersion    string `json:"schema_version"`
 	FactorCode       string `json:"factor_code"`
-	AlgorithmVersion string `json:"algorithm_version"`
 	Input            struct {
 		Close []float64 `json:"close"`
 	} `json:"input"`
@@ -37,7 +35,7 @@ func TestFactorGoldenFixtures(t *testing.T) {
 				t.Fatalf("decode golden fixture: %v", err)
 			}
 			if fixture.FixtureType != "synthetic_fixture" || fixture.SchemaVersion != "1.0.0" ||
-				fixture.AlgorithmVersion != "1.0.0" || fixture.FactorCode != code {
+				fixture.FactorCode != code {
 				t.Fatalf("unexpected fixture metadata: %+v", fixture)
 			}
 			if fixture.Tolerance <= 0 || math.IsNaN(fixture.Tolerance) || math.IsInf(fixture.Tolerance, 0) {

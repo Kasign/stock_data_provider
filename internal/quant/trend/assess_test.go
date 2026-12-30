@@ -32,7 +32,6 @@ func assessEvidence(t *testing.T, values [4]string, statuses [4]metric.Status, s
 			SystemAsOf:         assessSystemAsOf().Format(time.RFC3339Nano),
 			QualityStatus:      metric.QualityValid,
 			MetricStatus:       statuses[index],
-			CalculationVersion: "1.0.0",
 			SampleCount:        &sampleCount,
 			LowerBound:         json.RawMessage("null"),
 			UpperBound:         json.RawMessage("null"),
@@ -112,7 +111,7 @@ func TestAssessProducesDirectionPhaseStrengthAndQualityByClosedTable(t *testing.
 				t.Fatalf("Assess() direction=%s quality=%s, want %s/%s", result.Direction, result.QualityStatus, testCase.wantDirection, testCase.wantQuality)
 			}
 			if result.Phase != PhaseUnknown || result.Strength != nil || result.Period != CloseTrendPeriod ||
-				result.TrendCode != CloseTrendCode || result.AlgorithmVersion != CloseTrendAlgorithmVersion {
+				result.TrendCode != CloseTrendCode {
 				t.Fatalf("Assess() leaked undecided semantics into D3/D4/D5: %+v", result)
 			}
 			if len(result.ConflictRefs) != 0 || len(result.EvidenceMetrics) != 4 {

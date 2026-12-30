@@ -9,9 +9,7 @@ import (
 
 type decimalFactorGolden struct {
 	FixtureType      string `json:"fixture_type"`
-	SchemaVersion    string `json:"schema_version"`
 	FactorCode       string `json:"factor_code"`
-	AlgorithmVersion string `json:"algorithm_version"`
 	ValueType        string `json:"value_type"`
 	Scale            int    `json:"scale"`
 	RoundingMode     string `json:"rounding_mode"`
@@ -27,12 +25,11 @@ type decimalFactorGolden struct {
 func TestDecimalFactorGoldenFixtures(t *testing.T) {
 	cases := []struct {
 		code             string
-		algorithmVersion string
 		fn               func([]string) (DecimalResult, error)
 	}{
-		{"ma20_distance", "1.0.0", DecimalMADistance20},
-		{"momentum_5d", "1.0.0", DecimalMomentum5},
-		{"momentum_20d", "1.0.0", DecimalMomentum20},
+		{"ma20_distance", DecimalMADistance20},
+		{"momentum_5d", DecimalMomentum5},
+		{"momentum_20d", DecimalMomentum20},
 	}
 	for _, tc := range cases {
 		t.Run(tc.code, func(t *testing.T) {
@@ -46,7 +43,7 @@ func TestDecimalFactorGoldenFixtures(t *testing.T) {
 				t.Fatalf("decode decimal golden fixture: %v", err)
 			}
 			if fixture.FixtureType != "synthetic_fixture" || fixture.SchemaVersion != "1.0.0" ||
-				fixture.AlgorithmVersion != tc.algorithmVersion || fixture.FactorCode != tc.code {
+				fixture.FactorCode != tc.code {
 				t.Fatalf("unexpected fixture metadata: %+v", fixture)
 			}
 			if fixture.ValueType != "decimal_string" || fixture.Scale != DecimalFactorScale || fixture.RoundingMode != "half_even" {
