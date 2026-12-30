@@ -84,7 +84,7 @@ func newNewsEvidenceTestHandler(t *testing.T, query newscontract.ResearchEvidenc
 func TestNewsEvidenceGetInjectsTrustedContextAndProjectsRestrictedView(t *testing.T) {
 	reader := &newsEvidenceReaderStub{record: newsEvidenceRecord()}
 	handler := newNewsEvidenceTestHandler(t, nil, reader)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/news/evidence/news_01", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/news/evidence/news_01", nil)
 	request.SetPathValue("news_id", "news_01")
 	request.AddCookie(newsEvidenceCookie())
 	response := httptest.NewRecorder()
@@ -136,7 +136,7 @@ func TestNewsEvidenceListInjectsTrustedContextAndRequiresQuery(t *testing.T) {
 		SystemAsOf:  time.Date(2026, time.December, 5, 9, 0, 0, 0, time.UTC),
 	}}
 	handler := newNewsEvidenceTestHandler(t, query, &newsEvidenceReaderStub{})
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/news/evidence", strings.NewReader(
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/news/evidence", strings.NewReader(
 		`{"page_size": 10, "filters": {"source_refs": ["source_01"]}}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
@@ -165,7 +165,7 @@ func TestNewsEvidenceListInjectsTrustedContextAndRequiresQuery(t *testing.T) {
 
 func TestNewsEvidenceListUnavailableWhenQueryNotAssembled(t *testing.T) {
 	handler := newNewsEvidenceTestHandler(t, nil, &newsEvidenceReaderStub{})
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/news/evidence", strings.NewReader(
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/news/evidence", strings.NewReader(
 		`{"page_size": 10, "filters": {}}`,
 	))
 	request.Header.Set("Content-Type", "application/json")
@@ -180,7 +180,7 @@ func TestNewsEvidenceListUnavailableWhenQueryNotAssembled(t *testing.T) {
 func TestNewsEvidenceRejectsBearerCredentials(t *testing.T) {
 	reader := &newsEvidenceReaderStub{record: newsEvidenceRecord()}
 	handler := newNewsEvidenceTestHandler(t, nil, reader)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/news/evidence/news_01", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/news/evidence/news_01", nil)
 	request.SetPathValue("news_id", "news_01")
 	request.Header.Set("Authorization", "Bearer "+strings.Repeat("b", 43))
 	response := httptest.NewRecorder()
@@ -205,7 +205,7 @@ func TestNewsEvidenceMapsErrors(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			reader := &newsEvidenceReaderStub{err: test.err}
 			handler := newNewsEvidenceTestHandler(t, nil, reader)
-			request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/news/evidence/news_01", nil)
+			request := httptest.NewRequest(http.MethodGet, "/api/owner/news/evidence/news_01", nil)
 			request.SetPathValue("news_id", "news_01")
 			request.AddCookie(newsEvidenceCookie())
 			response := httptest.NewRecorder()

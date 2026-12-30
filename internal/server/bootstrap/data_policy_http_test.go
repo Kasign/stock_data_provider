@@ -166,7 +166,7 @@ func TestDataPolicyHTTPGetCurrentPolicy(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/data/daily-bars-access-policy", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {
@@ -193,7 +193,7 @@ func TestDataPolicyHTTPGetNotPublishedReturns404(t *testing.T) {
 	manager := &dataPolicyHTTPManagerFake{currentErr: marketdataapplication.ErrDataPolicyNotPublished}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/data/daily-bars-access-policy", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil))
 	if response.Code != http.StatusNotFound || !strings.Contains(response.Body.String(), "server.data_policy_not_published") {
 		t.Fatalf("GET not-published response = %d %s", response.Code, response.Body.String())
 	}
@@ -217,7 +217,7 @@ func TestDataPolicyHTTPPostCreatesImmutableVersion(t *testing.T) {
 			"expires_at":null
 		}
 	}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -236,7 +236,7 @@ func TestDataPolicyHTTPPostRequiresExpectedVersionAndMapsConflict(t *testing.T) 
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPManagerFake{publishErr: marketdataapplication.ErrDataPolicyVersionConflict}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
-	missing := httptest.NewRequest(http.MethodPost, "/api/v1/owner/data/daily-bars-access-policy/versions",
+	missing := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions",
 		strings.NewReader(`{"schema_version":"1.0.0","policy_version":"policy-v1","policy":{}}`))
 	missing.Header.Set("Content-Type", "application/json")
 	missingResponse := httptest.NewRecorder()
@@ -246,7 +246,7 @@ func TestDataPolicyHTTPPostRequiresExpectedVersionAndMapsConflict(t *testing.T) 
 	}
 
 	body := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["quant_analysis"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -274,7 +274,7 @@ func TestDataPolicyHTTPRejectsBearerAndMixedCredentials(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			auth := &dataPolicyHTTPAuthenticatorFake{principal: test.principal}
 			handler := newDataPolicyHTTPTestHandler(t, auth, manager)
-			request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/data/daily-bars-access-policy", nil)
+			request := httptest.NewRequest(http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil)
 			if test.authorization != "" {
 				request.Header.Set("Authorization", test.authorization)
 			}
@@ -298,7 +298,7 @@ func TestDataPolicyHTTPAuthenticationFailureStopsApplicationCall(t *testing.T) {
 	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/data/daily-bars-access-policy", nil))
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil))
 	if response.Code != http.StatusInternalServerError || manager.publishCalls != 0 {
 		t.Fatalf("authentication failure response=%d manager publish calls=%d", response.Code, manager.publishCalls)
 	}
@@ -313,7 +313,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyRejectsDayOnlyManager(t *testing
 
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/security-status-facts-access-policy", nil,
+		http.MethodGet, "/api/owner/data/security-status-facts-access-policy", nil,
 	))
 	if response.Code != http.StatusServiceUnavailable ||
 		!strings.Contains(response.Body.String(), "server.data_policy_unavailable") {
@@ -322,7 +322,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyRejectsDayOnlyManager(t *testing
 
 	publishBody := `{"schema_version":"1.0.0","expected_current_version":null,"policy_version":"policy-v1","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/v1/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
 	publishRequest.Header.Set("Content-Type", "application/json")
 	publishResponse := httptest.NewRecorder()
@@ -348,7 +348,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 
 	factsResponse := httptest.NewRecorder()
 	handler.ServeHTTP(factsResponse, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/security-status-facts-access-policy", nil,
+		http.MethodGet, "/api/owner/data/security-status-facts-access-policy", nil,
 	))
 	if factsResponse.Code != http.StatusOK {
 		t.Fatalf("facts GET status = %d, body=%s", factsResponse.Code, factsResponse.Body.String())
@@ -360,7 +360,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 
 	dayResponse := httptest.NewRecorder()
 	handler.ServeHTTP(dayResponse, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/daily-bars-access-policy", nil,
+		http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil,
 	))
 	if dayResponse.Code != http.StatusOK {
 		t.Fatalf("daily-bars GET status = %d, body=%s", dayResponse.Code, dayResponse.Body.String())
@@ -373,7 +373,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 
 	publishBody := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/v1/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
 	publishRequest.Header.Set("Content-Type", "application/json")
 	publishResponse := httptest.NewRecorder()
@@ -410,7 +410,7 @@ func TestDataPolicyHTTPOrderBookFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/order-book-facts-access-policy", nil,
+		http.MethodGet, "/api/owner/data/order-book-facts-access-policy", nil,
 	))
 	if response.Code != http.StatusOK {
 		t.Fatalf("order-book GET status = %d, body=%s", response.Code, response.Body.String())
@@ -433,7 +433,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 
 	notPublished := httptest.NewRecorder()
 	handler.ServeHTTP(notPublished, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/security-status-facts-access-policy", nil,
+		http.MethodGet, "/api/owner/data/security-status-facts-access-policy", nil,
 	))
 	if notPublished.Code != http.StatusNotFound ||
 		!strings.Contains(notPublished.Body.String(), "server.data_policy_not_published") {
@@ -442,7 +442,7 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 
 	publishBody := `{"schema_version":"1.0.0","expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"schema_version":"1.0.0","status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
 	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/v1/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
 	)
 	publishRequest.Header.Set("Content-Type", "application/json")
 	conflict := httptest.NewRecorder()
@@ -465,7 +465,7 @@ func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testi
 
 	getResponse := httptest.NewRecorder()
 	handler.ServeHTTP(getResponse, httptest.NewRequest(
-		http.MethodGet, "/api/v1/owner/data/cross-sectional-research-access-policy", nil,
+		http.MethodGet, "/api/owner/data/cross-sectional-research-access-policy", nil,
 	))
 	if getResponse.Code != http.StatusOK {
 		t.Fatalf("cross-sectional policy GET = %d %s", getResponse.Code, getResponse.Body.String())
@@ -494,7 +494,7 @@ func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testi
 		}
 	}`
 	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/v1/owner/data/cross-sectional-research-access-policy/versions",
+		http.MethodPost, "/api/owner/data/cross-sectional-research-access-policy/versions",
 		strings.NewReader(publishBody),
 	)
 	publishRequest.Header.Set("Content-Type", "application/json")

@@ -132,7 +132,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 
 	login := func(password string) (*http.Cookie, string) {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/v1/owner/session",
+		request := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/owner/session",
 			strings.NewReader(fmt.Sprintf("{\"password\":%q}", password)))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Origin", "https://stock.example.test")
@@ -156,7 +156,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 	}
 
 	cookie, csrfToken := login("initial-owner-password")
-	current := httptest.NewRequest(http.MethodGet, "https://stock.example.test/api/v1/owner/session", nil)
+	current := httptest.NewRequest(http.MethodGet, "https://stock.example.test/api/owner/session", nil)
 	current.AddCookie(cookie)
 	currentResponse := httptest.NewRecorder()
 	handler.ServeHTTP(currentResponse, current)
@@ -164,7 +164,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("current Owner Session status=%d body=%s", currentResponse.Code, currentResponse.Body.String())
 	}
 
-	refresh := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/v1/owner/session/csrf", nil)
+	refresh := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/owner/session/csrf", nil)
 	refresh.AddCookie(cookie)
 	refresh.Header.Set("Origin", "https://stock.example.test")
 	refreshResponse := httptest.NewRecorder()
@@ -179,7 +179,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("CSRF recovery did not rotate token: %v", err)
 	}
 
-	rotate := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/v1/owner/session/rotate", nil)
+	rotate := httptest.NewRequest(http.MethodPost, "https://stock.example.test/api/owner/session/rotate", nil)
 	rotate.AddCookie(cookie)
 	rotate.Header.Set("Origin", "https://stock.example.test")
 	rotate.Header.Set("X-CSRF-Token", refreshed.CSRFToken)
@@ -199,7 +199,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("session rotation did not return CSRF token: %v", err)
 	}
 
-	change := httptest.NewRequest(http.MethodPut, "https://stock.example.test/api/v1/owner/password",
+	change := httptest.NewRequest(http.MethodPut, "https://stock.example.test/api/owner/password",
 		strings.NewReader(`{"current_password":"initial-owner-password","new_password":"updated-owner-password"}`))
 	change.AddCookie(rotatedCookies[0])
 	change.Header.Set("Content-Type", "application/json")
@@ -211,7 +211,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 		t.Fatalf("Owner password change status=%d body=%s", changeResponse.Code, changeResponse.Body.String())
 	}
 
-	stale := httptest.NewRequest(http.MethodGet, "https://stock.example.test/api/v1/owner/session", nil)
+	stale := httptest.NewRequest(http.MethodGet, "https://stock.example.test/api/owner/session", nil)
 	stale.AddCookie(rotatedCookies[0])
 	staleResponse := httptest.NewRecorder()
 	handler.ServeHTTP(staleResponse, stale)
@@ -220,7 +220,7 @@ func TestOwnerSessionHTTPMariaDBRedisLifecycleIntegration(t *testing.T) {
 	}
 
 	newCookie, newCSRF := login("updated-owner-password")
-	logout := httptest.NewRequest(http.MethodDelete, "https://stock.example.test/api/v1/owner/session", nil)
+	logout := httptest.NewRequest(http.MethodDelete, "https://stock.example.test/api/owner/session", nil)
 	logout.AddCookie(newCookie)
 	logout.Header.Set("Origin", "https://stock.example.test")
 	logout.Header.Set("X-CSRF-Token", newCSRF)

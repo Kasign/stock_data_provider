@@ -19,7 +19,7 @@ func TestNewsEvidenceReadResponseMatchesDocumentedSchema(t *testing.T) {
 	record := newsEvidenceRecord()
 	reader := &newsEvidenceReaderStub{record: record}
 	handler := newNewsEvidenceTestHandler(t, nil, reader)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/news/evidence/news_01", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/news/evidence/news_01", nil)
 	request.SetPathValue("news_id", "news_01")
 	request.AddCookie(newsEvidenceCookie())
 	response := httptest.NewRecorder()
@@ -101,7 +101,7 @@ func TestNewsEvidenceReadResponseSupportsDateOnlyPublication(t *testing.T) {
 	record.PublishedDate = "2026-12-04"
 	reader := &newsEvidenceReaderStub{record: record}
 	handler := newNewsEvidenceTestHandler(t, nil, reader)
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/owner/news/evidence/news_01", nil)
+	request := httptest.NewRequest(http.MethodGet, "/api/owner/news/evidence/news_01", nil)
 	request.SetPathValue("news_id", "news_01")
 	request.AddCookie(newsEvidenceCookie())
 	response := httptest.NewRecorder()

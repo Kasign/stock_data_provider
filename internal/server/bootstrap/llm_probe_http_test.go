@@ -80,7 +80,7 @@ func llmProbeTestNow() time.Time {
 // llmProbeMux 直接构造 handler 结构体，便于注入已装配 Provider 或占用单飞位。
 func llmProbeMux(handler *llmProbeHTTPHandler) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v1/owner/runtime-config/llm-probe", handler.postProbe)
+	mux.HandleFunc("POST /api/owner/runtime-config/llm-probe", handler.postProbe)
 	return mux
 }
 
@@ -98,7 +98,7 @@ func newLLMProbeTestHandler(config serverconfig.LLM, provider llm.Provider) http
 }
 
 func probeRequest() *http.Request {
-	return httptest.NewRequest(http.MethodPost, "/api/v1/owner/runtime-config/llm-probe", nil)
+	return httptest.NewRequest(http.MethodPost, "/api/owner/runtime-config/llm-probe", nil)
 }
 
 func decodeLLMProbe(t *testing.T, recorder *httptest.ResponseRecorder) llmProbeResponse {
@@ -222,7 +222,7 @@ func TestLLMProbeWithoutSharedResourcesReportsUnavailable(t *testing.T) {
 func TestLLMProbeRejectsGetMethod(t *testing.T) {
 	response := httptest.NewRecorder()
 	newLLMProbeTestHandler(llmProbeTestConfig(t), nil).ServeHTTP(
-		response, httptest.NewRequest(http.MethodGet, "/api/v1/owner/runtime-config/llm-probe", nil),
+		response, httptest.NewRequest(http.MethodGet, "/api/owner/runtime-config/llm-probe", nil),
 	)
 	if response.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET 状态码 = %d，期望 405", response.Code)
