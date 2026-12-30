@@ -72,24 +72,24 @@ func TestDraft202012SchemasCompileAndValidateInstances(t *testing.T) {
 		invalid  string
 	}{
 		{
-			name    : "QNT-CTR-001-registry-entry.schema.json",
+			name:     "QNT-CTR-001-registry-entry.schema.json",
 			instance: mustJSON(t, validEntry("momentum_20d")),
-			invalid : `{"code":"momentum_20d","unexpected":true}`,
+			invalid:  `{"code":"momentum_20d","unexpected":true}`,
 		},
 		{
-			name    : "QNT-CTR-002-indicator-parameters.schema.json",
+			name:     "QNT-CTR-002-indicator-parameters.schema.json",
 			instance: `{"indicator_code":"sma","parameters":{"window":5}}`,
-			invalid : `{"indicator_code":"sma","parameters":{"window":0}}`,
+			invalid:  `{"indicator_code":"sma","parameters":{"window":0}}`,
 		},
 		{
-			name    : "QNT-CTR-003-factor-parameters.schema.json",
+			name:     "QNT-CTR-003-factor-parameters.schema.json",
 			instance: `{"factor_code":"momentum_20d","parameters":{}}`,
-			invalid : `{"factor_code":"momentum_20d","parameters":{"window":20}}`,
+			invalid:  `{"factor_code":"momentum_20d","parameters":{"window":20}}`,
 		},
 		{
-			name    : "QNT-CTR-004-quant-result-ref.schema.json",
+			name:     "QNT-CTR-004-quant-result-ref.schema.json",
 			instance: `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","security_id":"security-1","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":["snapshot-1"],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
-			invalid : `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
+			invalid:  `{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result_type":"factor","scope":"stock","system_as_of":"2026-11-09T00:00:00Z","period":"20d","parameter_fingerprint":"sha256:abc","input_snapshot_refs":[],"quality_status":"valid","result_status":"completed","authorization_ref":"authorization-1","created_at":"2026-11-09T00:01:00Z"}`,
 		},
 	}
 
@@ -184,16 +184,16 @@ func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T)
 		codeField  string
 	}{
 		{
-			name      : "indicator",
-			directory : filepath.Join("..", "..", "..", "doc", "quant", "golden", "indicator"),
+			name:       "indicator",
+			directory:  filepath.Join("..", "..", "..", "doc", "quant", "golden", "indicator"),
 			schemaFile: "QNT-CTR-002-indicator-parameters.schema.json",
-			codeField : "indicator_code",
+			codeField:  "indicator_code",
 		},
 		{
-			name      : "factor",
-			directory : filepath.Join("..", "..", "..", "doc", "quant", "golden", "factor"),
+			name:       "factor",
+			directory:  filepath.Join("..", "..", "..", "doc", "quant", "golden", "factor"),
 			schemaFile: "QNT-CTR-003-factor-parameters.schema.json",
-			codeField : "factor_code",
+			codeField:  "factor_code",
 		},
 	}
 
@@ -228,7 +228,7 @@ func TestAllIndicatorAndFactorGoldenParametersMatchContractSchemas(t *testing.T)
 					}
 					instance, err := json.Marshal(map[string]any{
 						contract.codeField: code,
-						"parameters": fixture.Parameters,
+						"parameters":       fixture.Parameters,
 					})
 					if err != nil {
 						t.Fatalf("encode parameter contract instance: %v", err)
@@ -341,31 +341,31 @@ func TestRegistryEntrySchemaEnforcesRangeAndUniqueInputConstraints(t *testing.T)
 		mutate func(*Entry)
 	}{
 		{
-			name  : "unbounded range cannot include bounds",
+			name: "unbounded range cannot include bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Unbounded = true
 			},
 		},
 		{
-			name  : "bounded range requires both bounds",
+			name: "bounded range requires both bounds",
 			mutate: func(entry *Entry) {
 				entry.Range.Maximum = nil
 			},
 		},
 		{
-			name  : "input fields must be unique",
+			name: "input fields must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Fields = []string{"close", "close"}
 			},
 		},
 		{
-			name  : "quality states must be unique",
+			name: "quality states must be unique",
 			mutate: func(entry *Entry) {
 				entry.InputRequirements[0].Quality = []string{"valid", "valid"}
 			},
 		},
 		{
-			name  : "metric code must match the registered code pattern",
+			name: "metric code must match the registered code pattern",
 			mutate: func(entry *Entry) {
 				entry.Code = "Momentum-20D"
 			},
@@ -432,11 +432,11 @@ func TestValidateJSONSchemaInstanceRejectsDuplicateObjectKeys(t *testing.T) {
 		instance []byte
 	}{
 		{
-			name    : "duplicate top-level key",
+			name:     "duplicate top-level key",
 			instance: []byte(`{"value":1,"value":2}`),
 		},
 		{
-			name    : "duplicate nested key after escape decoding",
+			name:     "duplicate nested key after escape decoding",
 			instance: []byte(`{"nested":{"a":1,"\u0061":2}}`),
 		},
 	}
@@ -490,10 +490,10 @@ func TestFirstFactorQuantMetricSchemaEnforcesPeriodAndInsufficientSampleBounds(t
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-factor-quant-metric.schema.json")
 	base := func(code, period, status string, count int) map[string]any {
 		return map[string]any{
-			"metric_code"  : code, "value": nil, "unit": "ratio", "period": period,
-			"system_as_of" : "2026-11-09T00:00:00Z", "quality_status": "valid",
+			"metric_code": code, "value": nil, "unit": "ratio", "period": period,
+			"system_as_of": "2026-11-09T00:00:00Z", "quality_status": "valid",
 			"metric_status": status,
-			"sample_count" : count, "lower_bound": nil, "upper_bound": nil,
+			"sample_count":  count, "lower_bound": nil, "upper_bound": nil,
 		}
 	}
 	valid := []map[string]any{
@@ -668,14 +668,14 @@ func TestRegistryEntrySchemaAndGoNumericValidationResponsibilities(t *testing.T)
 		mutate func(*Entry)
 	}{
 		{
-			name  : "range ordering is a Go cross-field semantic constraint",
+			name: "range ordering is a Go cross-field semantic constraint",
 			mutate: func(e *Entry) {
 				e.Range.Minimum = json.RawMessage("2")
 				e.Range.Maximum = json.RawMessage("1")
 			},
 		},
 		{
-			name  : "declared fractional precision is enforced by Go",
+			name: "declared fractional precision is enforced by Go",
 			mutate: func(e *Entry) {
 				e.Precision.MaxFractionDigits = 2
 				e.Precision.Tolerance = json.RawMessage("0.001")
