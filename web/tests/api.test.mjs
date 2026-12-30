@@ -84,7 +84,7 @@ test("routes all Data and analysis calls through the single Root Server path", a
     const legacySettings = { marketBase: "/market-api", analysisBase: "/analysis-api", apiKey: "legacy-secret" };
     await getDataSources(legacySettings);
     await analysisHealth(legacySettings);
-    assert.deepEqual(requests.map(request => request.url), ["/api/v1/data-sources", "/api/readyz"]);
+    assert.deepEqual(requests.map(request => request.url), ["/api/data-sources", "/api/readyz"]);
     assert.ok(requests.every(request => request.headers["X-API-Key"] === undefined));
   } finally {
     globalThis.fetch = originalFetch;
@@ -103,9 +103,9 @@ test("reads Data and Researchflow APIs through the same Root Server without clie
     await getQuote(settings, "600519.SH");
     await getResearchflowRun(settings, "run-1");
 
-    assert.equal(requests[0].url, "/api/v1/quotes/600519.SH");
+    assert.equal(requests[0].url, "/api/quotes/600519.SH");
     assert.equal(requests[0].headers["X-API-Key"], undefined);
-    assert.equal(requests[1].url, "/api/v1/researchflow/runs/run-1");
+    assert.equal(requests[1].url, "/api/researchflow/runs/run-1");
     assert.equal(Object.hasOwn(requests[0].headers, "X-API-Key"), false);
     assert.equal(Object.hasOwn(requests[1].headers, "X-API-Key"), false);
     assert.equal(Object.hasOwn(requests[0].headers, "Authorization"), false,
@@ -138,7 +138,7 @@ test("读取策略评估 Stage Output 使用 Owner Session Run 路径", async ()
   try {
     const result = await getQuantResearchStrategyEvaluationView({ analysisBase: "/" }, "run-1");
     assert.equal(result.runRef, "run-1");
-    assert.equal(requests[0].url, "/api/v1/researchflow/runs/run-1/stages/quant.strategy.evaluate/output");
+    assert.equal(requests[0].url, "/api/researchflow/runs/run-1/stages/quant.strategy.evaluate/output");
     assert.equal(Object.hasOwn(requests[0].headers, "Authorization"), false);
   } finally {
     globalThis.fetch = originalFetch;
@@ -155,7 +155,7 @@ test("按 Owner Session 分页读取服务端 Researchflow Run 历史", async ()
   try {
     const response = await listResearchflowRuns({ analysisBase: "/" }, { limit: 20, cursor: "cursor value" });
     assert.equal(response.next_cursor, "next-page");
-    assert.equal(requests[0].url, "/api/v1/researchflow/runs?limit=20&cursor=cursor+value");
+    assert.equal(requests[0].url, "/api/researchflow/runs?limit=20&cursor=cursor+value");
     assert.equal(requests[0].headers["X-API-Key"], undefined);
     assert.equal(requests[0].headers.Authorization, undefined);
     await assert.rejects(listResearchflowRuns({ analysisBase: "/" }, { limit: 0 }), /1 到 50/);
@@ -206,8 +206,8 @@ test("uses the Root Server health, provider and daily-bars routes without a brow
 
     assert.equal(requests[0].url, "/healthz");
     assert.equal(requests[1].url, "/api/readyz");
-    assert.equal(requests[2].url, "/api/v1/data-sources");
-    assert.equal(requests[3].url, "/api/v1/bars/600519.SH/daily?limit=120&adjustment=forward_adjusted");
+    assert.equal(requests[2].url, "/api/data-sources");
+    assert.equal(requests[3].url, "/api/bars/600519.SH/daily?limit=120&adjustment=forward_adjusted");
     assert.equal(Object.hasOwn(requests[0].headers, "X-API-Key"), false);
     assert.equal(Object.hasOwn(requests[1].headers, "X-API-Key"), false);
     assert.equal(requests[2].headers["X-API-Key"], undefined);
@@ -218,7 +218,7 @@ test("uses the Root Server health, provider and daily-bars routes without a brow
     });
     assert.equal(
       requests[4].url,
-      "/api/v1/bars/600519.SH/daily?limit=60&adjustment=none&start=2026-10-01&end=2026-10-23"
+      "/api/bars/600519.SH/daily?limit=60&adjustment=none&start=2026-10-01&end=2026-10-23"
     );
     assert.equal(requests[4].headers["X-API-Key"], undefined);
   } finally {
@@ -322,8 +322,8 @@ test("reads existing chip-distribution and capital-flow endpoints with the marke
     assert.equal(chip.average_cost, 1234.5);
     assert.equal(flow.main_net_inflow_yuan, 1500000);
     assert.deepEqual(requests.map((item) => item.url).sort(), [
-      "/api/v1/stocks/600519.SH/capital-flow",
-      "/api/v1/stocks/600519.SH/chip-distribution"
+      "/api/stocks/600519.SH/capital-flow",
+      "/api/stocks/600519.SH/chip-distribution"
     ]);
     assert.ok(requests.every((item) => item.headers["X-API-Key"] === undefined));
     assert.ok(requests.every((item) => item.credentials === "same-origin"));
@@ -351,7 +351,7 @@ test("searches stocks by Chinese name through the authenticated market API and f
       " 贵州茅台 ",
       { limit: 10, signal: controller.signal, timeoutMs: 0 }
     );
-    assert.equal(request.url, "/api/v1/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=10");
+    assert.equal(request.url, "/api/stocks/search?q=%E8%B4%B5%E5%B7%9E%E8%8C%85%E5%8F%B0&limit=10");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.signal, controller.signal);
     assert.equal(result.items[0].symbol, "600519.SH");
@@ -423,12 +423,12 @@ test("newly integrated market endpoints encode symbols, preserve explicit source
     await getStockPriceLimitRule(settings, "600519.SH", "2026-10-28");
     await getStockTradingStatus(settings, "600519.SH", "2026-10-28", { asOf: "2026-10-29T09:00:00+08:00" });
 
-    assert.equal(requests[0].url, "/api/v1/market/session");
-    assert.equal(requests[1].url, "/api/v1/market/index-catalog?tag=industry");
-    assert.equal(requests[2].url, "/api/v1/market/indices/IDX%2F000300/constituents?source=tushare&as_of=2026-10-28");
-    assert.equal(requests[3].url, "/api/v1/market/indices/IDX%2F000300/daily?start=2026-10-01&end=2026-10-28&source=hithink");
-    assert.equal(requests[4].url, "/api/v1/stocks/600519.SH/price-limit-rule?date=2026-10-28");
-    assert.equal(requests[5].url, "/api/v1/stocks/600519.SH/trading-status?date=2026-10-28&as_of=2026-10-29T09%3A00%3A00%2B08%3A00");
+    assert.equal(requests[0].url, "/api/market/session");
+    assert.equal(requests[1].url, "/api/market/index-catalog?tag=industry");
+    assert.equal(requests[2].url, "/api/market/indices/IDX%2F000300/constituents?source=tushare&as_of=2026-10-28");
+    assert.equal(requests[3].url, "/api/market/indices/IDX%2F000300/daily?start=2026-10-01&end=2026-10-28&source=hithink");
+    assert.equal(requests[4].url, "/api/stocks/600519.SH/price-limit-rule?date=2026-10-28");
+    assert.equal(requests[5].url, "/api/stocks/600519.SH/trading-status?date=2026-10-28&as_of=2026-10-29T09%3A00%3A00%2B08%3A00");
     assert.ok(requests.every(request => request.headers["X-API-Key"] === undefined));
   } finally {
     globalThis.fetch = originalFetch;
@@ -493,7 +493,7 @@ test("reads provider runtime diagnostics with the market API key and caller sign
   try {
     const result = await getDataSourceDiagnostics({ marketBase: "/" }, controller.signal);
     assert.equal(result.observed_from, "in_process_circuit_breaker");
-    assert.equal(request.url, "/api/v1/data-sources/diagnostics");
+    assert.equal(request.url, "/api/data-sources/diagnostics");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.signal, controller.signal);
   } finally {
@@ -522,7 +522,7 @@ test("requests the explicit watchlist symbols through the bounded batch-quote en
       marketBase: "/"
     }, ["600519.SH"], controller.signal, { timeoutMs: 0 });
     assert.equal(result.succeeded, 1);
-    assert.equal(request.url, "/api/v1/market/quotes?symbols=600519.SH");
+    assert.equal(request.url, "/api/market/quotes?symbols=600519.SH");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.signal, controller.signal);
     await assert.rejects(getMarketQuotes({ marketBase: "/" }, ["600519.SH", "600519.SH"]), /不允许重复/);
@@ -550,7 +550,7 @@ test("queries market-wide capital-flow history with validated date range and aut
     const result = await getMarketCapitalFlow({ marketBase: "/" },
       { start: "2026-10-01", end: "2026-10-30", signal: controller.signal });
     assert.equal(result.items[0].net_amount_cny, 1500000000);
-    assert.equal(request.url, "/api/v1/market/capital-flow?start=2026-10-01&end=2026-10-30");
+    assert.equal(request.url, "/api/market/capital-flow?start=2026-10-01&end=2026-10-30");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.signal, controller.signal);
     await assert.rejects(getMarketCapitalFlow({}, { start: "2026-02-30", end: "2026-10-30" }), /有效的开始和结束日期/);
@@ -569,7 +569,7 @@ test("runs validated Provider probes with the Owner Session CSRF token", async (
   const originalFetch = globalThis.fetch;
   let request;
   globalThis.fetch = async (url, init) => {
-    if (String(url).endsWith("/api/v1/owner/session") && init.method === "POST") {
+    if (String(url).endsWith("/api/owner/session") && init.method === "POST") {
       return jsonResponse({ csrf_token: "probe-csrf-token", authenticated: true });
     }
     request = { url: String(url), ...init };
@@ -588,7 +588,7 @@ test("runs validated Provider probes with the Owner Session CSRF token", async (
       capabilities: ["quote", "daily_bars"]
     }, controller.signal);
     assert.equal(result.run_id, "probe-1");
-    assert.equal(request.url, "/api/v1/data-sources/probe");
+    assert.equal(request.url, "/api/data-sources/probe");
     assert.equal(request.method, "POST");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.headers["X-CSRF-Token"], "probe-csrf-token");
@@ -639,7 +639,7 @@ test("reads bounded persisted Provider probe history through the Root Server", a
       { limit: 20, signal: controller.signal }
     );
     assert.equal(result.items[0].run_id, "probe-history-1");
-    assert.equal(request.url, "/api/v1/data-sources/probe/history?limit=20");
+    assert.equal(request.url, "/api/data-sources/probe/history?limit=20");
     assert.equal(request.headers["X-API-Key"], undefined);
     assert.equal(request.signal, controller.signal);
     await assert.rejects(getDataSourceProbeHistory({ marketBase: "/" }, { limit: 0 }));
@@ -664,7 +664,7 @@ test("板块排行请求透传排序维度、方向与行业/概念类别", asyn
       { type: "concept", limit: 20, direction: "down", sortBy: "change_5d" }
     );
     assert.equal(result.sort_by, "change_5d");
-    assert.equal(request.url, "/api/v1/market/sectors?type=concept&limit=20&direction=down&sort_by=change_5d");
+    assert.equal(request.url, "/api/market/sectors?type=concept&limit=20&direction=down&sort_by=change_5d");
     assert.equal(request.headers["X-API-Key"], undefined);
   } finally {
     globalThis.fetch = originalFetch;
@@ -761,16 +761,16 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     requests.push({ url: String(url), ...init });
-    if (String(url).endsWith("/api/v1/owner/session") && init.method === "POST") {
+    if (String(url).endsWith("/api/owner/session") && init.method === "POST") {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "login-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
     }
-    if (String(url).endsWith("/api/v1/owner/session") && init.method === "GET") {
+    if (String(url).endsWith("/api/owner/session") && init.method === "GET") {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, expires_at: "2026-11-17T10:00:00Z" });
     }
-    if (String(url).endsWith("/api/v1/owner/session/csrf")) {
+    if (String(url).endsWith("/api/owner/session/csrf")) {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "restored-csrf-token" });
     }
-    if (String(url).endsWith("/api/v1/owner/session/rotate")) {
+    if (String(url).endsWith("/api/owner/session/rotate")) {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "rotated-csrf-token", expires_at: "2026-11-17T10:00:00Z" });
     }
     return new Response(null, { status: 204 });
@@ -778,7 +778,7 @@ test("Owner Session uses same-origin cookies and keeps CSRF only in runtime memo
   const settings = { analysisBase: "/" };
   try {
     await loginOwnerSession(settings, "管理员密码");
-    assert.equal(requests[0].url, "/api/v1/owner/session");
+    assert.equal(requests[0].url, "/api/owner/session");
     assert.equal(requests[0].method, "POST");
     assert.equal(requests[0].credentials, "same-origin");
     assert.equal(requests[0].headers["Content-Type"], "application/json");
@@ -817,16 +817,16 @@ test("Owner password login can switch to anonymous sessions and back with a new 
   globalThis.fetch = async (url, init = {}) => {
     const record = { url: String(url), method: init.method || "GET", headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : null };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "login-csrf" });
     }
-    if (record.url === "/api/v1/owner/password-login" && record.method === "PUT" && record.body.enabled === false) {
+    if (record.url === "/api/owner/password-login" && record.method === "PUT" && record.body.enabled === false) {
       return jsonResponse({ schema_version: "1.0.0", mode: "open" });
     }
-    if (record.url === "/api/v1/owner/session/anonymous" && record.method === "POST") {
+    if (record.url === "/api/owner/session/anonymous" && record.method === "POST") {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "anonymous-csrf" });
     }
-    if (record.url === "/api/v1/owner/password-login" && record.method === "PUT" && record.body.enabled === true) {
+    if (record.url === "/api/owner/password-login" && record.method === "PUT" && record.body.enabled === true) {
       return jsonResponse({ schema_version: "1.0.0", authenticated: true, csrf_token: "new-login-csrf" });
     }
     throw new Error("unexpected request " + record.url);
@@ -835,11 +835,11 @@ test("Owner password login can switch to anonymous sessions and back with a new 
     const settings = {};
     await loginOwnerSession(settings, "current-password");
     await setOwnerPasswordLogin(settings, false);
-    assert.equal(requests[1].url, "/api/v1/owner/password-login");
+    assert.equal(requests[1].url, "/api/owner/password-login");
     assert.equal(requests[1].headers["X-CSRF-Token"], "login-csrf");
     assert.deepEqual(requests[1].body, { enabled: false });
     await createAnonymousOwnerSession(settings);
-    assert.equal(requests[2].url, "/api/v1/owner/session/anonymous");
+    assert.equal(requests[2].url, "/api/owner/session/anonymous");
     await setOwnerPasswordLogin(settings, true, "new-owner-password");
     assert.equal(requests[3].headers["X-CSRF-Token"], "anonymous-csrf");
     assert.deepEqual(requests[3].body, { enabled: true, new_password: "new-owner-password" });
@@ -870,7 +870,7 @@ test("Owner password change validates UTF-8 byte limits and clears runtime CSRF 
 
     await changeOwnerPassword(settings, "current-password", "new-password");
     assert.equal(requests[1].method, "PUT");
-    assert.equal(requests[1].url, "/api/v1/owner/password");
+    assert.equal(requests[1].url, "/api/owner/password");
     assert.equal(requests[1].credentials, "same-origin");
     assert.equal(requests[1].headers["X-CSRF-Token"], "password-change-csrf");
     assert.equal(requests[1].headers["X-API-Key"], undefined);
@@ -919,7 +919,7 @@ test("creates Researchflow runs through Root Server with body idempotency and CS
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "researchflow-csrf" });
     }
     return jsonResponse({ run: { run_ref: "run:researchflow:1" } }, 201);
@@ -940,7 +940,7 @@ test("creates Researchflow runs through Root Server with body idempotency and CS
 
     assert.equal(result.run.run_ref, "run:researchflow:1");
     const request = requests[1];
-    assert.equal(request.url, "/api/v1/researchflow/runs");
+    assert.equal(request.url, "/api/researchflow/runs");
     assert.equal(request.method, "POST");
     assert.equal(request.headers["Content-Type"], "application/json");
     assert.equal(request.headers["X-CSRF-Token"], "researchflow-csrf");
@@ -966,7 +966,7 @@ test("reads and cancels Researchflow runs with canonical run refs", async () => 
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "researchflow-csrf" });
     }
     return jsonResponse({ run: { run_ref: "run:researchflow:a/b" }, stages: [] });
@@ -979,7 +979,7 @@ test("reads and cancels Researchflow runs with canonical run refs", async () => 
     await cancelResearchflowRun(settings, "run:researchflow:a/b", controller.signal);
 
     const read = requests[1];
-    assert.equal(read.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb");
+    assert.equal(read.url, "/api/researchflow/runs/run%3Aresearchflow%3Aa%2Fb");
     assert.equal(read.method, "GET");
     assert.equal(read.body, undefined);
     assert.equal(read.headers["X-CSRF-Token"], undefined);
@@ -988,7 +988,7 @@ test("reads and cancels Researchflow runs with canonical run refs", async () => 
     assert.equal(read.signal, controller.signal);
 
     const cancel = requests[2];
-    assert.equal(cancel.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/cancel");
+    assert.equal(cancel.url, "/api/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/cancel");
     assert.equal(cancel.method, "POST");
     assert.equal(cancel.body, undefined);
     assert.equal(cancel.headers["X-CSRF-Token"], "researchflow-csrf");
@@ -1049,7 +1049,7 @@ test("marks a timed-out Researchflow creation as an unknown outcome without retr
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "researchflow-csrf" });
     }
     createSignal = init.signal;
@@ -1078,7 +1078,7 @@ test("marks a timed-out Researchflow creation as an unknown outcome without retr
         return true;
       }
     );
-    const createRequests = requests.filter((request) => request.url === "/api/v1/researchflow/runs");
+    const createRequests = requests.filter((request) => request.url === "/api/researchflow/runs");
     assert.equal(createRequests.length, 1, "Researchflow creation must not retry automatically");
     assert.equal(createSignal.aborted, true);
     assert.equal(JSON.parse(createRequests[0].body).idempotency_key, "idem-researchflow-timeout");
@@ -1096,7 +1096,7 @@ test("does not mark ordinary Researchflow creation failures as unknown", async (
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "researchflow-csrf" });
     }
     return jsonResponse({ error: { code: "run_conflict", message: "Run already exists" } }, 409);
@@ -1136,7 +1136,7 @@ test("reads authorized Researchflow results as domain results, not a full report
     assert.deepEqual(result.results, [{ result_type: "factor", resource_ref: "result:factor:1" }]);
 
     const request = requests[0];
-    assert.equal(request.url, "/api/v1/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/results");
+    assert.equal(request.url, "/api/researchflow/runs/run%3Aresearchflow%3Aa%2Fb/results");
     assert.equal(request.method, "GET");
     assert.equal(request.body, undefined);
     assert.equal(request.headers["X-CSRF-Token"], undefined);
@@ -1181,7 +1181,7 @@ test("forwards caller cancellation through Researchflow helper timeouts", async 
   const requestSignals = [];
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
-    if (String(url) === "/api/v1/owner/session" && init.method === "POST") {
+    if (String(url) === "/api/owner/session" && init.method === "POST") {
       return jsonResponse({ csrf_token: "researchflow-csrf" });
     }
     requestSignals.push(init.signal);
@@ -1223,10 +1223,10 @@ test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂�
   let captured = null;
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
-    if (url === "/api/v1/owner/session" && init.method === "POST") {
+    if (url === "/api/owner/session" && init.method === "POST") {
       return jsonResponse({ csrf_token: "qr-csrf" });
     }
-    if (url === "/api/v1/researchflow/runs" && init.method === "POST") {
+    if (url === "/api/researchflow/runs" && init.method === "POST") {
       captured = { url: String(url), ...init };
       return jsonResponse({ run: { run_ref: "run:quant:1" } }, 201);
     }
@@ -1242,7 +1242,7 @@ test("createQuantResearchRun 构造 1.1.0 命令并经 Root Server 创建，幂�
       asOfDate: "2026-11-27"
     });
     assert.equal(runRef.run.run_ref, "run:quant:1");
-    assert.equal(captured.url, "/api/v1/researchflow/runs");
+    assert.equal(captured.url, "/api/researchflow/runs");
     assert.equal(captured.method, "POST");
     assert.equal(captured.headers["X-CSRF-Token"], "qr-csrf");
     assert.equal(captured.headers["Idempotency-Key"], undefined);
@@ -1276,7 +1276,7 @@ test("createQuantResearchRun 非法输入在 fetch 前失败", async () => {
 test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1") {
+    if (url === "/api/researchflow/runs/run%3Aquant%3A1") {
       return jsonResponse({
         schema_version: "1.0.0",
         run: { run_ref: "run:quant:1", status: "running", template_ref: "quant.research", template_version: "3.0.0" },
@@ -1303,7 +1303,7 @@ test("getQuantResearchRunView 返回投影后的 Run/Stage 状态视图", async 
 test("getQuantResearchResultsView 授权领域结果投影为降级视图，非完整报告", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    if (url === "/api/v1/researchflow/runs/run%3Aquant%3A1/results") {
+    if (url === "/api/researchflow/runs/run%3Aquant%3A1/results") {
       return jsonResponse({
         schema_version: "1.1.0",
         run_ref: "run:quant:1",
@@ -1343,7 +1343,7 @@ test("运行配置状态走 Owner Session 只读端点，不携带 API Key 或 B
   try {
     const result = await getRuntimeConfig({ analysisBase: "/" });
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, "/api/v1/owner/runtime-config");
+    assert.equal(requests[0].url, "/api/owner/runtime-config");
     assert.equal(requests[0].method, "GET");
     assert.equal(requests[0].credentials, "same-origin");
     assert.equal(requests[0].headers["X-API-Key"], undefined);
@@ -1361,7 +1361,7 @@ test("LLM 网关自检是带 CSRF 的 POST，不携带 API Key 或 Bearer", asyn
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
     requests.push(record);
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "probe-csrf" });
     }
     return jsonResponse({ schema_version: "1.0.0", pass: false, reason: "llm_gateway_not_configured" });
@@ -1371,7 +1371,7 @@ test("LLM 网关自检是带 CSRF 的 POST，不携带 API Key 或 Bearer", asyn
     await loginOwnerSession(settings, "test-password");
     const result = await probeLLMGateway(settings);
     const probe = requests[1];
-    assert.equal(probe.url, "/api/v1/owner/runtime-config/llm-probe");
+    assert.equal(probe.url, "/api/owner/runtime-config/llm-probe");
     assert.equal(probe.method, "POST");
     assert.equal(probe.headers["X-CSRF-Token"], "probe-csrf");
     assert.equal(probe.headers["X-API-Key"], undefined);
@@ -1400,7 +1400,7 @@ test("模板清单是只读 GET，不带 CSRF", async () => {
   try {
     const result = await getResearchflowTemplates({ analysisBase: "/" });
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].url, "/api/v1/owner/researchflow/templates");
+    assert.equal(requests[0].url, "/api/owner/researchflow/templates");
     assert.equal(requests[0].method, "GET");
     assert.equal(requests[0].headers["X-CSRF-Token"], undefined);
     assert.equal(result.blocker, "news_feed_sources_not_configured");
@@ -1421,7 +1421,7 @@ test("Quant 策略列表支持不透明游标并走 Owner Session GET", async ()
   try {
     const result = await getQuantStrategies({ analysisBase: "/" }, { limit: 30, cursor: "cursor value" });
     assert.equal(result.items.length, 0);
-    assert.equal(requests[0].url, "/api/v1/owner/quant/strategies?limit=30&cursor=cursor+value");
+    assert.equal(requests[0].url, "/api/owner/quant/strategies?limit=30&cursor=cursor+value");
     assert.equal(requests[0].method, "GET");
     assert.equal(requests[0].credentials, "same-origin");
     assert.equal(requests[0].headers["X-CSRF-Token"], undefined);
@@ -1439,7 +1439,7 @@ test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求
   globalThis.fetch = async (url, init) => {
     const request = { url: String(url), ...init };
     requests.push(request);
-    if (request.url === "/api/v1/owner/session" && request.method === "POST") {
+    if (request.url === "/api/owner/session" && request.method === "POST") {
       return jsonResponse({ csrf_token: "quant-strategy-csrf" });
     }
     return jsonResponse({ strategy_ref: "strategy_test" });
@@ -1462,11 +1462,11 @@ test("Quant 策略创建和覆盖更新使用 Owner Session CSRF 与固定请求
     await createQuantStrategy(settings, definition);
     await updateQuantStrategy(settings, "strategy_test", definition);
 
-    assert.equal(requests[1].url, "/api/v1/owner/quant/strategies");
+    assert.equal(requests[1].url, "/api/owner/quant/strategies");
     assert.equal(requests[1].method, "POST");
     assert.equal(requests[1].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[1].body), { schema_version: "2.0.0", definition });
-    assert.equal(requests[2].url, "/api/v1/owner/quant/strategies/strategy_test");
+    assert.equal(requests[2].url, "/api/owner/quant/strategies/strategy_test");
     assert.equal(requests[2].method, "PUT");
     assert.equal(requests[2].headers["X-CSRF-Token"], "quant-strategy-csrf");
     assert.deepEqual(JSON.parse(requests[2].body), {

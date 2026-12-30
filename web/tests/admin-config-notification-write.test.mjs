@@ -38,7 +38,7 @@ async function withFetch(handler, fn) {
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "admin-csrf" });
     }
     return handler(record);
@@ -85,10 +85,10 @@ test("发布渠道版本：用当前 config_version 作为 expected_current_vers
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    if (r.url === "/api/v1/owner/notification/channels/wecom-primary" && r.method === "GET") {
+    if (r.url === "/api/owner/notification/channels/wecom-primary" && r.method === "GET") {
       return channelResponse(3, true);
     }
-    if (r.url === "/api/v1/owner/notification/channels/wecom-primary/versions" && r.method === "POST") {
+    if (r.url === "/api/owner/notification/channels/wecom-primary/versions" && r.method === "POST") {
       return channelResponse(4, false);
     }
     return jsonResponse({ ok: true });
@@ -99,7 +99,7 @@ test("发布渠道版本：用当前 config_version 作为 expected_current_vers
     doc.querySelector("#admin-channel-enabled").value = "false";
     await doc.querySelector("#admin-channel-publish").click();
   });
-  const publish = seen.find((r) => r.url === "/api/v1/owner/notification/channels/wecom-primary/versions" && r.method === "POST");
+  const publish = seen.find((r) => r.url === "/api/owner/notification/channels/wecom-primary/versions" && r.method === "POST");
   assert.ok(publish, "缺少渠道版本发布 POST 请求");
   const body = JSON.parse(publish.body);
   assert.equal(body.schema_version, "1.0.0");
@@ -130,10 +130,10 @@ test("追加订阅版本：用当前 version 作为 expected_current_version 并
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    if (r.url === "/api/v1/owner/notification/subscriptions/sub-1" && r.method === "GET") {
+    if (r.url === "/api/owner/notification/subscriptions/sub-1" && r.method === "GET") {
       return subscriptionResponse(5, "active");
     }
-    if (r.url === "/api/v1/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT") {
+    if (r.url === "/api/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT") {
       return subscriptionResponse(6, "paused");
     }
     return jsonResponse({ ok: true });
@@ -144,7 +144,7 @@ test("追加订阅版本：用当前 version 作为 expected_current_version 并
     doc.querySelector("#admin-subscription-next-status").value = "paused";
     await doc.querySelector("#admin-subscription-append").click();
   });
-  const append = seen.find((r) => r.url === "/api/v1/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT");
+  const append = seen.find((r) => r.url === "/api/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT");
   assert.ok(append, "缺少订阅版本追加 PUT 请求");
   const body = JSON.parse(append.body);
   assert.equal(body.schema_version, "1.0.0");

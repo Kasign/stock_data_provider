@@ -25,7 +25,7 @@ async function withFetch(handler, fn) {
   clearOwnerSessionMemory();
   globalThis.fetch = async (url, init) => {
     const record = { url: String(url), ...init };
-    if (record.url === "/api/v1/owner/session" && record.method === "POST") {
+    if (record.url === "/api/owner/session" && record.method === "POST") {
       return jsonResponse({ csrf_token: "admin-csrf" });
     }
     return handler(record);
@@ -75,11 +75,11 @@ test("notification admin helpers 走 Owner Session 路由且带 CSRF", async () 
   });
   const urls = seen.map((r) => [r.method, r.url]);
   assert.deepEqual(urls, [
-    ["GET", "/api/v1/owner/notification/channels/wecom-primary"],
-    ["POST", "/api/v1/owner/notification/channels/wecom-primary/versions"],
-    ["GET", "/api/v1/owner/notification/subscriptions/sub-1"],
-    ["POST", "/api/v1/owner/notification/subscriptions"],
-    ["PUT", "/api/v1/owner/notification/subscriptions/sub-1/versions"]
+    ["GET", "/api/owner/notification/channels/wecom-primary"],
+    ["POST", "/api/owner/notification/channels/wecom-primary/versions"],
+    ["GET", "/api/owner/notification/subscriptions/sub-1"],
+    ["POST", "/api/owner/notification/subscriptions"],
+    ["PUT", "/api/owner/notification/subscriptions/sub-1/versions"]
   ]);
   const writes = seen.filter((r) => r.method !== "GET");
   assert.ok(writes.every((r) => r.headers["X-CSRF-Token"] === "admin-csrf"));
@@ -109,10 +109,10 @@ test("data policy 各数据类独立读取，不复用日线策略", async () =>
     await getCrossSectionalResearchAccessPolicy(settings);
   });
   assert.deepEqual(seen.map((r) => r.url), [
-    "/api/v1/owner/data/daily-bars-access-policy",
-    "/api/v1/owner/data/security-status-facts-access-policy",
-    "/api/v1/owner/data/order-book-facts-access-policy",
-    "/api/v1/owner/data/cross-sectional-research-access-policy"
+    "/api/owner/data/daily-bars-access-policy",
+    "/api/owner/data/security-status-facts-access-policy",
+    "/api/owner/data/order-book-facts-access-policy",
+    "/api/owner/data/cross-sectional-research-access-policy"
   ]);
 });
 
@@ -133,10 +133,10 @@ test("data policy publish 显式发送 schema_version 与 expected_current_versi
       policy: { schema_version: "1.0.0", status: "approved" }
     });
   });
-  assert.equal(seen[0].url, "/api/v1/owner/data/daily-bars-access-policy/versions");
+  assert.equal(seen[0].url, "/api/owner/data/daily-bars-access-policy/versions");
   assert.equal(seen[0].method, "POST");
   assert.equal(seen[0].headers["X-CSRF-Token"], "admin-csrf");
-  assert.equal(seen[1].url, "/api/v1/owner/data/cross-sectional-research-access-policy/versions");
+  assert.equal(seen[1].url, "/api/owner/data/cross-sectional-research-access-policy/versions");
   assert.equal(seen[1].method, "POST");
   assert.equal(seen[1].headers["X-CSRF-Token"], "admin-csrf");
   const body = JSON.parse(seen[0].body);

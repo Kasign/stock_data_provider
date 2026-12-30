@@ -89,7 +89,7 @@ try {
       }, theme);
       await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === baseUrl && url.pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+        if (url.origin === baseUrl && url.pathname.endsWith("/api/owner/setup") && route.request().method() === "GET") {
           return route.fulfill({
             status: 404, contentType: "application/json",
             body: JSON.stringify({ error: { code: "server.owner_session_disabled", message: "Owner Session disabled" } })

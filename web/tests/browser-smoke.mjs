@@ -292,7 +292,7 @@ try {
       });
       // This dashboard smoke suite intentionally runs without an Owner Session.
       // Return an explicit disabled response so unrelated feature tests remain unauthenticated.
-      if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+      if (pathname.endsWith("/api/owner/setup") && route.request().method() === "GET") {
         return json(404, {
           schema_version: "1.0.0",
           error: { class: "not_found", code: "server.owner_session_disabled", message: "Owner Session disabled", retryable: false }
@@ -334,12 +334,12 @@ try {
         return json(503, { status: "unavailable", error: "browser test backend unavailable" });
       }
 
-      if (viewport.width === 320 && pathname.includes("/api/v1/bundles/")) {
+      if (viewport.width === 320 && pathname.includes("/api/bundles/")) {
         // Exercise the supported legacy fallback so the successful quote can seed a prior snapshot.
         return json(404, { error: { code: "route_not_found", message: "bundle endpoint unavailable" } });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/sectors")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/sectors")) {
         const query = new URL(route.request().url()).searchParams;
         const request = {
           type: query.get("type"),
@@ -373,7 +373,7 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/hot-stocks")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/hot-stocks")) {
         const query = new URL(route.request().url()).searchParams;
         hotStockRequests.push({ type: query.get("type"), limit: query.get("limit") });
         return json(200, { type: query.get("type") || "popular", total: 2, items: [
@@ -382,7 +382,7 @@ try {
         ], source: "browser-hot-fixture", fetched_at: "2026-10-30T08:00:00Z", quality_status: "degraded", quality_reasons: ["浏览器合成数据"] });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/breadth")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/breadth")) {
         if (marketBreadthScenario === "missing-fields") {
           return json(200, { source: "browser-breadth-fixture", fetched_at: "2026-10-30T08:00:00Z",
             quality_status: "degraded", quality_reasons: ["上涨/下跌家数未返回，当前样本不完整"] });
@@ -396,7 +396,7 @@ try {
         return json(503, { error: { code: "provider_unavailable", message: "Market breadth Provider unavailable", request_id: "req-breadth-503" } });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/indices")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/indices")) {
         marketIndexRequestCount += 1;
         if (marketScenario === "success") {
           return json(200, {
@@ -428,7 +428,7 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/sentiment/history")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/sentiment/history")) {
         sentimentHistoryRequestCount += 1;
         if (await delayMarketLifecycleResponse({ start_date: "2026-10-01", end_date: "2026-10-30", total: 1,
           items: [{ trade_date: "2026-10-29", advancing_count: 909090, declining_count: 0, unchanged_count: 0, limit_up_count: 0, limit_down_count: 0, quality_status: "valid" }] })) return;
@@ -439,13 +439,13 @@ try {
             source: "browser-sentiment-fixture", source_version: "fixture-v2", fetched_at: "2026-10-29T08:00:00Z",
             quality_status: "degraded", quality_reasons: ["样本覆盖未达到完整市场"] }] });
       }
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/limit-pools")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/limit-pools")) {
         const query = new URL(route.request().url()).searchParams;
         limitPoolRequests.push({ date: query.get("date") || "", type: query.get("type") || "", limit: query.get("limit") || "" });
         return json(200, { type: query.get("type") || "up", trade_date: query.get("date") || "2026-10-30",
           total: 1, has_data: true, items: [], source: "browser-pool-fixture", fetched_at: "2026-10-30T08:00:00Z", quality_status: "valid", quality_reasons: [] });
       }
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/dragon-tiger")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/dragon-tiger")) {
         const query = new URL(route.request().url()).searchParams;
         dragonTigerRequests.push({ date: query.get("date") || "" });
         if (await delayMarketLifecycleResponse({ date: query.get("date") || "2026-10-30", trade_date: query.get("date") || "2026-10-30",
@@ -456,7 +456,7 @@ try {
           page: Number(query.get("page") || 1), returned: 0, total: 0, has_data: false, items: [], source: "browser-dragon-fixture",
           fetched_at: "2026-10-30T08:00:00Z", quality_status: "unknown", quality_reasons: [] });
       }
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/trading-calendar")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/trading-calendar")) {
         const query = new URL(route.request().url()).searchParams;
         if (await delayMarketLifecycleResponse({ start_date: query.get("start"), end_date: query.get("end"), total_days: 1, trading_days: 1,
           items: [{ date: query.get("start"), is_trading_day: true, reason: "过期交易日历数据" }],
@@ -464,7 +464,7 @@ try {
         return json(200, { start_date: query.get("start"), end_date: query.get("end"), total_days: 0, trading_days: 0, items: [],
           source: "browser-calendar-fixture", quality_status: "unknown", quality_reasons: [] });
       }
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/capital-flow")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/capital-flow")) {
         capitalFlowRequestCount += 1;
         capitalFlowRequest = { url: route.request().url(), headers: route.request().headers() };
         if (await delayMarketLifecycleResponse({ start_date: "2026-10-01", end_date: "2026-10-30", total: 1,
@@ -484,7 +484,7 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/data-sources")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/data-sources")) {
         dataSourcesRequestCount += 1;
         if (dataSourceScenario === "network") return route.abort("failed");
         if (dataSourceScenario === "delayed-success") {
@@ -518,7 +518,7 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/data-sources/diagnostics")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/data-sources/diagnostics")) {
         diagnosticsRequestCount += 1;
         return json(200, {
           items: [{
@@ -533,9 +533,9 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.includes("/api/v1/quotes/")) {
+      if (viewport.width === 320 && pathname.includes("/api/quotes/")) {
         quoteRequestCount += 1;
-        const requestedSymbol = decodeURIComponent(pathname.split("/api/v1/quotes/")[1] || "");
+        const requestedSymbol = decodeURIComponent(pathname.split("/api/quotes/")[1] || "");
         if (quoteScenario === "network") return route.abort("failed");
         if (quoteScenario === "delayed-old" && requestedSymbol === "600519.SH") {
           await page.evaluate(() => { window.__browserTestDelayedQuoteStarted = true; });
@@ -562,8 +562,8 @@ try {
         });
       }
 
-      if (viewport.width === 320 && pathname.includes("/api/v1/bars/") && pathname.endsWith("/daily")) {
-        const requestedSymbol = decodeURIComponent((pathname.split("/api/v1/bars/")[1] || "").split("/")[0]);
+      if (viewport.width === 320 && pathname.includes("/api/bars/") && pathname.endsWith("/daily")) {
+        const requestedSymbol = decodeURIComponent((pathname.split("/api/bars/")[1] || "").split("/")[0]);
         if (quoteScenario === "ma-seed" && requestedSymbol === "600519.SH") {
           return json(200, { ...barsFixture, symbol: requestedSymbol, bars: maSeedBars });
         }
@@ -587,7 +587,7 @@ try {
         return json(200, { ...barsFixture, symbol: requestedSymbol });
       }
 
-      if (viewport.width === 320 && pathname.endsWith("/api/v1/market/quotes")) {
+      if (viewport.width === 320 && pathname.endsWith("/api/market/quotes")) {
         batchQuotesRequestCount += 1;
         const symbols = new URL(route.request().url()).searchParams.get("symbols")?.split(",") || [];
         return json(200, {
@@ -813,7 +813,7 @@ try {
         "changing the capital-flow date must prevent the previous range response from repopulating the table");
       assert.equal(marketLifecycleRequests.length, lifecycleCountBeforeDateChange + 1,
         "changing the date must not trigger an implicit replacement request");
-      assert.ok(abortedMarketRequests.some(value => value.endsWith("/api/v1/market/capital-flow")),
+      assert.ok(abortedMarketRequests.some(value => value.endsWith("/api/market/capital-flow")),
         "capital-flow request must be aborted when its date range changes");
       marketLifecycleScenario = "default";
     }
@@ -2264,7 +2264,7 @@ try {
   blockedStoragePage.on("pageerror", (error) => blockedStorageErrors.push(error.message));
   await blockedStoragePage.route("**/*", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+    if (pathname.endsWith("/api/owner/setup") && route.request().method() === "GET") {
       return route.fulfill({
         status: 404,
         contentType: "application/json",
@@ -2377,7 +2377,7 @@ try {
   quotaPage.on("pageerror", (error) => quotaErrors.push(error.message));
   await quotaPage.route("**/*", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname.endsWith("/api/v1/owner/setup") && route.request().method() === "GET") {
+    if (pathname.endsWith("/api/owner/setup") && route.request().method() === "GET") {
       return route.fulfill({
         status: 404,
         contentType: "application/json",
