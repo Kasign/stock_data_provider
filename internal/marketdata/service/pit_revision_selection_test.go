@@ -79,7 +79,7 @@ func makePITSelectionTestBars(t *testing.T, source string, count int, newest str
 			Symbol: "600519.SH", TradeDate: tradeDate, Period: "1d",
 			AdjustmentBasis: model.AdjustmentNone,
 			Source:          source, SourceVersion: "provider-v1",
-			QualityStatus:    quality,
+			QualityStatus: quality,
 		})
 	}
 	return bars

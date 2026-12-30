@@ -158,7 +158,7 @@ func seedQuantResearchL3Bars(t *testing.T, ctx context.Context, db *sql.DB, obse
 			Volume: &volume, VolumeUnit: "shares", Amount: &amount, AmountUnit: "CNY",
 			FetchedAt: fetchedAt, NormalizedAt: normalizedAt,
 			SystemObservedAt: &sysObserved,
-			QualityStatus:    model.QualityValid, 
+			QualityStatus:    model.QualityValid,
 			ExactValues: &model.DailyBarExactValues{
 				Open: fmt.Sprintf("%.2f", close-0.1), High: fmt.Sprintf("%.2f", close+0.2),
 				Low: fmt.Sprintf("%.2f", close-0.2), Close: closeToken, RawVolume: "1000000",
