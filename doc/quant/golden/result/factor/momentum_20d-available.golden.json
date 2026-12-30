@@ -6,7 +6,6 @@
   "system_as_of": "2026-11-09T00:00:00Z",
   "quality_status": "valid",
   "metric_status": "available",
-  "calculation_version": "1.0.0",
   "sample_count": 21,
   "lower_bound": null,
   "upper_bound": null
