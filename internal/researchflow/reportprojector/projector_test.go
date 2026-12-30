@@ -600,7 +600,6 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 		SystemAsOf:           asOf,
 		TradeDate:            "2026-12-03",
 		Period:               "1d",
-		AlgorithmVersion:     "risk.v1",
 		ParameterFingerprint: "sha256:risk-parameters",
 		InputSnapshotRefs:    []string{"snapshot-risk"},
 		QualityStatus:        "valid",
@@ -939,8 +938,7 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	validTrend := resultvalidation.QuantResultEnvelope{
 		ResultID:   "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
-		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
-		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
+		TradeDate: "2026-12-05", Period: "20d", ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
 		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage("{}"),
 	}
 	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{diagnostic, validTrend},
@@ -983,8 +981,7 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	result := resultvalidation.QuantResultEnvelope{
 		ResultID:   "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
-		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
-		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
+		TradeDate: "2026-12-05", Period: "20d", ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
 		QualityStatus: "valid", ResultStatus: "completed", AuthorizationRef: "auth-1", Payload: json.RawMessage(`{}`),
 	}
 	steps, err := projector.buildQuantSteps(context.Background(), []resultvalidation.QuantResultEnvelope{result}, asOf,
@@ -1073,13 +1070,12 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z","algorithm_version":"trend-algorithm.v1"}`)
+	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z"}`)
 	envelope := func(resultType, resultID, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
 		return resultvalidation.QuantResultEnvelope{
 			ResultID: resultID, ResultType: resultType,
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
-			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
-			ParameterFingerprint: "sha256:parameter-fingerprint",
+			TradeDate: "2026-12-05", Period: period, ParameterFingerprint: "sha256:parameter-fingerprint",
 			InputSnapshotRefs:    refs, QualityStatus: "valid", ResultStatus: func() string {
 				if resultType == "risk" {
 					return "rejected"
@@ -1261,7 +1257,6 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 			SystemAsOf:           asOf,
 			TradeDate:            "2026-12-05",
 			Period:               "20d",
-			AlgorithmVersion:     "indicator.v1",
 			ParameterFingerprint: "sha256:indicator",
 			InputSnapshotRefs:    []string{},
 			QualityStatus:        "valid",
@@ -1365,7 +1360,7 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 		ResultID:   "quant_result:sha256:" + strings.Repeat("d", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
-		AlgorithmVersion: "trend.v1", ParameterFingerprint: "sha256:parameters",
+		ParameterFingerprint: "sha256:parameters",
 		InputSnapshotRefs: nil, QualityStatus: "valid", ResultStatus: "completed",
 		AuthorizationRef: "authorization-1", Payload: json.RawMessage(`{}`),
 	}

@@ -8,15 +8,14 @@ import (
 	"time"
 )
 
-const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T08:00:00Z","algorithm_version":"trend-algorithm.v1"}`
+const validTrendPayload = `{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-11-09T08:00:00Z"}`
 
 func validQuantResult() QuantResultEnvelope {
 	now := time.Date(2026, 11, 9, 8, 0, 0, 0, time.UTC)
 	return QuantResultEnvelope{
 		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64), ResultType: "trend",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
-		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "trend-algorithm.v1",
-		ParameterFingerprint: "sha256:parameter-fingerprint",
+		TradeDate: "2026-11-09", Period: "20d", ParameterFingerprint: "sha256:parameter-fingerprint",
 		InputSnapshotRefs:    []string{"snapshot-1"}, QualityStatus: "valid",
 		ResultStatus: "completed", AuthorizationRef: "auth-1",
 		Payload: json.RawMessage(validTrendPayload),

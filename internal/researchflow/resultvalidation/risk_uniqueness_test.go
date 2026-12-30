@@ -34,8 +34,7 @@ func riskEnvelopeV2(t *testing.T, decision risk.Decision) QuantResultEnvelope {
 	return QuantResultEnvelope{
 		ResultID: "quant_result:sha256:" + strings.Repeat("c", 64), ResultType: "risk",
 		Scope: "stock", SecurityID: "600000.SH", SystemAsOf: now,
-		TradeDate: "2026-11-09", Period: "20d", AlgorithmVersion: "risk-evaluator.v1",
-		ParameterFingerprint: "sha256:risk-parameters", InputSnapshotRefs: []string{"snapshot-1"},
+		TradeDate: "2026-11-09", Period: "20d", ParameterFingerprint: "sha256:risk-parameters", InputSnapshotRefs: []string{"snapshot-1"},
 		QualityStatus: "valid", ResultStatus: resultStatus, AuthorizationRef: "auth-risk-1",
 		Payload: raw,
 	}
