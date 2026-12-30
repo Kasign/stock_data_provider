@@ -33,8 +33,8 @@ export function factorResearchTemplateAvailability(catalog) {
     item.templateRef
   ));
   return {
-    single: refs.has(FACTOR_RESEARCH_TEMPLATE.ref + "@" + FACTOR_RESEARCH_TEMPLATE.version),
-    series: refs.has(FACTOR_RESEARCH_SERIES_TEMPLATE.ref + "@" + FACTOR_RESEARCH_SERIES_TEMPLATE.version)
+    single: refs.has(FACTOR_RESEARCH_TEMPLATE.ref),
+    series: refs.has(FACTOR_RESEARCH_SERIES_TEMPLATE.ref)
   };
 }
 
