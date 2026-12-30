@@ -11,40 +11,41 @@ import (
 )
 
 type workflowTemplateRegistryStub struct {
-	value        template.WorkflowTemplate
-	err          error
-	calls        int
-	ref, version string
+	value template.WorkflowTemplate
+	err   error
+	calls int
+	ref   string
 }
 
-func (s *workflowTemplateRegistryStub) Get(_ context.Context, ref, version string) (template.WorkflowTemplate, error) {
+func (s *workflowTemplateRegistryStub) Get(_ context.Context, ref string) (template.WorkflowTemplate, error) {
 	s.calls++
-	s.ref, s.version = ref, version
+	s.ref = ref
 	return s.value, s.err
 }
 
 func validWorkflowTemplateForQuery() template.WorkflowTemplate {
 	retry := template.RetryPolicy{
-		Ref: "retry-v1", MaxAttempts: 2,
+		Ref: "retry-current", MaxAttempts: 2,
 		RetryableReasonCodes: []string{"provider_unavailable"},
-		Backoff:              template.BackoffPolicy{Algorithm: "exponential_full_jitter_v1", BaseDelayMS: 100, MaxDelayMS: 1000},
+		Backoff: template.BackoffPolicy{Algorithm: "exponential_full_jitter", BaseDelayMS: 100, MaxDelayMS: 1000},
 	}
 	propagation := template.PropagationPolicy{
 		OnDegraded: domain.PropagateAccept, OnSkipped: domain.PropagatePartial,
 		OnFailed: domain.PropagateFail, OnTimedOut: domain.PropagateFail, OnBlocked: domain.PropagateFail,
 	}
 	return template.WorkflowTemplate{
-		Ref: "stock_research", ParameterSchemaRef: "params-v1",
-		OutputRegistryVersion: "outputs-v1", ResourcePolicyRef: "resource-v1",
+		Ref: "stock_research", ParameterSchemaRef: "params-current",
+		OutputRegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		ResourcePolicyRef: "resource-current",
 		Stages: []template.StageDefinition{{
 			Code: "market", Required: true,
-			Applicability: template.ApplicabilityRule{RuleRef: "always", RuleVersion: "1"},
-			Retry:         retry, Propagation: propagation,
+			Applicability: template.ApplicabilityRule{RuleRef: "always"},
+			Retry: retry, Propagation: propagation,
 		}},
 	}
 }
 
-func TestGetWorkflowTemplateReturnsExactVersionAndFingerprint(t *testing.T) {
+func TestGetWorkflowTemplateReturnsCurrentDefinitionAndFingerprint(t *testing.T) {
 	tmpl := validWorkflowTemplateForQuery()
 	registry := &workflowTemplateRegistryStub{value: tmpl}
 	service, err := NewGetWorkflowTemplateService(registry)
@@ -55,8 +56,8 @@ func TestGetWorkflowTemplateReturnsExactVersionAndFingerprint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if registry.calls != 1 || registry.ref != "stock_research" || registry.version != "1" {
-		t.Fatalf("registry lookup was not exact: %#v", registry)
+	if registry.calls != 1 || registry.ref != "stock_research" {
+		t.Fatalf("current template lookup was not exact: %#v", registry)
 	}
 	if got.Template.Fingerprint == "" || got.Fingerprint != got.Template.Fingerprint {
 		t.Fatalf("template fingerprint missing: %#v", got)
@@ -72,9 +73,9 @@ func TestGetWorkflowTemplateRejectsInvalidIdentityBeforeRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, pair := range [][2]string{{"", "1"}, {"stock_research", ""}, {" stock_research", "1"}, {"stock_research", "1 "}, {"stock_research", strings.Repeat("v", 65)}} {
-		if _, err := service.GetWorkflowTemplate(context.Background(), pair[0]); err == nil {
-			t.Fatalf("invalid identity accepted: %#v", pair)
+	for _, ref := range []string{"", " ", " stock_research", "stock_research ", strings.Repeat("v", 256)} {
+		if _, err := service.GetWorkflowTemplate(context.Background(), ref); err == nil {
+			t.Fatalf("invalid template ref accepted: %q", ref)
 		}
 	}
 	if registry.calls != 0 {
@@ -111,7 +112,7 @@ func TestGetWorkflowTemplateReturnsOwnedSlices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := service.GetWorkflowTemplate(context.Background(), tmpl.Ref, tmpl.Version)
+	got, err := service.GetWorkflowTemplate(context.Background(), tmpl.Ref)
 	if err != nil {
 		t.Fatal(err)
 	}
