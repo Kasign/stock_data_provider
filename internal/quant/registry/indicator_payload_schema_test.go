@@ -237,13 +237,13 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-quant-result-envelope.schema.json")
 	count := 5
 	instance := map[string]any{
-		"result_id":             "quant_result:sha256:" + strings.Repeat("a", 64),
-		"result_type":           "indicator",
-		"scope":                 "stock",
-		"security_id":           "600000.SH",
-		"system_as_of":          "2026-11-23T00:00:00Z",
-		"period":                "5d",
-		
+		"result_id":    "quant_result:sha256:" + strings.Repeat("a", 64),
+		"result_type":  "indicator",
+		"scope":        "stock",
+		"security_id":  "600000.SH",
+		"system_as_of": "2026-11-23T00:00:00Z",
+		"period":       "5d",
+
 		"parameter_fingerprint": "sha256:sma-parameters",
 		"input_snapshot_refs":   []string{"data_snapshot:sha256:" + strings.Repeat("b", 64)},
 		"quality_status":        "valid",
@@ -255,8 +255,8 @@ func TestQuantResultEnvelopeSchemaAcceptsIndicatorPayload(t *testing.T) {
 				"metric_code": "sma", "value": "10.5", "unit": "CNY",
 				"period": "5d", "system_as_of": "2026-11-23T00:00:00Z",
 				"quality_status": "valid", "metric_status": "available",
-				 "sample_count": count,
-				"lower_bound": nil, "upper_bound": nil,
+				"sample_count": count,
+				"lower_bound":  nil, "upper_bound": nil,
 			}},
 		},
 	}
