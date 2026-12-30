@@ -83,16 +83,16 @@ func Run(ctx context.Context) (runErr error) {
 		}
 	}
 
-	migrationDB, err := bootstrapDatabase(ctx, storageCfg)
+	sqlDB, err := bootstrapDatabase(ctx, storageCfg)
 	if err != nil {
 		return fmt.Errorf("数据库初始化失败: %w", err)
 	}
 
 	startupCtx, startupCancel := context.WithTimeout(ctx, 15*time.Second)
-	storageResources, err := serverresources.OpenApplicationResources(startupCtx, storageCfg, migrationDB)
+	storageResources, err := serverresources.OpenApplicationResources(startupCtx, storageCfg, sqlDB)
 	startupCancel()
 	if err != nil {
-		_ = migrationDB.Close()
+		_ = sqlDB.Close()
 		return fmt.Errorf("初始化 MariaDB/Redis 应用资源失败: %w", err)
 	}
 	marketDataModule, err := newMarketDataModule(storageResources, marketDataCfg)
