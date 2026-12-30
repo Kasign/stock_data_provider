@@ -17,10 +17,10 @@ Data 与 Server 在同一 Root 进程内运行。浏览器只访问 Root Server 
 
 当前机器接口定义以 OpenAPI 为准，路径清单如下：
 
-- 行情：`/api/v1/market/quotes`、`/api/v1/quotes/{symbol}`、`/api/v1/bars/{symbol}/daily`、`/api/v1/bundles/{symbol}`。
-- Provider：`/api/v1/data-sources`、`/api/v1/data-sources/diagnostics`、`/api/v1/data-sources/probe`、`/api/v1/data-sources/probe/history`。
-- 市场：`/api/v1/market/**`，包括指数、板块、广度、情绪、资金流、交易日历、涨跌停池和龙虎榜。
-- 证券：`/api/v1/stocks/**`，包括搜索、档案、公告、财务、板块、交易状态、涨跌幅规则、筹码和个股资金流。
+- 行情：`/api/market/quotes`、`/api/quotes/{symbol}`、`/api/bars/{symbol}/daily`、`/api/bundles/{symbol}`。
+- Provider：`/api/data-sources`、`/api/data-sources/diagnostics`、`/api/data-sources/probe`、`/api/data-sources/probe/history`。
+- 市场：`/api/market/**`，包括指数、板块、广度、情绪、资金流、交易日历、涨跌停池和龙虎榜。
+- 证券：`/api/stocks/**`，包括搜索、档案、公告、财务、板块、交易状态、涨跌幅规则、筹码和个股资金流。
 
 ## 3. 边界
 

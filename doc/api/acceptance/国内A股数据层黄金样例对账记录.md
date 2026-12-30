@@ -294,9 +294,9 @@ Live Provider Probe Run `41788725692` 的 workflow conclusion 为 success，但�
 提交 `1f6e2d570fb76abc3267f2a37e2d30fa9071fc4d` 新增 `TestProviderProbeHTTPMariaDBEndToEnd`，并将其纳入 Go test suite 的 MariaDB 11.4 集成 Job（Run `41790053418`）：
 
 - 使用两个独立的模拟 DailyBar Provider，分别返回 `eastmoney_fqt_2` 与 `baostock_pct_change`，参考日期相同，构造同为后复权但算法标识不同的样本。
-- 通过真实 HTTP Handler 调用 `POST /api/v1/data-sources/probe`，请求 `daily_bars`、`backward_adjusted` 和 `cross_provider` 检查。
+- 通过真实 HTTP Handler 调用 `POST /api/data-sources/probe`，请求 `daily_bars`、`backward_adjusted` 和 `cross_provider` 检查。
 - 校验 POST 响应中的 RunID、Persisted、左右 Provider、复权方法、参考日期，以及 `comparison_not_comparable` / `adjustment_method_mismatch` 结果；不得把该样本判定为 matched。
-- 关闭首次 MariaDB 连接并重新打开数据库，再通过新的 HTTP Handler 调用 `GET /api/v1/data-sources/probe/history`，按 RunID 验证同一批次及完整复权证据仍可读取。
+- 关闭首次 MariaDB 连接并重新打开数据库，再通过新的 HTTP Handler 调用 `GET /api/data-sources/probe/history`，按 RunID 验证同一批次及完整复权证据仍可读取。
 - 集成测试步骤已通过：MariaDB migration / PIT persistence 和 Probe HTTP + MariaDB end-to-end 两步均为 success。WebUI checks、Go-Python parity 通过；本次 Go test suite 其余 Job 与 Live Provider Probe 在记录时仍运行中，不能提前记为全部通过。
 
 因此，HTTP 序列化、Probe 服务执行、MariaDB 持久化、连接重建后的历史读取这一联合链路已有 CI 端到端证据。该测试使用确定性模拟 Provider，不代表真实上游复权算法已对账成功；真实 Provider 的 adjusted 基准兼容性仍需独立证据。阶段 B 暂不关闭。
