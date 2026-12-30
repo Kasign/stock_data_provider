@@ -90,7 +90,7 @@ func (h *llmProbeHTTPHandler) postProbe(w http.ResponseWriter, r *http.Request) 
 func (h *llmProbeHTTPHandler) writeProbeResult(w http.ResponseWriter, r *http.Request) {
 	checkedAt := h.clock.Now().UTC()
 	response := llmProbeResponse{
-		CheckedAt:     checkedAt.Format(time.RFC3339),
+		CheckedAt: checkedAt.Format(time.RFC3339),
 	}
 	if !h.llm.Configured {
 		response.Reason = llmtransport.ProbeReasonConfigMissing
