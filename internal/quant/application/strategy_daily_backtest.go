@@ -51,14 +51,14 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 
 	inputs := make([]StrategyMetricInput, 0, 4)
 	// 所有指标都使用当前日期及之前的收盘价；不足窗口时保留显式 null，不补零。
-	if _, err := evaluator.registry.LookupVersion(registry.ProductionSMA20Code, registry.ProductionSMA20AlgorithmVersion); err == nil {
+	if _, err := evaluator.registry.Lookup(registry.ProductionSMA20Code); err == nil {
 		value, status, count, err := dailySMAMetric(closes)
 		if err != nil {
 			return StrategyEvaluationResult{}, err
 		}
 		inputs = append(inputs, newDailyMetricInput(securityID, tradeDate, systemAsOf,
 			registry.ProductionSMA20Code,
-			registry.ProductionSMA20Unit, "20d", registry.ProductionSMA20AlgorithmVersion,
+			registry.ProductionSMA20Unit, "20d",
 			value, status, count, dailyBacktestMetricQuality(bars, count)))
 	}
 	factorDefinitions := []struct {
@@ -70,7 +70,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 		{registry.ProductionMomentum20Code, "20d", factor.DecimalMomentum20},
 	}
 	for _, definition := range factorDefinitions {
-		if _, err := evaluator.registry.LookupVersion(definition.code, registry.ProductionFactorAlgorithmVersion); err != nil {
+		if _, err := evaluator.registry.Lookup(definition.code); err != nil {
 			continue
 		}
 		result, err := definition.calculate(closes)
@@ -86,7 +86,7 @@ func (evaluator *StrategyEvaluator) EvaluateDailyBars(
 		}
 		inputs = append(inputs, newDailyMetricInput(securityID, tradeDate, systemAsOf,
 			definition.code, registry.ProductionFactorUnit,
-			definition.period, registry.ProductionFactorAlgorithmVersion, value, status, result.SampleCount,
+			definition.period, value, status, result.SampleCount,
 			dailyBacktestMetricQuality(bars, result.SampleCount)))
 	}
 	return evaluator.Evaluate(value, StrategyEvaluationInput{
@@ -259,7 +259,7 @@ func dailyBacktestMetricQuality(bars []StrategyDailyBar, sampleCount int) metric
 
 // newDailyMetricInput 以 JSON 字符串保存精确十进制值；缺失值为 null，不转换成 0。
 func newDailyMetricInput(
-	securityID, tradeDate, systemAsOf, code, unit, period, algorithmVersion string,
+	securityID, tradeDate, systemAsOf, code, unit, period string,
 	value *string, status metric.Status, sampleCount int, qualityStatus metric.QualityStatus,
 ) StrategyMetricInput {
 	rawValue := json.RawMessage("null")
@@ -273,7 +273,7 @@ func newDailyMetricInput(
 		Metric: metric.Metric{
 			MetricCode: code, Value: rawValue, Unit: unit, Period: period,
 			SystemAsOf: systemAsOf, QualityStatus: qualityStatus,
-			MetricStatus: status, CalculationVersion: algorithmVersion,
+			MetricStatus: status,
 			SampleCount: &count, LowerBound: json.RawMessage("null"), UpperBound: json.RawMessage("null"),
 		},
 	}

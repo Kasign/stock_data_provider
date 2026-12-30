@@ -61,7 +61,6 @@ func newStrategyMetricInputFromFactor(
 			SystemAsOf:         source.SystemAsOf,
 			QualityStatus:      metric.QualityStatus(source.QualityStatus),
 			MetricStatus:       metric.Status(source.MetricStatus),
-			CalculationVersion: source.CalculationVersion,
 			SampleCount:        &sampleCount,
 			LowerBound:         lower,
 			UpperBound:         upper,
@@ -281,11 +280,6 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 		return result, nil
 	}
 
-	if input.Metric.CalculationVersion != entry.AlgorithmVersion {
-		result.Status = StrategyRuleNotEvaluable
-		result.Reason = "metric_calculation_mismatch"
-		return result, nil
-	}
 	// 指标没有可用数值时不能参与比较；degraded 但数值有效的指标可以参与，质量状态会在结果原因中保留。
 	if input.Metric.MetricStatus != metric.StatusAvailable {
 		result.Status = StrategyRuleNotEvaluable
@@ -308,7 +302,7 @@ func (evaluator *StrategyEvaluator) evaluateRule(
 	if err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: encode metric: %v", ErrStrategyEvaluationInput, err)
 	}
-	if err := evaluator.registry.ValidateMetric(rule.MetricCode, entry.AlgorithmVersion, raw); err != nil {
+	if err := evaluator.registry.ValidateMetric(rule.MetricCode, raw); err != nil {
 		return StrategyRuleResult{}, fmt.Errorf("%w: metric validation failed: %v", ErrStrategyEvaluationInput, err)
 	}
 	var actual string

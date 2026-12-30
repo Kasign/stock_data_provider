@@ -14,7 +14,6 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/result"
 )
 
-const factorResearchSeriesAlgorithmVersion = "factor-research-series.v1"
 
 var (
 	ErrInvalidCreateFactorResearchSeriesRequest = errors.New("invalid Quant FactorResearchSeries request")
@@ -208,7 +207,6 @@ func (service *CreateFactorResearchSeriesService) Execute(
 		Period:               fmt.Sprintf("%dd", firstRequest.ForwardReturnTradingDays),
 		QualityStatus:        batch.QualityStatus,
 		ResultStatus:         resultStatus,
-		AlgorithmVersion:     factorResearchSeriesAlgorithmVersion,
 		ParameterFingerprint: fingerprint,
 		SystemAsOf:           firstRequest.ResearchSystemAsOf,
 		// Manifest 只绑定父级批次；子快照属于批次内部证据，不单独暴露为输入引用。

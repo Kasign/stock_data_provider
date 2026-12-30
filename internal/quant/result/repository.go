@@ -34,7 +34,6 @@ func BuildRecord(input manifest.Input, payload Payload) (Record, error) {
 		trendResult := value.Result()
 		if trendResult.Period != source.Period ||
 			trendResult.SystemAsOf != source.SystemAsOf ||
-			trendResult.AlgorithmVersion != source.AlgorithmVersion ||
 			string(trendResult.QualityStatus) != source.QualityStatus {
 			return Record{}, fmt.Errorf("%w: trend payload metadata differs from manifest", ErrInvalidEnvelope)
 		}
@@ -43,7 +42,7 @@ func BuildRecord(input manifest.Input, payload Payload) (Record, error) {
 			return Record{}, fmt.Errorf("%w: risk payload timestamp differs from manifest", ErrInvalidEnvelope)
 		}
 	case IndicatorPayload:
-		if err := validateIndicatorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.AlgorithmVersion, source.QualityStatus, source.ResultStatus); err != nil {
+		if err := validateIndicatorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.QualityStatus, source.ResultStatus); err != nil {
 			return Record{}, fmt.Errorf("%w: indicator payload metadata differs from manifest", ErrInvalidEnvelope)
 		}
 	case FactorResearchPayload:
@@ -55,7 +54,7 @@ func BuildRecord(input manifest.Input, payload Payload) (Record, error) {
 			return Record{}, fmt.Errorf("%w: factor research series payload metadata differs from manifest: %v", ErrInvalidEnvelope, err)
 		}
 	case FactorPayload:
-		if err := validateFactorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.AlgorithmVersion, source.QualityStatus, source.ResultStatus); err != nil {
+		if err := validateFactorManifestMetadata(value.value, source.Period, source.SystemAsOf, source.QualityStatus, source.ResultStatus); err != nil {
 			return Record{}, fmt.Errorf("%w: factor payload metadata differs from manifest", ErrInvalidEnvelope)
 		}
 	default:

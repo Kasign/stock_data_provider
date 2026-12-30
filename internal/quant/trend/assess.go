@@ -23,12 +23,9 @@ import (
 // 不引入任何阈值、权重、多周期冲突判定或强度推导；也不改写证据 Metric 的值。
 const (
 	// CloseTrendCode 是 close-only 趋势状态的结果标识。
-	CloseTrendCode = "close_trend_1.0.0"
+	CloseTrendCode = "close_trend"
 	// CloseTrendPeriod 是 direction 的判定周期（MA20 偏离与 20 日动量）。
 	CloseTrendPeriod = "20d"
-	// CloseTrendAlgorithmVersion 是趋势判定语义的版本；SemVer，与证据 Metric 的
-	// calculation_version 分离：后者属于因子算法，前者属于方向判定规则。
-	CloseTrendAlgorithmVersion = "1.0.0"
 	// CloseTrendMinimumBars 是 D1 周期集合的最大窗口（60 日动量需 61 根）。
 	CloseTrendMinimumBars = 61
 
@@ -111,7 +108,6 @@ func Assess(input AssessmentInput) (Result, error) {
 		ConflictRefs:     []string{},
 		QualityStatus:    assessQuality(input.Evidence, direction),
 		SystemAsOf:       systemAsOf,
-		AlgorithmVersion: CloseTrendAlgorithmVersion,
 	}
 	if err := result.Validate(); err != nil {
 		return Result{}, err
