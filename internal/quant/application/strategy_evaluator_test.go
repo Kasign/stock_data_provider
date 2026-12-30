@@ -32,12 +32,12 @@ func newTestStrategyEvaluator(t *testing.T) *StrategyEvaluator {
 
 func testStrategy(combination strategy.RuleCombination) strategy.Strategy {
 	return strategy.Strategy{
-		Ref: "strategy_0123456789abcdef",
+		Ref       : "strategy_0123456789abcdef",
 		Definition: strategy.Definition{
-			Name:              "动量策略",
-			ParameterSchema:   json.RawMessage(`{"type":"object"}`),
+			Name             : "动量策略",
+			ParameterSchema  : json.RawMessage(`{"type":"object"}`),
 			DefaultParameters: json.RawMessage(`{}`),
-			Rules:             json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`),
+			Rules            : json.RawMessage(`{"entry":{"combination":"` + string(combination) + `","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"}]}, "exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`),
 		},
 	}
 }
@@ -46,18 +46,18 @@ func testStrategyMetric(value string) StrategyMetricInput {
 	sampleCount := 21
 	return StrategyMetricInput{
 		SecurityID: testStrategySecurityID,
-		TradeDate:  testStrategyTradeDate,
-		Metric: metric.Metric{
-			MetricCode:    "momentum_20d",
-			Value:         json.RawMessage(`"` + value + `"`),
-			Unit:          "ratio",
-			Period:        "20d",
-			SystemAsOf:    testStrategySystemAsOf,
+		TradeDate : testStrategyTradeDate,
+		Metric    : metric.Metric{
+			MetricCode   : "momentum_20d",
+			Value        : json.RawMessage(`"` + value + `"`),
+			Unit         : "ratio",
+			Period       : "20d",
+			SystemAsOf   : testStrategySystemAsOf,
 			QualityStatus: metric.QualityValid,
-			MetricStatus:  metric.StatusAvailable,
-			SampleCount:   &sampleCount,
-			LowerBound:    json.RawMessage("null"),
-			UpperBound:    json.RawMessage("null"),
+			MetricStatus : metric.StatusAvailable,
+			SampleCount  : &sampleCount,
+			LowerBound   : json.RawMessage("null"),
+			UpperBound   : json.RawMessage("null"),
 		},
 	}
 }
@@ -65,9 +65,9 @@ func testStrategyMetric(value string) StrategyMetricInput {
 func testStrategyInput(metrics ...StrategyMetricInput) StrategyEvaluationInput {
 	return StrategyEvaluationInput{
 		SecurityID: testStrategySecurityID,
-		TradeDate:  testStrategyTradeDate,
+		TradeDate : testStrategyTradeDate,
 		SystemAsOf: testStrategySystemAsOf,
-		Metrics:    metrics,
+		Metrics   : metrics,
 	}
 }
 
@@ -266,14 +266,14 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 	evaluator := newTestStrategyEvaluator(t)
 	value := "0.050000000001"
 	source := factor.DecimalQuantMetric{
-		MetricCode:    "momentum_20d",
-		Value:         &value,
-		Unit:          "ratio",
-		Period:        "20d",
-		SystemAsOf:    testStrategySystemAsOf,
+		MetricCode   : "momentum_20d",
+		Value        : &value,
+		Unit         : "ratio",
+		Period       : "20d",
+		SystemAsOf   : testStrategySystemAsOf,
 		QualityStatus: factor.QualityValid,
-		MetricStatus:  factor.StatusAvailable,
-		SampleCount:   21,
+		MetricStatus : factor.StatusAvailable,
+		SampleCount  : 21,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
@@ -293,13 +293,13 @@ func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConver
 
 func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 	source := factor.DecimalQuantMetric{
-		MetricCode:    "momentum_20d",
-		Unit:          "ratio",
-		Period:        "20d",
-		SystemAsOf:    testStrategySystemAsOf,
+		MetricCode   : "momentum_20d",
+		Unit         : "ratio",
+		Period       : "20d",
+		SystemAsOf   : testStrategySystemAsOf,
 		QualityStatus: factor.QualityValid,
-		MetricStatus:  factor.StatusInsufficientData,
-		SampleCount:   20,
+		MetricStatus : factor.StatusInsufficientData,
+		SampleCount  : 20,
 	}
 	input, err := newStrategyMetricInputFromFactor(testStrategySecurityID, testStrategyTradeDate, source)
 	if err != nil {
