@@ -88,7 +88,7 @@ func TestStrategyEvaluatorUsesExactDecimal(t *testing.T) {
 
 func TestStrategyEvaluatorReturnsIndependentEntryAndExitStatuses(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	version: = testStrategy(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 
 	entryMatched, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
@@ -126,7 +126,7 @@ func TestStrategyEvaluatorDoesNotTreatMissingMetricAsFalse(t *testing.T) {
 
 func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	input: = testStrategyMetric("0.08")
+	input := testStrategyMetric("0.08")
 	input.Metric.QualityStatus = metric.QualityDegraded
 	result, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input))
 	if err != nil {
@@ -142,7 +142,7 @@ func TestStrategyEvaluatorAllowsDegradedMetricAndPropagatesQuality(t *testing.T)
 
 func TestStrategyEvaluatorRejectsMixedPITIdentity(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	input: = testStrategyMetric("0.08")
+	input := testStrategyMetric("0.08")
 	input.TradeDate = "2026-12-20"
 	if _, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input)); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
@@ -151,7 +151,7 @@ func TestStrategyEvaluatorRejectsMixedPITIdentity(t *testing.T) {
 
 func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	input: = testStrategyMetric("0.08")
+	input := testStrategyMetric("0.08")
 	if _, err := evaluator.Evaluate(testStrategy(strategy.CombineAll), testStrategyInput(input, input)); !errors.Is(err, ErrStrategyEvaluationInput) {
 		t.Fatalf("Evaluate() error = %v, want ErrStrategyEvaluationInput", err)
 	}
@@ -159,7 +159,7 @@ func TestStrategyEvaluatorRejectsDuplicateMetricInput(t *testing.T) {
 
 func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	version: = testStrategy(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.0500000000001"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.08")))
 	if err != nil {
@@ -173,7 +173,7 @@ func TestStrategyEvaluatorRejectsThresholdBeyondRegistryPrecision(t *testing.T) 
 
 func TestStrategyEvaluatorDoesNotExposeTrendInternalMomentum60Metric(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	version: = testStrategy(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_60d_up","metric_code":"momentum_60d","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
 	input := testStrategyMetric("0.08")
 	input.Metric.MetricCode = "momentum_60d"
@@ -193,7 +193,7 @@ func intPointer(value int) *int {
 }
 
 func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
-	evaluator: = newTestStrategyEvaluator(t)
+	evaluator := newTestStrategyEvaluator(t)
 	secondMetric := testStrategyMetric("0.01")
 	secondMetric.Metric.MetricCode = "momentum_5d"
 	secondMetric.Metric.Period = "5d"
@@ -264,8 +264,8 @@ func TestStrategyEvaluatorAppliesAllAndAnyOnlyToEvaluableRules(t *testing.T) {
 
 func TestStrategyEvaluatorAcceptsPublishedFactorDecimalPayloadWithoutFloatConversion(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	value:  = "0.050000000001"
-	source: = factor.DecimalQuantMetric{
+	value := "0.050000000001"
+	source := factor.DecimalQuantMetric{
 		MetricCode:    "momentum_20d",
 		Value:         &value,
 		Unit:          "ratio",
@@ -320,7 +320,7 @@ func TestStrategyMetricFactorConversionPreservesUnavailableNull(t *testing.T) {
 
 func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	version: = testStrategy(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"momentum_20d_up","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"},{"rule_id":"momentum_5d_up","metric_code":"momentum_5d","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_rule","metric_code":"momentum_20d","operator":"lt","threshold":"0.1"}]}}`)
 	result, err := evaluator.Evaluate(version, testStrategyInput(testStrategyMetric("0.01")))
 	if err != nil {
@@ -337,7 +337,7 @@ func TestStrategyEvaluatorAllReturnsNotMatchedWhenKnownFalseAndOtherRuleMissing(
 
 func TestStrategyEvaluatorOverallStatusDoesNotHideUnknownRuleGroup(t *testing.T) {
 	evaluator := newTestStrategyEvaluator(t)
-	version: = testStrategy(strategy.CombineAll)
+	version := testStrategy(strategy.CombineAll)
 	version.Definition.Rules = json.RawMessage(`{"entry":{"combination":"all","rules":[{"rule_id":"entry_known_false","metric_code":"momentum_20d","operator":"gt","threshold":"0.05"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit_missing","metric_code":"momentum_5d","operator":"lt","threshold":"0.1"}]}}`)
 
 	// 入场组已确定不匹配，但退出组缺少指标；总体质量不能把未知信息压成普通未命中。

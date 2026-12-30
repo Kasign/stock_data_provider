@@ -15,7 +15,7 @@ import (
 )
 
 func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity(t *testing.T) {
-	sampleCount: = 20
+	sampleCount := 20
 	sourceMetric := metric.Metric{
 		MetricCode:    "sma", Value: json.RawMessage(`"12.345678901234"`),
 		Unit:          "CNY/share", Period: "20d", SystemAsOf: testStrategySystemAsOf,
@@ -40,7 +40,7 @@ func TestStrategyMetricInputsFromIndicatorResultPreservesMetricValuesAndIdentity
 }
 
 func TestStrategyMetricInputsFromFactorResultPreservesDecimalAndNull(t *testing.T) {
-	value: = "0.050000000001"
+	value := "0.050000000001"
 	source := factor.DecimalQuantMetric{
 		MetricCode:   "momentum_20d", Value: &value, Unit: "ratio", Period: "20d",
 		SystemAsOf:   testStrategySystemAsOf, QualityStatus: factor.QualityValid,
@@ -110,7 +110,7 @@ func TestStrategyMetricInputsFromResultRejectsNonStockAndUnsupportedPayload(t *t
 		t.Fatalf("unsupported Trend payload error = %v, want ErrStrategyEvaluationInput", err)
 	}
 
-	factorValue: = "0.1"
+	factorValue := "0.1"
 	factorMetric := factor.DecimalQuantMetric{
 		MetricCode:   "momentum_20d", Value: &factorValue, Unit: "ratio", Period: "20d",
 		SystemAsOf:   testStrategySystemAsOf, QualityStatus: factor.QualityValid,

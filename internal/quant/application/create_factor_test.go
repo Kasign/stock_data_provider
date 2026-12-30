@@ -112,7 +112,7 @@ func TestCreateFactorServiceCoverageUsesRequestedLimitAsDenominator(t *testing.T
 	snapshot.Coverage.ExpectedTradingDays = 42
 	snapshot.Coverage.RequestedLimit = 6
 	snapshot.Coverage.MinimumRequiredBars = 4
-	reader: = &createFactorSnapshotReader{snapshot: snapshot}
+	reader := &createFactorSnapshotReader{snapshot: snapshot}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
 	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
 	if err != nil {
@@ -136,7 +136,7 @@ func TestCreateFactorServiceComputesAllThreeDecimalFactors(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.code, func(t *testing.T) {
-			reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(testCase.closes)}
+			reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(testCase.closes)}
 			service := newTestCreateFactorService(t, reader, factorExecutionNow())
 			execution, err := service.Execute(context.Background(), validCreateFactorRequest(testCase.code))
 			if err != nil {
@@ -182,7 +182,7 @@ func TestCreateFactorServiceReturnsInsufficientDataAsNullMetric(t *testing.T) {
 	snapshot.Coverage.ExpectedTradingDays = 6
 	snapshot.Coverage.RequestedLimit = 6
 	snapshot.Coverage.MinimumRequiredBars = 4
-	reader: = &createFactorSnapshotReader{snapshot: snapshot}
+	reader := &createFactorSnapshotReader{snapshot: snapshot}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
 	execution, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMomentum5Code))
 	if err != nil {
@@ -199,8 +199,8 @@ func TestCreateFactorServiceReturnsInsufficientDataAsNullMetric(t *testing.T) {
 
 func TestCreateFactorServiceRejectsInvalidRequests(t *testing.T) {
 	snapshot := validCreateFactorSnapshot(sequenceCloses(1, 20))
-	now:   = factorExecutionNow()
-	cases: = []struct {
+	now := factorExecutionNow()
+	cases := []struct {
 		name   string
 		mutate func(*CreateFactorRequest)
 		want   error
@@ -220,7 +220,7 @@ func TestCreateFactorServiceRejectsInvalidRequests(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			reader: = &createFactorSnapshotReader{snapshot: snapshot}
+			reader := &createFactorSnapshotReader{snapshot: snapshot}
 			service := newTestCreateFactorService(t, reader, now)
 			request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 			testCase.mutate(&request)
@@ -258,7 +258,7 @@ func TestCreateFactorServiceRejectsWeakSnapshot(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			snapshot := validCreateFactorSnapshot(sequenceCloses(1, 20))
 			testCase.mutate(&snapshot)
-			reader: = &createFactorSnapshotReader{snapshot: snapshot}
+			reader := &createFactorSnapshotReader{snapshot: snapshot}
 			service := newTestCreateFactorService(t, reader, now)
 			_, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode))
 			if !errors.Is(err, testCase.want) {
@@ -268,7 +268,7 @@ func TestCreateFactorServiceRejectsWeakSnapshot(t *testing.T) {
 		})
 	}
 	t.Run("as of mismatch", func(t *testing.T) {
-		reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
+		reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 		service := newTestCreateFactorService(t, reader, now)
 		request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 		request.SystemAsOf = request.SystemAsOf.Add(time.Minute)
@@ -282,15 +282,15 @@ func TestCreateFactorServiceRejectsWeakSnapshot(t *testing.T) {
 
 func TestCreateFactorServicePropagatesReaderError(t *testing.T) {
 	readerErr := errors.New("data authorization revoked")
-	reader:  = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20)), err: readerErr}
-	service: = newTestCreateFactorService(t, reader, factorExecutionNow())
+	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20)), err: readerErr}
+	service := newTestCreateFactorService(t, reader, factorExecutionNow())
 	if _, err := service.Execute(context.Background(), validCreateFactorRequest(registry.ProductionMADistanceCode)); !errors.Is(err, readerErr) {
 		t.Fatalf("Execute() error = %v, want reader error", err)
 	}
 }
 
 func TestCreateFactorServiceRejectsCanceledContext(t *testing.T) {
-	reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
+	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	service := newTestCreateFactorService(t, reader, factorExecutionNow())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -369,7 +369,7 @@ func TestCreateFactorServiceRejectsNilDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create production Quant Registry: %v", err)
 	}
-	reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
+	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	repository := result.NewMemoryRepository()
 	if _, err := NewCreateFactorService(nil, quantRegistry, repository); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("nil reader error = %v", err)
@@ -383,10 +383,10 @@ func TestCreateFactorServiceRejectsNilDependencies(t *testing.T) {
 }
 
 func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
-	reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
+	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	repository := &createFactorRecordingRepository{inner: result.NewMemoryRepository()}
-	service: = newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
-	request: = validCreateFactorRequest(registry.ProductionMADistanceCode)
+	service := newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
+	request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 
 	first, err := service.Execute(context.Background(), request)
 	if err != nil {
@@ -425,10 +425,10 @@ func TestCreateFactorServicePersistsContentAddressedFactorRecord(t *testing.T) {
 }
 
 func TestCreateFactorServiceDoesNotPersistOnInvalidInput(t *testing.T) {
-	reader: = &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
+	reader := &createFactorSnapshotReader{snapshot: validCreateFactorSnapshot(sequenceCloses(1, 20))}
 	repository := &createFactorRecordingRepository{inner: result.NewMemoryRepository()}
-	service: = newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
-	request: = validCreateFactorRequest(registry.ProductionMADistanceCode)
+	service := newTestCreateFactorServiceWithRepository(t, reader, repository, factorExecutionNow())
+	request := validCreateFactorRequest(registry.ProductionMADistanceCode)
 	request.AllowedProviderCodes = nil
 	if _, err := service.Execute(context.Background(), request); !errors.Is(err, ErrInvalidCreateFactorRequest) {
 		t.Fatalf("Execute() error = %v, want ErrInvalidCreateFactorRequest", err)
