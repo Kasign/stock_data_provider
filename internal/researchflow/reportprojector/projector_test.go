@@ -63,7 +63,7 @@ func (s *contextWriterStub) CreateContext(_ context.Context, command researchapp
 			QualitySummary:   command.QualitySummary,
 			IncludedSections: append([]string{}, command.IncludedSections...),
 			OmittedSections:  append([]researchapp.ContextOmittedSection{}, command.OmittedSections...),
-			CreatedAt: command.SystemAsOf,
+			CreatedAt:        command.SystemAsOf,
 		}
 	}
 	return s.value, nil
@@ -153,8 +153,8 @@ func validDeps() Dependencies {
 		},
 		NewsStageCode: "news.prepare_evidence",
 		TemplateRef:   "report.research",
-		CallerRef: "service:researchflow",
-		Purpose:   "research_analysis",
+		CallerRef:     "service:researchflow",
+		Purpose:       "research_analysis",
 	}
 }
 
@@ -937,7 +937,7 @@ func TestBuildQuantStepsIgnoresDiagnosticEnvelopeFromFailedStage(t *testing.T) {
 	// A malformed diagnostic Envelope from a failed optional Stage is not an authoritative result.
 	diagnostic := resultvalidation.QuantResultEnvelope{ResultType: "indicator", Payload: json.RawMessage("{")}
 	validTrend := resultvalidation.QuantResultEnvelope{
-		ResultID: "quant_result:sha256:" + strings.Repeat("b", 64),
+		ResultID:   "quant_result:sha256:" + strings.Repeat("b", 64),
 		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "trend.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
@@ -981,7 +981,7 @@ func TestBuildQuantStepsUsesQuantOwnedResultTypeMapping(t *testing.T) {
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		ResultID: "quant_result:sha256:" + strings.Repeat("a", 64),
+		ResultID:   "quant_result:sha256:" + strings.Repeat("a", 64),
 		ResultType: "indicator", Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 		TradeDate: "2026-12-05", Period: "20d", AlgorithmVersion: "indicator.v1",
 		ParameterFingerprint: "sha256:parameters", InputSnapshotRefs: []string{"snapshot-1"},
@@ -1022,8 +1022,8 @@ func TestBuildRiskSummaryRequiresExactlyOneAuthoritativeRiskEnvelope(t *testing.
 	}
 
 	if _, err := buildRiskSummary([]resultvalidation.QuantResultEnvelope{{
-		ResultType:           "risk",
-		Payload:              []byte(`{}`),
+		ResultType: "risk",
+		Payload:    []byte(`{}`),
 	}}); !errors.Is(err, ErrReportNotAvailable) {
 		t.Fatalf("invalid risk payload must fail closed, got %v", err)
 	}
@@ -1076,7 +1076,7 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	trendRaw := json.RawMessage(`{"trend_code":"price_trend","direction":"unknown","phase":"emerging","strength":null,"period":"20d","evidence_metrics":[],"conflict_refs":[],"quality_status":"valid","system_as_of":"2026-12-05T00:00:00Z","algorithm_version":"trend-algorithm.v1"}`)
 	envelope := func(resultType, resultID, period string, refs []string, payload json.RawMessage) resultvalidation.QuantResultEnvelope {
 		return resultvalidation.QuantResultEnvelope{
-				ResultID: resultID, ResultType: resultType,
+			ResultID: resultID, ResultType: resultType,
 			Scope: "stock", SecurityID: "600519.SH", SystemAsOf: asOf,
 			TradeDate: "2026-12-05", Period: period, AlgorithmVersion: "trend-algorithm.v1",
 			ParameterFingerprint: "sha256:parameter-fingerprint",
@@ -1254,7 +1254,7 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	t.Run("indicator without input refs is rejected before LLM", func(t *testing.T) {
 		results := append([]resultvalidation.QuantResultEnvelope{}, deps.QuantResults.(*quantSourceStub).results...)
 		indicator := resultvalidation.QuantResultEnvelope{
-					ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
+			ResultID:             "quant_result:sha256:" + strings.Repeat("c", 64),
 			ResultType:           "indicator",
 			Scope:                "stock",
 			SecurityID:           "600519.SH",
@@ -1362,8 +1362,8 @@ func TestBuildQuantStepsReportsQuantResultIdentityWhenValidationFails(t *testing
 	}
 	asOf := projectionRequest().SystemAsOf
 	result := resultvalidation.QuantResultEnvelope{
-		ResultID:             "quant_result:sha256:" + strings.Repeat("d", 64),
-		ResultType:           "trend", Scope: "stock", SecurityID: "600519.SH",
+		ResultID:   "quant_result:sha256:" + strings.Repeat("d", 64),
+		ResultType: "trend", Scope: "stock", SecurityID: "600519.SH",
 		SystemAsOf: asOf, TradeDate: "2026-12-05", Period: "20d",
 		AlgorithmVersion: "trend.v1", ParameterFingerprint: "sha256:parameters",
 		InputSnapshotRefs: nil, QualityStatus: "valid", ResultStatus: "completed",
