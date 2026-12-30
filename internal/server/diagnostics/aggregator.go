@@ -8,8 +8,6 @@ import (
 	platformdiagnostics "example.com/stock-analysis-flow/internal/platform/diagnostics"
 )
 
-const ReportSchemaVersion = "1.0.0"
-
 var ErrNoRequiredChecks = errors.New("at least one required readiness check is required")
 
 // Readiness is deliberately stricter than the aggregate diagnostics summary:
@@ -20,9 +18,8 @@ type Readiness struct {
 	SafeMessage string `json:"safe_message"`
 }
 
-// Report is the versioned Server HTTP diagnostics representation.
+// Report is the current Server HTTP diagnostics representation.
 type Report struct {
-	SchemaVersion string                     `json:"schema_version"`
 	Diagnostics   platformdiagnostics.Report `json:"diagnostics"`
 	Readiness     Readiness                  `json:"readiness"`
 }
@@ -48,7 +45,7 @@ func (a Aggregator) Run(ctx context.Context, checks []platformdiagnostics.Check)
 		return Report{}, err
 	}
 	readiness := evaluateReadiness(diagnostics.Results)
-	return Report{SchemaVersion: ReportSchemaVersion, Diagnostics: diagnostics, Readiness: readiness}, nil
+	return Report{Diagnostics: diagnostics, Readiness: readiness}, nil
 }
 
 func evaluateReadiness(results []platformdiagnostics.Result) Readiness {
