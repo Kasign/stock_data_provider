@@ -51,7 +51,6 @@ func TestConfigurationAdminRejectsFiltersWithoutRegisteredMatcher(t *testing.T) 
 	}
 	subscription := validApplicationSubscription()
 	subscription.Filters = json.RawMessage(`{"status":"reject"}`)
-	subscription.FilterSchemaVersion = "1.0.0"
 	if err := admin.CreateSubscription(context.Background(), subscription); !errors.Is(err, domain.ErrInvalidSubscription) {
 		t.Fatalf("non-empty filters must fail closed without matcher: %v", err)
 	}
