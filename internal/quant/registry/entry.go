@@ -340,7 +340,7 @@ func (r *Registry) Register(entry Entry) error {
 	return nil
 }
 
-// Lookup 按指标 Code 读取当前定义。
+// Lookup 按指标 Code 读取唯一当前定义；调用方不选择或传递算法版本。
 func (r *Registry) Lookup(code string) (Entry, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
