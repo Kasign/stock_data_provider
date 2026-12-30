@@ -20,8 +20,6 @@ import (
 // It deliberately carries no Researchflow-internal type so Server never imports
 // validation or projection packages.
 type ReportQuantResult struct {
-	SchemaVersion        string
-	PayloadSchemaVersion string
 	ResultID             string
 	ResultType           string
 	Scope                string
@@ -138,7 +136,6 @@ func NewReportProjector(
 		QuantStageResultTypes: config.QuantStageResultTypes,
 		NewsStageCode:         newsstagecontract.PrepareEvidenceStageCode,
 		TemplateRef:           reportResearchWorkflowTemplateRef,
-		TemplateVersion:       reportResearchWorkflowTemplateVersion,
 		CallerRef:             config.CallerRef,
 		Purpose:               config.Purpose,
 		NowUTC:                config.NowUTC,
@@ -183,7 +180,6 @@ func (s reportQuantResults) ReadResultsForRun(ctx context.Context, runRef string
 			inputSnapshotRefs = append([]string{}, value.InputSnapshotRefs...)
 		}
 		mapped = append(mapped, resultvalidation.QuantResultEnvelope{
-			SchemaVersion: value.SchemaVersion, PayloadSchemaVersion: value.PayloadSchemaVersion,
 			ResultID: value.ResultID, ResultType: value.ResultType, Scope: value.Scope,
 			SecurityID: value.SecurityID, SystemAsOf: value.SystemAsOf, TradeDate: value.TradeDate,
 			Period: value.Period, AlgorithmVersion: value.AlgorithmVersion,
