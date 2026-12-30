@@ -13,8 +13,6 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/validation"
 )
 
-const Version = "4"
-
 const (
 	quoteChangeToleranceCNY       = 0.02
 	quoteChangePercentTolerancePP = 0.15

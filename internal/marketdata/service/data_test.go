@@ -14,7 +14,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 )
 
@@ -313,27 +312,8 @@ func validQuote(source string) *model.Quote {
 	vol := int64(3413600)
 	amount := 4525398959.0
 	qt := now
-	return &model.Quote{Symbol: "600519.SH", Name: "贵州茅台", CurrentPrice: &p, Change: &change, ChangePercent: &pct, Open: &open, High: &high, Low: &low, PrevClose: &prev, Volume: &vol, Amount: &amount, QuoteTime: &qt, FetchedAt: now, NormalizedAt: now, Source: source, SourceVersion: source + "-quote-v1", VolumeUnit: "shares", AmountUnit: "CNY", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid, NormalizationVer: normalize.Version}
+	return &model.Quote{Symbol: "600519.SH", Name: "贵州茅台", CurrentPrice: &p, Change: &change, ChangePercent: &pct, Open: &open, High: &high, Low: &low, PrevClose: &prev, Volume: &vol, Amount: &amount, QuoteTime: &qt, FetchedAt: now, NormalizedAt: now, Source: source, SourceVersion: source + "-quote-v1", VolumeUnit: "shares", AmountUnit: "CNY", AdjustmentBasis: model.AdjustmentNone, QualityStatus: model.QualityValid}
 }
-func TestQuoteFallsBackFromOldNormalizationVersion(t *testing.T) {
-	old := validQuote("eastmoney")
-	old.NormalizationVer = "old-normalization-v1"
-	current := validQuote("tencent")
-	providers := []provider.Provider{
-		fakeProvider{name: "eastmoney", quote: old},
-		fakeProvider{name: "tencent", quote: current},
-	}
-	svc := New(providers, cache.NewDisabled(), nil, time.Second, time.Second, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	got, hit, err := svc.Quote(context.Background(), "600519.SH")
-	if err != nil || hit {
-		t.Fatalf("Quote returned hit=%v err=%v", hit, err)
-	}
-	if got == nil || got.Source != "tencent" || got.NormalizationVer != normalize.Version {
-		t.Fatalf("old-normalization quote must fall back to current version: %+v", got)
-	}
-}
-
 func TestHasIdentifiableSourceVersion(t *testing.T) {
 	for _, value := range []string{"", "  ", "unknown", " UNKNOWN ", "UnKnOwN"} {
 		if hasIdentifiableSourceVersion(value) {
@@ -367,7 +347,7 @@ func TestQuoteFallsBackFromPlaceholderSourceVersion(t *testing.T) {
 }
 
 func TestDailyBarsMarksMissingProviderSymbolAsDegraded(t *testing.T) {
-	bar := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", "2026-10-20")
+	bar := dailyBarFixtureForTest("eastmoney-daily-bars-v1", "2026-10-20")
 	bar.Symbol = ""
 	bar.QualityStatus = model.QualityValid
 	svc := New([]provider.Provider{fakeProvider{name: "eastmoney", bars: []model.DailyBar{bar}}},
@@ -390,7 +370,7 @@ func TestDailyBarsMarksMissingProviderSymbolAsDegraded(t *testing.T) {
 }
 
 func TestDailyBarsAcceptsForwardReferenceAfterRequestedEnd(t *testing.T) {
-	bar := dailyBarForVersionContractTest("pytdx-daily-bars-v1", "2026-10-20")
+	bar := dailyBarFixtureForTest("pytdx-daily-bars-v1", "2026-10-20")
 	bar.AdjustmentMethod = "pytdx_qfq"
 	bar.AdjustmentRefDate = "2026-10-22"
 	bar.QualityStatus = model.QualityValid
@@ -453,7 +433,7 @@ func TestQuoteFallbackDoesNotOverrideInvalidProviderQuality(t *testing.T) {
 }
 
 func TestDailyBarsFallbackDoesNotOverrideInvalidProviderQuality(t *testing.T) {
-	invalid := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
+	invalid := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
 	invalid.Symbol = ""
 	invalid.Amount = nil
 	invalid.QualityStatus = model.QualityInvalid
@@ -470,8 +450,8 @@ func TestDailyBarsFallbackDoesNotOverrideInvalidProviderQuality(t *testing.T) {
 }
 
 func TestDailyBarsFallsBackFromPlaceholderSourceVersion(t *testing.T) {
-	invalid := dailyBarForVersionContractTest("unknown", "2026-10-20")
-	fallbackBar := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
+	invalid := dailyBarFixtureForTest("unknown", "2026-10-20")
+	fallbackBar := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
 	providers := []provider.Provider{
 		fakeProvider{name: "eastmoney", bars: []model.DailyBar{invalid}},
 		fakeProvider{name: "tencent", bars: []model.DailyBar{fallbackBar}},
@@ -602,9 +582,9 @@ func TestQuoteMissingProviderSourceIsFilledAsDegraded(t *testing.T) {
 }
 
 func TestDailyBarsRejectsMismatchedProviderSourceAndFallsBack(t *testing.T) {
-	primaryBar := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", "2026-10-20")
+	primaryBar := dailyBarFixtureForTest("eastmoney-daily-bars-v1", "2026-10-20")
 	primaryBar.Source = "tencent"
-	fallbackBar := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
+	fallbackBar := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
 	providers := []provider.Provider{
 		fakeProvider{name: "eastmoney", bars: []model.DailyBar{primaryBar}},
 		fakeProvider{name: "tencent", bars: []model.DailyBar{fallbackBar}},
@@ -620,7 +600,7 @@ func TestDailyBarsRejectsMismatchedProviderSourceAndFallsBack(t *testing.T) {
 }
 
 func TestDailyBarsMissingProviderSourceIsFilledAsDegraded(t *testing.T) {
-	bar := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", "2026-10-20")
+	bar := dailyBarFixtureForTest("eastmoney-daily-bars-v1", "2026-10-20")
 	bar.Source = ""
 	svc := New([]provider.Provider{fakeProvider{name: "eastmoney", bars: []model.DailyBar{bar}}},
 		cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -795,7 +775,7 @@ func TestQuoteDoesNotReturnStaleCacheWithoutAttemptingRefresh(t *testing.T) {
 	old := time.Now().Add(-25 * time.Hour).UTC()
 	stale.QuoteTime = &old
 	payload, _ := json.Marshal(stale)
-	mem.values["md:v4:quote:600519.SH"] = payload
+	mem.values["md:quote:600519.SH"] = payload
 	fresh := validQuote("tencent")
 	s := New([]provider.Provider{fakeProvider{name: "tencent", quote: fresh}}, mem, nil, time.Second, time.Second, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	got, cacheHit, err := s.Quote(context.Background(), "600519.SH")
@@ -868,7 +848,7 @@ func TestDailyBarsRejectsCacheWithWrongAdjustmentBasis(t *testing.T) {
 	amt := float64(100000)
 	cached := []model.DailyBar{{SourceVersion: "test-v1", Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &vol, Amount: &amt, AdjustmentBasis: model.AdjustmentBackward, Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid}}
 	payload, _ := json.Marshal(map[string]any{"bars": cached, "warnings": []string{}})
-	mem.values["md:v5:bars:600519.SH:::forward_adjusted:120"] = payload
+	mem.values["md:bars:600519.SH:::forward_adjusted:120"] = payload
 	providerVol := int64(20000)
 	providerAmt := float64(200000)
 	p := fakeProvider{name: "eastmoney", bars: []model.DailyBar{{SourceVersion: "test-v1", Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &providerVol, Amount: &providerAmt, AdjustmentBasis: model.AdjustmentForward, Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid}}}
@@ -885,7 +865,7 @@ func TestDailyBarsRejectsCacheWithWrongAdjustmentBasis(t *testing.T) {
 	}
 }
 
-func dailyBarForVersionContractTest(sourceVersion, tradeDate string) model.DailyBar {
+func dailyBarFixtureForTest(sourceVersion, tradeDate string) model.DailyBar {
 	volume := int64(10000)
 	amount := 100000.0
 	// 测试样本的来源身份必须与其 source_version 对应，避免被生产契约校验误判为跨 Provider 数据。
@@ -914,7 +894,7 @@ func TestQuoteBypassesDegradedCacheAfterShortTTL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v4:quote:600519.SH"] = payload
+	mem.values["md:quote:600519.SH"] = payload
 
 	current := fakeProvider{name: "tencent", quote: validQuote("tencent")}
 	svc := New([]provider.Provider{current}, mem, nil, 8*time.Minute, 8*time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -930,20 +910,19 @@ func TestQuoteBypassesDegradedCacheAfterShortTTL(t *testing.T) {
 func TestDailyBarsBypassesDegradedCacheAfterShortTTL(t *testing.T) {
 	mem := newMemoryCache()
 	tradeDate := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")
-	cached := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", tradeDate)
+	cached := dailyBarFixtureForTest("eastmoney-daily-bars-v1", tradeDate)
 	cached.AdjustmentBasis = model.AdjustmentNone
 	cached.QualityStatus = model.QualityDegraded
-	cached.NormalizationVer = normalize.Version
 	cached.FetchedAt = time.Now().Add(-3 * time.Minute)
 	cached.NormalizedAt = time.Now().UTC()
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{cached}, "warnings": []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := fmt.Sprintf("md:v5:bars:600519.SH:%s:%s:%s:%d", tradeDate, tradeDate, model.AdjustmentNone, 1)
+	key := fmt.Sprintf("md:bars:600519.SH:%s:%s:%s:%d", tradeDate, tradeDate, model.AdjustmentNone, 1)
 	mem.values[key] = payload
 
-	currentBar := dailyBarForVersionContractTest("tencent-daily-bars-v1", tradeDate)
+	currentBar := dailyBarFixtureForTest("tencent-daily-bars-v1", tradeDate)
 	currentBar.AdjustmentBasis = model.AdjustmentNone
 	currentBar.QualityStatus = model.QualityValid
 	current := fakeProvider{name: "tencent", bars: []model.DailyBar{currentBar}}
@@ -962,20 +941,19 @@ func TestDailyBarsRejectsNonCacheableQualityStatuses(t *testing.T) {
 		t.Run(string(quality), func(t *testing.T) {
 			mem := newMemoryCache()
 			tradeDate := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")
-			cached := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", tradeDate)
+			cached := dailyBarFixtureForTest("eastmoney-daily-bars-v1", tradeDate)
 			cached.AdjustmentBasis = model.AdjustmentNone
 			cached.QualityStatus = quality
-			cached.NormalizationVer = normalize.Version
 			cached.FetchedAt = time.Now().UTC()
 			cached.NormalizedAt = time.Now().UTC()
 			payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{cached}, "warnings": []string{}})
 			if err != nil {
 				t.Fatal(err)
 			}
-			key := fmt.Sprintf("md:v5:bars:600519.SH:%s:%s:%s:%d", tradeDate, tradeDate, model.AdjustmentNone, 1)
+			key := fmt.Sprintf("md:bars:600519.SH:%s:%s:%s:%d", tradeDate, tradeDate, model.AdjustmentNone, 1)
 			mem.values[key] = payload
 
-			currentBar := dailyBarForVersionContractTest("tencent-daily-bars-v1", tradeDate)
+			currentBar := dailyBarFixtureForTest("tencent-daily-bars-v1", tradeDate)
 			currentBar.AdjustmentBasis = model.AdjustmentNone
 			currentBar.QualityStatus = model.QualityValid
 			current := fakeProvider{name: "tencent", bars: []model.DailyBar{currentBar}}
@@ -993,10 +971,10 @@ func TestDailyBarsRejectsNonCacheableQualityStatuses(t *testing.T) {
 
 func TestDailyBarsPrefersLaterValidProviderOverDegradedPrimary(t *testing.T) {
 	tradeDate := time.Now().In(marketLocation()).AddDate(0, 0, -1).Format("2006-01-02")
-	degraded := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", tradeDate)
+	degraded := dailyBarFixtureForTest("eastmoney-daily-bars-v1", tradeDate)
 	degraded.AdjustmentBasis = model.AdjustmentNone
 	degraded.QualityStatus = model.QualityDegraded
-	valid := dailyBarForVersionContractTest("tencent-daily-bars-v1", tradeDate)
+	valid := dailyBarFixtureForTest("tencent-daily-bars-v1", tradeDate)
 	valid.AdjustmentBasis = model.AdjustmentNone
 	valid.QualityStatus = model.QualityValid
 	primary := fakeProvider{name: "eastmoney", bars: []model.DailyBar{degraded}}
@@ -1013,29 +991,10 @@ func TestDailyBarsPrefersLaterValidProviderOverDegradedPrimary(t *testing.T) {
 	}
 }
 
-func TestDailyBarsFallsBackFromOldNormalizationVersion(t *testing.T) {
-	old := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", "2026-10-20")
-	old.NormalizationVer = "old-normalization-v1"
-	current := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
-	providers := []provider.Provider{
-		fakeProvider{name: "eastmoney", bars: []model.DailyBar{old}},
-		fakeProvider{name: "tencent", bars: []model.DailyBar{current}},
-	}
-	svc := New(providers, cache.NewDisabled(), nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	bars, hit, _, err := svc.DailyBars(context.Background(), "600519.SH", "", "", 120, model.AdjustmentForward)
-	if err != nil || hit {
-		t.Fatalf("DailyBars returned hit=%v err=%v", hit, err)
-	}
-	if len(bars) != 1 || bars[0].Source != "tencent" || bars[0].NormalizationVer != normalize.Version {
-		t.Fatalf("old-normalization daily bars must fall back to current version: %+v", bars)
-	}
-}
-
 func TestDailyBarsFallsBackWhenProviderSourceVersionIsMissing(t *testing.T) {
-	primaryBar := dailyBarForVersionContractTest("placeholder", "2026-10-20")
+	primaryBar := dailyBarFixtureForTest("placeholder", "2026-10-20")
 	primaryBar.SourceVersion = ""
-	fallbackBar := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
+	fallbackBar := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
 	primary := fakeProvider{name: "eastmoney", bars: []model.DailyBar{primaryBar}}
 	fallback := fakeProvider{name: "tencent", bars: []model.DailyBar{fallbackBar}}
 	svc := New([]provider.Provider{primary, fallback}, cache.NewDisabled(), nil, time.Second, time.Minute, 120,
@@ -1052,13 +1011,13 @@ func TestDailyBarsFallsBackWhenProviderSourceVersionIsMissing(t *testing.T) {
 
 func TestDailyBarsRejectsMixedProviderSourceVersionsAsAWhole(t *testing.T) {
 	primary := fakeProvider{name: "eastmoney", bars: []model.DailyBar{
-		dailyBarForVersionContractTest("eastmoney-daily-bars-v1", "2026-10-20"),
-		dailyBarForVersionContractTest("eastmoney-daily-bars-v2", "2026-10-21"),
+		dailyBarFixtureForTest("eastmoney-daily-bars-v1", "2026-10-20"),
+		dailyBarFixtureForTest("eastmoney-daily-bars-v2", "2026-10-21"),
 	}}
 	fallbackVersion := "tencent-daily-bars-v1"
 	fallback := fakeProvider{name: "tencent", bars: []model.DailyBar{
-		dailyBarForVersionContractTest(fallbackVersion, "2026-10-20"),
-		dailyBarForVersionContractTest(fallbackVersion, "2026-10-21"),
+		dailyBarFixtureForTest(fallbackVersion, "2026-10-20"),
+		dailyBarFixtureForTest(fallbackVersion, "2026-10-21"),
 	}}
 	svc := New([]provider.Provider{primary, fallback}, cache.NewDisabled(), nil, time.Second, time.Minute, 120,
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -1075,16 +1034,15 @@ func TestDailyBarsRejectsMixedProviderSourceVersionsAsAWhole(t *testing.T) {
 
 func TestDailyBarsCacheWithoutSourceVersionIsBypassed(t *testing.T) {
 	mem := newMemoryCache()
-	legacy := dailyBarForVersionContractTest("", "2026-10-20")
+	legacy := dailyBarFixtureForTest("", "2026-10-20")
 	legacy.FetchedAt = time.Now().UTC()
 	legacy.NormalizedAt = time.Now().UTC()
-	legacy.NormalizationVer = normalize.Version
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{legacy}, "warnings": []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v5:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
-	fresh := dailyBarForVersionContractTest("tencent-daily-bars-v1", "2026-10-20")
+	mem.values["md:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
+	fresh := dailyBarFixtureForTest("tencent-daily-bars-v1", "2026-10-20")
 	svc := New([]provider.Provider{fakeProvider{name: "tencent", bars: []model.DailyBar{fresh}}}, mem, nil,
 		time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
@@ -1102,8 +1060,8 @@ func TestCoherentStoredSeriesUsesBusinessCoverageAndStableTieBreakers(t *testing
 	newFetch := time.Date(2026, 10, 28, 8, 0, 0, 0, time.UTC)
 	makeSeries := func(source, version string, fetched time.Time) []model.DailyBar {
 		return []model.DailyBar{
-			{Source: source, SourceVersion: version, TradeDate: "2026-10-20", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-			{Source: source, SourceVersion: version, TradeDate: "2026-10-21", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
+			{Source: source, SourceVersion: version, TradeDate: "2026-10-20", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
+			{Source: source, SourceVersion: version, TradeDate: "2026-10-21", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
 		}
 	}
 	older := makeSeries("eastmoney", "eastmoney-bars-v1", oldFetch)
@@ -1137,13 +1095,13 @@ func TestCoherentStoredSeriesUsesBusinessCoverageAndStableTieBreakers(t *testing
 
 	// 最新交易日优先于单纯的行数：较长但业务日期过期的序列不能遮蔽更新的来源序列。
 	olderLong := []model.DailyBar{
-		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-18", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-19", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-20", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
+		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-18", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-19", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-20", FetchedAt: oldFetch, AdjustmentBasis: model.AdjustmentNone},
 	}
 	newerShort := []model.DailyBar{
-		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-21", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-22", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
+		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-21", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "tencent", SourceVersion: "tencent-bars-v1", TradeDate: "2026-10-22", FetchedAt: newFetch, AdjustmentBasis: model.AdjustmentNone},
 	}
 	got, reason = coherentStoredSeries(append(append([]model.DailyBar(nil), olderLong...), newerShort...), model.AdjustmentNone)
 	if reason != "" || len(got) != 2 || got[0].Source != "tencent" {
@@ -1166,7 +1124,7 @@ func TestCoherentStoredSeriesUsesBusinessCoverageAndStableTieBreakers(t *testing
 func TestCoherentStoredSeriesDoesNotMixSourceVersions(t *testing.T) {
 	first := model.DailyBar{
 		Source: "eastmoney", SourceVersion: "eastmoney-bars-v1", TradeDate: "2026-10-20",
-		AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version,
+		AdjustmentBasis: model.AdjustmentNone,
 	}
 	second := first
 	second.TradeDate = "2026-10-21"
@@ -1228,7 +1186,7 @@ func TestQuoteCacheWithoutSourceVersionIsBypassed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v4:quote:600519.SH"] = payload
+	mem.values["md:quote:600519.SH"] = payload
 	fresh := validQuote("tencent")
 	svc := New([]provider.Provider{fakeProvider{name: "tencent", quote: fresh}}, mem, nil, time.Second, time.Second, 120,
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -1250,7 +1208,7 @@ func TestQuoteCacheReturnsCanonicalSymbol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v4:quote:600519.SH"] = payload
+	mem.values["md:quote:600519.SH"] = payload
 	s := New(nil, mem, nil, time.Second, time.Second, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	got, hit, err := s.Quote(context.Background(), "600519.SH")
 	if err != nil {
@@ -1310,50 +1268,6 @@ func TestNearLiveAsOfDoesNotIncludeQuoteTimestampAfterCutoff(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected explicit timestamp cutoff warning, got %+v", b.Warnings)
-	}
-}
-
-func TestQuoteCacheWithOldNormalizationVersionIsBypassed(t *testing.T) {
-	mem := newMemoryCache()
-	old := validQuote("eastmoney")
-	old.NormalizationVer = "1"
-	payload, err := json.Marshal(old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mem.values["md:v4:quote:600519.SH"] = payload
-	fresh := validQuote("tencent")
-	s := New([]provider.Provider{fakeProvider{name: "tencent", quote: fresh}}, mem, nil, time.Second, time.Second, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	got, hit, err := s.Quote(context.Background(), "600519.SH")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hit || got.Source != "tencent" || got.NormalizationVer != normalize.Version {
-		t.Fatalf("old normalization cache must be refreshed: hit=%t quote=%+v", hit, got)
-	}
-}
-
-func TestDailyBarsCacheWithOldNormalizationVersionIsBypassed(t *testing.T) {
-	mem := newMemoryCache()
-	volume := int64(1000)
-	amount := float64(10500)
-	old := model.DailyBar{SourceVersion: "test-v1", Symbol: "600519.SH", TradeDate: "2026-10-20", Period: "1d", Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount, AdjustmentBasis: model.AdjustmentForward, Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid, NormalizationVer: "1"}
-	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{old}, "warnings": []string{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mem.values["md:v5:bars:600519.SH:::forward_adjusted:120"] = payload
-	providerBar := old
-	providerBar.Source = "tencent"
-	providerBar.NormalizationVer = normalize.Version
-	p := fakeProvider{name: "tencent", bars: []model.DailyBar{providerBar}}
-	s := New([]provider.Provider{p}, mem, nil, time.Second, time.Minute, 120, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	bars, hit, _, err := s.DailyBars(context.Background(), "600519.SH", "", "", 120, model.AdjustmentForward)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if hit || len(bars) != 1 || bars[0].Source != "tencent" || bars[0].NormalizationVer != normalize.Version {
-		t.Fatalf("old normalization bars must be refreshed: hit=%t bars=%+v", hit, bars)
 	}
 }
 
@@ -1491,7 +1405,7 @@ func TestDailyBarsDegradesWhenCoverageCalendarIsUnavailable(t *testing.T) {
 	tradeDates := []string{"2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23"}
 	bars := make([]model.DailyBar, 0, len(tradeDates))
 	for _, tradeDate := range tradeDates {
-		bar := dailyBarForVersionContractTest("eastmoney-daily-bars-v1", tradeDate)
+		bar := dailyBarFixtureForTest("eastmoney-daily-bars-v1", tradeDate)
 		bar.AdjustmentBasis = model.AdjustmentNone
 		bar.QualityStatus = model.QualityValid
 		bars = append(bars, bar)
@@ -1528,7 +1442,7 @@ func TestDailyBarsCachePartialCandleRefreshesAfterClose(t *testing.T) {
 }
 
 func TestCoherentStoredSeriesNeverMixesProvidersAndRejectsUnknownAdjustedReference(t *testing.T) {
-	a := model.DailyBar{SourceVersion: "test-v1", Source: "eastmoney", TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version}
+	a := model.DailyBar{SourceVersion: "test-v1", Source: "eastmoney", TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentNone}
 	b := a
 	b.Source = "tencent"
 	b.TradeDate = "2026-10-21"
@@ -1536,7 +1450,7 @@ func TestCoherentStoredSeriesNeverMixesProvidersAndRejectsUnknownAdjustedReferen
 	if reason != "" || len(series) != 1 || series[0].Source == "" {
 		t.Fatalf("should return a single source series, got %+v reason=%s", series, reason)
 	}
-	_, reason = coherentStoredSeries([]model.DailyBar{{SourceVersion: "test-v1", Source: "eastmoney", TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentForward, AdjustmentMethod: "eastmoney_qfq", NormalizationVer: normalize.Version}}, model.AdjustmentForward)
+	_, reason = coherentStoredSeries([]model.DailyBar{{SourceVersion: "test-v1", Source: "eastmoney", TradeDate: "2026-10-20", AdjustmentBasis: model.AdjustmentForward, AdjustmentMethod: "eastmoney_qfq"}}, model.AdjustmentForward)
 	if reason == "" {
 		t.Fatal("adjusted series with unknown reference date must be rejected")
 	}
@@ -1697,7 +1611,7 @@ func TestStockBoardsNormalizesProviderAndCachedSymbols(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:stock-boards:600519.SH"] = encoded
+		mem.values["md:stock-boards:600519.SH"] = encoded
 		svc := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
 		got, hit, err := svc.StockBoards(context.Background(), "600519.SH")
 		if err != nil || !hit {
@@ -2272,7 +2186,7 @@ func TestFundamentalsUnknownSnapshotWithDataUsesShortCacheTTL(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v1:fundamentals:600519.SH:2026:2"] = encoded
+	mem.values["md:fundamentals:600519.SH:2026:2"] = encoded
 
 	fresh := validFundamentalsSnapshotForTest()
 	setFundamentalsUnknownQuality(fresh)
@@ -2314,7 +2228,7 @@ func stockBasicIdentityFixtureForTest(symbol string) *model.StockBasic {
 		Symbol: symbol, Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney",
 		SourceVersion: "eastmoney-stock-basic-v2", FetchedAt: time.Now().UTC(),
-		QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityDegraded,
 	}
 }
 
@@ -2339,7 +2253,7 @@ func TestStockBasicNormalizesProviderAndCachedSymbols(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:stock-basic:600519.SH"] = encoded
+		mem.values["md:stock-basic:600519.SH"] = encoded
 		svc := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000, ResilienceConfig{}, nil)
 		got, hit, err := svc.StockBasic(context.Background(), "600519.SH")
 		if err != nil || !hit {
@@ -2349,65 +2263,6 @@ func TestStockBasicNormalizesProviderAndCachedSymbols(t *testing.T) {
 			t.Fatalf("cached stock symbol must be returned canonically, got %+v", got)
 		}
 	})
-}
-
-func TestStockBasicFallsBackFromOldNormalizationVersion(t *testing.T) {
-	now := time.Now().UTC()
-	old := &stockBasicFakeProvider{name: "eastmoney", item: &model.StockBasic{
-		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
-		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
-		FetchedAt: now, QualityStatus: model.QualityDegraded, NormalizationVer: "old-normalization-v1",
-	}}
-	current := &stockBasicFakeProvider{name: "tushare", item: &model.StockBasic{
-		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
-		ListingStatus: 1, ListingStatusLabel: "listed", Source: "tushare", SourceVersion: "tushare-stock-basic-v1",
-		FetchedAt: now, QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
-	}}
-	svc := NewWithCapabilities([]provider.NamedProvider{old, current}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
-		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-	svc.SetStockBasicProviders([]provider.StockBasicProvider{old, current})
-
-	got, hit, err := svc.StockBasic(context.Background(), "600519.SH")
-	if err != nil || hit {
-		t.Fatalf("StockBasic returned hit=%v err=%v", hit, err)
-	}
-	if got == nil || got.Source != "tushare" || got.NormalizationVer != normalize.Version {
-		t.Fatalf("old normalization contract must fall back to current version: %+v", got)
-	}
-	if old.calls != 1 || current.calls != 1 {
-		t.Fatalf("normalization-version mismatch must trigger fallback, calls=%d/%d", old.calls, current.calls)
-	}
-}
-
-func TestStockBasicCacheWithOldNormalizationVersionIsBypassed(t *testing.T) {
-	now := time.Now().UTC()
-	legacy := &model.StockBasic{
-		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
-		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
-		FetchedAt: now.Add(-time.Minute), QualityStatus: model.QualityDegraded, NormalizationVer: "old-normalization-v1",
-	}
-	encoded, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mem := newMemoryCache()
-	mem.values["md:v1:stock-basic:600519.SH"] = encoded
-	current := &stockBasicFakeProvider{name: "tushare", item: &model.StockBasic{
-		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
-		ListingStatus: 1, ListingStatusLabel: "listed", Source: "tushare", SourceVersion: "tushare-stock-basic-v1",
-		FetchedAt: now, QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
-	}}
-	svc := NewWithCapabilities([]provider.NamedProvider{current}, nil, nil, mem, nil, time.Second, time.Minute, 120, 2000,
-		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
-	svc.SetStockBasicProviders([]provider.StockBasicProvider{current})
-
-	got, hit, err := svc.StockBasic(context.Background(), "600519.SH")
-	if err != nil || hit {
-		t.Fatalf("old-normalization cache should be bypassed: hit=%v err=%v", hit, err)
-	}
-	if got == nil || got.Source != "tushare" || current.calls != 1 {
-		t.Fatalf("expected a fresh current-normalization record, got %+v calls=%d", got, current.calls)
-	}
 }
 
 func TestStockBasicRejectsMismatchedSourceAndFallsBack(t *testing.T) {
@@ -2442,7 +2297,7 @@ func TestValidateStockBasicRejectsOutDateBeforeIPODate(t *testing.T) {
 		Symbol: "600519.SH", Name: "贵州茅台", IPODate: "2020-01-02", OutDate: "2019-12-31",
 		SecurityType: 1, SecurityTypeLabel: "stock", ListingStatus: 0, ListingStatusLabel: "delisted",
 		Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
-		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 	}
 	if err := validateStockBasic("600519.SH", item); err == nil || !strings.Contains(err.Error(), "out_date must not precede ipo_date") {
 		t.Fatalf("out date before IPO date must be rejected, got %v", err)
@@ -2453,7 +2308,7 @@ func TestValidateStockBasicRequiresSourceVersion(t *testing.T) {
 	item := &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney",
-		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
+		FetchedAt: time.Now().UTC(), QualityStatus: model.QualityDegraded,
 	}
 	if err := validateStockBasic("600519.SH", item); err == nil || !strings.Contains(err.Error(), "source_version") {
 		t.Fatalf("stock-basic item without source version must be rejected, got %v", err)
@@ -2484,7 +2339,7 @@ func TestValidateStockBasicRejectsInvalidShareCounts(t *testing.T) {
 				Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 				ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
 				TotalShares: &total, FloatShares: &floating, FetchedAt: time.Now().UTC(),
-				QualityStatus: model.QualityDegraded, NormalizationVer: normalize.Version,
+				QualityStatus: model.QualityDegraded,
 			}
 			tc.setup(item)
 			if err := validateStockBasic("600519.SH", item); err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -2501,15 +2356,13 @@ func TestStockBasicFallsBackWhenProviderHasInconsistentShareCounts(t *testing.T)
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "eastmoney-stock-basic-v2",
 		TotalShares: &total, FloatShares: &invalidFloat, FetchedAt: now, QualityStatus: model.QualityDegraded,
-		NormalizationVer: normalize.Version,
-	}}
+		}}
 	goodTotal, goodFloat := 1_000_000.0, 800_000.0
 	second := &stockBasicFakeProvider{name: "tushare", item: &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "tushare", SourceVersion: "tushare-stock-basic-v1",
 		TotalShares: &goodTotal, FloatShares: &goodFloat, FetchedAt: now, QualityStatus: model.QualityDegraded,
-		NormalizationVer: normalize.Version,
-	}}
+		}}
 	svc := NewWithCapabilities([]provider.NamedProvider{first, second}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
 	svc.SetStockBasicProviders([]provider.StockBasicProvider{first, second})
@@ -2530,14 +2383,14 @@ func TestStockBasicFallsBackFromUnknownQualityProvider(t *testing.T) {
 	first := &stockBasicFakeProvider{name: "eastmoney", item: &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "eastmoney", SourceVersion: "test-v1", FetchedAt: now,
-		QualityStatus: model.QualityUnknown, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityUnknown,
 	}}
 	marketCap := 2000000000000.0
 	second := &stockBasicFakeProvider{name: "tushare", item: &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "stock",
 		ListingStatus: 1, ListingStatusLabel: "listed", Source: "tushare", SourceVersion: "test-v1", FetchedAt: now,
 		MarketCapCNY: &marketCap, QualityStatus: model.QualityDegraded,
-		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"}, NormalizationVer: normalize.Version,
+		QualityReasons: []string{"provider_snapshot_timestamp_not_exposed"},
 	}}
 	svc := NewWithCapabilities([]provider.NamedProvider{first, second}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
@@ -2564,8 +2417,7 @@ func TestStockBasicRetainsUnknownAfterFallbackExhaustion(t *testing.T) {
 			ListingStatus: 1, ListingStatusLabel: "listed",
 			Source: "eastmoney", SourceVersion: "test-v1", FetchedAt: now,
 			QualityStatus:    model.QualityUnknown,
-			NormalizationVer: normalize.Version,
-		},
+			},
 	}
 	svc := NewWithCapabilities([]provider.NamedProvider{p}, nil, nil, newMemoryCache(), nil, time.Second, time.Minute, 120, 2000,
 		ResilienceConfig{Retries: 0, CircuitFailureThreshold: 3, CircuitCooldown: time.Second}, nil)
@@ -2703,7 +2555,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:chip:600519.SH"] = encoded
+		mem.values["md:chip:600519.SH"] = encoded
 		p := &supplementCountingFakeProvider{chip: &model.ChipDistribution{
 			Symbol: "600519.SH", AverageCost: 12.5, ProfitRatio: &goodRatio,
 			SourceVersion: "test", FetchedAt: now, QualityStatus: model.QualityDegraded,
@@ -2732,7 +2584,7 @@ func TestSupplementCachesReuseProviderContractValidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:capital-flow:600519.SH"] = encoded
+		mem.values["md:capital-flow:600519.SH"] = encoded
 		p := &supplementCountingFakeProvider{flow: &model.CapitalFlow{
 			Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), Observations: 5, Inflow5D: &goodFiveDay,
 			SourceVersion: "test", FetchedAt: now, QualityStatus: model.QualityDegraded,
@@ -2801,7 +2653,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:chip:600519.SH"] = encoded
+		mem.values["md:chip:600519.SH"] = encoded
 		fresh := &model.ChipDistribution{Symbol: "600519.SH", AverageCost: 12.5, ProfitRatio: &ratio,
 			SourceVersion: "current", FetchedAt: now, QualityStatus: model.QualityDegraded}
 		p := &supplementCountingFakeProvider{chip: fresh}
@@ -2826,7 +2678,7 @@ func TestSupplementCacheIgnoresLegacyV1Entries(t *testing.T) {
 			t.Fatal(err)
 		}
 		mem := newMemoryCache()
-		mem.values["md:v1:capital-flow:600519.SH"] = encoded
+		mem.values["md:capital-flow:600519.SH"] = encoded
 		fresh := &model.CapitalFlow{Symbol: "600519.SH", ProviderDate: time.Now().In(marketLocation()).Format("2006-01-02"), Observations: 5, Inflow5D: &fiveDay,
 			SourceVersion: "current", FetchedAt: now, QualityStatus: model.QualityDegraded}
 		p := &supplementCountingFakeProvider{flow: fresh}
@@ -3140,7 +2992,7 @@ func TestQuoteCacheWithFutureServiceTimestampsIsBypassed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v4:quote:600519.SH"] = payload
+	mem.values["md:quote:600519.SH"] = payload
 
 	fresh := validQuote("tencent")
 	svc := New([]provider.Provider{fakeProvider{name: "tencent", quote: fresh}}, mem, nil, time.Second, time.Second, 120,
@@ -3165,14 +3017,14 @@ func TestDailyBarsCacheWithFutureServiceTimestampsIsBypassed(t *testing.T) {
 		Open: 10, High: 11, Low: 9, Close: 10.5,
 		Volume: &volume, Amount: &amount, AdjustmentBasis: model.AdjustmentForward,
 		Source: "eastmoney", VolumeUnit: "shares", AmountUnit: "CNY",
-		QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		QualityStatus: model.QualityValid,
 		FetchedAt: future, NormalizedAt: future,
 	}
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{cached}, "warnings": []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v5:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
+	mem.values["md:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
 
 	providerBar := cached
 	providerBar.Source = "tencent"
@@ -3332,7 +3184,7 @@ func TestCurrentIncompleteDailyBarRespectsExchangeTradingCalendar(t *testing.T) 
 func TestCoherentStoredSeriesSeparatesAdjustmentMethods(t *testing.T) {
 	base := model.DailyBar{
 		SourceVersion: "test-v1", Source: "yahoo", AdjustmentBasis: model.AdjustmentForward,
-		AdjustmentRefDate: "2026-10-22", NormalizationVer: normalize.Version,
+		AdjustmentRefDate: "2026-10-22",
 	}
 	first := base
 	first.TradeDate = "2026-10-20"
@@ -3353,8 +3205,7 @@ func TestCoherentStoredSeriesAllowsBackwardCumulativeFactorWithoutReferenceDate(
 	bar := model.DailyBar{
 		SourceVersion: "tushare-daily-bars-v1", Source: "tushare", TradeDate: "2026-10-20",
 		AdjustmentBasis: model.AdjustmentBackward, AdjustmentMethod: "cumulative_adj_factor_v1",
-		NormalizationVer: normalize.Version,
-	}
+		}
 	series, reason := coherentStoredSeries([]model.DailyBar{bar}, model.AdjustmentBackward)
 	if reason != "" || len(series) != 1 {
 		t.Fatalf("backward cumulative-factor series without a reference date is valid: series=%+v reason=%s", series, reason)
@@ -3365,8 +3216,7 @@ func TestCoherentStoredSeriesRejectsAdjustedBarsWithoutMethod(t *testing.T) {
 	bar := model.DailyBar{
 		SourceVersion: "test-v1", Source: "yahoo", TradeDate: "2026-10-20",
 		AdjustmentBasis: model.AdjustmentForward, AdjustmentRefDate: "2026-10-22",
-		NormalizationVer: normalize.Version,
-	}
+		}
 	series, reason := coherentStoredSeries([]model.DailyBar{bar}, model.AdjustmentForward)
 	if reason == "" || len(series) != 0 {
 		t.Fatalf("adjusted series without a method must be rejected: series=%+v reason=%s", series, reason)
@@ -3505,14 +3355,14 @@ func TestDailyBarsCacheDegradesBackwardSeriesWithoutVerifiedAnchor(t *testing.T)
 		Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount,
 		AdjustmentBasis: model.AdjustmentBackward, AdjustmentMethod: "hithink_api_backward", Source: "hithink",
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
-		NormalizationVer: normalize.Version, FetchedAt: now, NormalizedAt: now,
+		FetchedAt: now, NormalizedAt: now,
 	}
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{bar}, "warnings": []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	end := time.Now().In(marketLocation()).Format("2006-01-02")
-	cacheKey := "md:v5:bars:600519.SH::" + end + ":backward_adjusted:1"
+	cacheKey := "md:bars:600519.SH::" + end + ":backward_adjusted:1"
 	mem.values[cacheKey] = payload
 	s := New(nil, mem, nil, time.Second, time.Minute, 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	bars, hit, warnings, err := s.DailyBars(context.Background(), "600519.SH", "", end, 1, model.AdjustmentBackward)
@@ -3536,14 +3386,14 @@ func TestDailyBarsCacheDegradesForwardSeriesWithoutReferenceDate(t *testing.T) {
 		Open: 10, High: 11, Low: 9, Close: 10.5, Volume: &volume, Amount: &amount,
 		AdjustmentBasis: model.AdjustmentForward, AdjustmentMethod: "eastmoney_fqt_1", Source: "eastmoney",
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
-		NormalizationVer: normalize.Version, FetchedAt: now, NormalizedAt: now,
+		FetchedAt: now, NormalizedAt: now,
 	}
 	payload, err := json.Marshal(map[string]any{"bars": []model.DailyBar{bar}, "warnings": []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	end := time.Now().In(marketLocation()).Format("2006-01-02")
-	cacheKey := "md:v5:bars:600519.SH::" + end + ":forward_adjusted:1"
+	cacheKey := "md:bars:600519.SH::" + end + ":forward_adjusted:1"
 	mem.values[cacheKey] = payload
 	s := New(nil, mem, nil, time.Second, time.Minute, 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	bars, hit, warnings, err := s.DailyBars(context.Background(), "600519.SH", "", end, 1, model.AdjustmentForward)
@@ -3558,9 +3408,8 @@ func TestDailyBarsCacheDegradesForwardSeriesWithoutReferenceDate(t *testing.T) {
 }
 
 func TestNormalizeStoredDailyBarSeriesPreservesValidationWarnings(t *testing.T) {
-	invalid := dailyBarForVersionContractTest("eastmoney-bars-v1", "2026-10-20")
+	invalid := dailyBarFixtureForTest("eastmoney-bars-v1", "2026-10-20")
 	invalid.AdjustmentBasis = model.AdjustmentNone
-	invalid.NormalizationVer = normalize.Version
 	invalid.Open, invalid.High, invalid.Low, invalid.Close = 10, 8, 7, 7.5
 	valid := invalid
 	valid.Open, valid.High, valid.Low, valid.Close = 10, 11, 9, 10.5
@@ -3582,13 +3431,13 @@ func TestNormalizeStoredDailyBarSeriesPreservesValidationWarnings(t *testing.T) 
 func TestCoherentStoredSeriesPrefersNewestTradeDateBeforeCoverage(t *testing.T) {
 	fetched := time.Date(2026, 10, 28, 8, 0, 0, 0, time.UTC)
 	older := []model.DailyBar{
-		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-18", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-19", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-20", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
+		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-18", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-19", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "eastmoney", SourceVersion: "eastmoney-v1", TradeDate: "2026-10-20", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
 	}
 	newer := []model.DailyBar{
-		{Source: "tencent", SourceVersion: "tencent-v1", TradeDate: "2026-10-21", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
-		{Source: "tencent", SourceVersion: "tencent-v1", TradeDate: "2026-10-22", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone, NormalizationVer: normalize.Version},
+		{Source: "tencent", SourceVersion: "tencent-v1", TradeDate: "2026-10-21", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
+		{Source: "tencent", SourceVersion: "tencent-v1", TradeDate: "2026-10-22", FetchedAt: fetched, AdjustmentBasis: model.AdjustmentNone},
 	}
 	got, reason := coherentStoredSeries(append(append([]model.DailyBar(nil), older...), newer...), model.AdjustmentNone)
 	if reason != "" || len(got) != 2 || got[0].Source != "tencent" {
@@ -3598,9 +3447,8 @@ func TestCoherentStoredSeriesPrefersNewestTradeDateBeforeCoverage(t *testing.T) 
 
 func TestDailyBarsCacheRetainsStoredWarningsWhenHit(t *testing.T) {
 	mem := newMemoryCache()
-	invalid := dailyBarForVersionContractTest("eastmoney-bars-v1", "2026-10-20")
+	invalid := dailyBarFixtureForTest("eastmoney-bars-v1", "2026-10-20")
 	invalid.FetchedAt, invalid.NormalizedAt = time.Now().UTC(), time.Now().UTC()
-	invalid.NormalizationVer = normalize.Version
 	invalid.Open, invalid.High, invalid.Low, invalid.Close = 10, 8, 7, 7.5
 	valid := invalid
 	valid.Open, valid.High, valid.Low, valid.Close = 10, 11, 9, 10.5
@@ -3610,7 +3458,7 @@ func TestDailyBarsCacheRetainsStoredWarningsWhenHit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v5:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
+	mem.values["md:bars:600519.SH:2026-10-20:2026-10-20:forward_adjusted:1"] = payload
 	svc := New(nil, mem, nil, time.Second, time.Minute, 1, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	bars, hit, warnings, err := svc.DailyBars(context.Background(), "600519.SH", "2026-10-20", "2026-10-20", 1, model.AdjustmentForward)
 	if err != nil || !hit || len(bars) != 1 {
@@ -4065,7 +3913,7 @@ func (p *countedDailyBarsProvider) FetchDailyBars(context.Context, string, strin
 func dailyBarsForCoverageFallbackTest(sourceVersion string, tradeDates []string) []model.DailyBar {
 	bars := make([]model.DailyBar, 0, len(tradeDates))
 	for _, tradeDate := range tradeDates {
-		bar := dailyBarForVersionContractTest(sourceVersion, tradeDate)
+		bar := dailyBarFixtureForTest(sourceVersion, tradeDate)
 		bar.AdjustmentBasis = model.AdjustmentNone
 		bar.QualityStatus = model.QualityValid
 		bars = append(bars, bar)

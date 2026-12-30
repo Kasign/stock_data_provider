@@ -58,7 +58,6 @@ type Quote struct {
 	FallbackFrom       string          `json:"fallback_from,omitempty"`
 	FallbackReason     string          `json:"fallback_reason,omitempty"`
 	RequestID          string          `json:"request_id,omitempty"`
-	NormalizationVer   string          `json:"normalization_version"`
 }
 
 // DailyBarExactValues keeps exact decimal values for Data v2. OHLC are the final values after the requested adjustment; RawVolume/RawAmount retain the source values before unit normalization.
@@ -125,7 +124,6 @@ type DailyBar struct {
 	AdjustmentFactorRevisionHash          string          `json:"adjustment_factor_revision_hash,omitempty"`
 	AdjustmentFactorSetHash               string          `json:"adjustment_factor_set_hash,omitempty"`
 	AdjustmentFactorReferenceRevisionHash string          `json:"adjustment_factor_reference_revision_hash,omitempty"`
-	AdjustmentAlgorithmVersion            string          `json:"adjustment_algorithm_version,omitempty"`
 	AdjustmentPriceScale                  float64         `json:"adjustment_price_scale,omitempty"`
 	AdjustmentPriceOffsetCNY              float64         `json:"adjustment_price_offset_cny,omitempty"`
 	AdjustmentFactorSystemObservedAt      *time.Time      `json:"adjustment_factor_system_observed_at,omitempty"`
@@ -147,7 +145,6 @@ type DailyBar struct {
 	FallbackFrom                          string          `json:"fallback_from,omitempty"`
 	FallbackReason                        string          `json:"fallback_reason,omitempty"`
 	RequestID                             string          `json:"request_id,omitempty"`
-	NormalizationVer                      string          `json:"normalization_version"`
 	// ExactValues 保留 DailyBars v2 所需的精确值；只进入 Data revision metadata，不暴露到旧 HTTP JSON。
 	ExactValues *DailyBarExactValues `json:"-"`
 }
@@ -219,7 +216,6 @@ type StockBasic struct {
 	FetchedAt              time.Time     `json:"fetched_at"`
 	QualityStatus          QualityStatus `json:"quality_status"`
 	QualityReasons         []string      `json:"quality_reasons,omitempty"`
-	NormalizationVer       string        `json:"normalization_version"`
 }
 
 // StockSearchItem 是证券目录搜索结果。它只描述证券身份，不包含实时行情价格。

@@ -9,7 +9,6 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/cache"
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	marketdatatestutil "example.com/stock-analysis-flow/internal/marketdata/testutil"
 )
@@ -107,7 +106,7 @@ func TestDailyBarsIncrementalStoreFetchesOnlyMissingGap(t *testing.T) {
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
 			SourceVersion: "incremental-test-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus: model.QualityValid,
 		}
 	}
 	// 库内已有 1990-01-02 与 1990-01-03 两日；缺失 1990-01-04。
@@ -169,7 +168,7 @@ func TestDailyBarsIncrementalStoreServedEntirelySkipsProvider(t *testing.T) {
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-complete",
 			SourceVersion: "incremental-complete-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus: model.QualityValid,
 		}
 	}
 	if err := store.UpsertBars(ctx, []model.DailyBar{mkBar("1990-02-01"), mkBar("1990-02-02")}); err != nil {
@@ -232,7 +231,7 @@ func TestDailyBarsIncrementalStoreFetchesDisjointGapsSeparately(t *testing.T) {
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
 			SourceVersion: "incremental-test-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus: model.QualityValid,
 		}
 	}
 	// 1990-01-02、01-04、01-08 已有；01-03 和 01-05 是两个独立缺口。
@@ -304,7 +303,7 @@ func TestDailyBarsIncrementalStoreRejectsPartialGapWithoutFullFallback(t *testin
 			Volume: &volume, Amount: &amount, VolumeUnit: "shares", AmountUnit: "CNY",
 			AdjustmentBasis: model.AdjustmentNone, Source: "incremental-test",
 			SourceVersion: "incremental-partial-v1", FetchedAt: fetchedAt, NormalizedAt: fetchedAt,
-			QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+			QualityStatus: model.QualityValid,
 		}
 	}
 	if err := store.UpsertBars(ctx, []model.DailyBar{mkBar("1990-03-01")}); err != nil {

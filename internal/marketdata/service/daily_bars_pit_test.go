@@ -17,7 +17,6 @@ func TestCollapseDailyBarRevisionsAllowsDuplicateCollectionButRejectsConflicting
 		AdjustmentBasis: model.AdjustmentNone, Source: "tushare", SourceVersion: "adapter-v1",
 		FetchedAt: fetchedAt, NormalizedAt: fetchedAt, SystemObservedAt: &fetchedAt,
 		VolumeUnit: "shares", AmountUnit: "CNY", QualityStatus: model.QualityValid,
-		NormalizationVer: "daily-bars-v2",
 		ExactValues:      &model.DailyBarExactValues{Open: "100", High: "110", Low: "90", Close: "105"},
 	}
 	duplicate := base

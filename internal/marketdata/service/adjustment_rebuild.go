@@ -270,7 +270,7 @@ func rebuildAdjustedDailyBarsWithModeAt(raw []model.DailyBar, factors []model.Ad
 		bar.MA250 = nil
 		bar.ChangePercent = nil
 		bar.AdjustmentBasis = basis
-		bar.AdjustmentMethod = "cumulative_affine_adjustment_v2"
+		bar.AdjustmentMethod = "cumulative_affine_adjustment"
 		if basis == model.AdjustmentForward {
 			// AdjustmentRefDate 是价格序列的参考锚点；reference.TradeDate 是内部命中的最近因子事件日，两者不能混为一谈。
 			bar.AdjustmentRefDate = requestedReferenceDate
@@ -285,7 +285,6 @@ func rebuildAdjustedDailyBarsWithModeAt(raw []model.DailyBar, factors []model.Ad
 		}
 		bar.AdjustmentFactorSetHash = factorSetHash
 		bar.AdjustmentFactorReferenceRevisionHash = referenceRevisionHash
-		bar.AdjustmentAlgorithmVersion = "cumulative_affine_adjustment_v2"
 		applyAdjustmentFactorQuality(&bar, factor, "bar")
 		// 观察时间是可选审计信息；缺失时保留 nil，不得反过来否决已通过来源 AvailableAt 的 PIT 因子。
 		var observed *time.Time

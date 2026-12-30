@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/model"
-	"example.com/stock-analysis-flow/internal/marketdata/normalize"
 	"example.com/stock-analysis-flow/internal/marketdata/provider"
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	platformobservability "example.com/stock-analysis-flow/internal/platform/observability"
@@ -363,7 +362,7 @@ func (s *Server) bundle(w http.ResponseWriter, r *http.Request) {
 func (s *Server) dataSources(w http.ResponseWriter, r *http.Request) {
 	sources := append([]model.SourceStatus(nil), s.sources...)
 	sort.Slice(sources, func(i, j int) bool { return sources[i].Name < sources[j].Name })
-	writeJSON(w, 200, map[string]any{"sources": sources, "normalization_version": normalize.Version})
+	writeJSON(w, 200, map[string]any{"sources": sources})
 }
 
 // dataSourceDiagnostics 返回真实业务请求形成的运行诊断，不执行额外探测请求。

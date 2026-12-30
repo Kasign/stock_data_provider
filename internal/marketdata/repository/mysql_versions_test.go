@@ -22,7 +22,7 @@ func TestDailyBarRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 		Source: "fixture", SourceVersion: "fixture-v1",
 		FetchedAt: fetched, NormalizedAt: normalized,
 		VolumeUnit: "shares", AmountUnit: "CNY",
-		QualityStatus: model.QualityValid, NormalizationVer: "v1",
+		QualityStatus: model.QualityValid,
 	}
 
 	first, err := dailyBarRevisionHash(bar)

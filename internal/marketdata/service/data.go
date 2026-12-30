@@ -340,7 +340,7 @@ func (s *DataService) IndexQuotes(ctx context.Context) (*model.IndexQuoteSnapsho
 		return nil, false, err
 	}
 	const ttl = 15 * time.Second
-	const key = "md:v1:index-quotes:core"
+	const key = "md:index-quotes:core"
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.IndexQuoteSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateIndexQuoteSnapshotAt(&cached, s.nowUTC()) == nil {
@@ -625,7 +625,7 @@ func (s *DataService) MarketBreadth(ctx context.Context) (*model.MarketBreadthSn
 	}
 	// 市场广度包含全市场成交额分页聚合，使用 5 分钟缓存控制上游请求量。
 	const ttl = 5 * time.Minute
-	const key = "md:v1:market-breadth:cn-a-share"
+	const key = "md:market-breadth:cn-a-share"
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.MarketBreadthSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateMarketBreadthSnapshotAt(&cached, true, s.nowUTC()) == nil {
@@ -923,7 +923,7 @@ func (s *DataService) LimitPool(ctx context.Context, rawType, rawDate string, li
 		return nil, false, err
 	}
 	const ttl = time.Minute
-	key := fmt.Sprintf("md:v1:limit-pool:%s:%s:%d", poolType, date, limit)
+	key := fmt.Sprintf("md:limit-pool:%s:%s:%d", poolType, date, limit)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.LimitPoolSnapshot
 		if json.Unmarshal(data, &cached) == nil && cached.HasData && cached.QualityStatus != model.QualityUnknown && validateLimitPoolSnapshotAt(poolType, date, limit, &cached, s.nowUTC()) == nil && cacheEntryWithinTTL(cached.FetchedAt, ttl, s.nowUTC()) {
@@ -1197,7 +1197,7 @@ func (s *DataService) DragonTiger(ctx context.Context, rawDate string, page, pag
 	}
 	const ttl = 5 * time.Minute
 	const emptyTTL = 30 * time.Second
-	key := fmt.Sprintf("md:v1:dragon-tiger:%s:%d:%d", date, page, pageSize)
+	key := fmt.Sprintf("md:dragon-tiger:%s:%d:%d", date, page, pageSize)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.DragonTigerSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateDragonTigerSnapshotAt(date, page, pageSize, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {
@@ -1469,7 +1469,7 @@ func (s *DataService) SectorRankingsByMetric(ctx context.Context, rawCategory, r
 		return nil, false, err
 	}
 	const ttl = time.Minute
-	key := fmt.Sprintf("md:v3:sector-ranking:%s:%s:%s:%d", category, sortBy, direction, limit)
+	key := fmt.Sprintf("md:sector-ranking:%s:%s:%s:%d", category, sortBy, direction, limit)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.SectorRankingSnapshot
 		if json.Unmarshal(data, &cached) == nil && cached.SortBy == sortBy && validateSectorRankingSnapshotAt(category, limit, &cached, s.nowUTC()) == nil &&
@@ -1654,10 +1654,7 @@ func validateStockBasic(symbol string, item *model.StockBasic) error {
 	if !hasIdentifiableSourceVersion(item.SourceVersion) {
 		return errors.New("stock-basic source_version is missing")
 	}
-	if item.NormalizationVer != normalize.Version {
-		return fmt.Errorf("stock-basic normalization_version %q is unsupported; want %q", item.NormalizationVer, normalize.Version)
-	}
-	if item.FetchedAt.IsZero() {
+		if item.FetchedAt.IsZero() {
 		return errors.New("stock-basic fetched_at is missing")
 	}
 	return nil
@@ -1709,7 +1706,7 @@ func (s *DataService) StockBasic(ctx context.Context, rawSymbol string) (*model.
 	}
 	const ttl = 24 * time.Hour
 	const degradedTTL = 5 * time.Minute
-	key := "md:v1:stock-basic:" + symbol
+	key := "md:stock-basic:" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.StockBasic
 		if json.Unmarshal(data, &item) == nil && validateStockBasic(symbol, &item) == nil && !item.FetchedAt.After(s.nowUTC()) {
@@ -1792,9 +1789,6 @@ func (s *DataService) StockBasic(ctx context.Context, rawSymbol string) (*model.
 			// 基础资料合并当前估值/财务扩展字段，但 Provider 未暴露可核验快照时间。
 			item.QualityStatus = model.QualityDegraded
 			item.QualityReasons = appendReason(item.QualityReasons, "provider_snapshot_timestamp_not_exposed")
-		}
-		if item.NormalizationVer == "" {
-			item.NormalizationVer = normalize.Version
 		}
 		if err := validateStockBasic(symbol, item); err != nil {
 			failures = append(failures, p.Name()+": "+err.Error())
@@ -2104,7 +2098,7 @@ func (s *DataService) StockBoards(ctx context.Context, rawSymbol string) (*model
 	}
 	const positiveTTL = 12 * time.Hour
 	const emptyTTL = 5 * time.Minute
-	key := "md:v1:stock-boards:" + symbol
+	key := "md:stock-boards:" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.StockBoardSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateStockBoardsSnapshot(symbol, &cached) == nil && !cached.FetchedAt.After(s.nowUTC()) {
@@ -2496,7 +2490,7 @@ func (s *DataService) ChipDistribution(ctx context.Context, rawSymbol string) (*
 		providerNames = append(providerNames, strings.TrimSpace(p.Name()))
 	}
 	// 缓存键包含完整 Provider 顺序，配置变化后不会复用旧来源链的选择结果。
-	key := "md:v4:chip:" + strings.Join(providerNames, ",") + ":" + symbol
+	key := "md:chip:" + strings.Join(providerNames, ",") + ":" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.ChipDistribution
 		if json.Unmarshal(data, &item) == nil && validateChipDistributionSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
@@ -2730,7 +2724,7 @@ func (s *DataService) CapitalFlow(ctx context.Context, rawSymbol string) (*model
 		providerNames = append(providerNames, strings.TrimSpace(p.Name()))
 	}
 	// 缓存键包含完整 Provider 顺序，配置变化后不会复用旧来源链的选择结果。
-	key := "md:v3:capital-flow:" + strings.Join(providerNames, ",") + ":" + symbol
+	key := "md:capital-flow:" + strings.Join(providerNames, ",") + ":" + symbol
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var item model.CapitalFlow
 		if json.Unmarshal(data, &item) == nil && validateCapitalFlowSnapshotAt(symbol, &item, s.nowUTC()) == nil && cacheEntryWithinTTL(item.FetchedAt, 5*time.Minute, s.nowUTC()) {
@@ -2949,7 +2943,7 @@ func (s *DataService) Quote(ctx context.Context, rawSymbol string) (*model.Quote
 	if err != nil {
 		return nil, false, err
 	}
-	key := "md:v4:quote:" + symbol
+	key := "md:quote:" + symbol
 	if data, ok, e := s.cache.Get(ctx, key); e == nil && ok {
 		var q model.Quote
 		if json.Unmarshal(data, &q) == nil {
@@ -2958,7 +2952,7 @@ func (s *DataService) Quote(ctx context.Context, rawSymbol string) (*model.Quote
 				q.Symbol = cachedSymbol
 			}
 			cacheNow := s.nowUTC()
-			if symbolErr == nil && cachedSymbol == symbol && hasIdentifiableSourceVersion(q.SourceVersion) && q.NormalizationVer == normalize.Version &&
+			if symbolErr == nil && cachedSymbol == symbol && hasIdentifiableSourceVersion(q.SourceVersion) &&
 				serviceTimestampIsSane(q.FetchedAt, cacheNow) && serviceTimestampIsSane(q.NormalizedAt, cacheNow) &&
 				normalize.ValidateQuote(&q) == nil {
 				applyQuoteFreshness(&q, cacheNow)
@@ -3048,14 +3042,6 @@ func (s *DataService) Quote(ctx context.Context, rawSymbol string) (*model.Quote
 		q.Source = p.Name()
 		q.RequestID = fetchID
 		q.FetchedAt = receivedAt
-		if q.NormalizationVer == "" {
-			q.NormalizationVer = normalize.Version
-		}
-		if q.NormalizationVer != normalize.Version {
-			s.breaker.ContractFailure(breakerKey)
-			errs = append(errs, p.Name()+": quote normalization_version is unsupported")
-			continue
-		}
 		if i > 0 {
 			q.FallbackFrom = s.quoteProviders[0].Name()
 			q.FallbackReason = strings.Join(errs, "; ")
@@ -3185,7 +3171,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 	if basis != model.AdjustmentNone && basis != model.AdjustmentForward && basis != model.AdjustmentBackward {
 		return nil, false, nil, coverageEvidence, fmt.Errorf("unsupported adjustment basis %q", basis)
 	}
-	key := fmt.Sprintf("md:v5:bars:%s:%s:%s:%s:%d", symbol, start, end, basis, limit)
+	key := fmt.Sprintf("md:bars:%s:%s:%s:%s:%d", symbol, start, end, basis, limit)
 	if data, ok, e := s.cache.Get(ctx, key); e == nil && ok {
 		var v struct {
 			Bars     []model.DailyBar `json:"bars"`
@@ -3201,7 +3187,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 				source := strings.TrimSpace(bar.Source)
 				sourceVersion := strings.TrimSpace(bar.SourceVersion)
 				if symbolErr != nil || cachedSymbol != symbol || source == "" || !hasIdentifiableSourceVersion(sourceVersion) ||
-					bar.AdjustmentBasis != basis || bar.NormalizationVer != normalize.Version ||
+					bar.AdjustmentBasis != basis ||
 					(bar.QualityStatus != model.QualityValid && bar.QualityStatus != model.QualityDegraded) ||
 					!serviceTimestampIsSane(bar.FetchedAt, cacheNow) || !serviceTimestampIsSane(bar.NormalizedAt, cacheNow) {
 					contractMismatch = true
@@ -3366,10 +3352,6 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 				break
 			}
 			sourceVersion := strings.TrimSpace(bar.SourceVersion)
-			if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
-				contractError = "provider returned daily bars with unsupported normalization_version"
-				break
-			}
 			if !hasIdentifiableSourceVersion(sourceVersion) {
 				contractError = "provider returned daily bars without source_version"
 				break
@@ -3412,9 +3394,6 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 				}
 			}
 			bars[j].FetchedAt = receivedAt
-			if bars[j].NormalizationVer == "" {
-				bars[j].NormalizationVer = normalize.Version
-			}
 			if bars[j].Amount == nil {
 				degradeQualityStatus(&bars[j].QualityStatus)
 				appendReasonOnce(&bars[j].QualityReasons, "amount_missing_from_provider")
@@ -3558,7 +3537,7 @@ func (s *DataService) dailyBarsWithCoverageEvidence(ctx context.Context, rawSymb
 				cached, storedWarnings, storedErr, contractMismatch := normalizeStoredDailyBarSeries(symbol, coherent, start, end, limit, basis)
 				if storedErr != "" {
 					if contractMismatch {
-						s.logger.Error("MariaDB fallback rejected due to stored symbol/adjustment/normalization contract mismatch", "symbol", symbol, "adjustment", basis, "normalization_version", normalize.Version)
+						s.logger.Error("MariaDB fallback rejected due to stored symbol/adjustment contract mismatch", "symbol", symbol, "adjustment", basis)
 					} else {
 						s.logger.Warn("MariaDB fallback rejected after stored-bar validation", "symbol", symbol, "adjustment", basis, "reason", storedErr)
 					}
@@ -4090,8 +4069,8 @@ func normalizeStoredDailyBarSeries(symbol string, bars []model.DailyBar, start, 
 	filtered := make([]model.DailyBar, 0, len(bars))
 	for _, bar := range bars {
 		cachedSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
-		if symbolErr != nil || cachedSymbol != symbol || bar.AdjustmentBasis != basis || bar.NormalizationVer != normalize.Version {
-			return nil, nil, "symbol/adjustment/normalization contract mismatch", true
+		if symbolErr != nil || cachedSymbol != symbol || bar.AdjustmentBasis != basis {
+			return nil, nil, "symbol/adjustment contract mismatch", true
 		}
 		filtered = append(filtered, bar)
 	}
@@ -4304,9 +4283,9 @@ func coherentStoredSeriesWithPriority(
 				}
 			}
 		}
-		// 来源、来源版本、周期、复权方法/基准日和标准化版本全部一致，才属于同一条历史序列。
+		// 来源、来源版本、周期、复权方法和基准日全部一致，才属于同一条历史序列。
 		// 不同 Provider 的日线不能拼在一起补数量，否则可能形成不存在的连续价格历史。
-		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate + "|" + bar.NormalizationVer
+		key := source + "|" + sourceVersion + "|" + bar.Period + "|" + method + "|" + refDate
 		group := groups[key]
 		if group == nil {
 			group = &storedDailyBarSeriesGroup{key: key}
@@ -4701,13 +4680,9 @@ func normalizeUnadjustedDailyBars(
 		} else if version != sourceVersion {
 			return nil, errors.New("bars mix source_version values")
 		}
-		if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
-			return nil, fmt.Errorf("bar %d has unsupported normalization_version %q", index, bar.NormalizationVer)
-		}
 		bar.Symbol = symbol
 		bar.Source = providerName
 		bar.SourceVersion = version
-		bar.NormalizationVer = normalize.Version
 		bar.FetchedAt = observedAt
 		bar.NormalizedAt = observedAt
 		bar.RequestID = newFetchID()
@@ -4758,7 +4733,7 @@ func (s *DataService) incrementalDailyBarGap(ctx context.Context, symbol, start,
 	validated, _, storedErr, contractMismatch := normalizeStoredDailyBarSeries(symbol, coherent, start, end, limit, basis)
 	if storedErr != "" || len(validated) == 0 {
 		if s.logger != nil && contractMismatch {
-			s.logger.Warn("incremental daily-bar read rejected stored contract mismatch", "symbol", symbol, "adjustment", basis, "normalization_version", normalize.Version)
+			s.logger.Warn("incremental daily-bar read rejected stored contract mismatch", "symbol", symbol, "adjustment", basis)
 		}
 		return nil, nil, false, false
 	}
@@ -4974,10 +4949,6 @@ func (s *DataService) incrementalFetchAndMergeGap(
 				contractOK = false
 				break
 			}
-			if bar.NormalizationVer != "" && bar.NormalizationVer != normalize.Version {
-				contractOK = false
-				break
-			}
 			if !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 				contractOK = false
 				break
@@ -5002,9 +4973,6 @@ func (s *DataService) incrementalFetchAndMergeGap(
 			fetched[j].SourceVersion = strings.TrimSpace(fetched[j].SourceVersion)
 			fetched[j].RequestID = fetchID
 			fetched[j].FetchedAt = receivedAt
-			if fetched[j].NormalizationVer == "" {
-				fetched[j].NormalizationVer = normalize.Version
-			}
 			if fetched[j].Amount == nil {
 				degradeQualityStatus(&fetched[j].QualityStatus)
 				appendReasonOnce(&fetched[j].QualityReasons, "amount_missing_from_provider")
@@ -5469,7 +5437,7 @@ func (s *DataService) dailyBarsAsOfWithCoverageEvidence(ctx context.Context, raw
 		candidateSymbol, symbolErr := normalize.NormalizeSymbol(bar.Symbol)
 		// 这里只重建日线；其他周期不能参与来源覆盖度比较，否则会干扰最终的 Provider 选择。
 		if symbolErr != nil || candidateSymbol != symbol || bar.Period != "1d" || bar.AdjustmentBasis != storageBasis ||
-			bar.NormalizationVer != normalize.Version || !hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
+			!hasIdentifiableSourceVersion(strings.TrimSpace(bar.SourceVersion)) {
 			continue
 		}
 		if bar.IsPartial || isDailyBarIncompleteAt(bar.TradeDate, asOf) {
