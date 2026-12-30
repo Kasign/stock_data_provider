@@ -1,3 +1,16 @@
+## 2026-12-30 内部技术版本清理续进度（OpenAPI / Research Schema）
+
+- **代码基线**：本轮从 `repair_all` HEAD `46e07075d1ed2f9eea2a14756a1dc1eb50a15ee7` 接续；当前文档提交基线为 `33ae3153f9708b67155b5c5a63f6dec8ad27acba`。
+- **OpenAPI 当前结构收敛**：修复 Data Owner Policy、News Evidence、Owner Session、Researchflow 四份 OpenAPI 中仍指向已删除版本化 JSON Schema 的引用；全部改为当前无版本文件名。Researchflow CreateRun 删除旧请求 Schema 的 `oneOf` 双版本入口，OpenAPI 说明不再宣称保留历史 DTO 版本。
+- **Research Schema 收敛**：RSC-CTR-001 以当前 Evidence 结构（包含 discovery_provider、publisher_name、publisher_domain、published_date）作为唯一 Schema/Golden；RSC-CTR-002 的 Claim/Hypothesis、ResearchEvent、Scenario 也改为稳定无版本文件名和 `$id`。删除旧 Evidence Schema/Golden 及旧版文件名；当前 Golden 与当前 Schema 的必填字段已核对。
+- **业务版本保留**：Evidence 的 source_version、ClaimVersion、EventVersion、ScenarioVersion 等实际来源/领域记录身份保留；Run/Stage.version 继续作为 CAS 并发状态版本。它们不是 Schema 版本。
+- **数据库/API 基线核对**：Server 只有一个 `bootstrapDatabase` 初始化入口，按模块当前 `SchemaStatements()` 顺序初始化并校验；未发现 Migration Runner、Migration History 表或 SQL Migration 文件。HTTP Router 当前注册无版本前缀的 `/api/...` 路径。
+- **提交**：`3913284130012b20e228ae1a81c550d34de96d76`（修复 OpenAPI 引用）；`33ae3153f9708b67155b5c5a63f6dec8ad27acba`（收敛 Research 当前 Schema/Golden）。
+- **待办**：继续审查 Data 的 `NormalizationVer/normalize.Version` 等内部标准化版本是否仅用于缓存兼容，并删除无实际业务用途的版本分支；同步清理 Quant-Research 旧 DTO 设计稿及其他过时文档；全量 Required Checks、Integration CI、Go Test Suite 尚待本轮最新 HEAD 完成，当前不宣称通过。
+- **验收边界**：数据库结构可清空重建；本轮未做数据库清空或 NAS 部署。CI 通过不代表真实 Provider、LLM 或真实 Run 已完成现场验收。
+
+---
+
 ## 2026-12-29 Report Evidence UTC 修复与完整 CI 验证
 
 - **代码基线**：当前 `repair_all` HEAD 为 `c110ee100926f22c1ae9fcca030d71e5381b8f16`。
