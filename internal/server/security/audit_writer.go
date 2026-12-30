@@ -8,11 +8,9 @@ import (
 
 	platformfault "example.com/stock-analysis-flow/internal/platform/fault"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 const (
-	SecurityAuditMigrationNamespace = "server.security_audit"
 	securityAuditTable              = "server_security_audit_events"
 )
 
@@ -54,28 +52,4 @@ func (w *SQLSecurityAuditWriter) Write(ctx context.Context, event platformsecuri
 		}
 	}
 	return nil
-}
-
-// SecurityAuditMigrations returns the Server-owned audit persistence schema.
-// Retention and archival are intentionally not inferred; they require an
-// explicit operational policy before destructive cleanup is introduced.
-func SecurityAuditMigrations() []platformstorage.Migration {
-	return []platformstorage.Migration{{
-		Version:     1,
-		Description: "create security audit event persistence",
-		Statements: []string{`CREATE TABLE server_security_audit_events (
-			audit_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-			event_type VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			subject VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			result VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			occurred_at DATETIME(6) NOT NULL,
-			request_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			source VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			reason_code VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-			PRIMARY KEY (audit_id),
-			KEY idx_server_security_audit_occurred (occurred_at, audit_id),
-			KEY idx_server_security_audit_subject_occurred (subject, occurred_at, audit_id),
-			KEY idx_server_security_audit_request_id (request_id)
-		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`},
-	}}
 }

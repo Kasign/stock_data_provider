@@ -13,7 +13,6 @@ import (
 type Process struct {
 	LogLevel                  string
 	Role                      Role
-	Migration                 Migration
 	Security                  Security
 	OwnerSession              OwnerSession
 	HTTP                      HTTP
@@ -42,9 +41,6 @@ func LoadProcess(env platformconfig.Env) (Process, error) {
 
 	var err error
 	if cfg.Role, err = LoadRole(env); err != nil {
-		return Process{}, err
-	}
-	if cfg.Migration, err = LoadMigration(env); err != nil {
 		return Process{}, err
 	}
 	if cfg.Role != RoleWorker {

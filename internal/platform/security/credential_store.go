@@ -10,11 +10,9 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"example.com/stock-analysis-flow/internal/platform/fault"
-	"example.com/stock-analysis-flow/internal/platform/storage"
 )
 
 const (
-	OwnerCredentialMigrationNamespace = "platform.security"
 	ownerCredentialTable              = "platform_owner_credentials"
 	ownerCredentialID                 = 1
 )
@@ -61,8 +59,7 @@ type OwnerPasswordLoginStore interface {
 }
 
 // SQLCredentialStore is the MariaDB-backed implementation of CredentialStore.
-// It never applies migrations implicitly; the Server Migration Registry must
-// explicitly register OwnerCredentialMigrations.
+// The Root Server initializes its schema before constructing this store.
 type SQLCredentialStore struct {
 	db        *sql.DB
 	tableName string
@@ -93,32 +90,6 @@ func validCredentialTableName(value string) bool {
 		return false
 	}
 	return true
-}
-
-// OwnerCredentialMigrations returns the Platform-owned schema migration.
-// The Server is responsible for registering it with the Platform Migration Runner.
-func OwnerCredentialMigrations() []storage.Migration {
-	return ownerCredentialMigrations(ownerCredentialTable)
-}
-
-func ownerCredentialMigrations(tableName string) []storage.Migration {
-	if !validCredentialTableName(tableName) {
-		return nil
-	}
-	statement := fmt.Sprintf(`CREATE TABLE %s (
-		owner_id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-		password_hash VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-		credential_version BIGINT UNSIGNED NOT NULL,
-		created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-		updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
-		CHECK (owner_id = 1)
-	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`, tableName)
-	return []storage.Migration{
-		{Version: 1, Description: "create single owner credential store", Statements: []string{statement}},
-		{Version: 2, Description: "add owner password login switch", Statements: []string{
-			"ALTER TABLE " + tableName + " ADD COLUMN password_login_enabled TINYINT(1) NOT NULL DEFAULT 1 AFTER credential_version",
-		}},
-	}
 }
 
 func (s *SQLCredentialStore) GetOwnerCredential(ctx context.Context) (OwnerCredential, error) {
