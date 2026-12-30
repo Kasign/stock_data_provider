@@ -680,19 +680,19 @@ func TestQuantTradingFactsEndToEndProducesTraceableRejection(t *testing.T) {
 	}
 
 	orderBookFacts := quantapplication.OrderBookFactsSnapshot{
-		SnapshotRef:           "data_snapshot:sha256:" + strings.Repeat("b", 64),
-		AuthorizationRef:      "data_authorization:order-book-opaque",
-		PayloadKind:           quantapplication.OrderBookFactsPayloadKind,
-		CallerRef:             "principal:service:researchflow",
-		PurposeCode:           tradingFactsPurpose,
-		Symbol:                tradingFactsSymbol,
-		ObservedAt:            chain.systemAsOf.Add(-2 * time.Second).Format(time.RFC3339Nano),
-		SystemAsOf:            chain.systemAsOf.Format(time.RFC3339Nano),
-		TradableVolumeShares:  3600,
-		BidLevels:             5,
-		AskLevels:             5,
-		Source:                "eastmoney",
-		QualityStatus:         "valid",
+		SnapshotRef:          "data_snapshot:sha256:" + strings.Repeat("b", 64),
+		AuthorizationRef:     "data_authorization:order-book-opaque",
+		PayloadKind:          quantapplication.OrderBookFactsPayloadKind,
+		CallerRef:            "principal:service:researchflow",
+		PurposeCode:          tradingFactsPurpose,
+		Symbol:               tradingFactsSymbol,
+		ObservedAt:           chain.systemAsOf.Add(-2 * time.Second).Format(time.RFC3339Nano),
+		SystemAsOf:           chain.systemAsOf.Format(time.RFC3339Nano),
+		TradableVolumeShares: 3600,
+		BidLevels:            5,
+		AskLevels:            5,
+		Source:               "eastmoney",
+		QualityStatus:        "valid",
 	}
 	evidence := quantapplication.TradabilityEvidence{
 		TradingFacts: facts, OrderBookFacts: orderBookFacts,

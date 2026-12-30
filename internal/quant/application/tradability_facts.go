@@ -61,16 +61,16 @@ type TradingFact struct {
 // TradingFactsSnapshot 是 Quant 消费的可追溯交易事实证据。
 // AuthorizationRef 与 SnapshotRef 一起构成证据引用：只有前者能证明这份事实是按什么授权读到的。
 type TradingFactsSnapshot struct {
-	SnapshotRef           string
-	AuthorizationRef      string
-	PayloadKind           string
-	CallerRef             string
-	PurposeCode           string
-	SystemAsOf            string
-	Symbol                string
-	TradeDate             string
-	QualityStatus         string
-	Facts                 []TradingFact
+	SnapshotRef      string
+	AuthorizationRef string
+	PayloadKind      string
+	CallerRef        string
+	PurposeCode      string
+	SystemAsOf       string
+	Symbol           string
+	TradeDate        string
+	QualityStatus    string
+	Facts            []TradingFact
 }
 
 var tradingFactOrder = []string{
