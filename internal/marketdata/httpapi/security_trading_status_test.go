@@ -46,7 +46,7 @@ func securityStatusTestHandler() http.Handler {
 }
 
 func TestSecurityTradingStatusHTTPReturnsHistoricalEvidence(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stocks/600519.SH/trading-status?date=2026-10-22", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/stocks/600519.SH/trading-status?date=2026-10-22", nil)
 	recorder := httptest.NewRecorder()
 	securityStatusTestHandler().ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusOK {
@@ -69,10 +69,10 @@ func TestSecurityTradingStatusHTTPReturnsHistoricalEvidence(t *testing.T) {
 
 func TestSecurityTradingStatusHTTPRequiresExactDate(t *testing.T) {
 	for _, path := range []string{
-		"/api/v1/stocks/600519.SH/trading-status",
-		"/api/v1/stocks/600519.SH/trading-status?date=",
-		"/api/v1/stocks/600519.SH/trading-status?date=2026-02-30",
-		"/api/v1/stocks/600519.SH/trading-status?date=2027-01-01",
+		"/api/stocks/600519.SH/trading-status",
+		"/api/stocks/600519.SH/trading-status?date=",
+		"/api/stocks/600519.SH/trading-status?date=2026-02-30",
+		"/api/stocks/600519.SH/trading-status?date=2027-01-01",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		recorder := httptest.NewRecorder()
@@ -85,7 +85,7 @@ func TestSecurityTradingStatusHTTPRequiresExactDate(t *testing.T) {
 
 func TestSecurityTradingStatusHTTPAsOfRequiresLocalStorage(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet,
-		"/api/v1/stocks/600519.SH/trading-status?date=2026-10-22&as_of=2026-10-23T00%3A00%3A00Z", nil)
+		"/api/stocks/600519.SH/trading-status?date=2026-10-22&as_of=2026-10-23T00%3A00%3A00Z", nil)
 	recorder := httptest.NewRecorder()
 	securityStatusTestHandler().ServeHTTP(recorder, req)
 	if recorder.Code != http.StatusServiceUnavailable {
