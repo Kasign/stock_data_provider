@@ -54,7 +54,7 @@ func productionFactorEntries() []Entry {
 			ParametersSchema: json.RawMessage(productionFactorParametersSchema),
 			QualityPolicy: QualityPolicy{
 				MinimumCoverage: 1, MissingHandling: "reject",
-				QualityStates: []string{"valid", "degraded"},
+				QualityStates:         []string{"valid", "degraded"},
 				UnavailableConditions: []string{"insufficient_data"},
 			},
 			SampleCount: SampleCountPolicy{
