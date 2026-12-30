@@ -34,10 +34,10 @@ type (
 )
 
 const (
-	ResearchDataPurposeCode                        = quantresearchdata.ResearchDataPurposeCode
-	ResearchDataSnapshotPayloadKind                = quantresearchdata.ResearchDataSnapshotPayloadKind
-	ResearchDataSnapshotBatchPayloadKind           = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
-	ResearchUniverseExplicitSymbols                = quantresearchdata.ResearchUniverseExplicitSymbols
+	ResearchDataPurposeCode              = quantresearchdata.ResearchDataPurposeCode
+	ResearchDataSnapshotPayloadKind      = quantresearchdata.ResearchDataSnapshotPayloadKind
+	ResearchDataSnapshotBatchPayloadKind = quantresearchdata.ResearchDataSnapshotBatchPayloadKind
+	ResearchUniverseExplicitSymbols      = quantresearchdata.ResearchUniverseExplicitSymbols
 )
 
 // Data Snapshot 端口与 DTO。
