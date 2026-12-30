@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -22,7 +23,6 @@ import (
 	"example.com/stock-analysis-flow/internal/marketdata/repository"
 	"example.com/stock-analysis-flow/internal/marketdata/service"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
-	platformstorage "example.com/stock-analysis-flow/internal/platform/storage"
 
 	_ "github.com/go-sql-driver/mysql"
 )
