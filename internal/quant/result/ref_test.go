@@ -30,7 +30,6 @@ func testManifestWith(t *testing.T, scope, securityID, qualityStatus string) man
 		Period:               "20d",
 		QualityStatus:        qualityStatus,
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "momentum.v1",
 		ParameterFingerprint: "sha256:parameter-fingerprint",
 		SystemAsOf:           time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC),
 		InputSnapshotRefs:    []string{"snapshot-b", "snapshot-a"},
@@ -52,7 +51,6 @@ func testManifestWithoutSnapshots(t *testing.T) manifest.Manifest {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "pure.v1",
 		ParameterFingerprint: "sha256:pure-parameters",
 		SystemAsOf:           time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC),
 		InputSnapshotRefs:    []string{},
@@ -259,7 +257,7 @@ func TestBuildRefOutputMatchesQNTCTR004Schema(t *testing.T) {
 		t.Fatal("schema accepted an unknown QuantResultRef field")
 	}
 
-	for _, field := range []string{"period", "algorithm_version", "parameter_fingerprint", "authorization_ref"} {
+	for _, field := range []string{"period", "parameter_fingerprint", "authorization_ref"} {
 		invalid = make(map[string]any)
 		for key, value := range instance.(map[string]any) {
 			invalid[key] = value
@@ -369,8 +367,6 @@ func TestQuantResultRefSchemaMatchesGoCanonicalTextAndIdentityRules(t *testing.T
 		{"security_id trailing whitespace", func(v map[string]any) { v["security_id"] = "security-1 " }},
 		{"period leading whitespace", func(v map[string]any) { v["period"] = " 20d" }},
 		{"period trailing whitespace", func(v map[string]any) { v["period"] = "20d " }},
-		{"algorithm_version leading whitespace", func(v map[string]any) { v["algorithm_version"] = " momentum.v1" }},
-		{"algorithm_version trailing whitespace", func(v map[string]any) { v["algorithm_version"] = "momentum.v1 " }},
 		{"parameter_fingerprint leading whitespace", func(v map[string]any) { v["parameter_fingerprint"] = " sha256:x" }},
 		{"parameter_fingerprint trailing whitespace", func(v map[string]any) { v["parameter_fingerprint"] = "sha256:x " }},
 		{"authorization_ref leading whitespace", func(v map[string]any) { v["authorization_ref"] = " authorization-1" }},
@@ -380,7 +376,6 @@ func TestQuantResultRefSchemaMatchesGoCanonicalTextAndIdentityRules(t *testing.T
 		{"snapshot ref whitespace only", func(v map[string]any) { v["input_snapshot_refs"] = []any{"   "} }},
 		{"security_id Unicode leading whitespace", func(v map[string]any) { v["security_id"] = "\u00a0security-1" }},
 		{"period Unicode trailing whitespace", func(v map[string]any) { v["period"] = "20d\u3000" }},
-		{"algorithm_version Unicode leading whitespace", func(v map[string]any) { v["algorithm_version"] = "\u2003momentum.v1" }},
 		{"parameter_fingerprint Unicode trailing whitespace", func(v map[string]any) { v["parameter_fingerprint"] = "sha256:x\u00a0" }},
 		{"authorization_ref Unicode leading whitespace", func(v map[string]any) { v["authorization_ref"] = "\u3000authorization-1" }},
 		{"snapshot ref Unicode whitespace", func(v map[string]any) { v["input_snapshot_refs"] = []any{"\u2003snapshot-1"} }},

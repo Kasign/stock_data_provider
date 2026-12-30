@@ -17,7 +17,6 @@ func validResult() Result {
 		Strength: &strength, Period: "20d",
 		EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{},
 		QualityStatus: QualityValid, SystemAsOf: "2026-11-09T01:00:00Z",
-		AlgorithmVersion: "1.0.0",
 	}
 }
 
@@ -95,7 +94,6 @@ func TestResultValidateRequiresEvidenceMetricSystemAsOfMatch(t *testing.T) {
 		SystemAsOf:         "2026-11-09T00:59:00Z",
 		QualityStatus:      metric.QualityValid,
 		MetricStatus:       metric.StatusAvailable,
-		CalculationVersion: "1.0.0",
 		LowerBound:         json.RawMessage("null"),
 		UpperBound:         json.RawMessage("null"),
 	}}
@@ -117,8 +115,6 @@ func TestResultValidateRejectsInvalidUTF8Text(t *testing.T) {
 		{"trend code padded", func(r *Result) { r.TrendCode = " price_trend " }},
 		{"period", func(r *Result) { r.Period = string([]byte{0xff}) }},
 		{"period padded", func(r *Result) { r.Period = " 20d " }},
-		{"algorithm version", func(r *Result) { r.AlgorithmVersion = string([]byte{0xff}) }},
-		{"algorithm version padded", func(r *Result) { r.AlgorithmVersion = " 1.0.0 " }},
 		{"conflict ref", func(r *Result) { r.ConflictRefs = []string{string([]byte{0xff})} }},
 		{"conflict ref padded", func(r *Result) { r.ConflictRefs = []string{" ref:trend "} }},
 	}

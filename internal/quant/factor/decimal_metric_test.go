@@ -10,7 +10,7 @@ import (
 func TestNewDecimalQuantMetricAvailableEmitsStringValue(t *testing.T) {
 	asOf := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	result := DecimalResult{Code: "momentum_5d", Value: "0.052631578947", Status: StatusAvailable, SampleCount: 6}
-	metric, err := NewDecimalQuantMetric(result, asOf, QualityValid, "1.0.0")
+	metric, err := NewDecimalQuantMetric(result, asOf, QualityValid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestNewDecimalQuantMetricAvailableEmitsStringValue(t *testing.T) {
 func TestNewDecimalQuantMetricInsufficientEmitsNullValue(t *testing.T) {
 	asOf := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
 	result := DecimalResult{Code: "ma20_distance", Status: StatusInsufficientData, SampleCount: 19}
-	metric, err := NewDecimalQuantMetric(result, asOf, QualityValid, "1.0.0")
+	metric, err := NewDecimalQuantMetric(result, asOf, QualityValid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,6 @@ func TestNewDecimalQuantMetricRejectsInvalidInput(t *testing.T) {
 		name    string
 		result  DecimalResult
 		quality QualityStatus
-		version string
 		asOf    time.Time
 	}{
 		{"unknown code", DecimalResult{Code: "unknown_factor", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", asOf},
@@ -62,11 +61,10 @@ func TestNewDecimalQuantMetricRejectsInvalidInput(t *testing.T) {
 		{"insufficient with value", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusInsufficientData, SampleCount: 5}, QualityValid, "1.0.0", asOf},
 		{"insufficient not short", DecimalResult{Code: "momentum_5d", Status: StatusInsufficientData, SampleCount: 6}, QualityValid, "1.0.0", asOf},
 		{"zero time", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, "1.0.0", time.Time{}},
-		{"bad version", DecimalResult{Code: "momentum_5d", Value: "0.1", Status: StatusAvailable, SampleCount: 6}, QualityValid, "v1", asOf},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := NewDecimalQuantMetric(tc.result, tc.asOf, tc.quality, tc.version); err != ErrInvalidMetric {
+			if _, err := NewDecimalQuantMetric(tc.result, tc.asOf, tc.quality); err != ErrInvalidMetric {
 				t.Fatalf("error = %v, want ErrInvalidMetric", err)
 			}
 		})

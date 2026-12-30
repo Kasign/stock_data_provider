@@ -51,7 +51,7 @@ func TestNewQuantMetricMatchesFactorResultGolden(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := NewQuantMetric(tc.result, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), QualityValid, "1.0.0")
+			got, err := NewQuantMetric(tc.result, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), QualityValid)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -80,17 +80,17 @@ func TestNewQuantMetricMatchesFactorResultGolden(t *testing.T) {
 
 func TestNewQuantMetricAllowsDegradedStructureButRejectsInvalidAvailability(t *testing.T) {
 	result := Result{Code: "momentum_20d", Value: 0.2, Unit: "ratio", Status: StatusAvailable, SampleCount: 21}
-	got, err := NewQuantMetric(result, time.Date(2026, 11, 9, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60)), QualityDegraded, "1.0.0")
+	got, err := NewQuantMetric(result, time.Date(2026, 11, 9, 8, 0, 0, 0, time.FixedZone("UTC+8", 8*60*60)), QualityDegraded)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.SystemAsOf != "2026-11-09T00:00:00Z" {
 		t.Fatalf("system_as_of was not normalized to UTC: %s", got.SystemAsOf)
 	}
-	if _, err := NewQuantMetric(result, time.Now(), QualityInvalid, "1.0.0"); !errors.Is(err, ErrInvalidMetric) {
+	if _, err := NewQuantMetric(result, time.Now(), QualityInvalid); !errors.Is(err, ErrInvalidMetric) {
 		t.Fatalf("invalid quality should reject available result, got %v", err)
 	}
-	if _, err := NewQuantMetric(result, time.Now(), QualityUnknown, "1.0.0"); !errors.Is(err, ErrInvalidMetric) {
+	if _, err := NewQuantMetric(result, time.Now(), QualityUnknown); !errors.Is(err, ErrInvalidMetric) {
 		t.Fatalf("unknown quality should reject available result, got %v", err)
 	}
 }
@@ -103,21 +103,19 @@ func TestNewQuantMetricRejectsInvalidMetadataAndNonFiniteValues(t *testing.T) {
 		result  Result
 		asOf    time.Time
 		quality QualityStatus
-		version string
 	}{
-		{name: "unknown metric code", result: Result{Code: "made_up", Unit: "ratio", Status: StatusAvailable, Value: 1, SampleCount: 1}, asOf: now, quality: QualityValid, version: "1.0.0"},
-		{name: "wrong unit", result: Result{Code: "momentum_20d", Unit: "percent", Status: StatusAvailable, Value: 1, SampleCount: 21}, asOf: now, quality: QualityValid, version: "1.0.0"},
-		{name: "missing as of", result: valid, quality: QualityValid, version: "1.0.0"},
-		{name: "invalid version", result: valid, asOf: now, quality: QualityValid, version: "v1"},
-		{name: "unknown quality", result: valid, asOf: now, quality: "not_known", version: "1.0.0"},
-		{name: "negative sample count", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusInsufficientData, SampleCount: -1}, asOf: now, quality: QualityValid, version: "1.0.0"},
-		{name: "non finite value", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusAvailable, Value: math.Inf(1), SampleCount: 21}, asOf: now, quality: QualityValid, version: "1.0.0"},
-		{name: "available below sample threshold", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusAvailable, Value: 0.2, SampleCount: 20}, asOf: now, quality: QualityValid, version: "1.0.0"},
-		{name: "insufficient despite enough samples", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusInsufficientData, SampleCount: 21}, asOf: now, quality: QualityValid, version: "1.0.0"},
+		{name: "unknown metric code", result: Result{Code: "made_up", Unit: "ratio", Status: StatusAvailable, Value: 1, SampleCount: 1}, asOf: now, quality: QualityValid},
+		{name: "wrong unit", result: Result{Code: "momentum_20d", Unit: "percent", Status: StatusAvailable, Value: 1, SampleCount: 21}, asOf: now, quality: QualityValid},
+		{name: "missing as of", result: valid, quality: QualityValid},
+		{name: "unknown quality", result: valid, asOf: now, quality: "not_known"},
+		{name: "negative sample count", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusInsufficientData, SampleCount: -1}, asOf: now, quality: QualityValid},
+		{name: "non finite value", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusAvailable, Value: math.Inf(1), SampleCount: 21}, asOf: now, quality: QualityValid},
+		{name: "available below sample threshold", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusAvailable, Value: 0.2, SampleCount: 20}, asOf: now, quality: QualityValid},
+		{name: "insufficient despite enough samples", result: Result{Code: "momentum_20d", Unit: "ratio", Status: StatusInsufficientData, SampleCount: 21}, asOf: now, quality: QualityValid},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := NewQuantMetric(tc.result, tc.asOf, tc.quality, tc.version); !errors.Is(err, ErrInvalidMetric) {
+			if _, err := NewQuantMetric(tc.result, tc.asOf, tc.quality); !errors.Is(err, ErrInvalidMetric) {
 				t.Fatalf("expected ErrInvalidMetric, got %v", err)
 			}
 		})

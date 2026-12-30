@@ -18,7 +18,7 @@ func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 	if err := decimalRegistry.Register(decimal); err != nil {
 		t.Fatal(err)
 	}
-	decimalResult := json.RawMessage(`{"metric_code":"decimal_metric","value":"0.12345678","unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	decimalResult := json.RawMessage(`{"metric_code":"decimal_metric","value":"0.12345678","unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)
 	if err := decimalRegistry.ValidateMetric("decimal_metric", decimalResult); err != nil {
 		t.Fatalf("valid decimal-string metric rejected: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 			}
 		})
 	}
-	decimalResult = json.RawMessage(`{"metric_code":"decimal_metric","value":0.12345678,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	decimalResult = json.RawMessage(`{"metric_code":"decimal_metric","value":0.12345678,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)
 	if err := decimalRegistry.ValidateMetric("decimal_metric", decimalResult); !errors.Is(err, ErrInvalidMetricResult) {
 		t.Fatalf("JSON number must not satisfy decimal_string metadata, got %v", err)
 	}
@@ -51,11 +51,11 @@ func TestRegistryValidateMetricSupportsDecimalStringAndInteger(t *testing.T) {
 	if err := integerRegistry.Register(integer); err != nil {
 		t.Fatal(err)
 	}
-	integerResult := json.RawMessage(`{"metric_code":"sample_count_metric","value":12,"unit":"count","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	integerResult := json.RawMessage(`{"metric_code":"sample_count_metric","value":12,"unit":"count","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)
 	if err := integerRegistry.ValidateMetric("sample_count_metric", integerResult); err != nil {
 		t.Fatalf("valid integer metric rejected: %v", err)
 	}
-	integerResult = json.RawMessage(`{"metric_code":"sample_count_metric","value":12.5,"unit":"count","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	integerResult = json.RawMessage(`{"metric_code":"sample_count_metric","value":12.5,"unit":"count","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)
 	if err := integerRegistry.ValidateMetric("sample_count_metric", integerResult); !errors.Is(err, ErrInvalidMetricResult) {
 		t.Fatalf("fractional value must not satisfy integer metadata, got %v", err)
 	}
@@ -69,22 +69,22 @@ func TestRegistryValidateMetricEnforcesSampleCountRequiredness(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	missing := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	missing := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)
 	if err := registry.ValidateMetric("required_sample_metric", missing); !errors.Is(err, ErrInvalidMetricResult) {
 		t.Fatalf("missing required sample_count accepted: %v", err)
 	}
 
-	present := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","sample_count":0,"lower_bound":null,"upper_bound":null}`)
+	present := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","sample_count":0,"lower_bound":null,"upper_bound":null}`)
 	if err := registry.ValidateMetric("required_sample_metric", present); err != nil {
 		t.Fatalf("explicit zero sample_count rejected: %v", err)
 	}
 
-	explicitNull := json.RawMessage(`{"metric_code":"required_sample_metric","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"insufficient_sample","calculation_version":"1.0.0","sample_count":null,"lower_bound":null,"upper_bound":null}`)
+	explicitNull := json.RawMessage(`{"metric_code":"required_sample_metric","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"insufficient_sample","sample_count":null,"lower_bound":null,"upper_bound":null}`)
 	if err := registry.ValidateMetric("required_sample_metric", explicitNull); err != nil {
 		t.Fatalf("explicit null sample_count should remain distinct from missing: %v", err)
 	}
 
-	negative := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","sample_count":-1,"lower_bound":null,"upper_bound":null}`)
+	negative := json.RawMessage(`{"metric_code":"required_sample_metric","value":0.25,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","sample_count":-1,"lower_bound":null,"upper_bound":null}`)
 	if err := registry.ValidateMetric("required_sample_metric", negative); !errors.Is(err, ErrInvalidMetricResult) {
 		t.Fatalf("negative sample_count accepted: %v", err)
 	}
@@ -96,14 +96,14 @@ func TestRegistryValidateMetricAcceptsUnavailableNullValue(t *testing.T) {
 	if err := registry.Register(entry); err != nil {
 		t.Fatal(err)
 	}
-	result := json.RawMessage(`{"metric_code":"sample_metric","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"insufficient_sample","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)
+	result := json.RawMessage(`{"metric_code":"sample_metric","value":null,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"insufficient_sample","lower_bound":null,"upper_bound":null}`)
 	if err := registry.ValidateMetric("sample_metric", result); err != nil {
 		t.Fatalf("valid unavailable metric rejected: %v", err)
 	}
 }
 
 func TestRegistryValidateMetricHonorsSupportsInterval(t *testing.T) {
-	result := json.RawMessage(`{"metric_code":"bounded_metric","value":0.5,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":0.4,"upper_bound":0.6}`)
+	result := json.RawMessage(`{"metric_code":"bounded_metric","value":0.5,"unit":"ratio","period":"20d","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":0.4,"upper_bound":0.6}`)
 
 	withoutInterval := New()
 	entry := validEntry("bounded_metric", "1.0.0")
@@ -132,7 +132,7 @@ func TestRegistryValidateMetricRejectsInvalidUTF8BeforeJSONDecode(t *testing.T) 
 	}
 
 	raw := append([]byte(`{"metric_code":"utf8_metric","value":0.25,"unit":"ratio","period":"`), 0xff)
-	raw = append(raw, []byte(`","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","calculation_version":"1.0.0","lower_bound":null,"upper_bound":null}`)...)
+	raw = append(raw, []byte(`","system_as_of":"2026-11-09T01:00:00Z","quality_status":"valid","metric_status":"available","lower_bound":null,"upper_bound":null}`)...)
 	if err := registry.ValidateMetric("utf8_metric", json.RawMessage(raw)); !errors.Is(err, ErrInvalidMetricResult) {
 		t.Fatalf("ValidateMetric() error = %v, want ErrInvalidMetricResult", err)
 	}

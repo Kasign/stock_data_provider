@@ -28,7 +28,6 @@ func validTrendPayload(t *testing.T) TrendPayload {
 		ConflictRefs:     []string{},
 		QualityStatus:    trend.QualityValid,
 		SystemAsOf:       "2026-11-09T00:59:00Z",
-		AlgorithmVersion: "trend-algorithm.v1",
 	}
 	payload, err := NewTrendPayload(value)
 	if err != nil {
@@ -75,7 +74,6 @@ func TestBuildEnvelopeProjectsManifestAndRoundTripsTrendPayload(t *testing.T) {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
@@ -119,7 +117,6 @@ func TestBuildEnvelopeKeepsRiskRejectIndependentFromCompletedResult(t *testing.T
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "risk-evaluator.v1",
 		ParameterFingerprint: "sha256:risk-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{},
@@ -146,7 +143,6 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
@@ -163,7 +159,6 @@ func TestEnvelopeRejectsManifestFieldDrift(t *testing.T) {
 		mutate func(*Envelope)
 	}{
 		{"period", func(e *Envelope) { e.Period = "60d" }},
-		{"algorithm version", func(e *Envelope) { e.AlgorithmVersion = "other.v1" }},
 		{"quality status", func(e *Envelope) { e.QualityStatus = "degraded" }},
 		{"input snapshots", func(e *Envelope) { e.InputSnapshotRefs = []string{"snapshot:other"} }},
 		{"result id", func(e *Envelope) { e.ResultID = "quant_result:sha256:" + strings.Repeat("f", 64) }},
@@ -202,7 +197,6 @@ func TestEnvelopeUnmarshalRejectsMissingSnapshotArray(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:envelope-test"},
@@ -242,7 +236,6 @@ func TestEnvelopeUnmarshalRejectsDuplicateAndAmbiguousMetadataKeys(t *testing.T)
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t), InputSnapshotRefs: []string{"snapshot:envelope-test"},
 	}, payloadJSON)
@@ -278,7 +271,6 @@ func TestPayloadConstructorsCopyCallerOwnedMemory(t *testing.T) {
 		TrendCode: "price_trend", Direction: trend.DirectionUnknown, Phase: trend.PhaseUnknown,
 		Period: "20d", EvidenceMetrics: []metric.Metric{}, ConflictRefs: []string{"conflict:one"},
 		QualityStatus: trend.QualityValid, SystemAsOf: "2026-11-09T00:59:00Z",
-		AlgorithmVersion: "trend-algorithm.v1",
 	}
 	payload, err := NewTrendPayload(value)
 	if err != nil {
@@ -314,7 +306,6 @@ func TestEnvelopeRejectsUnsortedSnapshotRefs(t *testing.T) {
 	manifestValue, err := manifest.BuildWithPayload(manifest.Input{
 		ResultType: "trend", Scope: "stock", SecurityID: "600000.SH", Period: "20d",
 		QualityStatus: "valid", ResultStatus: "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-test-parameters",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{"snapshot:a", "snapshot:b"},
@@ -389,7 +380,6 @@ func TestIndicatorPayloadAcceptsFixedMappingsForAvailableAndUnavailableResults(t
 						SystemAsOf:         "2026-11-12T00:00:00Z",
 						QualityStatus:      state.quality,
 						MetricStatus:       state.status,
-						CalculationVersion: "fixture-v1",
 						SampleCount:        &count,
 						LowerBound:         json.RawMessage("null"),
 						UpperBound:         json.RawMessage("null"),
@@ -433,7 +423,6 @@ func TestIndicatorPayloadRejectsPartialCompositeResult(t *testing.T) {
 					SystemAsOf:         "2026-11-12T00:00:00Z",
 					QualityStatus:      metric.QualityValid,
 					MetricStatus:       metric.StatusAvailable,
-					CalculationVersion: "fixture-v1",
 					SampleCount:        &count,
 					LowerBound:         json.RawMessage("null"),
 					UpperBound:         json.RawMessage("null"),
@@ -459,7 +448,6 @@ func TestEnvelopePreservesExplicitEmptySnapshotRefs(t *testing.T) {
 		Period:               "20d",
 		QualityStatus:        "valid",
 		ResultStatus:         "completed",
-		AlgorithmVersion:     "trend-algorithm.v1",
 		ParameterFingerprint: "sha256:envelope-empty-snapshots",
 		SystemAsOf:           envelopeTestTime(t),
 		InputSnapshotRefs:    []string{},
