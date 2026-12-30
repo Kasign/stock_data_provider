@@ -48,7 +48,7 @@ func terminalOutboxMessage(t *testing.T, status, reason string, includeSummary b
 	}
 	return researchflowbootstrap.TerminalOutboxEvent{
 		Ref: "outbox_001", RunRef: "run_001",
-		EventType: "researchflow.run.terminal",
+		EventType:      "researchflow.run.terminal",
 		IdempotencyKey: "run-terminal:run_001", CorrelationID: "corr_001",
 		Payload: payload, CreatedAt: createdAt,
 	}
