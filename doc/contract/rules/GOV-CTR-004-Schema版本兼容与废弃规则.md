@@ -1,86 +1,60 @@
-# GOV-CTR-004 Schema 版本、兼容、废弃与迁移规则
+# GOV-CTR-004：技术版本清理与业务版本保留规则
 
-- 契约编号：GOV-CTR-004
-- 规则版本：1.1.0
-- 状态：`frozen`
-- 适用范围：所有跨模块 DTO、Event Envelope/Payload、Result Manifest/Ref 和可独立演进的 Application Contract
-- 权威性：本文件是 GOV-CTR-004 公共版本兼容语义的唯一权威来源。逐 DTO/Event 的版本、兼容矩阵和消费者支持范围由对应领域 CTR 登记。
+## 1. 总原则
 
-## 1. Schema 版本身份
+本仓库是个人使用的单一当前版本系统。代码、生产者和消费者在同一仓库内同步演进，不建设没有实际消费者的版本兼容体系。
 
-- 每个独立演进的 DTO、Event Envelope、Payload、Result Manifest、Ref 和 Application Contract 使用自己的 `schema_version`。
-- Schema 版本与模块软件版本、算法版本、Template 版本、Event 业务版本相互独立。
-- `schema_version` 只描述当前 DTO/Schema 自身的序列化结构和公开语义；嵌套且可独立演进的 Payload 必须使用自己的版本字段。
-- 版本格式为 SemVer 字符串 `MAJOR.MINOR.PATCH`，不带 `v` 前缀。
-- Quant Envelope、Manifest、Payload 版本身份按 DEC-PLAT-002-028 分离；Ref DTO 只描述 Ref 自身 Schema 版本。
+- 技术结构只保留一份当前定义。
+- 修改结构时同步修改所有生产者、消费者、测试和文档，不保留旧结构适配层。
+- 逻辑实现应规范、正确、可维护；不因形式化版本校验阻断正常业务流程。
+- 不为假想的第三方消费者、历史部署或多租户场景增加兼容机制。
 
-## 2. 版本变化规则
+## 2. 必须清理的技术版本
 
-| 版本级别 | 允许变化 | 禁止变化 |
-|---|---|---|
-| PATCH | 递增 PATCH 版本后修正文档、描述、注释、非规范性示例 | 不得改变 Schema 验证结果、字段含义、默认值或运行行为；不得原地修改已发布版本 |
-| MINOR | 新增 optional 字段、新增独立能力 | 不得要求旧消费者理解新必需字段/枚举；不得改变既有字段解释 |
-| MAJOR | 破坏性结构或语义变化 | 不得覆盖旧版本或伪装为兼容升级 |
+以下字段、路径和机制不作为运行时契约：
 
-以下变化属于 MAJOR：
-- required/optional/nullable、JSON type、unit、precision、range、default 改变；
-- 删除字段，改变既有字段含义或枚举含义；
-- 改变数组顺序语义、状态迁移、授权边界、PIT 语义或错误语义；
-- 收紧/放宽既有字段有效值集合，导致消费者接受行为发生变化。
+- 内部 DTO、Request、Response、Payload、Output 的 `schema_version`、`payload_schema_version`、`output_schema_version`。
+- 模板、策略定义和规则中的 `template_version`、`strategy_version`、`rule_set_version`、`algorithm_version` 等纯技术版本字段。
+- API 路径中的 `/v1`、`/v2` 等版本前缀。
+- Migration Registry、Migration Runner、迁移历史表、checksum、迁移锁、旧结构升级与兼容代码。
+- 只用于版本兼容的 DTO 转换器、旧版 Schema 文件、版本分支和测试夹具。
 
-新增 optional 字段只有在所有直接消费者可安全忽略，且不改变既有行为时，才可作为 MINOR。无法证明时按 MAJOR 处理。
+所有内部 API 只维护当前路径和当前结构。数据库允许删除后按当前 Schema 重建，不要求为个人使用项目保留历史迁移链。
 
-## 3. 未知字段与枚举
+## 3. 必须保留的业务身份与状态
 
-- 每个 Schema 必须明确未知字段策略（忽略或拒绝）；安全敏感字段不得静默忽略。
-- Enum 默认是 closed enum。未知枚举值不得映射为默认值、success 或其他已知值；消费者必须拒绝该 DTO/Event，或按该契约明确的 unsupported/degraded 安全路径处理。
-- 只有 Schema 明确声明为 open enum 且定义未知值处理方式时，才允许兼容新增枚举值。
-- 未知必需枚举或未知安全敏感字段必须 fail-safe；不得通过空值、默认值或旧语义继续处理。
+不得仅凭字段名包含 `version` 就删除。只有确实承载业务身份、时间语义、并发控制或数据来源意义的字段才可保留，例如：
 
-## 4. 消费者版本支持
+- PIT、行情、公告、新闻等真实业务事实的历史记录及其生效时间。
+- 数据提供方、外部接口、模型服务实际返回的版本或产品标识；它们描述外部来源，不是本仓库内部 Schema 版本。
+- Run、Stage 等持久化状态更新使用的并发控制版本。
+- 具有明确业务含义、被审计或授权流程实际消费的策略/配置版本。
 
-- 消费者只能解析其明确支持的 `schema_version`，或消费契约明确声明兼容的版本范围。
-- 未知 MAJOR、不兼容版本、未知必需枚举或不允许的未知字段必须拒绝；不得回退到“最新可用”、近似版本或旧 Schema 猜测。
-- 生产方和每个直接消费者必须维护支持版本/兼容范围；兼容性由明确矩阵和针对实际消费方向的 Golden/Contract Test 证明。
-- JSON Schema 结构校验不等于消费者兼容性证明。
+保留前必须确认存在实际消费者或业务用途。若只是记录代码实现版本、便于未来兼容或没有读取方，则删除。
 
-## 4.1 时间字段的输入兼容与规范输出
+## 4. 数据库结构与初始化
 
-- 时间字符串的通用 RFC 3339 `date-time` 语法允许 `Z` 或明确的数字 UTC offset；但 Schema 是否进一步要求 canonical UTC `Z`，必须由具体字段契约明确。
-- 对 GOV-CTR-002 约束的跨模块绝对时间输出，生产方必须输出 RFC3339Nano UTC `Z`。消费方不得把生产方违反 canonical 输出要求的行为当作默认兼容格式。
-- 外部入口若需要接受带 offset 的用户输入或 Provider 原始时间，应在入口/Provider Adapter 层解析并转换为 UTC，再构造符合跨模块 Schema 的 DTO；不得为了入口兼容而放宽已发布跨模块 DTO Schema。
-- 如果修改已发布 Schema 本身的接受范围（包括新增 offset、移除 Z 限制或其他格式范围变化），按本规则第 2 节判断是否属于 MAJOR；不能以“解析更宽松”为由绕过版本治理。
+- 各模块直接维护当前完整建表 SQL。
+- Server 按固定顺序调用模块 Schema 初始化入口。
+- 物理结构校验对照当前 Schema，不依赖 Migration History。
+- 删除旧表、旧字段和迁移机制时，同步清理测试、文档和配置。
+- 不为数据库迁移保留历史 Schema 版本或双写逻辑。
 
-## 5. Schema 与 Golden 不可变
+## 5. API 与文档
 
-- 已发布的 `(schema_id, schema_version)` 定义不可原地改变。
-- Event Registry 使用 `(event_type, schema_version)` 唯一定位 Schema；相同版本的规范 Schema、描述元数据与 Golden 必须保持不可变；即使只修正文档/示例，也必须发布新的 PATCH 版本。
-- 语义/结构变化必须发布新版本并保留旧版本 Schema、Golden 和变更记录。
-- 不得通过覆盖历史 Golden、静默重算历史数据或用当前 Schema 重新解释旧结果来消除兼容问题。
-- 历史 Run/Event/Delivery/Result 必须保留创建时的 schema_version、algorithm_version、template_version 和输入快照引用；确需迁移时生成显式、可审计的迁移产物。
+- API 只保留当前无版本前缀路径。
+- 请求和响应不包含内部 Schema 版本字段。
+- OpenAPI、JSON Schema、接口文档和测试夹具只描述当前结构，不保留历史版本文件作为运行时兼容依据。
+- 字段变化直接更新当前定义和消费者，不通过新增版本号并行维护。
 
-## 6. 废弃与移除
+## 6. 执行要求
 
-废弃字段、接口或 Schema 版本必须记录：
-- `deprecated_since`；
-- replacement（字段/接口/Schema 版本）；
-- 迁移说明和直接消费者清单；
-- `removal_after`（明确版本或可验证移除条件）。
+每次清理必须完成调用链审查：
 
-不设全项目统一的“两次发布周期”最低等待期。兼容窗口按实际部署状态、消费者迁移成本和风险声明：
-- **仓库内消费者**：由同一项目控制的内部生产方/消费者应在同一变更中同步升级；不得仅因仓库内仍有旧调用点而保留旧接口、旧字段或平行实现。变更必须覆盖所有直接消费者并通过对应 Contract Test。
-- **外部活跃消费者**：只有存在仓库外实际部署消费者或明确外部兼容承诺时，才维护兼容窗口；删除前必须证明所有直接消费者已迁移并通过兼容 Contract Test。
-- **初版能力无部署消费者**：尚无部署消费者、无外部兼容承诺时，可通过明确项目级决议直接退役旧定义/接口，不强制建设无意义兼容层；数据库可清空重建时不为旧数据保留迁移/兼容路径。
-- 直接退役仍须保留退役记录、替代关系和影响范围。DEC-PLAT-002-018 的旧 Analysis API 退役属于此类。
+1. 找出字段或机制的所有生产者、消费者、持久化位置和测试。
+2. 区分技术版本与真实业务版本。
+3. 一次性更新当前结构及所有调用方。
+4. 删除旧兼容逻辑和失效测试。
+5. 运行相关测试与 CI，确认没有遗留旧路径或旧字段。
 
-## 7. 字段级责任边界
-
-本规则不维护逐 DTO/Event 的版本表、兼容矩阵、消费者支持范围或迁移状态。每项契约由生产方/消费者明确：
-- schema_id、schema_version 和独立嵌套 Payload 版本；
-- unknown field/enum 策略；
-- MINOR 新增字段是否可安全忽略；
-- 每个直接消费者支持的版本/范围；
-- 废弃、替代、removal_after 和兼容窗口；
-- Golden/Contract Test 的兼容方向。
-
-这些证据由 DATA、NEWS、QNT、RSC、FLOW、LLM、NTF、PLAT、SRV 等对应 CTR 验收，不反向阻断 GOV-CTR-004 公共规则本身冻结。
+不得只删除字段定义而保留调用方、文档、测试或数据库列；也不得为了让测试通过而重新引入无实际用途的版本字段。
