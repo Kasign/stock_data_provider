@@ -53,7 +53,7 @@ func (adapter newsEvidenceStageOutputReaderAdapter) ReadEvidenceOutput(
 	}
 	resource, err := adapter.reader.Read(ctx, runRef, researchflowbootstrap.StageOutputExpectation{
 		StageCode: expectation.StageCode, OutputType: expectation.OutputType,
-		SchemaRef: expectation.PayloadSchemaRef,
+		SchemaRef:                 expectation.PayloadSchemaRef,
 		QualitySummarySchemaRef:   expectation.QualitySummarySchemaRef,
 		ExpectedStageRef:          expectation.ExpectedStageRef,
 		ExpectedOutputRef:         expectation.ExpectedOutputRef,

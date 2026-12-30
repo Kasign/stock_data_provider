@@ -23,18 +23,18 @@ type notificationChannelPublishRequest struct {
 }
 
 type notificationSubscriptionWriteRequest struct {
-	SubscriptionID      string                                   `json:"subscription_id,omitempty"`
-	Status              notificationbootstrap.SubscriptionStatus `json:"status"`
-	EventType           string                                   `json:"event_type"`
-	Filters             json.RawMessage                          `json:"filters,omitempty"`
-	ChannelRef          string                                   `json:"channel_ref"`
-	TemplateID          string                                   `json:"template_id"`
-	EffectiveAt         *time.Time                               `json:"effective_at,omitempty"`
-	ExpectedVersion     *int64                                   `json:"expected_current_version,omitempty"`
+	SubscriptionID  string                                   `json:"subscription_id,omitempty"`
+	Status          notificationbootstrap.SubscriptionStatus `json:"status"`
+	EventType       string                                   `json:"event_type"`
+	Filters         json.RawMessage                          `json:"filters,omitempty"`
+	ChannelRef      string                                   `json:"channel_ref"`
+	TemplateID      string                                   `json:"template_id"`
+	EffectiveAt     *time.Time                               `json:"effective_at,omitempty"`
+	ExpectedVersion *int64                                   `json:"expected_current_version,omitempty"`
 }
 
 type notificationSubscriptionResponse struct {
-	Subscription  notificationbootstrap.Subscription `json:"subscription"`
+	Subscription notificationbootstrap.Subscription `json:"subscription"`
 }
 
 type notificationChannelResponse struct {
@@ -223,7 +223,7 @@ func (h *notificationAdminHTTPHandler) createSubscription(w http.ResponseWriter,
 	subscription := notificationbootstrap.Subscription{
 		SubscriptionID: subscriptionID, OwnerRef: "owner", Version: 1, Status: input.Status,
 		EventType: input.EventType,
-		Filters: append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
+		Filters:   append(json.RawMessage(nil), input.Filters...), ChannelRef: input.ChannelRef,
 		TemplateID: input.TemplateID, CreatedAt: now, UpdatedAt: now, EffectiveAt: effectiveAt,
 	}
 	if err := h.admin.CreateSubscription(authenticated.Context(), subscription); err != nil {

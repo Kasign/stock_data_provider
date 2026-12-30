@@ -119,7 +119,7 @@ func newWorkerFixture() (*workerStoreFake, StageExecutionResult) {
 	stage := domain.Stage{Ref: "stage-1", RunRef: "run-1", Code: "quant", Status: domain.StageRunning, Version: 3, AttemptNo: 1}
 	attempt := domain.Attempt{Ref: "attempt-1", StageRef: stage.Ref, Number: 1, Status: domain.AttemptRunning, LeaseOwner: "worker-1", FencingToken: 7, StartedAt: time.Now().UTC()}
 	providerResult := &stageoutput.ProviderResult{OutputType: "trend", Payload: []byte(`{"trend":"up"}`),
-			QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
+		QualitySummary: []byte(`{"quality":"valid"}`), DiagnosticRefs: []string{}}
 	policyRegistry, err := resourcepolicy.NewRegistry()
 	if err != nil {
 		panic(err)
