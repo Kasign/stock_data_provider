@@ -89,8 +89,6 @@ func factorResearchFixture() (researchdata.ResearchDataSnapshotRequest, research
 	}
 	snapshot := researchdata.ResearchDataSnapshot{
 		SnapshotRef:                    "data_snapshot:factor-research:test",
-		ManifestSchemaVersion:          researchdata.ResearchDataSnapshotManifestSchemaVersion,
-		PayloadSchemaVersion:           researchdata.ResearchDataSnapshotPayloadSchemaVersion,
 		PayloadKind:                    researchdata.ResearchDataSnapshotPayloadKind,
 		CallerRef:                      "service:quant",
 		PurposeCode:                    researchdata.ResearchDataPurposeCode,
@@ -212,7 +210,7 @@ func TestCreateFactorResearchServicePersistsRankICResult(t *testing.T) {
 		t.Fatalf("persisted record count = %d, want 1", len(repository.records))
 	}
 	stored := repository.records[0]
-	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Manifest.PayloadSchemaVersion, stored.Payload)
+	decoded, err := result.DecodePayload(stored.Manifest.ResultType, stored.Payload)
 	if err != nil {
 		t.Fatalf("decode persisted payload: %v", err)
 	}
