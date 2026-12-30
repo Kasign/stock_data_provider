@@ -34,18 +34,18 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 	for _, tc := range cases {
 		t.Run(tc.code+"_"+tc.metricStatus, func(t *testing.T) {
 			output := FactorOutput{
-				ResultID:           factorStageTestResultID,
-				SnapshotRef:        "snapshot:factor-stage-schema",
-				MetricCode:         tc.code,
-				Value:              tc.value,
-				Unit:               "ratio",
-				Period:             tc.period,
-				MetricStatus:       tc.metricStatus,
-				SampleCount:        tc.sampleCount,
-				TradeDate:          "2026-11-26",
-				SystemAsOf:         "2026-11-26T06:00:00Z",
-				QualityStatus:      "valid",
-				ResultStatus:       tc.resultStatus,
+				ResultID:      factorStageTestResultID,
+				SnapshotRef:   "snapshot:factor-stage-schema",
+				MetricCode:    tc.code,
+				Value:         tc.value,
+				Unit:          "ratio",
+				Period:        tc.period,
+				MetricStatus:  tc.metricStatus,
+				SampleCount:   tc.sampleCount,
+				TradeDate:     "2026-11-26",
+				SystemAsOf:    "2026-11-26T06:00:00Z",
+				QualityStatus: "valid",
+				ResultStatus:  tc.resultStatus,
 			}
 			batch := FactorBatchOutput{Results: []FactorOutput{output}}
 			encoded := mustMarshalStageJSON(t, batch)
@@ -75,18 +75,18 @@ func TestFactorStageOutputSchemaAndValidatorAcceptProductionCases(t *testing.T) 
 
 func TestFactorStageOutputValidatorRejectsContractViolations(t *testing.T) {
 	base := FactorOutput{
-		ResultID:           factorStageTestResultID,
-		SnapshotRef:        "snapshot:factor-stage-schema",
-		MetricCode:         "momentum_5d",
-		Value:              json.RawMessage(`"0.052631578947"`),
-		Unit:               "ratio",
-		Period:             "5d",
-		MetricStatus:       "available",
-		SampleCount:        6,
-		TradeDate:          "2026-11-26",
-		SystemAsOf:         "2026-11-26T06:00:00Z",
-		QualityStatus:      "valid",
-		ResultStatus:       "completed",
+		ResultID:      factorStageTestResultID,
+		SnapshotRef:   "snapshot:factor-stage-schema",
+		MetricCode:    "momentum_5d",
+		Value:         json.RawMessage(`"0.052631578947"`),
+		Unit:          "ratio",
+		Period:        "5d",
+		MetricStatus:  "available",
+		SampleCount:   6,
+		TradeDate:     "2026-11-26",
+		SystemAsOf:    "2026-11-26T06:00:00Z",
+		QualityStatus: "valid",
+		ResultStatus:  "completed",
 	}
 	mutations := []struct {
 		name   string
