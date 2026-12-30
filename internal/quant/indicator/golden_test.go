@@ -10,9 +10,9 @@ import (
 )
 
 type indicatorGolden struct {
-	FixtureType      string `json:"fixture_type"`
-	IndicatorCode    string `json:"indicator_code"`
-	Parameters       struct {
+	FixtureType   string `json:"fixture_type"`
+	IndicatorCode string `json:"indicator_code"`
+	Parameters    struct {
 		Window              int     `json:"window"`
 		SeedMethod          string  `json:"seed_method"`
 		ReturnBasis         string  `json:"return_basis"`
