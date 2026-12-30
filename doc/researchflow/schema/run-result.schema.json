@@ -98,11 +98,6 @@
         "news_conclusion_refs": {
           "$ref": "#/$defs/nonBlankRefList"
         },
-        "generator_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-        }
       }
     },
     "explanation": {
