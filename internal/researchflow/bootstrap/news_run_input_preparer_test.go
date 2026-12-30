@@ -101,7 +101,7 @@ func TestNewsRunInputPreparerAdmitsBeforeSearchIngestion(t *testing.T) {
 		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
-		context.Background(), to, "create-run-idem-1", reportResearchTemplateRef, "1.1.0", parameters,
+		context.Background(), to, "create-run-idem-1", reportResearchTemplateRef, parameters,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -163,7 +163,7 @@ func TestNewsRunInputPreparerPreservesPartialSearchProviderOutcomes(t *testing.T
 		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
-		context.Background(), to, "partial-search", reportResearchTemplateRef, "1.1.0", parameters,
+		context.Background(), to, "partial-search", reportResearchTemplateRef, parameters,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +225,7 @@ func TestNewsRunInputPreparerUsesRunSystemAsOfForBothSources(t *testing.T) {
 		"quant.trend":{"symbol":"600000.SH"}
 	}}`)
 	prepared, err := preparer.PrepareCreateRunParameters(
-		context.Background(), systemAsOf, "cutoff-test", reportResearchTemplateRef, "1.1.0", parameters,
+		context.Background(), systemAsOf, "cutoff-test", reportResearchTemplateRef, parameters,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -271,7 +271,7 @@ func TestNewsRunInputPreparerIgnoresRiskTradeDate(t *testing.T) {
 		"quant.risk":{"symbol":"600000.SH","trade_date":"2026-12-01"}
 	}}`)
 	if _, err := preparer.PrepareCreateRunParameters(
-		context.Background(), cutoff, "risk-date-is-independent", reportResearchTemplateRef, "1.1.0", parameters,
+		context.Background(), cutoff, "risk-date-is-independent", reportResearchTemplateRef, parameters,
 	); err != nil {
 		t.Fatal(err)
 	}

@@ -91,9 +91,9 @@ func openNewsResearchMariaDB(t *testing.T, ctx context.Context) *sql.DB {
 
 	// 与生产 Bootstrap 一致：在同一 DB 上按模块顺序初始化当前完整 Schema。
 	for _, module := range []struct {
-		name string
+		name       string
 		statements []string
-		validate func(context.Context, *sql.DB) error
+		validate   func(context.Context, *sql.DB) error
 	}{
 		{name: "News", statements: newsstorage.SchemaStatements(), validate: newsstorage.ValidateSchema},
 		{name: "Research", statements: researchstorage.SchemaStatements(), validate: researchstorage.ValidateSchema},

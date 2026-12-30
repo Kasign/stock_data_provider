@@ -69,7 +69,6 @@ type RuntimeConfig struct {
 	BatchSize            int
 	LeaseDuration        time.Duration
 	HeartbeatInterval    time.Duration
-	SummarySchemaVersion string
 }
 
 // Runtime owns only the in-process execution lifecycle.
@@ -117,7 +116,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		config.MaxWorkers <= 0 || config.LocalWorkers <= 0 || config.MaxReplans <= 0 ||
 		config.BatchSize <= 0 || config.BatchSize > 1000 ||
 		config.LeaseDuration <= 0 || config.HeartbeatInterval <= 0 ||
-		config.HeartbeatInterval >= config.LeaseDuration || strings.TrimSpace(config.SummarySchemaVersion) == "" {
+		config.HeartbeatInterval >= config.LeaseDuration {
 		return nil, errors.New("Researchflow Runtime dependencies or configuration are invalid")
 	}
 
@@ -199,7 +198,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		dependencies.IDs,
 		dependencies.Projector,
 		templateOutputKindReader{templates: dependencies.Persistence.templates},
-		application.RunFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
+		application.RunFinalizerConfig{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Run Finalizer: %w", err)
@@ -208,7 +207,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
-		application.DeadlineFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
+		application.DeadlineFinalizerConfig{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Deadline Finalizer: %w", err)
@@ -217,7 +216,7 @@ func NewRuntime(ctx context.Context, dependencies RuntimeDependencies, config Ru
 		dependencies.Persistence.runs,
 		dependencies.Clock,
 		dependencies.IDs,
-		application.CancellationFinalizerConfig{SummarySchemaVersion: config.SummarySchemaVersion},
+		application.CancellationFinalizerConfig{},
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create Researchflow Cancellation Finalizer: %w", err)

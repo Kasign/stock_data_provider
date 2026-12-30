@@ -50,7 +50,7 @@ func newResearchflowRuntimeComponent(
 		researchflowbootstrap.RuntimeConfig{
 			MaxWorkers: capacity.MaxWorkers, LocalWorkers: localWorkers, MaxReplans: 3,
 			BatchSize: 100, LeaseDuration: 30 * time.Second,
-			HeartbeatInterval: 10 * time.Second, SummarySchemaVersion: "1.0.0",
+			HeartbeatInterval: 10 * time.Second,
 		},
 	)
 }
