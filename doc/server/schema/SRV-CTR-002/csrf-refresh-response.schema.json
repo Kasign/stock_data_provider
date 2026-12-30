@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kasign:server:srv-ctr-002:csrf-refresh-response",
+  "title": "CSRF Refresh Response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authenticated",
+    "csrf_token"
+  ],
+  "properties": {
+    "authenticated": {
+      "const": true
+    },
+    "csrf_token": {
+      "type": "string",
+      "minLength": 43,
+      "maxLength": 43
+    }
+  }
+}
