@@ -47,7 +47,6 @@ func validQuantFactorStageAdapterStub() *quantFactorStageAdapterStub {
 			SystemAsOf:         "2026-11-20T08:00:00Z",
 			QualityStatus:      "valid",
 			ResultStatus:       "completed",
-			CalculationVersion: "1.0.0",
 		},
 		quality: quantstage.FactorQualitySummary{
 			MetricCode:    "ma20_distance",
