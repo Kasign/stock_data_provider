@@ -45,13 +45,13 @@ func NewQuantMetric(result Result, systemAsOf time.Time, quality QualityStatus) 
 	}
 
 	metric := QuantMetric{
-		MetricCode:         result.Code,
-		Unit:               "ratio",
-		Period:             period,
-		SystemAsOf:         systemAsOf.UTC().Format(time.RFC3339Nano),
-		QualityStatus:      quality,
-		MetricStatus:       result.Status,
-		SampleCount:        result.SampleCount,
+		MetricCode:    result.Code,
+		Unit:          "ratio",
+		Period:        period,
+		SystemAsOf:    systemAsOf.UTC().Format(time.RFC3339Nano),
+		QualityStatus: quality,
+		MetricStatus:  result.Status,
+		SampleCount:   result.SampleCount,
 	}
 	switch result.Status {
 	case StatusAvailable:
