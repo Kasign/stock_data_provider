@@ -32,7 +32,7 @@ func NewCompositeCreateRunInputPreparer(preparers ...CreateRunInputPreparer) Cre
 
 // PrepareCreateRunParameters 把上一个准备器的结果传给下一个，保留各模块的输入修改。
 func (p *CompositeCreateRunInputPreparer) PrepareCreateRunParameters(
-	ctx context.Context, systemAsOf time.Time, idempotencyKey, templateRef, templateVersion string, parameters json.RawMessage,
+	ctx context.Context, systemAsOf time.Time, idempotencyKey, templateRef string, parameters json.RawMessage,
 ) (json.RawMessage, error) {
 	if p == nil {
 		return append(json.RawMessage(nil), parameters...), nil
@@ -47,7 +47,7 @@ func (p *CompositeCreateRunInputPreparer) PrepareCreateRunParameters(
 		}
 		var err error
 		prepared, err = preparer.PrepareCreateRunParameters(
-			ctx, systemAsOf, idempotencyKey, templateRef, templateVersion, prepared,
+			ctx, systemAsOf, idempotencyKey, templateRef, prepared,
 		)
 		if err != nil {
 			return nil, err
