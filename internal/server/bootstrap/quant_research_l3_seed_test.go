@@ -284,7 +284,6 @@ func l3SeedPublishPolicy(
 	}
 	sort.Strings(allowedSubjects)
 	policy := authorization.DataAccessPolicy{
-		SchemaVersion:   authorization.DataAccessPolicySchemaVersion,
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: allowedSubjects,
 		AllowedPurposes: []string{allowedPurpose},
