@@ -175,7 +175,7 @@ func (h *notificationAdminHTTPHandler) publishChannel(w http.ResponseWriter, r *
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(notificationChannelResponse{
-		SchemaVersion: "1.0.0", Configuration: published, Digest: digest, Duplicate: duplicate,
+		Configuration: published, Digest: digest, Duplicate: duplicate,
 	})
 }
 
