@@ -278,7 +278,7 @@ func l3SeedPublishPolicy(
 	// Worker 使用服务主体；DailyBars 回测历史结果由 Owner 回读时，
 	// Data Policy 还必须显式允许 principal:owner，Owner 仍只持有 data:read。
 	allowedSubjects := []string{"principal:service:quant"}
-	if policyRef == authorization.DailyBarsV2PolicyRef {
+	if policyRef == authorization.DailyBarsPolicyRef {
 		allowedSubjects = append(allowedSubjects, "principal:owner")
 	}
 	sort.Strings(allowedSubjects)
