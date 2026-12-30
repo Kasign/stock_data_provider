@@ -280,7 +280,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("create Owner principal: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
+		IdempotencyKey:    fmt.Sprintf("quant-research-l3-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:    "quant.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
@@ -635,8 +635,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode selected strategy Run parameters: %v", err)
 	}
 	strategyRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: fmt.Sprintf("quant-research-l3-strategy-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "quant.research",
+		IdempotencyKey:    fmt.Sprintf("quant-research-l3-strategy-%d", time.Now().UTC().UnixNano()),
+		TemplateRef:       "quant.research",
 		InputSnapshotRefs: []string{}, Parameters: selectedStrategyParameters,
 	})
 	if err != nil {
@@ -734,7 +734,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 		t.Fatalf("encode quant.backtest parameters: %v", err)
 	}
 	backtestRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
+		IdempotencyKey:    fmt.Sprintf("quant-backtest-l3-%d", time.Now().UTC().UnixNano()),
 		TemplateRef:    "quant.backtest",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
@@ -827,8 +827,8 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	// 停掉第一代 Worker 后，用生产 ClaimAttempt 模拟旧进程崩溃留下的持久化状态，再由新 OS 进程恢复。
 	child.stop(t)
 	recoveryRun, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
-		TemplateRef: "quant.backtest",
+		IdempotencyKey:    fmt.Sprintf("quant-backtest-recovery-l3-%d", time.Now().UTC().UnixNano()),
+		TemplateRef:       "quant.backtest",
 		InputSnapshotRefs: []string{}, Parameters: backtestParameters,
 	})
 	if err != nil {
@@ -1015,7 +1015,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 	runFactorResearch := func(templateRef, stageCode string, parameters json.RawMessage, series bool) {
 		t.Helper()
 		createdFactorRun, createErr := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-				IdempotencyKey: fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
+				IdempotencyKey:    fmt.Sprintf("factor-research-l3-%s-%d", stageCode, time.Now().UTC().UnixNano()),
 			TemplateRef:    templateRef,
 			InputSnapshotRefs: []string{}, Parameters: parameters,
 		})
@@ -1359,7 +1359,7 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("read report L3 Quant 2.0.0 parameters: %v", err)
 	}
 	created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
+		IdempotencyKey:    fmt.Sprintf("report-research-l3-%d", time.Now().UTC().UnixNano()),
 		TemplateRef: "report.research",
 		InputSnapshotRefs: []string{}, Parameters: parameters,
 	})
@@ -1514,8 +1514,8 @@ func runReportResearchMariaDBRedisL3(
 		t.Fatalf("persisted report identity = %+v", record)
 	}
 	var payload struct {
-		RunRef        string `json:"run_ref"`
-		Sources       struct {
+		RunRef  string `json:"run_ref"`
+		Sources struct {
 			QuantResultRefs []string `json:"quant_result_refs"`
 			EvidenceRefs    []string `json:"evidence_refs"`
 			ClaimRefs       []string `json:"claim_refs"`

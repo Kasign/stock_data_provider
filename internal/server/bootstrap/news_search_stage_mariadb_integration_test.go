@@ -243,7 +243,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		OnBlocked:  researchflowdomain.PropagateFail,
 	}
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
-		Ref: newsSearchIntegrationTemplateRef,
+		Ref:              newsSearchIntegrationTemplateRef,
 		AllowEmptyInputs: true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
 		ResourcePolicyRef:     resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
@@ -270,8 +270,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 Researchflow CreateRun Service 失败: %v", err)
 	}
 	created, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"market\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -295,8 +295,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 Deadline 集成 CreateRun Service 失败: %v", err)
 	}
 	deadlineCreated, err := deadlineCreateRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-deadline-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-deadline-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"deadline\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -319,8 +319,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	cancelCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-cancel-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-cancel-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"cancel\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -343,8 +343,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	inFlightCancelCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-inflight-cancel-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-inflight-cancel-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"inflight-cancel\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -353,8 +353,8 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 
 	recoveryCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-expired-attempt-recovery-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-expired-attempt-recovery-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"expired-attempt-recovery\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
@@ -362,26 +362,26 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("创建 Expired Attempt 恢复 Researchflow Run 失败: %v", err)
 	}
 	rateLimitedCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-rate-limited-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"rate-limited\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey:    "news-search-stage-rate-limited-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"rate-limited\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 RateLimited Provider 失败 Researchflow Run 失败: %v", err)
 	}
 	timeoutProviderCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-timeout-provider-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"timeout-provider\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey:    "news-search-stage-timeout-provider-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"timeout-provider\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 Timeout Provider 失败 Researchflow Run 失败: %v", err)
 	}
 	malformedResponseCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-malformed-response-integration", TemplateRef: workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"malformed-response\",\"query_dimension\":\"market\",\"limit\":10}"),
+		IdempotencyKey:    "news-search-stage-malformed-response-integration", TemplateRef:       workflowTemplate.Ref, InputSnapshotRefs: []string{}, Parameters: json.RawMessage("{\"query\":\"malformed-response\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})
 	if err != nil {
 		t.Fatalf("创建 Malformed Response Provider 失败 Researchflow Run 失败: %v", err)
 	}
 	permanentFailureCreated, err := createRun.CreateRun(ctx, researchflowapplication.CreateRunCommand{
-		IdempotencyKey: "news-search-stage-permanent-failure-integration",
-		TemplateRef: workflowTemplate.Ref,
+		IdempotencyKey:    "news-search-stage-permanent-failure-integration",
+		TemplateRef:       workflowTemplate.Ref,
 		InputSnapshotRefs: []string{},
 		Parameters:        json.RawMessage("{\"query\":\"permanent-failure\",\"query_dimension\":\"market\",\"limit\":10}"),
 	})

@@ -91,8 +91,8 @@ func TestResearchOutboxRelayMariaDB(t *testing.T) {
 
 	if err := applyRelaySchemaStatements(ctx, db, researchstorage.SchemaStatements(), notificationstorage.SchemaStatements()); err != nil {
 		t.Fatalf("initialize Research and Notification schema: %v", err)
-}
-if err := researchstorage.ValidateSchema(ctx, db); err != nil {
+	}
+	if err := researchstorage.ValidateSchema(ctx, db); err != nil {
 	t.Fatalf("validate Research schema: %v", err)
 }
 if err := notificationstorage.ValidateSchema(ctx, db); err != nil {

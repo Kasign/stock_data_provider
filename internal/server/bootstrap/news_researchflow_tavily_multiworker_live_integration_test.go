@@ -156,8 +156,8 @@ func TestNewsResearchflowTavilyMultiWorkerMariaDBRedisLive(t *testing.T) {
 	runRefs := make([]string, 0, len(queries))
 	for index, query := range queries {
 		created, err := owner.createRun.CreateRun(principalCtx, researchflowapplication.CreateRunCommand{
-			IdempotencyKey: fmt.Sprintf("tavily-multiworker-live-%d-%d", time.Now().UTC().UnixNano(), index),
-			TemplateRef:    "news.search_candidates",
+			IdempotencyKey:    fmt.Sprintf("tavily-multiworker-live-%d-%d", time.Now().UTC().UnixNano(), index),
+			TemplateRef:       "news.search_candidates",
 			InputSnapshotRefs: []string{},
 			Parameters:        json.RawMessage(fmt.Sprintf("{\"query\":%q,\"limit\":3}", query)),
 		})

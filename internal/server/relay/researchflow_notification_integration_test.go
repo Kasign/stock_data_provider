@@ -83,8 +83,8 @@ func runResearchflowOutboxToNotificationInboxMariaDB(t *testing.T, terminalStatu
 
 	if err := applyRelaySchemaStatements(ctx, db, researchflowstorage.SchemaStatements(), notificationstorage.SchemaStatements()); err != nil {
 		t.Fatalf("initialize Researchflow and Notification schema: %v", err)
-}
-if err := researchflowstorage.ValidateSchema(ctx, db); err != nil {
+	}
+	if err := researchflowstorage.ValidateSchema(ctx, db); err != nil {
 	t.Fatalf("validate Researchflow schema: %v", err)
 }
 if err := notificationstorage.ValidateSchema(ctx, db); err != nil {
