@@ -282,7 +282,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		FiltersFingerprint:    strings.Repeat("a", 64),
 		PageSize:              20,
 		SystemAsOf:            snapshotCreatedAt.Add(-time.Minute),
-		SortVersion:           "news-evidence-v1",
 		CreatedAt:             snapshotCreatedAt,
 		ExpiresAt:             snapshotCreatedAt.Add(app.EvidenceSnapshotTTL),
 		Items: []app.EvidenceSnapshotItem{{
