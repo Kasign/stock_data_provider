@@ -54,7 +54,6 @@ type Ref struct {
 	SystemAsOf           string        `json:"system_as_of"`
 	TradeDate            string        `json:"trade_date,omitempty"`
 	Period               string        `json:"period"`
-	AlgorithmVersion     string        `json:"algorithm_version"`
 	ParameterFingerprint string        `json:"parameter_fingerprint"`
 	InputSnapshotRefs    []string      `json:"input_snapshot_refs"`
 	QualityStatus        QualityStatus `json:"quality_status"`
@@ -87,7 +86,6 @@ func BuildRef(input RefInput, source manifest.Manifest) (Ref, error) {
 		SystemAsOf:           source.SystemAsOf,
 		TradeDate:            source.TradeDate,
 		Period:               source.Period,
-		AlgorithmVersion:     source.AlgorithmVersion,
 		ParameterFingerprint: source.ParameterFingerprint,
 		InputSnapshotRefs:    append([]string{}, source.InputSnapshotRefs...),
 		QualityStatus:        QualityStatus(source.QualityStatus),

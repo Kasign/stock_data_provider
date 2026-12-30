@@ -52,15 +52,13 @@ type Result struct {
 	ConflictRefs     []string        `json:"conflict_refs"`
 	QualityStatus    QualityStatus   `json:"quality_status"`
 	SystemAsOf       string          `json:"system_as_of"`
-	AlgorithmVersion string          `json:"algorithm_version"`
 }
 
 // Validate 只校验 DTO 结构；趋势推断、强度归一化和质量策略由上层用例负责。
 func (r Result) Validate() error {
 	if !nonBlank(r.TrendCode) || !validDirection(r.Direction) ||
 		!validPhase(r.Phase) || !nonBlank(r.Period) ||
-		!validQuality(r.QualityStatus) || !canonicalUTCTimestamp(r.SystemAsOf) ||
-		!nonBlank(r.AlgorithmVersion) || r.EvidenceMetrics == nil || r.ConflictRefs == nil {
+		!validQuality(r.QualityStatus) || !canonicalUTCTimestamp(r.SystemAsOf) || r.EvidenceMetrics == nil || r.ConflictRefs == nil {
 		return ErrInvalidTrend
 	}
 	if r.Strength != nil &&

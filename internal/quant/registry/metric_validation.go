@@ -54,8 +54,7 @@ func (r *Registry) ValidateMetric(code string, raw json.RawMessage) error {
 			!bytes.Equal(bytes.TrimSpace(result.UpperBound), []byte("null"))) {
 		return ErrInvalidMetricResult
 	}
-	if result.MetricCode != entry.Code || result.Unit != entry.Unit ||
-		result.CalculationVersion != entry.AlgorithmVersion {
+	if result.MetricCode != entry.Code || result.Unit != entry.Unit {
 		return ErrInvalidMetricResult
 	}
 	if !contains(entry.QualityPolicy.QualityStates, string(result.QualityStatus)) {

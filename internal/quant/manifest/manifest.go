@@ -47,7 +47,6 @@ type Manifest struct {
 	Period               string   `json:"period"`
 	QualityStatus        string   `json:"quality_status"`
 	ResultStatus         string   `json:"result_status"`
-	AlgorithmVersion     string   `json:"algorithm_version"`
 	ParameterFingerprint string   `json:"parameter_fingerprint"`
 	SystemAsOf           string   `json:"system_as_of"`
 	InputSnapshotRefs    []string `json:"input_snapshot_refs"`
@@ -61,9 +60,7 @@ type Input struct {
 	TradeDate            string
 	Period               string
 	QualityStatus        string
-	ResultStatus         string
-	AlgorithmVersion     string
-	ParameterFingerprint string
+	ResultStatus         string	ParameterFingerprint string
 	SystemAsOf           time.Time
 	InputSnapshotRefs    []string
 	ResultFingerprint    string
@@ -77,7 +74,6 @@ type fingerprintInput struct {
 	Period               string   `json:"period"`
 	QualityStatus        string   `json:"quality_status"`
 	ResultStatus         string   `json:"result_status"`
-	AlgorithmVersion     string   `json:"algorithm_version"`
 	ParameterFingerprint string   `json:"parameter_fingerprint"`
 	SystemAsOf           string   `json:"system_as_of"`
 	InputSnapshotRefs    []string `json:"input_snapshot_refs"`
@@ -144,9 +140,6 @@ func Build(input Input) (Manifest, error) {
 	if !validResultStatus(input.ResultStatus) {
 		return Manifest{}, invalid("result_status")
 	}
-	if !validNonBlank(input.AlgorithmVersion) {
-		return Manifest{}, invalid("algorithm_version")
-	}
 	if !validNonBlank(input.ParameterFingerprint) {
 		return Manifest{}, invalid("parameter_fingerprint")
 	}
@@ -182,7 +175,6 @@ func Build(input Input) (Manifest, error) {
 		Period:               input.Period,
 		QualityStatus:        input.QualityStatus,
 		ResultStatus:         input.ResultStatus,
-		AlgorithmVersion:     input.AlgorithmVersion,
 		ParameterFingerprint: input.ParameterFingerprint,
 		SystemAsOf:           input.SystemAsOf.UTC().Format(time.RFC3339Nano),
 		InputSnapshotRefs:    refs,
@@ -227,9 +219,6 @@ func (m Manifest) Verify() error {
 	}
 	if !validResultStatus(m.ResultStatus) {
 		return invalid("result_status")
-	}
-	if !validNonBlank(m.AlgorithmVersion) {
-		return invalid("algorithm_version")
 	}
 	if !validNonBlank(m.ParameterFingerprint) {
 		return invalid("parameter_fingerprint")
@@ -289,7 +278,6 @@ func (m Manifest) calculateFingerprint() (string, error) {
 		Period:               m.Period,
 		QualityStatus:        m.QualityStatus,
 		ResultStatus:         m.ResultStatus,
-		AlgorithmVersion:     m.AlgorithmVersion,
 		ParameterFingerprint: m.ParameterFingerprint,
 		SystemAsOf:           m.SystemAsOf,
 		InputSnapshotRefs:    m.InputSnapshotRefs,
