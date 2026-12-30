@@ -3,7 +3,7 @@
 更新时间：2026-12-14
 适用范围：News 同进程 Application Port；不是独立 HTTP API。
 
-本文描述当前 News Evidence Query 的实际请求、响应、授权、PIT、分页和运行边界。跨模块机器契约的冻结版本以项目级 PLAT-002 登记簿及 NEWS-CTR-001 Schema/Golden 为准。
+本文描述 News Evidence Query 当前唯一的请求、响应、授权、PIT、分页和运行边界。跨模块 DTO 只维护当前结构，不保留历史 Schema 兼容分支。
 
 ## 1. 模块边界与调用方
 
@@ -54,13 +54,13 @@
 - source_refs：最多 50 个唯一 Source ID；
 - published_at_from / published_at_to：可选 UTC 时间范围，from 不得晚于 to。
 
-当前 ListEvidenceRequest 2.0.0 MAJOR 仅保留 Repository 实际执行的过滤条件。以下字段已从当前 Go DTO 和 2.0.0 Schema 删除：
+当前 ListEvidenceRequest 只保留 Repository 实际执行的过滤条件。以下字段已从 Go DTO 和当前契约中删除：
 
 - canonical_symbols：News 不拥有证券/行业关系，不能按证券代码筛选；
 - quality_statuses：当前查询输出的业务质量和技术质量为 unknown，没有可用于筛选的已验证质量聚合；
 - business_time_from / business_time_to：当前 Repository 没有对应过滤实现。
 
-1.0.0 Schema/Golden 作为冻结历史文件原样保留；当前 Application DTO 不再暴露这些字段，不提供运行时兼容。
+已删除字段不进入当前 DTO，也不提供运行时兼容。
 
 ### 3.3 ResearchEvidencePage
 
@@ -95,7 +95,7 @@ News 不拥有独立证券关系表。Run 创建前的关联只在标题或 Prov
 - 不使用 `fetched_at`、`normalized_at`、`system_observed_at` 或当前时间填补发布时间；这些时间只用于采集诊断、审计、排序和运维，即使晚于 `system_as_of` 也不因此排除历史新闻。
 - 本项目接受来源声明的发布时间作为历史研究时间依据，不额外证明它是否为具体内容版本首次公开时间；报告不得将其描述为系统已独立验证的首次公开时刻。
 
-固定排序版本 news-evidence-v1：
+固定排序顺序：
 
 system_observed_at DESC, news_id ASC, version_id ASC。
 
@@ -128,8 +128,8 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 ## 6. Cursor 与 Snapshot
 
 - Cursor 格式为 base64url(payload).base64url(signature)，签名为 HMAC-SHA256。
-- Claims 绑定 token_version、key_id、caller_ref、purpose_code、requested_content_level、filters fingerprint、page_size、system_as_of、snapshot_ref、sort_version、最后一条排序键、issued_at 和 expires_at。`issued_at` 用于固定 TTL，不要求读取实例当前时间必须晚于签发时间；有效性由签名、请求绑定和 `expires_at` 决定。
-- filters fingerprint 只包含当前 ListEvidenceRequest 2.0.0 支持的 news_ids、source_refs、published_at_from、published_at_to；已移除过滤字段不进入 Cursor 身份，旧指纹 Cursor fail-closed，不做兼容解码。
+- Cursor Claims 绑定 key_id、caller_ref、purpose_code、requested_content_level、filters fingerprint、page_size、system_as_of、snapshot_ref、最后一条排序键、issued_at 和 expires_at。`issued_at` 用于固定 TTL，不要求读取实例当前时间必须晚于签发时间；有效性由签名、请求绑定和 `expires_at` 决定。
+- filters fingerprint 只包含当前 ListEvidenceRequest 支持的 news_ids、source_refs、published_at_from、published_at_to；已移除过滤字段不进入 Cursor 身份，不做旧结构兼容解码。
 - Snapshot/Cursor TTL 固定 15 分钟。
 - 密钥由 Platform Secret 注入；轮换期间旧密钥至少保留到其签发的全部 Cursor 过期。
 - Snapshot 只保存 news_id、version_id、observation_id 和 system_observed_at 排序键，不复制标题、摘要或正文。
@@ -153,14 +153,11 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 
 底层 MariaDB/Redis/Platform 故障必须保留依赖错误语义，不映射为空 items 或业务质量 degraded。
 
-## 8. Schema 版本与实现状态
+## 8. 当前结构与实现状态
 
-NEWS-CTR-001 当前已发布：
-
-- ListEvidenceRequest 1.0.0：原始冻结版本；2.0.0 MAJOR：删除未实现过滤字段，当前 Application DTO 与 Repository 以 2.0.0 为准。
-- ResearchEvidencePage 3.0.0：当前版本，要求历史 Evidence 携带 PublishedAt；旧版本仅作历史契约记录，不进入当前读取流程。
-
-冻结 Schema/Golden 不原地修改。ListEvidenceRequest 1.0.0 保留为历史冻结契约；当前代码只实现并接受 2.0.0 过滤字段集合。
+- ListEvidenceRequest、ResearchEvidencePage 和 Cursor Claims 均只维护当前结构，不包含技术 Schema 版本字段。
+- 分页 Snapshot 直接保存不可变的排序键与引用；排序算法只有当前实现，不单独持久化排序版本。
+- News Item Version、Observation 和授权策略版本属于真实业务历史，按 PIT 与授权语义保留。
 
 当前已实现：
 
