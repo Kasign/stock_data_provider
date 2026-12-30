@@ -12,8 +12,6 @@ func validOrderBookFactsSnapshot() OrderBookFactsSnapshot {
 	return OrderBookFactsSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + repeatHex(64, 'b'),
 		AuthorizationRef:      "data_authorization:order-book-opaque",
-		ManifestSchemaVersion: "1.0.0",
-		PayloadSchemaVersion:  OrderBookFactsPayloadSchemaVersion,
 		PayloadKind:           OrderBookFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           TradingFactsPurposeCode,
@@ -32,8 +30,6 @@ func validLimitPoolFactsSnapshot() LimitPoolFactsSnapshot {
 	return LimitPoolFactsSnapshot{
 		SnapshotRef:           "data_snapshot:sha256:" + repeatHex(64, 'c'),
 		AuthorizationRef:      "data_authorization:limit-pool-opaque",
-		ManifestSchemaVersion: "1.0.0",
-		PayloadSchemaVersion:  LimitPoolFactsPayloadSchemaVersion,
 		PayloadKind:           LimitPoolFactsPayloadKind,
 		CallerRef:             "principal:service:researchflow",
 		PurposeCode:           TradingFactsPurposeCode,
