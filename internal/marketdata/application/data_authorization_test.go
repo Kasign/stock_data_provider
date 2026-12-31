@@ -1,11 +1,13 @@
 package application
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,6 +100,34 @@ func dataAuthorizationPrincipalContext(t *testing.T) context.Context {
 		t.Fatal(err)
 	}
 	return ctx
+}
+
+// TestDataAuthorizationPolicySnapshotCanonicalJSON 保证策略快照编码后与 repository
+// 通过 map 再编码的字节一致，否则 AppendDataAuthorizationDecision 会拒绝签发结果。
+func TestDataAuthorizationPolicySnapshotCanonicalJSON(t *testing.T) {
+	snapshot := dataAuthorizationPolicySnapshot{
+		SnapshotRef: strings.Repeat("a", 64),
+		Policies: []dataAuthorizationPolicyRecord{{
+			PayloadHash: strings.Repeat("b", 64),
+			PolicyRef:   authorization.DailyBarsPolicyRef,
+			PolicyType:  authorization.DataAccessPolicyType,
+		}},
+	}
+	issued, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded any
+	if err := json.Unmarshal(issued, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	normalized, err := json.Marshal(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(issued, normalized) {
+		t.Fatalf("policy snapshot JSON is not repository-canonical:\nissued=%s\nnormalized=%s", issued, normalized)
+	}
 }
 
 func TestDataAuthorizationOwnerIssuesAndRechecksCurrentPolicy(t *testing.T) {

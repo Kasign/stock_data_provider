@@ -81,8 +81,9 @@ func TestNotificationMariaDBChannelConfigRepositoryIntegration(t *testing.T) {
 		t.Fatalf("second config page: items=%+v complete=%v err=%v", secondPage, complete, err)
 	}
 
+	// 当前配置已是 enabled=false；改回 true 才会破坏 digest，才能验证仓储拒绝篡改。
 	if _, err := db.ExecContext(ctx, `UPDATE notification_channel_configs
-		SET snapshot_json = JSON_SET(snapshot_json, '$.enabled', false)
+		SET snapshot_json = JSON_SET(snapshot_json, '$.enabled', true)
 		WHERE channel_ref = ?`, snapshot.ChannelRef); err != nil {
 		t.Fatalf("tamper persisted channel config fixture: %v", err)
 	}

@@ -208,7 +208,7 @@ jobs:
             fi
           done
           # Current policy pointer changes are checked here; Version fingerprint tampering is covered by the News MariaDB Repository integration test in Go test suite.
-          for case_name in current_policy_version_change_rejected; do
+          for case_name in current_policy_revocation_rejected; do
             if ! grep -Eq "^[[:space:]]*--- PASS: TestNewsResearchMariaDBIntegration/${case_name} \\(" /tmp/news_research_verbose.log; then
               echo "::error::授权子测试 ${case_name} 缺少精确 PASS 记录"
               exit 1

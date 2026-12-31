@@ -69,7 +69,7 @@ try {
         return json(200, { items: historyItems, next_cursor: null });
       }
       // Run/Stage 聚合：无事件分页、无 next_after_sequence。
-      const aggregateMatch = pathname.match(/^\/api\/v1\/researchflow\/runs\/(run-flow-[ab])$/);
+      const aggregateMatch = pathname.match(/^\/api\/researchflow\/runs\/(run-flow-[ab])$/);
       if (aggregateMatch) {
         const runRef = aggregateMatch[1];
         const count = (runPollCounts.get(runRef) || 0) + 1;
@@ -84,7 +84,7 @@ try {
         return json(200, makeRunAggregate({ runRef, runStatus: runBReady ? "succeeded" : "queued" }));
       }
       // 授权领域结果（非完整报告），仅在 Run 终态后读取。
-      const resultsMatch = pathname.match(/^\/api\/v1\/researchflow\/runs\/(run-flow-[ab])\/results$/);
+      const resultsMatch = pathname.match(/^\/api\/researchflow\/runs\/(run-flow-[ab])\/results$/);
       if (resultsMatch) {
         const runRef = resultsMatch[1];
         resultReadCounts.set(runRef, (resultReadCounts.get(runRef) || 0) + 1);

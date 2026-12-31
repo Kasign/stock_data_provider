@@ -51,10 +51,12 @@ type dataAuthorizationPolicySnapshot struct {
 	SnapshotRef string                          `json:"snapshot_ref"`
 }
 
+// 字段顺序必须与 JSON 字典序一致：repository 会把快照解成 map 再编码，
+// encoding/json 按 key 排序；若这里顺序不对，持久化决策会因字节不一致被拒绝。
 type dataAuthorizationPolicyRecord struct {
+	PayloadHash string `json:"payload_hash"`
 	PolicyRef   string `json:"policy_ref"`
 	PolicyType  string `json:"policy_type"`
-	PayloadHash string `json:"payload_hash"`
 }
 
 // DataAuthorizationOwner 是 Data Owner 唯一的授权签发与生产读取边界。
