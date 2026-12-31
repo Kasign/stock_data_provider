@@ -136,7 +136,6 @@ type ResearchEvent struct {
 	InvalidationConditions       []string          `json:"invalidation_conditions"`
 	Uncertainty                  []string          `json:"uncertainty"`
 	SourceTimes                  []EventSourceTime `json:"source_times"`
-	TimeNormalizationRuleVersion string            `json:"time_normalization_rule_version"`
 	DerivedFromRefs              []EventRef        `json:"derived_from_refs"`
 }
 type CreateEventCommand struct {
@@ -153,7 +152,6 @@ type CreateEventCommand struct {
 	ImpactHypothesisRefs         []string
 	InvalidationConditions       []string
 	Uncertainty                  []string
-	TimeNormalizationRuleVersion string
 	DerivedFromRefs              []EventRef
 	SourceTimes                  []EventSourceTime
 }
@@ -713,7 +711,6 @@ func (s *Service) CreateEvent(ctx context.Context, command CreateEventCommand) (
 		ImpactHypothesisRefs:   cloneStrings(command.ImpactHypothesisRefs),
 		InvalidationConditions: cloneStrings(command.InvalidationConditions),
 		Uncertainty:            cloneStrings(command.Uncertainty), SourceTimes: toDomainEventTimes(command.SourceTimes),
-		TimeNormalizationRuleVersion: command.TimeNormalizationRuleVersion,
 		DerivedFromRefs:              toDomainEventRefs(command.DerivedFromRefs),
 	}
 	if err := value.Validate(); err != nil {
@@ -770,7 +767,6 @@ func (s *Service) UpdateEvent(ctx context.Context, command UpdateEventCommand) (
 		InvalidationConditions:       cloneStrings(command.Revision.InvalidationConditions),
 		Uncertainty:                  cloneStrings(command.Revision.Uncertainty),
 		SourceTimes:                  toDomainEventTimes(command.Revision.SourceTimes),
-		TimeNormalizationRuleVersion: command.Revision.TimeNormalizationRuleVersion,
 		DerivedFromRefs:              toDomainEventRefs(command.Revision.DerivedFromRefs),
 	}
 	if err := next.ValidateNextVersion(previous); err != nil {
@@ -851,7 +847,6 @@ func fromDomainEvent(value researchevent.ResearchEvent) ResearchEvent {
 		ImpactHypothesisRefs:   cloneStrings(value.ImpactHypothesisRefs),
 		InvalidationConditions: cloneStrings(value.InvalidationConditions), Uncertainty: cloneStrings(value.Uncertainty),
 		SourceTimes:                  make([]EventSourceTime, len(value.SourceTimes)),
-		TimeNormalizationRuleVersion: value.TimeNormalizationRuleVersion,
 		DerivedFromRefs:              fromDomainEventRefs(value.DerivedFromRefs),
 	}
 	for i, v := range value.SourceTimes {
