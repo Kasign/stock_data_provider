@@ -53,6 +53,8 @@ test("deployment script matches Root Server, direct Schema initialization and au
   assert.equal(deployScript.includes("MIGRATION_ENABLED"), false);
   assert.ok(deployScript.includes("curl_ready http://127.0.0.1:8092/readyz"));
   assert.ok(deployScript.includes("PLATFORM_ADMIN_TOKEN"));
+  assert.equal(deployScript.includes("Migration/checksum"), false);
+  assert.ok(deployScript.includes("当前 Schema 初始化、Data 物理 Schema 和 Redis 连接"));
   assert.equal(envExample.includes("MIGRATION_TIMEOUT=2m"), false);
   assert.equal(envExample.includes("DB_AUTO_MIGRATE="), false);
   assert.equal(envExample.includes("MIGRATION_ENABLED="), false);

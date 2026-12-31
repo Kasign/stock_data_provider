@@ -4,19 +4,19 @@ import { diagnosticDependencyValues, readinessDependencyValue } from "../src/dat
 
 test("就绪依赖按 Root Server 注册的 Check ID 读取", () => {
   const dependencies = {
-    "server.storage.mariadb": "ok",
-    "server.storage.redis": "ok",
+    "server.storage.mariadb": "healthy",
+    "server.storage.redis": "healthy",
     // 历史短名不得覆盖服务端正式 Check ID。
     mariadb: "unavailable",
     redis: "unavailable"
   };
 
-  assert.equal(readinessDependencyValue(dependencies, "mariadb"), "ok");
-  assert.equal(readinessDependencyValue(dependencies, "redis"), "ok");
+  assert.equal(readinessDependencyValue(dependencies, "mariadb"), "healthy");
+  assert.equal(readinessDependencyValue(dependencies, "redis"), "healthy");
 });
 
 test("就绪响应缺少依赖时返回空值", () => {
-  assert.equal(readinessDependencyValue({ "server.storage.mariadb": "ok" }, "redis"), "");
+  assert.equal(readinessDependencyValue({ "server.storage.mariadb": "healthy" }, "redis"), "");
   assert.equal(readinessDependencyValue(null, "mariadb"), "");
 });
 

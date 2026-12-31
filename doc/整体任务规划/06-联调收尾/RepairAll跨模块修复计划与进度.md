@@ -1,3 +1,11 @@
+## 2026-12-31 Chip SourceVersion、Readyz 与部署提示清理
+
+- Eastmoney 筹码快照的 `SourceVersion` 改为日 K 真实来源 `eastmoney-stock-api-v1`，不再把内部算法版本 `eastmoney-cyq-go-v3` 包装成来源版本。筹码计算、Provider fallback 和 `source_version` 必填校验保持不变。
+- `/readyz` 依赖状态直接返回诊断值 `healthy`，删除旧的 `ok` 映射。`/healthz` 仍返回存活状态 `ok`。
+- `scripts/deploy-go.sh` 在 `/readyz` 失败时改为提示检查当前 Schema 初始化、Data 物理 Schema 和 Redis 连接。
+- Browser Smoke 按当前 `/api/market/...` 路径记录被取消的市场请求。Quant Factor Research Stage 改为先组装返回值再返回，使本地 gofmt 与 CI 的 Go 1.23.0 gofmt 结果一致。
+- 相关单元测试已通过。MariaDB 集成测试、完整 Test/Race/Vet/CI 和真实部署/Run 仍待执行。
+
 ## 2026-12-31 News 授权策略改为当前定义
 
 - News 的 Source、Endpoint、Provider Output 策略只保存一份当前定义；保存直接覆盖，不再保留策略历史版本或 current pointer。

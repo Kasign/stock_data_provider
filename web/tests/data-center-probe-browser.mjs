@@ -139,7 +139,7 @@ try {
     if (pathname.endsWith("/healthz")) return json(200, { status: "ok" });
     if (pathname.endsWith("/readyz")) return json(200, {
       status: "ready",
-      dependencies: { "server.storage.mariadb": "ok", "server.storage.redis": "ok" }
+      dependencies: { "server.storage.mariadb": "healthy", "server.storage.redis": "healthy" }
     });
     if (pathname.endsWith("/api/data-sources/probe/history")) {
       historyRequests += 1;

@@ -148,7 +148,7 @@ try {
         });
         return;
       }
-      if (/\/api\/v1\/market\/(?:capital-flow|sentiment\/history|dragon-tiger|trading-calendar)$/.test(pathname) &&
+      if (/\/api\/market\/(?:capital-flow|sentiment\/history|dragon-tiger|trading-calendar)$/.test(pathname) &&
           wasAborted) abortedMarketRequests.push(pathname);
       if (!expectedApiFailure) unexpectedNetworkFailures.push(request.method() + " " + pathname + ": " + (failureText));
     });

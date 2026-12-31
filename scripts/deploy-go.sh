@@ -93,7 +93,7 @@ fi
 curl_ready() {
   printf 'header = "Authorization: Bearer %s"\n' "$PLATFORM_ADMIN_TOKEN" | curl --config - -fsS "$1"
 }
-if ! curl_ready http://127.0.0.1:8092/readyz >/dev/null; then print_logs; fail "分析 API 已启动，但认证后的 /readyz 未通过；请检查 MariaDB Migration/checksum、Data 物理 Schema 和 Redis 连接。"; fi
+if ! curl_ready http://127.0.0.1:8092/readyz >/dev/null; then print_logs; fail "分析 API 已启动，但认证后的 /readyz 未通过；请检查当前 Schema 初始化、Data 物理 Schema 和 Redis 连接。"; fi
 printf '\n统一部署启动成功。容器状态：\n'
 docker compose --env-file .env -f "$COMPOSE_FILE" ps
 printf '\n分析 API 健康检查：\n'

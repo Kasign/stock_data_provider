@@ -107,18 +107,21 @@ func (a *FactorResearchAdapter) Execute(
 		execution.Manifest.InputSnapshotRefs[0] != execution.Payload.SnapshotRef {
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
-	return FactorResearchStageOutput{
+	// 先组装返回值再返回，避免多返回值复合字面量在不同 gofmt 版本下缩进不一致。
+	output := FactorResearchStageOutput{
 		ResultID:    execution.Manifest.ResultID,
 		ResultType:  execution.Manifest.ResultType,
 		SnapshotRef: execution.Manifest.InputSnapshotRefs[0],
-	}, FactorResearchQualitySummary{
+	}
+	quality := FactorResearchQualitySummary{
 		QualityStatus:     execution.Manifest.QualityStatus,
 		ResultStatus:      execution.Manifest.ResultStatus,
 		RankICStatus:      execution.Payload.RankICStatus,
 		GroupReturnStatus: execution.Payload.GroupReturnStatus,
 		SampleCount:       execution.Payload.SampleCount,
 		ExcludedCount:     len(execution.Payload.Exclusions),
-	}, nil
+	}
+	return output, quality, nil
 }
 
 func (a *FactorResearchSeriesAdapter) Execute(
@@ -145,16 +148,19 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		execution.Manifest.InputSnapshotRefs[0] != execution.Payload.BatchSnapshotRef {
 		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
-	return FactorResearchSeriesStageOutput{
+	// 先组装返回值再返回，避免多返回值复合字面量在不同 gofmt 版本下缩进不一致。
+	output := FactorResearchSeriesStageOutput{
 		ResultID:         execution.Manifest.ResultID,
 		ResultType:       execution.Manifest.ResultType,
 		BatchSnapshotRef: execution.Manifest.InputSnapshotRefs[0],
-	}, FactorResearchSeriesQualitySummary{
+	}
+	quality := FactorResearchSeriesQualitySummary{
 		QualityStatus: execution.Manifest.QualityStatus,
 		ResultStatus:  execution.Manifest.ResultStatus,
 		DecisionCount: execution.Payload.DecisionCount,
 		ICSampleCount: icCount,
-	}, nil
+	}
+	return output, quality, nil
 }
 
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {

@@ -1492,7 +1492,8 @@ func (p *Eastmoney) FetchChipDistribution(ctx context.Context, rawSymbol string)
 		Cost90Low: &metrics.cost90Low, Cost90High: &metrics.cost90High,
 		Cost70Low: &metrics.cost70Low, Cost70High: &metrics.cost70High,
 		Concentration90: &metrics.concentration90, Concentration70: &metrics.concentration70,
-		Source: p.Name(), SourceVersion: "eastmoney-cyq-go-v3",
+		// 筹码指标由东方财富日 K 本地估算，SourceVersion 记录真实日 K 来源，不包装内部算法版本。
+		Source: p.Name(), SourceVersion: eastmoneyVersion,
 		FetchedAt: now, QualityStatus: model.QualityDegraded,
 		QualityReasons: []string{
 			"provider_chip_snapshot_timestamp_not_exposed",
