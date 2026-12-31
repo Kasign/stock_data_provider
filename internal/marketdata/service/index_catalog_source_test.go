@@ -229,7 +229,7 @@ func TestIndexDailyBarsLegacyUnknownQualityCacheDoesNotBlockFallback(t *testing.
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v2:index-daily-bars:auto:000300.SH:2026-10-20:2026-10-23"] = encoded
+	mem.values["md:index-daily-bars:auto:000300.SH:2026-10-20:2026-10-23"] = encoded
 	first := &indexDailyBarsFallbackTestProvider{name: "hithink", snapshot: legacy}
 	second := &indexDailyBarsFallbackTestProvider{name: "tushare", snapshot: populatedIndexDailyBarsForFallbackTest("tushare")}
 	svc := &DataService{

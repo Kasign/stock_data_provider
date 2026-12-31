@@ -194,7 +194,7 @@ func TestIndexQuotesBypassesDegradedCacheAfterShortTTL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v1:index-quotes:core"] = payload
+	mem.values["md:index-quotes:core"] = payload
 	current := &qualityFallbackIndexQuoteProvider{name: "tickflow", snapshot: indexQuoteSnapshotForFallback("tickflow", model.QualityValid)}
 	svc := &DataService{cache: mem, breaker: newCircuitBreaker(3, time.Second), indexQuoteProviders: []provider.IndexQuoteProvider{current}}
 
@@ -215,7 +215,7 @@ func TestMarketBreadthBypassesDegradedCacheAfterShortTTL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v1:market-breadth:cn-a-share"] = payload
+	mem.values["md:market-breadth:cn-a-share"] = payload
 	current := &qualityFallbackMarketBreadthProvider{name: "tickflow", snapshot: marketBreadthSnapshotForFallback("tickflow", model.QualityValid)}
 	svc := &DataService{cache: mem, breaker: newCircuitBreaker(3, time.Second), marketBreadthProviders: []provider.MarketBreadthProvider{current}}
 

@@ -186,7 +186,7 @@ func TestIndexConstituentsLegacyCacheWithoutCoverageCountIsDegraded(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v2:index-constituents:auto:000300.SH"] = payload
+	mem.values["md:index-constituents:auto:000300.SH"] = payload
 
 	fallback := &indexCatalogQualityFallbackProvider{
 		name: "tushare", constituents: indexConstituentsDegradedDataForTest("tushare"),
@@ -226,7 +226,7 @@ func TestIndexConstituentsUnknownCacheWithoutCoverageCountRemainsUnknown(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	mem.values["md:v2:index-constituents:auto:000300.SH"] = payload
+	mem.values["md:index-constituents:auto:000300.SH"] = payload
 
 	fallback := &indexCatalogQualityFallbackProvider{
 		name: "tushare", constituents: indexConstituentsDegradedDataForTest("tushare"),

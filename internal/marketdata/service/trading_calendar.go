@@ -92,7 +92,7 @@ func (s *DataService) TradingCalendar(ctx context.Context, rawStartDate, rawEndD
 	}
 	const ttl = 12 * time.Hour
 	now := s.nowUTC()
-	key := fmt.Sprintf("md:v1:trading-calendar:cn-a-share:%s:%s", startDate, endDate)
+	key := fmt.Sprintf("md:trading-calendar:cn-a-share:%s:%s", startDate, endDate)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.TradingCalendarSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateTradingCalendarSnapshotAt(&cached, startDate, endDate, now) == nil &&

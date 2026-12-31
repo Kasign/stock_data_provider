@@ -175,7 +175,7 @@ func TestCapitalFlowLegacyUnknownCacheDoesNotBlockFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v1:capital-flow:600519.SH"] = encoded
+	mem.values["md:capital-flow:eastmoney,miaoxiang:600519.SH"] = encoded
 	first := &capitalFlowFallbackTestProvider{name: "eastmoney", item: legacy}
 	fallback := &capitalFlowFallbackTestProvider{
 		name: "miaoxiang", item: capitalFlowFallbackItemForTest("miaoxiang", model.QualityDegraded),

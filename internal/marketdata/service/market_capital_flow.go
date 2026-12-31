@@ -53,7 +53,7 @@ func (s *DataService) MarketCapitalFlow(ctx context.Context, startDate, endDate 
 		return nil, false, errors.New("no market-capital-flow provider enabled")
 	}
 	// Provider chain changes must not reuse a snapshot cached under a previous source configuration.
-	key := fmt.Sprintf("md:v2:market-capital-flow:%s:%s:%s", strings.Join(providerNames, ","), startDate, endDate)
+	key := fmt.Sprintf("md:market-capital-flow:%s:%s:%s", strings.Join(providerNames, ","), startDate, endDate)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.MarketCapitalFlowSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateMarketCapitalFlowSnapshotAt(startDate, endDate, &cached, s.nowUTC()) == nil && cacheEntryWithinTTL(cached.FetchedAt, 15*time.Minute, s.nowUTC()) {

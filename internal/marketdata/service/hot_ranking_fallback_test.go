@@ -182,7 +182,7 @@ func TestHotRankingLegacyUnknownRowsCacheDoesNotBlockFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v1:hot-ranking:popular:10"] = encoded
+	mem.values["md:hot-ranking:popular:10"] = encoded
 	first := &hotRankingFallbackTestProvider{name: "eastmoney", snapshot: legacy}
 	second := &hotRankingFallbackTestProvider{name: "hithink", snapshot: populatedHotRankingForFallbackTest("hithink")}
 	svc := hotRankingFallbackService(mem, first, second)

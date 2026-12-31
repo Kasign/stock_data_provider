@@ -168,7 +168,7 @@ func (s *DataService) HotStocks(ctx context.Context, rawType string, limit int) 
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	key := fmt.Sprintf("md:v1:hot-ranking:%s:%d", rankingType, limit)
+	key := fmt.Sprintf("md:hot-ranking:%s:%d", rankingType, limit)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.HotRankingSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateHotRankingSnapshotAt(rankingType, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {

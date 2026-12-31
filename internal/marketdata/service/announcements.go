@@ -199,7 +199,7 @@ func (s *DataService) StockAnnouncements(ctx context.Context, rawSymbol, rawStar
 	}
 	const positiveTTL = 10 * time.Minute
 	const emptyTTL = 30 * time.Second
-	key := fmt.Sprintf("md:v1:stock-announcements:%s:%s:%s:%d:%d", symbol, startDate, endDate, page, pageSize)
+	key := fmt.Sprintf("md:stock-announcements:%s:%s:%s:%d:%d", symbol, startDate, endDate, page, pageSize)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.StockAnnouncementSnapshot
 		if json.Unmarshal(data, &cached) == nil &&

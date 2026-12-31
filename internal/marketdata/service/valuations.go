@@ -433,7 +433,7 @@ func (s *DataService) Valuations(ctx context.Context, rawSymbols []string) (*mod
 		return nil, false, err
 	}
 
-	cacheKey := "md:v1:valuations:" + strings.Join(symbols, ",")
+	cacheKey := "md:valuations:" + strings.Join(symbols, ",")
 	if data, ok, cacheErr := s.cache.Get(ctx, cacheKey); cacheErr == nil && ok {
 		var cached model.ValuationSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateValuationSnapshotAt(symbols, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {

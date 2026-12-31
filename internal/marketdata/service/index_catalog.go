@@ -380,7 +380,7 @@ func (s *DataService) IndexCatalog(ctx context.Context, rawTag string) (*model.I
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	key := "md:v1:index-catalog:" + tag
+	key := "md:index-catalog:" + tag
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.IndexCatalogSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateIndexCatalogSnapshotAt(tag, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {
@@ -533,7 +533,7 @@ func (s *DataService) IndexConstituentsFromSource(ctx context.Context, rawIndexS
 	if len(providers) == 0 {
 		return nil, false, errors.New("no enabled index-catalog provider")
 	}
-	key := fmt.Sprintf("md:v2:index-constituents:%s:%s", sourceKey, indexSymbol)
+	key := fmt.Sprintf("md:index-constituents:%s:%s", sourceKey, indexSymbol)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.IndexConstituentSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateIndexConstituentsSnapshotAt(indexSymbol, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {
@@ -652,7 +652,7 @@ func (s *DataService) IndexConstituentsAsOfFromSource(ctx context.Context, rawIn
 		return nil, false, fmt.Errorf("no enabled index-constituent provider supports historical as_of queries for source %q", sourceKey)
 	}
 
-	key := fmt.Sprintf("md:v1:index-constituents-asof:%s:%s:%s", sourceKey, indexSymbol, asOfDate)
+	key := fmt.Sprintf("md:index-constituents-asof:%s:%s:%s", sourceKey, indexSymbol, asOfDate)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.IndexConstituentSnapshot
 		if json.Unmarshal(data, &cached) == nil &&
@@ -834,7 +834,7 @@ func (s *DataService) IndexDailyBarsFromSource(ctx context.Context, rawIndexSymb
 	if len(providers) == 0 {
 		return nil, false, errors.New("no enabled index-catalog provider")
 	}
-	key := fmt.Sprintf("md:v2:index-daily-bars:%s:%s:%s:%s", sourceKey, indexSymbol, startDate, endDate)
+	key := fmt.Sprintf("md:index-daily-bars:%s:%s:%s:%s", sourceKey, indexSymbol, startDate, endDate)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.IndexDailyBarsSnapshot
 		if json.Unmarshal(data, &cached) == nil && validateIndexDailyBarsSnapshotAt(indexSymbol, startDate, endDate, &cached, s.nowUTC()) == nil && !cached.FetchedAt.After(s.nowUTC()) {

@@ -152,7 +152,7 @@ func TestChipDistributionLegacyUnknownCacheDoesNotBlockFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v1:chip:600519.SH"] = encoded
+	mem.values["md:chip:eastmoney,miaoxiang:600519.SH"] = encoded
 	first := &chipFallbackTestProvider{name: "eastmoney", item: legacy}
 	fallback := &chipFallbackTestProvider{name: "miaoxiang", item: chipFallbackItem("miaoxiang", model.QualityDegraded)}
 	svc := NewWithCapabilities(nil, nil, nil, mem, nil, time.Second, time.Second, 120, 2000, ResilienceConfig{}, nil)
