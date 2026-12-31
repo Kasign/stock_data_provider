@@ -112,9 +112,8 @@ type DailyBarsBacktestPayload struct {
 
 // DailyBarsBacktestSource 记录 Payload 实际使用的数据来源及协议版本。
 type DailyBarsBacktestSource struct {
-	SourceRef                string  `json:"source_ref"`
-	SourceVersion            *string `json:"source_version"`
-	ProviderInterfaceVersion string  `json:"provider_interface_version"`
+	SourceRef     string `json:"source_ref"`
+	SourceVersion string `json:"source_version"`
 }
 
 // DailyBarsBacktestInput 是 Snapshot Builder 的输入；SystemAsOf 是 Run 的业务截止时间。
@@ -194,7 +193,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsSnapsho
 		payload.QualityStatus = QualityDegraded
 	}
 	previousDate := ""
-	providerInterfaceVersions := make(map[string]string)
+	sourceVersions := make(map[string]string)
 	excludeBar := func(bar DailyBar, reason string) {
 		// 单条日线不满足回测条件时保留排除记录，其他日期仍可用于分析。
 		excluded := DailyBarsBacktestExcludedBar{Reason: reason}
@@ -232,8 +231,8 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsSnapsho
 			excludeBar(bar, "source_outside_pit_provider_allowlist")
 			continue
 		}
-		if prior, ok := providerInterfaceVersions[bar.Source]; ok && prior != bar.SourceVersion {
-			excludeBar(bar, "provider_interface_version_inconsistent")
+		if prior, ok := sourceVersions[bar.Source]; ok && prior != bar.SourceVersion {
+			excludeBar(bar, "source_version_inconsistent")
 			continue
 		}
 		if bar.ExactValues == nil {
@@ -317,7 +316,7 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsSnapsho
 			continue
 		}
 		result.QualityReasons = reasons
-		providerInterfaceVersions[bar.Source] = bar.SourceVersion
+		sourceVersions[bar.Source] = bar.SourceVersion
 		payload.Bars = append(payload.Bars, result)
 		// 降级日线仍保留真实价格；将质量状态传递给回测结果，不把它伪装成完整数据。
 		if bar.QualityStatus != QualityValid {
@@ -327,13 +326,11 @@ func BuildDailyBarsBacktestInput(query DailyBarsQuery, snapshot DailyBarsSnapsho
 	if len(payload.Bars) == 0 {
 		return DailyBarsBacktestInput{}, errors.New("daily-bars backtest has no usable OHLC bars")
 	}
-	sources := make([]DailyBarsBacktestSource, 0, len(providerInterfaceVersions))
-	for source, version := range providerInterfaceVersions {
-		// DailyBar.SourceVersion 表示 Provider 接口/数据协议版本，写入 ProviderInterfaceVersion。
-		// SourceVersion 是独立数据版本；当前 Data DailyBarsReader 未提供该字段，因此保持 nil。
-		providerInterfaceVersion := version
+	sources := make([]DailyBarsBacktestSource, 0, len(sourceVersions))
+	for source, version := range sourceVersions {
+		// 同一来源的日线使用同一来源标识版本，快照清单保留它以供 PIT 复核。
 		sources = append(sources, DailyBarsBacktestSource{
-			SourceRef: source, ProviderInterfaceVersion: providerInterfaceVersion,
+			SourceRef: source, SourceVersion: version,
 		})
 	}
 	sort.Slice(sources, func(i, j int) bool { return sources[i].SourceRef < sources[j].SourceRef })

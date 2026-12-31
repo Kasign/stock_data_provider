@@ -115,9 +115,8 @@ type DailyBarsBacktestSnapshot struct {
 }
 
 type DailyBarsBacktestSource struct {
-	SourceRef                string  `json:"source_ref"`
-	SourceVersion            *string `json:"source_version,omitempty"`
-	ProviderInterfaceVersion string  `json:"provider_interface_version"`
+	SourceRef     string `json:"source_ref"`
+	SourceVersion string `json:"source_version"`
 }
 
 // DailyBarsBacktestSnapshotCreator 由 Root Server 的 Data Adapter 实现。

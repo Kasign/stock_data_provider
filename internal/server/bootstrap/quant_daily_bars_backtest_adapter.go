@@ -222,12 +222,9 @@ func (a *quantDailyBarsBacktestAdapter) ReadAuthorizedDailyBarsBacktestSnapshot(
 	}
 	sources := make([]quantcontract.DailyBarsBacktestSource, len(m.Sources))
 	for i, v := range m.Sources {
-		var version *string
-		if v.SourceVersion != nil {
-			x := *v.SourceVersion
-			version = &x
+		sources[i] = quantcontract.DailyBarsBacktestSource{
+			SourceRef: v.SourceRef, SourceVersion: v.SourceVersion,
 		}
-		sources[i] = quantcontract.DailyBarsBacktestSource{SourceRef: v.SourceRef, SourceVersion: version, ProviderInterfaceVersion: v.ProviderInterfaceVersion}
 	}
 	return quantcontract.DailyBarsBacktestSnapshot{
 		SnapshotRef: m.SnapshotRef, ManifestFingerprint: m.ManifestFingerprint,
