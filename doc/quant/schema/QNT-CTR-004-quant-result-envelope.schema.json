@@ -1362,7 +1362,7 @@
       ]
     },
     "factor_payload": {
-      "title": "QNT-CTR-004 Decimal Factor QuantMetric 1.0.0 (first Close-only factors)",
+      "title": "QNT-CTR-004 Decimal Factor QuantMetric (first Close-only factors)",
       "description": "DEC-057/DEC-058：首批因子结果以十进制字符串承载，遵循 GOV-CTR-001 Decimal 语法；样本不足为显式 null，不含 float64 近似值。",
       "type": "object",
       "additionalProperties": false,
@@ -1776,7 +1776,7 @@
     },
     "factor_research_series_payload": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$id": "QNT-CTR-007-factor-research-series-payload-1.0.0",
+      "$id": "QNT-CTR-007-factor-research-series-payload",
       "title": "Quant Factor Research Series Payload",
       "type": "object",
       "additionalProperties": false,
