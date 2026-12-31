@@ -2,7 +2,7 @@
   "name": "owner_session_status",
   "request": {
     "method": "GET",
-    "path": "/api/v1/owner/session",
+    "path": "/api/owner/session",
     "headers": {
       "Cookie": "SESSION_COOKIE_REDACTED"
     }

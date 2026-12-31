@@ -33,10 +33,10 @@ WebUI 当前封装的 Data 能力包括：
 
 Researchflow 负责内部 Run/Stage/Attempt 编排；Server 注册并承载对外 API。当前 WebUI 封装：
 
-- `POST /api/v1/researchflow/runs`：创建 Run。
-- `GET /api/v1/researchflow/runs/{run_ref}`：读取 Run/Stage 聚合状态。
-- `POST /api/v1/researchflow/runs/{run_ref}/cancel`：提交取消意图。
-- `GET /api/v1/researchflow/runs/{run_ref}/results`：读取已授权领域结果的受限投影，不是完整研究报告。
+- `POST /api/researchflow/runs`：创建 Run。
+- `GET /api/researchflow/runs/{run_ref}`：读取 Run/Stage 聚合状态。
+- `POST /api/researchflow/runs/{run_ref}/cancel`：提交取消意图。
+- `GET /api/researchflow/runs/{run_ref}/results`：读取已授权领域结果的受限投影，不是完整研究报告。
 
 认证和 DTO 以 [SRV-CTR-001](../../server/contracts/SRV-CTR-001-researchflow-http-api.md) 为准。Run/Stage 聚合状态、领域结果和完整报告是不同资源语义；没有真实报告资源时，UI 不得拼造完整报告。
 

@@ -52,7 +52,7 @@ func associationContract() ResultOutputContract {
 
 func associationContractFor(stageCode string) ResultOutputContract {
 	return ResultOutputContract{
-		StageCode: stageCode, OutputType: stageCode + ".output", SchemaVersion: "1.0.0",
+		StageCode: stageCode, OutputType: stageCode + ".output",
 		PayloadSchemaRef: stageCode + ".payload", QualitySummarySchemaRef: stageCode + ".quality",
 		PayloadValidator:        func(json.RawMessage) error { return nil },
 		QualitySummaryValidator: func(json.RawMessage) error { return nil },

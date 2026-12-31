@@ -459,7 +459,7 @@ func TestAPIBootstrapMariaDBRedisIntegration(t *testing.T) {
 
 	// Root 请求体限制必须覆盖 Data Probe 路由，并返回可关联的 Request ID。
 	oversizedBody := strings.NewReader(strings.Repeat("x", 1025))
-	probeRequest, err := http.NewRequest(http.MethodPost, baseURL+"/api/v1/data-sources/probe", oversizedBody)
+	probeRequest, err := http.NewRequest(http.MethodPost, baseURL+"/api/data-sources/probe", oversizedBody)
 	if err != nil {
 		t.Fatalf("构造超限 Probe 请求失败: %v", err)
 	}

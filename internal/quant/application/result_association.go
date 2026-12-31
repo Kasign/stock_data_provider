@@ -72,7 +72,6 @@ type StageOutputAssociationReader interface {
 type ResultOutputContract struct {
 	StageCode               string
 	OutputType              string
-	SchemaVersion           string
 	PayloadSchemaRef        string
 	QualitySummarySchemaRef string
 	PayloadValidator        func(json.RawMessage) error

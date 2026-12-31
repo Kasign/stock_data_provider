@@ -304,7 +304,7 @@ const factorItem = {
   result_status: "available", authorization_ref: "auth-1",
   payload: { indicator_code: "return", metrics: [{ metric_code: "return", value: 0.02, unit: "ratio",
     period: "5d", system_as_of: "2026-11-27T08:00:00Z", quality_status: "valid",
-    metric_status: "available", calculation_version: "1.0.0", lower_bound: null, upper_bound: null }] }
+    metric_status: "available", lower_bound: null, upper_bound: null }] }
 };
 const riskItem = {
 

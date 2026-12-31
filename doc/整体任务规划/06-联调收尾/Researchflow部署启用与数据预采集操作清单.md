@@ -1,6 +1,6 @@
 ## 2026-12-25 按当前代码修正部署清单
 
-- 修正 Run 历史列表路由说明：当前 Server 已注册 Owner Session 保护的 `GET /api/v1/researchflow/runs`，支持游标分页，不再写成“没有列表接口”。
+- 修正 Run 历史列表路由说明：当前 Server 已注册 Owner Session 保护的 `GET /api/researchflow/runs`，支持游标分页，不再写成“没有列表接口”。
 - 修正首次 Owner 密码初始化路径：现在由全屏登录页按 `setup_required` 模式直接引导设置密码；Cookie 的 HTTP/HTTPS 配置按当前 `.env.example` 说明。
 - 修正 Risk 预准备语义：Quant 预准备发生在 Run `SystemAsOf` 采样前；失败记录日志并继续创建 Run，Worker Stage 再执行正式授权读取与 PIT/质量判断。交易状态、涨跌停池会自动尝试准备；历史日期跳过只有实时接口的盘口。手工 CLI 不再是必经步骤。
 - 修正结果验收：区分授权领域结果 `/results` 与完整报告 `/result`，不再把 `results[]` 必须非空作为通用 Run 成功条件。
@@ -166,7 +166,7 @@ docker compose logs --tail=80 stock-analysis-server
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' -X POST \\
   -H 'Content-Type: application/json' -d '{}' \\
-  http://127.0.0.1:8092/api/v1/researchflow/runs
+  http://127.0.0.1:8092/api/researchflow/runs
 ```
 
 判定：
@@ -175,22 +175,22 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST \\
 - 返回 `404` → 回到第 2、3 步：确认镜像含新代码、`.env` 容量两项都配置且重启生效。
 - 返回 `000` / 连接拒绝 → 确认 server 容器 Up、端口 8092 映射正确。
 
-注意：当前 Server 已注册 Owner Session 保护的 Run 历史列表路由 `GET /api/v1/researchflow/runs`，支持 `limit`（1–50）和 `cursor` 分页；生产组合已装配列表用例时该路由可用。此处仍使用未认证 POST 探测，返回 401 只证明创建路由受 Owner Session 保护，不代表列表查询已经验证。登录后可在 WebUI「研究中心」查看服务端历史，也可用 `GET /api/v1/researchflow/runs?limit=20` 验证列表。
+注意：当前 Server 已注册 Owner Session 保护的 Run 历史列表路由 `GET /api/researchflow/runs`，支持 `limit`（1–50）和 `cursor` 分页；生产组合已装配列表用例时该路由可用。此处仍使用未认证 POST 探测，返回 401 只证明创建路由受 Owner Session 保护，不代表列表查询已经验证。登录后可在 WebUI「研究中心」查看服务端历史，也可用 `GET /api/researchflow/runs?limit=20` 验证列表。
 
 ## 5. 浏览器登录 Owner Session（首次需设置密码）
 
 Owner Session **没有默认用户名/密码**，身份固定为 `owner`。首次部署流程：
 
 1. 浏览器打开 `http://127.0.0.1:8093`（必须与你配置的 `OWNER_SESSION_PUBLIC_ORIGIN` 完全一致）。
-2. 首次部署时，全屏登录页会根据服务端返回的 `setup_required` 模式直接显示密码初始化表单；对应端点为 `POST /api/v1/owner/setup`，服务端使用 Argon2id 保存密码，并在成功响应中直接签发 Owner Session、设置 HttpOnly Cookie 和返回 CSRF Token，因此首次设置后不需要再单独登录，也不需要先进入工作台设置页。
-3. 后续在新浏览器或 Session 过期后，使用设置好的密码登录，对应端点 `POST /api/v1/owner/session`。成功后同样写入 HttpOnly Cookie，Path 为 `/api`；CSRF Token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。当前 `.env.example` 的 HTTP 调试值为 `OWNER_SESSION_COOKIE_NAME=owner_session`、`OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 部署应配置 `__Secure_owner_session` 与 `true`。
+2. 首次部署时，全屏登录页会根据服务端返回的 `setup_required` 模式直接显示密码初始化表单；对应端点为 `POST /api/owner/setup`，服务端使用 Argon2id 保存密码，并在成功响应中直接签发 Owner Session、设置 HttpOnly Cookie 和返回 CSRF Token，因此首次设置后不需要再单独登录，也不需要先进入工作台设置页。
+3. 后续在新浏览器或 Session 过期后，使用设置好的密码登录，对应端点 `POST /api/owner/session`。成功后同样写入 HttpOnly Cookie，Path 为 `/api`；CSRF Token 只驻留 JS 内存，写请求带 `X-CSRF-Token`。当前 `.env.example` 的 HTTP 调试值为 `OWNER_SESSION_COOKIE_NAME=owner_session`、`OWNER_SESSION_COOKIE_SECURE=false`；HTTPS 部署应配置 `__Secure_owner_session` 与 `true`。
 4. 验证登录态：
 
 ```bash
 # 部署机执行，把 Cookie 名和值换成浏览器实际值；Cookie 名使用 .env 中的 OWNER_SESSION_COOKIE_NAME
 curl -s -o /dev/null -w '%{http_code}\n' \
   -H 'Cookie: <OWNER_SESSION_COOKIE_NAME>=<浏览器中的 Cookie 值>' \
-  http://127.0.0.1:8092/api/v1/owner/session
+  http://127.0.0.1:8092/api/owner/session
 ```
 
 返回 `200` 表示 Cookie 有效。若登录后仍 401，按此顺序排查：
@@ -235,8 +235,8 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 
 当前 Server 提供 Owner Session API；WebUI 目前只有读取 helper，没有授权策略发布表单。因此首次部署需要通过已认证的 Owner API 客户端完成一次发布：
 
-- 查询当前策略：`GET /api/v1/owner/data/cross-sectional-research-access-policy`。返回 404 表示尚未发布；其他错误不能当作“未发布”处理。
-- 发布/更新策略：`POST /api/v1/owner/data/cross-sectional-research-access-policy/versions`，必须携带 Owner Session Cookie 和 `X-CSRF-Token`。
+- 查询当前策略：`GET /api/owner/data/cross-sectional-research-access-policy`。返回 404 表示尚未发布；其他错误不能当作“未发布”处理。
+- 发布/更新策略：`POST /api/owner/data/cross-sectional-research-access-policy/versions`，必须携带 Owner Session Cookie 和 `X-CSRF-Token`。
 - 首次发布时 `expected_current_version` 使用 `null`；更新时必须使用刚查询到的 `policy_version`，避免覆盖并发更新。
 
 首次发布可采用以下最小权限请求体（将 `effective_at` 替换为当前 UTC 时间；不要扩大主体、目的或 scope）：
@@ -270,7 +270,7 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 ## 7. 端到端验收（按顺序，问题会逐层暴露）
 
 1. **服务存活**：`curl -s http://127.0.0.1:8092/healthz` → 200。
-2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8092/api/v1/researchflow/runs` → 401。
+2. **路由注册**：`curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8092/api/researchflow/runs` → 401。
 3. **浏览器登录**：打开 WebUI，确认页面无报错、无旧 Analysis 请求（浏览器 DevTools Network 中不应出现 `/api/v1/analysis/`）。
 4. **创建 Run**：输入标的 `600519.SH`，`asOfDate` 选择前面确认的最近已收盘交易日，提交后观察 Run 状态到终态。
 5. **读取结果**：核对 Run、各 Stage 状态及各自 reason codes；若 Quant Stage 产生了可授权结果，再验证 `/results` 领域结果读取。`/results` 为空时先检查是否有成功/降级的 Quant 输出，不要仅凭数组是否为空判断 Run 是否创建成功。若本次使用 `complete_report` 模板且部署装配了报告投影器，再单独验证 `/result` 完整报告读取；摘要型模板不应期待完整报告。

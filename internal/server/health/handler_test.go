@@ -24,6 +24,28 @@ func (f *fakeReadinessChecker) Run(context.Context) (serverdiagnostics.Report, e
 	return f.report, f.err
 }
 
+func TestRootPathAdvertisesCurrentAPIWithoutVersionPrefix(t *testing.T) {
+	handler, err := NewHandler(&fakeReadinessChecker{})
+	if err != nil {
+		t.Fatalf("NewHandler() error = %v", err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode root response: %v", err)
+	}
+	if _, exists := body["api_version"]; exists {
+		t.Fatalf("root response still exposes api_version: %v", body)
+	}
+	if body["researchflow"] != "/api/researchflow/runs" {
+		t.Fatalf("researchflow path = %v, want /api/researchflow/runs", body["researchflow"])
+	}
+}
+
 func TestHealthzDoesNotDependOnStorageReadiness(t *testing.T) {
 	checker := &fakeReadinessChecker{err: errors.New("dependency unavailable")}
 	handler, err := NewHandler(checker)

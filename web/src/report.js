@@ -246,7 +246,7 @@ export function buildRunResultMarkdown(result = {}) {
     "", "## 市场状态", ""
   ];
   pushFields(lines, market, [
-    ["状态", "regime"], ["有效时点", "as_of"], ["算法版本", "algorithm_version"],
+    ["状态", "regime"], ["有效时点", "as_of"],
     ["指标", "metrics"], ["证据", "evidence"]
   ]);
   lines.push("", "## 数据质量与策略门禁", "");
@@ -256,13 +256,13 @@ export function buildRunResultMarkdown(result = {}) {
     ["质量策略版本", "policy_version"], ["质量问题", "issues"]
   ]);
   pushCollection(lines, "分析因子", result.factors, [
-    ["标的", "symbol"], ["因子 ID", "factor_id"], ["因子版本", "factor_version"],
+    ["标的", "symbol"], ["因子 ID", "factor_id"],
     ["因子值", "value"], ["单位", "unit"], ["有效时点", "as_of"],
     ["输入质量", "input_quality"], ["缺失原因", "missing_reason"], ["证据引用", "evidence_refs"]
   ], (item, index) => item.factor_id || ("因子 " + (index + 1)));
   pushCollection(lines, "候选信号", result.signals, [
     ["信号 ID", "id"], ["标的", "symbol"], ["方向", "direction"],
-    ["策略", "strategy_id"], ["策略版本", "strategy_version"], ["信号时间", "signal_at"],
+    ["策略", "strategy_id"], ["信号时间", "signal_at"],
     ["参考价格", "reference_price"], ["有效截止", "valid_until"], ["预期持有天数", "expected_hold_days"],
     ["入场规则", "entry_rule"], ["退出规则", "exit_rule"], ["失效规则", "invalidation_rule"],
     ["证据引用", "evidence_refs"], ["扩展属性", "attributes"]

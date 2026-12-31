@@ -32,8 +32,7 @@ const base = {
     as_of: "2026-10-23T09:30:00+08:00",
     regime: "neutral",
     metrics: { breadth_ratio: 0.48 },
-    evidence: ["合成测试证据，不代表真实市场判断"],
-    algorithm_version: "market-regime-test-v1"
+    evidence: ["合成测试证据，不代表真实市场判断"]
   },
   factors: [],
   signals: [],
@@ -53,7 +52,6 @@ export const runResultFixtures = {
     factors: [{
       symbol: "600519",
       factor_id: "ma_distance",
-      factor_version: "factor-v1",
       value: -0.012,
       unit: "ratio",
       as_of: "2026-10-23T09:30:00+08:00",
@@ -64,7 +62,6 @@ export const runResultFixtures = {
       id: "signal-fixture-1",
       symbol: "600519",
       strategy_id: "trend_following",
-      strategy_version: "strategy-v1",
       direction: "long",
       signal_at: "2026-10-23T09:30:00+08:00",
       valid_until: "2026-10-23T15:00:00+08:00",
@@ -151,7 +148,6 @@ export const runResultFixtures = {
     factors: [{
       symbol: "600519",
       factor_id: "volume_confirmation",
-      factor_version: "factor-v1",
       unit: "ratio",
       as_of: "2026-10-23T09:30:00+08:00",
       input_quality: "missing",

@@ -2,7 +2,7 @@
   "name": "owner_csrf_refresh",
   "request": {
     "method": "POST",
-    "path": "/api/v1/owner/session/csrf",
+    "path": "/api/owner/session/csrf",
     "headers": {
       "Cookie": "SESSION_COOKIE_REDACTED",
       "Origin": "https://stocks.example.com"

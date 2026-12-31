@@ -75,7 +75,7 @@ try {
         return route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify({ schema_version: "1.0.0", mode: "open" })
+          body: JSON.stringify({ mode: "open" })
         });
       }
       if (url.origin === baseUrl && url.pathname === "/api/owner/session" && request.method() === "GET") {
@@ -90,7 +90,6 @@ try {
           status: 200,
           contentType: "application/json",
           body: JSON.stringify({
-            schema_version: "1.0.0",
             authenticated: true,
             csrf_token: "settings-browser-smoke-csrf",
             expires_at: "2026-12-26T00:00:00Z"

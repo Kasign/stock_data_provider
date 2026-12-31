@@ -1061,7 +1061,7 @@ func TestTushareSecurityTradingStatusCapabilityHonorsEnvironmentOverride(t *test
 }
 
 // 容器镜像不含 configs/，运行时用的是 defaultProviderFile() 这份硬编码默认值。
-// 如果这里不启用 eastmoney 估值，容器部署的 /api/v1/market/valuations 会恒为 503，
+// 如果这里不启用 eastmoney 估值，容器部署的 /api/market/valuations 会恒为 503，
 // 只改 configs/marketdata/providers.json 不会生效。
 func TestDefaultProviderFileEnablesEastmoneyValuations(t *testing.T) {
 	file := defaultProviderFile()

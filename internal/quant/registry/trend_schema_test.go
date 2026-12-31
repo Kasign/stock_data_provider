@@ -80,16 +80,12 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		{"trend_code trailing whitespace", func(v map[string]any) { v["trend_code"] = "price_trend " }},
 		{"period leading whitespace", func(v map[string]any) { v["period"] = " 20d" }},
 		{"period trailing whitespace", func(v map[string]any) { v["period"] = "20d " }},
-		{"algorithm_version leading whitespace", func(v map[string]any) { v["algorithm_version"] = " 1.0.0" }},
 		{"conflict ref trailing whitespace", func(v map[string]any) { v["conflict_refs"] = []any{"conflict:1 "} }},
 		{"metric code leading whitespace", func(v map[string]any) {
 			v["evidence_metrics"].([]any)[0].(map[string]any)["metric_code"] = " momentum_20d"
 		}},
 		{"metric unit trailing whitespace", func(v map[string]any) { v["evidence_metrics"].([]any)[0].(map[string]any)["unit"] = "ratio " }},
 		{"metric period leading whitespace", func(v map[string]any) { v["evidence_metrics"].([]any)[0].(map[string]any)["period"] = " 20d" }},
-		{"metric calculation version trailing whitespace", func(v map[string]any) {
-			v["evidence_metrics"].([]any)[0].(map[string]any)["calculation_version"] = "1.0.0 "
-		}},
 	}
 	for _, tc := range trendMutations {
 		t.Run("trend/"+tc.name, func(t *testing.T) {

@@ -2,7 +2,7 @@
   "name": "owner_session_rotate",
   "request": {
     "method": "POST",
-    "path": "/api/v1/owner/session/rotate",
+    "path": "/api/owner/session/rotate",
     "headers": {
       "Cookie": "SESSION_COOKIE_REDACTED",
       "Origin": "https://stocks.example.com",

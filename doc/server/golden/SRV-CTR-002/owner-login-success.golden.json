@@ -2,7 +2,7 @@
   "name": "owner_login_success",
   "request": {
     "method": "POST",
-    "path": "/api/v1/owner/session",
+    "path": "/api/owner/session",
     "headers": {
       "Content-Type": "application/json",
       "Origin": "https://stocks.example.com"

@@ -154,16 +154,15 @@ func TestIndicatorResultPayloadGoValidatorRejectsContextDrift(t *testing.T) {
 	base := []string{"macd_dif", "macd_dea", "macd_histogram"}
 	makeMetric := func(code string) map[string]json.RawMessage {
 		return map[string]json.RawMessage{
-			"metric_code":         json.RawMessage("\"" + code + "\""),
-			"value":               json.RawMessage("null"),
-			"unit":                json.RawMessage("\"fixture_unit\""),
-			"period":              json.RawMessage("\"20d\""),
-			"system_as_of":        json.RawMessage("\"2026-11-12T00:00:00Z\""),
-			"quality_status":      json.RawMessage("\"unknown\""),
-			"metric_status":       json.RawMessage("\"insufficient_sample\""),
-			"calculation_version": json.RawMessage("\"fixture-v1\""),
-			"lower_bound":         json.RawMessage("null"),
-			"upper_bound":         json.RawMessage("null"),
+			"metric_code":    json.RawMessage("\"" + code + "\""),
+			"value":          json.RawMessage("null"),
+			"unit":           json.RawMessage("\"fixture_unit\""),
+			"period":         json.RawMessage("\"20d\""),
+			"system_as_of":   json.RawMessage("\"2026-11-12T00:00:00Z\""),
+			"quality_status": json.RawMessage("\"unknown\""),
+			"metric_status":  json.RawMessage("\"insufficient_sample\""),
+			"lower_bound":    json.RawMessage("null"),
+			"upper_bound":    json.RawMessage("null"),
 		}
 	}
 	for _, field := range []string{"period", "system_as_of", "quality_status", "metric_status"} {
@@ -209,16 +208,15 @@ func TestIndicatorPayloadGoValidatorRejectsWrongMetricMappingForAllIndicators(t 
 			metrics := make([]map[string]json.RawMessage, 0, len(metricCodes))
 			for _, code := range metricCodes {
 				metrics = append(metrics, map[string]json.RawMessage{
-					"metric_code":         json.RawMessage("\"" + code + "\""),
-					"value":               json.RawMessage("null"),
-					"unit":                json.RawMessage("\"fixture_unit\""),
-					"period":              json.RawMessage("\"20d\""),
-					"system_as_of":        json.RawMessage("\"2026-11-12T00:00:00Z\""),
-					"quality_status":      json.RawMessage("\"unknown\""),
-					"metric_status":       json.RawMessage("\"insufficient_sample\""),
-					"calculation_version": json.RawMessage("\"fixture-v1\""),
-					"lower_bound":         json.RawMessage("null"),
-					"upper_bound":         json.RawMessage("null"),
+					"metric_code":    json.RawMessage("\"" + code + "\""),
+					"value":          json.RawMessage("null"),
+					"unit":           json.RawMessage("\"fixture_unit\""),
+					"period":         json.RawMessage("\"20d\""),
+					"system_as_of":   json.RawMessage("\"2026-11-12T00:00:00Z\""),
+					"quality_status": json.RawMessage("\"unknown\""),
+					"metric_status":  json.RawMessage("\"insufficient_sample\""),
+					"lower_bound":    json.RawMessage("null"),
+					"upper_bound":    json.RawMessage("null"),
 				})
 			}
 			metrics[len(metrics)-1]["metric_code"] = json.RawMessage("\"wrong_metric\"")

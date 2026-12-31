@@ -36,17 +36,17 @@
 
 | 一级 Tab | 状态 | 前端请求来源 | 后端路由 | 部署前提 |
 |---|---|---|---|---|
-| 市场总览 | 已接入 | `market-overview.js`：指数、广度、板块、涨跌停、人气榜、情绪历史、资金流 | `/api/v1/market/*`（indices、breadth、sectors、limit-pools、hot-stocks、sentiment/history、capital-flow） | DB/Redis；东方财富/同花顺/TickFlow 等 Provider 开关与凭据 |
-| 行情 | 已接入 | `market-stocks.js` → `getMarketStocks` | `/api/v1/market/stocks` | 同上；分页/近 5 日字段以服务端回包为准 |
-| 自选股 | 已接入（列表本地，行情真实） | 列表存浏览器；`views/watchlist/render.js` → `getMarketQuotes` | `/api/v1/market/quotes` | 浏览器 localStorage + 行情 Provider |
-| 研究中心 | 已接入 | `views/research/run.js`：Run 创建/查询/取消、授权结果、完整报告 | `/api/v1/researchflow/runs`、`/runs/{ref}`、`/runs/{ref}/cancel`、`/runs/{ref}/results`、`/runs/{ref}/result` | Owner Session；DB/Redis；Quant 结果链；报告型模板与 Projector 装配 |
-| 股票详情 | 已接入 | `stock-research.js`、`data-diagnostics.js`、`existing-api-tools.js`：报价、日 K、档案、板块、财务、公告、资金流、筹码、估值、交易状态 | `/api/v1/quotes/{symbol}`、`/api/v1/bars/{symbol}/daily`、`/api/v1/stocks/{symbol}/*`、`/api/v1/bundles/{symbol}` | 各 Provider 能力与凭据；个股公告走东方财富 announcements 开关 |
+| 市场总览 | 已接入 | `market-overview.js`：指数、广度、板块、涨跌停、人气榜、情绪历史、资金流 | `/api/market/*`（indices、breadth、sectors、limit-pools、hot-stocks、sentiment/history、capital-flow） | DB/Redis；东方财富/同花顺/TickFlow 等 Provider 开关与凭据 |
+| 行情 | 已接入 | `market-stocks.js` → `getMarketStocks` | `/api/market/stocks` | 同上；分页/近 5 日字段以服务端回包为准 |
+| 自选股 | 已接入（列表本地，行情真实） | 列表存浏览器；`views/watchlist/render.js` → `getMarketQuotes` | `/api/market/quotes` | 浏览器 localStorage + 行情 Provider |
+| 研究中心 | 已接入 | `views/research/run.js`：Run 创建/查询/取消、授权结果、完整报告 | `/api/researchflow/runs`、`/runs/{ref}`、`/runs/{ref}/cancel`、`/runs/{ref}/results`、`/runs/{ref}/result` | Owner Session；DB/Redis；Quant 结果链；报告型模板与 Projector 装配 |
+| 股票详情 | 已接入 | `stock-research.js`、`data-diagnostics.js`、`existing-api-tools.js`：报价、日 K、档案、板块、财务、公告、资金流、筹码、估值、交易状态 | `/api/quotes/{symbol}`、`/api/bars/{symbol}/daily`、`/api/stocks/{symbol}/*`、`/api/bundles/{symbol}` | 各 Provider 能力与凭据；个股公告走东方财富 announcements 开关 |
 | 选股 | 设计内 Pending | `screening-state.js` 要求 `supported===true`，初始化写死 `false` | 无服务端选股 API（本地筛选，非全市场扫描） | 无；页面只做已加载分页的本地筛选/导出 |
 | 策略与回测 | 已接入 | `quant-strategies.js`：策略创建/列表/版本追加、Researchflow 策略评估与独立日线回测 Run；`quant-factor-research.js`：单日/多日期横截面因子研究 | Owner Quant Strategy API、Researchflow Run/Result/Stage Output API | Owner Session；MariaDB/Redis Worker；Data 授权日线 Snapshot；Provider 配置与真实数据质量 |
 | 问股 | 设计内 Pending | `chat-state.js` + `app.js` 写死 `supported:false` | 无 Agent 会话/模型消费者路由 | 无；页面只展示入口与待接入状态 |
 | 学习中心 | 设计内 Pending | `REFRESH_BUTTON_CONTEXT.learn` 明示"知识接口待接入" | 无内容接口 | 无；不内置示例文章或虚构进度 |
-| 系统状态 | 已接入（部分子能力 Pending） | `app.js` → `analysisLiveness`(healthz)、`analysisHealth`(readyz)、`getDataSources`、`getDataSourcesDiagnostics`、探针与历史 | `/healthz`、`/api/readyz`、`/api/v1/data-sources{,/diagnostics,/probe,/probe/history}` | Owner Session；Provider 配置；健康/就绪检查对 DB/Redis 的依赖 |
-| 设置 | 已接入 | Owner Session helper（setup/login/refresh/rotate/password） | `/api/v1/owner/setup|session|session/csrf|session/rotate|password` | 精确 `OWNER_SESSION_PUBLIC_ORIGIN`、Argon2 参数、Redis；通知偏好为浏览器本地存储 |
+| 系统状态 | 已接入（部分子能力 Pending） | `app.js` → `analysisLiveness`(healthz)、`analysisHealth`(readyz)、`getDataSources`、`getDataSourcesDiagnostics`、探针与历史 | `/healthz`、`/api/readyz`、`/api/data-sources{,/diagnostics,/probe,/probe/history}` | Owner Session；Provider 配置；健康/就绪检查对 DB/Redis 的依赖 |
+| 设置 | 已接入 | Owner Session helper（setup/login/refresh/rotate/password） | `/api/owner/setup|session|session/csrf|session/rotate|password` | 精确 `OWNER_SESSION_PUBLIC_ORIGIN`、Argon2 参数、Redis；通知偏好为浏览器本地存储 |
 
 股票详情不是一级 Tab，入口在行情列表、自选股、选股结果、榜单或搜索，地址形如 `#stock/600519.SH`。
 
@@ -74,13 +74,13 @@
 
 | 路由 | 前端 helper | UI 位置 | 接入方式 |
 |---|---|---|---|
-| `GET /api/v1/owner/notification/channels/{ref}` | `getNotificationChannel` | 设置 › 通知渠道 › 渠道配置查询 | 按 channel_ref 查询，渲染真实快照/Digest |
-| `GET /api/v1/owner/notification/subscriptions/{id}` | `getNotificationSubscription` | 设置 › 通知渠道 › 订阅查询 | 按 ID 查询（无列表接口） |
-| `POST /api/v1/owner/notification/subscriptions` | `createNotificationSubscription` | 设置 › 通知渠道 › 创建订阅 | 事件类型限内置白名单 |
-| `GET /api/v1/owner/quant/result-access-policy` | `getQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 只读展示版本/开关/快照 |
-| `GET /api/v1/owner/data/daily-bars-access-policy` | `getDailyBarsAccessPolicy` | 同上 | 只读展示三类数据类策略 |
-| `GET /api/v1/owner/data/security-status-facts-access-policy` | `getSecurityStatusFactsAccessPolicy` | 同上 | 同上 |
-| `GET /api/v1/owner/data/order-book-facts-access-policy` | `getOrderBookFactsAccessPolicy` | 同上 | 同上 |
+| `GET /api/owner/notification/channels/{ref}` | `getNotificationChannel` | 设置 › 通知渠道 › 渠道配置查询 | 按 channel_ref 查询，渲染真实快照/Digest |
+| `GET /api/owner/notification/subscriptions/{id}` | `getNotificationSubscription` | 设置 › 通知渠道 › 订阅查询 | 按 ID 查询（无列表接口） |
+| `POST /api/owner/notification/subscriptions` | `createNotificationSubscription` | 设置 › 通知渠道 › 创建订阅 | 事件类型限内置白名单 |
+| `GET /api/owner/quant/result-access-policy` | `getQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 只读展示版本/开关/快照 |
+| `GET /api/owner/data/daily-bars-access-policy` | `getDailyBarsAccessPolicy` | 同上 | 只读展示三类数据类策略 |
+| `GET /api/owner/data/security-status-facts-access-policy` | `getSecurityStatusFactsAccessPolicy` | 同上 | 同上 |
+| `GET /api/owner/data/order-book-facts-access-policy` | `getOrderBookFactsAccessPolicy` | 同上 | 同上 |
 
 API 层还新增了写 helper（`publishNotificationChannelVersion`、`appendNotificationSubscriptionVersion`、`publishQuantResultAccessPolicy`、`revokeQuantResultAccessPolicy`、`publishAccessPolicyVersion`），均带 CSRF、路径参数白名单校验。
 
@@ -88,16 +88,16 @@ API 层还新增了写 helper（`publishNotificationChannelVersion`、`appendNot
 
 | 路由 | 前端 helper | UI 位置 | 乐观锁与边界 |
 |---|---|---|---|
-| `PUT /api/v1/owner/quant/result-access-policy` | `publishQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 以最近一次真实 GET 的 `version` 作为 `expected_version`；未成功读取时按钮拒绝提交 |
-| `POST /api/v1/owner/quant/result-access-policy/revoke` | `revokeQuantResultAccessPolicy` | 同上 | 同上；并发冲突由服务端返回，需刷新后重试 |
+| `PUT /api/owner/quant/result-access-policy` | `publishQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 以最近一次真实 GET 的 `version` 作为 `expected_version`；未成功读取时按钮拒绝提交 |
+| `POST /api/owner/quant/result-access-policy/revoke` | `revokeQuantResultAccessPolicy` | 同上 | 同上；并发冲突由服务端返回，需刷新后重试 |
 
 辅助文件：`web/src/admin-config-view.js`（fail-closed 投影）、`web/src/admin-config-bindings.js`（DOM 绑定 + 写操作乐观锁）；测试文件 `admin-config-api.test.mjs`、`admin-config-view.test.mjs`、`admin-config-bindings.test.mjs`、`admin-config-write.test.mjs`（后者为行为测试，断言写请求体携带真实 version）。
 
 ### 5.3 仍未消费（有意为之，非遗漏）
 
-- `POST /api/v1/owner/data/*-access-policy/versions`：Data 策略发布需构造主体/目的/scope 的完整策略对象，误操作会扩大数据授权范围。helper 已存在，UI 仅保留只读查看，待专门设计受控表单后开放。
-- `POST /api/v1/owner/notification/channels/{ref}/versions`、`PUT /api/v1/owner/notification/subscriptions/{id}/versions`：渠道配置与订阅版本需完整快照 + 版本冲突处理，UI 暂不开放。
-- `/api/v1/market/*`、`/api/v1/stocks/*`、`/api/v1/bundles/*`、`/api/v1/quotes/*`、`/api/v1/bars/*` 的全部 Data 路由，`api.js` 已有对应 helper（含模板拼接路径），由市场总览/行情/个股详情/数据诊断等页面消费。**经路由全集比对，无"后端有、前端无 helper"的遗漏。**
+- `POST /api/owner/data/*-access-policy/versions`：Data 策略发布需构造主体/目的/scope 的完整策略对象，误操作会扩大数据授权范围。helper 已存在，UI 仅保留只读查看，待专门设计受控表单后开放。
+- `POST /api/owner/notification/channels/{ref}/versions`、`PUT /api/owner/notification/subscriptions/{id}/versions`：渠道配置与订阅版本需完整快照 + 版本冲突处理，UI 暂不开放。
+- `/api/market/*`、`/api/stocks/*`、`/api/bundles/*`、`/api/quotes/*`、`/api/bars/*` 的全部 Data 路由，`api.js` 已有对应 helper（含模板拼接路径），由市场总览/行情/个股详情/数据诊断等页面消费。**经路由全集比对，无"后端有、前端无 helper"的遗漏。**
 
 是否把这些能力接入 WebUI 属产品范围决策，不应通过把 `supported:false` 改成 `true` 来"显示已接入"——那样会展示空数据。
 
@@ -131,6 +131,6 @@ API 层还新增了写 helper（`publishNotificationChannelVersion`、`appendNot
 ## 8. 验收时如何判断"真的接上了"
 
 1. 用浏览器登录 Owner Session 后打开各已接入页面，确认返回的是服务端数据且 `quality_status` 字段有效；缺字段显示 `—`，不补零。
-2. 系统状态页运行健康检查，确认 `/healthz`、`/api/readyz`、`/api/v1/data-sources*` 均返回预期状态；`unknown` 不等于 0。
+2. 系统状态页运行健康检查，确认 `/healthz`、`/api/readyz`、`/api/data-sources*` 均返回预期状态；`unknown` 不等于 0。
 3. 研究中心创建一个 `report.research` Run，待终态后确认完整报告视图能读取到 `/runs/{ref}/result` 的 2.0.0 报告；无报告时页面应保留降级结果而非报错。
 4. 未实现的选股、问股、学习中心等页面应保持"待接入"文案；策略与回测、因子研究不得再显示无依据的 Pending。若出现伪造绩效、虚构通知或伪报告，说明越过了 fail-closed 边界，属缺陷。

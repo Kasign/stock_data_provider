@@ -1,3 +1,14 @@
+## 2026-12-31 内部技术版本清理续扫
+
+- 根路径健康信息不再返回 `api_version`，Researchflow 入口改为当前 `/api/researchflow/runs`。
+- Worker 启动集成测试的 Data Probe 超限请求改为当前 `/api/data-sources/probe`。
+- Owner Session Golden 路径去掉 `/api/v1` 前缀；浏览器登录夹具不再携带 `schema_version`。
+- Quant Result 关联契约删除未再读取的 `SchemaVersion` 字段；Indicator/Trend 测试夹具去掉已删除的 `calculation_version` / `algorithm_version`。
+- WebUI 完整报告、领域结果和旧分析导出不再展示算法版本、计算版本、因子版本和策略版本。
+- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Risk `RuleSetVersion`、Notification 投递计划冻结的模板/订阅/渠道配置版本。
+
+---
+
 ## 2026-12-31 内部技术版本清理复核与集成验收
 
 本轮清理只移除内部实现版本，不删除真实业务修订、安全策略身份或外部数据源版本。

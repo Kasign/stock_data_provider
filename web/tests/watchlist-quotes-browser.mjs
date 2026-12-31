@@ -70,13 +70,13 @@ try {
     const url = new URL(request.url());
     // 自选股测试不验证登录本身；按生产初始化协议建立免密 Owner Session。
     if (url.origin === baseUrl && url.pathname === "/api/owner/setup" && request.method() === "GET") {
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", mode: "open" }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "open" }) });
     }
     if (url.origin === baseUrl && url.pathname === "/api/owner/session" && request.method() === "GET") {
       return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "server.session_unauthenticated", message: "当前浏览器没有有效的 Owner Session。" } }) });
     }
     if (url.origin === baseUrl && url.pathname === "/api/owner/session/anonymous" && request.method() === "POST") {
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ schema_version: "1.0.0", authenticated: true, csrf_token: "watchlist-browser-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ authenticated: true, csrf_token: "watchlist-browser-smoke-csrf", expires_at: "2026-12-26T00:00:00Z" }) });
     }
     if (url.pathname === "/api/market/quotes") {
       quoteRequests += 1;

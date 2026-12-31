@@ -41,8 +41,7 @@ function quantPayloadLines(payload) {
     ["趋势代码", "trend_code"], ["趋势方向", "direction"], ["趋势阶段", "phase"],
     ["趋势强度", "strength"], ["冲突引用", "conflict_refs"], ["下界", "lower_bound"], ["上界", "upper_bound"], ["数值", "value"], ["单位", "unit"],
     ["计算周期", "period"], ["指标状态", "metric_status"], ["样本数", "sample_count"],
-    ["数据时点", "system_as_of"], ["质量状态", "quality_status"],
-    ["算法版本", "algorithm_version"], ["计算版本", "calculation_version"]
+    ["数据时点", "system_as_of"], ["质量状态", "quality_status"]
   ];
   for (const [label, key] of fields) {
     if (Object.prototype.hasOwnProperty.call(payload, key)) {
@@ -58,7 +57,7 @@ function quantPayloadLines(payload) {
           display(metric.metric_code), "数值：" + display(metric.value),
           "单位：" + display(metric.unit), "周期：" + display(metric.period),
           "状态：" + display(metric.metric_status), "质量：" + display(metric.quality_status),
-          "样本数：" + display(metric.sample_count), "计算版本：" + display(metric.calculation_version),
+          "样本数：" + display(metric.sample_count),
           "下界：" + display(metric.lower_bound), "上界：" + display(metric.upper_bound)
         ].join("｜")]);
       }

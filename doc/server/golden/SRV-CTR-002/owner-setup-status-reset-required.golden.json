@@ -2,7 +2,7 @@
   "name": "owner_reset_required",
   "request": {
     "method": "GET",
-    "path": "/api/v1/owner/setup"
+    "path": "/api/owner/setup"
   },
   "response": {
     "status": 200,

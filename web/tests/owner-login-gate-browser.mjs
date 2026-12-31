@@ -11,7 +11,7 @@ const server = createServer(async (request, response) => {
   const url = new URL(request.url || "/", "http://127.0.0.1");
   if (url.pathname.endsWith("/api/owner/setup") && request.method === "GET") {
     response.writeHead(200, { "content-type": "application/json" });
-    response.end(JSON.stringify({ schema_version: "1.0.0", mode: "login" }));
+    response.end(JSON.stringify({ mode: "login" }));
     return;
   }
   if (url.pathname.endsWith("/api/owner/session") && request.method === "GET") {

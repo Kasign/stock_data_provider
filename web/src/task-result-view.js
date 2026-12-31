@@ -158,7 +158,6 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
     appendResultCard(document, marketGrid, market.regime || "市场状态", [
       ["状态", market.regime],
       ["有效时点", market.as_of],
-      ["算法版本", market.algorithm_version],
       ["指标", market.metrics],
       ["证据", market.evidence]
     ]);
@@ -192,7 +191,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
   if (factors.length) {
     factors.forEach((factor, index) => {
       appendResultCard(document, factorGrid, factor.factor_id || ("因子 " + (index + 1)), resultPairs(factor, [
-        ["标的", "symbol"], ["因子版本", "factor_version"], ["因子值", "value"],
+        ["标的", "symbol"], ["因子值", "value"],
         ["单位", "unit"], ["有效时点", "as_of"], ["输入质量", "input_quality"],
         ["缺失原因", "missing_reason"], ["证据引用", "evidence_refs"]
       ]), factor.input_quality || "");
