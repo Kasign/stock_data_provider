@@ -482,11 +482,10 @@ func TestMapQuantEnvelopesPreservesNilAndEmptySnapshotRefs(t *testing.T) {
 	// Envelope.Payload 是 Quant 定义的强类型联合，测试也必须使用真实 Payload，
 	// 不能用普通 map 绕过生产代码要求的类型约束。
 	payload, err := quantresult.NewRiskPayload(quantrisk.Decision{
-		DecisionID:     "risk-decision-test",
-		Status:         quantrisk.DecisionReject,
-		RuleSetVersion: "risk-rules.test",
-		EvaluatedAt:    "2026-12-19T08:01:00Z",
-		SystemAsOf:     "2026-12-19T08:00:00Z",
+		DecisionID:  "risk-decision-test",
+		Status:      quantrisk.DecisionReject,
+		EvaluatedAt: "2026-12-19T08:01:00Z",
+		SystemAsOf:  "2026-12-19T08:00:00Z",
 		Reasons: []quantrisk.Reason{{
 			Code: "HARD_GATE", Severity: quantrisk.SeverityBlock,
 			Status: quantrisk.ReasonTriggered, SafeMessage: "测试硬门禁已触发",
