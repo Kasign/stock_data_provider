@@ -60,7 +60,6 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 	view := RiskDecision{
 		DecisionID:     decision.DecisionID,
 		Status:         string(decision.Status),
-		RuleSetVersion: decision.RuleSetVersion,
 		EvaluatedAt:    evaluatedAt,
 		SystemAsOf:     systemAsOf,
 		Reasons:        make([]RiskReason, 0, len(decision.Reasons)),

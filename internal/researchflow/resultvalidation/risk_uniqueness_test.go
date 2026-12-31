@@ -46,7 +46,7 @@ func authoritativeRiskDecision() risk.Decision {
 	expected := "0-10"
 	remediation := "REDUCE_POSITION"
 	return risk.Decision{
-		DecisionID: "risk-v2", Status: risk.DecisionReject, RuleSetVersion: "risk-v2-rules",
+		DecisionID: "risk-v2", Status: risk.DecisionReject,
 		EvaluatedAt: "2026-11-09T08:00:00Z", SystemAsOf: "2026-11-09T08:00:00Z",
 		Reasons: []risk.Reason{{
 			Code: "HARD_GATE", Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
@@ -284,7 +284,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 		}
 		envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
 		// 直接注入非法 payload：status=reject 但无 block，权威 Validate 必须拒绝。
-		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"reject","rule_set_version":"v2","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"warn","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
+		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"reject","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"warn","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
 		if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
 			t.Fatalf("status/reason inconsistency must fail closed, got %v", err)
 		}
@@ -296,7 +296,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 			t.Fatal("pass with triggered block must fail authoritative validation")
 		}
 		envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
-		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"pass","rule_set_version":"v2","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"block","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
+		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"pass","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"block","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
 		if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
 			t.Fatalf("pass/triggered contradiction must fail closed, got %v", err)
 		}

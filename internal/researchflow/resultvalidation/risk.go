@@ -24,7 +24,6 @@ type RiskReason struct {
 type RiskDecision struct {
 	DecisionID     string       `json:"decision_id"`
 	Status         string       `json:"status"`
-	RuleSetVersion string       `json:"rule_set_version"`
 	EvaluatedAt    time.Time    `json:"evaluated_at"`
 	SystemAsOf     time.Time    `json:"system_as_of"`
 	Reasons        []RiskReason `json:"reasons"`
