@@ -501,7 +501,12 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 	backend := &fakeDataService{
 		currentBars:     []model.DailyBar{current},
 		currentWarnings: nil,
-		pitBars:         []model.DailyBar{current},
+		currentCoverage: service.DailyBarCoverageEvidence{
+			CalendarRef: "calendar:sha256:test", CalendarQualityStatus: model.QualityValid,
+			ExpectedTradingDays: 1, MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+			CoverageSufficient: true,
+		},
+		pitBars: []model.DailyBar{current},
 		pitWarnings:     []string{"daily_bars_reconstructed_from_recorded_revisions"},
 	}
 	reader := &Reader{backend: backend}
