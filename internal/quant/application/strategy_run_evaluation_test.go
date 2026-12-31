@@ -94,7 +94,6 @@ func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf 
 	decision, err := result.NewRiskPayload(risk.Decision{
 		DecisionID:     "risk-decision-strategy-run-fixture",
 		Status:         risk.DecisionUnknown,
-		RuleSetVersion: "risk-rules.v1",
 		EvaluatedAt:    "2026-12-21T15:00:01Z",
 		SystemAsOf:     systemAsOf,
 		Reasons: []risk.Reason{{

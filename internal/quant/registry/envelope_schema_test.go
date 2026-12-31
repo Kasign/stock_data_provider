@@ -29,7 +29,7 @@ func TestQuantResultEnvelopeSchemaMatchesRegisteredPayloads(t *testing.T) {
 		t.Fatal(err)
 	}
 	riskPayload, err := result.NewRiskPayload(risk.Decision{
-		DecisionID: "risk-decision-001", Status: risk.DecisionReject, RuleSetVersion: "risk-rules.v7",
+		DecisionID: "risk-decision-001", Status: risk.DecisionReject,
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []risk.Reason{{Code: "HARD_GATE", Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
 			SafeMessage: "硬门禁已触发", EvidenceRefs: []string{}}},

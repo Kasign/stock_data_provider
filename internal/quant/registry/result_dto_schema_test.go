@@ -36,8 +36,7 @@ func TestResultDTOJSONMatchesQNTCTR004Schemas(t *testing.T) {
 	}
 
 	riskDecision := risk.Decision{
-		DecisionID: "risk-decision-001", Status: risk.DecisionUnknown,
-		RuleSetVersion: "1.0.0", EvaluatedAt: "2026-11-09T01:00:00Z",
+		DecisionID: "risk-decision-001", Status: risk.DecisionUnknown, EvaluatedAt: "2026-11-09T01:00:00Z",
 		SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []risk.Reason{{
 			Code: "INPUT_QUALITY_UNKNOWN", Severity: risk.SeverityBlock,
@@ -91,7 +90,7 @@ func TestRiskDecisionSchemaRejectsEmptyReasonsAndAllowsEmptyInputRefs(t *testing
 	instance := []byte(`{
 		"decision_id":"risk-decision-schema-001",
 		"status":"unknown",
-		"rule_set_version":"1.0.0",
+		
 		"evaluated_at":"2026-11-09T01:00:00Z",
 		"system_as_of":"2026-11-09T00:59:00Z",
 		"reasons":[{"code":"INPUT_QUALITY","severity":"block","status":"unknown","safe_message":"输入质量未知","evidence_refs":[]}],

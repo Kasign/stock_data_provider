@@ -11,7 +11,7 @@ func decisionStringPointer(value string) *string { return &value }
 
 func validDecisionWithExplanations() Decision {
 	return Decision{
-		DecisionID: "risk-decision-test", Status: DecisionReject, RuleSetVersion: "risk-rules-2026-11",
+		DecisionID: "risk-decision-test", Status: DecisionReject,
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code: "HARD_GATE", Severity: SeverityBlock, Status: ReasonTriggered,
@@ -59,7 +59,7 @@ func TestDecisionExplanationFieldsAreDeepCopied(t *testing.T) {
 	original := validDecisionWithExplanations()
 	decision, err := NewDecision(DecisionInput{
 		DecisionID:     original.DecisionID,
-		RuleSetVersion: original.RuleSetVersion, EvaluatedAt: original.EvaluatedAt,
+EvaluatedAt: original.EvaluatedAt,
 		SystemAsOf: original.SystemAsOf, Reasons: original.Reasons, InputRefs: original.InputRefs,
 	})
 	if err != nil {
