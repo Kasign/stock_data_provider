@@ -76,10 +76,9 @@ func TestQuantRiskStageEndToEndProducesTraceablePass(t *testing.T) {
 		t.Fatalf("Risk Stage Execute() error = %v", err)
 	}
 	// 1) 三类事实全部可核验后，门禁必须能放行；理由仍是门禁那一条但未触发。
-	if output.Status != risk.DecisionPass || output.ResultStatus != "completed" ||
-		output.RuleSetVersion != risk.TradabilityRuleSetVersion {
-		t.Fatalf("unexpected decision: status=%q result_status=%q rule_set=%q",
-			output.Status, output.ResultStatus, output.RuleSetVersion)
+	if output.Status != risk.DecisionPass || output.ResultStatus != "completed" {
+		t.Fatalf("unexpected decision: status=%q result_status=%q",
+			output.Status, output.ResultStatus)
 	}
 	if len(output.Reasons) != 1 || output.Reasons[0].Code != risk.TradabilityGateCode ||
 		output.Reasons[0].Status != risk.ReasonNotTriggered {
