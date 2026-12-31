@@ -238,8 +238,7 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 			SourceRef: source.SourceRef, SourceVersion: source.SourceVersion,
 		})
 	}
-	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar
-		warmupSummary.Status != "available" {
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || warmupSummary.Status != "available" {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{

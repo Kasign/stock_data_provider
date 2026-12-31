@@ -506,8 +506,8 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 			ExpectedTradingDays: 1, MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
 			CoverageSufficient: true,
 		},
-		pitBars: []model.DailyBar{current},
-		pitWarnings:     []string{"daily_bars_reconstructed_from_recorded_revisions"},
+		pitBars:     []model.DailyBar{current},
+		pitWarnings: []string{"daily_bars_reconstructed_from_recorded_revisions"},
 	}
 	reader := &Reader{backend: backend}
 
