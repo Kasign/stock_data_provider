@@ -111,7 +111,6 @@
     "end_date",
     "limit",
     "strategy_ref",
-    "config",
-    "strategy_definition"
+    "config"
   ]
 }
