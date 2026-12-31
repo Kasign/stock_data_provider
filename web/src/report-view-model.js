@@ -66,7 +66,6 @@ function projectConclusion(value) {
   if (!(conclusion.data_status in DATA_STATUS)) throw fail("conclusion.data_status 不受支持");
   const degradeReasons = stringList(conclusion.degrade_reasons, "conclusion.degrade_reasons");
   const newsConclusionRefs = stringList(conclusion.news_conclusion_refs, "conclusion.news_conclusion_refs");
-  if (!nonEmptyString(conclusion.generator_version)) throw fail("conclusion.generator_version 必须非空");
   // 与后端一致：完整数据不得携带降级原因，降级必须写明原因。
   if (conclusion.data_status === "complete" && degradeReasons.length > 0) {
     throw fail("完整数据不得携带降级原因");
@@ -82,8 +81,7 @@ function projectConclusion(value) {
     actionability: conclusion.actionability,
     dataStatus: conclusion.data_status,
     degradeReasons,
-    newsConclusionRefs,
-    generatorVersion: conclusion.generator_version
+    newsConclusionRefs
   };
 }
 
@@ -252,7 +250,6 @@ function projectDiagnosticReport(envelope, report) {
 
 export function projectReportView(response) {
   const envelope = requireObject(response, "完整报告响应");
-  // WebUI 只连接当前部署的一个 Server；版本号作为元数据保留，不作为接收门槛。
   if (!nonEmptyString(envelope.run_ref)) throw fail("完整报告包络缺少 run_ref");
   if (!nonEmptyString(envelope.result_ref)) throw fail("完整报告包络缺少 result_ref");
   const report = requireObject(envelope.report, "report");
@@ -333,7 +330,6 @@ export function projectReportView(response) {
     rawReport: report,
     runRef: envelope.run_ref,
     resultRef: envelope.result_ref,
-    resultSchemaVersion: envelope.result_schema_version ?? report.schema_version ?? null,
     systemAsOf: report.system_as_of,
     conclusion,
     explanation,

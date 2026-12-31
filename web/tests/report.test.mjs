@@ -123,9 +123,9 @@ test("creates safe, deterministic filenames from symbols and timestamps", () => 
 });
 
 
-test("exports Researchflow 2.2.0 reports with security and period metadata", () => {
+test("exports Researchflow reports with security and period metadata", () => {
   const markdown = buildRunResultMarkdown({
-    schema_version: "2.2.0", run_ref: "run-2", system_as_of: "2026-12-13T00:00:00Z",
+    run_ref: "run-2", system_as_of: "2026-12-13T00:00:00Z",
     conclusion: { text: "研究标的：600519.SH。量化观察：趋势偏弱（20d）。", actionability: "research_only", data_status: "degraded" },
     explanation_status: "failed", risk_decision: { status: "reject", reasons: [] },
     news_items: [], news_claims: [],
@@ -136,20 +136,17 @@ test("exports Researchflow 2.2.0 reports with security and period metadata", () 
   assert.match(markdown, /20d/);
 });
 
-test("exports Researchflow reports without using schema version as a rejection gate", () => {
-  for (const schemaVersion of ["2.1.0", "2.2.0", "9.8.7", undefined]) {
-    const report = {
-      run_ref: "run_report_" + (schemaVersion || "missing"),
-      conclusion: { text: "服务端返回的结论。" },
-      news_items: [{ title: "服务端返回的新闻" }]
-    };
-    if (schemaVersion !== undefined) report.schema_version = schemaVersion;
-    const markdown = buildRunResultMarkdown(report);
-    assert.match(markdown, /服务端返回的结论/);
-    assert.match(markdown, /服务端返回的新闻/);
-    assert.doesNotMatch(markdown, /不支持的报告版本/);
-  }
+test("exports the current report conclusion and news without technical version labels", () => {
+  const markdown = buildRunResultMarkdown({
+    run_ref: "run_report",
+    conclusion: { text: "服务端返回的结论。" },
+    news_items: [{ title: "服务端返回的新闻" }]
+  });
+  assert.match(markdown, /服务端返回的结论/);
+  assert.match(markdown, /服务端返回的新闻/);
+  assert.doesNotMatch(markdown, /报告版本|生成规则/);
 });
+
 test("exports authorized Researchflow result views instead of legacy empty fields", () => {
   const view = {
     isFullReport: false, runRef: "run_domain_1", runStatus: "partial",
@@ -176,7 +173,6 @@ test("Researchflow filenames use the actual Run reference", () => {
 
 test("exports complete Researchflow report source and risk detail fields", () => {
   const markdown = buildRunResultMarkdown({
-    schema_version: "2.4.0",
     run_ref: "run_report_fields",
     system_as_of: "2026-12-11T15:59:59Z",
     conclusion: { text: "研究结论" },
@@ -215,7 +211,7 @@ test("exports complete Researchflow report source and risk detail fields", () =>
 
 test("exports Researchflow diagnostic RunResult without invented conclusion or Risk pass", () => {
   const markdown = buildRunResultMarkdown({
-    schema_version: "2.5.0", report_status: "diagnostic", run_ref: "run_cancelled",
+    report_status: "diagnostic", run_ref: "run_cancelled",
     run_status: "cancelled", termination_reason: "user_cancelled",
     report_diagnostic: { reason_code: "run_cancelled", message: "Run 已由用户取消" },
     result_summary: {
@@ -225,6 +221,7 @@ test("exports Researchflow diagnostic RunResult without invented conclusion or R
       quality_status: "degraded", risk_gate_decisions: {}, actionability_status: "blocked"
     }
   });
+  assert.doesNotMatch(markdown, /报告版本/);
   assert.match(markdown, /A 股研究执行诊断报告/);
   assert.match(markdown, /Run 状态：cancelled/);
   assert.match(markdown, /run\\_cancelled/);

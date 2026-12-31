@@ -83,7 +83,6 @@ function buildResearchflowDiagnosticMarkdown(report) {
     "- Run ID：" + valueText(report.run_ref),
     "- Run 状态：" + valueText(report.run_status),
     "- 终止原因：" + valueText(report.termination_reason),
-    "- 报告版本：" + valueText(report.schema_version),
     "- 原因代码：" + valueText(report.report_diagnostic?.reason_code),
     "- 诊断说明：" + valueText(report.report_diagnostic?.message),
     "",
@@ -110,7 +109,6 @@ function buildResearchflowReportMarkdown(report) {
     "# A 股研究报告", "",
     "- Run ID：" + valueText(report.run_ref),
     "- 分析时点：" + valueText(report.system_as_of),
-    "- 报告版本：" + valueText(report.schema_version),
     "- 解释状态：" + valueText(report.explanation_status),
     "",
     "> 本报告根据服务端持久化的 Researchflow 结构化报告生成。LLM 解释为非权威内容；Risk 与规则结论以服务端确定性结果为准。本报告不构成交易建议。",
@@ -118,7 +116,6 @@ function buildResearchflowReportMarkdown(report) {
     "- 结论：" + valueText(conclusion.text),
     "- 可操作性：" + valueText(conclusion.actionability),
     "- 数据状态：" + valueText(conclusion.data_status),
-    "- 生成规则：" + valueText(conclusion.generator_version),
     "- 降级原因：" + valueText(conclusion.degrade_reasons),
     "", "## 大模型综合解释", ""
   ];
@@ -221,7 +218,6 @@ export function buildRunResultMarkdown(result = {}) {
     return buildResearchflowResultsMarkdown(result);
   }
   if (result && result.run_ref) {
-    // 报告版本号仅用于展示；结构化字段由实际存在的数据决定，不按版本号拒绝导出。
     return buildResearchflowReportMarkdown(result);
   }
   const request = result.request || {};

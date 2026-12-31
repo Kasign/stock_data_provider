@@ -29,7 +29,6 @@ class FakeDocument {
 
 function validReport(overrides = {}) {
   const report = {
-    schema_version: "2.5.0",
     report_status: "complete",
     run_ref: "run_report",
     system_as_of: "2026-12-05T06:00:00Z",
@@ -48,8 +47,7 @@ function validReport(overrides = {}) {
       actionability: "actionable",
       data_status: "complete",
       degrade_reasons: [],
-      news_conclusion_refs: ["clm_1"],
-      generator_version: "research-report-conclusion/1.0.0"
+      news_conclusion_refs: ["clm_1"]
     },
     explanation_status: "complete",
     explanation: {
@@ -94,10 +92,8 @@ function validReport(overrides = {}) {
 
 function validEnvelope(overrides = {}) {
   return {
-    schema_version: "1.0.0",
     run_ref: "run_report",
     result_ref: "run_result_01",
-    result_schema_version: "2.5.0",
     report: validReport(),
     ...overrides
   };
@@ -115,7 +111,6 @@ test("projectReportView 投影完整报告字段", () => {
   assert.equal(view.isFullReport, true);
   assert.equal(view.runRef, "run_report");
   assert.equal(view.resultRef, "run_result_01");
-  assert.equal(view.resultSchemaVersion, "2.5.0");
   assert.equal(view.conclusion.actionability, "actionable");
   assert.equal(view.conclusion.dataStatus, "complete");
   assert.deepEqual(view.conclusion.degradeReasons, []);
@@ -134,7 +129,7 @@ test("projectReportView 投影完整报告字段", () => {
 
 test("诊断报告展示真实 Run 状态与 Stage 摘要，不生成 Risk 结论", () => {
   const report = {
-    schema_version: "2.5.0", report_status: "diagnostic", run_ref: "run_report",
+    report_status: "diagnostic", run_ref: "run_report",
     run_status: "cancelled", termination_reason: "user_cancelled",
     report_diagnostic: { reason_code: "run_cancelled", message: "Run 已由用户取消" },
     result_summary: {
@@ -144,37 +139,19 @@ test("诊断报告展示真实 Run 状态与 Stage 摘要，不生成 Risk 结�
       quality_status: "degraded", actionability_status: "blocked", risk_gate_decisions: {}
     }
   };
-  const envelope = { run_ref: "run_report", result_ref: "run_result_01", result_schema_version: "2.5.0", report };
+  const envelope = { run_ref: "run_report", result_ref: "run_result_01", report };
   const view = projectReportView(envelope);
   assert.equal(view.isDiagnosticReport, true);
   assert.equal(view.runStatus, "cancelled");
   const document = new FakeDocument();
   renderRunReportView({ document, view, runStatusLabel: value => value });
   const rendered = document.querySelector("#task-result-structured").textContent;
+  assert.doesNotMatch(rendered, /结果 Schema/);
   assert.match(rendered, /run_cancelled/);
   assert.match(rendered, /quant.risk/);
   assert.match(rendered, /cancelled/);
   assert.match(document.querySelector("#task-result-note").textContent, /不代表通过/);
 });
-
-test("projectReportView 不按包络、结果或报告版本号拒绝结构有效的报告", () => {
-  const futureVersion = projectReportView(validEnvelope({
-    schema_version: "9.8.7",
-    result_schema_version: "12.0.0",
-    report: validReport({ schema_version: "2036.1.0" })
-  }));
-  assert.equal(futureVersion.isFullReport, true);
-  assert.equal(futureVersion.resultSchemaVersion, "12.0.0");
-
-  const withoutVersions = validEnvelope({ report: validReport() });
-  delete withoutVersions.schema_version;
-  delete withoutVersions.result_schema_version;
-  delete withoutVersions.report.schema_version;
-  const versionless = projectReportView(withoutVersions);
-  assert.equal(versionless.isFullReport, true);
-  assert.equal(versionless.resultSchemaVersion, null);
-});
-
 
 test("projectReportView 不要求 LLM 模型身份元数据", () => {
   const report = validReport();
@@ -265,6 +242,7 @@ test("renderRunReportView 渲染结论、风险与限制", () => {
   assert.deepEqual(headings, ["研究结论", "执行覆盖与质量摘要", "大模型解释（非权威）", "风险结论与触发依据", "新闻事实与原始证据", "新闻结论与证据关联", "量化结果明细", "来源与引用索引", "报告限制"]);
   assert.match(document.querySelector("#task-result-note").textContent, /不代表已完成全面投资研究/);
   const rendered = root.children.flatMap(section => section.children).map(node => node.textContent).join("\\n");
+  assert.doesNotMatch(rendered, /结果 Schema|生成规则/);
   assert.match(rendered, /观测值/);
   assert.match(rendered, /12.5/);
   assert.match(rendered, /证据引用/);

@@ -180,8 +180,7 @@ function renderDiagnosticReportView({ document, view, runStatusLabel }) {
     ["Run 状态", view.runStatus],
     ["终止原因", view.terminationReason],
     ["Run 引用", view.runRef],
-    ["报告引用", view.resultRef],
-    ["结果 Schema", view.resultSchemaVersion]
+    ["报告引用", view.resultRef]
   ]);
   const summary = view.resultSummary;
   const coverage = appendSection(document, root, "执行覆盖与质量摘要", "report-run-summary");
@@ -240,11 +239,9 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
     view.risk.status === "pass" ? "positive" : view.risk.status === "reject" ? "negative" : "warning");
   conclusion.body.append(conclusionBadges);
   appendKeyValueLines(document, conclusion.body, [
-    ["生成规则", view.conclusion.generatorVersion],
     ["分析时点（UTC）", view.systemAsOf],
     ["Run 引用", view.runRef],
-    ["报告引用", view.resultRef],
-    ["结果 Schema", display(view.resultSchemaVersion)]
+    ["报告引用", view.resultRef]
   ]);
 
   if (runSummary) {
