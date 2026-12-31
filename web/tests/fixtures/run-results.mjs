@@ -98,8 +98,7 @@ export const runResultFixtures = {
       earliest_execute_at: "2026-10-23T09:31:00+08:00",
       expire_at: "2026-10-23T15:00:00+08:00",
       risk_budget: 4600,
-      cost_estimate: 12,
-      rule_version: "plan-v1"
+      cost_estimate: 12
     }],
     execution_assessment: {
       model_version: "execution-test-v1",

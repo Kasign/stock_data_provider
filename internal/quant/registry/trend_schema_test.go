@@ -99,11 +99,10 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 
 	riskSchema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
 	riskInstance := map[string]any{
-		"decision_id":      "decision-1",
-		"status":           "unknown",
-		"rule_set_version": "1.0.0",
-		"evaluated_at":     "2026-11-09T01:00:00Z",
-		"system_as_of":     "2026-11-09T00:59:00Z",
+		"decision_id":  "decision-1",
+		"status":       "unknown",
+		"evaluated_at": "2026-11-09T01:00:00Z",
+		"system_as_of": "2026-11-09T00:59:00Z",
 		"reasons": []any{
 			map[string]any{
 				"code":          "INPUT_UNKNOWN",
@@ -120,7 +119,6 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 		mutate func(map[string]any)
 	}{
 		{"decision_id leading whitespace", func(v map[string]any) { v["decision_id"] = " decision-1" }},
-		{"rule_set_version trailing whitespace", func(v map[string]any) { v["rule_set_version"] = "1.0.0 " }},
 		{"reason code leading whitespace", func(v map[string]any) { v["reasons"].([]any)[0].(map[string]any)["code"] = " INPUT_UNKNOWN" }},
 		{"safe message trailing whitespace", func(v map[string]any) {
 			v["reasons"].([]any)[0].(map[string]any)["safe_message"] = "input unavailable "
@@ -129,6 +127,9 @@ func TestTrendAndRiskSchemasRejectSurroundingWhitespace(t *testing.T) {
 			v["reasons"].([]any)[0].(map[string]any)["evidence_refs"] = []any{" evidence:1"}
 		}},
 		{"input ref trailing whitespace", func(v map[string]any) { v["input_refs"] = []any{"input:1 "} }},
+	}
+	if err := riskSchema.Validate(riskInstance); err != nil {
+		t.Fatalf("current RiskDecision fixture must pass before mutation checks: %v", err)
 	}
 	for _, tc := range riskMutations {
 		t.Run("risk/"+tc.name, func(t *testing.T) {

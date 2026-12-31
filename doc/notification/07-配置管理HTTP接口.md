@@ -7,7 +7,7 @@
 - 所有接口都要求 Owner Session Cookie；沿用 Server 的 Host/Origin 与 CSRF 校验。
 - 不接受 Bearer Authorization 与 Owner Session Cookie 混用。
 - 写请求使用 Server 配置的 CSRF Header。
-- 请求体使用 `schema_version: "1.0.0"`。
+- 请求体只包含当前配置字段，不携带内部 `schema_version`。
 - 所有配置均为追加版本，不覆盖历史版本。
 - `expected_current_version` 必须显式传入：首次创建为 0，后续为当前最新版本号。
 - 版本冲突返回 HTTP 409；领域字段无效返回 HTTP 400。
@@ -16,19 +16,18 @@
 
 ### 查询当前版本
 
-`GET /api/v1/owner/notification/channels/{channel_ref}`
+`GET /api/owner/notification/channels/{channel_ref}`
 
 返回当前最高版本的配置快照及 Digest。
 
 ### 发布新版本
 
-`POST /api/v1/owner/notification/channels/{channel_ref}/versions`
+`POST /api/owner/notification/channels/{channel_ref}/versions`
 
 示例（首次创建企业微信群机器人配置）：
 
 ```json
 {
-  "schema_version": "1.0.0",
   "expected_current_version": 0,
   "configuration": {
     "channel_kind": "wecom_group_bot",
@@ -63,13 +62,12 @@
 
 ### 创建
 
-`POST /api/v1/owner/notification/subscriptions`
+`POST /api/owner/notification/subscriptions`
 
 示例：
 
 ```json
 {
-  "schema_version": "1.0.0",
   "expected_current_version": 0,
   "status": "active",
   "event_type": "researchflow.run.terminal",
@@ -85,18 +83,17 @@
 
 ### 查询最新版本
 
-`GET /api/v1/owner/notification/subscriptions/{subscription_id}`
+`GET /api/owner/notification/subscriptions/{subscription_id}`
 
 ### 追加版本
 
-`PUT /api/v1/owner/notification/subscriptions/{subscription_id}/versions`
+`PUT /api/owner/notification/subscriptions/{subscription_id}/versions`
 
 请求体需要包含：
 
-- `schema_version`
 - `expected_current_version`：必须等于当前最新版本
 - 新版本的 `status`、`event_type`、`channel_ref`、`template_id`
-- 如无过滤器，省略 `filters` 和 `filter_schema_version`
+- 如无过滤器，省略 `filters`
 
 服务端保留原始 `owner_ref` 与 `created_at`，递增版本号并写入新的不可变版本。陈旧 expected version 返回 409。
 

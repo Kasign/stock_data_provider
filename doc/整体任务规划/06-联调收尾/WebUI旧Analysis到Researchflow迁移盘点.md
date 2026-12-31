@@ -52,10 +52,10 @@ Researchflow Application / Worker
 
 当前对外 API 由 [SRV-CTR-001](../../server/contracts/SRV-CTR-001-researchflow-http-api.md) 定义，核心操作为：
 
-- 创建 Run：`POST /api/v1/researchflow/runs`
-- 查询 Run：`GET /api/v1/researchflow/runs/{run_ref}`
-- 取消 Run：`POST /api/v1/researchflow/runs/{run_ref}/cancel`
-- 读取授权领域结果：`GET /api/v1/researchflow/runs/{run_ref}/results`（仅在对应结果读取依赖装配时注册）
+- 创建 Run：`POST /api/researchflow/runs`
+- 查询 Run：`GET /api/researchflow/runs/{run_ref}`
+- 取消 Run：`POST /api/researchflow/runs/{run_ref}/cancel`
+- 读取授权领域结果：`GET /api/researchflow/runs/{run_ref}/results`（仅在对应结果读取依赖装配时注册）
 
 Researchflow Run/Stage 状态和当前授权领域结果不是旧版完整 RunResult 的等价替代。WebUI 必须如实呈现当前返回内容，不得伪造 Attempt、事件流、旧报告字段或完整报告。完整报告输出契约与 Projector 装配仍属于独立后续任务。
 

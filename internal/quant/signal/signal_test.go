@@ -33,15 +33,14 @@ func readSignalGolden(t *testing.T) []byte {
 
 func validSignal() Signal {
 	return Signal{
-		SignalID:               "signal-quant-trend-20261126-0001",
-		Symbol:                 "600000.SH",
-		Direction:              DirectionLong,
-		Status:                 StatusCandidate,
-		StrategyRef:            "quant.trend.close_only",
-		SystemAsOf:             "2026-11-26T07:05:00Z",
-		TradeDate:              "2026-11-26",
-		EvidenceRefs:           []string{"quant_result:trend:sha256:0a1b2c3d"},
-		StrategyRuleSetVersion: "quant-trend-close-only/1.0.0",
+		SignalID:     "signal-quant-trend-20261126-0001",
+		Symbol:       "600000.SH",
+		Direction:    DirectionLong,
+		Status:       StatusCandidate,
+		StrategyRef:  "quant.trend.close_only",
+		SystemAsOf:   "2026-11-26T07:05:00Z",
+		TradeDate:    "2026-11-26",
+		EvidenceRefs: []string{"quant_result:trend:sha256:0a1b2c3d"},
 	}
 }
 
@@ -100,7 +99,6 @@ func TestSignalValidateMatchesSchemaOnStructuralViolations(t *testing.T) {
 		"nil evidence":               func(s *Signal) { s.EvidenceRefs = nil },
 		"duplicate evidence":         func(s *Signal) { s.EvidenceRefs = []string{"ref", "ref"} },
 		"blank evidence":             func(s *Signal) { s.EvidenceRefs = []string{""} },
-		"missing rule set version":   func(s *Signal) { s.StrategyRuleSetVersion = "" },
 	}
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {

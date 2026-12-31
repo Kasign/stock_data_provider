@@ -111,11 +111,11 @@ Worker 使用独立调度间隔和批次限制；Unknown 使用稳定游标分�
 
 路由由 Server 挂在 Owner Session 下，复用 Host/Origin/CSRF 与 Session 认证：
 
-- `GET /api/v1/owner/notification/channels/{channel_ref}`
-- `POST /api/v1/owner/notification/channels/{channel_ref}/versions`
-- `POST /api/v1/owner/notification/subscriptions`
-- `GET /api/v1/owner/notification/subscriptions/{subscription_id}`
-- `PUT /api/v1/owner/notification/subscriptions/{subscription_id}/versions`
+- `GET /api/owner/notification/channels/{channel_ref}`
+- `POST /api/owner/notification/channels/{channel_ref}/versions`
+- `POST /api/owner/notification/subscriptions`
+- `GET /api/owner/notification/subscriptions/{subscription_id}`
+- `PUT /api/owner/notification/subscriptions/{subscription_id}/versions`
 
 写操作采用 `expected_current_version` CAS。Owner 身份、创建时间等不可变字段由 Server/Application 管理，不接受客户端覆盖。
 

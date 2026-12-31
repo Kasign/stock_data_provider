@@ -11,7 +11,7 @@ LLM 具备 Provider Port、Responses JSON/SSE Adapter、Schema 校验、Usage/�
 
 真实调用点已存在且唯一：`internal/researchflow/reportprojector/projector.go` 的 `generateExplanation`，由 `report.research`（`output_kind=complete_report`）终态投影触发。模型解释是 non-authoritative，未配置或调用失败只记 `explanation_status=unconfigured/failed`，不阻断报告。
 
-自检能力已统一到 `internal/server/llmtransport/probe.go`（`BuildProbeRequest` / `EvaluateProbe`）：CLI `make llm-gateway-check` 与 Owner 端点 `POST /api/v1/owner/runtime-config/llm-probe` 共用同一实现，不再各写一份。
+自检能力已统一到 `internal/server/llmtransport/probe.go`（`BuildProbeRequest` / `EvaluateProbe`）：CLI `make llm-gateway-check` 与 Owner 端点 `POST /api/owner/runtime-config/llm-probe` 共用同一实现，不再各写一份。
 
 ## 当前卡点
 

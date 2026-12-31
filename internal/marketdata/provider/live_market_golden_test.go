@@ -91,7 +91,6 @@ type liveCrossMarketSample struct {
 }
 
 type liveCrossMarketFixture struct {
-	SchemaVersion int                     `json:"schema_version"`
 	WorkflowRunID int64                   `json:"workflow_run_id"`
 	SourceCommit  string                  `json:"source_commit"`
 	CapturedAt    string                  `json:"captured_at"`
@@ -236,7 +235,7 @@ func TestLiveCrossMarketGoldenDailyBarsRemainNotComparableWhenDegraded(t *testin
 	if err := json.Unmarshal(content, &fixture); err != nil {
 		t.Fatalf("decode cross-market golden fixture: %v", err)
 	}
-	if fixture.SchemaVersion != 1 || fixture.WorkflowRunID != 41042950111 ||
+	if fixture.WorkflowRunID != 41042950111 ||
 		fixture.SourceCommit != "720f2fc685376e29452ce3742ba398ff79089a03" ||
 		fixture.CapturedAt == "" || len(fixture.Markets) != 2 {
 		t.Fatalf("cross-market fixture provenance is incomplete: %+v", fixture)

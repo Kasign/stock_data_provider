@@ -225,7 +225,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
     values.forEach((decision, index) => {
       appendResultCard(document, grid, decision.signal_id || (title + " " + (index + 1)), resultPairs(decision, [
         ["允许", "allowed"], ["阻断/通过原因", "reasons"],
-        ["规则 ID", "rule_ids"], ["规则版本", "rule_refs"]
+        ["规则 ID", "rule_ids"], ["规则引用", "rule_refs"]
       ]), decision.allowed === true ? "允许" : decision.allowed === false ? "阻断" : "未报告",
       decision.allowed === true ? "is-allowed" : decision.allowed === false ? "is-blocked" : "");
     });
@@ -240,7 +240,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
         ["信号 ID", "signal_id"], ["数量", "quantity"], ["参考价格", "reference_price"],
         ["止损价", "stop_price"], ["目标价", "target_price"],
         ["最早执行时间", "earliest_execute_at"], ["过期时间", "expire_at"],
-        ["风险预算", "risk_budget"], ["成本估算", "cost_estimate"], ["规则版本", "rule_version"]
+        ["风险预算", "risk_budget"], ["成本估算", "cost_estimate"]
       ]), "计划 " + (index + 1));
     });
   } else {
@@ -261,7 +261,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
 
   const executionGrid = createResultSection(document, root, "执行评估");
   const execution = result.execution_assessment || {};
-  appendResultCard(document, executionGrid, "评估模型", resultPairs(execution, [["模型版本", "model_version"], ["警告", "warnings"]]));
+  appendResultCard(document, executionGrid, "评估模型", resultPairs(execution, [["警告", "warnings"]]));
   const orders = Array.isArray(execution.orders) ? execution.orders : [];
   if (orders.length) {
     orders.forEach((order, index) => {

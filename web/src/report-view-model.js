@@ -1,7 +1,7 @@
 // 完整报告视图模型：负责结构校验、字段投影和引用索引，不操作 DOM。
 import { buildReportReferenceIndex } from "./report-reference-index.js";
 //
-// 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须符合 2.5.0 的 complete 或 diagnostic 形态。它与 researchflow-result-view.js 的
+// 边界：本模块只接受 /runs/{ref}/result 返回的完整报告包络，且 `report` 必须符合当前 complete 或 diagnostic 形态。它与 researchflow-result-view.js 的
 // 授权领域结果视图互斥：完整报告展示结论与 Risk，诊断报告只展示真实执行摘要，不生成结论。
 // 任何结构不合约的响应一律
 // fail-closed 拒绝，不做“尽力渲染”。
@@ -146,7 +146,6 @@ function projectRisk(value) {
   if (!(risk.status in RISK_STATUS)) throw fail("risk_decision.status 不受支持");
   if (!nonEmptyString(risk.decision_id)) throw fail("risk_decision.decision_id 必须非空");
   parseISO(risk.system_as_of, "risk_decision.system_as_of");
-  if (!nonEmptyString(risk.rule_set_version)) throw fail("risk_decision.rule_set_version 必须非空");
   parseISO(risk.evaluated_at, "risk_decision.evaluated_at");
   const reasons = risk.reasons;
   if (!Array.isArray(reasons) || reasons.length === 0) throw fail("risk_decision.reasons 必须是非空数组");
@@ -166,7 +165,7 @@ function projectRisk(value) {
     };
   });
   return {
-    status: risk.status, decisionId: risk.decision_id, ruleSetVersion: risk.rule_set_version,
+    status: risk.status, decisionId: risk.decision_id,
     evaluatedAt: risk.evaluated_at, systemAsOf: risk.system_as_of,
     inputRefs: stringList(risk.input_refs, "risk_decision.input_refs"), reasons: mappedReasons
   };

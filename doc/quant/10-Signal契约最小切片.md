@@ -1,6 +1,6 @@
 # 10 · Signal 契约最小切片（QNT-CTR-006）
 
-- 状态：**契约 1.0.0 已建立（2026-11-26，`deferred`）**；只完成 Schema/Golden/强类型 DTO 与一致性测试，未新增 Stage、未落库、未建立 Run 关联。
+- 状态：**当前 Signal 契约已建立（`deferred`）**；只完成 Schema/Golden/强类型 DTO 与一致性测试，未新增 Stage、未落库、未建立 Run 关联。策略身份只保留 `strategy_ref`，不携带策略规则版本号。
 - 范围：为 1.4 的 Risk 评估提供"可机读的交易候选"输入对象，替掉旧链自然语言 `CandidateSignal` 作为机器契约的用法。
 - 关联：`旧Analysis退役执行清单.md` 1.4、`doc/quant/09-risk-tradability硬门禁切片与前置.md`、`doc/quant/07` 第 89 行（自然语言规则不适合作为跨模块契约）、DEC-PLAT-002-059、登记簿 QNT-CTR-006。
 
@@ -30,7 +30,6 @@ reference_price(float64) / evidence_refs / attributes
 | `system_as_of` | string | RFC3339Nano UTC `Z`；拒绝偏移时区与尾部冗余零 |
 | `trade_date` | string | `YYYY-MM-DD`；Schema 校验形状，Go 补充真实日历日期 |
 | `evidence_refs` | array\<string\> | 非空、去重、每项非空；指向已授权 Quant 结果（如 TrendResult result_id） |
-| `strategy_rule_set_version` | string | 产出该信号的策略规则集版本 |
 
 ### 2.1 刻意不做的三件事
 
@@ -54,14 +53,13 @@ reference_price(float64) / evidence_refs / attributes
 | `reference_price` | — | 不迁移（价格另行授权读取，避免复权口径歧义） |
 | `evidence_refs` | `evidence_refs` | 保留并收紧：必须非空、去重 |
 | `attributes` | — | 不迁移（开放 map 会破坏 closed 契约） |
-| — | `strategy_rule_set_version` | 新增：策略规则集版本，与 Risk 的 `rule_set_version` 分层 |
 
 ## 4. 实现落点
 
 - `internal/quant/signal/signal.go`：强类型 DTO、`Validate`、`NewSignal`（复制切片，避免别名）。
-- `doc/quant/schema/QNT-CTR-006-signal-1.0.0.schema.json`：Draft 2020-12，`additionalProperties: false`，全部字段 required。
-- `doc/quant/golden/signal/signal-1.0.0.golden.json`：long + candidate 正例。
-- 测试（`signal_test.go`）：Golden↔Schema↔DTO 三方一致；14 类结构违规必须**同时**被 Schema 与 DTO 拒绝（防止两套判定漂移）；额外字段只由 Schema 拒绝；`2026-02-30` 这类"形状合法但日历不存在"的日期由 Go 拒绝（Schema 表达能力边界，非漂移）。
+- `doc/quant/schema/QNT-CTR-006-signal.schema.json`：Draft 2020-12，`additionalProperties: false`，全部字段 required。
+- `doc/quant/golden/signal/signal.golden.json`：long + candidate 正例。
+- 测试（`signal_test.go`）：Golden↔Schema↔DTO 三方一致；12 类结构违规必须**同时**被 Schema 与 DTO 拒绝（防止两套判定漂移）；额外字段只由 Schema 拒绝；`2026-02-30` 这类"形状合法但日历不存在"的日期由 Go 拒绝（Schema 表达能力边界，非漂移）。
 
 ## 5. 验证
 

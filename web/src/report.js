@@ -143,7 +143,6 @@ function buildResearchflowReportMarkdown(report) {
   lines.push("", "## 风险结论", "");
   lines.push("- 决策：" + valueText(risk.status));
   lines.push("- 决策 ID：" + valueText(risk.decision_id));
-  lines.push("- 规则集版本：" + valueText(risk.rule_set_version));
   lines.push("- 分析时点：" + valueText(risk.system_as_of));
   lines.push("- 评估时间：" + valueText(risk.evaluated_at));
   lines.push("- 输入引用：" + valueText(risk.input_refs));
@@ -269,23 +268,23 @@ export function buildRunResultMarkdown(result = {}) {
   ], (item, index) => (item.symbol || "标的未报告") + " · " + (item.direction || "方向未报告") + " · " + (item.strategy_id || ("信号 " + (index + 1))));
   pushCollection(lines, "可交易性检查", result.tradability, [
     ["信号 ID", "signal_id"], ["允许", "allowed"], ["原因", "reasons"],
-    ["规则 ID", "rule_ids"], ["规则版本", "rule_refs"]
+    ["规则 ID", "rule_ids"], ["规则引用", "rule_refs"]
   ]);
   pushCollection(lines, "风险检查", result.risk, [
     ["信号 ID", "signal_id"], ["允许", "allowed"], ["原因", "reasons"],
-    ["规则 ID", "rule_ids"], ["规则版本", "rule_refs"]
+    ["规则 ID", "rule_ids"], ["规则引用", "rule_refs"]
   ]);
   pushCollection(lines, "交易计划", result.plans, [
     ["信号 ID", "signal_id"], ["标的", "symbol"], ["方向", "side"], ["数量", "quantity"],
     ["参考价格", "reference_price"], ["止损价", "stop_price"], ["目标价", "target_price"],
     ["最早执行时间", "earliest_execute_at"], ["过期时间", "expire_at"],
-    ["风险预算", "risk_budget"], ["成本估算", "cost_estimate"], ["规则版本", "rule_version"]
+    ["风险预算", "risk_budget"], ["成本估算", "cost_estimate"]
   ], (item, index) => (item.symbol || "标的未报告") + " · " + (item.side || ("计划 " + (index + 1))));
   pushCollection(lines, "计划拒绝原因", result.planning_rejections, [
     ["信号 ID", "signal_id"], ["拒绝原因", "reasons"]
   ]);
   lines.push("", "## 执行评估", "");
-  pushFields(lines, execution, [["模型版本", "model_version"], ["执行警告", "warnings"]]);
+  pushFields(lines, execution, [["执行警告", "warnings"]]);
   pushCollection(lines, "执行订单评估", execution.orders, [
     ["信号 ID", "signal_id"], ["状态", "status"], ["请求数量", "requested_quantity"],
     ["已成交数量", "filled_quantity"], ["剩余数量", "remaining_quantity"], ["原因", "reason"]

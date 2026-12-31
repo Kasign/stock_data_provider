@@ -154,7 +154,6 @@ func TestTradabilityRuleSetIsValidAndBlockIsRequired(t *testing.T) {
 	if set.Rules[0].Severity != SeverityBlock || !set.Rules[0].Required {
 		t.Fatalf("rule = %+v, want block + required", set.Rules[0])
 	}
-	// 规则集版本是契约身份，不能被随意改动而不同步 Decision。
 }
 
 // 门禁输入刻意不承载状态、评分或模型建议：结构上没有覆盖入口，

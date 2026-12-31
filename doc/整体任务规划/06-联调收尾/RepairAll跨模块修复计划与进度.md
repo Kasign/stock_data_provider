@@ -1,3 +1,11 @@
+## 2026-12-31 RiskDecision 消费者与当前文档路径清理
+
+- 当前 RiskDecision 已不再输出 `rule_set_version`。完整报告页面、Markdown 导出、Registry 测试夹具和风险通知模板已改为读取当前字段。
+- Signal 当前契约删除 `strategy_rule_set_version`。
+- Notification 配置管理文档、Researchflow 迁移盘点和部署清单改为当前 `/api/...` 路径，并去掉请求体中的 `schema_version`。
+- 跨市场 live golden 夹具删除仅用于夹具格式识别的 `schema_version`。
+- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Notification 投递计划冻结的模板/订阅/渠道配置版本。
+
 ## 2026-12-31 内部技术版本清理续扫
 
 - 根路径健康信息不再返回 `api_version`，Researchflow 入口改为当前 `/api/researchflow/runs`。
@@ -5,7 +13,7 @@
 - Owner Session Golden 路径去掉 `/api/v1` 前缀；浏览器登录夹具不再携带 `schema_version`。
 - Quant Result 关联契约删除未再读取的 `SchemaVersion` 字段；Indicator/Trend 测试夹具去掉已删除的 `calculation_version` / `algorithm_version`。
 - WebUI 完整报告、领域结果和旧分析导出不再展示算法版本、计算版本、因子版本和策略版本。
-- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Risk `RuleSetVersion`、Notification 投递计划冻结的模板/订阅/渠道配置版本。
+- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Notification 投递计划冻结的模板/订阅/渠道配置版本。
 
 ---
 

@@ -12,15 +12,16 @@ import (
 // 背景：RiskDecision 的评估对象是"某个待执行的候选交易"；早期模型曾把它叫
 // CandidateSignal，其 EntryRule/ExitRule/InvalidationRule 是自然语言，
 // 不适合作为跨模块机器契约（doc/quant/07 第 89 行），因此新契约只保留
-// 可机读的身份、方向、时点、证据与规则版本，不承载交易规则文本与价格：
+// 可机读的身份、方向、时点与证据，不承载交易规则文本与价格：
 //   - 价格由 Risk/Planner 另行读取授权 Snapshot，避免在 Signal 里重复表达并绑定复权口径；
 //   - direction 与 status 是两个独立枚举，不互相推导，也不由 TrendResult 自动投射。
 //
 // 本包只做结构契约与校验，不做策略评估、不做 I/O、不落库、不装配 Stage。
+// 策略身份只保留 strategy_ref；执行定义由所属 Run 输入快照确定，不携带策略规则版本号。
 
 var ErrInvalidSignal = errors.New("invalid quant signal")
 
-// Direction 是信号方向。v1 只有 long（建立多头候选）与 close（平掉多头候选），
+// Direction 是信号方向。当前只有 long（建立多头候选）与 close（平掉多头候选），
 // 不引入 short：A 股融券能力与规则未进入本契约。
 type Direction string
 
@@ -51,9 +52,6 @@ type Signal struct {
 	SystemAsOf   string    `json:"system_as_of"`
 	TradeDate    string    `json:"trade_date"`
 	EvidenceRefs []string  `json:"evidence_refs"`
-	// StrategyRuleSetVersion 是产出该信号的策略规则集版本；与 RiskDecision 的
-	// rule_set_version 属不同语义层，禁止互相填充或直接转换。
-	StrategyRuleSetVersion string `json:"strategy_rule_set_version"`
 }
 
 // Validate 校验结构、枚举、时间规范与证据非空。
@@ -62,8 +60,7 @@ func (s Signal) Validate() error {
 	if !canonicalIdentity(s.SignalID) || !canonicalIdentity(s.Symbol) ||
 		!validDirection(s.Direction) || !validStatus(s.Status) ||
 		!canonicalIdentity(s.StrategyRef) ||
-		!canonicalUTCTimestamp(s.SystemAsOf) || !canonicalTradeDate(s.TradeDate) ||
-		!canonicalIdentity(s.StrategyRuleSetVersion) {
+		!canonicalUTCTimestamp(s.SystemAsOf) || !canonicalTradeDate(s.TradeDate) {
 		return ErrInvalidSignal
 	}
 	if len(s.EvidenceRefs) == 0 {

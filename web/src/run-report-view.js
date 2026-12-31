@@ -321,7 +321,7 @@ export function renderRunReportView({ document, view, runStatusLabel, runSummary
   appendBadge(document, riskHeader, RISK_STATUS[view.risk.status],
     view.risk.status === "pass" ? "positive" : view.risk.status === "reject" ? "negative" : "warning");
   const decision = document.createElement("span");
-  decision.textContent = "规则集 " + view.risk.ruleSetVersion + " · 决策 " + view.risk.decisionId;
+  decision.textContent = "决策 " + view.risk.decisionId;
   riskHeader.append(decision);
   risk.body.append(riskHeader);
   appendKeyValueLines(document, risk.body, [

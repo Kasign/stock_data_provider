@@ -178,7 +178,7 @@ test("exports complete Researchflow report source and risk detail fields", () =>
     conclusion: { text: "研究结论" },
     explanation_status: "absent",
     risk_decision: {
-      status: "reject", decision_id: "risk_1", rule_set_version: "rules/2",
+      status: "reject", decision_id: "risk_1",
       system_as_of: "2026-12-11T15:59:59Z", evaluated_at: "2026-12-11T15:58:00Z",
       input_refs: ["q_1"],
       reasons: [{
@@ -200,7 +200,7 @@ test("exports complete Researchflow report source and risk detail fields", () =>
     },
     limitations: []
   });
-  for (const value of ["规则集版本：rules/2", "观测值：31", "预期范围：0-20", "规则引用：rule\\_1",
+  for (const value of ["决策 ID：risk\\_1", "观测值：31", "预期范围：0-20", "规则引用：rule\\_1",
     "处理建议代码：reduce\\_exposure", "上下文版本：3", "Quant 快照引用：",
     "News ID：news\\_1", "原文链接：https://example.com/news", "结果 ID：q\\_1"]) {
     assert.ok(markdown.includes(value), "缺少导出字段 " + value + "\\n" + markdown);

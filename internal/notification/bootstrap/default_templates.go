@@ -35,14 +35,14 @@ func defaultTemplateDefinitions() []template.Definition {
 		},
 		{
 			TemplateID: "quant-risk-decision-changed", Version: 1,
-			EventType:    "quant.risk_decision.changed",
-			Format:       template.FormatText,
-			BodyTemplate: "风险决策 {{.decision_id}} 状态变更为 {{.current_status}}，规则集版本：{{.rule_set_version}}，评估时间：{{.evaluated_at}}。",
+			EventType: "quant.risk_decision.changed",
+			Format:    template.FormatText,
+			// 当前风险事件 Payload 只包含决策身份、状态和时间，不再绑定已删除的规则集版本。
+			BodyTemplate: "风险决策 {{.decision_id}} 状态变更为 {{.current_status}}，评估时间：{{.evaluated_at}}。",
 			VariableBindings: map[string]string{
-				"decision_id":      "/decision_id",
-				"current_status":   "/current_status",
-				"rule_set_version": "/rule_set_version",
-				"evaluated_at":     "/evaluated_at",
+				"decision_id":    "/decision_id",
+				"current_status": "/current_status",
+				"evaluated_at":   "/evaluated_at",
 			},
 		},
 	}

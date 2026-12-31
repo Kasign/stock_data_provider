@@ -243,11 +243,9 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 
 ```json
 {
-  "schema_version": "1.0.0",
   "expected_current_version": null,
   "policy_version": "cross-sectional-research-v1",
   "policy": {
-    "schema_version": "1.0.0",
     "status": "approved",
     "allowed_subjects": ["principal:service:quant"],
     "allowed_purposes": ["quant_analysis"],

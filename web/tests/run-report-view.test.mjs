@@ -62,7 +62,6 @@ function validReport(overrides = {}) {
     risk_decision: {
       decision_id: "risk_1",
       status: "pass",
-      rule_set_version: "risk-rules/1.0.0",
       evaluated_at: "2026-12-05T05:59:00Z",
       system_as_of: "2026-12-05T06:00:00Z",
       reasons: [{ code: "risk_ok", severity: "info", status: "not_triggered", safe_message: "风险通过", evidence_refs: ["ev_1"], observed_value: 12.5, expected_range: "0-20" }],
