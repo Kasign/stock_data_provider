@@ -570,10 +570,10 @@ func TestExplanationInputUsesNaturalLanguageAndPreservesEvidenceIdentity(t *test
 func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 	asOf := projectionRequest().SystemAsOf
 	decision := quantrisk.Decision{
-		DecisionID:     "risk-decision-1",
-		Status:         quantrisk.DecisionReject,
-		EvaluatedAt:    asOf.Format(time.RFC3339Nano),
-		SystemAsOf:     asOf.Format(time.RFC3339Nano),
+		DecisionID:  "risk-decision-1",
+		Status:      quantrisk.DecisionReject,
+		EvaluatedAt: asOf.Format(time.RFC3339Nano),
+		SystemAsOf:  asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
 			Code:         "tradability_unverified",
 			Severity:     quantrisk.SeverityBlock,
@@ -1050,8 +1050,8 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	asOf := projectionRequest().SystemAsOf
 	riskDecision := quantrisk.Decision{
 		DecisionID: "risk-decision-1", Status: quantrisk.DecisionReject,
-		EvaluatedAt:    asOf.Add(time.Minute).Format(time.RFC3339Nano),
-		SystemAsOf:     asOf.Format(time.RFC3339Nano),
+		EvaluatedAt: asOf.Add(time.Minute).Format(time.RFC3339Nano),
+		SystemAsOf:  asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
 			Code: "tradability_unverified", Severity: quantrisk.SeverityBlock,
 			Status: quantrisk.ReasonTriggered, SafeMessage: "可交易性硬门禁已触发",
