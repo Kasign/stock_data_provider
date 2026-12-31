@@ -847,7 +847,7 @@ func fromDomainEvent(value researchevent.ResearchEvent) ResearchEvent {
 		ImpactHypothesisRefs:   cloneStrings(value.ImpactHypothesisRefs),
 		InvalidationConditions: cloneStrings(value.InvalidationConditions), Uncertainty: cloneStrings(value.Uncertainty),
 		SourceTimes:     make([]EventSourceTime, len(value.SourceTimes)),
-		DerivedFromRefs:              fromDomainEventRefs(value.DerivedFromRefs),
+		DerivedFromRefs: fromDomainEventRefs(value.DerivedFromRefs),
 	}
 	for i, v := range value.SourceTimes {
 		out.SourceTimes[i] = EventSourceTime{EvidenceRef: v.EvidenceRef, TimeType: string(v.TimeType), Value: v.Value, AssertedBy: v.AssertedBy, Confidence: cloneFloat(v.Confidence), ConfidenceMethod: cloneString(v.ConfidenceMethod), ConfidenceMethodVersion: cloneString(v.ConfidenceMethodVersion), Notes: cloneString(v.Notes)}
