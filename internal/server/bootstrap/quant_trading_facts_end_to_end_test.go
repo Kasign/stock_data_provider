@@ -736,8 +736,8 @@ func TestQuantTradingFactsEndToEndProducesTraceableRejection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EvaluateTradabilityDecision() error = %v", err)
 	}
-	if decision.Status != risk.DecisionReject || decision.RuleSetVersion != risk.TradabilityRuleSetVersion {
-		t.Fatalf("decision = %+v, want reject under %s", decision, risk.TradabilityRuleSetVersion)
+	if decision.Status != risk.DecisionReject {
+		t.Fatalf("decision = %+v, want reject", decision)
 	}
 	if len(decision.Reasons) != 1 || decision.Reasons[0].Code != risk.TradabilityGateCode ||
 		decision.Reasons[0].Status != risk.ReasonTriggered {

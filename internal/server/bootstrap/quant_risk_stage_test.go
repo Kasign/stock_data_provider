@@ -43,7 +43,6 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 			ResultStatus: "rejected", MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 			Decision: risk.Decision{
 				DecisionID: "risk_decision_1", Status: risk.DecisionReject,
-				RuleSetVersion: risk.TradabilityRuleSetVersion,
 				EvaluatedAt:    "2026-11-25T15:00:00Z", SystemAsOf: "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
 					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
@@ -54,8 +53,7 @@ func validQuantRiskStageAdapterStub() *quantRiskContractAdapterStub {
 			},
 		},
 		quality: quantstage.RiskQualitySummary{
-			RuleSetVersion: risk.TradabilityRuleSetVersion,
-			QualityStatus:  "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}
