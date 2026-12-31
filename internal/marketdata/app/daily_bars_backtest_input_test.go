@@ -289,9 +289,8 @@ func TestBuildDailyBarsBacktestSnapshotVerifiesIndependentWarmupEvidence(t *test
 	if err := result.Verify(); err != nil {
 		t.Fatalf("Verify() rejected valid warm-up evidence: %v", err)
 	}
-	if len(result.Payload.Warmup.Sources) != 1 ||
-		result.Payload.Warmup.Sources[0].SourceVersion != "eastmoney-stock-api-v1" {
-		t.Fatalf("warm-up must retain the provider source version: %+v", result.Payload.Warmup.Sources)
+	if len(result.Payload.Warmup.Sources) != 1 || result.Payload.Warmup.Sources[0].SourceVersion != nil {
+		t.Fatal("unknown provider source version must remain unknown rather than copying the interface version")
 	}
 	schema := compileDailyBarsCloseSeriesSchema(t, "DATA-CTR-009-daily-bars-backtest-payload.schema.json")
 	payloadJSON, err := json.Marshal(result.Payload)

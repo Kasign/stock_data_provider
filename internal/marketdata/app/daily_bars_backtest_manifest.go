@@ -263,9 +263,11 @@ func canonicalBacktestSources(in []DailyBarsBacktestSource) ([]DailyBarsBacktest
 	out := append([]DailyBarsBacktestSource(nil), in...)
 	for i, s := range out {
 		if !validDailyBarsCloseSeriesNonBlank(s.SourceRef) ||
-			!validDailyBarsCloseSeriesNonBlank(s.SourceVersion) {
+			(s.SourceVersion != nil && !validDailyBarsCloseSeriesNonBlank(*s.SourceVersion)) ||
+			!validDailyBarsCloseSeriesNonBlank(s.ProviderInterfaceVersion) {
 			return nil, fmt.Errorf("backtest source %d is invalid", i)
 		}
+		out[i].SourceVersion = cloneDailyBarsCloseSeriesString(s.SourceVersion)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SourceRef < out[j].SourceRef })
 	for i := 1; i < len(out); i++ {
@@ -279,7 +281,7 @@ func validateBacktestSourceBinding(p DailyBarsBacktestPayload, sources []DailyBa
 	declared := make(map[string]string, len(sources))
 	used := make(map[string]bool, len(sources))
 	for _, s := range sources {
-		declared[s.SourceRef] = s.SourceVersion
+		declared[s.SourceRef] = s.ProviderInterfaceVersion
 	}
 	for i, b := range p.Bars {
 		v, ok := declared[b.SourceRef]
@@ -363,11 +365,11 @@ func validateBacktestWarmup(p DailyBarsBacktestPayload) error {
 	previousSource := ""
 	for _, source := range w.Sources {
 		if !validDailyBarsCloseSeriesNonBlank(source.SourceRef) ||
-			!validDailyBarsCloseSeriesNonBlank(source.SourceVersion) ||
+			!validDailyBarsCloseSeriesNonBlank(source.ProviderInterfaceVersion) ||
 			(previousSource != "" && source.SourceRef <= previousSource) {
 			return errors.New("backtest warm-up sources must be valid, unique and sorted")
 		}
-		declared[source.SourceRef] = source.SourceVersion
+		declared[source.SourceRef] = source.ProviderInterfaceVersion
 		previousSource = source.SourceRef
 	}
 	tradingDateSet := make(map[string]bool, len(w.TradingDates))
@@ -432,7 +434,14 @@ func equalBacktestSources(a, b []DailyBarsBacktestSource) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].SourceRef != b[i].SourceRef || a[i].SourceVersion != b[i].SourceVersion {
+		if a[i].SourceRef != b[i].SourceRef || a[i].ProviderInterfaceVersion != b[i].ProviderInterfaceVersion {
+			return false
+		}
+		if a[i].SourceVersion == nil || b[i].SourceVersion == nil {
+			if a[i].SourceVersion != nil || b[i].SourceVersion != nil {
+				return false
+			}
+		} else if *a[i].SourceVersion != *b[i].SourceVersion {
 			return false
 		}
 	}
