@@ -98,7 +98,7 @@ func TestResearchEventLifecycleOutboxFailureRollsBackEventVersion(t *testing.T) 
 		SubjectRefs: []string{"security:600000"}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0", DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
+		Uncertainty: []string{}, DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := repo.Append(ctx, previous); err != nil {
 		t.Fatalf("append Event v1: %v", err)
@@ -158,7 +158,7 @@ func TestResearchOutboxClaimRetryAndConfirmation(t *testing.T) {
 		EventID: eventID, EventVersion: 1, EventType: "integration_fixture", Title: "Outbox delivery fixture",
 		Status: researchevent.StatusDetected, SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now, ImpactHypothesisRefs: []string{},
-		InvalidationConditions: []string{}, Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		InvalidationConditions: []string{}, Uncertainty: []string{},
 		DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := repo.AppendWithLifecycle(ctx, value, nil, "corr_integration"); err != nil {
@@ -247,7 +247,7 @@ func TestResearchOutboxConcurrentClaimsDoNotDuplicateLease(t *testing.T) {
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0", DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
+		Uncertainty: []string{}, DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := repo.AppendWithLifecycle(ctx, value, nil, "corr_concurrent_claim"); err != nil {
 		t.Fatalf("append Event and Outbox: %v", err)
@@ -608,7 +608,7 @@ func TestResearchSQLRepositoriesAppendAndReadVersions(t *testing.T) {
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: cutoff, SystemAsOf: cutoff,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0", DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
+		Uncertainty: []string{}, DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := eventRepo.Append(ctx, eventV1); err != nil {
 		t.Fatalf("append Event v1: %v", err)
@@ -939,7 +939,7 @@ func TestResearchAppendRejectsAggregateHeadWithMissingLatestVersion(t *testing.T
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		Uncertainty: []string{},
 		DerivedFromRefs: []researchevent.ResearchEventRef{{EventID: eventID, EventVersion: 1}},
 		SourceTimes:     []researchevent.EventSourceTime{},
 	}
@@ -987,7 +987,7 @@ func TestResearchOutboxRejectsExpiredLeaseEvenWithBackdatedActionTime(t *testing
 		EventID: eventID, EventVersion: 1, EventType: "integration_fixture", Title: "Expired lease fixture",
 		Status: researchevent.StatusDetected, SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now, ImpactHypothesisRefs: []string{},
-		InvalidationConditions: []string{}, Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		InvalidationConditions: []string{}, Uncertainty: []string{},
 		DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := repo.AppendWithLifecycle(ctx, value, nil, "corr_expired_lease"); err != nil {

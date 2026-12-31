@@ -125,7 +125,6 @@ func TestResearchOutboxRelayMariaDB(t *testing.T) {
 		ImpactHypothesisRefs:         []string{},
 		InvalidationConditions:       []string{},
 		Uncertainty:                  []string{},
-		TimeNormalizationRuleVersion: "1.0.0",
 		SourceTimes:                  []researchapp.EventSourceTime{},
 		DerivedFromRefs:              []researchapp.EventRef{},
 	})

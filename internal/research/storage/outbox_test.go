@@ -17,7 +17,7 @@ func TestBuildResearchLifecycleEnvelopeKeepsStablePublicationIdentity(t *testing
 		SubjectRefs: []string{"security:600000"}, EvidenceRefs: []string{"ev_1"},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		Uncertainty: []string{},
 		SourceTimes: []researchevent.EventSourceTime{}, DerivedFromRefs: []researchevent.ResearchEventRef{},
 	}
 	next := previous
@@ -88,7 +88,7 @@ func TestBuildResearchLifecycleCreatedEnvelopeMatchesFirstVersionContract(t *tes
 		SubjectRefs: []string{"security:600000"}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		Uncertainty: []string{},
 		SourceTimes: []researchevent.EventSourceTime{}, DerivedFromRefs: []researchevent.ResearchEventRef{},
 	}
 	envelope, payload, err := buildResearchLifecycleCreatedEnvelope(value, nil, "corr_parent_123", now)
@@ -121,7 +121,7 @@ func TestBuildResearchLifecycleEnvelopeRejectsInvalidCorrelationID(t *testing.T)
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		Uncertainty: []string{},
 		SourceTimes: []researchevent.EventSourceTime{}, DerivedFromRefs: []researchevent.ResearchEventRef{},
 	}
 	if _, _, err := buildResearchLifecycleCreatedEnvelope(value, nil, "client supplied id", now); err == nil {

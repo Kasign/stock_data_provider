@@ -38,7 +38,7 @@ func TestResearchOutboxExpiredLeaseCanBeReclaimedAndFenced(t *testing.T) {
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{}, TimeNormalizationRuleVersion: "1.0.0",
+		Uncertainty: []string{},
 		DerivedFromRefs: []researchevent.ResearchEventRef{}, SourceTimes: []researchevent.EventSourceTime{},
 	}
 	if err := eventRepo.AppendWithLifecycle(ctx, value, nil, "corr_expired_lease"); err != nil {
