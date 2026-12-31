@@ -787,7 +787,7 @@ func TestClaimAndEventRejectMissingOrNonPITEvidenceReferences(t *testing.T) {
 		SystemObservedAt: now, SystemAsOf: now, ImpactHypothesisRefs: []string{},
 		InvalidationConditions: []string{}, Uncertainty: []string{},
 		DerivedFromRefs: []EventRef{},
-		SourceTimes: []EventSourceTime{{EvidenceRef: "ev_missing", TimeType: string(researchevent.TimeSystemObservedAt), Value: now, AssertedBy: "news"}},
+		SourceTimes:     []EventSourceTime{{EvidenceRef: "ev_missing", TimeType: string(researchevent.TimeSystemObservedAt), Value: now, AssertedBy: "news"}},
 	})
 	if err == nil {
 		t.Fatal("Event with missing Research Evidence must be rejected")
