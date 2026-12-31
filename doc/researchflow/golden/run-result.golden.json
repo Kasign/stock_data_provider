@@ -38,7 +38,6 @@
   "risk_decision": {
     "decision_id": "risk-1",
     "status": "pass",
-    "rule_set_version": "risk-v1",
     "evaluated_at": "2026-12-04T08:00:00Z",
     "system_as_of": "2026-12-04T08:00:00Z",
     "reasons": [

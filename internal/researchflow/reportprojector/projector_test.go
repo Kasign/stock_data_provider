@@ -572,7 +572,6 @@ func TestExplanationInputPreservesRiskRejectConstraint(t *testing.T) {
 	decision := quantrisk.Decision{
 		DecisionID:     "risk-decision-1",
 		Status:         quantrisk.DecisionReject,
-		RuleSetVersion: "qnt-risk-tradability/1.0.0",
 		EvaluatedAt:    asOf.Format(time.RFC3339Nano),
 		SystemAsOf:     asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
@@ -1051,7 +1050,6 @@ func TestProjectRunResultAllowsNoNewsWhenQuantAndRiskAreAvailable(t *testing.T) 
 	asOf := projectionRequest().SystemAsOf
 	riskDecision := quantrisk.Decision{
 		DecisionID: "risk-decision-1", Status: quantrisk.DecisionReject,
-		RuleSetVersion: "qnt-risk-tradability/1.0.0",
 		EvaluatedAt:    asOf.Add(time.Minute).Format(time.RFC3339Nano),
 		SystemAsOf:     asOf.Format(time.RFC3339Nano),
 		Reasons: []quantrisk.Reason{{
