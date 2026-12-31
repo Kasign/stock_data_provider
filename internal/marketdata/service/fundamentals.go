@@ -540,7 +540,7 @@ func (s *DataService) Fundamentals(ctx context.Context, rawSymbol string, year, 
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	key := fmt.Sprintf("md:v2:fundamentals:%s:%d:%d", symbol, year, quarter)
+	key := fmt.Sprintf("md:fundamentals:%s:%d:%d", symbol, year, quarter)
 	if data, ok, cacheErr := s.cache.Get(ctx, key); cacheErr == nil && ok {
 		var cached model.FundamentalsSnapshot
 		if json.Unmarshal(data, &cached) == nil {

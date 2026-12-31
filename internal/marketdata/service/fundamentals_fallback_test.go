@@ -271,7 +271,7 @@ func TestFundamentalsUnknownQualityMetricsAreReturnedOnlyAfterFallbackExhaustion
 	}
 }
 
-func TestFundamentalsOldUnknownMetricsCacheDoesNotBlockProviderFallback(t *testing.T) {
+func TestFundamentalsInvalidUnknownCacheDoesNotBlockProviderFallback(t *testing.T) {
 	legacy := unknownFundamentalsFallbackSnapshot("baostock")
 	legacy.FetchedAt = time.Now().UTC()
 	encoded, err := json.Marshal(legacy)
@@ -279,7 +279,7 @@ func TestFundamentalsOldUnknownMetricsCacheDoesNotBlockProviderFallback(t *testi
 		t.Fatal(err)
 	}
 	mem := newMemoryCache()
-	mem.values["md:v1:fundamentals:600519.SH:2026:2"] = encoded
+	mem.values["md:fundamentals:600519.SH:2026:2"] = encoded
 	usableSnapshot := validFundamentalsSnapshotForTest()
 	usableSnapshot.Source = "tushare"
 	usable := &fundamentalsFallbackTestProvider{name: "tushare", snapshot: usableSnapshot}
