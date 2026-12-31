@@ -21,7 +21,6 @@
     "invalidation_conditions",
     "uncertainty",
     "source_times",
-    "time_normalization_rule_version",
     "derived_from_refs"
   ],
   "properties": {
@@ -134,10 +133,6 @@
       "items": {
         "$ref": "#/$defs/EventSourceTime"
       }
-    },
-    "time_normalization_rule_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$"
     },
     "derived_from_refs": {
       "type": "array",
