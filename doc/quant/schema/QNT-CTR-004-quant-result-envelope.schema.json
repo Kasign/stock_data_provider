@@ -186,7 +186,7 @@
               "const": "factor_research"
             },
             "payload": {
-              "$ref": "#/$defs/factor_research_payload_v2"
+              "$ref": "#/$defs/factor_research_payload"
             }
           },
           "required": [
@@ -1721,7 +1721,7 @@
         }
       }
     },
-    "factor_research_payload_v2": {
+    "factor_research_payload": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "$id": "QNT-CTR-007-factor-research-payload-2.0.0",
       "title": "Quant Factor Research Payload",

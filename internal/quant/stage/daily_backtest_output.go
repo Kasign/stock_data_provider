@@ -19,9 +19,8 @@ const (
 
 // DailyBacktestSource 保留回测输入的行情来源证据。
 type DailyBacktestSource struct {
-	SourceRef                string  `json:"source_ref"`
-	SourceVersion            *string `json:"source_version,omitempty"`
-	ProviderInterfaceVersion string  `json:"provider_interface_version"`
+	SourceRef     string `json:"source_ref"`
+	SourceVersion string `json:"source_version"`
 }
 
 // DailyBacktestCoverage 保存回测输入的覆盖证据。
@@ -112,7 +111,7 @@ func ValidateDailyBacktestOutputJSON(raw json.RawMessage) error {
 		return errors.New("daily backtest output identity or input evidence is invalid")
 	}
 	for _, source := range output.Sources {
-		if strings.TrimSpace(source.SourceRef) == "" {
+		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.SourceVersion) == "" {
 			return errors.New("daily backtest source provenance is invalid")
 		}
 	}

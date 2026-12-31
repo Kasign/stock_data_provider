@@ -372,14 +372,13 @@
             "minLength": 1
           },
           "source_version": {
-            "type": "string"
-          },
-          "provider_interface_version": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [
-          "source_ref"
+          "source_ref",
+          "source_version"
         ]
       }
     },

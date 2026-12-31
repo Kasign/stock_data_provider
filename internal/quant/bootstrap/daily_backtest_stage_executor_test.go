@@ -182,8 +182,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 		StartDate: "2026-01-01", EndDate: "2026-01-09", AdjustmentBasis: "none",
 		SystemAsOf: formatStageSystemAsOf(asOf),
 		Sources: []quantcontract.DailyBarsBacktestSource{{
-			SourceRef: "source_backtest_test", SourceVersion: stringPointer("v1"),
-			ProviderInterfaceVersion: "1.0.0",
+			SourceRef: "source_backtest_test", SourceVersion: "v1",
 		}},
 		PayloadFingerprint: strings.Repeat("b", 64),
 		Payload: quantcontract.DailyBarsBacktestPayload{
@@ -199,8 +198,7 @@ func newDailyBacktestStageFixture(t *testing.T, degraded bool) (*dailyBacktestSt
 				CalendarQualityReasons: []string{}, TradingDates: warmupDates,
 				CoverageEvidence: warmupCoverage,
 				Sources: []quantcontract.DailyBarsBacktestSource{{
-					SourceRef: "source_backtest_test", SourceVersion: stringPointer("v1"),
-					ProviderInterfaceVersion: "1.0.0",
+					SourceRef: "source_backtest_test", SourceVersion: "v1",
 				}},
 				Bars: warmupBars, ExcludedBars: []quantcontract.DailyBarsBacktestExcludedBar{}, Warnings: []string{},
 			},

@@ -33,7 +33,7 @@ func TestValidateDailyBacktestOutputJSONAcceptsCompletePersistableLedger(t *test
 		Symbol:      "600036.SH", StartDate: "2026-01-05", EndDate: "2026-01-07",
 		SystemAsOf: "2026-01-07T00:00:00Z", SnapshotRef: "snapshot_test",
 		ManifestFingerprint: "manifest-fingerprint", PayloadFingerprint: "payload-fingerprint",
-		Sources:         []DailyBacktestSource{{SourceRef: "eastmoney", ProviderInterfaceVersion: "1.0.0"}},
+		Sources:         []DailyBacktestSource{{SourceRef: "eastmoney", SourceVersion: "eastmoney-stock-api-v1"}},
 		AdjustmentBasis: "none", QualityStatus: "valid",
 		CoverageEvidence: DailyBacktestCoverage{
 			CalendarQualityStatus: "valid", ExpectedTradingDays: 3, RequestedLimit: 100,
