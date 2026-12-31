@@ -939,7 +939,7 @@ func TestResearchAppendRejectsAggregateHeadWithMissingLatestVersion(t *testing.T
 		SubjectRefs: []string{}, EvidenceRefs: []string{},
 		SystemObservedAt: now, SystemAsOf: now,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{},
-		Uncertainty: []string{},
+		Uncertainty:     []string{},
 		DerivedFromRefs: []researchevent.ResearchEventRef{{EventID: eventID, EventVersion: 1}},
 		SourceTimes:     []researchevent.EventSourceTime{},
 	}
