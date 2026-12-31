@@ -57,7 +57,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			return nil, err
 		}
 	}
-	legacyHandler := router.Handler()
+	baseHandler := router.Handler()
 	mux := http.NewServeMux()
 	if ownerSession == nil {
 		// No Owner Session means no browser identity is available; retain the
@@ -67,7 +67,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 				return nil, err
 			}
 		}
-		legacyHandler = router.Handler()
+		baseHandler = router.Handler()
 	} else {
 		ownerHandler, err := newOwnerSessionHTTPHandler(ownerSession, ownerSessionCookie(ownerSession))
 		if err != nil {
@@ -159,7 +159,7 @@ func newHTTPHandler(authenticator *platformsecurity.Authenticator, health, marke
 			mux.Handle("/api/researchflow/runs/", researchflowHandler)
 		}
 	}
-	mux.Handle("/", legacyHandler)
+	mux.Handle("/", baseHandler)
 	return mux, nil
 }
 
