@@ -1,3 +1,24 @@
+## 2026-12-31 内部技术版本清理复核与集成验收
+
+本轮清理只移除内部实现版本，不删除真实业务修订、安全策略身份或外部数据源版本。
+
+- Quant：移除策略算法/计算内部版本字段，策略定义只保留当前结构；测试夹具不再携带 `strategy_version`。
+- Data：移除标准化实现版本与复权算法内部版本；DailyBars 统一使用当前 Reader、Snapshot 和 Schema。
+- Researchflow：移除模板内部版本字段，使用当前模板定义与 Output Registry 内容指纹；报告 L3 测试统一读取无版本名称的 `quant-research-parameters.golden.json`。
+- API：当前路由不使用 `/api/vN` 兼容前缀；OpenAPI 描述不再称 DailyBars 为 v2。
+- 数据库：未保留 Migration Runner、Migration History 或版本化 SQL 文件；服务启动时直接执行当前模块 Schema。并发 Worker 初始化使用 MariaDB advisory lock 串行化 DDL。
+- 保留的版本语义：Provider `source_version`、DailyBars/Fundamental 的真实数据修订、News 内容修订、Data/News 授权策略版本、Owner 凭据撤销版本及 Risk `RuleSetVersion`。这些分别用于外部来源识别、PIT 数据事实、内容修订、安全授权与规则集身份，不属于内部软件兼容版本。
+
+### 本轮集成验收
+
+- Required Checks：通过。
+- Integration CI：通过，包括根模块 MariaDB 测试、StockQA、Data PIT fallback、Quant Storage、News/Research/Researchflow、Worker Bootstrap 双进程并发启动、Quant Research L3、WebUI 单测与 Docker 构建。
+- Go Test Suite：通过，包括根模块与 Market Data Race Detector、Research/Researchflow 单测、Race、Vet 及 MariaDB 生命周期测试。
+
+本轮验证提交：`d023878c15be931866127f295918913607d04353`。
+
+---
+
 ## 2026-12-30 Data 日线接口单一化补充
 
 - **DailyBars 双轨接口清理**：将 Data 的 `DailyBarsV2Reader` / `DailyBarsV2Snapshot` 收敛为唯一的 `DailyBarsReader` / `DailyBarsSnapshot`；删除 Bootstrap 独立 V2 Reader 字段，横截面研究、回测快照、Close Series 与 StockQA 统一通过当前 Reader。保留 PIT 截止、覆盖率证据、同次评估的交易日历引用和复权方法信息。

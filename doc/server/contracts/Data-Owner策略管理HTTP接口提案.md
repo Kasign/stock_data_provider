@@ -1,16 +1,18 @@
-# Data Owner 策略管理 HTTP API 契约提案
+# 历史提案：Data Owner 策略管理 HTTP API（已被当前实现取代）
 
-- 契约编号建议：SRV-CTR-003
-- 状态：DRAFT（已完成方案评审；DailyBars、Security Status Facts、Order Book Facts 的部分路由已有实现，但多数据类契约/OpenAPI/Schema/Golden 尚未齐备；纳入项目级登记簿并冻结前，不视为正式公开契约）
-- 最近代码核验：2026-11-30，`repair_all`；Server 代码基线 `2b578d04a08aa5ec887ba0fdc45a4520ef02c1d5`
+> **当前状态（2026-12-31）**：本提案已被当前实现取代。当前接口以 `doc/server/openapi/data-owner-policy.openapi.yaml` 和 `internal/server/bootstrap/data_policy_http.go` 为准；当前 Data 授权策略版本与发布审计由现有 Schema 直接创建。本文只保留设计背景，不再作为当前路由、依赖版本或数据库迁移方案的依据。
+
+- 历史草案编号：原建议 SRV-CTR-003，未作为当前契约编号
+- 状态：SUPERSEDED（2026-12-31）。仅保留设计演进背景，不作为当前 API、Schema 或数据库结构的实施依据。
+- 历史代码核验基线：2026-11-30；该基线已被当前 `repair_all` 分支取代。
 - 生产方：Root Server（Owner Session HTTP Handler、路由、依赖装配）
 - 领域 Owner：Data（策略模型、校验、版本 CAS、发布审计）
 - 消费方：WebUI Owner 管理页面；不供 Quant/Researchflow 作为数据读取 API 使用
-- 依赖：SRV-CTR-002 1.2.0（freeze-ready）、PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003、GOV-CTR-003、GOV-CTR-004、GOV-CTR-006
+- 历史依赖记录：SRV-CTR-002、PLAT-CTR-001、PLAT-CTR-002、PLAT-CTR-003、GOV-CTR-003、GOV-CTR-004、GOV-CTR-006；不代表当前契约版本要求。
 
 ## 1. 设计目标与边界
 
-为 Data 已有的 DailyBars v2 Snapshot 授权策略提供唯一 Root Server 管理入口。策略管理属于 Owner 管理控制面，沿用项目现有 /api/owner/** 命名空间。
+为 Data 已有的 DailyBars Snapshot 授权策略提供唯一 Root Server 管理入口。策略管理属于 Owner 管理控制面，沿用项目现有 /api/owner/** 命名空间。
 
 URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner 所有，也不意味着 Owner Session 自动获得 Data 读取权限。Owner Session 只证明浏览器 Owner 身份；Data Application 继续独立验证可信 Principal、策略内容和 CAS。
 
@@ -56,7 +58,7 @@ URL 中的 owner 表示管理控制面资源，不表示策略资源归 Owner �
 - approved：按主体、用途、Scope 白名单和生效时间判定访问。
 - revoked：拒绝所有访问。
 
-首版不定义 restricted 和 pending：当前授权 Evaluator 对 restricted 与 approved 没有独立行为，pending 也没有配套审批状态机。保留这些枚举会造成 UI/操作者误判。将来若有真正的审批流或限制维度，再通过明确的 Schema 版本升级引入。
+首版不定义 restricted 和 pending：当前授权 Evaluator 对 restricted 与 approved 没有独立行为，pending 也没有配套审批状态机。保留这些枚举会造成 UI/操作者误判。将来若有真正的审批流或限制维度，再通过更新当前 Schema 引入。
 
 其他规则：
 1. 空主体或用途集合不产生隐式 allow-all。
@@ -123,7 +125,7 @@ POST /api/owner/data/daily-bars-access-policy/versions
 
 现有 Platform SecurityAuditEvent / Server SecurityAuditWriter 只记录受限安全事件字段，无法完整表达策略版本前后关系，因此不复用其表来承载领域审计。
 
-Data Migration V9 增加 Data 自有 append-only 发布审计记录，至少包含：
+当前 Schema 初始化创建 Data 自有 append-only 发布审计记录表，至少包含：
 - policy_type、policy_ref
 - previous_policy_version（首次发布为 null）
 - new_policy_version
@@ -151,7 +153,7 @@ Data Migration V9 增加 Data 自有 append-only 发布审计记录，至少包�
 - Owner Session 已启用：Data Policy Owner Application 必须成功装配；缺失时 Server 启动失败，不允许静默跳过路由。
 - Server 只负责认证、Request Context、HTTP DTO/错误映射和装配；不得复制策略规则或直接操作 Data 表。
 - Handler 必须通过已认证 Request Context 调用 Data Application，保留可信 Principal 与 Request ID。
-- Data Store/Migration 由 Root Server 统一资源和 Migration Registry 管理，不创建第二套连接池或独立 Data 服务。
+- Data Store 与当前 Schema 初始化由 Root Server 统一资源管理，不创建第二套连接池或独立 Data 服务。
 
 ## 10. 验收
 
@@ -163,7 +165,7 @@ Data Migration V9 增加 Data 自有 append-only 发布审计记录，至少包�
 - [ ] 首次发布、连续 CAS、并发 CAS、过期 CAS、版本 ID 重用、撤销、撤销后重新开放。
 - [ ] 版本记录、current pointer、发布审计在同一事务；审计失败不允许部分成功。
 - [ ] Server Owner Session 启用时 Data Policy Application 装配失败会阻止启动。
-- [ ] 完整 Go/Race/Vet、MariaDB Migration/Repository、HTTP、Integration CI。
+- [ ] 完整 Go/Race/Vet、MariaDB Schema/Repository、HTTP、Integration CI。
 
 ## 11. 未纳入首版
 

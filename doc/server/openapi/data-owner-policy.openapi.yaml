@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SRV-CTR-003 Data Owner Policy Management API
   version: current
-  description: Owner Session only management API for immutable Data access policy versions across DailyBars v2, security status facts, order-book facts and cross-sectional research snapshots.
+  description: Owner Session only management API for immutable Data access policy versions across DailyBars, security status facts, order-book facts and cross-sectional research snapshots.
 servers:
   - url: /
 security: []
@@ -10,7 +10,7 @@ paths:
   /api/owner/data/daily-bars-access-policy:
     get:
       operationId: getDailyBarsAccessPolicy
-      summary: Read current DailyBars v2 access policy
+      summary: Read current DailyBars access policy
       security:
         - OwnerSessionCookie: []
       parameters:
