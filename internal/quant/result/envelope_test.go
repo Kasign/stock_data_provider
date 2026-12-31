@@ -39,10 +39,10 @@ func validTrendPayload(t *testing.T) TrendPayload {
 func validRiskPayload(t *testing.T) RiskPayload {
 	t.Helper()
 	value := risk.Decision{
-		DecisionID:     "risk-decision-001",
-		Status:         risk.DecisionReject,
-		EvaluatedAt:    "2026-11-09T01:00:00Z",
-		SystemAsOf:     "2026-11-09T00:59:00Z",
+		DecisionID:  "risk-decision-001",
+		Status:      risk.DecisionReject,
+		EvaluatedAt: "2026-11-09T01:00:00Z",
+		SystemAsOf:  "2026-11-09T00:59:00Z",
 		Reasons: []risk.Reason{{
 			Code:         "HARD_GATE",
 			Severity:     risk.SeverityBlock,

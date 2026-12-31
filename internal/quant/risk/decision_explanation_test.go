@@ -58,9 +58,9 @@ func TestDecisionRejectsNonCanonicalExplanationFields(t *testing.T) {
 func TestDecisionExplanationFieldsAreDeepCopied(t *testing.T) {
 	original := validDecisionWithExplanations()
 	decision, err := NewDecision(DecisionInput{
-		DecisionID:     original.DecisionID,
-EvaluatedAt: original.EvaluatedAt,
-		SystemAsOf: original.SystemAsOf, Reasons: original.Reasons, InputRefs: original.InputRefs,
+		DecisionID:  original.DecisionID,
+		EvaluatedAt: original.EvaluatedAt,
+		SystemAsOf:  original.SystemAsOf, Reasons: original.Reasons, InputRefs: original.InputRefs,
 	})
 	if err != nil {
 		t.Fatalf("build decision: %v", err)

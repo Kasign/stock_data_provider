@@ -92,10 +92,10 @@ func newStrategyRunFactorEnvelope(t *testing.T, securityID, tradeDate, systemAsO
 func newStrategyRunRiskEnvelope(t *testing.T, securityID, tradeDate, systemAsOf string) result.Envelope {
 	t.Helper()
 	decision, err := result.NewRiskPayload(risk.Decision{
-		DecisionID:     "risk-decision-strategy-run-fixture",
-		Status:         risk.DecisionUnknown,
-		EvaluatedAt:    "2026-12-21T15:00:01Z",
-		SystemAsOf:     systemAsOf,
+		DecisionID:  "risk-decision-strategy-run-fixture",
+		Status:      risk.DecisionUnknown,
+		EvaluatedAt: "2026-12-21T15:00:01Z",
+		SystemAsOf:  systemAsOf,
 		Reasons: []risk.Reason{{
 			Code: "fixture_missing_fact", Severity: risk.SeverityBlock,
 			Status: risk.ReasonUnknown, SafeMessage: "fixture risk fact is unknown",
