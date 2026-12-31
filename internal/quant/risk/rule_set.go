@@ -65,9 +65,6 @@ func BuildDecisionForRuleSet(set RuleSet, input DecisionInput) (Decision, error)
 	if err := set.Validate(); err != nil {
 		return Decision{}, err
 	}
-	if input.RuleSetVersion != set.Version {
-		return Decision{}, fmt.Errorf("%w: decision version does not match rule set", ErrInvalidRuleSet)
-	}
 
 	provided := make(map[string]Reason, len(input.Reasons))
 	for _, reason := range input.Reasons {
