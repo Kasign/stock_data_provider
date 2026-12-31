@@ -1548,7 +1548,7 @@ test("平级导航的无障碍名称与未接入能力状态清晰", () => {
   const quantNavStart = html.indexOf('data-view="quant"');
   const quantNavEnd = html.indexOf("</button>", quantNavStart);
   const quantNav = quantNavStart >= 0 && quantNavEnd >= 0 ? html.slice(quantNavStart, quantNavEnd) : "";
-  assert.match(quantNav, /title="策略版本管理与单证券日线回测已接入">策略与回测已接入/);
+  assert.match(quantNav, /title="策略管理与单证券日线回测已接入">策略与回测已接入/);
   assert.doesNotMatch(quantNav, />待接入</);
   assert.match(html, /nav-link-state/);
   assert.match(stylesheet, /nav-link-state/);

@@ -1076,14 +1076,8 @@ async function createTask(event) {
         feedback.textContent = "当前策略评估 Stage 只接入量化摘要模板；完整报告暂不支持同时选择策略。";
         return;
       }
-      const [strategyRef, rawVersion, ...extra] = selectedStrategy.split("|");
-      const strategyVersion = Number(rawVersion);
-      if (extra.length || !strategyRef || !Number.isSafeInteger(strategyVersion) || strategyVersion < 1) {
-        throw new Error("所选策略引用或版本无效，请刷新策略列表后重新选择。");
-      }
-      runInput.strategyRef = strategyRef;
-      runInput.strategyVersion = strategyVersion;
-      // 策略指标由 Server 从固定版本派生；空列表是占位，不代表策略没有因子规则。
+      runInput.strategyRef = selectedStrategy;
+      // 服务端根据本次 Run 保存的策略定义推导所需指标。
       runInput.factorCodes = [];
     }
     if (!runInput.asOfDate) {

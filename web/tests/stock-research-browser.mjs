@@ -224,9 +224,9 @@ try {
       // 创建走 Owner Session：幂等键在 body，CSRF 由内存 token 通过 header 发送。
       if (url.pathname === "/api/researchflow/runs" && route.request().method() === "POST") {
         const payload = route.request().postDataJSON();
-        assert.equal(payload.schema_version, "1.1.0");
+        assert.equal("schema_version" in payload, false);
         assert.equal(payload.template_ref, "quant.research");
-        assert.equal(payload.template_version, "1.4.1");
+        assert.equal("template_version" in payload, false);
         assert.deepEqual(payload.input_snapshot_refs, []);
         assert.ok(typeof payload.idempotency_key === "string" && payload.idempotency_key.length > 0, "创建命令必须包含幂等键");
         assert.equal(payload.parameters.stages["quant.sma20"].symbol, "000001.SZ", "研究页创建 Run 必须补交易所后缀");

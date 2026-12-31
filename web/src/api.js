@@ -703,7 +703,7 @@ export function createQuantResearchRun(settings, input, signalOrOptions, options
   return createResearchflowRun(settings, command, signalOrOptions, options);
 }
 
-// 创建单证券日线回测 Run；策略版本和成本假设由调用方明确提交。
+// 创建单证券日线回测 Run；策略引用和成本假设由调用方明确提交。
 export function createQuantBacktestRun(settings, input, signalOrOptions, options = {}) {
   let command;
   try {

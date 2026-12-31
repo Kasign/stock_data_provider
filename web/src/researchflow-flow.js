@@ -185,7 +185,7 @@ function buildResearchCommand(template, input = {}, extraStages = {}) {
 }
 
 /**
- * 构造 quant.research 单标的 CreateRun 命令（create-run-request 1.1.0）；可选传入精确策略版本。
+ * 构造 quant.research 单标的 CreateRun 命令，可通过 strategyRef 选择策略。
  * @param {object} input
  * @param {string} input.symbol 六位代码.交易所后缀，如 600519.SH
  * @param {string} input.idempotencyKey 幂等键（只进 body）

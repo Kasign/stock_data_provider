@@ -54,7 +54,7 @@
           <button class="nav-link" type="button" data-view="watchlist" aria-label="自选股" title="自选股"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.9l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 10l5.8-.8z"/></svg></span><span>自选股</span></button>
           <button class="nav-link" type="button" data-view="research" aria-label="研究中心" title="研究中心"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5.8A1.8 1.8 0 0 1 7.3 4h6.6l4.6 4.6v9.6a1.8 1.8 0 0 1-1.8 1.8H7.3a1.8 1.8 0 0 1-1.8-1.8z"/><path d="M13.9 4v4.6h4.6"/><path d="M8.8 12.5h6.4"/><path d="M8.8 16h4.2"/></svg></span><span>研究中心</span></button>
           <button class="nav-link" type="button" data-view="screening" aria-label="选股" title="选股"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16l-6.2 7.1v6.2l-3.6 1.8v-8z"/></svg></span><span>选股</span><span class="nav-link-state" title="当前仅支持已加载分页的本地条件筛选">本地筛选</span></button>
-          <button class="nav-link" type="button" data-view="quant" aria-label="策略与回测" title="策略与回测"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 16.8l4.4-4.6 3.4 2.8 4.2-5.2 4.8 3.2"/><path d="M3.6 20.2h16.8"/><circle cx="8" cy="12.2" r="1.1"/></svg></span><span>策略与回测</span><span class="nav-link-state" title="策略版本管理与单证券日线回测已接入">策略与回测已接入</span></button>
+          <button class="nav-link" type="button" data-view="quant" aria-label="策略与回测" title="策略与回测"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 16.8l4.4-4.6 3.4 2.8 4.2-5.2 4.8 3.2"/><path d="M3.6 20.2h16.8"/><circle cx="8" cy="12.2" r="1.1"/></svg></span><span>策略与回测</span><span class="nav-link-state" title="策略管理与单证券日线回测已接入">策略与回测已接入</span></button>
           <button class="nav-link" type="button" data-view="chat" aria-label="问股" title="问股"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 11.6a7.6 7.6 0 0 1-11 6.8l-4.9 1.2 1.3-4.8A7.6 7.6 0 1 1 20.4 11.6z"/><path d="M9 11.5h6"/><path d="M9 14.6h3.6"/></svg></span><span>问股</span><span class="nav-link-state" title="问股 API 已接入，登录 Owner Session 后使用">API已接入</span></button>
           <button class="nav-link" type="button" data-view="learn" aria-label="学习中心" title="学习中心"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11.4 6.2A2.4 2.4 0 0 0 9 3.8H4.4A1.4 1.4 0 0 0 3 5.2v13.4a1.4 1.4 0 0 0 1.4 1.4H9a2.4 2.4 0 0 1 2.4 2.4z"/><path d="M12.6 6.2A2.4 2.4 0 0 1 15 3.8h4.6A1.4 1.4 0 0 1 21 5.2v13.4a1.4 1.4 0 0 1-1.4 1.4H15a2.4 2.4 0 0 0-2.4 2.4z"/></svg></span><span>学习中心</span><span class="nav-link-state" title="知识内容接口待接入">待接入</span></button>
           <p class="nav-group-label">系统管理</p>
@@ -498,7 +498,7 @@
                 </div>
                 <label class="field"><span>任务类型</span><select id="task-type"><option value="post_market_scan">盘后扫描</option><option value="watchlist_scan">自选股扫描（使用下方清单）</option><option value="position_review" disabled>持仓复核（持仓账本接入后开放）</option></select></label>
                 <label class="field"><span>输出类型</span><select id="task-output-kind"><option value="summary_only">量化摘要（quant.research）</option><option value="complete_report" disabled>完整报告（report.research，含 AI 解释）</option></select><small id="task-output-kind-hint">正在读取服务端模板清单…</small></label>
-                <label class="field"><span>策略（可选）</span><select id="task-strategy"><option value="">不使用策略评估</option></select><small>选择后会将固定策略版本作为可选 Stage 输入；未选择时不执行策略评估。</small></label><button class="button button-secondary" id="refresh-task-strategies" type="button">刷新策略列表</button>
+                <label class="field"><span>策略（可选）</span><select id="task-strategy"><option value="">不使用策略评估</option></select><small>选择策略后，本次任务将按创建时的策略定义评估。</small></label><button class="button button-secondary" id="refresh-task-strategies" type="button">刷新策略列表</button>
                 <label class="field"><span>分析时点（asOfDate）</span><input type="date" id="task-asof-date" /><small id="task-asof-date-hint">默认取最近一个已收盘交易日；只能选择交易日。</small><small id="task-system-asof-hint">信息截止时间：选择交易日后固定为该日 23:59:59（北京时间）。</small></label>
                 <label class="field"><span>幂等键（可选）</span><input id="idempotency-key" maxlength="128" placeholder="留空则由服务器正常创建" /></label>
                 <div class="inline-callout"><strong>能力边界</strong><span>任务只分析输入框中的代码；本地自选股可一键载入，但不会自动同步到服务端。当前没有真实持仓账本，因此“持仓复核”暂不可用。分析结果属于工程 MVP，可能被质量门禁标记为 partial 或阻断，不构成交易建议。</span></div>
@@ -810,7 +810,7 @@
 
         <section class="view" id="quant-view" hidden>
           <div class="page-heading">
-            <div><p class="eyebrow">策略与回测 / 06</p><h1>策略与回测</h1><p class="page-subtitle">策略版本与单证券日线回测已接入。回测结果来自授权日线快照，保留策略版本、成本假设和输入指纹；当前不执行真实交易。</p></div>
+            <div><p class="eyebrow">策略与回测 / 06</p><h1>策略与回测</h1><p class="page-subtitle">使用授权日线快照模拟所选策略，查看成本假设和输入指纹。</p></div>
           </div>
           <div class="subview-tabs" role="tablist" aria-label="策略与回测分区" data-subview-tabs="quant">
             <button class="subview-tab" type="button" role="tab" data-subview="factor" id="quant-tab-factor" aria-controls="quant-panel-factor" aria-selected="true">因子研究</button>
@@ -857,7 +857,7 @@
 
           <section class="subview-panel" id="quant-panel-strategy" role="tabpanel" data-subview-panel="strategy" aria-labelledby="quant-tab-strategy" hidden>
             <section class="panel" aria-labelledby="quant-strategy-list-title">
-              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>策略定义由 Quant 持久化；每次修改都会追加不可变版本。编辑器支持多条 Decimal 指标阈值规则，不生成买卖方向或回测结果。</p></div><div class="panel-actions"><span class="availability-pill is-readonly">服务端持久化</span><button class="button button-secondary" id="quant-strategy-refresh" type="button">刷新列表</button></div></div>
+              <div class="panel-heading"><div><h2 id="quant-strategy-list-title">策略列表</h2><p>保存后更新当前策略定义，已创建的任务继续使用各自的输入快照。编辑器支持多条 Decimal 指标阈值规则，不生成买卖方向或回测结果。</p></div><div class="panel-actions"><span class="availability-pill is-readonly">服务端持久化</span><button class="button button-secondary" id="quant-strategy-refresh" type="button">刷新列表</button></div></div>
               <form id="quant-strategy-form" class="feature-form-grid quant-config-grid">
                 <label class="field"><span>策略名称</span><input id="quant-strategy-name" maxlength="120" required placeholder="例如：20日动量观察" /></label>
                 <div class="quant-strategy-rule-editor">
@@ -873,18 +873,18 @@
                   <button class="button button-secondary" id="quant-strategy-add-exit-rule" type="button">添加退出规则</button>
                 </div>
                 <label class="field"><span>说明</span><input id="quant-strategy-description" maxlength="2000" placeholder="可选，说明策略用途" /></label>
-                <div class="feature-action-row"><span class="field-hint" id="quant-strategy-edit-state">新建策略将创建第 1 个不可变版本。</span><button class="button button-primary" id="quant-strategy-save" type="submit">创建策略</button><button class="button button-secondary" id="quant-strategy-cancel-edit" type="button" hidden>取消编辑</button></div>
+                <div class="feature-action-row"><span class="field-hint" id="quant-strategy-edit-state">新建策略将保存为当前定义。</span><button class="button button-primary" id="quant-strategy-save" type="submit">创建策略</button><button class="button button-secondary" id="quant-strategy-cancel-edit" type="button" hidden>取消编辑</button></div>
                 <p id="quant-strategy-feedback" class="task-error" hidden role="status" aria-live="polite"></p>
               </form>
-              <div class="table-scroll"><table><thead><tr><th>策略</th><th>当前版本</th><th>规则</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="quant-strategy-list-body"><tr><td colspan="5" class="table-empty">正在读取服务端策略列表。</td></tr></tbody></table></div>
+              <div class="table-scroll"><table><thead><tr><th>策略</th><th>规则</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="quant-strategy-list-body"><tr><td colspan="4" class="table-empty">正在读取服务端策略列表。</td></tr></tbody></table></div>
             </section>
           </section>
 
           <section class="subview-panel" id="quant-panel-backtest" role="tabpanel" data-subview-panel="backtest" aria-labelledby="quant-tab-backtest" hidden>
             <section class="panel" aria-labelledby="quant-backtest-config-title">
-              <div class="panel-heading"><div><h2 id="quant-backtest-config-title">单证券日线回测</h2><p>使用服务端授权日线快照和固定策略版本。信号按收盘后计算，成交按下一条可用日线开盘价加减滑点模拟；不代表真实成交。</p></div><span class="availability-pill is-readonly">服务端执行</span></div>
+              <div class="panel-heading"><div><h2 id="quant-backtest-config-title">单证券日线回测</h2><p>使用服务端授权日线快照和创建回测时的策略定义。信号按收盘后计算，成交按下一条可用日线开盘价加减滑点模拟；不代表真实成交。</p></div><span class="availability-pill is-readonly">服务端执行</span></div>
               <form id="quant-backtest-form" class="feature-form-grid quant-config-grid">
-                <label class="field"><span>策略版本</span><select id="quant-backtest-strategy" required><option value="">请先读取策略列表</option></select></label>
+                <label class="field"><span>策略</span><select id="quant-backtest-strategy" required><option value="">请先读取策略列表</option></select></label>
                 <label class="field"><span>证券代码</span><input id="quant-backtest-symbol" required maxlength="9" value="600036.SH" placeholder="例如 600036.SH" /></label>
                 <label class="field"><span>开始日期</span><input id="quant-backtest-start-date" type="date" required /></label>
                 <label class="field"><span>结束日期</span><input id="quant-backtest-end-date" type="date" required /></label>

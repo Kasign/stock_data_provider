@@ -414,7 +414,7 @@ export function bindQuantStrategies({ getSettings }) {
     if (!strategies.length) {
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       cell.className = "table-empty";
       cell.textContent = hasLoaded ? "服务端当前没有策略定义。" : "登录 Owner Session 后读取服务端策略列表。";
       row.append(cell);
@@ -453,7 +453,7 @@ export function bindQuantStrategies({ getSettings }) {
       listBody.replaceChildren();
       const row = document.createElement("tr");
       const cell = document.createElement("td");
-      cell.colSpan = 5;
+      cell.colSpan = 4;
       cell.className = "table-empty";
       cell.textContent = "正在读取服务端策略列表…";
       row.append(cell);

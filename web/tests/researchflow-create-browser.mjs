@@ -41,17 +41,17 @@ const resultsResponse = {
     {
       result_id: "res-ind", result_type: "indicator", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-ind", payload_payload: { indicator_code: "sma20", value: 1680.5 }
+      authorization_ref: "auth-ind", payload: { indicator_code: "sma20", value: 1680.5 }
     },
     {
       result_id: "res-factor", result_type: "factor", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-factor", payload_payload: { factor_code: "momentum_20d", value: 0.081 }
+      authorization_ref: "auth-factor", payload: { factor_code: "momentum_20d", value: 0.081 }
     },
     {
       result_id: "res-trend", result_type: "trend", scope: { symbol: "600519.SH" },
       system_as_of: "2026-11-27", quality_status: "valid", result_status: "succeeded",
-      authorization_ref: "auth-trend", payload_payload: { direction: "up", strength: 0.62 }
+      authorization_ref: "auth-trend", payload: { direction: "up", strength: 0.62 }
     },
     {
       result_id: "res-risk", result_type: "risk", scope: { symbol: "600519.SH" },
@@ -149,10 +149,10 @@ try {
         return json(200, {
 
           items: [{
-            strategy_ref: "strategy_test", current_version: 2,
+            strategy_ref: "strategy_test",
             created_at: "2026-11-20T08:00:00Z", updated_at: "2026-11-22T08:00:00Z",
             name: "20日动量策略", description: "",
-            rule_set_version: "rules.v2", rules: {
+            rules: {
               entry: { combination: "all", rules: [{
                 rule_id: "entry_momentum", metric_code: "momentum_20d",
 
@@ -221,7 +221,7 @@ try {
           run_ref: "run-created-1",
           stage_code: "quant.strategy.evaluate",
           output_type: "quant.strategy_evaluation",
-          output_payload: {
+          payload: {
             run_ref: "run-created-1",
             strategy_ref: "strategy_test",
 
@@ -233,11 +233,10 @@ try {
               { group: "entry", rule_id: "entry_momentum", result_id: "res-factor", result_type: "factor", status: "matched", actual: "0.081" },
               { group: "exit", rule_id: "exit_momentum", result_id: "res-factor", result_type: "factor", status: "matched", actual: "-0.03" }
             ]
-          },
-          quality_summary: { status: "valid", entry_status: "matched", exit_status: "matched", rules: 2 }
+          }
         });
       }
-      const factorRunMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(factor-run-single|factor-run-series)(?:\/(results))?$/);
+      const factorRunMatch = pathname.match(/\/api\/researchflow\/runs\/(factor-run-single|factor-run-series)(?:\/(results))?$/);
       if (factorRunMatch) {
         const series = factorRunMatch[1] === "factor-run-series";
         const runRef = factorRunMatch[1];
@@ -294,7 +293,7 @@ try {
           result_summary: null
         });
       }
-      const runMatch = pathname.match(/\/api\/v1\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
+      const runMatch = pathname.match(/\/api\/researchflow\/runs\/(run-created-1)(?:\/(results))?$/);
       if (runMatch) {
         if (runMatch[2] === "results") {
           resultReads += 1;
@@ -337,8 +336,7 @@ try {
     await page.locator("#idempotency-key").fill("browser-create-key");
     // 策略下拉框采用按需加载；真实用户打开下拉框时会触发 focus 读取。
     await page.locator("#task-strategy").focus();
-    await page.locator("#task-strategy option[value=" + '"strategy_test|2"' + "]").waitFor({ state: "attached" });
-    await page.locator("#task-strategy").selectOption("strategy_test|2");
+    await page.locator("#task-strategy").selectOption("strategy_test");
     await page.locator("#create-task-button").click();
 
     // 创建走新 API；终态后读取降级结果。
@@ -361,18 +359,17 @@ try {
     assert.equal(resultReads, 1, "终态后读取一次授权领域结果");
     assert.equal(legacyCalls, 0, "浏览器全程不得请求旧 Analysis 端点");
 
-    // 创建命令字段符合 create-run-request 1.1.0。
-        assert.equal(lastCreateBody?.template_ref, "quant.research");
-        assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
+    // 创建命令只提交模板引用和选中的策略引用。
+    assert.equal(lastCreateBody?.template_ref, "quant.research");
+    assert.equal(lastCreateBody?.idempotency_key, "browser-create-key");
     assert.deepEqual(lastCreateBody?.input_snapshot_refs, []);
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.risk"]?.symbol, "600519.SH", "六位代码须补交易所后缀");
     assert.equal(lastCreateBody?.parameters?.stages?.["quant.sma20"]?.symbol, "600519.SH");
     assert.deepEqual(lastCreateBody?.parameters?.stages?.["quant.strategy.evaluate"], {
-      strategy_ref: "strategy_test",
-
-    }, "Run must pin the selected immutable strategy version");
+      strategy_ref: "strategy_test"
+    }, "Run must submit the selected strategy reference");
     assert.deepEqual(lastCreateBody?.parameters?.stages?.["quant.factor"]?.factor_codes, [],
-      "browser leaves factor selection to the Server using the pinned strategy version");
+      "browser leaves factor selection to the Server using the selected strategy definition");
 
     // 结果区明确非完整报告，四类结果卡，risk 无 payload。
     const note = await page.locator("#task-result-note").textContent();
