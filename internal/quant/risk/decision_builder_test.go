@@ -7,7 +7,7 @@ import (
 
 func TestNewDecisionDerivesStatusAndCopiesInputs(t *testing.T) {
 	input := DecisionInput{
-		DecisionID: "risk-decision-002",
+		DecisionID:  "risk-decision-002",
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code: "PRICE_LIMIT", Severity: SeverityBlock, Status: ReasonNotTriggered,
@@ -34,7 +34,7 @@ func TestNewDecisionDerivesStatusAndCopiesInputs(t *testing.T) {
 
 func TestNewDecisionFailsClosedForUnknownHardGate(t *testing.T) {
 	input := DecisionInput{
-		DecisionID: "risk-decision-003",
+		DecisionID:  "risk-decision-003",
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonUnknown,
@@ -53,7 +53,7 @@ func TestNewDecisionFailsClosedForUnknownHardGate(t *testing.T) {
 
 func TestNewDecisionRejectsInvalidDTO(t *testing.T) {
 	input := DecisionInput{
-		DecisionID: "risk-decision-004",
+		DecisionID:  "risk-decision-004",
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code: "BAD", Severity: "critical", Status: ReasonNotTriggered,
@@ -68,7 +68,7 @@ func TestNewDecisionRejectsInvalidDTO(t *testing.T) {
 
 func TestNewDecisionPreservesPresentEmptyInputRefs(t *testing.T) {
 	input := DecisionInput{
-		DecisionID: "risk-decision-005",
+		DecisionID:  "risk-decision-005",
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonUnknown,

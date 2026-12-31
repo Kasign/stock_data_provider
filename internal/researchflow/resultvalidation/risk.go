@@ -22,10 +22,10 @@ type RiskReason struct {
 
 // RiskDecision 是 Quant 权威 Decision 的组合只读投影视图，不提供独立校验或输入入口。
 type RiskDecision struct {
-	DecisionID     string       `json:"decision_id"`
-	Status         string       `json:"status"`
-	EvaluatedAt    time.Time    `json:"evaluated_at"`
-	SystemAsOf     time.Time    `json:"system_as_of"`
-	Reasons        []RiskReason `json:"reasons"`
-	InputRefs      []string     `json:"input_refs"`
+	DecisionID  string       `json:"decision_id"`
+	Status      string       `json:"status"`
+	EvaluatedAt time.Time    `json:"evaluated_at"`
+	SystemAsOf  time.Time    `json:"system_as_of"`
+	Reasons     []RiskReason `json:"reasons"`
+	InputRefs   []string     `json:"input_refs"`
 }

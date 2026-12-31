@@ -4,11 +4,11 @@ import "encoding/json"
 
 // DecisionInput 是构造 RiskDecision 所需的调用方事实；Status 不允许由调用方指定。
 type DecisionInput struct {
-	DecisionID     string
-	EvaluatedAt    string
-	SystemAsOf     string
-	Reasons        []Reason
-	InputRefs      []string
+	DecisionID  string
+	EvaluatedAt string
+	SystemAsOf  string
+	Reasons     []Reason
+	InputRefs   []string
 }
 
 // NewDecision 根据已执行规则的结论构造 RiskDecision。
@@ -24,12 +24,12 @@ func NewDecision(input DecisionInput) (Decision, error) {
 	}
 
 	decision := Decision{
-		DecisionID:     input.DecisionID,
-		Status:         AggregateStatus(reasons),
-		EvaluatedAt:    input.EvaluatedAt,
-		SystemAsOf:     input.SystemAsOf,
-		Reasons:        reasons,
-		InputRefs:      refs,
+		DecisionID:  input.DecisionID,
+		Status:      AggregateStatus(reasons),
+		EvaluatedAt: input.EvaluatedAt,
+		SystemAsOf:  input.SystemAsOf,
+		Reasons:     reasons,
+		InputRefs:   refs,
 	}
 	if err := decision.Validate(); err != nil {
 		return Decision{}, err

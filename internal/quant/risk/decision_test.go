@@ -11,10 +11,10 @@ import (
 
 func sampleDecision() Decision {
 	return Decision{
-		DecisionID:     "risk-decision-001",
-		Status:         DecisionUnknown,
-		EvaluatedAt:    "2026-11-09T01:00:00Z",
-		SystemAsOf:     "2026-11-09T00:59:00Z",
+		DecisionID:  "risk-decision-001",
+		Status:      DecisionUnknown,
+		EvaluatedAt: "2026-11-09T01:00:00Z",
+		SystemAsOf:  "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
 			Code:         "INPUT_QUALITY_UNKNOWN",
 			Severity:     SeverityBlock,

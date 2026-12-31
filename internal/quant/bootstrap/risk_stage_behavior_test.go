@@ -52,10 +52,10 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			MissingFactReasons: []string{},
 			BlockingFacts:      []string{"risk_warning_status"},
 			Decision: risk.Decision{
-				DecisionID:     "risk_decision_1",
-				Status:         risk.DecisionReject,
-				EvaluatedAt:    "2026-11-25T15:00:00Z",
-				SystemAsOf:     "2026-11-25T15:00:00Z",
+				DecisionID:  "risk_decision_1",
+				Status:      risk.DecisionReject,
+				EvaluatedAt: "2026-11-25T15:00:00Z",
+				SystemAsOf:  "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
 					Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
 					SafeMessage:  "已核验的风险警示事实触发不可交易门禁",
@@ -65,7 +65,7 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			},
 		},
 		quality: quantstage.RiskQualitySummary{
-			QualityStatus:  "valid", DecisionStatus: "reject", ResultStatus: "rejected",
+			QualityStatus: "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, MissingFactReasons: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},
 	}

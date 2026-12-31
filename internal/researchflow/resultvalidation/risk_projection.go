@@ -58,12 +58,12 @@ func RiskDecisionFromQuantEnvelope(envelope QuantResultEnvelope) (RiskDecision, 
 		return RiskDecision{}, fmt.Errorf("%w: Quant RiskDecision system_as_of does not match Envelope", ErrInvalidRiskDecision)
 	}
 	view := RiskDecision{
-		DecisionID:     decision.DecisionID,
-		Status:         string(decision.Status),
-		EvaluatedAt:    evaluatedAt,
-		SystemAsOf:     systemAsOf,
-		Reasons:        make([]RiskReason, 0, len(decision.Reasons)),
-		InputRefs:      append([]string{}, decision.InputRefs...),
+		DecisionID:  decision.DecisionID,
+		Status:      string(decision.Status),
+		EvaluatedAt: evaluatedAt,
+		SystemAsOf:  systemAsOf,
+		Reasons:     make([]RiskReason, 0, len(decision.Reasons)),
+		InputRefs:   append([]string{}, decision.InputRefs...),
 	}
 	for _, source := range decision.Reasons {
 		reason := RiskReason{

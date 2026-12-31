@@ -52,12 +52,12 @@ type Reason struct {
 // Decision 是 QNT-CTR-004 RiskDecision 的强类型表示。
 // Validate 只校验 DTO 结构；具体规则与 fail-closed 决策由 QNT-010 Application 负责。
 type Decision struct {
-	DecisionID     string         `json:"decision_id"`
-	Status         DecisionStatus `json:"status"`
-	EvaluatedAt    string         `json:"evaluated_at"`
-	SystemAsOf     string         `json:"system_as_of"`
-	Reasons        []Reason       `json:"reasons"`
-	InputRefs      []string       `json:"input_refs"`
+	DecisionID  string         `json:"decision_id"`
+	Status      DecisionStatus `json:"status"`
+	EvaluatedAt string         `json:"evaluated_at"`
+	SystemAsOf  string         `json:"system_as_of"`
+	Reasons     []Reason       `json:"reasons"`
+	InputRefs   []string       `json:"input_refs"`
 }
 
 // Validate 校验 DTO 结构、Reason 唯一性、时间先后和 status 聚合结果，防止绕过 NewDecision 构造入口。

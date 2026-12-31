@@ -60,10 +60,10 @@ func TradabilityRuleSet() RuleSet {
 // 规则执行失败 → block + unknown → unknown。两条路径都不会产生 pass。
 func EvaluateTradabilityGate(ctx context.Context, input TradabilityGateInput) (Decision, error) {
 	return EvaluateRuleSet(ctx, TradabilityRuleSet(), DecisionInput{
-		DecisionID:     input.DecisionID,
-		EvaluatedAt:    input.EvaluatedAt,
-		SystemAsOf:     input.SystemAsOf,
-		InputRefs:      input.InputRefs,
+		DecisionID:  input.DecisionID,
+		EvaluatedAt: input.EvaluatedAt,
+		SystemAsOf:  input.SystemAsOf,
+		InputRefs:   input.InputRefs,
 	}, map[string]RuleEvaluator{
 		TradabilityGateCode: TradabilityGate(input.Facts),
 	})

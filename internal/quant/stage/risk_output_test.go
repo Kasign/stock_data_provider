@@ -26,10 +26,10 @@ func validRiskStageOutput() RiskOutput {
 		MissingFactReasons: []string{},
 		BlockingFacts:      []string{},
 		Decision: risk.Decision{
-			DecisionID:     "risk_decision_1",
-			Status:         risk.DecisionReject,
-			EvaluatedAt:    "2026-11-25T15:00:00Z",
-			SystemAsOf:     "2026-11-25T15:00:00Z",
+			DecisionID:  "risk_decision_1",
+			Status:      risk.DecisionReject,
+			EvaluatedAt: "2026-11-25T15:00:00Z",
+			SystemAsOf:  "2026-11-25T15:00:00Z",
 			Reasons: []risk.Reason{{
 				Code: risk.TradabilityGateCode, Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,
 				SafeMessage:  "可交易性事实不完整，缺失：涨跌停状态；无法确认可交易性",
@@ -122,7 +122,7 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
-		QualityStatus:  "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
+		QualityStatus: "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
 	payload, err := json.Marshal(valid)
