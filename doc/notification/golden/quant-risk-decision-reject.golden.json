@@ -7,7 +7,7 @@
   "subject_ref": "security_600000_SH",
   "idempotency_key": "risk-decision:security_600000_SH:risk_decision_002",
   "correlation_id": "corr_20261106_004",
-  "payload_fingerprint": "caa4508404230586a09900e8a7af83c578ec954961b392a0b78b22547c6e64f8",
+  "payload_fingerprint": "64d6ffb9f27f1ba1f9b2c276a88edad0f3fe7c576f02c2e618a97cdc473c52f1",
   "payload": {
     "source_event_ref": "risk_decision_002",
     "decision_id": "risk_decision_002",

@@ -511,11 +511,6 @@
             "unknown"
           ]
         },
-        "rule_set_version": {
-          "type": "string",
-          "minLength": 1,
-          "pattern": "^\\S(?:[\\s\\S]*\\S)?$"
-        },
         "evaluated_at": {
           "type": "string",
           "format": "date-time",
@@ -589,7 +584,6 @@
       "required": [
         "decision_id",
         "status",
-        "rule_set_version",
         "evaluated_at",
         "system_as_of",
         "reasons",
