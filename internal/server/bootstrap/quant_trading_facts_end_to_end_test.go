@@ -220,7 +220,7 @@ func (store *quantTradingFactsStore) PublishDataAuthorizationPolicyVersion(
 func (store *quantTradingFactsStore) ResolveCurrentDataAuthorizationPolicy(
 	context.Context,
 ) (authorization.CurrentPolicy, error) {
-	current, present := store.policies[authorization.DailyBarsV2PolicyRef]
+	current, present := store.policies[authorization.DailyBarsPolicyRef]
 	if !present {
 		return authorization.CurrentPolicy{}, marketdataapp.ErrDataAuthorizationPolicyNotPublished
 	}
@@ -304,7 +304,7 @@ type quantTradingFactsWrongClassStore struct{ *quantTradingFactsStore }
 func (store *quantTradingFactsWrongClassStore) ResolveCurrentDataAuthorizationPolicyByRef(
 	_ context.Context, _ string,
 ) (authorization.CurrentPolicy, error) {
-	current, present := store.policies[authorization.DailyBarsV2PolicyRef]
+	current, present := store.policies[authorization.DailyBarsPolicyRef]
 	if !present {
 		return authorization.CurrentPolicy{}, marketdataapp.ErrDataAuthorizationPolicyNotPublished
 	}
@@ -776,8 +776,8 @@ func TestQuantTradingFactsEndToEndFailsClosedWithoutFactsPolicy(t *testing.T) {
 func TestQuantTradingFactsEndToEndRejectsPolicyClassMismatch(t *testing.T) {
 	// 只有日线策略被发布；按数据类解析时故意返回日线策略，模拟仓储故障。
 	barsOnly := newQuantTradingFactsStore()
-	barsOnly.policies[authorization.DailyBarsV2PolicyRef] = tradingFactsPolicyForClass(
-		t, authorization.DailyBarsV2PolicyRef, "bars-policy-2026-11", time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
+	barsOnly.policies[authorization.DailyBarsPolicyRef] = tradingFactsPolicyForClass(
+		t, authorization.DailyBarsPolicyRef, "bars-policy-2026-11", time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
 	)
 	store := &quantTradingFactsWrongClassStore{quantTradingFactsStore: barsOnly}
 
