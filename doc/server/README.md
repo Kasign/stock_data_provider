@@ -17,7 +17,7 @@
 - [Owner Session HTTP API 契约（SRV-CTR-002）](./contracts/SRV-CTR-002-owner-session-http-api.md)
 - [Quant 策略 Owner API 契约（SRV-CTR-003）](./contracts/SRV-CTR-003-quant-strategy-owner-api.md) / [OpenAPI](./openapi/quant-strategy.openapi.yaml)
 - [StockQA 会话与问股 Owner API 契约（SRV-CTR-004）](./contracts/SRV-CTR-004-stockqa-conversation-owner-api.md) / [OpenAPI](./openapi/stockqa.openapi.yaml)
-- [Data Owner 策略管理 HTTP 接口提案（DRAFT；与 Quant 策略管理接口不同）](./contracts/Data-Owner策略管理HTTP接口提案.md)
+- [Data Owner 策略管理 HTTP API 历史提案（已取代）](./contracts/Data-Owner策略管理HTTP接口提案.md)；[未登记 OpenAPI 草案](./openapi/data-owner-policy.openapi.yaml) 仅描述现有实现，不占用 SRV-CTR-003。
 - [LLM 网关配置与真实验收手册](./LLM网关配置与真实验收手册.md)
 - [历史架构、Bootstrap、Migration 与 Integration 决议](./任务历史/各个子任务完成状态.md)
 - 项目级契约：doc/contract/ 与 doc/整体任务规划/。
