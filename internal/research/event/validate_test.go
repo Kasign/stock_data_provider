@@ -31,11 +31,38 @@ func validEvent(t *testing.T) ResearchEvent {
 		SystemObservedAt: observed, SystemAsOf: asOf,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{"company retracts guidance"},
 		Uncertainty:                  []string{"guidance may be revised"},
-		TimeNormalizationRuleVersion: "1.0.0", DerivedFromRefs: []ResearchEventRef{},
+		DerivedFromRefs: []ResearchEventRef{},
 		SourceTimes: []EventSourceTime{{
 			EvidenceRef: "evidence:news:0001", TimeType: TimeOccurredAt,
 			Value: occurred, AssertedBy: "news:source:exchange_notice",
 		}},
+	}
+}
+
+func TestResearchEventJSONOmitsInternalTimeRuleVersion(t *testing.T) {
+	value := validEvent(t)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("Marshal() error = %v", err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatalf("Unmarshal raw fields: %v", err)
+	}
+	if _, exists := fields["time_normalization_rule_version"]; exists {
+		t.Fatal("Research Event must not expose an internal time-rule version")
+	}
+	var decoded ResearchEvent
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("current unversioned Event payload should round-trip: %v", err)
+	}
+	fields["time_normalization_rule_version"] = json.RawMessage("\"1.0.0\"")
+	legacyPayload, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(legacyPayload, &decoded); err == nil || !strings.Contains(err.Error(), "unknown field") {
+		t.Fatalf("legacy time-rule version field should be rejected, got %v", err)
 	}
 }
 
@@ -152,13 +179,6 @@ func TestResearchEventNormalizedTimeMustMatchAllSourceEvidence(t *testing.T) {
 		}
 	})
 
-	t.Run("reject unregistered normalization rule version", func(t *testing.T) {
-		value := validEvent(t)
-		value.TimeNormalizationRuleVersion = "2.0.0"
-		if err := value.Validate(); err == nil || !strings.Contains(err.Error(), "unsupported time_normalization_rule_version") {
-			t.Fatalf("unregistered rule version should fail, got %v", err)
-		}
-	})
 }
 
 func TestResearchEventVersionMustAppendAndPreserveLifecycle(t *testing.T) {

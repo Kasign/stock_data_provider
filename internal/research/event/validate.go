@@ -7,9 +7,6 @@ import (
 	"time"
 )
 
-// TimeNormalizationRuleVersionV1 is the first immutable Research Event time rule set.
-const TimeNormalizationRuleVersionV1 = "1.0.0"
-
 func (e ResearchEvent) Validate() error {
 	if err := required("event_id", e.EventID); err != nil {
 		return err
@@ -68,9 +65,6 @@ func (e ResearchEvent) Validate() error {
 	}
 	if e.AvailableAt != nil && e.AvailableAt.After(e.SystemAsOf) {
 		return fmt.Errorf("available_at must not be later than system_as_of")
-	}
-	if e.TimeNormalizationRuleVersion != TimeNormalizationRuleVersionV1 {
-		return fmt.Errorf("unsupported time_normalization_rule_version %q", e.TimeNormalizationRuleVersion)
 	}
 	if e.DerivedFromRefs == nil {
 		return fmt.Errorf("derived_from_refs must be a non-null array")
@@ -148,7 +142,7 @@ func (e ResearchEvent) Validate() error {
 			continue
 		}
 		if item.value == nil {
-			return fmt.Errorf("%s must equal the consensus source_times value under rule %s", item.name, e.TimeNormalizationRuleVersion)
+			return fmt.Errorf("%s must equal the consensus source_times value under the current normalization rule", item.name)
 		}
 		if !consensus.Equal(*item.value) {
 			return fmt.Errorf("%s conflicts with source_times; normalized value must equal the consensus value", item.name)
