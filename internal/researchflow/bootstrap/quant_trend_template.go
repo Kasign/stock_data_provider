@@ -32,7 +32,7 @@ func buildQuantTrendWorkflowTemplate(
 		return template.WorkflowTemplate{}, errors.New("Quant Trend template prerequisites are incomplete")
 	}
 	if registry.Fingerprint() != identity.RegistryFingerprint {
-		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry version mismatch: %q", registry.Fingerprint())
+		return template.WorkflowTemplate{}, fmt.Errorf("Quant Trend Output Registry fingerprint mismatch: %q", registry.Fingerprint())
 	}
 	if _, err := policies.Resolve(resourcepolicy.QuantDailyBarsProvidersRef, identity.ProviderCodes); err != nil {
 		return template.WorkflowTemplate{}, fmt.Errorf("resolve Quant Data Provider ResourcePolicy: %w", err)

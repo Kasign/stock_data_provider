@@ -23,7 +23,7 @@ var (
 var codePattern = regexp.MustCompile(`^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$`)
 
 // PayloadValidator validates one current schema reference. Implementations
-// must not perform remote schema resolution or silently fall back to another version.
+// must not perform remote schema resolution or silently fall back to another output contract.
 type PayloadValidator interface {
 	ValidateJSON(json.RawMessage) error
 }
