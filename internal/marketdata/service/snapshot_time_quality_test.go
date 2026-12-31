@@ -58,7 +58,7 @@ func TestStockBasicCannotClaimValidWithoutProviderSnapshotTime(t *testing.T) {
 	item := &model.StockBasic{
 		Symbol: "600519.SH", Name: "贵州茅台", SecurityType: 1, SecurityTypeLabel: "主板股票",
 		ListingStatus: 1, ListingStatusLabel: "上市", Source: "eastmoney", SourceVersion: "test-v1",
-		FetchedAt: now, QualityStatus: model.QualityValid, NormalizationVer: normalize.Version,
+		FetchedAt: now, QualityStatus: model.QualityValid,
 	}
 	svc := snapshotTimeQualityService()
 	svc.stockBasicProviders = []provider.StockBasicProvider{snapshotTimeStockBasicProvider{item: item}}
