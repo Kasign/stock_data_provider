@@ -269,7 +269,7 @@
 ## 2026-12-22 Researchflow Run 历史跨浏览器恢复
 
 - **代码基线**：分支 `repair_all`，本轮业务代码提交 `8ebbe902e2ba284a188beceac04d05e37592bc87`。本轮只修改 WebUI 与对应验收测试，没有切换分支，也没有修改其他分支。
-- **服务端能力复用**：复用现有 Owner Session 保护的 `GET /api/v1/researchflow/runs` 游标分页接口；不新增历史表、不新增第二套 Run Repository，也不改变 Run/Stage 持久化协议。
+- **服务端能力复用**：复用现有 Owner Session 保护的 `GET /api/researchflow/runs` 游标分页接口；不新增历史表、不新增第二套 Run Repository，也不改变 Run/Stage 持久化协议。
 - **WebUI 改动**：新增 Run 历史 API 封装、响应契约校验、模板/状态/日期/文本筛选和游标分页；最近研究列表从服务端读取，点击 RunRef 后继续复用现有 Run 聚合、Stage、Attempt 和结果读取链。
 - **浏览器状态边界**：研究历史列表不再从 localStorage 读取或写入；localStorage 只保留当前活动 Run 引用作为同一浏览器的便捷入口。切换浏览器后，使用同一 Owner 身份登录即可重新查询服务端历史。工作区导入后不会把旧活动 Run 引用重新写回本地入口。
 - **真实性约束**：历史列表不自行推断证券代码、Run 级失败代码或错误消息。服务端历史摘要没有提供的字段不在 WebUI 伪造；具体 Stage 失败原因继续从对应 Stage 详情读取。
