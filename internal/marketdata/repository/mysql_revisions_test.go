@@ -49,7 +49,7 @@ func TestDailyBarRevisionHashIgnoresFetchTimestamps(t *testing.T) {
 	}
 }
 
-func TestShouldRecordRevisionComparesOnlyLatestVersion(t *testing.T) {
+func TestShouldRecordRevisionComparesOnlyLatestRevision(t *testing.T) {
 	var latest string
 	hasLatest := false
 	for _, revision := range []struct {
@@ -59,7 +59,7 @@ func TestShouldRecordRevisionComparesOnlyLatestVersion(t *testing.T) {
 		{hash: "A", want: true},
 		{hash: "A", want: false},
 		{hash: "B", want: true},
-		{hash: "A", want: true}, // 内容恢复为旧值时，也必须写入新的观察版本。
+		{hash: "A", want: true}, // 内容恢复为旧值时，也必须写入新的观察修订。
 		{hash: "A", want: false},
 	} {
 		got := shouldRecordRevision(latest, hasLatest, revision.hash)
