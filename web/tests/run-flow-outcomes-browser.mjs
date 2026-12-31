@@ -66,7 +66,7 @@ try {
     if (p === "/api/researchflow/runs" && route.request().method() === "GET") {
       return json(200, { items: historyItems, next_cursor: null });
     }
-    const attemptsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
+    const attemptsMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)\/attempts$/);
     if (attemptsMatch) {
       const runRef = attemptsMatch[1];
       if (runRef === "run-partial") {
@@ -75,7 +75,7 @@ try {
       }
       return json(200, { run_ref: runRef, attempts: [] });
     }
-    const aggregateMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)$/);
+    const aggregateMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)$/);
     if (aggregateMatch) {
       const runRef = aggregateMatch[1];
       if (runRef === "run-race-a") {
@@ -116,7 +116,7 @@ try {
       if (runRef === "run-race-b") return json(200, makeRunAggregate({ runRef, runStatus: "running" }));
       return json(200, makeRunAggregate({ runRef }));
     }
-    const resultsMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/results$/);
+    const resultsMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)\/results$/);
     if (resultsMatch) {
       const runRef = resultsMatch[1];
       resultReads.push(runRef);
@@ -125,9 +125,9 @@ try {
       if (runRef === "run-partial") return json(200, makeResultsResponse({ runRef, qualityStatus: "partial", resultStatus: "partial" }));
       return json(200, makeResultsResponse({ runRef }));
     }
-    const backtestOutputMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\.backtest\/output$/);
+    const backtestOutputMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\.backtest\/output$/);
     if (backtestOutputMatch) return json(404, { error: "该 Run 不包含日线回测 Stage" });
-    const strategyOutputMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\.strategy\.evaluate\/output$/);
+    const strategyOutputMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)\/stages\/quant\.strategy\.evaluate\/output$/);
     if (strategyOutputMatch) {
       const runRef = strategyOutputMatch[1];
       strategyReads.push(runRef);
@@ -142,7 +142,7 @@ try {
         }
       });
     }
-    const reportMatch = p.match(/^\/api\/v1\/researchflow\/runs\/(run-[a-z-]+)\/result$/);
+    const reportMatch = p.match(/^\/api\/researchflow\/runs\/(run-[a-z-]+)\/result$/);
     if (reportMatch && reportMatch[1] === "run-strategy-only") return json(404, { error: "没有完整报告" });
     if (p.includes("/api/") || p.endsWith("/readyz")) return json(503, { error: "fixture endpoint unavailable" });
     return route.continue();
