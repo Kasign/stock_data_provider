@@ -108,17 +108,17 @@ func (a *FactorResearchAdapter) Execute(
 		return FactorResearchStageOutput{}, FactorResearchQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchStageOutput{
-			ResultID:    execution.Manifest.ResultID,
-			ResultType:  execution.Manifest.ResultType,
-			SnapshotRef: execution.Manifest.InputSnapshotRefs[0],
-		}, FactorResearchQualitySummary{
-			QualityStatus:     execution.Manifest.QualityStatus,
-			ResultStatus:      execution.Manifest.ResultStatus,
-			RankICStatus:      execution.Payload.RankICStatus,
-			GroupReturnStatus: execution.Payload.GroupReturnStatus,
-			SampleCount:       execution.Payload.SampleCount,
-			ExcludedCount:     len(execution.Payload.Exclusions),
-		}, nil
+		ResultID:    execution.Manifest.ResultID,
+		ResultType:  execution.Manifest.ResultType,
+		SnapshotRef: execution.Manifest.InputSnapshotRefs[0],
+	}, FactorResearchQualitySummary{
+		QualityStatus:     execution.Manifest.QualityStatus,
+		ResultStatus:      execution.Manifest.ResultStatus,
+		RankICStatus:      execution.Payload.RankICStatus,
+		GroupReturnStatus: execution.Payload.GroupReturnStatus,
+		SampleCount:       execution.Payload.SampleCount,
+		ExcludedCount:     len(execution.Payload.Exclusions),
+	}, nil
 }
 
 func (a *FactorResearchSeriesAdapter) Execute(
@@ -146,15 +146,15 @@ func (a *FactorResearchSeriesAdapter) Execute(
 		return FactorResearchSeriesStageOutput{}, FactorResearchSeriesQualitySummary{}, ErrInvalidFactorResearchStageRequest
 	}
 	return FactorResearchSeriesStageOutput{
-			ResultID:         execution.Manifest.ResultID,
-			ResultType:       execution.Manifest.ResultType,
-			BatchSnapshotRef: execution.Manifest.InputSnapshotRefs[0],
-		}, FactorResearchSeriesQualitySummary{
-			QualityStatus: execution.Manifest.QualityStatus,
-			ResultStatus:  execution.Manifest.ResultStatus,
-			DecisionCount: execution.Payload.DecisionCount,
-			ICSampleCount: icCount,
-		}, nil
+		ResultID:         execution.Manifest.ResultID,
+		ResultType:       execution.Manifest.ResultType,
+		BatchSnapshotRef: execution.Manifest.InputSnapshotRefs[0],
+	}, FactorResearchSeriesQualitySummary{
+		QualityStatus: execution.Manifest.QualityStatus,
+		ResultStatus:  execution.Manifest.ResultStatus,
+		DecisionCount: execution.Payload.DecisionCount,
+		ICSampleCount: icCount,
+	}, nil
 }
 
 func ValidateFactorResearchStageOutputJSON(raw json.RawMessage) error {
