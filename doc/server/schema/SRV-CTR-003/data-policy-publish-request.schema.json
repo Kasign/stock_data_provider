@@ -28,7 +28,7 @@
       "maxLength": 128
     },
     "policy": {
-      "$ref": "./data-access-policy-1.0.0.schema.json"
+      "$ref": "./data-access-policy.schema.json"
     }
   }
 }

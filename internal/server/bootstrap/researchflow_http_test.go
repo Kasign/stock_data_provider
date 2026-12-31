@@ -8,12 +8,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"example.com/stock-analysis-flow/internal/platform/observability"
 	platformsecurity "example.com/stock-analysis-flow/internal/platform/security"
+	quantstage "example.com/stock-analysis-flow/internal/quant/stage"
 	researchflowbootstrap "example.com/stock-analysis-flow/internal/researchflow/bootstrap"
 )
 
@@ -537,7 +539,22 @@ func (stub *researchflowHTTPStageOutputReadStub) ReadStageOutput(
 
 // 验证 HTTP 只投影已登记 Stage 的持久化 Payload，并禁止浏览器缓存历史结果。
 func TestResearchflowGetStageOutputReturnsPersistedStrategyPayload(t *testing.T) {
-	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_1","strategy_version":2,"security_id":"600000.SH","trade_date":"2026-12-22","system_as_of":"2026-12-22T08:00:00Z","status":"matched","rule_results":[]}`)
+	// 让 HTTP 回读使用能通过 Quant 写入校验的实际契约样例。
+	raw, err := os.ReadFile("../../../doc/server/golden/SRV-CTR-001/strategy-stage-output-read.golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden researchflowStageOutputResponse
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(golden.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := quantstage.ValidateStrategyEvaluationOutputJSON(payload); err != nil {
+		t.Fatalf("invalid strategy output fixture: %v", err)
+	}
 	reader := &researchflowHTTPStageOutputReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
 		OutputType: "quant.strategy_evaluation", Payload: payload,

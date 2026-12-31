@@ -73,26 +73,26 @@ func TestResultReadSchemaRejectsRiskPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bad := map[string]any{
-		"schema_version": "1.1.0",
-		"run_ref":        "run-1",
-		"resource_kind":  "authorized_domain_results",
-		"results": []any{
-			map[string]any{
-				"schema_version":         "1.0.0",
-				"result_id":              "quant_result:sha256:aaa",
-				"result_type":            "risk",
-				"scope":                  "security",
-				"system_as_of":           "2026-11-20T08:00:00Z",
-				"quality_status":         "valid",
-				"result_status":          "rejected",
-				"authorization_ref":      "quant_auth:sha256:bbb",
-				"payload_schema_version": "1.0.0",
-				"payload":                map[string]any{"decision_id": "secret"},
-			},
-		},
+	risk := map[string]any{
+		"result_id":         "quant_result:sha256:aaa",
+		"result_type":       "risk",
+		"scope":             "security",
+		"system_as_of":      "2026-11-20T08:00:00Z",
+		"quality_status":    "valid",
+		"result_status":     "rejected",
+		"authorization_ref": "quant_auth:sha256:bbb",
 	}
-	if err := compiled.Validate(bad); err == nil {
+	response := map[string]any{
+		"run_ref":       "run-1",
+		"resource_kind": "authorized_domain_results",
+		"results":       []any{risk},
+	}
+	// 先确认样本本身合法，再只添加 payload，避免其他字段导致测试误通过。
+	if err := compiled.Validate(response); err != nil {
+		t.Fatalf("valid risk result rejected: %v", err)
+	}
+	risk["payload"] = map[string]any{"decision_id": "secret"}
+	if err := compiled.Validate(response); err == nil {
 		t.Fatal("documented schema must reject risk result with payload")
 	}
 }
