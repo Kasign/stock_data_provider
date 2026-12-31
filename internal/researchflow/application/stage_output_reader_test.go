@@ -76,14 +76,14 @@ func validStageOutputReadFixture() (
 		Kind: "payload", StageCode: stage.Code,
 		RegistryFingerprint: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		OutputType:          "quant.sma20_result",
-		SchemaRef:           "doc/quant/schema/QNT-CTR-005-sma20-stage-output-1.0.0.schema.json",
+		SchemaRef:           "doc/quant/schema/QNT-CTR-005-sma20-stage-output.schema.json",
 		Content:             []byte(`{"result_id":"quant_result:sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`),
 		CreatedAt:           "2026-11-24T10:11:12.123456789Z",
 	}
 	quality := payload
 	quality.Ref = qualityRef
 	quality.Kind = "quality_summary"
-	quality.SchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary-1.0.0.schema.json"
+	quality.SchemaRef = "doc/quant/schema/QNT-CTR-005-sma20-quality-summary.schema.json"
 	quality.Content = []byte(`{"quality_status":"valid"}`)
 	expectation := StageOutputExpectation{
 		StageCode: stage.Code, OutputType: payload.OutputType,

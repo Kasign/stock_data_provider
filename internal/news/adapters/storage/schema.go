@@ -97,7 +97,7 @@ var requiredNewsSchemaForeignKeys = []newsSchemaForeignKeyDefinition{
 }
 
 // ValidateSchema 只读检查 News 物理表、必需列、当前结构定义中的索引及外键。
-// Migration History/Checksum 无法发现迁移完成后的人工 DDL 漂移；
+// 当前结构校验对照 SchemaStatements，不依赖 Migration History；
 // 因此 Root Server 必须在创建业务 Repository 前执行本检查。
 func ValidateSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {

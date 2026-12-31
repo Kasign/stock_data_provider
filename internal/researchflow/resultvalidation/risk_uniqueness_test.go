@@ -11,13 +11,13 @@ import (
 	"example.com/stock-analysis-flow/internal/quant/risk"
 )
 
-// riskEnvelopeV2 构造一个由 Quant 权威 Decision 承载的 risk Envelope，
-// 携带 2.0.0 的解释字段，作为 Composer 的唯一风险来源。
-func riskEnvelopeV2(t *testing.T, decision risk.Decision) QuantResultEnvelope {
+// riskEnvelope 构造一个由 Quant 权威 Decision 承载的 risk Envelope，
+// 携带当前解释字段，作为 Composer 的唯一风险来源。
+func riskEnvelope(t *testing.T, decision risk.Decision) QuantResultEnvelope {
 	t.Helper()
 	payload, err := quantresult.NewRiskPayload(decision)
 	if err != nil {
-		t.Fatalf("build risk payload v2: %v", err)
+		t.Fatalf("build current risk payload: %v", err)
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -60,7 +60,7 @@ func authoritativeRiskDecision() risk.Decision {
 // TestRiskDecisionFromQuantEnvelopeProjectsAuthoritativeFields 证明投影视图
 // 完整保留 Quant 权威 Decision 的解释字段，不再另立平行来源。
 func TestRiskDecisionFromQuantEnvelopeProjectsAuthoritativeFields(t *testing.T) {
-	envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+	envelope := riskEnvelope(t, authoritativeRiskDecision())
 	view, err := RiskDecisionFromQuantEnvelope(envelope)
 	if err != nil {
 		t.Fatalf("project risk decision: %v", err)
@@ -85,7 +85,7 @@ func TestRiskDecisionFromQuantEnvelopeProjectsAuthoritativeFields(t *testing.T) 
 // TestRiskDecisionFromQuantEnvelopeRejectsWrongType 证明非 risk Envelope
 // 不能充当风险来源。
 func TestRiskDecisionFromQuantEnvelopeRejectsEnvelopePITMismatch(t *testing.T) {
-	envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+	envelope := riskEnvelope(t, authoritativeRiskDecision())
 	envelope.SystemAsOf = envelope.SystemAsOf.Add(time.Second)
 	if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
 		t.Fatalf("payload PIT must match its Quant Envelope, got %v", err)
@@ -101,7 +101,7 @@ func TestRiskDecisionFromQuantEnvelopeRejectsWrongType(t *testing.T) {
 
 func TestComposeResultProjectsRiskFromEnvelope(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -121,7 +121,7 @@ func TestComposeResultProjectsRiskFromEnvelope(t *testing.T) {
 
 // TestComposeResultRejectsInvalidRiskPayload ensures malformed owner payloads fail closed.
 func TestComposeResultRejectsInvalidRiskPayload(t *testing.T) {
-	envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+	envelope := riskEnvelope(t, authoritativeRiskDecision())
 	envelope.Payload = json.RawMessage(`{`)
 	input := validCompositionInput()
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), envelope}
@@ -148,7 +148,7 @@ func TestComposeResultAcceptsDataAuthorizationAuditRefsFromQuantRisk(t *testing.
 		"snapshot-1",
 	}
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, decision)}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -178,7 +178,7 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 			prepare: func(input *ResultCompositionInput) {
 				decision := authoritativeRiskDecision()
 				decision.InputRefs = []string{"missing-quant-input"}
-				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, decision)}
 				input.Limitations = append(input.Limitations, "硬门禁已触发")
 			},
 		},
@@ -187,7 +187,7 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 			prepare: func(input *ResultCompositionInput) {
 				decision := authoritativeRiskDecision()
 				decision.InputRefs = []string{"data_authorization:"}
-				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, decision)}
 				input.Limitations = append(input.Limitations, "硬门禁已触发")
 			},
 		},
@@ -196,7 +196,7 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 			prepare: func(input *ResultCompositionInput) {
 				decision := authoritativeRiskDecision()
 				decision.Reasons[0].EvidenceRefs = []string{"missing-evidence"}
-				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, decision)}
 				input.Limitations = append(input.Limitations, "硬门禁已触发")
 			},
 		},
@@ -206,7 +206,7 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 				decision := authoritativeRiskDecision()
 				decision.InputRefs = []string{"excluded-source"}
 				input.Context.SectionRefs[0].SourceRefs = []string{"different-included-source"}
-				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, decision)}
+				input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, decision)}
 				input.Limitations = append(input.Limitations, "硬门禁已触发")
 			},
 		},
@@ -224,8 +224,8 @@ func TestComposeResultRejectsRiskEnvelopeReferenceClosureFailures(t *testing.T) 
 
 func TestComposeResultRejectsMultipleQuantRiskEnvelopes(t *testing.T) {
 	input := validCompositionInput()
-	first := riskEnvelopeV2(t, authoritativeRiskDecision())
-	second := riskEnvelopeV2(t, authoritativeRiskDecision())
+	first := riskEnvelope(t, authoritativeRiskDecision())
+	second := riskEnvelope(t, authoritativeRiskDecision())
 	second.ResultID = "quant_result:sha256:" + strings.Repeat("d", 64)
 	input.QuantResults = []QuantResultEnvelope{validQuantResult(), first, second}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
@@ -254,7 +254,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 		if decision.Validate() != nil {
 			t.Fatalf("reject with triggered block should validate")
 		}
-		envelope := riskEnvelopeV2(t, decision)
+		envelope := riskEnvelope(t, decision)
 		view, err := RiskDecisionFromQuantEnvelope(envelope)
 		if err != nil || view.Status != "reject" {
 			t.Fatalf("reject must be preserved, view=%+v err=%v", view, err)
@@ -266,7 +266,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 		if decision.Validate() != nil {
 			t.Fatalf("unknown block should validate")
 		}
-		envelope := riskEnvelopeV2(t, decision)
+		envelope := riskEnvelope(t, decision)
 		view, err := RiskDecisionFromQuantEnvelope(envelope)
 		if err != nil || view.Status != "unknown" {
 			t.Fatalf("unknown must be preserved, view=%+v err=%v", view, err)
@@ -282,7 +282,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 		if decision.Validate() == nil {
 			t.Fatal("decision claiming reject without a block must fail authoritative validation")
 		}
-		envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+		envelope := riskEnvelope(t, authoritativeRiskDecision())
 		// 直接注入非法 payload：status=reject 但无 block，权威 Validate 必须拒绝。
 		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"reject","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"warn","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
 		if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
@@ -295,7 +295,7 @@ func TestComposeResultRiskFailClosedContract(t *testing.T) {
 		if decision.Validate() == nil {
 			t.Fatal("pass with triggered block must fail authoritative validation")
 		}
-		envelope := riskEnvelopeV2(t, authoritativeRiskDecision())
+		envelope := riskEnvelope(t, authoritativeRiskDecision())
 		envelope.Payload = json.RawMessage(`{"decision_id":"risk-v2","status":"pass","evaluated_at":"2026-11-09T08:00:00Z","system_as_of":"2026-11-09T08:00:00Z","reasons":[{"code":"HARD_GATE","severity":"block","status":"triggered","safe_message":"x","evidence_refs":["ev-1"]}],"input_refs":[]}`)
 		if _, err := RiskDecisionFromQuantEnvelope(envelope); !errors.Is(err, ErrInvalidRiskDecision) {
 			t.Fatalf("pass/triggered contradiction must fail closed, got %v", err)

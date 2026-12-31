@@ -613,8 +613,7 @@ export function cancelResearchflowRun(settings, runRef, signal) {
   });
 }
 
-// Authorized domain results only (SRV-CTR-001 1.3.0). This is not the full
-// research report projection and must not be rendered as one.
+// 只读取授权领域结果，不是完整研究报告投影，也不能按完整报告渲染。
 export function getResearchflowRunResults(settings, runRef, signalOrOptions, options = {}) {
   const value = String(runRef ?? "").trim();
   if (!value || value !== String(runRef) || value.length > 255) {

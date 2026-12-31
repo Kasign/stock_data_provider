@@ -358,15 +358,14 @@ fact 必须有可验证来源与时间；reported_fact 只表示来源声称；i
 | invalidation_conditions | 是 | string[] | 失效条件 |
 | uncertainty | 是 | string[] | 不确定因素 |
 | source_times | 是 | EventSourceTime[] | 来源级时间证据；无来源时间证据使用空数组，不压缩或覆盖冲突值 |
-| time_normalization_rule_version | 是 | string | 本 Event 规范化 occurred_at/published_at/available_at 所采用的统一 Research 时间规则集版本；即使规范化值为 null 也必须记录 |
 | derived_from_refs | 是 | ResearchEventRef[] | 直接派生自的前序 ResearchEvent 不可变版本；根 Event 使用空数组 |
 
-合并、拆分、主体修正和状态变化均追加新版本并保留证据；禁止覆盖历史版本或把 Article 直接当 Event。多来源时间冲突需保留来源级时间，不得压成一个无来源的时间值。time_normalization_rule_version 对应规则必须覆盖来源时间选择优先级、冲突处理、时区/精度和 null 处理；历史 Event 保留创建时版本，不得静默重解释。derived_from_refs 只引用直接前序 Event 的 event_id + event_version，不得自引用或形成循环；合并记录所有直接父版本，拆分后的每个子 Event 均记录其父版本。evidence_refs 表达支持/反证，不替代 Event 血缘。
+合并、拆分、主体修正和状态变化均追加新版本并保留证据；禁止覆盖历史版本或把 Article 直接当 Event。多来源时间冲突需保留来源级时间，不得压成一个无来源的时间值。当前时间归一化规则由 Research 代码执行，覆盖来源时间选择优先级、冲突处理、时区/精度和 null 处理。derived_from_refs 只引用直接前序 Event 的 event_id + event_version，不得自引用或形成循环；合并记录所有直接父版本，拆分后的每个子 Event 均记录其父版本。evidence_refs 表达支持/反证，不替代 Event 血缘。
 
 **ResearchEvent 跨字段约束：**
 - `source_times[].evidence_ref` 必须存在于当前 Event 的 `evidence_refs`；同一来源/时间类型的重复记录不得造成歧义。
-- `occurred_at`、`published_at`、`available_at` 任一规范化值非 null 时，必须能追溯到相同 `time_type` 的来源时间证据，并能由 `time_normalization_rule_version` 对应规则复核；冲突或无法确定时规范化值必须为 null，原始值仍保留在 `source_times`。
-- `time_normalization_rule_version` 即使三个规范化时间均为 null 也必填；该规则版本只覆盖上述三个时间字段，不改变 `system_observed_at` 的系统观察时间语义。
+- `occurred_at`、`published_at`、`available_at` 任一规范化值非 null 时，必须能追溯到相同 `time_type` 的来源时间证据，并能由当前归一化规则复核；冲突或无法确定时规范化值必须为 null，原始值仍保留在 `source_times`。
+- 当前归一化规则只覆盖上述三个时间字段，不改变 `system_observed_at` 的系统观察时间语义。
 - 每个 `derived_from_refs` 必须解析到真实、不可变的 Event 版本；不得引用当前版本自身或形成任何长度的循环。空数组只表示已确认的根 Event/无直接父版本；关系未知时不得用空数组代替未知。
 - 同一 `event_id` 的版本修订也通过 `derived_from_refs` 指向直接前序版本；项目级 DTO 不再单独提供 `supersedes_event_version`，避免两套父子关系双写。版本存在性、引用解析和有向无环检查由 Research Domain 校验，JSON Schema 只负责 Ref 结构。
 - `available_at` 非 null 时必须不晚于 `system_as_of`。
@@ -634,7 +633,7 @@ Evidence 必须保留来源事实、系统观察和研究纳入时间三条独�
 - ResearchEvent 合并/拆分只使用 derived_from_refs 表达前序 Event 血缘；不增加 source_refs。Evidence 来源通过 evidence_refs → Evidence.source_ref/source_version 追溯。
 - ResearchEvent 状态迁移由 Research 领域规则注册；MVP 允许 detected -> consolidating -> active -> materializing -> fading -> closed，任一非终态可转 invalidated；禁止从 closed/invalidated 回到 active，恢复必须创建新 Event 并引用旧对象。
 - Claim/Hypothesis 状态迁移：proposed -> testing -> supported/contradicted/invalidated/unknown；supported/contradicted/invalidated 为终态。新证据改变结论时创建新版本，不回写历史版本状态。
-- ResearchEvent 必须记录 time_normalization_rule_version；source_times 保留逐来源原始时间证据，历史 Event 不随规则升级而重算。
+- ResearchEvent 的 source_times 保留逐来源原始时间证据；当前归一化规则由代码执行，不在 Event 上记录内部规则版本号。
 - EventRef 使用 event_id + event_version；derived_from_refs 只表示直接父 Event，空数组表示根 Event。
 - confidence 若存在必须在 [0,1]，同时记录 confidence_method/version；未定义方法时 confidence 必须 null，不允许把 LLM 自评分当成统计概率。
 - Research 不自行生成 Quant probability/return/risk 数值；所有数值结论必须引用 QuantResult/Metric 的 code、schema_version、algorithm_version 和输入快照。

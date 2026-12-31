@@ -44,16 +44,16 @@ Server 组合根对领域模块内部包的直接依赖已全部清零（122 →
 - ARCH-001/002/004/005 的当前源码证据已在跨模块问题台账 §10 和模块自包含计划第二轮续审记录。Server 不应继续保存 News/Quant 具体 Stage 清单、Adapter、Stage Output 解析和身份白名单。
 - 后续 Server 侧职责限定为：提供共享基础设施与可信身份材料；调用 Researchflow/News/Quant 的模块能力装配入口；挂载 HTTP 路由；管理进程生命周期；执行跨模块用例编排和公开错误/DTO 投影。
 - 不应将 Data→Quant Snapshot/Facts Adapter 机械搬进 Quant 或 Server：Data 负责事实读取与授权，Quant 负责计算和结果；Root 只负责连接两个稳定 Port。
-- API-001 已修复并验证：Root 统一挂载 `/api/v1/owner/data/` 到 Data Policy 内部 mux；修复前四条事实策略 GET/POST 路由均由 Root 返回 404，修复后 Root 回归测试确认进入 Owner Session 认证。最终代码 SHA `48a2e80` 的 Required checks、Go test suite、Integration CI 全部通过。
-- API-002（2026-12-05）：新增 `GET /api/v1/owner/runtime-config`，只读回显本进程真实装配的 LLM 配置事实与通知渠道最高版本，供 WebUI 证明 `.env` 配置已生效。端点不返回凭据明文；`secret_configured` 只表示 SecretRef 可解析，不表示网关连通或通知已投递。真实环境读取证据待按目标 SHA 补验。
-- API-003（2026-12-05）：新增 `POST /api/v1/owner/runtime-config/llm-probe`。Owner Session + CSRF，进程内单飞（并发返回 429），只回显 `pass`/模型身份/稳定 reason/`checked_at`；probe 语义统一到 `internal/server/llmtransport/probe.go`，CLI 复用同一实现。未配置、能力证据过期、装配失败都返回 200 + 稳定 reason，不把未通过写成服务端错误。
-- API-004（2026-12-05）：新增 `GET /api/v1/owner/researchflow/templates`，回显本进程真实注册的模板 `ref/version/output_kind`、`complete_report_available` 与稳定 blocker（`researchflow_capacity_not_configured` / `news_feed_sources_not_configured` / `complete_report_projector_unavailable`）。三个 Owner 端点统一复用 `owner_session_guard.go` 的认证与错误映射。
+- API-001 已修复并验证：Root 统一挂载 `/api/owner/data/` 到 Data Policy 内部 mux；修复前四条事实策略 GET/POST 路由均由 Root 返回 404，修复后 Root 回归测试确认进入 Owner Session 认证。最终代码 SHA `48a2e80` 的 Required checks、Go test suite、Integration CI 全部通过。
+- API-002（2026-12-05）：新增 `GET /api/owner/runtime-config`，只读回显本进程真实装配的 LLM 配置事实与通知渠道最高版本，供 WebUI 证明 `.env` 配置已生效。端点不返回凭据明文；`secret_configured` 只表示 SecretRef 可解析，不表示网关连通或通知已投递。真实环境读取证据待按目标 SHA 补验。
+- API-003（2026-12-05）：新增 `POST /api/owner/runtime-config/llm-probe`。Owner Session + CSRF，进程内单飞（并发返回 429），只回显 `pass`/模型身份/稳定 reason/`checked_at`；probe 语义统一到 `internal/server/llmtransport/probe.go`，CLI 复用同一实现。未配置、能力证据过期、装配失败都返回 200 + 稳定 reason，不把未通过写成服务端错误。
+- API-004（2026-12-05）：新增 `GET /api/owner/researchflow/templates`，回显本进程真实注册的模板 `template_ref/output_kind`、`complete_report_available` 与稳定 blocker（`researchflow_capacity_not_configured` / `news_feed_sources_not_configured` / `complete_report_projector_unavailable`）。三个 Owner 端点统一复用 `owner_session_guard.go` 的认证与错误映射。
 - 以上三项（API-002/003/004）本地验证：`go build ./...`、`go vet ./...`、`go test ./internal/...` 通过；WebUI `npm test` 678/678。当前 SHA 的 CI 记 `not_run`，真实网关自检与完整报告 Run 需在目标环境补验。
 
 ## 已解决卡点（2026-12-01）
 
 - **API-001 / Data Policy 两类事实策略路由未挂入 Root Router：已验证。**
-  - Root Router 现在统一挂载 `/api/v1/owner/data/`，具体策略路由仍由 Data Policy Handler 内部 mux 管理。
+  - Root Router 现在统一挂载 `/api/owner/data/`，具体策略路由仍由 Data Policy Handler 内部 mux 管理。
   - Root 回归测试覆盖 SecurityStatusFacts、OrderBookFacts 的 GET/POST；无 Session 请求进入认证并返回 401。
   - 修复前失败证据：`d4e6519` 四条请求均返回 404。
   - 最终代码 SHA：`48a2e80adacb276bd312a6c750b3f13a8f36a20a`；Required checks、Go test suite、Integration CI 全部 success。

@@ -4,7 +4,7 @@
 - 对应项目级契约：NTF-CTR-001、NTF-CTR-002；NTF-CTR-003 为 `not_applicable`，Channel Adapter/Resolver 属 Notification 模块内部 SPI。
 - 状态：模块字段级契约与 Application Port 权威定义；项目级 L1 状态以 `doc/contract/PLAT-002-项目级契约冻结登记簿.md` 为准。NTF-CTR-001/002 已 frozen；L1 冻结不代表 L2 CI/实现符合性或 L3 真实依赖验收通过。
 - 日期：2026-11-06
-- 代码边界：`internal/notification/**`；根 DI、HTTP、Worker、Migration 注册由 Integration Owner 负责
+- 代码边界：`internal/notification/**`；根 DI、HTTP、Worker、当前 Schema 初始化由 Integration Owner 负责
 
 ## 1. 目标与非目标
 
@@ -18,19 +18,19 @@ Notification 不计算告警条件、不决定研究结论、不执行模型输�
 
 必需字段：
 - `event_id`：事件所有者生成的稳定、不透明 ID；同一逻辑 NotificationEvent 重放时不得变化；ResearchEvent.event_id 等领域事件 ID 不得直接复用为 NotificationEvent.event_id，领域来源通过 payload 中受控的 source_event_ref 表达。
-- `event_type`、`schema_version`：注册表中的精确键。
+- `event_type`：注册表中的精确键。
 - `source_module`：受控枚举 quant/research/researchflow；首批映射见 `doc/notification/05-首批业务事件映射决议.md`。
 - `occurred_at`：业务事实发生时间，不作为投递时间。
 - `published_at`：生产方将事件写入 Outbox 的发布时间；与 occurred_at 分离，重放时保持不变，不纳入 payload fingerprint。
 - `payload_fingerprint`：按 NTF-CTR-001 指定字段和 RFC 8785 计算的小写十六进制 SHA-256（64 字符），由生产方计算并随 Envelope 传输；接收方必须重新计算并比较。
 - `subject_ref`：业务主体不透明引用。
 - `idempotency_key`：调用方对本次发布意图提供的稳定键；重试 PublishEvent 时不得变化。
-- `payload`：必须通过该 event_type + schema_version 对应的 Schema 校验。
+- `payload`：必须通过该 event_type 对应的当前 Schema 校验。
 - `correlation_id`：跨模块关联 ID。
 
 接收规则：
 0. Registry 构造必须显式提供正数 ResourceLimits：MaxEnvelopeBytes、MaxPayloadBytes、MaxJSONDepth；不得使用未审批的隐式默认值。ValidateEvent 先检查原始 Envelope 字节数，再严格解析 JSON（重复对象键、非法 UTF-8、非法 Unicode surrogate、非法 JSON 和超过深度均拒绝），再检查原始 Payload 字节数，之后才允许 JCS 规范化、Schema 和指纹计算。深度按整个 JSON 文档中的 object/array 容器层级计数，Envelope 根对象计为 1；字节上限按原始输入字节计，包含空白和转义文本。超限返回稳定 resource-limit 错误，不截断、不降级。项目级 Review 建议的 Envelope 1 MiB / Payload 768 KiB / depth 32 尚未被统一批准，不能作为模块默认值或 frozen 契约；由集成配置显式注入最终值，并确保 Envelope 上限不超过 HTTP 入口限制。
-1. 对 payload 做规范化后计算 fingerprint，覆盖 source_module、event_type、schema_version、subject_ref、occurred_at 和 payload；使用 RFC 8785 JSON Canonicalization Scheme 的 UTF-8 结果计算 SHA-256；不把 event_id、idempotency_key、correlation_id、published_at、接收时间或传输 Header 纳入 payload fingerprint。Envelope 必须携带 payload_fingerprint；接收方重新计算并拒绝不匹配的值。
+1. 对 payload 做规范化后计算 fingerprint，覆盖 source_module、event_type、subject_ref、occurred_at 和 payload；使用 RFC 8785 JSON Canonicalization Scheme 的 UTF-8 结果计算 SHA-256；不把 event_id、idempotency_key、correlation_id、published_at、接收时间或传输 Header 纳入 payload fingerprint。Envelope 必须携带 payload_fingerprint；接收方重新计算并拒绝不匹配的值。
 2. Inbox 唯一约束为 `(source_module, event_id)`；发布幂等唯一约束为 `(source_module, idempotency_key)`；同一 source_module 范围内该键全局唯一，不按 event_type 分桶，生产方不得跨发布意图复用。
 3. 相同 source_module/event_id 且 fingerprint 相同：返回原接收结果，不重复 fan-out。
 4. event_id 或 idempotency_key 已存在但 fingerprint/事件身份不一致：返回 idempotency_conflict，不覆盖旧事件。
@@ -80,13 +80,12 @@ Template 与 Channel 配置版本始终属于唯一键和 Delivery 计划快照�
 | version | integer | 必填 / non-null | 从 1 开始单调递增；每个版本不可变 |
 | status | enum | 必填 / non-null | active/paused/disabled |
 | event_type | string | 必填 / non-null | 单个已注册事件类型；MVP 不在一个 Subscription 内混合不同事件 Schema，多个事件分别创建 Subscription |
-| filter_schema_version | string/null | 必填字段 / nullable | 非 null 时必须匹配该 event_type 的受控过滤 Schema |
-| filters | object/null | 必填字段 / nullable | null 表示无附加过滤；非 null 必须按 filter_schema_version 校验，禁止任意 map |
+| filters | object/null | 必填字段 / nullable | null 表示无附加过滤；非 null 必须按该 event_type 的受控过滤 Schema 校验，禁止任意 map |
 | channel_ref | string | 必填 / non-null | 不透明渠道引用；目的地由对应渠道配置的 SecretRef 关联 Platform Secret |
 | template_id | string | 必填 / non-null | 不透明模板 ID |
 | created_at / updated_at / effective_at | RFC3339Nano UTC | 必填 / non-null | 创建、更新、当前版本生效时间 |
 
-更新 Subscription 必须产生新 version；旧版本只读保留。单条 Subscription 只绑定一个 event_type；filters=null 时 filter_schema_version 必须为 null；filters 非 null 时 filter_schema_version 必填且必须由该 event_type 注册。不能以通用 JSON 查询语言执行任意逻辑。
+更新 Subscription 必须产生新 version；旧版本只读保留。单条 Subscription 只绑定一个 event_type；filters 为 null 表示无附加过滤；filters 非 null 时必须由该 event_type 注册的过滤校验器校验。不能以通用 JSON 查询语言执行任意逻辑。
 
 ### 2.5 DeliveryRecord 与 DeliveryAttempt 字段级契约
 
@@ -198,7 +197,7 @@ DeliveryStateEvent 的 version/from/to/changed_at 来自每次状态迁移；evi
 
 Repository 持久化前必须再次校验 StateEvent 与目标 Delivery 快照：delivery_id/version/to/changed_at/reason_code 必须一致，事件迁移必须满足领域状态机；自动迁移不得携带 actor_ref/request_id/actor_reason，只有 failed -> queued 的授权人工重试允许这些审计字段。该校验必须在事务开始前完成，且追加事件时再次执行领域事件校验。
 
-DeliveryRecord 领域模型与纯函数迁移测试、DeliveryRepository Port/Fake、DeliveryAttempt 领域快照、Attempt Repository、租约超时恢复、单条 DeliveryExecutionService 和 FanoutDispatcher 均已有实现。Fanout Dispatcher 只负责把 Inbox Event 展开为 DeliveryPlan；真实 FanoutPlanFactory 装配、Delivery Worker 生命周期和 Server 根 Migration 注册仍属集成任务。代码与测试存在不代表当前 HEAD CI 或真实 MariaDB L3 已通过。
+DeliveryRecord 领域模型与纯函数迁移测试、DeliveryRepository Port/Fake、DeliveryAttempt 领域快照、Attempt Repository、租约超时恢复、单条 DeliveryExecutionService 和 FanoutDispatcher 均已有实现。Fanout Dispatcher 只负责把 Inbox Event 展开为 DeliveryPlan；真实 FanoutPlanFactory 装配、Delivery Worker 生命周期和 Server 根 Schema 初始化仍属集成任务。代码与测试存在不代表当前 HEAD CI 或真实 MariaDB L3 已通过。
 
 
 ### 4.2 DeliveryRepository Port 与 Fake 的第一阶段实现
@@ -316,19 +315,18 @@ RetryDelivery 必须包含 delivery_id、operator/owner 身份、reason、reques
 ## 8. Payload Schema 与模板版本策略
 
 NTF-CTR-001（历史别名 CONTRACT-010）规则：
-1. Schema 注册键为 `(event_type, schema_version)`，注册后不可原地修改；变更语义必须新增版本。
-2. 注册信息包含 schema_digest、owner_module、status、registered_at、compatibility_policy。
-3. PublishEvent 在持久化前校验 payload；未知版本、Schema 不可用、校验失败均明确拒绝，不做隐式字段补全或静默降级。
-4. 模板绑定明确 event_type/schema_version 和变量 allowlist；模板版本不可变。
+1. Schema 注册键为 `event_type`，注册后 Schema 内容和 digest 不可原地修改；结构变化时同步更新生产者、消费者和当前 Schema。
+2. 注册信息包含 schema_digest 和 source_module。
+3. PublishEvent 在持久化前校验 payload；未知 event_type、Schema 不可用、校验失败均明确拒绝，不做隐式字段补全或静默降级。
+4. 模板绑定明确 event_type 和变量 allowlist；模板版本不可变。
 5. 渲染仅暴露已声明字段，不将整个 payload map 无约束传给模板；默认 HTML 转义，限制渲染后字节数和嵌套深度。
-6. 向后兼容规则按事件类型单独声明；新增可选字段是否兼容必须通过 Schema diff 和消费者测试，不仅依赖“字段是 optional”的推断。
-7. 未知事件版本不自动尝试旧 Schema；由事件 Owner 发布迁移/兼容策略。
+6. 未知 event_type 不回退到其他 Schema。
 
 ### 8.2 Template Definition 与 Renderer
 
 TemplateDefinition 的固定字段为：
 - `template_id`、正整数 `version`；
-- 精确绑定 `event_type` + `schema_version`；
+- 精确绑定 `event_type`；
 - `format`：`text` 或 `html`；
 - 可选 `subject_template`、必填 `body_template`；
 - `variable_bindings`：模板变量名到 payload JSON Pointer 的映射。
@@ -417,17 +415,17 @@ Notification 持久化层提供按 `(channel_ref, config_version)` 精确读取�
 | NTF-005 | retryable/permanent/ambiguous 分类、退避预算、Retry-After、unknown 不盲重试 | 真实渠道超时/回执丢失/幂等行为验证 |
 | NTF-006 | Repository Port、唯一约束、Outbox/Inbox Schema 设计 | MariaDB 事务、唯一冲突、锁竞争、Migration/恢复演练 |
 
-当前 `internal/notification/storage.Migrations()` 已包含 v1～v6 Migration，覆盖 Subscription、DeliveryPlan、Delivery、Attempt、DeliveryStateEvent、Inbox、Template、ChannelConfig、Subscription Revision 与 FanoutWorkItem 持久化结构。`MySQLFanoutWorkItemRepository` 实现 Inbox 同事务写入、数据库时钟 Claim、租约/fencing、CAS 页面推进和 Retry；`MySQLSubscriptionRepository` 实现事务修订号分配与固定快照 keyset 分页；`FanoutDispatcher` 提供单 WorkItem 单页面有界执行。FanoutPlanFactory 的真实业务数据装配、Server 根 Migration 注册与 Worker 生命周期仍由集成层负责。MariaDB 真实 DSN 执行证据缺失时，不得标记 L3 通过。
+当前 `internal/notification/storage.SchemaStatements()` 直接创建 Subscription、DeliveryPlan、Delivery、Attempt、DeliveryStateEvent、Inbox、Template、ChannelConfig、Subscription Revision 与 FanoutWorkItem 的当前完整结构。`MySQLFanoutWorkItemRepository` 实现 Inbox 同事务写入、数据库时钟 Claim、租约/fencing、CAS 页面推进和 Retry；`MySQLSubscriptionRepository` 实现事务修订号分配与固定快照 keyset 分页；`FanoutDispatcher` 提供单 WorkItem 单页面有界执行。FanoutPlanFactory 的真实业务数据装配、Server 根 Schema 初始化与 Worker 生命周期仍由集成层负责。MariaDB 真实 DSN 执行证据缺失时，不得标记 L3 通过。
 | NTF-007 | Delivery 查询、脱敏诊断、reason_code 和审计 | 根 HTTP/权限/监控接入 |
 
 
 ### 8.1 NTF-CTR-001 Event Envelope 与 Fingerprint
 
 首批 Envelope 与 Payload Schema 文件：
-- `schema/notification-event-envelope-1.0.0.schema.json`：校验 Envelope 字段，并按 event_type/schema_version/source_module 选择 Payload Schema。
-- `schema/researchflow-run-terminal-1.0.0.schema.json`
-- `schema/quant-risk-decision-changed-1.0.0.schema.json`
-- `schema/research-event-lifecycle-changed-1.0.0.schema.json`
+- `doc/notification/schema/notification-event-envelope.schema.json`：校验 Envelope 字段，并按 event_type/source_module 选择 Payload Schema。
+- `internal/researchflow/bootstrap/schema/researchflow-run-terminal.schema.json`
+- `internal/quant/bootstrap/schema/quant-risk-decision-changed.schema.json`
+- `internal/research/bootstrap/schema/research-event-lifecycle-changed.schema.json`
 
 上述文件是 NTF-CTR-001/INT-CTR-001 的机器可读设计基线；本地 Draft 2020-12 Validator 已校验当前 Schema/Golden；模块 CI 仍需直接加载仓库文件执行 Validator、Golden、Registry 不可变性与兼容矩阵测试。
 
@@ -438,7 +436,6 @@ Notification 持久化层提供按 `(channel_ref, config_version)` 精确读取�
 |---|---|---|---|
 | event_id | string | 必填 / non-null | 生产方生成的稳定 ID；同一逻辑事件重放不得变化 |
 | event_type | string | 必填 / non-null | 全局注册名，由 Registry 校验 |
-| schema_version | string | 必填 / non-null | SemVer，精确命中注册项 |
 | source_module | enum | 必填 / non-null | MVP 为 quant/research/researchflow；新增生产模块须先登记并评审 |
 | occurred_at | RFC3339Nano UTC | 必填 / non-null | 业务事实发生时间，不是发布或接收时间 |
 | published_at | RFC3339Nano UTC | 必填 / non-null | 生产方写入 Outbox 的发布时间；重放不变，不参与 payload fingerprint |
@@ -446,9 +443,9 @@ Notification 持久化层提供按 `(channel_ref, config_version)` 精确读取�
 | idempotency_key | string | 必填 / non-null | 发布命令稳定键，重试时保持不变 |
 | correlation_id | string | 必填 / non-null | 跨模块关联，不作为去重键 |
 | payload_fingerprint | string | 必填 / non-null | 小写 64 位 SHA-256；接收方重新计算校验 |
-| payload | object | 必填 / non-null | 由 event_type + schema_version 唯一 Schema 校验 |
+| payload | object | 必填 / non-null | 由 event_type 唯一当前 Schema 校验 |
 
-Payload fingerprint 使用 RFC 8785 JSON Canonicalization Scheme 的 UTF-8 结果计算 SHA-256，覆盖 event_type、schema_version、source_module、subject_ref、occurred_at 和 payload。event_id/idempotency_key 不进入 payload fingerprint，而分别参与 Inbox/Publish 唯一性约束。Decimal string 不得规范化为 JSON number。
+Payload fingerprint 使用 RFC 8785 JSON Canonicalization Scheme 的 UTF-8 结果计算 SHA-256，覆盖 event_type、source_module、subject_ref、occurred_at 和 payload。event_id/idempotency_key 不进入 payload fingerprint，而分别参与 Inbox/Publish 唯一性约束。Decimal string 不得规范化为 JSON number。
 
 ### 8.2 NTF-CTR-002 幂等与 Delivery 计划快照
 
@@ -477,7 +474,7 @@ Delivery plan fingerprint 使用 RFC 8785 JSON Canonicalization Scheme + SHA-256
 
 | 新契约 | 已接受语义 | 当前状态 |
 |---|---|---|
-| NTF-CTR-001 Event Schema Registry | event_type + schema_version 不可变注册键；生产方拥有 payload 语义；未知版本拒绝，不回退旧 Schema | `frozen`（L1）；Schema 时间/跨字段机器约束、Validator/Golden/生产方 Contract Test 属 L2，真实 Outbox/Inbox 属 L3 |
+| NTF-CTR-001 Event Schema Registry | event_type 为当前注册键；生产方拥有 payload 语义；未知 event_type 拒绝，不回退其他 Schema | `frozen`（L1）；Schema 时间/跨字段机器约束、Validator/Golden/生产方 Contract Test 属 L2，真实 Outbox/Inbox 属 L3 |
 | NTF-CTR-002 Inbox/Publish/Delivery 幂等与状态机 | Inbox=(source_module,event_id)；Publish=(source_module,idempotency_key)；Delivery 唯一键含 source_module/event/subscription/channel config/template；unknown 先对账，不盲目重发 | `frozen`（L1）；Application Port/持久化实现、CI、MariaDB 并发与 Worker 恢复分别按 L2/L3 验收 |
 | NTF-CTR-003 | ChannelConfigSnapshot、ChannelAdapter、ChannelResolver 是 Notification 内部 SPI，不构成跨模块 CTR；Delivery retry/unknown 语义归 NTF-CTR-002 | `not_applicable` |
 
@@ -639,7 +636,7 @@ FanoutPlanFactory 是模块内部应用端口，不是新增对外 Facade。它�
 
 ### 13.6 持久化与验收边界
 
-- Migration v6 新增订阅修订分配器、Subscription revision_id、FanoutWorkItem 表及 due/lease 索引；已发布 v1～v5 不得修改。
+- 当前 Schema 包含订阅修订分配器、Subscription revision_id、FanoutWorkItem 表及 due/lease 索引。
 - Inbox 与 FanoutWorkItem 插入必须复用同一个 *sql.Tx；Inbox 唯一冲突时不得再插入 FanoutWorkItem。
 - FanoutWorkItem 的完整 EventEnvelope 从 Inbox 读取；不得复制 Payload 到工作项表，避免双份事实和数据不一致。
 - DeliveryPlan 仍由现有 Repository 持久化；Fanout cursor 仅在本页所有匹配计划成功 CreateOrGet 后推进。

@@ -31,6 +31,6 @@ func TestNewsMariaDBPhysicalSchemaMatchesCurrentSchema(t *testing.T) {
 		t.Fatalf("initialize News schema: %v", err)
 	}
 	if err := ValidateSchema(ctx, db); err != nil {
-		t.Fatalf("News physical schema does not match Migration V1: %v", err)
+		t.Fatalf("News physical schema does not match current SchemaStatements: %v", err)
 	}
 }

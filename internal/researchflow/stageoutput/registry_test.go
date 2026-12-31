@@ -18,8 +18,8 @@ func validRegistry(t *testing.T) *Registry {
 	t.Helper()
 	registry, err := NewRegistry([]Entry{{
 		StageCode: "news.collect", OutputType: "news.collection",
-		PayloadSchemaRef:        "schema://news.collection/1.0.0",
-		QualitySummarySchemaRef: "schema://news.collection.quality/1.0.0",
+		PayloadSchemaRef:        "schema://news.collection",
+		QualitySummarySchemaRef: "schema://news.collection.quality",
 		PayloadValidator: ValidatorFunc(func(value json.RawMessage) error {
 			var payload struct {
 				Count int `json:"count"`

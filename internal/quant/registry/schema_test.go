@@ -19,7 +19,7 @@ func readQuantSchema(t *testing.T, name string) []byte {
 	return document
 }
 
-func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
+func TestRegistryEntrySchemaRequiresSampleCountMetadata(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-001-registry-entry.schema.json")
 	entry := validEntry("momentum_20d")
 	entry.SampleCount.RequiredInMetric = true
@@ -28,7 +28,7 @@ func TestRegistryEntrySchemaV2RequiresSampleCountMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := validateJSONSchemaInstance(schema, encoded); err != nil {
-		t.Fatalf("valid Registry Entry 2.0.0 rejected: %v", err)
+		t.Fatalf("valid current Registry Entry rejected: %v", err)
 	}
 
 	var object map[string]json.RawMessage

@@ -1,3 +1,12 @@
+## 2026-12-31 当前契约文档与测试身份清理
+
+- Notification 当前契约文档改为按 `event_type` 注册 Envelope/Payload，指纹不再覆盖 `schema_version`；Subscription 不再要求 `filter_schema_version`。
+- Stage Output 测试夹具改为当前无版本 Schema 路径；Researchflow Stage Output 设计/实施记录改为按 Registry 内容指纹匹配。
+- Scenario Schema 的 QuantResultRef `$ref` 改为当前 `quant-result-ref.schema.json`。
+- Server 卡点中的 Owner 路径改为当前 `/api/owner/...`；模板目录回显当前 `template_ref/output_kind`。
+- Research Event 当前 DTO 不再要求已删除的 `time_normalization_rule_version`。
+- 继续保留：Notification 投递计划冻结的模板/订阅/渠道配置版本、Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS。
+
 ## 2026-12-31 RiskDecision 消费者与当前文档路径清理
 
 - 当前 RiskDecision 已不再输出 `rule_set_version`。完整报告页面、Markdown 导出、Registry 测试夹具和风险通知模板已改为读取当前字段。

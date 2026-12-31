@@ -63,7 +63,7 @@ type SecurityTradingStatusFact struct {
 	UnavailableReason string `json:"unavailable_reason,omitempty"`
 }
 
-// SecurityTradingStatusFactsPayload 是 1.0.0 Payload。
+// SecurityTradingStatusFactsPayload 是当前交易状态事实 Payload。
 // QualityStatus 与事实可用性严格对应：全部 available → valid，任一 unavailable → degraded。
 type SecurityTradingStatusFactsPayload struct {
 	PayloadKind   string                      `json:"payload_kind"`

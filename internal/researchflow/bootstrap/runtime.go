@@ -42,8 +42,7 @@ type RuntimeDependencies struct {
 	Projector application.RunResultProjector
 }
 
-// templateOutputKindReader reads the declared output kind of the exact
-// immutable template version a Run was created from.
+// templateOutputKindReader 读取 Run 创建时冻结的当前模板所声明的输出类型。
 type templateOutputKindReader struct {
 	templates application.TemplateRegistry
 }

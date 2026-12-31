@@ -35,7 +35,7 @@ const (
 )
 
 // Reason 描述一条可审计的风险规则结论。
-// 四个解释字段是 QNT-CTR-004 2.0.0 的一部分：它们是权威决策的自有解释信息，
+// 四个解释字段属于当前 RiskDecision：它们是权威决策的自有解释信息，
 // 不是 Researchflow 另立的平行 RiskDecision。全部可选，不参与 AggregateStatus。
 type Reason struct {
 	Code            string          `json:"code"`
@@ -103,7 +103,7 @@ func (d Decision) Validate() error {
 	return nil
 }
 
-// validExplanationFields 校验 2.0.0 的四个可选解释字段。可选项缺席合法；
+// validExplanationFields 校验当前四个可选解释字段。可选项缺席合法；
 // 一旦出现则与既有字段遵守同一 canonical 约束，且 observed_value 只允许标量。
 func validExplanationFields(reason Reason) bool {
 	if reason.RuleRef != nil && !nonBlank(*reason.RuleRef) {

@@ -76,7 +76,7 @@
       "uniqueItems": true
     },
     "quant_evaluation_ref": {
-      "$ref": "https://kasign.dev/schemas/quant-result-ref-1.0.0.schema.json"
+      "$ref": "https://kasign.dev/schemas/quant-result-ref.schema.json"
     },
     "probability_status": {
       "type": "string",

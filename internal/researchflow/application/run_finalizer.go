@@ -60,9 +60,8 @@ type RunResultProjector interface {
 	ProjectRunResult(context.Context, RunResultProjectionRequest) (*RunResultProjection, error)
 }
 
-// TemplateOutputKindReader resolves the declared OutputKind of the exact
-// template version a Run was created from. Templates are immutable per version,
-// so the answer is stable for the lifetime of the Run.
+// TemplateOutputKindReader 读取 Run 创建时冻结的当前模板所声明的 OutputKind。
+// 模板定义在本次 Run 生命周期内保持冻结，因此该结果对本次 Run 稳定。
 type TemplateOutputKindReader interface {
 	OutputKind(context.Context, string) (string, error)
 }

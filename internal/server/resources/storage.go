@@ -71,8 +71,8 @@ func (r *Resources) BindTCPDestinations(addresses []string) (platformtcpclient.D
 	return bound.DialContext, nil
 }
 
-// OpenSQL creates only the MariaDB connection used by the Root Migration Registry.
-// It deliberately does not open Redis or construct any Repository.
+// OpenSQL 只打开 Root Server 使用的 MariaDB 连接。
+// 它不打开 Redis，也不构造任何 Repository。
 func OpenSQL(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, error) {
 	if ctx == nil {
 		return nil, errors.New("storage context is required")
@@ -92,8 +92,7 @@ func OpenSQL(ctx context.Context, cfg mysqlredis.Config) (*sql.DB, error) {
 	return db, nil
 }
 
-// OpenApplicationResources creates Redis and the shared HTTP Client after the
-// Root Migration Registry has completed.
+// OpenApplicationResources 在当前 Schema 初始化完成后创建 Redis 和共享 HTTP Client。
 // Ownership of db transfers to the returned Resources only on success; on
 // failure the caller remains responsible for closing db.
 func OpenApplicationResources(ctx context.Context, cfg mysqlredis.Config, db *sql.DB) (*Resources, error) {

@@ -15,7 +15,7 @@ import (
 func validPersistableComposedResult(t *testing.T) ComposedResearchResult {
 	t.Helper()
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -48,7 +48,7 @@ func TestRunResultFromComposedAllowsRejectedRiskWithoutSnapshotRefs(t *testing.T
 	decision := authoritativeRiskDecision()
 	decision.InputRefs = []string{}
 	decision.Reasons[0].EvidenceRefs = []string{}
-	riskResult := riskEnvelopeV2(t, decision)
+	riskResult := riskEnvelope(t, decision)
 	riskResult.InputSnapshotRefs = []string{}
 	// 重新执行与生产相同的 Envelope 校验，避免只替换结果内容却保留旧的校验状态。
 	registry, err := NewQuantOwnerPayloadRegistry()

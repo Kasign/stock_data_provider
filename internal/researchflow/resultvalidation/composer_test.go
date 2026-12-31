@@ -67,7 +67,7 @@ func validCompositionInput() ResultCompositionInput {
 
 func TestComposeResultKeepsFactsEvidenceExplanationAndRiskSeparate(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -129,7 +129,7 @@ func TestComposeResultRejectsMissingEvidenceReferencesAndAsOfMismatch(t *testing
 
 func TestComposeResultDegradesInvalidLLMExplanationWithoutBlockingFacts(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.Status = llmapp.ResponseIncomplete
 	registry, err := NewQuantOwnerPayloadRegistry()
@@ -146,7 +146,7 @@ func TestComposeResultDegradesInvalidLLMExplanationWithoutBlockingFacts(t *testi
 	}
 
 	input = validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.ToolCalls = []llmapp.ModelToolCall{{CallID: "call-1", Name: "tool", ArgumentsJSON: "{}"}}
 	input.LLMResponse.SystemAsOf = time.Time{}
@@ -202,7 +202,7 @@ func TestComposeResultRejectsRiskPassUsingUnusableQuantResult(t *testing.T) {
 	decision := authoritativeRiskDecision()
 	decision.Status = "pass"
 	decision.Reasons[0].Status = "not_triggered"
-	input.QuantResults = []QuantResultEnvelope{quant, riskEnvelopeV2(t, decision)}
+	input.QuantResults = []QuantResultEnvelope{quant, riskEnvelope(t, decision)}
 	input.Limitations = append(input.Limitations, "quality_not_usable")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -214,7 +214,7 @@ func TestComposeResultRejectsRiskPassUsingUnusableQuantResult(t *testing.T) {
 }
 func TestComposeResultAcceptsRiskReferencesResolvedByContextAndQuant(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	registry, err := NewQuantOwnerPayloadRegistry()
 	if err != nil {
@@ -230,7 +230,7 @@ func TestComposeResultAcceptsRiskReferencesResolvedByContextAndQuant(t *testing.
 
 	decision := authoritativeRiskDecision()
 	decision.InputRefs = []string{"quant_result:sha256:" + strings.Repeat("b", 64)}
-	input.QuantResults[1] = riskEnvelopeV2(t, decision)
+	input.QuantResults[1] = riskEnvelope(t, decision)
 	if _, err := ComposeResult(input, registry); !errors.Is(err, ErrInvalidResultComposition) {
 		t.Fatalf("unknown near-match Quant result reference must fail closed, got %v", err)
 	}
@@ -467,7 +467,7 @@ func TestComposeResultEmptyLimitationsRequireAuthoritativeDecision(t *testing.T)
 
 func TestComposeResultAllowsMissingModelIdentityMetadata(t *testing.T) {
 	input := validCompositionInput()
-	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelopeV2(t, authoritativeRiskDecision())}
+	input.QuantResults = []QuantResultEnvelope{validQuantResult(), riskEnvelope(t, authoritativeRiskDecision())}
 	input.Limitations = append(input.Limitations, "硬门禁已触发")
 	input.LLMResponse.ModelActual = ""
 	input.LLMResponse.ModelVersion = ""

@@ -257,7 +257,7 @@ func TestQuantOwnerRegistryRegistersIndicatorAndFactor(t *testing.T) {
 		result.Payload = json.RawMessage(`{}`)
 		_, err := registry.Validate(result, ValidationPolicy{ExpectedSystemAsOf: result.SystemAsOf})
 		if errors.Is(err, ErrUnsupportedResultType) || errors.Is(err, ErrUnsupportedSchema) {
-			t.Fatalf("%s/1.0.0 must be registered in the owner Registry, got %v", resultType, err)
+			t.Fatalf("%s must be registered in the owner Registry, got %v", resultType, err)
 		}
 	}
 }

@@ -10,7 +10,7 @@
 
 ## 1. 设计结论
 
-Provider 只返回领域输出内容；Orchestrator 负责执行身份、完成时间、结果引用和持久化。Worker 使用模板快照中的 `OutputRegistryVersion` 精确选择 Registry，并完成 Envelope 校验。通过校验的 Payload 与 QualitySummary 必须和 Attempt、Stage 状态在同一个 MariaDB 事务中提交。
+Provider 只返回领域输出内容；Orchestrator 负责执行身份、完成时间、结果引用和持久化。Worker 使用模板快照中的 `OutputRegistryFingerprint` 精确选择当前 Registry，并完成 Envelope 校验。通过校验的 Payload 与 QualitySummary 必须和 Attempt、Stage 状态在同一个 MariaDB 事务中提交。
 
 Provider 不得自报 `output_ref` 或 `quality_summary_ref`。引用由 Researchflow Storage 在事务提交路径生成。
 
@@ -24,9 +24,8 @@ Provider 不得自报 `output_ref` 或 `quality_summary_ref`。引用由 Researc
 | run_ref / stage_ref / attempt_ref | 资源归属 |
 | resource_kind | 固定为 `payload` 或 `quality_summary` |
 | stage_code | 从已持久化 Stage 读取，不信任 Provider |
-| template_version | 从 Run 快照读取 |
-| registry_version / registry_fingerprint | 使用的精确 Registry 版本及指纹 |
-| output_type / schema_version | Provider discriminator，经 Registry 精确匹配 |
+| registry_fingerprint | 使用的当前 Registry 内容指纹 |
+| output_type | Provider discriminator，经 Registry 精确匹配 |
 | schema_ref | 对应 Payload 或 QualitySummary 的注册 Schema 引用 |
 | content | 已通过对应 Validator 的 JSON object 原文 |
 | created_at | 数据库 UTC 时间 |
@@ -41,11 +40,11 @@ Provider 不得自报 `output_ref` 或 `quality_summary_ref`。引用由 Researc
 
 ## 3. Worker 提交边界
 
-1. LoadStageExecutionSnapshot 返回 Run.TemplateVersion 和 ResolvedTemplate.OutputRegistryVersion；两者来自持久化快照。
-2. StageExecutor 的成功/降级结果只允许携带 ProviderResult：`output_type`、`schema_version`、`payload`、`quality_summary`、`diagnostic_refs`。不得携带结果引用、身份字段或 completed_at。
+1. LoadStageExecutionSnapshot 返回 Run 模板快照和 ResolvedTemplate.OutputRegistryFingerprint；两者来自持久化快照。
+2. StageExecutor 的成功/降级结果只允许携带 ProviderResult：`output_type`、`payload`、`quality_summary`、`diagnostic_refs`。不得携带结果引用、身份字段或 completed_at。
 3. Worker 从 Run/Stage/Attempt 和已解析模板构造 ExecutionIdentity；以数据库时钟读取 completed_at。
-4. Registry 版本必须与模板快照精确相等；按 `stage_code + output_type + schema_version` 查找唯一 Entry，并分别验证 Payload、QualitySummary。
-5. 成功/降级结果缺少 ProviderResult、Registry 未注入、Registry 版本不符、Entry 未注册或任一 Validator 失败，均不得调用 CommitWorkerResult。
+4. Registry 指纹必须与模板快照精确相等；按 `stage_code + output_type` 查找唯一 Entry，并分别验证 Payload、QualitySummary。
+5. 成功/降级结果缺少 ProviderResult、Registry 未注入、Registry 指纹不符、Entry 未注册或任一 Validator 失败，均不得调用 CommitWorkerResult。
 6. RetryWait/Failed/TimedOut/Cancelled 等无输出结果不要求 ProviderResult，维持状态机和 RetryPolicy 语义。
 7. 未注册的 Stage/Output/Schema 组合必须 fail-closed；已注册的生产 Stage 由 Server 组合根提供 Executor、Registry 和真实消费者。
 
@@ -72,8 +71,8 @@ Storage 保持 Run → Stage → Attempt 锁顺序及 Lease/Fencing 校验：
 
 ## 6. 实施结果与历史验收证据
 
-- Migration v6 新增 `researchflow_stage_output_resources`，按 Attempt / resource_kind 唯一，保存 Payload 与 QualitySummary 原始 JSON 及 Schema / Registry 元数据。
-- `StageExecutionSnapshot` 从持久化 ResolvedTemplate 传播 OutputRegistryVersion；Worker 通过注入的 StageOutputRegistry 构造 Envelope 并验证。
+- 当前 Schema 包含 `researchflow_stage_output_resources`，按 Attempt / resource_kind 唯一，保存 Payload 与 QualitySummary 原始 JSON 及 Schema / Registry 元数据。
+- `StageExecutionSnapshot` 从持久化 ResolvedTemplate 传播 OutputRegistryFingerprint；Worker 通过注入的 StageOutputRegistry 构造 Envelope 并验证。
 - `StageExecutionResult` 成功/降级结果使用 ProviderResult；Provider 自报引用被拒绝。
 - `CommitAttemptResult` 在原有 Run → Stage → Attempt 锁定和 Lease/Fencing 检查后，在同一事务插入两条资源、生成引用并更新 Attempt / Stage。
 - MariaDB 集成用例覆盖成功提交、资源引用生成及 Payload / QualitySummary 读取；Worker 单测覆盖缺少 Registry 与 Provider 引用越权拒绝。

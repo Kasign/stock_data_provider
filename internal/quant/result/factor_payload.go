@@ -13,7 +13,7 @@ const (
 	factorResultType = "factor"
 )
 
-// FactorPayload 是 factor/1.0.0 的强类型载荷，由 DEC-PLAT-002-058 授权注册进
+// FactorPayload 是当前 factor 结果的强类型载荷，由 DEC-PLAT-002-058 授权注册进
 // Envelope Payload 联合。它承载 DEC-057 已定义、经活动 Registry Entry 校验的
 // DecimalQuantMetric：value 为十进制字符串或显式 null，不含浮点近似值。
 // Payload 字段语义仍由 QNT-CTR-004 factor-quant-metric Schema 与领域 Validate 约束。
@@ -21,7 +21,7 @@ type FactorPayload struct {
 	value factor.DecimalQuantMetric
 }
 
-// NewFactorPayload 构造并校验 factor/1.0.0 载荷；只接受领域 Validate 通过的强类型 Metric。
+// NewFactorPayload 构造并校验当前 factor 载荷；只接受领域 Validate 通过的强类型 Metric。
 func NewFactorPayload(value factor.DecimalQuantMetric) (FactorPayload, error) {
 	copyValue := cloneDecimalQuantMetric(value)
 	if err := copyValue.Validate(); err != nil {
@@ -57,7 +57,7 @@ func (p FactorPayload) MarshalJSON() ([]byte, error) {
 	return p.marshalPayload()
 }
 
-// DecodeFactorPayload 解码并校验独立 factor/1.0.0 Payload。
+// DecodeFactorPayload 解码并校验独立 factor Payload。
 // sample_count 必须为整数：领域 DTO 以 int 表示样本数，null/缺失无法区分"零样本"与"未提供"，
 // 因此在强类型解码前显式拒绝，避免把外部伪造的 null 当成合法缺失值。
 func DecodeFactorPayload(raw json.RawMessage) (FactorPayload, error) {
