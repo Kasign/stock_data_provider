@@ -30,7 +30,7 @@ func validEvent(t *testing.T) ResearchEvent {
 		OccurredAt: &occurred, PublishedAt: nil, AvailableAt: nil,
 		SystemObservedAt: observed, SystemAsOf: asOf,
 		ImpactHypothesisRefs: []string{}, InvalidationConditions: []string{"company retracts guidance"},
-		Uncertainty:                  []string{"guidance may be revised"},
+		Uncertainty:     []string{"guidance may be revised"},
 		DerivedFromRefs: []ResearchEventRef{},
 		SourceTimes: []EventSourceTime{{
 			EvidenceRef: "evidence:news:0001", TimeType: TimeOccurredAt,
