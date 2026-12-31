@@ -14,7 +14,6 @@ func staticOutputPolicyBinding() app.ProviderOutputPolicyBinding {
 	expiresAt := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	return app.ProviderOutputPolicyBinding{
 		ProviderCode: "bocha", PolicyRef: "provider-output-bocha",
-		PolicyVersion: "bocha-policy-v2",
 		Policy: domain.ProviderOutputPolicy{
 			Status:                  domain.AuthorizationApproved,
 			AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -59,9 +58,9 @@ func TestStaticOutputPolicyCatalogRejectsDuplicateAndInvalidBindings(t *testing.
 	if _, err := NewStaticOutputPolicyCatalog([]app.ProviderOutputPolicyBinding{binding, binding}); !errors.Is(err, ErrInvalidOutputPolicyCatalog) {
 		t.Fatalf("duplicate binding error = %v", err)
 	}
-	binding.PolicyVersion = ""
+	binding.PolicyRef = ""
 	if _, err := NewStaticOutputPolicyCatalog([]app.ProviderOutputPolicyBinding{binding}); !errors.Is(err, ErrInvalidOutputPolicyCatalog) {
-		t.Fatalf("missing policy version error = %v", err)
+		t.Fatalf("missing policy ref error = %v", err)
 	}
 	binding = staticOutputPolicyBinding()
 	binding.Policy.MaxPersistenceRetention = -time.Second

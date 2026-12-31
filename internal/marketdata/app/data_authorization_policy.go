@@ -4,26 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 )
 
 var (
-	ErrDataAuthorizationPolicyVersionConflict = errors.New("market-data authorization policy version conflict")
-	ErrDataAuthorizationPolicyNotPublished    = errors.New("market-data authorization policy not published")
+	ErrDataAuthorizationPolicyNotPublished = errors.New("market-data authorization policy not published")
 )
 
-// DataAuthorizationPolicyRepository 仅供 Data Owner Application 使用；
-// 策略版本不可变，当前指针按 expectedCurrentVersion 做原子推进。
-type DataAuthorizationPolicyPublicationAudit struct {
-	ActorRef   string
-	RequestID  string
-	OccurredAt time.Time
-}
-
+// DataAuthorizationPolicyRepository 仅供 Data Owner Application 使用。
+// 每个数据类只保存当前策略，保存时直接覆盖。
 type DataAuthorizationPolicyRepository interface {
-	PublishDataAuthorizationPolicyVersion(context.Context, string, authorization.PolicyVersion, DataAuthorizationPolicyPublicationAudit) error
+	SaveDataAuthorizationPolicy(context.Context, authorization.PolicyRecord) error
 	ResolveCurrentDataAuthorizationPolicy(context.Context) (authorization.CurrentPolicy, error)
 }
 

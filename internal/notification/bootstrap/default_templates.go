@@ -8,12 +8,12 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/template"
 )
 
-// defaultTemplateDefinitions 是随 Notification 首次启用发布的基础文本模板。
+// defaultTemplateDefinitions 是随 Notification 启用写入的当前基础文本模板。
 // 模板只展示事件标识、状态和时间，不把整个事件 Payload 展开到通知渠道。
 func defaultTemplateDefinitions() []template.Definition {
 	return []template.Definition{
 		{
-			TemplateID: "researchflow-run-terminal", Version: 1,
+			TemplateID:   "researchflow-run-terminal",
 			EventType:    "researchflow.run.terminal",
 			Format:       template.FormatText,
 			BodyTemplate: "研究流程运行 {{.run_ref}} 已结束，状态：{{.status}}，完成时间：{{.finished_at}}。",
@@ -22,7 +22,7 @@ func defaultTemplateDefinitions() []template.Definition {
 			},
 		},
 		{
-			TemplateID: "research-event-lifecycle", Version: 1,
+			TemplateID:   "research-event-lifecycle",
 			EventType:    "research.event.lifecycle_changed",
 			Format:       template.FormatText,
 			BodyTemplate: "研究事件 {{.research_event_ref}} 状态变更为 {{.current_state}}（版本 {{.event_version}}），变更时间：{{.changed_at}}。",
@@ -34,9 +34,9 @@ func defaultTemplateDefinitions() []template.Definition {
 			},
 		},
 		{
-			TemplateID: "quant-risk-decision-changed", Version: 1,
-			EventType: "quant.risk_decision.changed",
-			Format:    template.FormatText,
+			TemplateID: "quant-risk-decision-changed",
+			EventType:  "quant.risk_decision.changed",
+			Format:     template.FormatText,
 			// 当前风险事件 Payload 只包含决策身份、状态和时间，不再绑定已删除的规则集版本。
 			BodyTemplate: "风险决策 {{.decision_id}} 状态变更为 {{.current_status}}，评估时间：{{.evaluated_at}}。",
 			VariableBindings: map[string]string{
@@ -48,15 +48,15 @@ func defaultTemplateDefinitions() []template.Definition {
 	}
 }
 
-// publishInitialTemplates publishes immutable version-1 templates idempotently.
-// A pre-existing different definition is a hard startup error; no version is overwritten.
-func publishInitialTemplates(
+// publishCurrentTemplates 用代码中的当前定义覆盖内置模板。
+// 最新代码优先：启动时直接写入当前正文，不保留历史模板版本。
+func publishCurrentTemplates(
 	ctx context.Context,
 	repository template.Repository,
 	limits template.Limits,
 ) error {
 	if ctx == nil || repository == nil {
-		return errors.New("notification bootstrap: initial template publisher is unavailable")
+		return errors.New("notification bootstrap: current template publisher is unavailable")
 	}
 	if err := limits.Validate(); err != nil {
 		return err
@@ -66,18 +66,18 @@ func publishInitialTemplates(
 			return err
 		}
 		if err := template.ValidateDefinition(definition, limits); err != nil {
-			return fmt.Errorf("notification bootstrap: invalid initial template %s/%d: %w", definition.TemplateID, definition.Version, err)
+			return fmt.Errorf("notification bootstrap: invalid current template %s: %w", definition.TemplateID, err)
 		}
 		expectedDigest, err := template.DefinitionDigest(definition)
 		if err != nil {
-			return fmt.Errorf("notification bootstrap: digest initial template %s/%d: %w", definition.TemplateID, definition.Version, err)
+			return fmt.Errorf("notification bootstrap: digest current template %s: %w", definition.TemplateID, err)
 		}
-		storedDigest, _, err := repository.Create(ctx, definition)
+		storedDigest, _, err := repository.Save(ctx, definition)
 		if err != nil {
-			return fmt.Errorf("notification bootstrap: publish initial template %s/%d: %w", definition.TemplateID, definition.Version, err)
+			return fmt.Errorf("notification bootstrap: save current template %s: %w", definition.TemplateID, err)
 		}
 		if storedDigest != expectedDigest {
-			return fmt.Errorf("notification bootstrap: initial template %s/%d digest mismatch", definition.TemplateID, definition.Version)
+			return fmt.Errorf("notification bootstrap: current template %s digest mismatch", definition.TemplateID)
 		}
 	}
 	return nil

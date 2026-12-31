@@ -19,19 +19,16 @@ type dataPolicyHTTPHandler struct {
 	policyRef string
 }
 
-type dataPolicyPublishRequest struct {
-	ExpectedCurrentVersion json.RawMessage                     `json:"expected_current_version"`
-	PolicyVersion          string                              `json:"policy_version"`
-	Policy                 marketdatacontract.DataAccessPolicy `json:"policy"`
+type dataPolicySaveRequest struct {
+	Policy marketdatacontract.DataAccessPolicy `json:"policy"`
 }
 
 type dataPolicyResponse struct {
-	PolicyType    string                              `json:"policy_type"`
-	PolicyRef     string                              `json:"policy_ref"`
-	PolicyVersion string                              `json:"policy_version"`
-	PayloadHash   string                              `json:"payload_hash"`
-	CreatedAt     string                              `json:"created_at"`
-	Policy        marketdatacontract.DataAccessPolicy `json:"policy"`
+	PolicyType  string                              `json:"policy_type"`
+	PolicyRef   string                              `json:"policy_ref"`
+	PayloadHash string                              `json:"payload_hash"`
+	UpdatedAt   string                              `json:"updated_at"`
+	Policy      marketdatacontract.DataAccessPolicy `json:"policy"`
 }
 
 func newDataPolicyHTTPHandler(composition *ownerSessionComposition) (http.Handler, error) {
@@ -76,16 +73,16 @@ func newDataPolicyHTTPHandlerWithDependencies(
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/owner/data/daily-bars-access-policy", handler.current)
-	mux.HandleFunc("POST /api/owner/data/daily-bars-access-policy/versions", handler.publish)
-	// 交易状态事实是独立数据类：策略必须分开发布、分开撤销。
+	mux.HandleFunc("PUT /api/owner/data/daily-bars-access-policy", handler.save)
+	// 交易状态事实是独立数据类：策略必须分开保存、分开撤销。
 	mux.HandleFunc("GET /api/owner/data/security-status-facts-access-policy", factsHandler.current)
-	mux.HandleFunc("POST /api/owner/data/security-status-facts-access-policy/versions", factsHandler.publish)
-	// 盘口事实是日内快照数据类：策略与交易状态事实分开发布、分开撤销。
+	mux.HandleFunc("PUT /api/owner/data/security-status-facts-access-policy", factsHandler.save)
+	// 盘口事实是日内快照数据类：策略与交易状态事实分开保存、分开撤销。
 	mux.HandleFunc("GET /api/owner/data/order-book-facts-access-policy", orderBookHandler.current)
-	mux.HandleFunc("POST /api/owner/data/order-book-facts-access-policy/versions", orderBookHandler.publish)
+	mux.HandleFunc("PUT /api/owner/data/order-book-facts-access-policy", orderBookHandler.save)
 	// 横截面研究快照是独立数据类，必须使用独立授权策略，不复用日线策略。
 	mux.HandleFunc("GET /api/owner/data/cross-sectional-research-access-policy", researchHandler.current)
-	mux.HandleFunc("POST /api/owner/data/cross-sectional-research-access-policy/versions", researchHandler.publish)
+	mux.HandleFunc("PUT /api/owner/data/cross-sectional-research-access-policy", researchHandler.save)
 	return mux, nil
 }
 
@@ -102,47 +99,28 @@ func (h *dataPolicyHTTPHandler) current(w http.ResponseWriter, r *http.Request) 
 	h.writePolicy(w, http.StatusOK, current)
 }
 
-func (h *dataPolicyHTTPHandler) publish(w http.ResponseWriter, r *http.Request) {
+func (h *dataPolicyHTTPHandler) save(w http.ResponseWriter, r *http.Request) {
 	authenticated, ok := h.authenticate(w, r)
 	if !ok {
 		return
 	}
-	var input dataPolicyPublishRequest
+	var input dataPolicySaveRequest
 	if err := decodeOwnerJSON(r, &input); err != nil {
 		if writeRequestBodyTooLarge(w, r, err) {
 			return
 		}
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_data_policy_request",
-			Message: "Data policy publication request is invalid",
+			Message: "Data policy save request is invalid",
 		})
 		return
 	}
-	if input.ExpectedCurrentVersion == nil || input.PolicyVersion == "" {
-		writePublicError(w, r, http.StatusBadRequest, publicError{
-			Class: "validation", Code: "server.invalid_data_policy_request",
-			Message: "Data policy publication request is invalid",
-		})
-		return
-	}
-	expectedVersion := ""
-	if string(input.ExpectedCurrentVersion) != "null" {
-		if err := json.Unmarshal(input.ExpectedCurrentVersion, &expectedVersion); err != nil || expectedVersion == "" {
-			writePublicError(w, r, http.StatusBadRequest, publicError{
-				Class: "validation", Code: "server.invalid_data_policy_request",
-				Message: "Data policy publication request is invalid",
-			})
-			return
-		}
-	}
-	published, err := h.publishPolicy(
-		authenticated.Context(), expectedVersion, input.PolicyVersion, input.Policy,
-	)
+	saved, err := h.savePolicy(authenticated.Context(), input.Policy)
 	if err != nil {
 		h.writePolicyError(w, r, err)
 		return
 	}
-	h.writePolicy(w, http.StatusCreated, published)
+	h.writePolicy(w, http.StatusOK, saved)
 }
 
 // currentPolicy 按路由绑定的数据类读取当前策略。
@@ -155,14 +133,14 @@ func (h *dataPolicyHTTPHandler) currentPolicy(ctx context.Context) (marketdataco
 	return h.manager.CurrentFor(ctx, policyRef)
 }
 
-func (h *dataPolicyHTTPHandler) publishPolicy(
-	ctx context.Context, expectedVersion, newVersion string, policy marketdatacontract.DataAccessPolicy,
+func (h *dataPolicyHTTPHandler) savePolicy(
+	ctx context.Context, policy marketdatacontract.DataAccessPolicy,
 ) (marketdatacontract.CurrentPolicy, error) {
 	policyRef := h.policyRef
 	if policyRef == "" {
 		policyRef = marketdatacontract.DailyBarsPolicyRef
 	}
-	return h.manager.PublishFor(ctx, policyRef, expectedVersion, newVersion, policy)
+	return h.manager.SaveFor(ctx, policyRef, policy)
 }
 
 func (h *dataPolicyHTTPHandler) authenticate(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
@@ -221,11 +199,6 @@ func (h *dataPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.
 			Class: "not_found", Code: "server.data_policy_not_published",
 			Message: "No Data authorization policy has been published",
 		})
-	case marketdatacontract.DataPolicyErrorConflict:
-		writePublicError(w, r, http.StatusConflict, publicError{
-			Class: "conflict", Code: "server.data_policy_version_conflict",
-			Message: "Data policy version has changed; reload the current version",
-		})
 	case marketdatacontract.DataPolicyErrorInvalid:
 		writePublicError(w, r, http.StatusBadRequest, publicError{
 			Class: "validation", Code: "server.invalid_data_policy_request",
@@ -253,12 +226,11 @@ func (h *dataPolicyHTTPHandler) writePolicyError(w http.ResponseWriter, r *http.
 
 func (h *dataPolicyHTTPHandler) writePolicy(w http.ResponseWriter, status int, current marketdatacontract.CurrentPolicy) {
 	response := dataPolicyResponse{
-		PolicyType:    current.Version.PolicyType,
-		PolicyRef:     current.Version.PolicyRef,
-		PolicyVersion: current.Version.PolicyVersion,
-		PayloadHash:   current.Version.PayloadHash,
-		CreatedAt:     current.Version.CreatedAt.UTC().Format(time.RFC3339Nano),
-		Policy:        current.Policy,
+		PolicyType:  current.Record.PolicyType,
+		PolicyRef:   current.Record.PolicyRef,
+		PayloadHash: current.Record.PayloadHash,
+		UpdatedAt:   current.Record.UpdatedAt.UTC().Format(time.RFC3339Nano),
+		Policy:      current.Policy,
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

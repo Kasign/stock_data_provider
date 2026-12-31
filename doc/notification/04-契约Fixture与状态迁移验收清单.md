@@ -52,12 +52,12 @@
 | subscription_paused | paused | 不创建新 Delivery |
 | subscription_disabled | disabled | 不创建新 Delivery |
 | subscription_filter_mismatch | 过滤条件不匹配 | 不创建 Delivery，记录有界统计 |
-| subscription_version_changed | fan-out 前后配置更新 | Delivery 绑定确定版本，不混用字段 |
+| subscription_changed_during_fanout | fan-out 前后配置更新 | 旧快照不再选中已覆盖订阅；新事件使用当前定义 |
 | subscription_revoked_before_send | Delivery queued 后退订 | 发送前复核并转 skipped |
-| channel_config_version_changed | ChannelConfigVersion 变更 | 版本递增，旧 Delivery 继续绑定旧版本 |
+| channel_config_changed | 渠道配置覆盖 | 后续发送读取当前配置 |
 | missing_channel_secret_ref | 渠道配置缺少 SecretRef | Channel 配置/执行校验拒绝 |
 | target_from_model_output | payload 含模型生成地址 | 不解析为真实目标，目标只能来自 Platform Secret |
-| channel_config_version_changed | 渠道配置轮换 | 已创建 Delivery 保留原配置版本引用；Secret 当前授权仍需复核 |
+| channel_config_rotated | 渠道配置轮换 | 已创建 Delivery 保留 channel_ref；发送时读取当前 Secret |
 
 ## 4. Delivery 状态机 Fixture
 
@@ -94,10 +94,8 @@ NTF-004 Delivery 领域迁移测试已覆盖：状态版本递增且原对象不
 - `delivery_stale_worker_completion.test`：租约过期后旧 Worker 回写，必须拒绝。
 - `delivery_lease_expired_before_dispatch.test`：能证明请求未发出，允许安全回队。
 - `delivery_lease_expired_after_dispatch.test`：可能已发出，转 unknown。
-- `delivery_plan_fingerprint_stable.test`：相同事件和订阅版本生成相同 plan fingerprint。
-- `delivery_plan_policy_tuple_fingerprint.test`：policy_type、policy_ref、policy_version 任一变化都改变 plan_fingerprint；tuple 顺序变化不改变 fingerprint。
-- `delivery_plan_authorization_ref_audit_only.test`：AuthorizationRef 仅作审计引用，变化不得改变 plan_fingerprint；不完整/重复策略 tuple 必须拒绝。
-- `delivery_plan_config_version_change.test`：配置版本变化产生新计划身份，不修改历史 Delivery。
+- `delivery_plan_fingerprint_stable.test`：相同事件和当前订阅身份生成相同 plan fingerprint。
+- `delivery_plan_config_change.test`：配置覆盖不改写已创建 Delivery 的身份引用。
 - `retry_command_duplicate.test`：相同 RetryDelivery request_id 重放只执行一次命令。
 - `retry_command_different_payload_same_key.test`：相同幂等键不同命令参数返回冲突。
 
@@ -108,13 +106,13 @@ NTF-004 Delivery 领域迁移测试已覆盖：状态版本递增且原对象不
 - `inbox_crash_after_accept.test`：事件持久化后进程崩溃，恢复后 fan-out 工作可继续且不重复。
 - `dispatcher_restart_queued.test`：重启后 queued/retry_wait 可被重新调度。
 - `dispatcher_restart_sending_uncertain.test`：sending 租约过期且请求结果不明，转 unknown 而非直接 queued。
-- `migration_unique_constraint.test`：真实 DB 验证唯一键、事务隔离和冲突处理，属于 L3。
+- `schema_unique_constraint.test`：真实 DB 验证唯一键、事务隔离和冲突处理，属于 L3。
 
 ## 7. Channel Adapter Fixture
 
 Fake Adapter 至少覆盖：
 - ChannelConfigSnapshot 能力状态必须显式为 unknown/supported/unsupported，max_payload_bytes 必须为正数；重复或非法 retryable_error_code 拒绝；
-- ChannelResolver 只能解析精确 channel_ref + config_version，不得回退 latest；相同版本重复注册拒绝；
+- ChannelResolver 按 channel_ref 解析当前配置；渠道不存在时失败关闭；
 - ChannelConfigSnapshot.SecretRef 只保存不透明 Platform Secret 引用；Webhook URL/凭据不得写入 Notification 表；
 - supports_idempotency 未验证/不支持时禁止发送 idempotency_key；支持时必须发送稳定 delivery_idempotency_key；
 - supports_retry_after 未验证时拒绝采信 Retry-After；Retry-After 仅适用于明确 rejected；
@@ -147,7 +145,7 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Secr
 
 ## 9. 尚待证据验收项
 
-1. ChannelConfigSnapshot.SecretRef 的必需性、精确版本绑定和 Platform Secret 读取失败行为需由 Schema/Contract Test 固化。
+1. ChannelConfigSnapshot.SecretRef 的必需性、当前配置绑定和 Platform Secret 读取失败行为需由 Schema/Contract Test 固化。
 2. Event Inbox 与 PublishEvent 双唯一键、相同指纹重放和不同指纹冲突需完成并发测试。
 3. DeliveryPlan 在 fan-out 时冻结 Subscription/Channel/Template 版本的行为需有回归测试；Application 写入前须分别执行 Validate() 和 VerifyFingerprint()，任一步失败不得调用 Repository。
 4. unknown 的自动对账能力和人工处理 SLA 按真实渠道逐项登记；不支持对账时不得自动重发。
@@ -163,15 +161,15 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Secr
 
 | Test ID | 场景 | 必须断言 |
 |---|---|---|
-| INT001-SCHEMA-01 | 四份 Schema + 六个 Golden | Draft 2020-12 校验通过；date-time format assertion 开启；Payload 按 event_type + schema_version 精确选择；published_at/payload_fingerprint 必填；接收方重算指纹一致 |
-| INT001-SCHEMA-02 | 未知 event_type、未知 schema_version、未知 source_module | PublishEvent 明确拒绝；不回退旧 Schema；不写 Inbox/Delivery |
+| INT001-SCHEMA-01 | 四份 Schema + 六个 Golden | Draft 2020-12 校验通过；date-time format assertion 开启；Payload 按 event_type 精确选择；published_at/payload_fingerprint 必填；接收方重算指纹一致 |
+| INT001-SCHEMA-02 | 未知 event_type、未知 source_module | PublishEvent 明确拒绝；不回退其他 Schema；不写 Inbox/Delivery |
 | INT001-SCHEMA-03 | 缺字段、未知字段、错误 enum、错误时间、超大 Payload | 明确校验失败；无字段静默补全；无持久化副作用 |
 | INT001-ID-01 | 相同 event_id、相同 fingerprint 重放 | 返回原接收结果；只 fan-out 一次 |
 | INT001-ID-02 | 相同 event_id、不同 fingerprint | 返回稳定 idempotency_conflict；不覆盖原事件、不 fan-out |
 | INT001-ID-03 | 相同 source_module + idempotency_key、相同 fingerprint | 返回原 PublishResult；不创建第二个事件 |
 | INT001-ID-04 | 相同 source_module + idempotency_key、不同 fingerprint | 返回 idempotency_conflict；不通过更换 event_id 绕过 |
 | INT001-ID-05 | 不同 source_module 使用相同 idempotency_key | 按不同生产方作用域分别处理；Inbox 唯一键不得跨 source_module 误冲突 |
-| INT001-FP-01 | 变更 event_type/schema_version/source_module/subject_ref/occurred_at/payload 任一字段 | payload fingerprint 必须变化 |
+| INT001-FP-01 | 变更 event_type/source_module/subject_ref/occurred_at/payload 任一字段 | payload fingerprint 必须变化 |
 | INT001-FP-02 | 仅变更 event_id 或 idempotency_key | payload fingerprint 不变化；对应唯一键仍按各自规则处理 |
 | INT001-OUTBOX-01 | 领域状态与 Outbox 同事务提交 | 两者同时提交；Outbox 事件字段与领域事实一致 |
 | INT001-OUTBOX-02 | 领域状态写入成功但 Outbox 写入失败 | 整个本地事务回滚；不允许出现已提交事实但缺 Outbox |
@@ -222,12 +220,12 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Secr
 
 ## 12. Template/Renderer Fixture
 
-- `template_version_immutable.test`：相同 template_id/version 同 digest 幂等；不同 digest 拒绝覆盖；新版本允许注册。
+- `template_current_overwrite.test`：相同 template_id 同 digest 幂等；内容变化直接覆盖当前定义。
 - `template_allowlist_json_pointer.test`：仅暴露显式 JSON Pointer 标量；缺失路径、非标量、未声明变量和未使用绑定均拒绝。
 - `template_html_escape.test` / `template_text_output.test`：HTML 上下文转义，纯文本不执行 HTML 转义。
 - `template_output_depth_limit.test`：模板源字节、输出字节和 payload 深度达到/超过上限。
 - `template_subject_header_injection.test`：Subject 中 CR/LF/控制字符拒绝。
-- `template_event_binding.test`：event_type/schema_version 不匹配或 payload fingerprint 不匹配拒绝。
+- `template_event_binding.test`：event_type 不匹配或 payload fingerprint 不匹配拒绝。
 
 以上仅验证通用 Renderer 核心；没有真实业务文案和渠道样例，不代表三类首批通知内容或真实渠道渲染已验收。
 
@@ -256,7 +254,7 @@ Fake Adapter 只能验证分类和状态机，不证明真实渠道行为。Secr
 | NTF004-PREFLIGHT-01 | Subscription 仍 active、版本已递增、历史 Channel 版本仍可解析 | ready；保留 Delivery 的旧 Channel 配置版本 |
 | NTF004-PREFLIGHT-02 | Subscription 缺失/paused/disabled | skip；不调用 ChannelAdapter.Send |
 | NTF004-PREFLIGHT-03 | 历史 ChannelConfigVersion 不存在或已禁用 | block；不得回退到 latest 配置 |
-| NTF004-PREFLIGHT-04 | Channel 精确版本缺失、配置禁用或 Adapter 为空 | block；不得回退 latest 或发送 |
+| NTF004-PREFLIGHT-04 | 当前 Channel 配置缺失、配置禁用或 Adapter 为空 | block；不得发送 |
 | NTF004-PREFLIGHT-05 | Channel/Platform Secret 依赖故障 | block 并保留 error；不得伪装成 skip |
 | NTF004-PREFLIGHT-06 | 当前 Subscription 状态非法或版本落后于 Delivery | block；fail closed |
 | NTF004-PREFLIGHT-07 | Secret 缺失/撤销/轮换 | 真实 Adapter/Resolver L3 验收；当前 Fake Preflight 不证明真实 Secret 可读 |
@@ -360,10 +358,10 @@ Run `42602399686` 对应 HEAD `8d08cf07a651efcd42a514f3dafd94d659f21f97`。`Test
 
 ## 15. Channel 配置快照持久化验收
 
-- [x] `ChannelConfigRepository` 按 channel_ref/config_version 读写不可变快照。
+- [x] `ChannelConfigRepository` 按 channel_ref 读写当前快照。
 - [x] MySQL Adapter 保存 SecretRef 而非 Secret 明文；读取时校验快照身份与 JCS Digest。
-- [x] RetryableErrorCodes 作为集合规范化排序，顺序变化不形成新配置版本内容。
-- [x] Migration v4 与 MariaDB 集成测试代码已建立。
+- [x] RetryableErrorCodes 作为集合规范化排序，顺序变化不形成不同配置内容。
+- [x] 当前 Schema 初始化与 MariaDB 集成测试代码已建立。
 - [ ] 真实 MariaDB DSN L3 尚未执行；测试代码不代表通过。
 
 
@@ -506,17 +504,17 @@ Run `42602399686` 对应 HEAD `8d08cf07a651efcd42a514f3dafd94d659f21f97`。`Test
 - [x] 覆盖损坏记录、重复加载及冲突回归测试。
 
 
-### 渠道配置精确版本加载边界（2026-11-09）
+### 渠道配置当前定义加载边界
 
-- 新增 `LoadChannelConfigSnapshot`，统一按 `channel_ref + config_version` 精确读取；缺失版本返回 `ErrChannelConfigNotFound`，仓储不可用、持久化记录损坏分别有独立错误分类。
+- `LoadChannelConfigSnapshot` 按 `channel_ref` 读取当前配置；缺失返回 `ErrChannelConfigNotFound`，仓储不可用、持久化记录损坏分别有独立错误分类。
 - 加载层检查领域约束、请求身份与 SHA-256 Digest 格式，并复制可变切片；Digest 内容完整性由 Repository（MySQL 实现已校验 JCS 摘要）负责。
 - `SecretRef` 的解析、密钥可用性检查及 Adapter 构造仍归 Server/Secret Provider；Notification 不解析密钥、不读取明文。SecretRef 无法解析时由 Server 映射为启动依赖故障，不伪装成配置记录损坏。
-- 新增精确版本、缺失、摘要格式错误、身份错配、仓储错误及取消上下文测试。
+- 覆盖当前配置、缺失、摘要格式错误、身份错配、仓储错误及取消上下文测试。
 
 
 ## 24. 渠道配置加载错误分类验收
 
-- [x] 精确版本读取，不回退其他版本。
+- [x] 按当前 channel_ref 读取配置。
 - [x] 区分仓储不可用、版本缺失和持久化记录损坏。
 - [x] 验证领域约束、身份和 Digest 格式并复制切片。
 - [x] SecretRef 解析与凭据可用性检查由 Server/Secret Provider 负责。

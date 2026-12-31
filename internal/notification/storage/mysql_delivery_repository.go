@@ -28,8 +28,8 @@ func NewMySQLDeliveryRepository(db *sql.DB) (*MySQLDeliveryRepository, error) {
 
 const deliverySelectColumns = `SELECT
 	delivery_id, source_module, event_id, subscription_id,
-	subscription_version, channel_ref, channel_config_version, template_id,
-	template_version, payload_fingerprint, plan_fingerprint,
+	channel_ref, template_id,
+	payload_fingerprint, plan_fingerprint,
 	delivery_idempotency_key, status, version, attempt_count, max_attempts,
 	DATE_FORMAT(next_attempt_at, '%Y-%m-%d %H:%i:%s.%f'),
 	DATE_FORMAT(deadline_at, '%Y-%m-%d %H:%i:%s.%f'),
@@ -66,8 +66,7 @@ func scanDelivery(row deliveryScanner) (domain.DeliveryRecord, error) {
 	var reason, lastError, providerMessage sql.NullString
 	err := row.Scan(
 		&record.DeliveryID, &record.SourceModule, &record.EventID, &record.SubscriptionID,
-		&record.SubscriptionVersion, &record.ChannelRef, &record.ChannelConfigVersion,
-		&record.TemplateID, &record.TemplateVersion,
+		&record.ChannelRef, &record.TemplateID,
 		&record.PayloadFingerprint, &record.PlanFingerprint, &record.DeliveryIdempotencyKey,
 		&status, &record.Version, &record.AttemptCount, &record.MaxAttempts,
 		&nextAttempt, &deadline, &reason, &lastError, &providerMessage, &created, &updated,
@@ -135,15 +134,14 @@ func verifyPersistedDeliveryPlan(ctx context.Context, tx *sql.Tx, delivery domai
 	var snapshot []byte
 	var columns deliveryPlanColumns
 	err := tx.QueryRowContext(ctx, `SELECT
-		delivery_id, source_module, event_id, subscription_id, subscription_version,
-		channel_ref, channel_config_version, template_id, template_version,
+		delivery_id, source_module, event_id, subscription_id,
+		channel_ref, template_id,
 		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json
 		FROM notification_delivery_plans WHERE delivery_id = ? FOR UPDATE`,
 		delivery.DeliveryID,
 	).Scan(
 		&columns.deliveryID, &columns.sourceModule, &columns.eventID, &columns.subscriptionID,
-		&columns.subscriptionVersion, &columns.channelRef, &columns.channelConfigVersion,
-		&columns.templateID, &columns.templateVersion,
+		&columns.channelRef, &columns.templateID,
 		&columns.payloadFingerprint, &columns.planFingerprint, &columns.deliveryIdempotencyKey, &snapshot,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -167,9 +165,9 @@ func verifyPersistedDeliveryPlan(ctx context.Context, tx *sql.Tx, delivery domai
 	}
 	if plan.DeliveryID != delivery.DeliveryID ||
 		plan.SourceModule != delivery.SourceModule || plan.EventID != delivery.EventID ||
-		plan.SubscriptionID != delivery.SubscriptionID || plan.SubscriptionVersion != delivery.SubscriptionVersion ||
-		plan.ChannelRef != delivery.ChannelRef || plan.ChannelConfigVersion != delivery.ChannelConfigVersion ||
-		plan.TemplateID != delivery.TemplateID || plan.TemplateVersion != delivery.TemplateVersion ||
+		plan.SubscriptionID != delivery.SubscriptionID ||
+		plan.ChannelRef != delivery.ChannelRef ||
+		plan.TemplateID != delivery.TemplateID ||
 		plan.PayloadFingerprint != delivery.PayloadFingerprint ||
 		plan.PlanFingerprint != delivery.PlanFingerprint ||
 		plan.DeliveryIdempotencyKey != delivery.DeliveryIdempotencyKey {
@@ -201,15 +199,14 @@ func (r *MySQLDeliveryRepository) Create(ctx context.Context, delivery domain.De
 	}
 
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_deliveries (
-		delivery_id, source_module, event_id, subscription_id, subscription_version,
-		channel_ref, channel_config_version, template_id, template_version,
+		delivery_id, source_module, event_id, subscription_id,
+		channel_ref, template_id,
 		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version,
 		attempt_count, max_attempts, next_attempt_at, deadline_at, reason_code,
 		last_error_code, provider_message_ref, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delivery.DeliveryID, delivery.SourceModule, delivery.EventID, delivery.SubscriptionID,
-		delivery.SubscriptionVersion, delivery.ChannelRef, delivery.ChannelConfigVersion,
-		delivery.TemplateID, delivery.TemplateVersion,
+		delivery.ChannelRef, delivery.TemplateID,
 		delivery.PayloadFingerprint, delivery.PlanFingerprint, delivery.DeliveryIdempotencyKey,
 		string(delivery.Status), delivery.Version, delivery.AttemptCount, delivery.MaxAttempts,
 		nullableTime(delivery.NextAttemptAt), delivery.DeadlineAt.UTC(), nullableText(delivery.ReasonCode),

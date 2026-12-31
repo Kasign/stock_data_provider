@@ -46,37 +46,37 @@ func TestVerifyFingerprintGOV006Goldens(t *testing.T) {
 }
 
 func TestFingerprintDoesNotIgnoreTechnicalFields(t *testing.T) {
-	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"source-1","policy_version":"1"}]}`)
-	base := []byte(`{"policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
+	snapshot := []byte(`{"snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","policies":[{"policy_type":"source","policy_ref":"source-1","payload_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}`)
+	base := []byte(`{"policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
 	baseFingerprint, err := Fingerprint(base, snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	withTechnicalField := []byte(`{"policy_version":"snapshot-1","schema_version":"1.0.0","decision_fingerprint":"` + baseFingerprint + `"}`)
+	withTechnicalField := []byte(`{"policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","schema_version":"1.0.0","decision_fingerprint":"` + baseFingerprint + `"}`)
 	if err := VerifyFingerprint(withTechnicalField, snapshot); err == nil {
 		t.Fatal("VerifyFingerprint() ignored an unexpected technical field")
 	}
 }
 
-func TestVerifyFingerprintRejectsChangedPolicyVersion(t *testing.T) {
-	ref := []byte(`{"policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
-	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"source-1","policy_version":"1.0.1"}]}`)
+func TestVerifyFingerprintRejectsChangedPayloadHash(t *testing.T) {
+	ref := []byte(`{"policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
+	snapshot := []byte(`{"snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","policies":[{"policy_type":"source","policy_ref":"source-1","payload_hash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}]}`)
 	if err := VerifyFingerprint(ref, snapshot); err == nil {
 		t.Fatal("VerifyFingerprint() accepted a mismatched decision fingerprint")
 	}
 }
 
 func TestVerifyFingerprintRejectsUnorderedPolicySnapshot(t *testing.T) {
-	ref := []byte(`{"policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
-	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"z","policy_version":"1"},{"policy_type":"source","policy_ref":"a","policy_version":"1"}]}`)
+	ref := []byte(`{"policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
+	snapshot := []byte(`{"snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","policies":[{"policy_type":"source","policy_ref":"z","payload_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"policy_type":"source","policy_ref":"a","payload_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}`)
 	if err := VerifyFingerprint(ref, snapshot); err == nil {
 		t.Fatal("VerifyFingerprint() accepted an unordered policy snapshot")
 	}
 }
 
 func TestVerifyFingerprintRejectsDuplicateJSONMembers(t *testing.T) {
-	ref := []byte(`{"policy_version":"snapshot-1","policy_version":"snapshot-1","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
-	snapshot := []byte(`{"snapshot_ref":"snapshot-1","policies":[{"policy_type":"source","policy_ref":"source-1","policy_version":"1"}]}`)
+	ref := []byte(`{"policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","policy_snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision_fingerprint":"0000000000000000000000000000000000000000000000000000000000000000"}`)
+	snapshot := []byte(`{"snapshot_ref":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","policies":[{"policy_type":"source","policy_ref":"source-1","payload_hash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}`)
 	if err := VerifyFingerprint(ref, snapshot); err == nil {
 		t.Fatal("VerifyFingerprint() accepted duplicate JSON members")
 	}

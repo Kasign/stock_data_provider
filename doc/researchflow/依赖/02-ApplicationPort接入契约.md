@@ -18,7 +18,7 @@
 |---|---|---|---|
 | News Search | 正式 Search Candidates Stage/Provider/参数 Schema | News + Server 组合装配 | 真实 Provider 响应、来源语义、Stage Output 和 MariaDB Run 证据 |
 | News Feed Collection | Feed Collection Stage、Source/Policy 与正式入库调用链 | News 提供采集能力；Server 装配 | 目标环境真实 Feed 配置、持续采集、失败恢复和 PIT 证据 |
-| Quant SMA20 / Factor / Trend / Risk | 已装配的 Quant Stage、Result Envelope 与 Registry 校验 | Quant 提供计算/结果能力；Server 装配 Provider 与授权输入 | 精确 result_type/schema_version、真实 Payload、Result Manifest、Snapshot 引用及 RiskDecision 语义 |
+| Quant SMA20 / Factor / Trend / Risk | 已装配的 Quant Stage、Result Envelope 与 Registry 校验 | Quant 提供计算/结果能力；Server 装配 Provider 与授权输入 | 当前 result_type、真实 Payload、Result Manifest、Snapshot 引用及 RiskDecision 语义 |
 | Research Context | contextassembly Research DTO 投影 | Research Facade/授权由 Research；装配由 Server | 当前 Owner 授权、真实 Context 创建/读取、PIT 和质量字段一致 |
 | Research Evidence/Claim | resultvalidation DTO 消费与引用闭环 | Research | 当前授权复核、Evidence/Claim 版本及来源引用闭环 |
 | LLM Generate/Tool Call | ModelResponse/Tool Intent 适配、Tokenizer Port | LLM 提供 Provider/Tokenizer；Researchflow 执行工具授权 | 当前尚无真实 ModelRequest/Generate 生产调用点；接通后再验收结构化响应、模型与 Tokenizer 版本一致 |

@@ -43,8 +43,8 @@ func (r *MySQLRepository) GetEvidenceContentWithCurrentAuthorization(
 		}
 	}()
 
-	// 按 Observation 中的策略版本锁定当前指针行；发布/撤销事务必须等待本次读取提交。
-	loaded, err := loadCurrentNewsPolicyVersions(ctx, tx, observation, true)
+	// 按 Observation 记录的策略身份锁定当前策略行；保存策略必须等待本次读取提交。
+	loaded, err := loadCurrentNewsPolicies(ctx, tx, observation, true)
 	if err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
 	}

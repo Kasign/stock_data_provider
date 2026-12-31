@@ -40,12 +40,11 @@ func TestNewsFeedRegistrationsPropagateG1PolicyBindings(t *testing.T) {
 		t.Fatalf("registrations=%d want 2", len(registrations))
 	}
 	for _, got := range registrations {
-		if got.EndpointPolicy == nil || got.EndpointPolicyVersionID == "" {
+		if got.EndpointPolicy == nil {
 			t.Fatalf("endpoint policy not propagated: %+v", got)
 		}
 		if got.ProviderCode != "cninfo" ||
-			got.ProviderOutputPolicyRef != "cninfo-provider-output-policy" ||
-			got.ProviderOutputPolicyVersionID != "cninfo-provider-output-policy-v2" {
+			got.ProviderOutputPolicyRef != "cninfo-provider-output-policy" {
 			t.Fatalf("provider policy binding not propagated: %+v", got)
 		}
 	}
@@ -53,23 +52,23 @@ func TestNewsFeedRegistrationsPropagateG1PolicyBindings(t *testing.T) {
 
 func TestNewsFeedPolicyPublicationsCoverSourceEndpointAndProvider(t *testing.T) {
 	cfg := g1BootstrapConfig(t)
-	publications, err := feedPolicyPublications(cfg.FeedSources(), cfg.ProviderOutputPolicies())
+	publications, err := feedPolicySaves(cfg.FeedSources(), cfg.ProviderOutputPolicies())
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{
-		newsdomain.NewsPolicyTypeSource + "/cninfo":                                "cninfo-source-policy-v2",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement":             "cninfo-endpoint-policy-v2",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement-sse":         "cninfo-endpoint-policy-sse-v2",
-		newsdomain.NewsPolicyTypeProviderOutput + "/cninfo-provider-output-policy": "cninfo-provider-output-policy-v2",
+	want := map[string]struct{}{
+		newsdomain.NewsPolicyTypeSource + "/cninfo":                                {},
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement":             {},
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-his-announcement-sse":         {},
+		newsdomain.NewsPolicyTypeProviderOutput + "/cninfo-provider-output-policy": {},
 	}
-	got := make(map[string]string, len(publications))
+	got := make(map[string]struct{}, len(publications))
 	for _, publication := range publications {
-		got[publication.PolicyType+"/"+publication.PolicyRef] = publication.PolicyVersion
+		got[publication.PolicyType+"/"+publication.PolicyRef] = struct{}{}
 	}
-	for key, version := range want {
-		if got[key] != version {
-			t.Fatalf("publications=%v, want %s=%s", got, key, version)
+	for key := range want {
+		if _, ok := got[key]; !ok {
+			t.Fatalf("publications=%v, missing %s", got, key)
 		}
 	}
 }

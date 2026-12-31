@@ -15,7 +15,7 @@ func channelResultFixture() (domain.DeliveryAttempt, domain.ChannelConfigSnapsho
 		LeaseExpiresAt: startedAt.Add(time.Minute), StartedAt: startedAt,
 	}
 	channel := domain.ChannelConfigSnapshot{
-		ChannelRef: "channel-1", ConfigVersion: 1, ChannelKind: "test",
+		ChannelRef: "channel-1", ChannelKind: "test",
 		Enabled: true, SecretRef: "secret://channel-1/v1",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,

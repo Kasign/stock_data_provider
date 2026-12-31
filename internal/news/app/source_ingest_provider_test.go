@@ -44,10 +44,8 @@ func sourceIngestProviderRegistration() SourceEndpointRegistration {
 		EffectiveAt: time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC),
 		EvidenceRef: "personal-use:cninfo-endpoint",
 	}
-	registration.EndpointPolicyVersionID = "cninfo-endpoint-policy-v1"
 	registration.ProviderCode = "cninfo"
 	registration.ProviderOutputPolicyRef = "cninfo-provider-output-policy"
-	registration.ProviderOutputPolicyVersionID = "cninfo-provider-output-policy-v1"
 	return registration
 }
 
@@ -68,10 +66,9 @@ func sourceIngestProviderPolicy() domain.ProviderOutputPolicy {
 
 func sourceIngestProviderBinding() ProviderOutputPolicyBinding {
 	return ProviderOutputPolicyBinding{
-		ProviderCode:  "cninfo",
-		PolicyRef:     "cninfo-provider-output-policy",
-		PolicyVersion: "cninfo-provider-output-policy-v1",
-		Policy:        sourceIngestProviderPolicy(),
+		ProviderCode: "cninfo",
+		PolicyRef:    "cninfo-provider-output-policy",
+		Policy:       sourceIngestProviderPolicy(),
 	}
 }
 
@@ -86,7 +83,6 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	repository := newSourcePersistenceMemoryRepository(registration)
 	repository.providerOutputPolicy = sourceIngestProviderPolicy()
 	repository.providerOutputPolicyRef = registration.ProviderOutputPolicyRef
-	repository.providerOutputPolicyVersionID = registration.ProviderOutputPolicyVersionID
 	ingest := newCandidateIngest(repository, func() string { return "observation-cninfo-1" })
 	usecase, err := NewIngestCollectedSourceWithProviderPolicies(
 		ingest.repository, ingest.newID,
@@ -98,9 +94,7 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	}
 	now := time.Date(2026, 11, 27, 8, 30, 0, 0, time.UTC)
 	usecase.now = func() time.Time { return now }
-	result := sealedCollectedSourceResult()
-	result.EndpointID = registration.EndpointID
-	result.EndpointPolicyVersionID = registration.EndpointPolicyVersionID
+	result := sealedCollectedSourceResultFor(registration)
 	result.Entries = []CollectedSourceEntry{{
 		Candidate: domain.Candidate{
 			SourceItemID: "announcement-1", Title: "授权摘要",
@@ -123,10 +117,10 @@ func TestIngestCollectedSourceWritesRegisteredProviderBinding(t *testing.T) {
 	}
 	got := observations[0]
 	if got.ProviderCode != "cninfo" || got.ProviderOutputPolicyRef != "cninfo-provider-output-policy" ||
-		got.ProviderOutputPolicyVersionID != "cninfo-provider-output-policy-v1" {
+		got.ProviderOutputPolicyHash != testPolicyHash(sourceIngestProviderPolicy()) {
 		t.Fatalf("provider binding not persisted: %+v", got)
 	}
-	if got.EndpointPolicyVersionID != registration.EndpointPolicyVersionID {
+	if got.EndpointPolicyHash != testPolicyHash(*registration.EndpointPolicy) {
 		t.Fatalf("endpoint binding not persisted: %+v", got)
 	}
 	if got.Candidate.CanonicalURL != "https://static.cninfo.com.cn/finalpage/2026-11-27/announcement-1.PDF" {
@@ -143,10 +137,9 @@ func TestIngestCollectedSourceRejectsProviderBindingMismatch(t *testing.T) {
 	repository := newSourcePersistenceMemoryRepository(registration)
 	repository.providerOutputPolicy = sourceIngestProviderPolicy()
 	repository.providerOutputPolicyRef = registration.ProviderOutputPolicyRef
-	repository.providerOutputPolicyVersionID = registration.ProviderOutputPolicyVersionID
 	ingest := newCandidateIngest(repository, func() string { return "must-not-persist" })
 	binding := sourceIngestProviderBinding()
-	binding.PolicyVersion = "cninfo-provider-output-policy-v2"
+	binding.PolicyRef = "cninfo-provider-output-policy-other"
 	usecase, err := NewIngestCollectedSourceWithProviderPolicies(
 		ingest.repository, ingest.newID,
 		providerIngestCatalogStub{registration: registration},
@@ -155,9 +148,7 @@ func TestIngestCollectedSourceRejectsProviderBindingMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := sealedCollectedSourceResult()
-	result.EndpointID = registration.EndpointID
-	result.EndpointPolicyVersionID = registration.EndpointPolicyVersionID
+	result := sealedCollectedSourceResultFor(registration)
 	if err := sealCollectSourceResult(&result); err != nil {
 		t.Fatal(err)
 	}

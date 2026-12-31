@@ -19,8 +19,8 @@ type dataAuthorizationPolicyStoreFake struct {
 	err     error
 }
 
-func (f *dataAuthorizationPolicyStoreFake) PublishDataAuthorizationPolicyVersion(
-	context.Context, string, authorization.PolicyVersion, app.DataAuthorizationPolicyPublicationAudit,
+func (f *dataAuthorizationPolicyStoreFake) SaveDataAuthorizationPolicy(
+	context.Context, authorization.PolicyRecord,
 ) error {
 	return errors.New("not used")
 }
@@ -71,15 +71,14 @@ func newDataAuthorizationTestOwner(t *testing.T, now time.Time) (*DataAuthorizat
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(payload)
-	version := authorization.PolicyVersion{
-		PolicyType:    authorization.DataAccessPolicyType,
-		PolicyRef:     authorization.DailyBarsPolicyRef,
-		PolicyVersion: "policy-v1",
-		Payload:       payload,
-		PayloadHash:   hex.EncodeToString(sum[:]),
-		CreatedAt:     now.Add(-time.Minute).UTC(),
+	record := authorization.PolicyRecord{
+		PolicyType:  authorization.DataAccessPolicyType,
+		PolicyRef:   authorization.DailyBarsPolicyRef,
+		Payload:     payload,
+		PayloadHash: hex.EncodeToString(sum[:]),
+		UpdatedAt:   now.Add(-time.Minute).UTC(),
 	}
-	policyStore := &dataAuthorizationPolicyStoreFake{current: authorization.CurrentPolicy{Version: version, Policy: policy}}
+	policyStore := &dataAuthorizationPolicyStoreFake{current: authorization.CurrentPolicy{Record: record, Policy: policy}}
 	decisionStore := &dataAuthorizationDecisionStoreFake{decisions: map[string]app.DataAuthorizationDecision{}, revoked: map[string]bool{}}
 	owner, err := NewDataAuthorizationOwner(policyStore, decisionStore)
 	if err != nil {
@@ -163,11 +162,11 @@ func TestDataAuthorizationOwnerRejectsPolicyChangeAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	policyStore.current.Version.PolicyVersion = "policy-v2"
+	policyStore.current.Policy.Status = authorization.PolicyRevoked
 	if err := owner.AuthorizeRead(ctx, authorizationRef, snapshotRef, "quant_analysis"); !errors.Is(err, ErrDataAuthorizationDenied) {
-		t.Fatalf("AuthorizeRead() after policy change error = %v, want denied", err)
+		t.Fatalf("AuthorizeRead() after policy revoke error = %v, want denied", err)
 	}
-	policyStore.current.Version.PolicyVersion = "policy-v1"
+	policyStore.current.Policy.Status = authorization.PolicyApproved
 	decisionStore.revoked[authorizationRef] = true
 	if err := owner.AuthorizeRead(ctx, authorizationRef, snapshotRef, "quant_analysis"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("AuthorizeRead() after revocation error = %v, want denied", err)

@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,7 +52,7 @@ func TestNotificationMariaDBSubscriptionRepositoryIntegration(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	initial := domain.Subscription{
 		SubscriptionID: fmt.Sprintf("subscription-%d", time.Now().UnixNano()),
-		OwnerRef:       "owner-integration", Version: 1, Status: domain.SubscriptionActive,
+		OwnerRef:       "owner-integration", Status: domain.SubscriptionActive,
 		EventType:  "quant.risk_decision.changed",
 		Filters:    json.RawMessage(`{"min_severity":"high"}`),
 		ChannelRef: "channel-integration", TemplateID: "template-integration",
@@ -80,7 +78,7 @@ func TestNotificationMariaDBSubscriptionRepositoryIntegration(t *testing.T) {
 	if err := repository.Create(ctx, initial); err != nil {
 		t.Fatalf("create subscription: %v", err)
 	}
-	if err := repository.Create(ctx, initial); !errors.Is(err, domain.ErrSubscriptionVersionConflict) {
+	if err := repository.Create(ctx, initial); !errors.Is(err, domain.ErrSubscriptionAlreadyExists) {
 		t.Fatalf("duplicate initial subscription must conflict, got %v", err)
 	}
 
@@ -91,71 +89,46 @@ func TestNotificationMariaDBSubscriptionRepositoryIntegration(t *testing.T) {
 		{name: "updated_at", mutate: func(s *domain.Subscription) { s.UpdatedAt = s.UpdatedAt.In(time.FixedZone("UTC+8", 8*60*60)) }},
 		{name: "effective_at", mutate: func(s *domain.Subscription) { s.EffectiveAt = s.EffectiveAt.In(time.FixedZone("UTC+8", 8*60*60)) }},
 	} {
-		t.Run("reject_non_utc_append_"+tc.name, func(t *testing.T) {
+		t.Run("reject_non_utc_update_"+tc.name, func(t *testing.T) {
 			invalid := initial
-			invalid.Version = 2
 			invalid.UpdatedAt = now.Add(time.Second)
 			invalid.EffectiveAt = now.Add(time.Second)
 			tc.mutate(&invalid)
-			if err := repository.AppendVersion(ctx, 1, invalid); !errors.Is(err, domain.ErrInvalidSubscription) {
+			if err := repository.Update(ctx, invalid); !errors.Is(err, domain.ErrInvalidSubscription) {
 				t.Fatalf("non-UTC %s must be rejected before normalization, got %v", tc.name, err)
 			}
 		})
 	}
 
 	next := initial
-	next.Version = 2
 	next.Status = domain.SubscriptionPaused
 	next.UpdatedAt = now.Add(time.Second)
 	next.EffectiveAt = now.Add(time.Second)
-
-	const contenders = 12
-	var succeeded atomic.Int64
-	var conflicted atomic.Int64
-	var wg sync.WaitGroup
-	for i := 0; i < contenders; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			err := repository.AppendVersion(ctx, 1, next)
-			switch {
-			case err == nil:
-				succeeded.Add(1)
-			case errors.Is(err, domain.ErrSubscriptionVersionConflict):
-				conflicted.Add(1)
-			default:
-				t.Errorf("unexpected concurrent append error: %v", err)
-			}
-		}()
-	}
-	wg.Wait()
-	if succeeded.Load() != 1 || conflicted.Load() != contenders-1 {
-		t.Fatalf("expected one version-2 winner, got success=%d conflict=%d", succeeded.Load(), conflicted.Load())
+	if err := repository.Update(ctx, next); err != nil {
+		t.Fatalf("overwrite current subscription: %v", err)
 	}
 
-	latest, found, err := repository.GetLatest(ctx, initial.SubscriptionID)
-	if err != nil || !found || latest.Version != 2 || latest.Status != domain.SubscriptionPaused {
-		t.Fatalf("load latest subscription: found=%v subscription=%+v err=%v", found, latest, err)
+	latest, found, err := repository.Get(ctx, initial.SubscriptionID)
+	if err != nil || !found || latest.Status != domain.SubscriptionPaused {
+		t.Fatalf("load current subscription: found=%v subscription=%+v err=%v", found, latest, err)
 	}
 	if latest.CreatedAt != initial.CreatedAt || latest.OwnerRef != initial.OwnerRef || !bytes.Equal(latest.Filters, initial.Filters) {
 		t.Fatalf("immutable subscription identity changed: %+v", latest)
 	}
 	latest.Status = domain.SubscriptionDisabled
-	reloaded, found, err := repository.GetLatest(ctx, initial.SubscriptionID)
+	reloaded, found, err := repository.Get(ctx, initial.SubscriptionID)
 	if err != nil || !found || reloaded.Status != domain.SubscriptionPaused {
 		t.Fatalf("mutating returned value must not affect persisted subscription: found=%v value=%+v err=%v", found, reloaded, err)
 	}
-	if _, found, err := repository.GetLatest(ctx, initial.SubscriptionID+"-missing"); err != nil || found {
+	if _, found, err := repository.Get(ctx, initial.SubscriptionID+"-missing"); err != nil || found {
 		t.Fatalf("missing subscription should return found=false: found=%v err=%v", found, err)
 	}
 
 	invalid := next
-	invalid.Version = 3
 	invalid.OwnerRef = "owner-changed"
 	invalid.UpdatedAt = next.UpdatedAt.Add(time.Second)
 	invalid.EffectiveAt = next.EffectiveAt.Add(time.Second)
-	if err := repository.AppendVersion(ctx, 2, invalid); !errors.Is(err, domain.ErrSubscriptionVersionConflict) {
-		t.Fatalf("owner mutation must conflict: %v", err)
+	if err := repository.Update(ctx, invalid); !errors.Is(err, domain.ErrInvalidSubscription) {
+		t.Fatalf("owner mutation must fail: %v", err)
 	}
-
 }

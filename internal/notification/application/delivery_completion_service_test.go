@@ -11,7 +11,7 @@ import (
 
 func completionChannel() domain.ChannelConfigSnapshot {
 	return domain.ChannelConfigSnapshot{
-		ChannelRef: "channel-1", ConfigVersion: 1, ChannelKind: "test", Enabled: true,
+		ChannelRef: "channel-1", ChannelKind: "test", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnsupported,
 			SupportsDeliveryLookup: domain.CapabilityUnknown,
@@ -146,7 +146,7 @@ func TestDeliveryCompletionRejectsWrongChannelVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	wrongChannel := completionChannel()
-	wrongChannel.ConfigVersion++
+	wrongChannel.ChannelRef = "other-channel"
 	err = service.Complete(context.Background(), claim, attempt, wrongChannel,
 		domain.ChannelSendResult{Outcome: domain.ChannelOutcomeAccepted, ProviderMessageRef: "provider-message-1"},
 		finishedAt, 0.5, "")

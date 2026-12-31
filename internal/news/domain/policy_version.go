@@ -2,6 +2,8 @@ package domain
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,28 +18,26 @@ const (
 	NewsPolicyTypeProviderOutput = "provider_output"
 )
 
-var ErrNewsPolicyVersionInvalid = errors.New("news.policy.version_invalid")
+var ErrNewsPolicyInvalid = errors.New("news.policy.invalid")
 
-// NewsPolicyVersion 是可持久化的不可变策略版本。Payload 保存策略领域对象的 JSON。
-type NewsPolicyVersion struct {
-	PolicyType    string
-	PolicyRef     string
-	PolicyVersion string
-	Payload       []byte
-	PayloadHash   string
-	CreatedAt     time.Time
+// NewsPolicyRecord 是当前授权策略的持久化记录。每个策略引用只保存一份当前定义。
+type NewsPolicyRecord struct {
+	PolicyType  string
+	PolicyRef   string
+	Payload     []byte
+	PayloadHash string
+	UpdatedAt   time.Time
 }
 
-// ValidateNewsPolicyVersion 校验策略身份、版本载荷及其时间/状态字段。
+// ValidateNewsPolicyRecord 校验策略身份、当前载荷及其时间/状态字段。
 // PayloadHash 由调用方按原始 Payload 字节计算；持久层会再次核验。
-func ValidateNewsPolicyVersion(value NewsPolicyVersion) error {
+func ValidateNewsPolicyRecord(value NewsPolicyRecord) error {
 	if !canonicalOpaqueRef(value.PolicyType) ||
 		!canonicalOpaqueRef(value.PolicyRef) ||
-		!canonicalOpaqueRef(value.PolicyVersion) ||
-		value.CreatedAt.IsZero() || value.CreatedAt.Location() != time.UTC ||
+		value.UpdatedAt.IsZero() || value.UpdatedAt.Location() != time.UTC ||
 		len(value.Payload) == 0 || len(value.Payload) > 256*1024 ||
 		len(value.PayloadHash) != 64 {
-		return ErrNewsPolicyVersionInvalid
+		return ErrNewsPolicyInvalid
 	}
 	switch value.PolicyType {
 	case NewsPolicyTypeSource:
@@ -47,7 +47,7 @@ func ValidateNewsPolicyVersion(value NewsPolicyVersion) error {
 			strings.TrimSpace(policy.EvidenceRef) == "" ||
 			policy.MaxRetention < 0 || !validateMetadataFieldPaths(policy.AllowedMetadataFields) ||
 			!validNewsPolicyTimeRange(policy.EffectiveAt, policy.ExpiresAt) {
-			return ErrNewsPolicyVersionInvalid
+			return ErrNewsPolicyInvalid
 		}
 	case NewsPolicyTypeEndpoint:
 		var policy EndpointPolicy
@@ -57,7 +57,7 @@ func ValidateNewsPolicyVersion(value NewsPolicyVersion) error {
 			(policy.MaxRetention != nil && *policy.MaxRetention < 0) ||
 			!validateMetadataFieldPaths(policy.AllowedMetadataFields) ||
 			!validNewsPolicyTimeRange(policy.EffectiveAt, policy.ExpiresAt) {
-			return ErrNewsPolicyVersionInvalid
+			return ErrNewsPolicyInvalid
 		}
 	case NewsPolicyTypeProviderOutput:
 		var policy ProviderOutputPolicy
@@ -67,10 +67,10 @@ func ValidateNewsPolicyVersion(value NewsPolicyVersion) error {
 			policy.MaxRequestRetention < 0 || policy.MaxCacheRetention < 0 ||
 			policy.MaxPersistenceRetention < 0 || !validateMetadataFieldPaths(policy.AllowedMetadataFields) ||
 			!validNewsPolicyTimeRange(policy.EffectiveAt, policy.ExpiresAt) {
-			return ErrNewsPolicyVersionInvalid
+			return ErrNewsPolicyInvalid
 		}
 	default:
-		return ErrNewsPolicyVersionInvalid
+		return ErrNewsPolicyInvalid
 	}
 	return nil
 }
@@ -101,4 +101,23 @@ func validAuthorizationStatus(status AuthorizationStatus, allowEmpty bool) bool 
 
 func validNewsPolicyTimeRange(effectiveAt time.Time, expiresAt *time.Time) bool {
 	return expiresAt == nil || (effectiveAt.IsZero() || expiresAt.After(effectiveAt))
+}
+
+// HashNewsPolicyPayload 计算策略载荷的内容身份。
+func HashNewsPolicyPayload(payload []byte) string {
+	sum := sha256.Sum256(payload)
+	return hex.EncodeToString(sum[:])
+}
+
+// ValidNewsPolicyHash 判断字符串是否为 64 位小写十六进制载荷哈希。
+func ValidNewsPolicyHash(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	for _, item := range value {
+		if (item < '0' || item > '9') && (item < 'a' || item > 'f') {
+			return false
+		}
+	}
+	return true
 }

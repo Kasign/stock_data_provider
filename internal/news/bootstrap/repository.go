@@ -16,8 +16,7 @@ type repositoryPorts interface {
 	newsapp.ObservationRetentionRepository
 	newsapp.EvidenceSnapshotRetentionRepository
 	newsapp.EvidenceSnapshotRepository
-	newsapp.NewsPolicyVersionWriter
-	newsapp.ConditionalNewsPolicyVersionWriter
+	newsapp.NewsPolicyWriter
 }
 
 // Repository 是 News Bootstrap 内部持久化 Port 组合的不透明句柄。

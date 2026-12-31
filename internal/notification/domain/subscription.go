@@ -18,8 +18,9 @@ const (
 )
 
 var (
-	ErrInvalidSubscription         = errors.New("notification: invalid subscription")
-	ErrSubscriptionVersionConflict = errors.New("notification: subscription version conflict")
+	ErrInvalidSubscription       = errors.New("notification: invalid subscription")
+	ErrSubscriptionAlreadyExists = errors.New("notification: subscription already exists")
+	ErrSubscriptionNotFound      = errors.New("notification: subscription not found")
 )
 
 // EventTypeLookup rejects subscriptions for unregistered event types.
@@ -36,7 +37,6 @@ type FilterSchemaValidator interface {
 type Subscription struct {
 	SubscriptionID string             `json:"subscription_id"`
 	OwnerRef       string             `json:"owner_ref"`
-	Version        int64              `json:"version"`
 	Status         SubscriptionStatus `json:"status"`
 	EventType      string             `json:"event_type"`
 	Filters        json.RawMessage    `json:"filters"`
@@ -48,7 +48,7 @@ type Subscription struct {
 }
 
 func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator FilterSchemaValidator) error {
-	if s.SubscriptionID == "" || s.OwnerRef == "" || s.Version < 1 ||
+	if s.SubscriptionID == "" || s.OwnerRef == "" ||
 		s.EventType == "" || s.ChannelRef == "" || s.TemplateID == "" {
 		return ErrInvalidSubscription
 	}
@@ -81,14 +81,15 @@ func (s Subscription) Validate(eventTypes EventTypeLookup, filterValidator Filte
 	return nil
 }
 
-// ValidateSubscriptionVersion enforces append-only versioning for an existing subscription.
-func ValidateSubscriptionVersion(previous, next Subscription) error {
+// ValidateSubscriptionUpdate 校验覆盖当前订阅时必须保持的身份事实。
+// 订阅只保存一份当前定义；编辑直接覆盖，不追加历史版本。
+func ValidateSubscriptionUpdate(previous, next Subscription) error {
 	if previous.SubscriptionID == "" || previous.SubscriptionID != next.SubscriptionID ||
-		previous.OwnerRef != next.OwnerRef || next.Version != previous.Version+1 ||
+		previous.OwnerRef != next.OwnerRef ||
 		!previous.CreatedAt.Equal(next.CreatedAt) ||
 		!isUTCInstant(next.UpdatedAt) || !isUTCInstant(next.EffectiveAt) ||
-		next.UpdatedAt.Before(previous.UpdatedAt) || next.EffectiveAt.Before(previous.EffectiveAt) {
-		return ErrSubscriptionVersionConflict
+		next.UpdatedAt.Before(previous.UpdatedAt) || next.EffectiveAt.Before(previous.CreatedAt) {
+		return ErrInvalidSubscription
 	}
 	return nil
 }

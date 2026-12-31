@@ -31,7 +31,8 @@ type DataAuthorizationDecision = app.DataAuthorizationDecision
 type storedDataAuthorizationRef struct {
 	AuthorizationRef    string   `json:"authorization_ref"`
 	PolicyOwner         string   `json:"policy_owner"`
-	PolicyVersion       string   `json:"policy_version"`
+	PolicySnapshotRef   string   `json:"policy_snapshot_ref"`
+	PolicyHash          string   `json:"policy_hash"`
 	Decision            string   `json:"decision"`
 	PurposeCode         string   `json:"purpose_code"`
 	ContentLevel        string   `json:"content_level"`
@@ -54,11 +55,11 @@ func (s *Store) AppendDataAuthorizationDecision(ctx context.Context, decision Da
 		return err
 	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO market_data_authorization_decisions
-(authorization_ref, subject_ref, resource_ref, purpose_code, policy_version, decided_at, expires_at,
+(authorization_ref, subject_ref, resource_ref, purpose_code, policy_hash, decided_at, expires_at,
  decision_fingerprint, authorization_json, policy_snapshot_json, record_hash)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE authorization_ref=VALUES(authorization_ref)`,
-		ref.AuthorizationRef, ref.SubjectRef, ref.ResourceRef, ref.PurposeCode, ref.PolicyVersion,
+		ref.AuthorizationRef, ref.SubjectRef, ref.ResourceRef, ref.PurposeCode, ref.PolicyHash,
 		decidedAt, expiresAt, ref.DecisionFingerprint, authJSON, policyJSON, recordHash)
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrDataAuthorizationDecisionUnavailable, err)
@@ -142,7 +143,8 @@ func validateDataAuthorizationDecision(value DataAuthorizationDecision) (storedD
 	if err := json.Unmarshal(value.AuthorizationRef, &ref); err != nil ||
 		ref.AuthorizationRef == "" || ref.PolicyOwner != "data" || ref.Decision != "allowed" ||
 		!validDataAuthorizationPurpose(ref.PurposeCode) || ref.ContentLevel != "full" ||
-		!validDataAuthorizationOpaque(ref.PolicyVersion) || !strings.HasPrefix(ref.SubjectRef, "principal:") ||
+		!validDataAuthorizationFingerprint(ref.PolicyHash) || !validDataAuthorizationOpaque(ref.PolicySnapshotRef) ||
+		!strings.HasPrefix(ref.SubjectRef, "principal:") ||
 		!validDataAuthorizationOpaque(ref.SubjectRef) || !strings.HasPrefix(ref.ResourceRef, "data_snapshot:sha256:") ||
 		!validDataAuthorizationOpaque(ref.ResourceRef) ||
 		ref.Conditions == nil || len(ref.Conditions) != 0 || !validDataAuthorizationFingerprint(ref.DecisionFingerprint) {

@@ -55,12 +55,13 @@ func (r *AuthorizedCrossSectionalResearchSnapshotReader) Read(
 	if ref.AuthorizationRef != authorizationRef ||
 		ref.PolicyOwner != "data" || ref.Decision != "allowed" || ref.ContentLevel != "full" ||
 		ref.SubjectRef != subjectRef || ref.ResourceRef != snapshotRef || ref.PurposeCode != purpose ||
-		len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
-		policySnapshot.SnapshotRef != ref.PolicyVersion ||
+		len(ref.Conditions) != 0 || ref.PolicySnapshotRef == "" || ref.PolicyHash == "" ||
+		policySnapshot.SnapshotRef != ref.PolicySnapshotRef ||
 		len(policySnapshot.Policies) != 1 ||
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.CrossSectionalResearchPolicyRef ||
-		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion ||
+		policySnapshot.Policies[0].PayloadHash != ref.PolicyHash ||
+		current.Record.PolicyRef != authorization.CrossSectionalResearchPolicyRef ||
 		snapshot.Manifest.SnapshotRef != snapshotRef {
 		return app.CrossSectionalResearchSnapshot{}, ErrDataAuthorizationDenied
 	}

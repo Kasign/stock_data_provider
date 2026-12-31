@@ -71,23 +71,15 @@ func (c *StaticSourceCatalog) LookupEndpoint(
 func validateSourceRegistration(registration app.SourceEndpointRegistration) error {
 	if !validCatalogID(registration.SourceID) ||
 		!validCatalogID(registration.EndpointID) ||
-		!validCatalogID(registration.SourcePolicyVersionID) {
-		return ErrInvalidSourceCatalog
-	}
-	if registration.EndpointPolicy != nil {
-		if !validCatalogID(registration.EndpointPolicyVersionID) {
-			return ErrInvalidSourceCatalog
-		}
-	} else if registration.EndpointPolicyVersionID != "" {
+		registration.SourcePolicy.Status == "" {
 		return ErrInvalidSourceCatalog
 	}
 	if registration.ProviderCode != "" {
 		if !validCatalogID(registration.ProviderCode) ||
-			!validCatalogID(registration.ProviderOutputPolicyRef) ||
-			!validCatalogID(registration.ProviderOutputPolicyVersionID) {
+			!validCatalogID(registration.ProviderOutputPolicyRef) {
 			return ErrInvalidSourceCatalog
 		}
-	} else if registration.ProviderOutputPolicyRef != "" || registration.ProviderOutputPolicyVersionID != "" {
+	} else if registration.ProviderOutputPolicyRef != "" {
 		return ErrInvalidSourceCatalog
 	}
 	if registration.MaxResponseBytes < 0 || registration.MaxResponseBytes > 16<<20 {

@@ -41,12 +41,9 @@ export function projectNotificationChannel(response) {
   const channelRef = nonEmptyString(config.channel_ref, "channel_ref");
   const channelKind = nonEmptyString(config.channel_kind, "channel_kind");
   if (typeof config.enabled !== "boolean") throw new Error("通知渠道 enabled 必须是布尔值。");
-  if (!Number.isInteger(config.config_version) || config.config_version < 1) {
-    throw new Error("通知渠道 config_version 必须是正整数。");
-  }
   const capabilities = requireObject(config.capabilities, "通知渠道 capabilities");
   const idempotency = optionalString(capabilities.supports_idempotency);
-  // retryable_error_codes 仅服务端校验需要，投影层保留原始值供「发布渠道版本」回填；
+  // retryable_error_codes 仅服务端校验需要，投影层保留原始值供「保存渠道配置」回填；
   // 不在此展开渲染，避免把服务端字段误当作用户可编辑项。
   const retryableErrorCodes = Array.isArray(config.retryable_error_codes)
     ? config.retryable_error_codes.filter((code) => typeof code === "string")
@@ -54,7 +51,6 @@ export function projectNotificationChannel(response) {
   return {
     channelRef,
     channelKind,
-    configVersion: config.config_version,
     enabled: config.enabled,
     secretRef: optionalString(config.secret_ref),
     digest: nonEmptyString(envelope.digest, "digest"),
@@ -78,14 +74,10 @@ export function projectNotificationSubscription(response) {
   if (!NOTIFICATION_EVENT_TYPES.includes(eventType)) {
     throw new Error("event_type 不在内置事件白名单中。");
   }
-  if (!Number.isInteger(subscription.version) || subscription.version < 1) {
-    throw new Error("subscription.version 必须是正整数。");
-  }
   const status = nonEmptyString(subscription.status, "status");
   if (!["active", "paused", "disabled"].includes(status)) throw new Error("subscription.status 不受支持。");
   return {
     subscriptionId,
-    version: subscription.version,
     status,
     eventType,
     channelRef: nonEmptyString(subscription.channel_ref, "channel_ref"),
@@ -119,10 +111,6 @@ export function projectRuntimeConfig(response) {
   if (!Array.isArray(channelsRaw)) throw new Error("运行配置 notification.channels 必须是数组。");
   const channels = channelsRaw.map((channel) => {
     const value = requireObject(channel, "运行配置 channel");
-    const configVersion = value.config_version;
-    if (!Number.isInteger(configVersion) || configVersion < 1) {
-      throw new Error("运行配置 channel.config_version 必须是正整数。");
-    }
     if (typeof value.enabled !== "boolean") throw new Error("运行配置 channel.enabled 必须是布尔值。");
     if (typeof value.secret_configured !== "boolean") {
       throw new Error("运行配置 channel.secret_configured 必须是布尔值。");
@@ -130,7 +118,6 @@ export function projectRuntimeConfig(response) {
     return {
       channelRef: nonEmptyString(value.channel_ref, "channel_ref"),
       channelKind: nonEmptyString(value.channel_kind, "channel_kind"),
-      configVersion,
       enabled: value.enabled,
       secretRef: optionalString(value.secret_ref),
       secretConfigured: value.secret_configured
@@ -164,9 +151,8 @@ export function projectDataPolicy(response) {
   return {
     policyType: optionalString(envelope.policy_type),
     policyRef: optionalString(envelope.policy_ref),
-    policyVersion: optionalString(envelope.policy_version),
     payloadHash: optionalString(envelope.payload_hash),
-    createdAt: optionalString(envelope.created_at),
+    updatedAt: optionalString(envelope.updated_at),
     status: policy.status,
     allowedSubjects: stringList(policy.allowed_subjects, "allowed_subjects"),
     allowedPurposes: stringList(policy.allowed_purposes, "allowed_purposes"),

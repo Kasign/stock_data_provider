@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func TestValidateNewsPolicyVersionRejectsInvalidMetadataFieldPaths(t *testing.T) {
+func TestValidateNewsPolicyRecordRejectsInvalidMetadataFieldPaths(t *testing.T) {
 	for _, fields := range [][]string{
 		{"payload.*"},
 		{"payload.publishTime", "payload.publishTime"},
@@ -23,18 +23,17 @@ func TestValidateNewsPolicyVersionRejectsInvalidMetadataFieldPaths(t *testing.T)
 			t.Fatal(err)
 		}
 		hash := sha256.Sum256(payload)
-		version := NewsPolicyVersion{
+		record := NewsPolicyRecord{
 			PolicyType: NewsPolicyTypeSource, PolicyRef: "source-policy",
-			PolicyVersion: "source-policy-v1", Payload: payload,
-			PayloadHash: hex.EncodeToString(hash[:]), CreatedAt: time.Now().UTC(),
+			Payload: payload, PayloadHash: hex.EncodeToString(hash[:]), UpdatedAt: time.Now().UTC(),
 		}
-		if err := ValidateNewsPolicyVersion(version); err == nil {
+		if err := ValidateNewsPolicyRecord(record); err == nil {
 			t.Fatalf("invalid metadata field policy accepted: %v", fields)
 		}
 	}
 }
 
-func TestValidateNewsPolicyVersionKeepsLegacyFieldPolicyDefaultDenied(t *testing.T) {
+func TestValidateNewsPolicyRecordKeepsLegacyFieldPolicyDefaultDenied(t *testing.T) {
 	payload, err := json.Marshal(SourcePolicy{
 		Status:      AuthorizationApproved,
 		EvidenceRef: "legacy-policy-evidence",
@@ -43,12 +42,11 @@ func TestValidateNewsPolicyVersionKeepsLegacyFieldPolicyDefaultDenied(t *testing
 		t.Fatal(err)
 	}
 	hash := sha256.Sum256(payload)
-	version := NewsPolicyVersion{
+	record := NewsPolicyRecord{
 		PolicyType: NewsPolicyTypeSource, PolicyRef: "legacy-source-policy",
-		PolicyVersion: "legacy-source-policy-v1", Payload: payload,
-		PayloadHash: hex.EncodeToString(hash[:]), CreatedAt: time.Now().UTC(),
+		Payload: payload, PayloadHash: hex.EncodeToString(hash[:]), UpdatedAt: time.Now().UTC(),
 	}
-	if err := ValidateNewsPolicyVersion(version); err != nil {
+	if err := ValidateNewsPolicyRecord(record); err != nil {
 		t.Fatalf("legacy policy without field list should remain readable: %v", err)
 	}
 	if len(mustDecodeSourcePolicy(t, payload).AllowedMetadataFields) != 0 {

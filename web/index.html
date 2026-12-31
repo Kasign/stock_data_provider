@@ -1622,7 +1622,7 @@
                   </div>
                   <p class="settings-boundary-note">渠道必须先在服务端存在配置版本，.env 只提供凭据；只有「已启用 + 凭据已就绪 + 存在 active 订阅」三者同时成立才会真实投递。</p>
                   <div class="settings-divider"></div>
-                  <div class="settings-group-heading"><div><strong>渠道配置查询</strong><p>服务端按 channel_ref 返回当前最高版本的配置快照与 Digest。</p></div></div>
+                  <div class="settings-group-heading"><div><strong>渠道配置查询</strong><p>服务端按 channel_ref 返回当前配置快照与 Digest。</p></div></div>
                   <div class="settings-field-grid">
                     <label class="field"><span>渠道引用</span><input id="admin-channel-ref" placeholder="例如：wecom-primary" /></label>
                     <div class="settings-connection-actions"><button class="button button-secondary" id="admin-channel-query" type="button">查询渠道</button><span id="admin-channel-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
@@ -1630,16 +1630,15 @@
                   <div id="admin-channel-result">
                   <p id="admin-channel-summary" class="settings-inline-info">尚未查询。</p>
                   <div class="settings-field-grid">
-                    <div><span class="settings-status-label">配置版本</span><p id="admin-channel-version" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">凭据引用</span><p id="admin-channel-secret" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">配置 Digest</span><p id="admin-channel-digest" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">幂等能力</span><p id="admin-channel-idempotency" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">凭据边界</span><p id="admin-channel-note" class="settings-inline-status">—</p></div>
                   </div>
-                  <div class="settings-group-heading"><div><strong>发布渠道新版本</strong><p>基于最近一次查询到的配置回填，仅可切换启用状态；乐观锁使用当前 config_version。</p></div></div>
+                  <div class="settings-group-heading"><div><strong>保存渠道配置</strong><p>基于最近一次查询到的配置回填，仅可切换启用状态；保存后直接覆盖当前定义。</p></div></div>
                   <div class="settings-field-grid">
                     <label class="field"><span>启用状态</span><select id="admin-channel-enabled" disabled aria-disabled="true"><option value="true">已启用</option><option value="false">已停用</option></select></label>
-                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-channel-publish" type="button" disabled aria-disabled="true">发布渠道版本</button><span id="admin-channel-publish-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-channel-publish" type="button" disabled aria-disabled="true">保存渠道配置</button><span id="admin-channel-publish-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
                   </div>
                   </div>
                   <div class="settings-divider"></div>
@@ -1663,10 +1662,10 @@
                     <div><span class="settings-status-label">生效时间</span><p id="admin-subscription-effective" class="settings-inline-status">—</p></div>
                     <div><span class="settings-status-label">过滤器</span><p id="admin-subscription-filters" class="settings-inline-status">—</p></div>
                   </div>
-                  <div class="settings-group-heading"><div><strong>追加订阅版本</strong><p>基于最近一次查询到的订阅回填事件类型、渠道与模板；切换状态并以当前 version 作为乐观锁。</p></div></div>
+                  <div class="settings-group-heading"><div><strong>保存订阅</strong><p>基于最近一次查询到的订阅回填事件类型、渠道与模板；保存后直接覆盖当前定义。</p></div></div>
                   <div class="settings-field-grid">
                     <label class="field"><span>新状态</span><select id="admin-subscription-next-status" disabled aria-disabled="true"><option value="active">active（启用）</option><option value="paused">paused（暂停）</option><option value="disabled">disabled（停用）</option></select></label>
-                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-subscription-append" type="button" disabled aria-disabled="true">追加订阅版本</button><span id="admin-subscription-append-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
+                    <div class="settings-connection-actions"><button class="button button-secondary" id="admin-subscription-append" type="button" disabled aria-disabled="true">保存订阅</button><span id="admin-subscription-append-status" class="settings-inline-status" role="status" aria-live="polite"></span></div>
                   </div>
                   </div>
                   <p class="settings-boundary-note">通知收件箱、单渠道发送测试与投递记录暂无服务端 API；渠道配置与订阅关系来自服务端真实接口，不等同于本地偏好。不得把本地偏好保存结果解释为服务端订阅或发送成功。</p>

@@ -252,7 +252,7 @@ export function buildRunResultMarkdown(result = {}) {
   pushFields(lines, quality, [
     ["核心门禁", "core_pass"], ["是否部分数据", "partial"], ["检查时间", "checked_at"],
     ["策略资格", "strategy_eligible"], ["策略阻断原因", "strategy_blockers"],
-    ["质量策略版本", "policy_version"], ["质量问题", "issues"]
+    ["质量问题", "issues"]
   ]);
   pushCollection(lines, "分析因子", result.factors, [
     ["标的", "symbol"], ["因子 ID", "factor_id"],

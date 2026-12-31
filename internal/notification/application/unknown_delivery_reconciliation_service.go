@@ -96,7 +96,7 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 		return UnknownReconciliationAssessment{}, nil, ErrUnknownDeliverySnapshotNotConsistent
 	}
 
-	channel, err := s.registry.SnapshotForVersion(ctx, snapshot.Delivery.ChannelRef, snapshot.Delivery.ChannelConfigVersion)
+	channel, err := s.registry.Snapshot(ctx, snapshot.Delivery.ChannelRef)
 	if err != nil {
 		return UnknownReconciliationAssessment{}, nil, err
 	}
@@ -121,7 +121,7 @@ func (s *UnknownDeliveryReconciliationService) Reconcile(
 	)
 }
 
-func (r *ChannelRegistry) SnapshotForVersion(ctx context.Context, channelRef string, configVersion int64) (domain.ChannelConfigSnapshot, error) {
+func (r *ChannelRegistry) Snapshot(ctx context.Context, channelRef string) (domain.ChannelConfigSnapshot, error) {
 	if r == nil || ctx == nil {
 		return domain.ChannelConfigSnapshot{}, ErrChannelAdapterUnavailable
 	}
@@ -129,10 +129,10 @@ func (r *ChannelRegistry) SnapshotForVersion(ctx context.Context, channelRef str
 		return domain.ChannelConfigSnapshot{}, err
 	}
 	r.mu.RLock()
-	registration, exists := r.registrations[channelKey{ref: channelRef, version: configVersion}]
+	registration, exists := r.registrations[channelRef]
 	r.mu.RUnlock()
 	if !exists {
-		return domain.ChannelConfigSnapshot{}, ErrChannelVersionNotFound
+		return domain.ChannelConfigSnapshot{}, ErrChannelNotFound
 	}
 	return cloneChannelSnapshot(registration.snapshot), nil
 }

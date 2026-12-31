@@ -89,10 +89,7 @@ func integrationDeliveryPlan() domain.DeliveryPlan {
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	plan := domain.DeliveryPlan{
 		SourceModule: "researchflow", EventID: "event-" + suffix,
-		SubscriptionID: "subscription-" + suffix, SubscriptionVersion: 1,
-		ChannelRef: "channel-" + suffix, ChannelConfigVersion: 1,
-		TemplateID: "template-" + suffix, TemplateVersion: 1,
-		PayloadFingerprint:     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		SubscriptionID: "subscription-" + suffix, ChannelRef: "channel-" + suffix, TemplateID: "template-" + suffix, PayloadFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		DeliveryID:             "delivery-" + suffix,
 		DeliveryIdempotencyKey: "idempotency-" + suffix,
 	}

@@ -118,11 +118,8 @@ func validFanoutPlan() domain.DeliveryPlan {
 		SourceModule:           "quant",
 		EventID:                "event-1",
 		SubscriptionID:         "sub-1",
-		SubscriptionVersion:    1,
 		ChannelRef:             "channel-1",
-		ChannelConfigVersion:   1,
 		TemplateID:             "template-1",
-		TemplateVersion:        1,
 		PayloadFingerprint:     event.PayloadFingerprint,
 		DeliveryID:             "delivery-1",
 		DeliveryIdempotencyKey: "delivery-key-1",
@@ -137,8 +134,8 @@ func TestFanoutDispatcherAdvancesOnlyAfterPagePlansPersist(t *testing.T) {
 	work := &fanoutTestWorkItems{claim: claim, claimed: true}
 	subscriptions := fanoutTestSubscriptions{
 		values: []domain.Subscription{
-			{SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive},
-			{SubscriptionID: "sub-2", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive},
+			{SubscriptionID: "sub-1", EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive},
+			{SubscriptionID: "sub-2", EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive},
 		},
 	}
 	plans, _ := NewDeliveryPlanWriter(newMemoryDeliveryPlans(), DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
@@ -174,7 +171,7 @@ func TestFanoutDispatcherDoesNotAdvanceCursorWhenPlanWriteFails(t *testing.T) {
 	now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
 	work := &fanoutTestWorkItems{claim: validFanoutClaim(now), claimed: true}
 	subscriptions := fanoutTestSubscriptions{
-		values: []domain.Subscription{{SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
+		values: []domain.Subscription{{SubscriptionID: "sub-1", EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
 	}
 	plans, _ := NewDeliveryPlanWriter(&fanoutTestPlans{
 		err: errors.New("transient plan persistence failure"),
@@ -210,7 +207,7 @@ func TestFanoutDispatcherDoesNotRetryWhenPlanPersistenceOutcomeIsUnknown(t *test
 	now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
 	work := &fanoutTestWorkItems{claim: validFanoutClaim(now), claimed: true}
 	subscriptions := fanoutTestSubscriptions{
-		values: []domain.Subscription{{SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
+		values: []domain.Subscription{{SubscriptionID: "sub-1", EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
 	}
 	plans, _ := NewDeliveryPlanWriter(&fanoutTestPlans{err: ErrPersistenceOutcomeUnknown}, DeliveryInitialization{MaxAttempts: 3, DeadlineAfter: 30 * time.Minute})
 	factory := fanoutTestFactory{
@@ -238,7 +235,7 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentSubscription(t *testing.T) {
 	now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
 	work := &fanoutTestWorkItems{claim: validFanoutClaim(now), claimed: true}
 	subscriptions := fanoutTestSubscriptions{
-		values: []domain.Subscription{{SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
+		values: []domain.Subscription{{SubscriptionID: "sub-1", EventType: "quant.risk_decision.changed", ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive}},
 	}
 	plan := validFanoutPlan()
 	plan.SubscriptionID = "sub-other"
@@ -277,7 +274,7 @@ func TestFanoutDispatcherRejectsPlanBoundToDifferentChannelOrTemplate(t *testing
 			now := time.Date(2026, 11, 11, 9, 0, 0, 0, time.UTC)
 			work := &fanoutTestWorkItems{claim: validFanoutClaim(now), claimed: true}
 			subscriptions := fanoutTestSubscriptions{values: []domain.Subscription{{
-				SubscriptionID: "sub-1", Version: 1, EventType: "quant.risk_decision.changed",
+				SubscriptionID: "sub-1", EventType: "quant.risk_decision.changed",
 				ChannelRef: "channel-1", TemplateID: "template-1", Status: domain.SubscriptionActive,
 			}}}
 			plan := validFanoutPlan()

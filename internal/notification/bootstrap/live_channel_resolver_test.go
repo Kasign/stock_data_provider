@@ -18,27 +18,23 @@ type liveChannelConfigRepository struct {
 	err      error
 }
 
-func (r liveChannelConfigRepository) Create(context.Context, domain.ChannelConfigSnapshot) (string, bool, error) {
+func (r liveChannelConfigRepository) Save(context.Context, domain.ChannelConfigSnapshot) (string, bool, error) {
 	return r.digest, false, nil
 }
 
-func (r liveChannelConfigRepository) Get(_ context.Context, channelRef string, version int64) (domain.ChannelConfigSnapshot, string, bool, error) {
+func (r liveChannelConfigRepository) Get(_ context.Context, channelRef string) (domain.ChannelConfigSnapshot, string, bool, error) {
 	if r.err != nil {
 		return domain.ChannelConfigSnapshot{}, "", false, r.err
 	}
-	if !r.found || r.snapshot.ChannelRef != channelRef || r.snapshot.ConfigVersion != version {
+	if !r.found || r.snapshot.ChannelRef != channelRef {
 		return domain.ChannelConfigSnapshot{}, "", false, nil
 	}
 	return r.snapshot, r.digest, true, nil
 }
 
-func (r liveChannelConfigRepository) GetLatest(context.Context, string) (domain.ChannelConfigSnapshot, string, bool, error) {
-	return r.snapshot, r.digest, r.found, r.err
-}
-
-func TestLiveChannelResolverLoadsExactVersionOnDemand(t *testing.T) {
+func TestLiveChannelResolverLoadsCurrentConfigOnDemand(t *testing.T) {
 	snapshot := domain.ChannelConfigSnapshot{
-		ChannelRef: "wecom-live", ConfigVersion: 2, ChannelKind: "wecom_group_bot",
+		ChannelRef: "wecom-live", ChannelKind: "wecom_group_bot",
 		Enabled: true, SecretRef: "env://NOTIFICATION_WECOM_LIVE",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnsupported,
@@ -59,24 +55,24 @@ func TestLiveChannelResolverLoadsExactVersionOnDemand(t *testing.T) {
 		},
 		secrets: secrets, wecomDoer: fakeWeComDoer{},
 	}
-	adapter, err := resolver.Resolve(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion)
+	adapter, err := resolver.Resolve(context.Background(), snapshot.ChannelRef)
 	if err != nil {
-		t.Fatalf("resolve newly published channel version: %v", err)
+		t.Fatalf("resolve current channel config: %v", err)
 	}
-	if got := adapter.ConfigSnapshot(); got.ChannelRef != snapshot.ChannelRef || got.ConfigVersion != snapshot.ConfigVersion {
-		t.Fatalf("adapter was not bound to exact channel version: %+v", got)
+	if got := adapter.ConfigSnapshot(); got.ChannelRef != snapshot.ChannelRef {
+		t.Fatalf("adapter was not bound to current channel config: %+v", got)
 	}
-	if _, err := resolver.Resolve(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion); err != nil {
-		t.Fatalf("resolve cached channel version: %v", err)
+	if _, err := resolver.Resolve(context.Background(), snapshot.ChannelRef); err != nil {
+		t.Fatalf("resolve cached current channel: %v", err)
 	}
 	if len(secrets.refs) != 1 || secrets.refs[0] != snapshot.SecretRef {
 		t.Fatalf("SecretRef should be resolved once: %v", secrets.refs)
 	}
 }
 
-func TestLiveChannelResolverFailsClosedForMissingOrDisabledVersion(t *testing.T) {
+func TestLiveChannelResolverFailsClosedForMissingOrDisabledChannel(t *testing.T) {
 	snapshot := domain.ChannelConfigSnapshot{
-		ChannelRef: "wecom-disabled", ConfigVersion: 1, ChannelKind: "wecom_group_bot",
+		ChannelRef: "wecom-disabled", ChannelKind: "wecom_group_bot",
 		Enabled: false,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnsupported,
@@ -90,10 +86,10 @@ func TestLiveChannelResolverFailsClosedForMissingOrDisabledVersion(t *testing.T)
 		registry:   registry,
 		repository: liveChannelConfigRepository{snapshot: snapshot, digest: strings.Repeat("b", 64), found: true},
 	}
-	if _, err := resolver.Resolve(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion); !errors.Is(err, domain.ErrChannelDisabled) {
-		t.Fatalf("disabled version must not resolve: %v", err)
+	if _, err := resolver.Resolve(context.Background(), snapshot.ChannelRef); !errors.Is(err, domain.ErrChannelDisabled) {
+		t.Fatalf("disabled channel must not resolve: %v", err)
 	}
-	if _, err := resolver.Resolve(context.Background(), "missing", 1); !errors.Is(err, application.ErrChannelConfigNotFound) {
-		t.Fatalf("missing version must not resolve: %v", err)
+	if _, err := resolver.Resolve(context.Background(), "missing"); !errors.Is(err, application.ErrChannelConfigNotFound) {
+		t.Fatalf("missing channel must not resolve: %v", err)
 	}
 }

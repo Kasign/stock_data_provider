@@ -50,28 +50,29 @@ func TestSubscriptionRepositoryFailureDoesNotPartiallyCreateOrAppend(t *testing.
 	if err := repository.Create(ctx, initial); !errors.Is(err, errInjectedRepositoryFailure) {
 		t.Fatalf("expected injected create failure, got %v", err)
 	}
-	if _, found, err := repository.GetLatest(ctx, initial.SubscriptionID); err != nil || found {
+	if _, found, err := repository.Get(ctx, initial.SubscriptionID); err != nil || found {
 		t.Fatalf("failed create must not persist a partial subscription, found=%v err=%v", found, err)
 	}
 	if err := repository.Create(ctx, initial); err != nil {
 		t.Fatalf("create retry should succeed: %v", err)
 	}
 
-	next := nextSubscriptionVersion(initial)
-	repository.failNextAppend = true
-	if err := repository.AppendVersion(ctx, 1, next); !errors.Is(err, errInjectedRepositoryFailure) {
-		t.Fatalf("expected injected append failure, got %v", err)
+	next := nextSubscription(initial)
+	next.Status = domain.SubscriptionPaused
+	repository.failNextUpdate = true
+	if err := repository.Update(ctx, next); !errors.Is(err, errInjectedRepositoryFailure) {
+		t.Fatalf("expected injected update failure, got %v", err)
 	}
-	latest, found, err := repository.GetLatest(ctx, initial.SubscriptionID)
-	if err != nil || !found || latest.Version != 1 {
-		t.Fatalf("failed append must preserve version 1, latest=%+v found=%v err=%v", latest, found, err)
+	latest, found, err := repository.Get(ctx, initial.SubscriptionID)
+	if err != nil || !found || latest.Status != domain.SubscriptionActive {
+		t.Fatalf("failed update must preserve current subscription, latest=%+v found=%v err=%v", latest, found, err)
 	}
-	if err := repository.AppendVersion(ctx, 1, next); err != nil {
-		t.Fatalf("append retry should succeed: %v", err)
+	if err := repository.Update(ctx, next); err != nil {
+		t.Fatalf("update retry should succeed: %v", err)
 	}
-	latest, found, err = repository.GetLatest(ctx, initial.SubscriptionID)
-	if err != nil || !found || latest.Version != 2 {
-		t.Fatalf("expected successful version-2 retry, latest=%+v found=%v err=%v", latest, found, err)
+	latest, found, err = repository.Get(ctx, initial.SubscriptionID)
+	if err != nil || !found || latest.Status != domain.SubscriptionPaused {
+		t.Fatalf("expected successful paused retry, latest=%+v found=%v err=%v", latest, found, err)
 	}
 }
 
@@ -84,11 +85,8 @@ func TestDeliveryPlanRepositoryFailureDoesNotPartiallyCreate(t *testing.T) {
 	}
 	plan := domain.DeliveryPlan{
 		SourceModule: "quant", EventID: "event-failure",
-		SubscriptionID: "sub-failure", SubscriptionVersion: 1,
-		ChannelRef: "channel-failure", ChannelConfigVersion: 1,
-		TemplateID: "template-failure", TemplateVersion: 1,
-		PayloadFingerprint: strings.Repeat("a", 64),
-		DeliveryID:         "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
+		SubscriptionID: "sub-failure", ChannelRef: "channel-failure", TemplateID: "template-failure", PayloadFingerprint: strings.Repeat("a", 64),
+		DeliveryID: "delivery-failure", DeliveryIdempotencyKey: "delivery-key-failure",
 	}
 	plan.PlanFingerprint, err = plan.CalculateFingerprint()
 	if err != nil {

@@ -13,29 +13,23 @@ import (
 
 var (
 	ErrChannelAdapterUnavailable = errors.New("notification: channel adapter unavailable")
-	ErrChannelVersionNotFound    = errors.New("notification: channel config version not found")
-	ErrChannelAlreadyRegistered  = errors.New("notification: channel config version already registered")
+	ErrChannelNotFound           = errors.New("notification: channel config not found")
+	ErrChannelSnapshotMismatch   = errors.New("notification: channel adapter snapshot mismatch")
 )
-
-type channelKey struct {
-	ref     string
-	version int64
-}
 
 type channelRegistration struct {
 	snapshot domain.ChannelConfigSnapshot
 	adapter  ChannelAdapter
 }
 
-// ChannelRegistry stores immutable adapter registrations. It is an in-memory
-// runtime registry, not the persistent Channel configuration Repository.
+// ChannelRegistry 保存当前渠道 Adapter 注册。它是进程内运行时登记，不是持久化 Repository。
 type ChannelRegistry struct {
 	mu            sync.RWMutex
-	registrations map[channelKey]channelRegistration
+	registrations map[string]channelRegistration
 }
 
 func NewChannelRegistry() *ChannelRegistry {
-	return &ChannelRegistry{registrations: make(map[channelKey]channelRegistration)}
+	return &ChannelRegistry{registrations: make(map[string]channelRegistration)}
 }
 
 func (r *ChannelRegistry) Register(adapter ChannelAdapter) error {
@@ -45,8 +39,8 @@ func (r *ChannelRegistry) Register(adapter ChannelAdapter) error {
 	return r.RegisterSnapshot(adapter.ConfigSnapshot(), adapter)
 }
 
-// RegisterSnapshot 将持久化的不可变配置快照与运行时 Adapter 绑定。
-// Adapter 必须声明完全相同的快照，避免 Server 装配错误造成版本号与实际配置错配。
+// RegisterSnapshot 将当前配置快照与运行时 Adapter 绑定。
+// 同一 channel_ref 再次注册时直接覆盖，保证发送始终使用最新配置。
 func (r *ChannelRegistry) RegisterSnapshot(expected domain.ChannelConfigSnapshot, adapter ChannelAdapter) error {
 	if r == nil || adapter == nil {
 		return ErrChannelAdapterUnavailable
@@ -60,24 +54,20 @@ func (r *ChannelRegistry) RegisterSnapshot(expected domain.ChannelConfigSnapshot
 		return err
 	}
 	if !equalChannelSnapshot(snapshot, actual) {
-		return ErrChannelConfigVersionConflict
+		return ErrChannelSnapshotMismatch
 	}
 	sort.Strings(snapshot.RetryableErrorCodes)
 
-	key := channelKey{ref: snapshot.ChannelRef, version: snapshot.ConfigVersion}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.registrations == nil {
-		r.registrations = make(map[channelKey]channelRegistration)
+		r.registrations = make(map[string]channelRegistration)
 	}
-	if _, exists := r.registrations[key]; exists {
-		return ErrChannelAlreadyRegistered
-	}
-	r.registrations[key] = channelRegistration{snapshot: snapshot, adapter: adapter}
+	r.registrations[snapshot.ChannelRef] = channelRegistration{snapshot: snapshot, adapter: adapter}
 	return nil
 }
 
-func (r *ChannelRegistry) Resolve(ctx context.Context, channelRef string, configVersion int64) (ChannelAdapter, error) {
+func (r *ChannelRegistry) Resolve(ctx context.Context, channelRef string) (ChannelAdapter, error) {
 	if r == nil || ctx == nil {
 		return nil, ErrChannelAdapterUnavailable
 	}
@@ -85,10 +75,10 @@ func (r *ChannelRegistry) Resolve(ctx context.Context, channelRef string, config
 		return nil, err
 	}
 	r.mu.RLock()
-	registration, exists := r.registrations[channelKey{ref: channelRef, version: configVersion}]
+	registration, exists := r.registrations[channelRef]
 	r.mu.RUnlock()
 	if !exists {
-		return nil, ErrChannelVersionNotFound
+		return nil, ErrChannelNotFound
 	}
 	return &boundChannelAdapter{
 		snapshot: cloneChannelSnapshot(registration.snapshot),
@@ -142,7 +132,7 @@ func cloneChannelSnapshot(snapshot domain.ChannelConfigSnapshot) domain.ChannelC
 	return cloned
 }
 
-// EqualChannelSnapshot is used by tests and diagnostics to compare immutable
+// EqualChannelSnapshot is used by tests and diagnostics to compare
 // registration metadata without exposing adapter implementation details.
 func equalChannelSnapshot(left, right domain.ChannelConfigSnapshot) bool {
 	left = cloneChannelSnapshot(left)

@@ -8,11 +8,7 @@ const request = {
   symbols: ["600519"],
   portfolio_id: "fixture-portfolio",
   strategy_ids: ["trend_following"],
-  market_id: "CN-A",
-  strategy_config_version: "strategy-v1",
-  risk_config_version: "risk-v1",
-  trading_rules_version: "rules-v1",
-  data_policy_version: "data-v1"
+  market_id: "CN-A"
 };
 
 const base = {
@@ -26,7 +22,6 @@ const base = {
     strategy_eligible: { trend_following: true },
     strategy_blockers: {},
     checked_at: "2026-10-23T09:30:02+08:00",
-    policy_version: "quality-v1"
   },
   market_state: {
     as_of: "2026-10-23T09:30:00+08:00",

@@ -91,8 +91,8 @@ func (r *MySQLRepository) ListEvidenceVersionsAt(
 	// 采集时间只作诊断；晚采集的旧新闻仍可进入历史研究，截止点之后发布的内容不能进入。
 	query := `WITH evidence_versions (
 		observation_id, idempotency_key, source_id, provider_code, query_dimension,
-		endpoint_id, source_policy_version_id, endpoint_policy_version_id,
-		provider_output_policy_ref, provider_output_policy_version_id, policy_evaluated_at,
+		endpoint_id, source_policy_hash, endpoint_policy_hash,
+		provider_output_policy_ref, provider_output_policy_hash, policy_evaluated_at,
 		candidate_json, observation_observed_at, retention_until, payload_purged_at,
 		identity_status, observation_news_id, reason_code, version_id, news_id,
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
@@ -173,8 +173,8 @@ func (r *MySQLRepository) CountAmbiguousEvidenceVersionsAt(
 	filters := request.Filters
 	query := `WITH evidence_versions (
 		observation_id, idempotency_key, source_id, provider_code, query_dimension,
-		endpoint_id, source_policy_version_id, endpoint_policy_version_id,
-		provider_output_policy_ref, provider_output_policy_version_id, policy_evaluated_at,
+		endpoint_id, source_policy_hash, endpoint_policy_hash,
+		provider_output_policy_ref, provider_output_policy_hash, policy_evaluated_at,
 		candidate_json, observation_observed_at, retention_until, payload_purged_at,
 		identity_status, observation_news_id, reason_code, version_id, news_id,
 		version_no, fingerprint, title, publisher_name, publisher_domain, author,
@@ -230,8 +230,8 @@ func evidencePlaceholders(count int) string {
 // 观察时间和载荷保留字段仍用于诊断、审计及实际清理，不参与历史准入。
 const evidencePITSelect = `SELECT
 	o.observation_id, o.idempotency_key, o.source_id, o.provider_code,
-	o.query_dimension, o.endpoint_id, o.source_policy_version_id, o.endpoint_policy_version_id,
-	o.provider_output_policy_ref, o.provider_output_policy_version_id,
+	o.query_dimension, o.endpoint_id, o.source_policy_hash, o.endpoint_policy_hash,
+	o.provider_output_policy_ref, o.provider_output_policy_hash,
 	o.policy_evaluated_at,
 	CASE WHEN o.payload_purged_at IS NULL THEN o.candidate_json ELSE JSON_OBJECT() END,
 	o.observed_at, o.retention_until, o.payload_purged_at, o.identity_status,
@@ -257,8 +257,8 @@ func scanEvidencePITRecord(row rowScanner) (app.EvidencePITRecord, error) {
 	err := row.Scan(
 		&observation.ID, &observation.IdempotencyKey, &observation.SourceID,
 		&observation.ProviderCode, &observation.QueryDimension, &observation.EndpointID,
-		&observation.SourcePolicyVersionID, &observation.EndpointPolicyVersionID,
-		&observation.ProviderOutputPolicyRef, &observation.ProviderOutputPolicyVersionID,
+		&observation.SourcePolicyHash, &observation.EndpointPolicyHash,
+		&observation.ProviderOutputPolicyRef, &observation.ProviderOutputPolicyHash,
 		&policyAt, &candidateJSON, &observation.ObservedAt, &retentionUntil, &payloadPurgedAt, &identityStatus,
 		&newsID, &observation.ReasonCode,
 		&version.ID, &version.NewsID, &version.VersionNo, &version.Fingerprint,

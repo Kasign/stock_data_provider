@@ -9,7 +9,7 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
 
-func TestConfigurationAdminCreatesReadsAndAppendsSubscriptionVersions(t *testing.T) {
+func TestConfigurationAdminCreatesReadsAndOverwritesCurrentSubscription(t *testing.T) {
 	repository := newMemorySubscriptions()
 	admin, err := NewConfigurationAdmin(
 		channelConfigRepositoryStub{}, repository, subscriptionTestEventTypes{}, nil,
@@ -23,7 +23,7 @@ func TestConfigurationAdminCreatesReadsAndAppendsSubscriptionVersions(t *testing
 		t.Fatalf("create subscription: %v", err)
 	}
 	loaded, found, err := admin.GetSubscription(ctx, initial.SubscriptionID)
-	if err != nil || !found || loaded.Version != 1 {
+	if err != nil || !found || loaded.Status != domain.SubscriptionActive {
 		t.Fatalf("get subscription: found=%v value=%+v err=%v", found, loaded, err)
 	}
 	loaded.Filters = json.RawMessage(`{"changed":true}`)
@@ -32,13 +32,14 @@ func TestConfigurationAdminCreatesReadsAndAppendsSubscriptionVersions(t *testing
 		t.Fatalf("returned subscription filters must be isolated: value=%+v err=%v", again, err)
 	}
 
-	next := nextSubscriptionVersion(initial)
+	next := nextSubscription(initial)
 	next.Status = domain.SubscriptionPaused
-	if err := admin.AppendSubscriptionVersion(ctx, 1, next); err != nil {
-		t.Fatalf("append subscription version: %v", err)
+	if err := admin.UpdateSubscription(ctx, next); err != nil {
+		t.Fatalf("overwrite subscription: %v", err)
 	}
-	if err := admin.AppendSubscriptionVersion(ctx, 1, next); !errors.Is(err, domain.ErrSubscriptionVersionConflict) {
-		t.Fatalf("stale expected version must conflict: %v", err)
+	updated, found, err := admin.GetSubscription(ctx, initial.SubscriptionID)
+	if err != nil || !found || updated.Status != domain.SubscriptionPaused {
+		t.Fatalf("updated subscription: found=%v value=%+v err=%v", found, updated, err)
 	}
 }
 

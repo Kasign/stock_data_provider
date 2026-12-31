@@ -9,7 +9,7 @@ import (
 
 type nilChannelResolver struct{}
 
-func (nilChannelResolver) Resolve(context.Context, string, int64) (ChannelAdapter, error) {
+func (nilChannelResolver) Resolve(context.Context, string) (ChannelAdapter, error) {
 	return nil, nil
 }
 func preflightFixture(t *testing.T) (*DeliveryPreflight, domain.DeliveryRecord) {
@@ -25,12 +25,11 @@ func preflightFixture(t *testing.T) (*DeliveryPreflight, domain.DeliveryRecord) 
 	if err := subs.Create(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
-	next := nextSubscriptionVersion(s)
-	if err := subs.AppendVersion(context.Background(), s.Version, next); err != nil {
+	next := nextSubscription(s)
+	if err := subs.Update(context.Background(), next); err != nil {
 		t.Fatal(err)
 	}
 	snap := channelRegistryTestSnapshot()
-	snap.ConfigVersion = d.ChannelConfigVersion
 	adapter := &fakeChannelAdapter{snapshot: snap}
 	registry := NewChannelRegistry()
 	if err := registry.Register(adapter); err != nil {
@@ -42,10 +41,10 @@ func preflightFixture(t *testing.T) (*DeliveryPreflight, domain.DeliveryRecord) 
 	}
 	return p, d
 }
-func TestDeliveryPreflightUsesCurrentSubscriptionAndExactHistoricalChannel(t *testing.T) {
+func TestDeliveryPreflightUsesCurrentSubscriptionAndCurrentChannel(t *testing.T) {
 	p, d := preflightFixture(t)
 	r, err := p.Check(context.Background(), d)
-	if err != nil || r.Action != DeliveryPreflightReady || r.CurrentSubscription.Version != 2 || r.ChannelSnapshot.ConfigVersion != d.ChannelConfigVersion {
+	if err != nil || r.Action != DeliveryPreflightReady || r.CurrentSubscription.Status != domain.SubscriptionActive || r.ChannelSnapshot.ChannelRef != d.ChannelRef {
 		t.Fatalf("expected ready preflight: %+v %v", r, err)
 	}
 }
@@ -57,9 +56,9 @@ func TestDeliveryPreflightSkipsInactiveSubscription(t *testing.T) {
 	if err := repo.Create(context.Background(), initial); err != nil {
 		t.Fatal(err)
 	}
-	s := nextSubscriptionVersion(initial)
+	s := nextSubscription(initial)
 	s.Status = domain.SubscriptionPaused
-	if err := repo.AppendVersion(context.Background(), initial.Version, s); err != nil {
+	if err := repo.Update(context.Background(), s); err != nil {
 		t.Fatal(err)
 	}
 	p.subscriptions = repo
@@ -72,7 +71,7 @@ func TestDeliveryPreflightBlocksMissingOrDisabledChannel(t *testing.T) {
 	p, d := preflightFixture(t)
 	p.channels = NewChannelRegistry()
 	r, err := p.Check(context.Background(), d)
-	if !errors.Is(err, ErrChannelVersionNotFound) || r.Action != DeliveryPreflightBlock {
+	if !errors.Is(err, ErrChannelNotFound) || r.Action != DeliveryPreflightBlock {
 		t.Fatalf("missing channel must block: %+v %v", r, err)
 	}
 	p, d = preflightFixture(t)
@@ -83,7 +82,6 @@ func TestDeliveryPreflightBlocksMissingOrDisabledChannel(t *testing.T) {
 	}
 	p, d = preflightFixture(t)
 	snap := channelRegistryTestSnapshot()
-	snap.ConfigVersion = d.ChannelConfigVersion
 	snap.Enabled = false
 	adapter := &fakeChannelAdapter{snapshot: snap}
 	registry := NewChannelRegistry()

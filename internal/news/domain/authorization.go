@@ -14,10 +14,10 @@ const (
 	AuthorizationContentFull     AuthorizationContentLevel = "full"
 )
 
-type AuthorizationPolicyVersion struct {
-	PolicyType    string `json:"policy_type"`
-	PolicyRef     string `json:"policy_ref"`
-	PolicyVersion string `json:"policy_version"`
+type AuthorizationPolicy struct {
+	PolicyType  string `json:"policy_type"`
+	PolicyRef   string `json:"policy_ref"`
+	PayloadHash string `json:"payload_hash"`
 }
 
 type AuthorizationUseDecision struct {

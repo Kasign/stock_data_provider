@@ -763,14 +763,14 @@ export function getNotificationChannel(settings, channelRef, signal) {
   return ownerRequest(settings, "/api/owner/notification/channels/" + encodeURIComponent(ref), { signal });
 }
 
-export function publishNotificationChannelVersion(settings, channelRef, body, signal) {
+export function saveNotificationChannel(settings, channelRef, body, signal) {
   let ref, payload;
   try {
     ref = adminPathSegment(channelRef, "channel_ref");
     payload = adminWriteBody(body, "通知渠道配置请求");
   } catch (error) { return Promise.reject(error); }
-  return ownerRequest(settings, "/api/owner/notification/channels/" + encodeURIComponent(ref) + "/versions", {
-    method: "POST", body: payload, signal, csrf: true
+  return ownerRequest(settings, "/api/owner/notification/channels/" + encodeURIComponent(ref), {
+    method: "PUT", body: payload, signal, csrf: true
   });
 }
 
@@ -790,13 +790,13 @@ export function createNotificationSubscription(settings, body, signal) {
   });
 }
 
-export function appendNotificationSubscriptionVersion(settings, subscriptionId, body, signal) {
+export function updateNotificationSubscription(settings, subscriptionId, body, signal) {
   let id, payload;
   try {
     id = adminPathSegment(subscriptionId, "subscription_id");
-    payload = adminWriteBody(body, "通知订阅版本请求");
+    payload = adminWriteBody(body, "通知订阅请求");
   } catch (error) { return Promise.reject(error); }
-  return ownerRequest(settings, "/api/owner/notification/subscriptions/" + encodeURIComponent(id) + "/versions", {
+  return ownerRequest(settings, "/api/owner/notification/subscriptions/" + encodeURIComponent(id), {
     method: "PUT", body: payload, signal, csrf: true
   });
 }
@@ -888,14 +888,14 @@ export function getCrossSectionalResearchAccessPolicy(settings, signal) {
   return ownerRequest(settings, DATA_POLICY_PATHS["cross-sectional-research-access-policy"], { signal });
 }
 
-export function publishAccessPolicyVersion(settings, policyRef, body, signal) {
+export function saveAccessPolicy(settings, policyRef, body, signal) {
   let base, payload;
   try {
     base = dataPolicyPath(policyRef);
-    payload = adminWriteBody(body, "数据类策略发布请求");
+    payload = adminWriteBody(body, "数据类策略保存请求");
   } catch (error) { return Promise.reject(error); }
-  return ownerRequest(settings, base + "/versions", {
-    method: "POST", body: payload, signal, csrf: true
+  return ownerRequest(settings, base, {
+    method: "PUT", body: payload, signal, csrf: true
   });
 }
 

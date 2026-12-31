@@ -19,8 +19,8 @@ func validWorkerRuntimeConfig() WorkerRuntimeConfig {
 		DeliveryRetryPerAttemptTimeout: 30 * time.Second,
 		DeliveryRetryBaseDelay:         5 * time.Second, DeliveryRetryMaxDelay: 15 * time.Minute,
 		LeaseRecoveryBatchSize: 50, UnknownReconciliationBatchSize: 50,
-		ChannelConfigPageSize: 100, MaxChannelConfigVersions: 10000,
-		TemplateVersionPageSize: 100, MaxTemplateVersions: 10000,
+		ChannelConfigPageSize: 100, MaxChannelConfigs: 10000,
+		TemplatePageSize: 100, MaxTemplates: 10000,
 		TemplateMaxBytes: 64 << 10, TemplateMaxOutputBytes: 64 << 10, TemplateMaxPayloadDepth: 64,
 	}
 }
@@ -41,12 +41,12 @@ func TestValidateWorkerRuntimeConfigRejectsAttemptTimeoutNotCoveredByLease(t *te
 
 func TestValidateWorkerRuntimeConfigRejectsUnboundedStartupHistory(t *testing.T) {
 	cfg := validWorkerRuntimeConfig()
-	cfg.MaxChannelConfigVersions = 10001
+	cfg.MaxChannelConfigs = 10001
 	if err := validateWorkerRuntimeConfig(cfg); err == nil {
 		t.Fatal("channel history limit above 10000 must be rejected")
 	}
 	cfg = validWorkerRuntimeConfig()
-	cfg.MaxTemplateVersions = 10001
+	cfg.MaxTemplates = 10001
 	if err := validateWorkerRuntimeConfig(cfg); err == nil {
 		t.Fatal("template history limit above 10000 must be rejected")
 	}

@@ -9,7 +9,7 @@ import (
 
 func validChannelSnapshot() ChannelConfigSnapshot {
 	return ChannelConfigSnapshot{
-		ChannelRef: "channel-ref-1", ConfigVersion: 3, ChannelKind: "provider-a",
+		ChannelRef: "channel-ref-1", ChannelKind: "provider-a",
 		Enabled: true, SecretRef: "secret://notification/email/v3",
 		Capabilities: ChannelCapabilities{
 			SupportsIdempotency:    CapabilityUnknown,
@@ -25,8 +25,7 @@ func validChannelSendRequest(channel ChannelConfigSnapshot) ChannelSendRequest {
 	return ChannelSendRequest{
 		DeliveryID: "delivery-1",
 		Content: RenderedContent{
-			TemplateID: "risk-alert", TemplateVersion: 1,
-			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
+			TemplateID: "risk-alert", TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
 			Format: TemplateFormatText, Subject: "Risk", Body: "Alert",
 		},
 	}

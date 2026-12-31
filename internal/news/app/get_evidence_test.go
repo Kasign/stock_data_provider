@@ -36,7 +36,7 @@ func (s getEvidencePITRepositoryStub) GetEvidenceContentWithCurrentAuthorization
 ) (domain.ContentLayers, domain.Observation, error) {
 	current := domain.CurrentAuthorizationPolicySet{EvaluatedAt: time.Now().UTC(), Policies: []domain.CurrentAuthorizationPolicy{{
 		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
-		PolicyVersion: observation.SourcePolicyVersionID, Status: domain.AuthorizationApproved, Allows: true,
+		PayloadHash: observation.SourcePolicyHash, Status: domain.AuthorizationApproved, Allows: true,
 	}}}
 	if err := authorize(ctx, current, observation); err != nil {
 		return domain.ContentLayers{}, domain.Observation{}, err
@@ -69,7 +69,7 @@ func validGetEvidenceFixture(now time.Time) (GetEvidenceRequest, EvidencePITReco
 	observedAt := now.Add(-2 * time.Hour).UTC()
 	observation := domain.Observation{
 		ID: "observation-evidence-1", NewsID: "news-evidence-1", SourceID: "source-evidence-1",
-		SourcePolicyVersionID: "source-policy-v1", IdentityStatus: domain.ObservationMatched,
+		SourcePolicyHash: "b6112f60d206fe384a939d855db79c43eff1b3d9c4b63c7e6dc46cfb19e2cd16", IdentityStatus: domain.ObservationMatched,
 		ObservedAt: observedAt, Candidate: domain.Candidate{PublishedAtRaw: "2026-11-09T07:00:00Z"},
 		RetentionUntil: now.Add(time.Hour).UTC(),
 	}

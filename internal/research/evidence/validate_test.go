@@ -292,11 +292,11 @@ func TestCanonicalStringUsesJCSRequiredEscaping(t *testing.T) {
 
 func TestCanonicalObjectSupportsNestedJCSValues(t *testing.T) {
 	value := map[string]any{
-		"evaluated_policy_versions": []any{
+		"evaluated_policies": []any{
 			map[string]any{
-				"policy_type":    "research_evidence_access",
-				"policy_ref":     "research-evidence-access",
-				"policy_version": "1.0.0",
+				"policy_type":  "research_evidence_access",
+				"policy_ref":   "research-evidence-access",
+				"payload_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
 			},
 		},
 		"allowed":    true,
@@ -306,7 +306,7 @@ func TestCanonicalObjectSupportsNestedJCSValues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("canonicalObject() error = %v", err)
 	}
-	expected := `{"allowed":true,"conditions":[],"evaluated_policy_versions":[{"policy_ref":"research-evidence-access","policy_type":"research_evidence_access","policy_version":"1.0.0"}]}`
+	expected := `{"allowed":true,"conditions":[],"evaluated_policies":[{"payload_hash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","policy_ref":"research-evidence-access","policy_type":"research_evidence_access"}]}`
 	if canonical != expected {
 		t.Fatalf("canonical JSON = %s, want %s", canonical, expected)
 	}

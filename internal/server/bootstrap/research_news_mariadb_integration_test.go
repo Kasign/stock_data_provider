@@ -39,8 +39,8 @@ const (
 	newsResearchDSNEnv    = "SERVER_RELAY_TEST_MYSQL_DSN"
 	newsResearchNewsID    = "news_001"
 	newsResearchCallerRef = "service:researchflow"
-	newsResearchActiveKey = "active-v2"
-	newsResearchOldKey    = "previous-v1"
+	newsResearchActiveKey = "892cd2c5eae297b70ffccaca95e4f7f4d188476d3b44ba4c8854be06f5dd3ef1"
+	newsResearchOldKey    = "b9cb1d5f86b43aaf275d63e2db303d9235fed25f533558fa1ffb974a4aadff4c"
 	// 与 internal/research/storage/repository.go 的 pitTimeLayout 保持一致。
 	newsResearchPITLayout = "2006-01-02T15:04:05.000000000Z"
 )
@@ -114,7 +114,7 @@ func loadNewsResearchCursorConfig(t *testing.T) newsconfig.Config {
 	t.Helper()
 	values := map[string]string{
 		newsconfig.EvidenceCursorActiveKeyIDEnv: newsResearchActiveKey,
-		newsconfig.EvidenceCursorKeyRingEnv:     `{"active-v2":"0123456789abcdef0123456789abcdef","previous-v1":"abcdef0123456789abcdef0123456789"}`,
+		newsconfig.EvidenceCursorKeyRingEnv:     `{"892cd2c5eae297b70ffccaca95e4f7f4d188476d3b44ba4c8854be06f5dd3ef1":"0123456789abcdef0123456789abcdef","b9cb1d5f86b43aaf275d63e2db303d9235fed25f533558fa1ffb974a4aadff4c":"abcdef0123456789abcdef0123456789"}`,
 	}
 	cfg, err := newsconfig.Load(platformconfig.NewEnvWithLookup(func(key string) (string, bool) {
 		value, ok := values[key]
@@ -148,11 +148,13 @@ func newsResearchSeedObservation(observedAt, retentionUntil time.Time) newsdomai
 	return newsdomain.Observation{
 		ID: "news-it-auth-observation", IdempotencyKey: "news-it-auth-observation-key",
 		NewsID: newsResearchNewsID, SourceID: "sec-edgar", ProviderCode: "tavily",
-		SourcePolicyVersionID: "2.1.0",
-		EndpointID:            "sec-edgar-filings", EndpointPolicyVersionID: "1.0.0",
-		ProviderOutputPolicyRef: "tavily-output", ProviderOutputPolicyVersionID: "3.0.0",
-		IdentityStatus: newsdomain.ObservationNew,
-		ObservedAt:     observedAt, RetentionUntil: retentionUntil,
+		SourcePolicyHash:         newsResearchPolicyHash(newsResearchPolicyPayloads()[newsdomain.NewsPolicyTypeSource]),
+		EndpointID:               "sec-edgar-filings",
+		EndpointPolicyHash:       newsResearchPolicyHash(newsResearchPolicyPayloads()[newsdomain.NewsPolicyTypeEndpoint]),
+		ProviderOutputPolicyRef:  "tavily-output",
+		ProviderOutputPolicyHash: newsResearchPolicyHash(newsResearchPolicyPayloads()[newsdomain.NewsPolicyTypeProviderOutput]),
+		IdentityStatus:           newsdomain.ObservationNew,
+		ObservedAt:               observedAt, RetentionUntil: retentionUntil,
 		Candidate: candidate,
 	}
 }
@@ -175,6 +177,14 @@ func newsResearchPolicyPayloads() map[string]any {
 			EvidenceRef: "integration-provider-evidence",
 		},
 	}
+}
+
+func newsResearchPolicyHash(value any) string {
+	payload, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+	return newsdomain.HashNewsPolicyPayload(payload)
 }
 
 type newsResearchFixture struct {
@@ -311,24 +321,24 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 		t.Fatalf("在同一事务播种 News 主体/身份/Observation/版本失败: %v", err)
 	}
 
-	// 当前策略版本直接写入 News 策略表，版本身份由 Observation 提供。
-	publisher, err := newsapp.NewPublishNewsPolicyVersion(repo)
+	// 当前策略直接写入 News 策略表；Observation 记录采集时载荷哈希。
+	publisher, err := newsapp.NewSaveNewsPolicy(repo)
 	if err != nil {
-		t.Fatalf("构造策略发布器失败: %v", err)
+		t.Fatalf("构造策略保存器失败: %v", err)
 	}
 	payloads := newsResearchPolicyPayloads()
-	policies := []newsdomain.AuthorizationPolicyVersion{
-		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PolicyVersion: observation.SourcePolicyVersionID},
-		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PolicyVersion: observation.EndpointPolicyVersionID},
-		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PolicyVersion: observation.ProviderOutputPolicyVersionID},
+	policies := []newsdomain.AuthorizationPolicy{
+		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PayloadHash: observation.SourcePolicyHash},
+		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PayloadHash: observation.EndpointPolicyHash},
+		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PayloadHash: observation.ProviderOutputPolicyHash},
 	}
 	for _, policy := range policies {
 		payload, err := json.Marshal(payloads[policy.PolicyType])
 		if err != nil {
 			t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err)
 		}
-		if err := publisher.Execute(ctx, policy.PolicyType, policy.PolicyRef, policy.PolicyVersion, payload); err != nil {
-			t.Fatalf("发布 %s/%s/%s 策略失败: %v", policy.PolicyType, policy.PolicyRef, policy.PolicyVersion, err)
+		if err := publisher.Execute(ctx, policy.PolicyType, policy.PolicyRef, payload); err != nil {
+			t.Fatalf("保存 %s/%s 策略失败: %v", policy.PolicyType, policy.PolicyRef, err)
 		}
 	}
 	// 不写入 PublishedAt，以验证无来源时间证据时严格 PIT fail-closed。
@@ -340,15 +350,15 @@ func newNewsResearchFixture(t *testing.T, ctx context.Context) *newsResearchFixt
 	}
 }
 
-// TestNewsResearchIntegrationFixturesAreValid 验证 Observation 中记录的策略版本
-// 与可发布策略载荷一致，且策略集合可按用途/内容级别正常评估。
+// TestNewsResearchIntegrationFixturesAreValid 验证 Observation 中记录的策略哈希
+// 与当前策略载荷一致，且策略集合可按用途/内容级别正常评估。
 func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
 	observation := newsResearchSeedObservation(
 		time.Now().UTC().Add(-time.Hour), time.Now().UTC().Add(24*time.Hour))
 	version := newsdomain.NewsItemVersion{ID: "news-it-auth-version", NewsID: newsResearchNewsID, VersionNo: 1, ObservationID: observation.ID}
-	if observation.SourcePolicyVersionID == "" || observation.EndpointPolicyVersionID == "" ||
-		observation.ProviderOutputPolicyVersionID == "" || version.ObservationID != observation.ID {
-		t.Fatal("Observation 策略版本或版本关联缺失")
+	if observation.SourcePolicyHash == "" || observation.EndpointPolicyHash == "" ||
+		observation.ProviderOutputPolicyHash == "" || version.ObservationID != observation.ID {
+		t.Fatal("Observation 策略哈希或版本关联缺失")
 	}
 	restricted := newsdomain.RestrictContentLayers(newsResearchSeedContent(), newsdomain.ContentSnippet)
 	if restricted.Body == nil || restricted.Body.Kind != newsdomain.ContentSnippet {
@@ -359,23 +369,23 @@ func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
 		t.Fatalf("播种 Body 内容级别 = %q (ok=%v), want %q", bodyLevel, ok, newsdomain.AuthorizationContentSnippet)
 	}
 	payloads := newsResearchPolicyPayloads()
-	policies := []newsdomain.AuthorizationPolicyVersion{
-		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PolicyVersion: observation.SourcePolicyVersionID},
-		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PolicyVersion: observation.EndpointPolicyVersionID},
-		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PolicyVersion: observation.ProviderOutputPolicyVersionID},
+	policies := []newsdomain.AuthorizationPolicy{
+		{PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: observation.SourceID, PayloadHash: observation.SourcePolicyHash},
+		{PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID, PayloadHash: observation.EndpointPolicyHash},
+		{PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef, PayloadHash: observation.ProviderOutputPolicyHash},
 	}
-	loaded := make(map[string]newsdomain.NewsPolicyVersion, len(policies))
+	loaded := make(map[string]newsdomain.NewsPolicyRecord, len(policies))
 	for _, policy := range policies {
 		payload, err := json.Marshal(payloads[policy.PolicyType])
 		if err != nil {
 			t.Fatalf("序列化 %s 策略失败: %v", policy.PolicyType, err)
 		}
 		sum := sha256.Sum256(payload)
-		value := newsdomain.NewsPolicyVersion{
-			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PolicyVersion: policy.PolicyVersion,
-			Payload: payload, PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: time.Now().UTC(),
+		value := newsdomain.NewsPolicyRecord{
+			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef,
+			Payload: payload, PayloadHash: hex.EncodeToString(sum[:]), UpdatedAt: time.Now().UTC(),
 		}
-		if err := newsdomain.ValidateNewsPolicyVersion(value); err != nil {
+		if err := newsdomain.ValidateNewsPolicyRecord(value); err != nil {
 			t.Fatalf("%s 当前策略载荷不合法: %v", policy.PolicyType, err)
 		}
 		loaded[policy.PolicyType+"\x00"+policy.PolicyRef] = value
@@ -389,7 +399,7 @@ func TestNewsResearchIntegrationFixturesAreValid(t *testing.T) {
 	}
 }
 
-func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain.Observation, loaded map[string]newsdomain.NewsPolicyVersion) (newsdomain.CurrentAuthorizationPolicySet, error) {
+func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain.Observation, loaded map[string]newsdomain.NewsPolicyRecord) (newsdomain.CurrentAuthorizationPolicySet, error) {
 	policies := make([]newsdomain.CurrentAuthorizationPolicy, 0, len(loaded))
 	for _, policy := range loaded {
 		var status newsdomain.AuthorizationStatus
@@ -414,7 +424,7 @@ func buildCurrentNewsAuthorizationPolicySetForIntegration(observation newsdomain
 			status = value.Status
 		}
 		policies = append(policies, newsdomain.CurrentAuthorizationPolicy{
-			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PolicyVersion: policy.PolicyVersion,
+			PolicyType: policy.PolicyType, PolicyRef: policy.PolicyRef, PayloadHash: policy.PayloadHash,
 			Status: status, Allows: true,
 		})
 	}
@@ -703,31 +713,31 @@ func TestNewsResearchMariaDBIntegration(t *testing.T) {
 		})
 	})
 
-	// 当前策略版本变化在真实 MariaDB 读取链路中必须拒绝；测试先准备来源发布时间，
+	// 当前策略撤销后，真实 MariaDB 读取必须按当前策略拒绝；测试先准备来源发布时间，
 	// 确保请求能通过严格 PIT 门禁并进入策略复核。
-	t.Run("current_policy_version_change_rejected", func(t *testing.T) {
+	t.Run("current_policy_revocation_rejected", func(t *testing.T) {
 		f := newNewsResearchFixture(t, ctx)
 		f.seedPublishedAtForSuccessPath(t, ctx)
-		publisher, err := newsapp.NewPublishNewsPolicyVersion(f.repo)
+		publisher, err := newsapp.NewSaveNewsPolicy(f.repo)
 		if err != nil {
-			t.Fatalf("construct policy publisher: %v", err)
+			t.Fatalf("construct policy saver: %v", err)
 		}
 		payload, err := json.Marshal(newsdomain.SourcePolicy{
-			Status:              newsdomain.AuthorizationApproved,
+			Status:              newsdomain.AuthorizationRevoked,
 			AllowedPurposes:     []newsdomain.Purpose{newsdomain.PurposeInternalPersonalResearch},
 			AllowedContentKinds: []newsdomain.ContentKind{newsdomain.ContentSnippet},
 			EvidenceRef:         "integration-source-evidence",
 		})
 		if err != nil {
-			t.Fatalf("marshal replacement source policy: %v", err)
+			t.Fatalf("marshal revoked source policy: %v", err)
 		}
-		if err := publisher.Execute(ctx, newsdomain.NewsPolicyTypeSource, "sec-edgar", "2.2.0", payload); err != nil {
-			t.Fatalf("publish replacement current source policy: %v", err)
+		if err := publisher.Execute(ctx, newsdomain.NewsPolicyTypeSource, "sec-edgar", payload); err != nil {
+			t.Fatalf("save revoked current source policy: %v", err)
 		}
 
 		_, err = f.query.GetEvidence(ctx, f.getRequest())
-		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyUnavailable) {
-			t.Fatalf("changed current policy version error = %v, want ErrNewsCurrentPolicyUnpublished", err)
+		if !errors.Is(err, newsapp.ErrNewsCurrentPolicyDenied) {
+			t.Fatalf("revoked current policy error = %v, want ErrNewsCurrentPolicyDenied", err)
 		}
 	})
 }

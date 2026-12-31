@@ -52,11 +52,10 @@ async function withFetch(handler, fn) {
   }
 }
 
-function channelResponse(version, enabled) {
+function channelResponse(enabled) {
   return jsonResponse({
     configuration: {
       channel_ref: "wecom-primary",
-      config_version: version,
       channel_kind: "wecom_group_bot",
       enabled,
       secret_ref: "env://NOTIFICATION_WECOM_PRIMARY",
@@ -68,26 +67,26 @@ function channelResponse(version, enabled) {
   });
 }
 
-function subscriptionResponse(version, status) {
+function subscriptionResponse(status) {
   return jsonResponse({
     subscription: {
-      subscription_id: "sub-1", version, status,
+      subscription_id: "sub-1", status,
       event_type: "researchflow.run.terminal", channel_ref: "wecom-primary",
       template_id: "researchflow-run-terminal", effective_at: "2026-12-05T08:00:00Z"
     }
   });
 }
 
-test("发布渠道版本：用当前 config_version 作为 expected_current_version 并回填完整配置", async () => {
+test("保存当前渠道配置：覆盖当前定义并回填完整配置", async () => {
   const doc = makeDoc();
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
     if (r.url === "/api/owner/notification/channels/wecom-primary" && r.method === "GET") {
-      return channelResponse(3, true);
+      return channelResponse(true);
     }
-    if (r.url === "/api/owner/notification/channels/wecom-primary/versions" && r.method === "POST") {
-      return channelResponse(4, false);
+    if (r.url === "/api/owner/notification/channels/wecom-primary" && r.method === "PUT") {
+      return channelResponse(false);
     }
     return jsonResponse({ ok: true });
   }, async () => {
@@ -97,41 +96,41 @@ test("发布渠道版本：用当前 config_version 作为 expected_current_vers
     doc.querySelector("#admin-channel-enabled").value = "false";
     await doc.querySelector("#admin-channel-publish").click();
   });
-  const publish = seen.find((r) => r.url === "/api/owner/notification/channels/wecom-primary/versions" && r.method === "POST");
-  assert.ok(publish, "缺少渠道版本发布 POST 请求");
-  const body = JSON.parse(publish.body);
-  assert.equal(body.expected_current_version, 3);
+  const save = seen.find((r) => r.url === "/api/owner/notification/channels/wecom-primary" && r.method === "PUT");
+  assert.ok(save, "缺少渠道保存 PUT 请求");
+  const body = JSON.parse(save.body);
   assert.equal(body.configuration.channel_ref, "wecom-primary");
-  assert.equal(body.configuration.config_version, 4);
   assert.equal(body.configuration.channel_kind, "wecom_group_bot");
   assert.equal(body.configuration.enabled, false);
   assert.equal(body.configuration.secret_ref, "env://NOTIFICATION_WECOM_PRIMARY");
   assert.deepEqual(body.configuration.retryable_error_codes, ["timeout"]);
-  assert.ok(publish.headers["X-CSRF-Token"] === "admin-csrf");
+  assert.equal("config_version" in body.configuration, false);
+  assert.equal("expected_current_version" in body, false);
+  assert.ok(save.headers["X-CSRF-Token"] === "admin-csrf");
 });
 
-test("发布渠道版本：未查询时拒绝，不发出写请求", async () => {
+test("保存当前渠道配置：未查询时拒绝，不发出写请求", async () => {
   const doc = makeDoc();
   const seen = [];
   await withFetch(async (r) => { seen.push(r); return jsonResponse({ ok: true }); }, async () => {
     const binding = bindAdminConfig({ document: doc, settings: {} });
     await doc.querySelector("#admin-channel-publish").click();
   });
-  const publish = seen.find((r) => r.url.includes("/versions"));
-  assert.ok(!publish, "未查询渠道时不应发出发布请求");
+  const save = seen.find((r) => r.method === "PUT");
+  assert.ok(!save, "未查询渠道时不应发出保存请求");
   assert.match(doc.querySelector("#admin-channel-publish-status").textContent, /请先成功查询/);
 });
 
-test("追加订阅版本：用当前 version 作为 expected_current_version 并切换状态", async () => {
+test("保存当前订阅：覆盖当前定义并切换状态", async () => {
   const doc = makeDoc();
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
     if (r.url === "/api/owner/notification/subscriptions/sub-1" && r.method === "GET") {
-      return subscriptionResponse(5, "active");
+      return subscriptionResponse("active");
     }
-    if (r.url === "/api/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT") {
-      return subscriptionResponse(6, "paused");
+    if (r.url === "/api/owner/notification/subscriptions/sub-1" && r.method === "PUT") {
+      return subscriptionResponse("paused");
     }
     return jsonResponse({ ok: true });
   }, async () => {
@@ -141,25 +140,25 @@ test("追加订阅版本：用当前 version 作为 expected_current_version 并
     doc.querySelector("#admin-subscription-next-status").value = "paused";
     await doc.querySelector("#admin-subscription-append").click();
   });
-  const append = seen.find((r) => r.url === "/api/owner/notification/subscriptions/sub-1/versions" && r.method === "PUT");
-  assert.ok(append, "缺少订阅版本追加 PUT 请求");
-  const body = JSON.parse(append.body);
-  assert.equal(body.expected_current_version, 5);
+  const save = seen.find((r) => r.url === "/api/owner/notification/subscriptions/sub-1" && r.method === "PUT");
+  assert.ok(save, "缺少订阅保存 PUT 请求");
+  const body = JSON.parse(save.body);
   assert.equal(body.status, "paused");
   assert.equal(body.event_type, "researchflow.run.terminal");
   assert.equal(body.channel_ref, "wecom-primary");
   assert.equal(body.template_id, "researchflow-run-terminal");
-  assert.ok(append.headers["X-CSRF-Token"] === "admin-csrf");
+  assert.equal("expected_current_version" in body, false);
+  assert.ok(save.headers["X-CSRF-Token"] === "admin-csrf");
 });
 
-test("追加订阅版本：未查询时拒绝，不发出写请求", async () => {
+test("保存当前订阅：未查询时拒绝，不发出写请求", async () => {
   const doc = makeDoc();
   const seen = [];
   await withFetch(async (r) => { seen.push(r); return jsonResponse({ ok: true }); }, async () => {
     const binding = bindAdminConfig({ document: doc, settings: {} });
     await doc.querySelector("#admin-subscription-append").click();
   });
-  const append = seen.find((r) => r.url.includes("/versions"));
-  assert.ok(!append, "未查询订阅时不应发出追加请求");
+  const save = seen.find((r) => r.method === "PUT");
+  assert.ok(!save, "未查询订阅时不应发出保存请求");
   assert.match(doc.querySelector("#admin-subscription-append-status").textContent, /请先成功查询/);
 });

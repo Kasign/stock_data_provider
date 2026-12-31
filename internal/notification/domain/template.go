@@ -8,10 +8,9 @@ const (
 	TemplateFormatMarkdown TemplateFormat = "markdown"
 )
 
-// RenderedContent is the immutable output snapshot produced from a fixed template version.
+// RenderedContent 是用当前模板定义渲染出的投递内容。
 type RenderedContent struct {
 	TemplateID              string
-	TemplateVersion         int64
 	TemplateDigest          string
 	EventPayloadFingerprint string
 	Format                  TemplateFormat

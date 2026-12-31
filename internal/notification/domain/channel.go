@@ -44,7 +44,6 @@ func validCapabilityState(state CapabilityState) bool {
 
 type ChannelConfigSnapshot struct {
 	ChannelRef          string              `json:"channel_ref"`
-	ConfigVersion       int64               `json:"config_version"`
 	ChannelKind         string              `json:"channel_kind"`
 	Enabled             bool                `json:"enabled"`
 	SecretRef           string              `json:"secret_ref,omitempty"`
@@ -59,7 +58,7 @@ var ErrInvalidChannelSendResult = errors.New("notification: invalid channel send
 
 func (c ChannelConfigSnapshot) Validate() error {
 	if strings.TrimSpace(c.ChannelRef) == "" || c.ChannelRef != strings.TrimSpace(c.ChannelRef) ||
-		len(c.ChannelRef) > 128 || c.ConfigVersion < 1 ||
+		len(c.ChannelRef) > 128 ||
 		strings.TrimSpace(c.ChannelKind) == "" || c.ChannelKind != strings.TrimSpace(c.ChannelKind) ||
 		len(c.ChannelKind) > 64 ||
 		(c.SecretRef != "" && (c.SecretRef != strings.TrimSpace(c.SecretRef) || len(c.SecretRef) > 256)) {
@@ -104,7 +103,7 @@ func (r ChannelSendRequest) Validate(channel ChannelConfigSnapshot) error {
 		return ErrChannelDisabled
 	}
 	if r.DeliveryID == "" ||
-		r.Content.TemplateID == "" || r.Content.TemplateVersion < 1 ||
+		r.Content.TemplateID == "" ||
 		!validSHA256Digest(r.Content.TemplateDigest) ||
 		!validSHA256Digest(r.Content.EventPayloadFingerprint) ||
 		(r.Content.Format != TemplateFormatText && r.Content.Format != TemplateFormatHTML && r.Content.Format != TemplateFormatMarkdown) {

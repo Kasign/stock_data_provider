@@ -20,7 +20,7 @@ func TestLoadNotificationWorkersDefaults(t *testing.T) {
 		cfg.UnknownReconciliationInterval != 30*time.Second ||
 		cfg.FanoutMaxAttempts != 5 || cfg.DeliveryMaxAttempts != 3 ||
 		cfg.DeliveryDeadlineAfter != 24*time.Hour ||
-		cfg.TemplateMaxBytes != 64<<10 || cfg.MaxTemplateVersions != 10000 {
+		cfg.TemplateMaxBytes != 64<<10 || cfg.MaxTemplates != 10000 {
 		t.Fatalf("unexpected Notification Worker defaults: %+v", cfg)
 	}
 }
@@ -56,7 +56,7 @@ func TestLoadNotificationWorkersRejectsInvalidBounds(t *testing.T) {
 		{name: "fanout interval too short", key: "NOTIFICATION_FANOUT_INTERVAL", value: "500ms"},
 		{name: "delivery retry timeout exceeds lease", key: "NOTIFICATION_DELIVERY_RETRY_ATTEMPT_TIMEOUT", value: "3m"},
 		{name: "invalid delivery attempts", key: "NOTIFICATION_DELIVERY_MAX_ATTEMPTS", value: "0"},
-		{name: "template count too large", key: "NOTIFICATION_MAX_TEMPLATE_VERSIONS", value: "10001"},
+		{name: "template count too large", key: "NOTIFICATION_MAX_TEMPLATES", value: "10001"},
 		{name: "unknown batch too large", key: "NOTIFICATION_UNKNOWN_RECONCILIATION_BATCH_SIZE", value: "1001"},
 		{name: "invalid duration", key: "NOTIFICATION_DELIVERY_INTERVAL", value: "fast"},
 	}

@@ -49,9 +49,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 	}
 	defer tx.Rollback()
 
-	_, err = tx.ExecContext(ctx, "INSERT INTO notification_delivery_plans (delivery_id, source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		plan.DeliveryID, plan.SourceModule, plan.EventID, plan.SubscriptionID, plan.SubscriptionVersion,
-		plan.ChannelRef, plan.ChannelConfigVersion, plan.TemplateID, plan.TemplateVersion,
+	_, err = tx.ExecContext(ctx, "INSERT INTO notification_delivery_plans (delivery_id, source_module, event_id, subscription_id, channel_ref, template_id, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		plan.DeliveryID, plan.SourceModule, plan.EventID, plan.SubscriptionID,
+		plan.ChannelRef, plan.TemplateID,
 		plan.PayloadFingerprint, plan.PlanFingerprint, plan.DeliveryIdempotencyKey, snapshot)
 	if err != nil {
 		if !isMySQLDuplicateKey(err) {
@@ -84,9 +84,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 	}
 	delivery := domain.DeliveryRecord{
 		DeliveryID: plan.DeliveryID, SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelConfigVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
+		SubscriptionID:     plan.SubscriptionID,
+		ChannelRef:         plan.ChannelRef,
+		TemplateID:         plan.TemplateID,
 		PayloadFingerprint: plan.PayloadFingerprint, PlanFingerprint: plan.PlanFingerprint,
 		DeliveryIdempotencyKey: plan.DeliveryIdempotencyKey, Status: domain.DeliveryQueued,
 		Version: 1, AttemptCount: 0, MaxAttempts: initialization.MaxAttempts,
@@ -96,10 +96,9 @@ func (r *MySQLDeliveryPlanRepository) CreateOrGet(ctx context.Context, plan doma
 	if err := delivery.Validate(); err != nil {
 		return domain.DeliveryPlan{}, false, fmt.Errorf("notification storage: invalid initial delivery snapshot: %w", err)
 	}
-	_, err = tx.ExecContext(ctx, "INSERT INTO notification_deliveries (delivery_id, source_module, event_id, subscription_id, subscription_version, channel_ref, channel_config_version, template_id, template_version, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version, attempt_count, max_attempts, lease_worker_id, lease_expires_at, fencing_token, next_attempt_at, deadline_at, reason_code, last_error_code, provider_message_ref, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, NULL, ?, NULL, NULL, NULL, ?, ?)",
+	_, err = tx.ExecContext(ctx, "INSERT INTO notification_deliveries (delivery_id, source_module, event_id, subscription_id, channel_ref, template_id, payload_fingerprint, plan_fingerprint, delivery_idempotency_key, status, version, attempt_count, max_attempts, lease_worker_id, lease_expires_at, fencing_token, next_attempt_at, deadline_at, reason_code, last_error_code, provider_message_ref, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 0, NULL, ?, NULL, NULL, NULL, ?, ?)",
 		delivery.DeliveryID, delivery.SourceModule, delivery.EventID, delivery.SubscriptionID,
-		delivery.SubscriptionVersion, delivery.ChannelRef, delivery.ChannelConfigVersion,
-		delivery.TemplateID, delivery.TemplateVersion, delivery.PayloadFingerprint,
+		delivery.ChannelRef, delivery.TemplateID, delivery.PayloadFingerprint,
 		delivery.PlanFingerprint, delivery.DeliveryIdempotencyKey, string(delivery.Status),
 		delivery.Version, delivery.AttemptCount, delivery.MaxAttempts, delivery.DeadlineAt,
 		delivery.CreatedAt, delivery.UpdatedAt)
@@ -122,9 +121,9 @@ func (r *MySQLDeliveryPlanRepository) verifyMaterializedDelivery(ctx context.Con
 	}
 	if delivery.DeliveryID != plan.DeliveryID || delivery.SourceModule != plan.SourceModule ||
 		delivery.EventID != plan.EventID || delivery.SubscriptionID != plan.SubscriptionID ||
-		delivery.SubscriptionVersion != plan.SubscriptionVersion || delivery.ChannelRef != plan.ChannelRef ||
-		delivery.ChannelConfigVersion != plan.ChannelConfigVersion || delivery.TemplateID != plan.TemplateID ||
-		delivery.TemplateVersion != plan.TemplateVersion || delivery.PayloadFingerprint != plan.PayloadFingerprint ||
+		delivery.ChannelRef != plan.ChannelRef ||
+		delivery.TemplateID != plan.TemplateID ||
+		delivery.PayloadFingerprint != plan.PayloadFingerprint ||
 		delivery.PlanFingerprint != plan.PlanFingerprint || delivery.DeliveryIdempotencyKey != plan.DeliveryIdempotencyKey {
 		return errors.New("notification storage: materialized delivery does not match immutable plan or initialization policy")
 	}
@@ -134,17 +133,16 @@ func (r *MySQLDeliveryPlanRepository) getByIdentity(ctx context.Context, plan do
 	var snapshot []byte
 	var columns deliveryPlanColumns
 	err := r.db.QueryRowContext(ctx, `SELECT
-		delivery_id, source_module, event_id, subscription_id, subscription_version,
-		channel_ref, channel_config_version, template_id, template_version,
+		delivery_id, source_module, event_id, subscription_id,
+		channel_ref, template_id,
 		payload_fingerprint, plan_fingerprint, delivery_idempotency_key, plan_json
 		FROM notification_delivery_plans
-		WHERE source_module = ? AND event_id = ? AND subscription_id = ? AND subscription_version = ?
-		AND channel_ref = ? AND channel_config_version = ? AND template_id = ? AND template_version = ?`,
-		plan.SourceModule, plan.EventID, plan.SubscriptionID, plan.SubscriptionVersion,
-		plan.ChannelRef, plan.ChannelConfigVersion, plan.TemplateID, plan.TemplateVersion).Scan(
+		WHERE source_module = ? AND event_id = ? AND subscription_id = ?
+		AND channel_ref = ? AND template_id = ?`,
+		plan.SourceModule, plan.EventID, plan.SubscriptionID,
+		plan.ChannelRef, plan.TemplateID).Scan(
 		&columns.deliveryID, &columns.sourceModule, &columns.eventID, &columns.subscriptionID,
-		&columns.subscriptionVersion, &columns.channelRef, &columns.channelConfigVersion,
-		&columns.templateID, &columns.templateVersion, &columns.payloadFingerprint,
+		&columns.channelRef, &columns.templateID, &columns.payloadFingerprint,
 		&columns.planFingerprint, &columns.deliveryIdempotencyKey, &snapshot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.DeliveryPlan{}, false, nil
@@ -170,20 +168,17 @@ func (r *MySQLDeliveryPlanRepository) getByIdentity(ctx context.Context, plan do
 
 type deliveryPlanColumns struct {
 	deliveryID, sourceModule, eventID, subscriptionID           string
-	subscriptionVersion                                         int64
 	channelRef                                                  string
-	channelConfigVersion                                        int64
 	templateID                                                  string
-	templateVersion                                             int64
 	payloadFingerprint, planFingerprint, deliveryIdempotencyKey string
 }
 
 func validateDeliveryPlanColumns(plan domain.DeliveryPlan, columns deliveryPlanColumns) error {
 	if columns.deliveryID != plan.DeliveryID || columns.sourceModule != plan.SourceModule ||
 		columns.eventID != plan.EventID || columns.subscriptionID != plan.SubscriptionID ||
-		columns.subscriptionVersion != plan.SubscriptionVersion || columns.channelRef != plan.ChannelRef ||
-		columns.channelConfigVersion != plan.ChannelConfigVersion || columns.templateID != plan.TemplateID ||
-		columns.templateVersion != plan.TemplateVersion || columns.payloadFingerprint != plan.PayloadFingerprint ||
+		columns.channelRef != plan.ChannelRef ||
+		columns.templateID != plan.TemplateID ||
+		columns.payloadFingerprint != plan.PayloadFingerprint ||
 		columns.planFingerprint != plan.PlanFingerprint || columns.deliveryIdempotencyKey != plan.DeliveryIdempotencyKey {
 		return errDeliveryPlanSnapshotColumnsMismatch
 	}

@@ -13,13 +13,20 @@ import (
 
 // CurrentIngestPolicyIdentityTransaction 在 Identity 写事务内锁定并读取当前策略组合。
 // 生产实现必须使用与 Observation 写入相同的数据库事务。
+type LockedIngestPolicies struct {
+	SourcePolicy             domain.SourcePolicy
+	EndpointPolicy           *domain.EndpointPolicy
+	ProviderPolicy           *domain.ProviderOutputPolicy
+	SourcePolicyHash         string
+	EndpointPolicyHash       string
+	ProviderOutputPolicyHash string
+}
+
 type CurrentIngestPolicyIdentityTransaction interface {
 	LockCurrentIngestPolicies(
 		context.Context,
-		string, string,
-		string, string,
-		string, string,
-	) (domain.SourcePolicy, *domain.EndpointPolicy, *domain.ProviderOutputPolicy, error)
+		string, string, string,
+	) (LockedIngestPolicies, error)
 }
 
 var (
@@ -107,7 +114,7 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 	if sourceID == "" || endpointID == "" || prefix == "" ||
 		request.Purpose == "" || result.CollectionPurpose == "" ||
 		request.Purpose != result.CollectionPurpose || request.Retention <= 0 ||
-		result.PolicyEvaluatedAt.IsZero() || strings.TrimSpace(result.SourcePolicyVersionID) == "" ||
+		result.PolicyEvaluatedAt.IsZero() || !domain.ValidNewsPolicyHash(strings.TrimSpace(result.SourcePolicyHash)) ||
 		!result.hasValidCollectionSeal() {
 		return nil, ErrInvalidRequest
 	}
@@ -120,28 +127,25 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 		return nil, errors.Join(ErrSourcePersistencePolicyUnavailable, err)
 	}
 	if registration.SourceID != sourceID || registration.EndpointID != endpointID ||
-		!registration.Enabled || registration.SourcePolicyVersionID != result.SourcePolicyVersionID ||
-		registration.EndpointPolicyVersionID != result.EndpointPolicyVersionID ||
-		(registration.EndpointPolicy == nil && result.EndpointPolicyVersionID != "") ||
-		(registration.EndpointPolicy != nil && result.EndpointPolicyVersionID == "") {
+		!registration.Enabled ||
+		(registration.EndpointPolicy == nil && result.EndpointPolicyHash != "") ||
+		(registration.EndpointPolicy != nil && !domain.ValidNewsPolicyHash(result.EndpointPolicyHash)) {
 		return nil, ErrSourcePersistencePolicyUnavailable
 	}
 
 	providerCode := strings.TrimSpace(registration.ProviderCode)
 	providerRef := strings.TrimSpace(registration.ProviderOutputPolicyRef)
-	providerVersion := strings.TrimSpace(registration.ProviderOutputPolicyVersionID)
 	if providerCode == "" {
-		if providerRef != "" || providerVersion != "" {
+		if providerRef != "" {
 			return nil, ErrProviderOutputPolicyUnavailable
 		}
 	} else {
-		if providerRef == "" || providerVersion == "" || u.providers == nil {
+		if providerRef == "" || u.providers == nil {
 			return nil, ErrProviderOutputPolicyUnavailable
 		}
 		binding, err := u.providers.ResolveProviderOutputPolicy(ctx, providerCode)
 		if err != nil || strings.TrimSpace(binding.ProviderCode) != providerCode ||
-			strings.TrimSpace(binding.PolicyRef) != providerRef ||
-			strings.TrimSpace(binding.PolicyVersion) != providerVersion {
+			strings.TrimSpace(binding.PolicyRef) != providerRef {
 			return nil, ErrProviderOutputPolicyUnavailable
 		}
 	}
@@ -159,16 +163,15 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 	}
 
 	trace := ObservationPolicyTrace{
-		SourcePolicyVersionID: result.SourcePolicyVersionID,
-		PolicyEvaluatedAt:     result.PolicyEvaluatedAt.UTC(),
-		Retention:             request.Retention,
+		SourcePolicyHash:  result.SourcePolicyHash,
+		PolicyEvaluatedAt: result.PolicyEvaluatedAt.UTC(),
+		Retention:         request.Retention,
 	}
 	if registration.EndpointPolicy != nil {
 		trace.EndpointID = endpointID
-		trace.EndpointPolicyVersionID = result.EndpointPolicyVersionID
+		trace.EndpointPolicyHash = result.EndpointPolicyHash
 	}
 	trace.ProviderOutputPolicyRef = providerRef
-	trace.ProviderOutputPolicyVersionID = providerVersion
 
 	// 先完整预检批次，避免前几条已写入后才发现后续条目混入其他 Provider 候选。
 	for _, entry := range result.Entries {
@@ -184,22 +187,27 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 		}
 	}
 
-	checkPersistencePolicy := func(tx IdentityTransaction) error {
+	checkPersistencePolicy := func(tx IdentityTransaction, observation *domain.Observation) error {
 		policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 		if !ok {
 			return ErrSourcePersistencePolicyUnavailable
 		}
-		sourcePolicy, endpointPolicy, providerPolicy, policyErr := policyTx.LockCurrentIngestPolicies(
-			ctx, sourceID, result.SourcePolicyVersionID, endpointID, result.EndpointPolicyVersionID, providerRef, providerVersion,
-		)
+		locked, policyErr := policyTx.LockCurrentIngestPolicies(ctx, sourceID, endpointID, providerRef)
 		if policyErr != nil {
 			return errors.Join(ErrSourcePersistencePolicyUnavailable, policyErr)
 		}
-		if (providerCode == "") != (providerPolicy == nil) {
+		if locked.SourcePolicyHash != result.SourcePolicyHash ||
+			locked.EndpointPolicyHash != result.EndpointPolicyHash {
+			return ErrSourcePersistencePolicyUnavailable
+		}
+		if (providerCode == "") != (locked.ProviderPolicy == nil) {
 			return errors.Join(ErrProviderOutputPolicyUnavailable, ErrSourcePersistencePolicyUnavailable)
 		}
+		if observation != nil && providerCode != "" {
+			observation.ProviderOutputPolicyHash = locked.ProviderOutputPolicyHash
+		}
 		decision := domain.EvaluateCandidateCollectionPolicy(
-			providerPolicy, sourcePolicy, endpointPolicy, policyRequest, u.now().UTC(),
+			locked.ProviderPolicy, locked.SourcePolicy, locked.EndpointPolicy, policyRequest, u.now().UTC(),
 		)
 		if !decision.Allowed {
 			return errors.Join(ErrSourcePersistencePolicyDenied, errors.New(decision.ReasonCode))
@@ -207,7 +215,9 @@ func (u *IngestCollectedSource) ExecuteWithVersions(ctx context.Context, request
 		return nil
 	}
 	if len(result.Entries) == 0 {
-		err := u.ingest.repository.WithinIdentityTransaction(ctx, checkPersistencePolicy)
+		err := u.ingest.repository.WithinIdentityTransaction(ctx, func(tx IdentityTransaction) error {
+			return checkPersistencePolicy(tx, nil)
+		})
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
 		}

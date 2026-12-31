@@ -60,18 +60,18 @@ type DataAccessPolicy struct {
 	ExpiresAt       *time.Time   `json:"expires_at"`
 }
 
-type PolicyVersion struct {
-	PolicyType    string
-	PolicyRef     string
-	PolicyVersion string
-	Payload       []byte
-	PayloadHash   string
-	CreatedAt     time.Time
+// PolicyRecord 是当前授权策略的持久化记录。每个数据类只保存一份当前定义。
+type PolicyRecord struct {
+	PolicyType  string
+	PolicyRef   string
+	Payload     []byte
+	PayloadHash string
+	UpdatedAt   time.Time
 }
 
 type CurrentPolicy struct {
-	Version PolicyVersion
-	Policy  DataAccessPolicy
+	Record PolicyRecord
+	Policy DataAccessPolicy
 }
 
 type AccessRequest struct {
@@ -81,19 +81,19 @@ type AccessRequest struct {
 	Now         time.Time
 }
 
-// DecodePolicyVersion 默认按日线数据类策略引用解码：只接受 dailybars-access。
-// 需要其他数据类时使用 DecodePolicyVersionFor，避免调用方误用默认引用。
-func DecodePolicyVersion(value PolicyVersion) (DataAccessPolicy, error) {
-	return DecodePolicyVersionFor(value, DailyBarsPolicyRef)
+// DecodePolicyRecord 默认按日线数据类策略引用解码：只接受 dailybars-access。
+// 需要其他数据类时使用 DecodePolicyRecordFor，避免调用方误用默认引用。
+func DecodePolicyRecord(value PolicyRecord) (DataAccessPolicy, error) {
+	return DecodePolicyRecordFor(value, DailyBarsPolicyRef)
 }
 
-// DecodePolicyVersionFor 按期望的数据类策略引用解码。
+// DecodePolicyRecordFor 按期望的数据类策略引用解码。
 // expectedRef 必须已登记，且必须与 value.PolicyRef 完全一致：
 // 只校验其中之一会让一个数据类的策略被当成另一个数据类使用。
-func DecodePolicyVersionFor(value PolicyVersion, expectedRef string) (DataAccessPolicy, error) {
+func DecodePolicyRecordFor(value PolicyRecord, expectedRef string) (DataAccessPolicy, error) {
 	if !ValidDataPolicyRef(expectedRef) || value.PolicyRef != expectedRef ||
 		value.PolicyType != DataAccessPolicyType ||
-		!validOpaque(value.PolicyVersion) || value.CreatedAt.IsZero() || value.CreatedAt.Location() != time.UTC ||
+		value.UpdatedAt.IsZero() || value.UpdatedAt.Location() != time.UTC ||
 		len(value.Payload) == 0 || len(value.Payload) > 64*1024 || len(value.PayloadHash) != 64 {
 		return DataAccessPolicy{}, ErrPolicyInvalid
 	}

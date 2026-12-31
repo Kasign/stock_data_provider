@@ -45,14 +45,13 @@ func TestLiveFeedProbe(t *testing.T) {
 
 	now := time.Now().UTC()
 	registration := app.SourceEndpointRegistration{
-		SourceID:              "live-probe-source",
-		EndpointID:            "live-probe-feed",
-		Enabled:               true,
-		URL:                   feedURL,
-		PublisherName:         "Live probe source",
-		PublisherDomain:       host,
-		AccessMethod:          domain.AccessRSS,
-		SourcePolicyVersionID: "live-probe-source-policy-v1",
+		SourceID:        "live-probe-source",
+		EndpointID:      "live-probe-feed",
+		Enabled:         true,
+		URL:             feedURL,
+		PublisherName:   "Live probe source",
+		PublisherDomain: host,
+		AccessMethod:    domain.AccessRSS,
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},

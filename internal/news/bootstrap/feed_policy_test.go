@@ -7,15 +7,15 @@ import (
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
 
-func TestFeedPolicyPublicationsSortAndDeduplicateIdenticalSourceVersions(t *testing.T) {
+func TestFeedPolicySavesSortAndDeduplicateIdenticalSourcePayloads(t *testing.T) {
 	source := newsconfig.FeedSource{
-		SourceID: "source-a", SourcePolicyVersionID: "source-v1",
+		SourceID:     "source-a",
 		SourcePolicy: newsdomain.SourcePolicy{},
 	}
-	publications, err := feedPolicyPublications(
+	publications, err := feedPolicySaves(
 		[]newsconfig.FeedSource{source, source},
 		[]newsconfig.ProviderOutputPolicyRegistration{{
-			ProviderCode: "provider-a", PolicyRef: "provider-policy-a", PolicyVersion: "provider-v1",
+			ProviderCode: "provider-a", PolicyRef: "provider-policy-a",
 			Policy: newsdomain.ProviderOutputPolicy{},
 		}},
 	)
@@ -29,50 +29,46 @@ func TestFeedPolicyPublicationsSortAndDeduplicateIdenticalSourceVersions(t *test
 		publications[1].PolicyType != newsdomain.NewsPolicyTypeSource {
 		t.Fatalf("publications are not in deterministic policy type/ref order: %+v", publications)
 	}
-	if publications[1].ExpectedCurrentVersion != "" {
-		t.Fatalf("initial source publication expected-current version = %q, want empty", publications[1].ExpectedCurrentVersion)
-	}
 }
 
-func TestFeedPolicyPublicationsRejectConflictingVersionsForSamePolicy(t *testing.T) {
+func TestFeedPolicySavesRejectConflictingPayloadsForSamePolicy(t *testing.T) {
 	first := newsconfig.FeedSource{
-		SourceID: "source-a", SourcePolicyVersionID: "source-v1",
-		SourcePolicy: newsdomain.SourcePolicy{},
+		SourceID:     "source-a",
+		SourcePolicy: newsdomain.SourcePolicy{EvidenceRef: "first"},
 	}
 	second := first
-	second.SourcePolicyVersionID = "source-v2"
-	if _, err := feedPolicyPublications([]newsconfig.FeedSource{first, second}, nil); err == nil {
-		t.Fatal("conflicting source policy versions were accepted")
+	second.SourcePolicy.EvidenceRef = "second"
+	if _, err := feedPolicySaves([]newsconfig.FeedSource{first, second}, nil); err == nil {
+		t.Fatal("conflicting source policy payloads were accepted")
 	}
 }
 
-func TestProviderPoliciesCanBePublishedWithoutFeedSources(t *testing.T) {
+func TestProviderPoliciesCanBeSavedWithoutFeedSources(t *testing.T) {
 	provider := newsconfig.ProviderOutputPolicyRegistration{
-		ProviderCode: "brave", PolicyRef: "brave-output", PolicyVersion: "brave-output-v1",
+		ProviderCode: "brave", PolicyRef: "brave-output",
 		Policy: newsdomain.ProviderOutputPolicy{},
 	}
-	publications, err := feedPolicyPublications(nil, []newsconfig.ProviderOutputPolicyRegistration{provider})
+	publications, err := feedPolicySaves(nil, []newsconfig.ProviderOutputPolicyRegistration{provider})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(publications) != 1 || publications[0].PolicyType != newsdomain.NewsPolicyTypeProviderOutput ||
 		publications[0].PolicyRef != provider.PolicyRef {
-		t.Fatalf("Provider policy publication without Feed sources = %+v", publications)
+		t.Fatalf("Provider policy save without Feed sources = %+v", publications)
 	}
 }
 
-func TestFeedPolicyPublicationsKeepDistinctEndpointsForOneSource(t *testing.T) {
+func TestFeedPolicySavesKeepDistinctEndpointsForOneSource(t *testing.T) {
 	source := newsconfig.FeedSource{
-		SourceID: "cninfo", SourcePolicyVersionID: "source-v1",
-		SourcePolicy: newsdomain.SourcePolicy{},
-		EndpointID:   "cninfo-sse", EndpointPolicyVersionID: "endpoint-sse-v1",
+		SourceID:       "cninfo",
+		SourcePolicy:   newsdomain.SourcePolicy{},
+		EndpointID:     "cninfo-sse",
 		EndpointPolicy: &newsdomain.EndpointPolicy{},
 	}
 	anotherEndpoint := source
 	anotherEndpoint.EndpointID = "cninfo-szse"
-	anotherEndpoint.EndpointPolicyVersionID = "endpoint-szse-v1"
 
-	publications, err := feedPolicyPublications(
+	publications, err := feedPolicySaves(
 		[]newsconfig.FeedSource{source, anotherEndpoint},
 		nil,
 	)
@@ -80,21 +76,21 @@ func TestFeedPolicyPublicationsKeepDistinctEndpointsForOneSource(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := make(map[string]string, len(publications))
+	got := make(map[string]struct{}, len(publications))
 	for _, publication := range publications {
-		got[publication.PolicyType+"/"+publication.PolicyRef] = publication.PolicyVersion
+		got[publication.PolicyType+"/"+publication.PolicyRef] = struct{}{}
 	}
-	want := map[string]string{
-		newsdomain.NewsPolicyTypeSource + "/cninfo":        "source-v1",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-sse":  "endpoint-sse-v1",
-		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-szse": "endpoint-szse-v1",
+	want := []string{
+		newsdomain.NewsPolicyTypeSource + "/cninfo",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-sse",
+		newsdomain.NewsPolicyTypeEndpoint + "/cninfo-szse",
 	}
 	if len(got) != len(want) {
-		t.Fatalf("published policy count = %d, want %d: %+v", len(got), len(want), publications)
+		t.Fatalf("saved policy count = %d, want %d: %+v", len(got), len(want), publications)
 	}
-	for key, version := range want {
-		if got[key] != version {
-			t.Fatalf("published policies = %+v, want %s=%s", got, key, version)
+	for _, key := range want {
+		if _, ok := got[key]; !ok {
+			t.Fatalf("saved policies = %+v, missing %s", got, key)
 		}
 	}
 }

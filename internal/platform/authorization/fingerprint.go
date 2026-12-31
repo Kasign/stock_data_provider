@@ -17,20 +17,20 @@ var (
 	ErrAuthorizationFingerprintMismatch = errors.New("authorization: fingerprint mismatch")
 )
 
-type policyVersion struct {
-	PolicyType    string `json:"policy_type"`
-	PolicyRef     string `json:"policy_ref"`
-	PolicyVersion string `json:"policy_version"`
+type policyRecord struct {
+	PolicyType  string `json:"policy_type"`
+	PolicyRef   string `json:"policy_ref"`
+	PayloadHash string `json:"payload_hash"`
 }
 
 type policySnapshot struct {
-	SnapshotRef string          `json:"snapshot_ref"`
-	Policies    []policyVersion `json:"policies"`
+	SnapshotRef string         `json:"snapshot_ref"`
+	Policies    []policyRecord `json:"policies"`
 }
 
 // VerifyFingerprint verifies the GOV-CTR-006 decision fingerprint.
 // authorizationRef and snapshot are the complete owner-issued JSON objects.
-// The verifier reconstructs evaluated_policy_versions itself; caller-supplied
+// The verifier reconstructs evaluated_policies itself; caller-supplied
 // fingerprint_input or canonical_json values are never trusted.
 func VerifyFingerprint(authorizationRef, snapshot []byte) error {
 	expected, err := fingerprintFromObjects(authorizationRef, snapshot)
@@ -84,13 +84,13 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 		return nil, ErrInvalidAuthorizationFingerprint
 	}
 	var snapshotRef string
-	if err := json.Unmarshal(ref["policy_version"], &snapshotRef); err != nil ||
+	if err := json.Unmarshal(ref["policy_snapshot_ref"], &snapshotRef); err != nil ||
 		snapshotRef == "" || snapshotRef != policy.SnapshotRef {
 		return nil, ErrInvalidAuthorizationFingerprint
 	}
-	policies := append([]policyVersion(nil), policy.Policies...)
+	policies := append([]policyRecord(nil), policy.Policies...)
 	for i, value := range policies {
-		if value.PolicyType == "" || value.PolicyRef == "" || value.PolicyVersion == "" {
+		if value.PolicyType == "" || value.PolicyRef == "" || len(value.PayloadHash) != 64 {
 			return nil, ErrInvalidAuthorizationFingerprint
 		}
 		if i > 0 && comparePolicy(policies[i-1], value) >= 0 {
@@ -102,9 +102,9 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 	delete(ref, "decision_fingerprint")
 	encodedPolicies, err := json.Marshal(policies)
 	if err != nil {
-		return nil, fmt.Errorf("%w: encode policy versions: %v", ErrInvalidAuthorizationFingerprint, err)
+		return nil, fmt.Errorf("%w: encode evaluated policies: %v", ErrInvalidAuthorizationFingerprint, err)
 	}
-	ref["evaluated_policy_versions"] = encodedPolicies
+	ref["evaluated_policies"] = encodedPolicies
 	input, err := json.Marshal(ref)
 	if err != nil {
 		return nil, fmt.Errorf("%w: encode fingerprint input: %v", ErrInvalidAuthorizationFingerprint, err)
@@ -117,8 +117,8 @@ func fingerprintFromObjects(authorizationRef, snapshot []byte) ([]byte, error) {
 	return sum[:], nil
 }
 
-func comparePolicy(a, b policyVersion) int {
-	for _, pair := range [][2]string{{a.PolicyType, b.PolicyType}, {a.PolicyRef, b.PolicyRef}, {a.PolicyVersion, b.PolicyVersion}} {
+func comparePolicy(a, b policyRecord) int {
+	for _, pair := range [][2]string{{a.PolicyType, b.PolicyType}, {a.PolicyRef, b.PolicyRef}, {a.PayloadHash, b.PayloadHash}} {
 		if pair[0] < pair[1] {
 			return -1
 		}

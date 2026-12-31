@@ -6,13 +6,11 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"testing"
 	"time"
 
-	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/application"
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
 	marketdatabootstrap "example.com/stock-analysis-flow/internal/marketdata/bootstrap"
@@ -29,20 +27,16 @@ import (
 // No production gate is relaxed; the fixture models data that was already observed then.
 
 const (
-	l3SeedSymbol          = "600036.SH"
-	l3SeedSource          = "eastmoney"
-	l3SeedSourceVer       = "eastmoney-stock-api-v1"
-	l3SeedStart           = "2026-09-01"
-	l3SeedEnd             = "2026-10-30"
-	l3SeedSMAStart        = "2026-10-01"
-	l3SeedSMATrading      = 6 // factor limit=6 and Quant minimum_coverage=1 share this calendar
-	l3SeedStatusDate      = "2026-12-15"
-	l3SeedBarsCount       = 36 // 2026-09-01..09-30 plus 2026-10-25..10-30, matching both calendars
-	l3SeedPolicyDaily     = "policy-l3-daily-v1"
-	l3SeedPolicyFacts     = "policy-l3-facts-v1"
-	l3SeedPolicyOrderBook = "policy-l3-order-book-v1"
-	l3SeedPolicyLimitPool = "policy-l3-limit-pool-v1"
-	l3SeedRiskTradeDate   = "2026-12-15"
+	l3SeedSymbol        = "600036.SH"
+	l3SeedSource        = "eastmoney"
+	l3SeedSourceVer     = "eastmoney-stock-api-v1"
+	l3SeedStart         = "2026-09-01"
+	l3SeedEnd           = "2026-10-30"
+	l3SeedSMAStart      = "2026-10-01"
+	l3SeedSMATrading    = 6 // factor limit=6 and Quant minimum_coverage=1 share this calendar
+	l3SeedStatusDate    = "2026-12-15"
+	l3SeedBarsCount     = 36 // 2026-09-01..09-30 plus 2026-10-25..10-30, matching both calendars
+	l3SeedRiskTradeDate = "2026-12-15"
 )
 
 // l3SeedCloses is 61 two-decimal closes generated deterministically so the series is
@@ -270,9 +264,9 @@ func seedQuantResearchL3Calendar(t *testing.T, ctx context.Context, store *repos
 	}
 }
 
-func l3SeedPublishPolicy(
+func l3SeedSavePolicy(
 	t *testing.T, ctx context.Context, store *repository.Store,
-	policyRef, policyVersion string, allowedPurpose string, effectiveAt time.Time,
+	policyRef, allowedPurpose string, effectiveAt time.Time,
 ) {
 	t.Helper()
 	// Worker 使用服务主体；DailyBars 回测历史结果由 Owner 回读时，
@@ -294,25 +288,11 @@ func l3SeedPublishPolicy(
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(payload)
-	version := authorization.PolicyVersion{
+	record := authorization.PolicyRecord{
 		PolicyType: authorization.DataAccessPolicyType, PolicyRef: policyRef,
-		PolicyVersion: policyVersion, Payload: payload,
-		PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: effectiveAt.UTC(),
+		Payload: payload, PayloadHash: hex.EncodeToString(sum[:]), UpdatedAt: effectiveAt.UTC(),
 	}
-	audit := app.DataAuthorizationPolicyPublicationAudit{
-		ActorRef: "principal:owner", RequestID: "l3-seed-policy-" + policyVersion,
-		OccurredAt: effectiveAt.UTC(),
-	}
-	expectedCurrentVersion := ""
-	current, err := store.ResolveCurrentDataAuthorizationPolicyByRef(ctx, policyRef)
-	if err == nil {
-		expectedCurrentVersion = current.Version.PolicyVersion
-	} else if !errors.Is(err, app.ErrDataAuthorizationPolicyNotPublished) {
-		t.Fatalf("resolve L3 authorization policy %s: %v", policyRef, err)
-	}
-	// 新增数据类可以从未发布状态开始；已有数据类则按当前版本做 CAS，
-	// 两种情况都通过生产 Policy Repository 发布，不伪造数据库记录。
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrentVersion, version, audit); err != nil {
+	if err := store.SaveDataAuthorizationPolicy(ctx, record); err != nil {
 		t.Fatalf("seed L3 authorization policy %s: %v", policyRef, err)
 	}
 }
@@ -545,11 +525,11 @@ func seedQuantResearchL3(t *testing.T, ctx context.Context, db *sql.DB, store *r
 	observedAt := time.Date(2026, 12, 15, 15, 30, 0, 0, time.UTC)
 	seedQuantResearchL3Bars(t, ctx, db, observedAt)
 	seedQuantResearchL3Calendar(t, ctx, store, observedAt)
-	l3SeedPublishPolicy(t, ctx, store, authorization.DailyBarsPolicyRef, l3SeedPolicyDaily, "quant_analysis", observedAt.Add(-24*time.Hour))
-	l3SeedPublishPolicy(t, ctx, store, authorization.CrossSectionalResearchPolicyRef, "policy-l3-cross-sectional-v1", "quant_analysis", observedAt.Add(-24*time.Hour))
-	l3SeedPublishPolicy(t, ctx, store, authorization.SecurityStatusFactsPolicyRef, l3SeedPolicyFacts, "risk_review", observedAt.Add(-24*time.Hour))
-	l3SeedPublishPolicy(t, ctx, store, authorization.OrderBookFactsPolicyRef, l3SeedPolicyOrderBook, "risk_review", observedAt.Add(-24*time.Hour))
-	l3SeedPublishPolicy(t, ctx, store, authorization.LimitPoolFactsPolicyRef, l3SeedPolicyLimitPool, "risk_review", observedAt.Add(-24*time.Hour))
+	l3SeedSavePolicy(t, ctx, store, authorization.DailyBarsPolicyRef, "quant_analysis", observedAt.Add(-24*time.Hour))
+	l3SeedSavePolicy(t, ctx, store, authorization.CrossSectionalResearchPolicyRef, "quant_analysis", observedAt.Add(-24*time.Hour))
+	l3SeedSavePolicy(t, ctx, store, authorization.SecurityStatusFactsPolicyRef, "risk_review", observedAt.Add(-24*time.Hour))
+	l3SeedSavePolicy(t, ctx, store, authorization.OrderBookFactsPolicyRef, "risk_review", observedAt.Add(-24*time.Hour))
+	l3SeedSavePolicy(t, ctx, store, authorization.LimitPoolFactsPolicyRef, "risk_review", observedAt.Add(-24*time.Hour))
 	seedQuantResearchL3StatusFacts(t, ctx, db, observedAt)
 }
 

@@ -64,12 +64,12 @@ func TestFeedIngestionMappingToVersionOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	collection := CollectSourceResult{
-		CollectionPurpose:     domain.PurposeInternalPersonalResearch,
-		SourceID:              registration.SourceID,
-		EndpointID:            registration.EndpointID,
-		SourcePolicyVersionID: registration.SourcePolicyVersionID,
-		PolicyEvaluatedAt:     observedAt,
-		Entries:               []CollectedSourceEntry{{Candidate: candidate, Content: content}},
+		CollectionPurpose: domain.PurposeInternalPersonalResearch,
+		SourceID:          registration.SourceID,
+		EndpointID:        registration.EndpointID,
+		SourcePolicyHash:  testPolicyHash(registration.SourcePolicy),
+		PolicyEvaluatedAt: observedAt,
+		Entries:           []CollectedSourceEntry{{Candidate: candidate, Content: content}},
 	}
 	if err := sealCollectSourceResult(&collection); err != nil {
 		t.Fatal(err)

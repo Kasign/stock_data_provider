@@ -8,6 +8,12 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
+const (
+	testSourceHash   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	testEndpointHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	testProviderHash = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+)
+
 func TestAuthorizationPurposeForCode(t *testing.T) {
 	tests := []struct {
 		code string
@@ -72,58 +78,58 @@ func TestEndpointRiskReviewUsesExplicitPurposeMapping(t *testing.T) {
 	}
 }
 
-func TestObservationPolicyVersionsUsesObservationAsSourceOfTruth(t *testing.T) {
+func TestObservationPoliciesUsesObservationAsSourceOfTruth(t *testing.T) {
 	observation := domain.Observation{
-		SourceID: "source-a", SourcePolicyVersionID: "source-v2",
-		EndpointID: "endpoint-a", EndpointPolicyVersionID: "endpoint-v3",
-		ProviderOutputPolicyRef: "provider-a", ProviderOutputPolicyVersionID: "provider-v4",
+		SourceID: "source-a", SourcePolicyHash: testSourceHash,
+		EndpointID: "endpoint-a", EndpointPolicyHash: testEndpointHash,
+		ProviderOutputPolicyRef: "provider-a", ProviderOutputPolicyHash: testProviderHash,
 	}
-	got := observationPolicyVersions(observation)
-	want := []domain.AuthorizationPolicyVersion{
-		{PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: "endpoint-a", PolicyVersion: "endpoint-v3"},
-		{PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: "provider-a", PolicyVersion: "provider-v4"},
-		{PolicyType: domain.NewsPolicyTypeSource, PolicyRef: "source-a", PolicyVersion: "source-v2"},
+	got := observationPolicies(observation)
+	want := []domain.AuthorizationPolicy{
+		{PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: "endpoint-a", PayloadHash: testEndpointHash},
+		{PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: "provider-a", PayloadHash: testProviderHash},
+		{PolicyType: domain.NewsPolicyTypeSource, PolicyRef: "source-a", PayloadHash: testSourceHash},
 	}
 	if len(got) != len(want) {
-		t.Fatalf("policy version count=%d, want %d: %+v", len(got), len(want), got)
+		t.Fatalf("policy count=%d, want %d: %+v", len(got), len(want), got)
 	}
 	for i := range want {
 		if got[i] != want[i] {
-			t.Fatalf("policy version[%d]=%+v, want %+v", i, got[i], want[i])
+			t.Fatalf("policy[%d]=%+v, want %+v", i, got[i], want[i])
 		}
 	}
 }
 
-func TestObservationPolicyVersionsRejectsPartialOptionalPolicyReference(t *testing.T) {
+func TestObservationPoliciesRejectsPartialOptionalPolicyReference(t *testing.T) {
 	observation := domain.Observation{
-		SourceID: "source-a", SourcePolicyVersionID: "source-v2",
+		SourceID: "source-a", SourcePolicyHash: testSourceHash,
 		EndpointID: "endpoint-a",
 	}
-	got := observationPolicyVersions(observation)
-	if len(got) != 2 || got[0].PolicyRef != "endpoint-a" || got[0].PolicyVersion != "" {
+	got := observationPolicies(observation)
+	if len(got) != 2 || got[0].PolicyRef != "endpoint-a" || got[0].PayloadHash != "" {
 		t.Fatalf("partial endpoint policy reference was silently omitted: %+v", got)
 	}
 }
 
-func TestObservationPolicyVersionsSupportsProviderOnlySearchObservation(t *testing.T) {
+func TestObservationPoliciesSupportsProviderOnlySearchObservation(t *testing.T) {
 	observation := domain.Observation{
 		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
-		ProviderOutputPolicyVersionID: "provider-v1",
+		ProviderOutputPolicyHash: testProviderHash,
 	}
-	got := observationPolicyVersions(observation)
-	want := []domain.AuthorizationPolicyVersion{{
+	got := observationPolicies(observation)
+	want := []domain.AuthorizationPolicy{{
 		PolicyType: domain.NewsPolicyTypeProviderOutput,
-		PolicyRef:  "brave-output", PolicyVersion: "provider-v1",
+		PolicyRef:  "brave-output", PayloadHash: testProviderHash,
 	}}
 	if len(got) != 1 || got[0] != want[0] {
-		t.Fatalf("provider-only policy versions=%+v, want %+v", got, want)
+		t.Fatalf("provider-only policies=%+v, want %+v", got, want)
 	}
 }
 
 func TestBuildCurrentNewsAuthorizationPolicySetSupportsProviderOnlySearchObservation(t *testing.T) {
 	observation := domain.Observation{
 		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
-		ProviderOutputPolicyVersionID: "provider-v1",
+		ProviderOutputPolicyHash: testProviderHash,
 	}
 	payload, err := json.Marshal(domain.ProviderOutputPolicy{
 		Status:                 domain.AuthorizationApproved,
@@ -134,20 +140,21 @@ func TestBuildCurrentNewsAuthorizationPolicySetSupportsProviderOnlySearchObserva
 	if err != nil {
 		t.Fatal(err)
 	}
-	version := domain.NewsPolicyVersion{
+	record := domain.NewsPolicyRecord{
 		PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: "brave-output",
-		PolicyVersion: "provider-v1", Payload: payload,
+		Payload: payload, PayloadHash: domain.HashNewsPolicyPayload(payload),
+		UpdatedAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
 	}
 	now := time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 	got, err := buildCurrentNewsAuthorizationPolicySet(
 		observation, "research_analysis", domain.AuthorizationContentSummary,
-		map[string]domain.NewsPolicyVersion{domain.NewsPolicyTypeProviderOutput + "\x00brave-output": version}, now,
+		map[string]domain.NewsPolicyRecord{domain.NewsPolicyTypeProviderOutput + "\x00brave-output": record}, now,
 	)
 	if err != nil {
 		t.Fatalf("buildCurrentNewsAuthorizationPolicySet() error = %v", err)
 	}
 	if len(got.Policies) != 1 || got.Policies[0].PolicyType != domain.NewsPolicyTypeProviderOutput ||
-		!got.Policies[0].Allows || got.Policies[0].PolicyVersion != "provider-v1" {
+		!got.Policies[0].Allows || got.Policies[0].PayloadHash != record.PayloadHash {
 		t.Fatalf("provider-only current policy set=%+v", got)
 	}
 }

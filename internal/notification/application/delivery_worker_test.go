@@ -78,10 +78,7 @@ func validDeliveryWorkerClaim(now, expires time.Time) DeliveryClaim {
 	return DeliveryClaim{
 		Delivery: domain.DeliveryRecord{
 			DeliveryID: "delivery-1", SourceModule: event.SourceModule, EventID: event.EventID,
-			SubscriptionID: "subscription-1", SubscriptionVersion: 1,
-			ChannelRef: "channel-1", ChannelConfigVersion: 1,
-			TemplateID: "template-1", TemplateVersion: 1,
-			PayloadFingerprint: event.PayloadFingerprint, PlanFingerprint: strings.Repeat("a", 64),
+			SubscriptionID: "subscription-1", ChannelRef: "channel-1", TemplateID: "template-1", PayloadFingerprint: event.PayloadFingerprint, PlanFingerprint: strings.Repeat("a", 64),
 			DeliveryIdempotencyKey: "delivery-key-1",
 			Status:                 domain.DeliverySending, Version: 2, AttemptCount: 0, MaxAttempts: 3,
 			DeadlineAt: now.Add(time.Hour), CreatedAt: now.Add(-time.Minute), UpdatedAt: now,

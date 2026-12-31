@@ -45,7 +45,7 @@ func TestNotificationMariaDBSchemaInitializationIsIdempotentIntegration(t *testi
 	}
 	var redundantIndexCount int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.statistics
-		WHERE table_schema = DATABASE() AND table_name = 'notification_channel_config_versions'
+		WHERE table_schema = DATABASE() AND table_name = 'notification_channel_configs'
 		AND index_name = 'idx_notification_channel_config_kind'`).Scan(&redundantIndexCount); err != nil {
 		t.Fatalf("inspect removed Notification index: %v", err)
 	}

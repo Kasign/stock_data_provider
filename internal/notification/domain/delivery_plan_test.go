@@ -8,11 +8,8 @@ import (
 func validDeliveryPlan() DeliveryPlan {
 	return DeliveryPlan{
 		SourceModule: "quant", EventID: "event-1",
-		SubscriptionID: "sub-1", SubscriptionVersion: 2,
-		ChannelRef: "channel-1", ChannelConfigVersion: 3,
-		TemplateID: "template-1", TemplateVersion: 4,
-		PayloadFingerprint: strings.Repeat("a", 64),
-		DeliveryID:         "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
+		SubscriptionID: "sub-1", ChannelRef: "channel-1", TemplateID: "template-1", PayloadFingerprint: strings.Repeat("a", 64),
+		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 }
 
@@ -23,13 +20,13 @@ func TestDeliveryPlanFingerprintIncludesImmutableChannelAndPayload(t *testing.T)
 		t.Fatal(err)
 	}
 	changed := plan
-	changed.ChannelConfigVersion++
+	changed.ChannelRef = "channel-2"
 	second, err := changed.CalculateFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first == second {
-		t.Fatal("channel config version must change plan fingerprint")
+		t.Fatal("channel ref must change plan fingerprint")
 	}
 	changed = plan
 	changed.PayloadFingerprint = strings.Repeat("b", 64)
@@ -53,9 +50,9 @@ func TestDeliveryPlanUniqueKeyAndFingerprint(t *testing.T) {
 	if !plan.SameUniqueKey(other) {
 		t.Fatal("same delivery tuple should share unique key")
 	}
-	other.ChannelConfigVersion++
+	other.ChannelRef = "channel-2"
 	if plan.SameUniqueKey(other) {
-		t.Fatal("different channel config version must not share delivery unique key")
+		t.Fatal("different channel ref must not share delivery unique key")
 	}
 }
 
@@ -66,7 +63,7 @@ func TestDeliveryPlanReplayRequiresSameImmutableSnapshot(t *testing.T) {
 	if err := ValidateDeliveryPlanReplay(plan, replay); err != nil {
 		t.Fatal(err)
 	}
-	replay.TemplateVersion++
+	replay.TemplateID = "template-2"
 	if err := ValidateDeliveryPlanReplay(plan, replay); err != ErrDeliveryPlanConflict {
 		t.Fatalf("expected replay conflict, got %v", err)
 	}

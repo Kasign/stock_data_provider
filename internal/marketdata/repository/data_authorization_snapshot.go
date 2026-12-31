@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
@@ -81,7 +80,7 @@ func (s *Store) ReadDataAuthorizedDailyBarsCloseSeriesSnapshot(
 // ReadDataAuthorizedSecurityTradingStatusFactsSnapshot 与 close-series 读取共享同一事务边界与
 // 授权校验顺序，区别只有两点：策略引用必须是交易事实数据类，数据行必须按 facts kind 读取。
 //
-// 两点都必须显式校验：仅凭 snapshot_ref 无法区分 payload 类型，仅凭 policy_version 也无法
+// 两点都必须显式校验：仅凭 snapshot_ref 无法区分 payload 类型，仅凭 policy_ref 也无法
 // 区分数据类；任何一项缺省都会让 close-series 的授权被当成交易事实授权使用。
 func (s *Store) ReadDataAuthorizedSecurityTradingStatusFactsSnapshot(
 	ctx context.Context, authorizationRef, snapshotRef string,
@@ -313,27 +312,28 @@ FROM market_data_authorization_decisions WHERE authorization_ref=?`, authorizati
 		return app.DataAuthorizationDecision{}, authorization.CurrentPolicy{}, ErrDataAuthorizationDecisionRevoked
 	}
 
-	var version authorization.PolicyVersion
-	var createdAt time.Time
-	err = tx.QueryRowContext(ctx, `SELECT v.policy_type, v.policy_ref, v.policy_version, v.payload_json, v.payload_hash, v.created_at
-FROM market_data_current_authorization_policy_versions c
-JOIN market_data_authorization_policy_versions v
-ON v.policy_type=c.policy_type AND v.policy_ref=c.policy_ref AND v.policy_version=c.policy_version
-WHERE c.policy_type=? AND c.policy_ref=?`, authorization.DataAccessPolicyType, policyRef).
-		Scan(&version.PolicyType, &version.PolicyRef, &version.PolicyVersion, &version.Payload, &version.PayloadHash, &createdAt)
+	var record authorization.PolicyRecord
+	var updatedAt sql.NullTime
+	err = tx.QueryRowContext(ctx, `SELECT policy_type, policy_ref, payload_json, payload_hash, updated_at
+FROM market_data_authorization_policies
+WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, policyRef).
+		Scan(&record.PolicyType, &record.PolicyRef, &record.Payload, &record.PayloadHash, &updatedAt)
 	if err != nil {
 		return app.DataAuthorizationDecision{}, authorization.CurrentPolicy{}, fmt.Errorf("%w: read current authorization policy: %v", ErrDataAuthorizationPolicyUnavailable, err)
 	}
-	version.CreatedAt = createdAt.UTC()
-	currentPolicy, err := authorization.DecodePolicyVersionFor(version, policyRef)
+	if !updatedAt.Valid {
+		return app.DataAuthorizationDecision{}, authorization.CurrentPolicy{}, ErrDataAuthorizationPolicyUnavailable
+	}
+	record.UpdatedAt = updatedAt.Time.UTC()
+	currentPolicy, err := authorization.DecodePolicyRecordFor(record, policyRef)
 	if err != nil {
 		return app.DataAuthorizationDecision{}, authorization.CurrentPolicy{}, ErrDataAuthorizationPolicyUnavailable
 	}
-	sum := sha256.Sum256(version.Payload)
-	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(version.PayloadHash)) != 1 {
+	sum := sha256.Sum256(record.Payload)
+	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(record.PayloadHash)) != 1 {
 		return app.DataAuthorizationDecision{}, authorization.CurrentPolicy{}, ErrDataAuthorizationPolicyUnavailable
 	}
-	return decision, authorization.CurrentPolicy{Version: version, Policy: currentPolicy}, nil
+	return decision, authorization.CurrentPolicy{Record: record, Policy: currentPolicy}, nil
 }
 
 // readAuthorizedSnapshotRow 按引用与 payload_kind 精确读取一行。

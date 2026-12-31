@@ -36,30 +36,25 @@ func (fake *dataPolicyHTTPAuthenticatorFake) Authenticate(request *http.Request)
 }
 
 type dataPolicyHTTPManagerFake struct {
-	current           marketdataauthorization.CurrentPolicy
-	currentErr        error
-	publishErr        error
-	publishedExpected string
-	publishedVersion  string
-	publishedPolicy   marketdataauthorization.DataAccessPolicy
-	publishCalls      int
+	current     marketdataauthorization.CurrentPolicy
+	currentErr  error
+	saveErr     error
+	savedPolicy marketdataauthorization.DataAccessPolicy
+	saveCalls   int
 }
 
 func (fake *dataPolicyHTTPManagerFake) Current(context.Context) (marketdataauthorization.CurrentPolicy, error) {
 	return fake.current, fake.currentErr
 }
 
-func (fake *dataPolicyHTTPManagerFake) Publish(
-	_ context.Context, expected, version string, policy marketdataauthorization.DataAccessPolicy,
+func (fake *dataPolicyHTTPManagerFake) Save(
+	_ context.Context, policy marketdataauthorization.DataAccessPolicy,
 ) (marketdataauthorization.CurrentPolicy, error) {
-	fake.publishCalls++
-	fake.publishedExpected = expected
-	fake.publishedVersion = version
-	fake.publishedPolicy = policy
-	if fake.publishErr != nil {
-		return marketdataauthorization.CurrentPolicy{}, fake.publishErr
+	fake.saveCalls++
+	fake.savedPolicy = policy
+	if fake.saveErr != nil {
+		return marketdataauthorization.CurrentPolicy{}, fake.saveErr
 	}
-	fake.current.Version.PolicyVersion = version
 	fake.current.Policy = policy
 	return fake.current, nil
 }
@@ -73,26 +68,25 @@ func (fake *dataPolicyHTTPManagerFake) CurrentFor(
 	return fake.Current(ctx)
 }
 
-func (fake *dataPolicyHTTPManagerFake) PublishFor(
-	ctx context.Context, policyRef, expected, version string, policy marketdataauthorization.DataAccessPolicy,
+func (fake *dataPolicyHTTPManagerFake) SaveFor(
+	ctx context.Context, policyRef string, policy marketdataauthorization.DataAccessPolicy,
 ) (marketdataauthorization.CurrentPolicy, error) {
 	if policyRef != marketdataauthorization.DailyBarsPolicyRef {
 		return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyOwnerUnavailable
 	}
-	return fake.Publish(ctx, expected, version, policy)
+	return fake.Save(ctx, policy)
 }
 
-// dataPolicyHTTPRefManagerFake 在旧接口之上实现按数据类读写，
-// 用于验证交易状态事实策略不会复用日线策略。
+// dataPolicyHTTPRefManagerFake 按数据类读写，用于验证交易状态事实策略不会复用日线策略。
 type dataPolicyHTTPRefManagerFake struct {
 	*dataPolicyHTTPManagerFake
-	currentRefs      []string
-	publishedRefs    []string
-	refCurrent       marketdataauthorization.CurrentPolicy
-	refCurrentErr    error
-	refPublishErr    error
-	refPublishPolicy marketdataauthorization.DataAccessPolicy
-	refPublishCalled int
+	currentRefs   []string
+	savedRefs     []string
+	refCurrent    marketdataauthorization.CurrentPolicy
+	refCurrentErr error
+	refSaveErr    error
+	refSavePolicy marketdataauthorization.DataAccessPolicy
+	refSaveCalled int
 }
 
 func (fake *dataPolicyHTTPRefManagerFake) CurrentFor(
@@ -102,25 +96,21 @@ func (fake *dataPolicyHTTPRefManagerFake) CurrentFor(
 	return fake.refCurrent, fake.refCurrentErr
 }
 
-func (fake *dataPolicyHTTPRefManagerFake) PublishFor(
-	_ context.Context, policyRef, expected, version string, policy marketdataauthorization.DataAccessPolicy,
+func (fake *dataPolicyHTTPRefManagerFake) SaveFor(
+	_ context.Context, policyRef string, policy marketdataauthorization.DataAccessPolicy,
 ) (marketdataauthorization.CurrentPolicy, error) {
-	fake.refPublishCalled++
-	fake.publishedRefs = append(fake.publishedRefs, policyRef)
-	fake.publishedExpected = expected
-	fake.publishedVersion = version
-	fake.refPublishPolicy = policy
-	if fake.refPublishErr != nil {
-		return marketdataauthorization.CurrentPolicy{}, fake.refPublishErr
+	fake.refSaveCalled++
+	fake.savedRefs = append(fake.savedRefs, policyRef)
+	fake.refSavePolicy = policy
+	if fake.refSaveErr != nil {
+		return marketdataauthorization.CurrentPolicy{}, fake.refSaveErr
 	}
-	fake.refCurrent.Version.PolicyVersion = version
 	fake.refCurrent.Policy = policy
 	return fake.refCurrent, nil
 }
 
 func newDataPolicyHTTPTestHandler(t *testing.T, auth *dataPolicyHTTPAuthenticatorFake, manager any) http.Handler {
 	t.Helper()
-	// 显式断言接口实现：新增 fake 若漏了方法，编译期就该失败。
 	resolved, ok := manager.(dataAuthorizationPolicyManager)
 	if !ok {
 		t.Fatal("test manager must implement dataAuthorizationPolicyManager")
@@ -150,12 +140,11 @@ func dataPolicyHTTPTestCurrent() marketdataauthorization.CurrentPolicy {
 		EffectiveAt:     now.Add(-time.Minute),
 	}
 	return marketdataauthorization.CurrentPolicy{
-		Version: marketdataauthorization.PolicyVersion{
-			PolicyType:    marketdataauthorization.DataAccessPolicyType,
-			PolicyRef:     marketdataauthorization.DailyBarsPolicyRef,
-			PolicyVersion: "policy-v1",
-			PayloadHash:   strings.Repeat("a", 64),
-			CreatedAt:     now,
+		Record: marketdataauthorization.PolicyRecord{
+			PolicyType:  marketdataauthorization.DataAccessPolicyType,
+			PolicyRef:   marketdataauthorization.DailyBarsPolicyRef,
+			PayloadHash: strings.Repeat("a", 64),
+			UpdatedAt:   now,
 		},
 		Policy: policy,
 	}
@@ -179,7 +168,7 @@ func TestDataPolicyHTTPGetCurrentPolicy(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.PolicyVersion != "policy-v1" || body.Policy.Status != marketdataauthorization.PolicyApproved {
+	if body.PayloadHash != strings.Repeat("a", 64) || body.Policy.Status != marketdataauthorization.PolicyApproved {
 		t.Fatalf("unexpected policy response: %+v", body)
 	}
 	if auth.calls != 1 || auth.method != http.MethodGet {
@@ -198,15 +187,13 @@ func TestDataPolicyHTTPGetNotPublishedReturns404(t *testing.T) {
 	}
 }
 
-func TestDataPolicyHTTPPostCreatesImmutableVersion(t *testing.T) {
+func TestDataPolicyHTTPPutSavesCurrentPolicy(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	body := `{
-				"expected_current_version":null,
-		"policy_version":"policy-v2",
 		"policy":{
-						"status":"approved",
+			"status":"approved",
 			"allowed_subjects":["principal:service:quant"],
 			"allowed_purposes":["quant_analysis"],
 			"required_scopes":["data:read"],
@@ -214,44 +201,31 @@ func TestDataPolicyHTTPPostCreatesImmutableVersion(t *testing.T) {
 			"expires_at":null
 		}
 	}`
-	request := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPut, "/api/owner/data/daily-bars-access-policy", strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusCreated {
-		t.Fatalf("POST status = %d, body=%s", response.Code, response.Body.String())
+	if response.Code != http.StatusOK {
+		t.Fatalf("PUT status = %d, body=%s", response.Code, response.Body.String())
 	}
-	if manager.publishCalls != 1 || manager.publishedExpected != "" || manager.publishedVersion != "policy-v2" {
-		t.Fatalf("unexpected Publish call: %+v", manager)
+	if manager.saveCalls != 1 || manager.savedPolicy.Status != marketdataauthorization.PolicyApproved {
+		t.Fatalf("unexpected Save call: %+v", manager)
 	}
-	if auth.calls != 1 || auth.method != http.MethodPost {
+	if auth.calls != 1 || auth.method != http.MethodPut {
 		t.Fatalf("Owner Session authenticator calls=%d method=%q", auth.calls, auth.method)
 	}
 }
 
-func TestDataPolicyHTTPPostRequiresExpectedVersionAndMapsConflict(t *testing.T) {
+func TestDataPolicyHTTPPutRejectsInvalidBody(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
-	manager := &dataPolicyHTTPManagerFake{publishErr: marketdataapplication.ErrDataPolicyVersionConflict}
+	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
-	missing := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions",
-		strings.NewReader(`{"policy_version":"policy-v1","policy":{}}`))
-	missing.Header.Set("Content-Type", "application/json")
-	missingResponse := httptest.NewRecorder()
-	handler.ServeHTTP(missingResponse, missing)
-	if missingResponse.Code != http.StatusBadRequest || manager.publishCalls != 0 {
-		t.Fatalf("missing expected_current_version response = %d, calls=%d", missingResponse.Code, manager.publishCalls)
-	}
-
-	body := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["quant_analysis"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
-	request := httptest.NewRequest(http.MethodPost, "/api/owner/data/daily-bars-access-policy/versions", strings.NewReader(body))
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "server.data_policy_version_conflict") {
-		t.Fatalf("CAS conflict response = %d %s", response.Code, response.Body.String())
-	}
-	if manager.publishedExpected != "policy-v1" {
-		t.Fatalf("expected current version = %q", manager.publishedExpected)
+	invalid := httptest.NewRequest(http.MethodPut, "/api/owner/data/daily-bars-access-policy", strings.NewReader(`{`))
+	invalid.Header.Set("Content-Type", "application/json")
+	invalidResponse := httptest.NewRecorder()
+	handler.ServeHTTP(invalidResponse, invalid)
+	if invalidResponse.Code != http.StatusBadRequest || manager.saveCalls != 0 {
+		t.Fatalf("invalid JSON response = %d, save calls=%d", invalidResponse.Code, manager.saveCalls)
 	}
 }
 
@@ -296,13 +270,11 @@ func TestDataPolicyHTTPAuthenticationFailureStopsApplicationCall(t *testing.T) {
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/owner/data/daily-bars-access-policy", nil))
-	if response.Code != http.StatusInternalServerError || manager.publishCalls != 0 {
-		t.Fatalf("authentication failure response=%d manager publish calls=%d", response.Code, manager.publishCalls)
+	if response.Code != http.StatusInternalServerError || manager.saveCalls != 0 {
+		t.Fatalf("authentication failure response=%d manager save calls=%d", response.Code, manager.saveCalls)
 	}
 }
 
-// 交易状态事实是独立数据类：manager 若只实现日线接口，必须报不可用，
-// 绝不能回落成“把日线策略当作事实策略”返回。
 func TestDataPolicyHTTPSecurityStatusFactsPolicyRejectsDayOnlyManager(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPManagerFake{current: dataPolicyHTTPTestCurrent()}
@@ -317,24 +289,22 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyRejectsDayOnlyManager(t *testing
 		t.Fatalf("facts GET with day-only manager = %d %s", response.Code, response.Body.String())
 	}
 
-	publishBody := `{"expected_current_version":null,"policy_version":"policy-v1","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
-	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+	saveBody := `{"policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	saveRequest := httptest.NewRequest(
+		http.MethodPut, "/api/owner/data/security-status-facts-access-policy", strings.NewReader(saveBody),
 	)
-	publishRequest.Header.Set("Content-Type", "application/json")
-	publishResponse := httptest.NewRecorder()
-	handler.ServeHTTP(publishResponse, publishRequest)
-	if publishResponse.Code != http.StatusServiceUnavailable ||
-		!strings.Contains(publishResponse.Body.String(), "server.data_policy_unavailable") {
-		t.Fatalf("facts POST with day-only manager = %d %s", publishResponse.Code, publishResponse.Body.String())
+	saveRequest.Header.Set("Content-Type", "application/json")
+	saveResponse := httptest.NewRecorder()
+	handler.ServeHTTP(saveResponse, saveRequest)
+	if saveResponse.Code != http.StatusServiceUnavailable ||
+		!strings.Contains(saveResponse.Body.String(), "server.data_policy_unavailable") {
+		t.Fatalf("facts PUT with day-only manager = %d %s", saveResponse.Code, saveResponse.Body.String())
 	}
-	// 未支持的 manager 不得被调动日线方法，否则等于跨数据类读写。
-	if manager.publishCalls != 0 {
-		t.Fatalf("day-only Publish called %d times for the facts data class", manager.publishCalls)
+	if manager.saveCalls != 0 {
+		t.Fatalf("day-only Save called %d times for the facts data class", manager.saveCalls)
 	}
 }
 
-// manager 支持按数据类读写后，两条路由必须各自绑定自己的 policy_ref。
 func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPRefManagerFake{
@@ -368,32 +338,22 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 		t.Fatalf("facts and daily-bars GET must each resolve their own policy ref, refs = %v", manager.currentRefs)
 	}
 
-	publishBody := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
-	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+	saveBody := `{"policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	saveRequest := httptest.NewRequest(
+		http.MethodPut, "/api/owner/data/security-status-facts-access-policy", strings.NewReader(saveBody),
 	)
-	publishRequest.Header.Set("Content-Type", "application/json")
-	publishResponse := httptest.NewRecorder()
-	handler.ServeHTTP(publishResponse, publishRequest)
-	if publishResponse.Code != http.StatusCreated {
-		t.Fatalf("facts POST status = %d, body=%s", publishResponse.Code, publishResponse.Body.String())
+	saveRequest.Header.Set("Content-Type", "application/json")
+	saveResponse := httptest.NewRecorder()
+	handler.ServeHTTP(saveResponse, saveRequest)
+	if saveResponse.Code != http.StatusOK {
+		t.Fatalf("facts PUT status = %d, body=%s", saveResponse.Code, saveResponse.Body.String())
 	}
-	if manager.refPublishCalled != 1 || manager.publishCalls != 0 {
-		t.Fatalf("ref publishes=%d day publishes=%d", manager.refPublishCalled, manager.publishCalls)
+	if manager.refSaveCalled != 1 || manager.saveCalls != 0 {
+		t.Fatalf("ref saves=%d day saves=%d", manager.refSaveCalled, manager.saveCalls)
 	}
-	if len(manager.publishedRefs) != 1 ||
-		manager.publishedRefs[0] != marketdataauthorization.SecurityStatusFactsPolicyRef {
-		t.Fatalf("facts POST published refs = %v", manager.publishedRefs)
-	}
-	if manager.publishedExpected != "policy-v1" || manager.publishedVersion != "policy-v2" {
-		t.Fatalf("facts POST expected=%q version=%q", manager.publishedExpected, manager.publishedVersion)
-	}
-	var body dataPolicyResponse
-	if err := json.Unmarshal(publishResponse.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	if body.PolicyVersion != "policy-v2" {
-		t.Fatalf("facts POST response policy version = %q", body.PolicyVersion)
+	if len(manager.savedRefs) != 1 ||
+		manager.savedRefs[0] != marketdataauthorization.SecurityStatusFactsPolicyRef {
+		t.Fatalf("facts PUT saved refs = %v", manager.savedRefs)
 	}
 }
 
@@ -418,13 +378,12 @@ func TestDataPolicyHTTPOrderBookFactsPolicyUsesOwnPolicyRef(t *testing.T) {
 	}
 }
 
-// 按数据类读取时的不可用/冲突错误必须与日线共用同一套投影。
 func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	manager := &dataPolicyHTTPRefManagerFake{
 		dataPolicyHTTPManagerFake: &dataPolicyHTTPManagerFake{},
 		refCurrentErr:             marketdataapplication.ErrDataPolicyNotPublished,
-		refPublishErr:             marketdataapplication.ErrDataPolicyVersionConflict,
+		refSaveErr:                marketdataapplication.ErrDataPolicyInvalidChange,
 	}
 	handler := newDataPolicyHTTPTestHandler(t, auth, manager)
 
@@ -437,23 +396,23 @@ func TestDataPolicyHTTPSecurityStatusFactsPolicyProjectionErrors(t *testing.T) {
 		t.Fatalf("facts GET not-published = %d %s", notPublished.Code, notPublished.Body.String())
 	}
 
-	publishBody := `{"expected_current_version":"policy-v1","policy_version":"policy-v2","policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
-	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/owner/data/security-status-facts-access-policy/versions", strings.NewReader(publishBody),
+	saveBody := `{"policy":{"status":"approved","allowed_subjects":["principal:service:quant"],"allowed_purposes":["risk_review"],"required_scopes":["data:read"],"effective_at":"2026-11-23T11:59:00Z","expires_at":null}}`
+	saveRequest := httptest.NewRequest(
+		http.MethodPut, "/api/owner/data/security-status-facts-access-policy", strings.NewReader(saveBody),
 	)
-	publishRequest.Header.Set("Content-Type", "application/json")
-	conflict := httptest.NewRecorder()
-	handler.ServeHTTP(conflict, publishRequest)
-	if conflict.Code != http.StatusConflict ||
-		!strings.Contains(conflict.Body.String(), "server.data_policy_version_conflict") {
-		t.Fatalf("facts POST conflict = %d %s", conflict.Code, conflict.Body.String())
+	saveRequest.Header.Set("Content-Type", "application/json")
+	invalid := httptest.NewRecorder()
+	handler.ServeHTTP(invalid, saveRequest)
+	if invalid.Code != http.StatusBadRequest ||
+		!strings.Contains(invalid.Body.String(), "server.invalid_data_policy_request") {
+		t.Fatalf("facts PUT invalid = %d %s", invalid.Code, invalid.Body.String())
 	}
 }
 
 func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testing.T) {
 	auth := &dataPolicyHTTPAuthenticatorFake{principal: dataPolicyHTTPTestPrincipal(platformsecurity.AuthMethodOwnerSession)}
 	current := dataPolicyHTTPTestCurrent()
-	current.Version.PolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
+	current.Record.PolicyRef = marketdataauthorization.CrossSectionalResearchPolicyRef
 	manager := &dataPolicyHTTPRefManagerFake{
 		dataPolicyHTTPManagerFake: &dataPolicyHTTPManagerFake{},
 		refCurrent:                current,
@@ -476,11 +435,9 @@ func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testi
 		t.Fatalf("cross-sectional policy GET reused another data class: body=%+v refs=%v", body, manager.currentRefs)
 	}
 
-	publishBody := `{
-				"expected_current_version":"policy-v1",
-		"policy_version":"policy-v2",
+	saveBody := `{
 		"policy":{
-						"status":"approved",
+			"status":"approved",
 			"allowed_subjects":["principal:service:quant"],
 			"allowed_purposes":["quant_analysis"],
 			"required_scopes":["data:read"],
@@ -488,19 +445,19 @@ func TestDataPolicyHTTPCrossSectionalResearchPolicyUsesIndependentRoute(t *testi
 			"expires_at":null
 		}
 	}`
-	publishRequest := httptest.NewRequest(
-		http.MethodPost, "/api/owner/data/cross-sectional-research-access-policy/versions",
-		strings.NewReader(publishBody),
+	saveRequest := httptest.NewRequest(
+		http.MethodPut, "/api/owner/data/cross-sectional-research-access-policy",
+		strings.NewReader(saveBody),
 	)
-	publishRequest.Header.Set("Content-Type", "application/json")
-	publishResponse := httptest.NewRecorder()
-	handler.ServeHTTP(publishResponse, publishRequest)
-	if publishResponse.Code != http.StatusCreated {
-		t.Fatalf("cross-sectional policy POST = %d %s", publishResponse.Code, publishResponse.Body.String())
+	saveRequest.Header.Set("Content-Type", "application/json")
+	saveResponse := httptest.NewRecorder()
+	handler.ServeHTTP(saveResponse, saveRequest)
+	if saveResponse.Code != http.StatusOK {
+		t.Fatalf("cross-sectional policy PUT = %d %s", saveResponse.Code, saveResponse.Body.String())
 	}
-	if manager.refPublishCalled != 1 || len(manager.publishedRefs) != 1 ||
-		manager.publishedRefs[0] != marketdataauthorization.CrossSectionalResearchPolicyRef {
-		t.Fatalf("cross-sectional policy POST used another data class: calls=%d refs=%v",
-			manager.refPublishCalled, manager.publishedRefs)
+	if manager.refSaveCalled != 1 || len(manager.savedRefs) != 1 ||
+		manager.savedRefs[0] != marketdataauthorization.CrossSectionalResearchPolicyRef {
+		t.Fatalf("cross-sectional policy PUT used another data class: calls=%d refs=%v",
+			manager.refSaveCalled, manager.savedRefs)
 	}
 }

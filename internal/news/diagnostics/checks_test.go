@@ -146,7 +146,7 @@ func TestSourceEndpointCheckAcceptsAllConfiguredAccessMethods(t *testing.T) {
 			registration := app.SourceEndpointRegistration{
 				SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
 				URL:          "https://feeds.example.com/endpoint",
-				AccessMethod: method, SourcePolicyVersionID: "source-policy-v1",
+				AccessMethod: method, SourcePolicy: domain.SourcePolicy{Status: domain.AuthorizationApproved},
 				URLPolicy: domain.SourceURLPolicy{
 					AllowedSchemes: []string{"https"},
 					AllowedHosts:   []string{"feeds.example.com"},
@@ -248,28 +248,27 @@ func TestProviderChecksHaveBoundedTimeouts(t *testing.T) {
 }
 
 type sourceCollectionPolicyResolverStub struct {
-	source                                                 domain.SourcePolicy
-	endpoint                                               *domain.EndpointPolicy
-	err                                                    error
-	sourceRef, sourceVersion, endpointRef, endpointVersion string
-	calls                                                  int
+	source                 domain.SourcePolicy
+	endpoint               *domain.EndpointPolicy
+	err                    error
+	sourceRef, endpointRef string
+	calls                  int
 }
 
 func (s *sourceCollectionPolicyResolverStub) ResolveCurrentSourceCollectionPolicies(
-	_ context.Context, sourceRef, sourceVersion, endpointRef, endpointVersion string,
-) (domain.SourcePolicy, *domain.EndpointPolicy, error) {
+	_ context.Context, sourceRef, endpointRef string,
+) (domain.SourcePolicy, string, *domain.EndpointPolicy, string, error) {
 	s.calls++
-	s.sourceRef, s.sourceVersion = sourceRef, sourceVersion
-	s.endpointRef, s.endpointVersion = endpointRef, endpointVersion
-	return s.source, s.endpoint, s.err
+	s.sourceRef, s.endpointRef = sourceRef, endpointRef
+	return s.source, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", s.endpoint, "", s.err
 }
 
 func validSourceCollectionPolicyRegistration() app.SourceEndpointRegistration {
 	return app.SourceEndpointRegistration{
 		SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
-		SourcePolicyVersionID: "source-policy-v2",
-		URL:                   "https://feeds.example.com/rss",
-		AccessMethod:          domain.AccessRSS,
+		SourcePolicy: domain.SourcePolicy{Status: domain.AuthorizationApproved},
+		URL:          "https://feeds.example.com/rss",
+		AccessMethod: domain.AccessRSS,
 		URLPolicy: domain.SourceURLPolicy{
 			AllowedSchemes: []string{"https"},
 			AllowedHosts:   []string{"feeds.example.com"},
@@ -293,7 +292,7 @@ func TestSourceCollectionPolicyCheckReportsCurrentMatchingPolicies(t *testing.T)
 	observation := report.Results[0].Observation
 	if observation.Status != platformdiag.StatusHealthy ||
 		observation.Attributes["source_authorization_status"] != string(domain.AuthorizationApproved) ||
-		resolver.calls != 1 || resolver.sourceVersion != "source-policy-v2" {
+		resolver.calls != 1 || resolver.sourceRef != "source-1" {
 		t.Fatalf("observation=%+v resolver=%+v", observation, resolver)
 	}
 }
@@ -501,7 +500,7 @@ func TestSourceEndpointCheckReportsApprovedRegistration(t *testing.T) {
 	catalog := sourceCatalogStub{registration: app.SourceEndpointRegistration{
 		SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
 		URL: "https://feeds.example.com/rss", AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: "source-policy-v1",
+		SourcePolicy: domain.SourcePolicy{Status: domain.AuthorizationApproved},
 		URLPolicy: domain.SourceURLPolicy{
 			AllowedSchemes: []string{"https"},
 			AllowedHosts:   []string{"feeds.example.com"},
@@ -524,7 +523,7 @@ func TestSourceEndpointCheckFailsClosedForUnsafeRegistrations(t *testing.T) {
 	valid := app.SourceEndpointRegistration{
 		SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
 		URL: "https://feeds.example.com/rss", AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: "source-policy-v1",
+		SourcePolicy: domain.SourcePolicy{Status: domain.AuthorizationApproved},
 		URLPolicy: domain.SourceURLPolicy{
 			AllowedSchemes: []string{"https"},
 			AllowedHosts:   []string{"feeds.example.com"},
@@ -570,14 +569,14 @@ func TestSourceEndpointCheckFailsClosedForUnsafeRegistrations(t *testing.T) {
 			required:   false,
 		},
 		{
-			name: "missing source policy version",
+			name: "missing source policy",
 			registration: func() app.SourceEndpointRegistration {
 				value := valid
-				value.SourcePolicyVersionID = ""
+				value.SourcePolicy.Status = ""
 				return value
 			}(),
 			wantStatus: platformdiag.StatusDegraded,
-			wantReason: "news.source.policy_version_invalid",
+			wantReason: "news.source.policy_invalid",
 		},
 		{
 			name: "URL outside allowlist",
@@ -674,12 +673,12 @@ func TestProviderOutputPolicyResolverCheckDistinguishesReadinessStates(t *testin
 		platformdiag.StatusUnavailable, "news.provider.output_policy_lookup_failed", "lookup_failed")
 	run("binding available but request not evaluated", providerOutputPolicyResolverStub{
 		binding: app.ProviderOutputPolicyBinding{
-			ProviderCode: "brave", PolicyRef: "brave-output", PolicyVersion: "policy-v4",
+			ProviderCode: "brave", PolicyRef: "brave-output",
 		},
 	}, platformdiag.StatusDegraded, "news.provider.output_policy_not_evaluated", "available")
 	run("binding identity mismatch", providerOutputPolicyResolverStub{
 		binding: app.ProviderOutputPolicyBinding{
-			ProviderCode: "tavily", PolicyRef: "tavily-output", PolicyVersion: "policy-v4",
+			ProviderCode: "tavily", PolicyRef: "tavily-output",
 		},
 	}, platformdiag.StatusDegraded, "news.provider.output_policy_binding_invalid", "available")
 }
@@ -712,8 +711,8 @@ func (p cancellationSourceCatalog) LookupEndpoint(context.Context, string, strin
 	return app.SourceEndpointRegistration{
 		SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
 		URL: "https://feeds.example.com/rss", AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: "source-policy-v1",
-		URLPolicy:             domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
+		SourcePolicy: domain.SourcePolicy{Status: domain.AuthorizationApproved},
+		URLPolicy:    domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"feeds.example.com"}},
 	}, nil
 }
 

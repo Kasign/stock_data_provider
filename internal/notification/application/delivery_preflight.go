@@ -46,7 +46,7 @@ func NewDeliveryPreflight(
 	}, nil
 }
 
-// Check revalidates current subscription state and exact immutable channel version captured by the Delivery.
+// Check 复核当前订阅状态和当前渠道配置。发送始终使用最新定义。
 func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryRecord) (DeliveryPreflightResult, error) {
 	if p == nil || p.subscriptions == nil || p.channels == nil {
 		return DeliveryPreflightResult{}, ErrDeliveryPreflightUnavailable
@@ -64,7 +64,7 @@ func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryR
 		return DeliveryPreflightResult{}, ErrDeliveryPreflightNotApplicable
 	}
 
-	subscription, found, err := p.subscriptions.GetLatest(ctx, delivery.SubscriptionID)
+	subscription, found, err := p.subscriptions.Get(ctx, delivery.SubscriptionID)
 	if err != nil {
 		return DeliveryPreflightResult{
 			Action: DeliveryPreflightBlock, ReasonCode: "subscription_lookup_failed",
@@ -75,7 +75,7 @@ func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryR
 			Action: DeliveryPreflightSkip, ReasonCode: "subscription_missing",
 		}, nil
 	}
-	if subscription.SubscriptionID != delivery.SubscriptionID || subscription.Version < delivery.SubscriptionVersion {
+	if subscription.SubscriptionID != delivery.SubscriptionID {
 		return DeliveryPreflightResult{
 			Action: DeliveryPreflightBlock, ReasonCode: "subscription_snapshot_invalid",
 		}, nil
@@ -93,7 +93,7 @@ func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryR
 		return result, nil
 	}
 
-	adapter, err := p.channels.Resolve(ctx, delivery.ChannelRef, delivery.ChannelConfigVersion)
+	adapter, err := p.channels.Resolve(ctx, delivery.ChannelRef)
 	if err != nil {
 		result.Action = DeliveryPreflightBlock
 		result.ReasonCode = "channel_unavailable"
@@ -106,8 +106,7 @@ func (p *DeliveryPreflight) Check(ctx context.Context, delivery domain.DeliveryR
 	}
 	snapshot := adapter.ConfigSnapshot()
 	if err := snapshot.Validate(); err != nil ||
-		snapshot.ChannelRef != delivery.ChannelRef ||
-		snapshot.ConfigVersion != delivery.ChannelConfigVersion {
+		snapshot.ChannelRef != delivery.ChannelRef {
 		result.Action = DeliveryPreflightBlock
 		result.ReasonCode = "channel_snapshot_mismatch"
 		return result, nil

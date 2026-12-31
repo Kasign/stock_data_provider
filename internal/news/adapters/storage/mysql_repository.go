@@ -354,13 +354,13 @@ func (t *mysqlNewsTransaction) AppendObservation(ctx context.Context, observatio
 	}
 	_, insertErr := t.tx.ExecContext(ctx, `INSERT INTO news_observations
 		(observation_id, idempotency_key, source_id, provider_code, query_dimension, endpoint_id,
-		 source_policy_version_id, endpoint_policy_version_id, provider_output_policy_ref, provider_output_policy_version_id,
+		 source_policy_hash, endpoint_policy_hash, provider_output_policy_ref, provider_output_policy_hash,
 		 policy_evaluated_at, candidate_json, observed_at, retention_until, payload_purged_at,
 		 identity_status, news_id, reason_code)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		observation.ID, observation.IdempotencyKey, observation.SourceID, observation.ProviderCode,
-		observation.QueryDimension, observation.EndpointID, observation.SourcePolicyVersionID,
-		observation.EndpointPolicyVersionID, observation.ProviderOutputPolicyRef, observation.ProviderOutputPolicyVersionID,
+		observation.QueryDimension, observation.EndpointID, observation.SourcePolicyHash,
+		observation.EndpointPolicyHash, observation.ProviderOutputPolicyRef, observation.ProviderOutputPolicyHash,
 		policyEvaluatedAt, candidateJSON, observation.ObservedAt.UTC(),
 		nullableTime(observation.RetentionUntil), nullableTimePointer(observation.PayloadPurgedAt),
 		string(observation.IdentityStatus), newsID, observation.ReasonCode,
@@ -383,8 +383,8 @@ func (t *mysqlNewsTransaction) AppendObservation(ctx context.Context, observatio
 }
 
 const observationSelect = `SELECT observation_id, idempotency_key, source_id, provider_code,
-	query_dimension, endpoint_id, source_policy_version_id, endpoint_policy_version_id,
-	provider_output_policy_ref, provider_output_policy_version_id, policy_evaluated_at, candidate_json, observed_at, retention_until, payload_purged_at,
+	query_dimension, endpoint_id, source_policy_hash, endpoint_policy_hash,
+	provider_output_policy_ref, provider_output_policy_hash, policy_evaluated_at, candidate_json, observed_at, retention_until, payload_purged_at,
 	identity_status, news_id, reason_code
 	FROM news_observations`
 
@@ -400,8 +400,8 @@ func scanObservation(row rowScanner) (domain.Observation, error) {
 	var status string
 	err := row.Scan(
 		&result.ID, &result.IdempotencyKey, &result.SourceID, &result.ProviderCode,
-		&result.QueryDimension, &result.EndpointID, &result.SourcePolicyVersionID,
-		&result.EndpointPolicyVersionID, &result.ProviderOutputPolicyRef, &result.ProviderOutputPolicyVersionID, &policyAt, &candidateJSON, &result.ObservedAt, &retentionUntil, &payloadPurgedAt,
+		&result.QueryDimension, &result.EndpointID, &result.SourcePolicyHash,
+		&result.EndpointPolicyHash, &result.ProviderOutputPolicyRef, &result.ProviderOutputPolicyHash, &policyAt, &candidateJSON, &result.ObservedAt, &retentionUntil, &payloadPurgedAt,
 		&status, &newsID, &result.ReasonCode,
 	)
 	if err != nil {
@@ -648,8 +648,7 @@ var requiredNewsSchemaTables = []string{
 	"news_observations",
 	"news_item_versions",
 	"news_evidence_snapshots",
-	"news_policy_versions",
-	"news_current_policy_versions",
+	"news_policies",
 }
 
 // Ping verifies the borrowed SQL pool without taking ownership of it.

@@ -40,13 +40,13 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	templateSelector, err := NewMySQLFanoutTemplateVersionSelector(db, templateRepository)
+	templateSelector, err := NewMySQLFanoutTemplateSelector(db, templateRepository)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	channelV1 := domain.ChannelConfigSnapshot{
-		ChannelRef: "fanout-selector-channel", ConfigVersion: 1, ChannelKind: "email", Enabled: true,
+	channel := domain.ChannelConfigSnapshot{
+		ChannelRef: "fanout-selector-channel", ChannelKind: "email", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,
 			SupportsDeliveryLookup: domain.CapabilityUnknown,
@@ -54,45 +54,32 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 			MaxPayloadBytes:        4096,
 		},
 	}
-	channelV2 := channelV1
-	channelV2.ConfigVersion = 2
-	if _, _, err := channelRepository.Create(ctx, channelV1); err != nil {
+	if _, _, err := channelRepository.Save(ctx, channel); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := channelRepository.Create(ctx, channelV2); err != nil {
-		t.Fatal(err)
-	}
-	selectedChannel, err := channelSelector.ResolveForFanout(ctx, domain.Subscription{ChannelRef: channelV1.ChannelRef})
+	selectedChannel, err := channelSelector.ResolveForFanout(ctx, domain.Subscription{ChannelRef: channel.ChannelRef})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selectedChannel.ConfigVersion != 2 {
-		t.Fatalf("expected latest channel config v2, got %+v", selectedChannel)
+	if selectedChannel.ChannelRef != channel.ChannelRef || !selectedChannel.Enabled {
+		t.Fatalf("expected current channel config, got %+v", selectedChannel)
 	}
 
 	definition := template.Definition{
-		TemplateID: "fanout-selector-template", Version: 1,
-		EventType: "quant.risk_decision.changed",
-		Format:    template.FormatText, BodyTemplate: "Risk: {{.status}}",
+		TemplateID: "fanout-selector-template",
+		EventType:  "quant.risk_decision.changed",
+		Format:     template.FormatText, BodyTemplate: "Risk: {{.status}}",
 		VariableBindings: map[string]string{"status": "/status"},
 	}
-	if _, _, err := templateRepository.Create(ctx, definition); err != nil {
+	if _, _, err := templateRepository.Save(ctx, definition); err != nil {
 		t.Fatal(err)
 	}
-	definition.Version = 2
-	if _, _, err := templateRepository.Create(ctx, definition); err != nil {
-		t.Fatal(err)
-	}
-	selectedTemplate, err := templateSelector.ResolveForFanout(
+	if err := templateSelector.ResolveForFanout(
 		ctx, definition.TemplateID, definition.EventType,
-	)
-	if err != nil {
+	); err != nil {
 		t.Fatal(err)
 	}
-	if selectedTemplate != 2 {
-		t.Fatalf("expected latest compatible template v2, got %d", selectedTemplate)
-	}
-	if _, err := templateSelector.ResolveForFanout(
+	if err := templateSelector.ResolveForFanout(
 		ctx, definition.TemplateID, "unknown.event.type",
 	); err == nil {
 		t.Fatal("unknown event type must not fall back to another template")
@@ -100,4 +87,4 @@ func TestNotificationMariaDBFanoutPlanSelectorsIntegration(t *testing.T) {
 }
 
 var _ application.FanoutChannelConfigSelector = (*MySQLFanoutChannelConfigSelector)(nil)
-var _ application.FanoutTemplateVersionSelector = (*MySQLFanoutTemplateVersionSelector)(nil)
+var _ application.FanoutTemplateSelector = (*MySQLFanoutTemplateSelector)(nil)

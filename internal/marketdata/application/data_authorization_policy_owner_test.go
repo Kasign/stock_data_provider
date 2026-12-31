@@ -10,44 +10,32 @@ import (
 
 	"example.com/stock-analysis-flow/internal/marketdata/app"
 	"example.com/stock-analysis-flow/internal/marketdata/authorization"
-	"example.com/stock-analysis-flow/internal/platform/observability"
 	"example.com/stock-analysis-flow/internal/platform/security"
 )
 
 type dataPolicyOwnerRepositoryFake struct {
-	current      authorization.CurrentPolicy
-	published    []authorization.PolicyVersion
-	err          error
-	afterPublish func(*dataPolicyOwnerRepositoryFake)
-	resolveCalls int
-	resolveErr   error
-	audits       []app.DataAuthorizationPolicyPublicationAudit
+	current    authorization.CurrentPolicy
+	saved      []authorization.PolicyRecord
+	err        error
+	resolveErr error
 }
 
-func (fake *dataPolicyOwnerRepositoryFake) PublishDataAuthorizationPolicyVersion(
-	_ context.Context, expected string, version authorization.PolicyVersion, audit app.DataAuthorizationPolicyPublicationAudit,
+func (fake *dataPolicyOwnerRepositoryFake) SaveDataAuthorizationPolicy(
+	_ context.Context, record authorization.PolicyRecord,
 ) error {
 	if fake.err != nil {
 		return fake.err
 	}
-	if fake.current.Version.PolicyVersion != expected {
-		return app.ErrDataAuthorizationPolicyVersionConflict
-	}
-	fake.published = append(fake.published, version)
-	fake.audits = append(fake.audits, audit)
-	policy, err := authorization.DecodePolicyVersion(version)
+	fake.saved = append(fake.saved, record)
+	policy, err := authorization.DecodePolicyRecord(record)
 	if err != nil {
 		return err
 	}
-	fake.current = authorization.CurrentPolicy{Version: version, Policy: policy}
-	if fake.afterPublish != nil {
-		fake.afterPublish(fake)
-	}
+	fake.current = authorization.CurrentPolicy{Record: record, Policy: policy}
 	return nil
 }
 
 func (fake *dataPolicyOwnerRepositoryFake) ResolveCurrentDataAuthorizationPolicy(context.Context) (authorization.CurrentPolicy, error) {
-	fake.resolveCalls++
 	if fake.resolveErr != nil {
 		return authorization.CurrentPolicy{}, fake.resolveErr
 	}
@@ -69,7 +57,7 @@ func dataPolicyOwnerContext(t *testing.T, method security.AuthMethod) context.Co
 	if err != nil {
 		t.Fatal(err)
 	}
-	return observability.WithRequestID(ctx, "data-policy-owner-test")
+	return ctx
 }
 
 func validDataAccessPolicy(now time.Time) authorization.DataAccessPolicy {
@@ -82,7 +70,7 @@ func validDataAccessPolicy(now time.Time) authorization.DataAccessPolicy {
 	}
 }
 
-func TestDataAuthorizationPolicyOwnerPublishesWithExpectedVersion(t *testing.T) {
+func TestDataAuthorizationPolicyOwnerSavesCurrentPolicy(t *testing.T) {
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	repository := &dataPolicyOwnerRepositoryFake{}
 	owner, err := NewDataAuthorizationPolicyOwner(repository)
@@ -92,58 +80,26 @@ func TestDataAuthorizationPolicyOwnerPublishesWithExpectedVersion(t *testing.T) 
 	owner.now = func() time.Time { return now }
 	ctx := dataPolicyOwnerContext(t, security.AuthMethodOwnerSession)
 
-	current, err := owner.Publish(ctx, "", "policy-v1", validDataAccessPolicy(now))
+	current, err := owner.Save(ctx, validDataAccessPolicy(now))
 	if err != nil {
-		t.Fatalf("Publish() error = %v", err)
+		t.Fatalf("Save() error = %v", err)
 	}
-	if current.Version.PolicyVersion != "policy-v1" || current.Policy.Status != authorization.PolicyApproved {
+	if current.Policy.Status != authorization.PolicyApproved {
 		t.Fatalf("unexpected current policy: %+v", current)
 	}
-	sum := sha256.Sum256(repository.published[0].Payload)
-	if repository.published[0].PayloadHash != hex.EncodeToString(sum[:]) {
-		t.Fatal("published policy payload hash mismatch")
+	sum := sha256.Sum256(repository.saved[0].Payload)
+	if repository.saved[0].PayloadHash != hex.EncodeToString(sum[:]) {
+		t.Fatal("saved policy payload hash mismatch")
 	}
 
 	nextPolicy := validDataAccessPolicy(now)
 	nextPolicy.AllowedSubjects = []string{"principal:service:researchflow"}
-	current, err = owner.Publish(ctx, "policy-v1", "policy-v2", nextPolicy)
+	current, err = owner.Save(ctx, nextPolicy)
 	if err != nil {
-		t.Fatalf("Publish() second version error = %v", err)
+		t.Fatalf("Save() overwrite error = %v", err)
 	}
-	if current.Version.PolicyVersion != "policy-v2" || current.Policy.Status != authorization.PolicyApproved {
-		t.Fatalf("unexpected second policy: %+v", current)
-	}
-}
-
-func TestDataAuthorizationPolicyOwnerReturnsPublishedVersionWhenCurrentPointerAdvances(t *testing.T) {
-	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
-	repository := &dataPolicyOwnerRepositoryFake{}
-	repository.afterPublish = func(fake *dataPolicyOwnerRepositoryFake) {
-		// 模拟本次 CAS 提交后，另一个 Owner 紧接着推进 current pointer。
-		fake.current.Version.PolicyVersion = "policy-v2"
-		fake.current.Policy.Status = authorization.PolicyApproved
-	}
-	owner, err := NewDataAuthorizationPolicyOwner(repository)
-	if err != nil {
-		t.Fatal(err)
-	}
-	owner.now = func() time.Time { return now }
-
-	published, err := owner.Publish(
-		dataPolicyOwnerContext(t, security.AuthMethodOwnerSession),
-		"", "policy-v1", validDataAccessPolicy(now),
-	)
-	if err != nil {
-		t.Fatalf("Publish() returned error after a concurrent pointer advance: %v", err)
-	}
-	if published.Version.PolicyVersion != "policy-v1" || published.Policy.Status != authorization.PolicyApproved {
-		t.Fatalf("Publish() returned a later current policy instead of its own version: %+v", published)
-	}
-	if repository.current.Version.PolicyVersion != "policy-v2" {
-		t.Fatalf("fake current pointer = %q, want policy-v2", repository.current.Version.PolicyVersion)
-	}
-	if repository.resolveCalls != 0 {
-		t.Fatalf("Publish() re-read current pointer %d times, want 0", repository.resolveCalls)
+	if current.Policy.AllowedSubjects[0] != "principal:service:researchflow" {
+		t.Fatalf("overwrite did not replace current policy: %+v", current)
 	}
 }
 
@@ -161,7 +117,7 @@ func TestDataAuthorizationPolicyOwnerDistinguishesUnpublishedPolicy(t *testing.T
 	}
 }
 
-func TestDataAuthorizationPolicyOwnerRejectsStaleVersionAndNonSessionIdentity(t *testing.T) {
+func TestDataAuthorizationPolicyOwnerRejectsNonSessionIdentity(t *testing.T) {
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	repository := &dataPolicyOwnerRepositoryFake{}
 	owner, err := NewDataAuthorizationPolicyOwner(repository)
@@ -170,14 +126,8 @@ func TestDataAuthorizationPolicyOwnerRejectsStaleVersionAndNonSessionIdentity(t 
 	}
 	owner.now = func() time.Time { return now }
 	policy := validDataAccessPolicy(now)
-	if _, err := owner.Publish(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), "", "policy-v1", policy); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := owner.Publish(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), "", "policy-v2", policy); !errors.Is(err, ErrDataPolicyVersionConflict) {
-		t.Fatalf("Publish() stale expected version error = %v, want conflict", err)
-	}
-	if _, err := owner.Publish(dataPolicyOwnerContext(t, security.AuthMethodOwnerBearer), "policy-v1", "policy-v2", policy); !errors.Is(err, ErrDataPolicyOwnerDenied) {
-		t.Fatalf("Publish() Owner Bearer error = %v, want Owner Session denial", err)
+	if _, err := owner.Save(dataPolicyOwnerContext(t, security.AuthMethodOwnerBearer), policy); !errors.Is(err, ErrDataPolicyOwnerDenied) {
+		t.Fatalf("Save() Owner Bearer error = %v, want Owner Session denial", err)
 	}
 }
 
@@ -191,8 +141,8 @@ func TestDataAuthorizationPolicyOwnerRejectsInvalidPolicy(t *testing.T) {
 	owner.now = func() time.Time { return now }
 	policy := validDataAccessPolicy(now)
 	policy.AllowedSubjects = nil
-	if _, err := owner.Publish(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), "", "policy-v1", policy); !errors.Is(err, ErrDataPolicyInvalidChange) {
-		t.Fatalf("Publish() invalid policy error = %v, want invalid change", err)
+	if _, err := owner.Save(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), policy); !errors.Is(err, ErrDataPolicyInvalidChange) {
+		t.Fatalf("Save() invalid policy error = %v, want invalid change", err)
 	}
 }
 
@@ -204,7 +154,7 @@ func TestDataAuthorizationPolicyOwnerReturnsUnavailableWhenStoreFails(t *testing
 	}
 	now := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
 	owner.now = func() time.Time { return now }
-	if _, err := owner.Publish(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), "", "policy-v1", validDataAccessPolicy(now)); !errors.Is(err, ErrDataPolicyOwnerUnavailable) {
-		t.Fatalf("Publish() store error = %v, want unavailable", err)
+	if _, err := owner.Save(dataPolicyOwnerContext(t, security.AuthMethodOwnerSession), validDataAccessPolicy(now)); !errors.Is(err, ErrDataPolicyOwnerUnavailable) {
+		t.Fatalf("Save() store error = %v, want unavailable", err)
 	}
 }

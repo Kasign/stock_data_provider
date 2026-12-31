@@ -2,16 +2,16 @@ package domain
 
 import "time"
 
-// CurrentAuthorizationPolicy 是可信策略 Owner 对当前策略版本的实时解析结果。
-// Allows 必须针对本次请求的用途与内容级别计算，不可仅由策略版本存在推导。
+// CurrentAuthorizationPolicy 是可信策略 Owner 对当前策略的实时解析结果。
+// Allows 必须针对本次请求的用途与内容级别计算，不可仅由策略存在推导。
 type CurrentAuthorizationPolicy struct {
-	PolicyType    string
-	PolicyRef     string
-	PolicyVersion string
-	Status        AuthorizationStatus
-	EffectiveAt   time.Time
-	ExpiresAt     *time.Time
-	Allows        bool
+	PolicyType  string
+	PolicyRef   string
+	PayloadHash string
+	Status      AuthorizationStatus
+	EffectiveAt time.Time
+	ExpiresAt   *time.Time
+	Allows      bool
 }
 
 // CurrentAuthorizationPolicySet 是一次读取时取得的完整当前策略集合。
@@ -20,9 +20,8 @@ type CurrentAuthorizationPolicySet struct {
 	Policies    []CurrentAuthorizationPolicy
 }
 
-// EvaluateNewsObservationCurrentPolicies checks the policy versions captured by
-// an Observation against the policy set read for the current request. It does
-// not require or reconstruct an authorization snapshot.
+// EvaluateNewsObservationCurrentPolicies 按 Observation 记录的策略身份，
+// 用当前策略集合重新判定本次读取是否允许。
 func EvaluateNewsObservationCurrentPolicies(
 	observation Observation,
 	current CurrentAuthorizationPolicySet,
@@ -31,38 +30,38 @@ func EvaluateNewsObservationCurrentPolicies(
 	if now.IsZero() || current.EvaluatedAt.IsZero() ||
 		current.EvaluatedAt.After(now) || current.Policies == nil ||
 		!canonicalOpaqueRef(observation.SourceID) ||
-		(observation.SourcePolicyVersionID == "" && observation.ProviderOutputPolicyRef == "") ||
-		(observation.SourcePolicyVersionID != "" && !canonicalOpaqueRef(observation.SourcePolicyVersionID)) {
+		(observation.SourcePolicyHash == "" && observation.ProviderOutputPolicyRef == "") ||
+		(observation.SourcePolicyHash != "" && len(observation.SourcePolicyHash) != 64) {
 		return AuthorizationUseDecision{ReasonCode: "news.authorization.current_policy_unavailable"}
 	}
 
-	expected := make([]AuthorizationPolicyVersion, 0, 3)
-	if observation.SourcePolicyVersionID != "" {
-		expected = append(expected, AuthorizationPolicyVersion{
+	expected := make([]AuthorizationPolicy, 0, 3)
+	if observation.SourcePolicyHash != "" {
+		expected = append(expected, AuthorizationPolicy{
 			PolicyType: NewsPolicyTypeSource, PolicyRef: observation.SourceID,
-			PolicyVersion: observation.SourcePolicyVersionID,
+			PayloadHash: observation.SourcePolicyHash,
 		})
 	}
-	if observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" {
+	if observation.EndpointID != "" || observation.EndpointPolicyHash != "" {
 		if !canonicalOpaqueRef(observation.EndpointID) ||
-			!canonicalOpaqueRef(observation.EndpointPolicyVersionID) {
+			len(observation.EndpointPolicyHash) != 64 {
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.observation_policy_invalid"}
 		}
-		expected = append(expected, AuthorizationPolicyVersion{
-			PolicyType:    NewsPolicyTypeEndpoint,
-			PolicyRef:     observation.EndpointID,
-			PolicyVersion: observation.EndpointPolicyVersionID,
+		expected = append(expected, AuthorizationPolicy{
+			PolicyType:  NewsPolicyTypeEndpoint,
+			PolicyRef:   observation.EndpointID,
+			PayloadHash: observation.EndpointPolicyHash,
 		})
 	}
-	if observation.ProviderOutputPolicyRef != "" || observation.ProviderOutputPolicyVersionID != "" {
+	if observation.ProviderOutputPolicyRef != "" || observation.ProviderOutputPolicyHash != "" {
 		if !canonicalOpaqueRef(observation.ProviderOutputPolicyRef) ||
-			!canonicalOpaqueRef(observation.ProviderOutputPolicyVersionID) {
+			len(observation.ProviderOutputPolicyHash) != 64 {
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.observation_policy_invalid"}
 		}
-		expected = append(expected, AuthorizationPolicyVersion{
-			PolicyType:    NewsPolicyTypeProviderOutput,
-			PolicyRef:     observation.ProviderOutputPolicyRef,
-			PolicyVersion: observation.ProviderOutputPolicyVersionID,
+		expected = append(expected, AuthorizationPolicy{
+			PolicyType:  NewsPolicyTypeProviderOutput,
+			PolicyRef:   observation.ProviderOutputPolicyRef,
+			PayloadHash: observation.ProviderOutputPolicyHash,
 		})
 	}
 	if len(current.Policies) != len(expected) {
@@ -73,7 +72,7 @@ func EvaluateNewsObservationCurrentPolicies(
 	for _, policy := range current.Policies {
 		if !canonicalOpaqueRef(policy.PolicyType) ||
 			!canonicalOpaqueRef(policy.PolicyRef) ||
-			!canonicalOpaqueRef(policy.PolicyVersion) {
+			len(policy.PayloadHash) != 64 {
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.current_policy_invalid"}
 		}
 		key := policy.PolicyType + "\x00" + policy.PolicyRef
@@ -86,9 +85,6 @@ func EvaluateNewsObservationCurrentPolicies(
 		policy, exists := byIdentity[want.PolicyType+"\x00"+want.PolicyRef]
 		if !exists {
 			return AuthorizationUseDecision{ReasonCode: "news.authorization.current_policy_missing"}
-		}
-		if policy.PolicyVersion != want.PolicyVersion {
-			return AuthorizationUseDecision{ReasonCode: "news.authorization.policy_version_changed"}
 		}
 		switch policy.Status {
 		case AuthorizationApproved, AuthorizationRestricted:

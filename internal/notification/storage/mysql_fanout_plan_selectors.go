@@ -4,15 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 
 	"example.com/stock-analysis-flow/internal/notification/application"
 	"example.com/stock-analysis-flow/internal/notification/domain"
 	"example.com/stock-analysis-flow/internal/notification/template"
 )
 
-// MySQLFanoutChannelConfigSelector selects the greatest persisted config version.
-// A disabled newest version is returned as disabled; callers must not fall back.
+// MySQLFanoutChannelConfigSelector 读取当前渠道配置。
+// 当前配置若已停用，原样返回停用状态，调用方不得回退到其他渠道。
 type MySQLFanoutChannelConfigSelector struct {
 	db         *sql.DB
 	repository application.ChannelConfigRepository
@@ -32,56 +31,39 @@ func (s *MySQLFanoutChannelConfigSelector) ResolveForFanout(ctx context.Context,
 	if err := ctx.Err(); err != nil {
 		return domain.ChannelConfigSnapshot{}, err
 	}
-	var version int64
-	err := s.db.QueryRowContext(ctx, "SELECT config_version FROM notification_channel_config_versions WHERE channel_ref = ? ORDER BY config_version DESC LIMIT 1", subscription.ChannelRef).Scan(&version)
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.ChannelConfigSnapshot{}, application.ErrChannelConfigNotFound
-	}
-	if err != nil {
-		return domain.ChannelConfigSnapshot{}, fmt.Errorf("notification storage: select latest channel config version: %w", err)
-	}
-	return application.LoadChannelConfigSnapshot(ctx, s.repository, subscription.ChannelRef, version)
+	return application.LoadChannelConfigSnapshot(ctx, s.repository, subscription.ChannelRef)
 }
 
-// MySQLFanoutTemplateVersionSelector selects the greatest current template version for an event type.
-type MySQLFanoutTemplateVersionSelector struct {
+// MySQLFanoutTemplateSelector 确认当前模板存在且事件类型匹配。
+type MySQLFanoutTemplateSelector struct {
 	db         *sql.DB
 	repository template.Repository
 }
 
-func NewMySQLFanoutTemplateVersionSelector(db *sql.DB, repository template.Repository) (*MySQLFanoutTemplateVersionSelector, error) {
+func NewMySQLFanoutTemplateSelector(db *sql.DB, repository template.Repository) (*MySQLFanoutTemplateSelector, error) {
 	if db == nil || repository == nil {
 		return nil, errors.New("notification storage: template selector requires database and repository")
 	}
-	return &MySQLFanoutTemplateVersionSelector{db: db, repository: repository}, nil
+	return &MySQLFanoutTemplateSelector{db: db, repository: repository}, nil
 }
 
-func (s *MySQLFanoutTemplateVersionSelector) ResolveForFanout(ctx context.Context, templateID, eventType string) (int64, error) {
+func (s *MySQLFanoutTemplateSelector) ResolveForFanout(ctx context.Context, templateID, eventType string) error {
 	if s == nil || s.db == nil || s.repository == nil || ctx == nil ||
 		templateID == "" || eventType == "" {
-		return 0, template.ErrUnknownTemplate
+		return template.ErrUnknownTemplate
 	}
 	if err := ctx.Err(); err != nil {
-		return 0, err
+		return err
 	}
-	var version int64
-	err := s.db.QueryRowContext(ctx, "SELECT version FROM notification_template_versions WHERE template_id = ? AND event_type = ? ORDER BY version DESC LIMIT 1", templateID, eventType).Scan(&version)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, template.ErrUnknownTemplate
-	}
+	definition, _, found, err := s.repository.Get(ctx, templateID)
 	if err != nil {
-		return 0, fmt.Errorf("notification storage: select latest compatible template version: %w", err)
+		return err
 	}
-	definition, _, found, err := s.repository.Get(ctx, templateID, version)
-	if err != nil {
-		return 0, err
+	if !found || definition.TemplateID != templateID || definition.EventType != eventType {
+		return template.ErrUnknownTemplate
 	}
-	if !found || definition.TemplateID != templateID || definition.Version != version ||
-		definition.EventType != eventType {
-		return 0, template.ErrRepositoryDigestMismatch
-	}
-	return version, nil
+	return nil
 }
 
 var _ application.FanoutChannelConfigSelector = (*MySQLFanoutChannelConfigSelector)(nil)
-var _ application.FanoutTemplateVersionSelector = (*MySQLFanoutTemplateVersionSelector)(nil)
+var _ application.FanoutTemplateSelector = (*MySQLFanoutTemplateSelector)(nil)

@@ -79,7 +79,7 @@ func TestValidDataPolicyRefRegistersOrderBookDataClass(t *testing.T) {
 	}
 }
 
-func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
+func TestDecodePolicyRecordForCrossSectionalResearch(t *testing.T) {
 	now := time.Date(2026, 12, 27, 8, 0, 0, 0, time.UTC)
 	payload, err := json.Marshal(DataAccessPolicy{
 		Status:          PolicyApproved,
@@ -92,18 +92,17 @@ func TestDecodePolicyVersionForCrossSectionalResearch(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(payload)
-	version := PolicyVersion{
-		PolicyType:    DataAccessPolicyType,
-		PolicyRef:     CrossSectionalResearchPolicyRef,
-		PolicyVersion: "research-v1",
-		Payload:       payload,
-		PayloadHash:   hex.EncodeToString(sum[:]),
-		CreatedAt:     now,
+	record := PolicyRecord{
+		PolicyType:  DataAccessPolicyType,
+		PolicyRef:   CrossSectionalResearchPolicyRef,
+		Payload:     payload,
+		PayloadHash: hex.EncodeToString(sum[:]),
+		UpdatedAt:   now,
 	}
-	if _, err := DecodePolicyVersionFor(version, CrossSectionalResearchPolicyRef); err != nil {
+	if _, err := DecodePolicyRecordFor(record, CrossSectionalResearchPolicyRef); err != nil {
 		t.Fatalf("cross-sectional policy should decode under its own ref: %v", err)
 	}
-	if _, err := DecodePolicyVersionFor(version, DailyBarsPolicyRef); !errors.Is(err, ErrPolicyInvalid) {
+	if _, err := DecodePolicyRecordFor(record, DailyBarsPolicyRef); !errors.Is(err, ErrPolicyInvalid) {
 		t.Fatalf("cross-sectional policy must not decode as daily-bars policy, got %v", err)
 	}
 }

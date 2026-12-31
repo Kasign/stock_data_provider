@@ -33,8 +33,7 @@ const (
 var (
 	ErrInvalidTemplateLimits      = errors.New("notification: invalid template limits")
 	ErrInvalidTemplateDefinition  = errors.New("notification: invalid template definition")
-	ErrTemplateImmutable          = errors.New("notification: template version is immutable")
-	ErrUnknownTemplate            = errors.New("notification: unknown template version")
+	ErrUnknownTemplate            = errors.New("notification: unknown template")
 	ErrTemplateEventMismatch      = errors.New("notification: template event type mismatch")
 	ErrTemplateVariableNotAllowed = errors.New("notification: template variable is not allowlisted")
 	ErrUnusedTemplateBinding      = errors.New("notification: unused template variable binding")
@@ -58,21 +57,15 @@ func (l Limits) Validate() error {
 	return nil
 }
 
-// Definition binds one immutable template version to one event type.
-// VariableBindings maps a template variable name to a JSON Pointer relative to payload.
+// Definition 绑定当前模板定义与一个事件类型。
+// VariableBindings 把模板变量名映射到相对 payload 的 JSON Pointer。
 type Definition struct {
 	TemplateID       string            `json:"template_id"`
-	Version          int64             `json:"version"`
 	EventType        string            `json:"event_type"`
 	Format           Format            `json:"format"`
 	SubjectTemplate  string            `json:"subject_template,omitempty"`
 	BodyTemplate     string            `json:"body_template"`
 	VariableBindings map[string]string `json:"variable_bindings"`
-}
-
-type templateKey struct {
-	id      string
-	version int64
 }
 
 type compiledTemplate struct {
@@ -86,14 +79,14 @@ type compiledTemplate struct {
 type Registry struct {
 	mu        sync.RWMutex
 	limits    Limits
-	templates map[templateKey]*compiledTemplate
+	templates map[string]*compiledTemplate
 }
 
 func NewRegistry(limits Limits) (*Registry, error) {
 	if err := limits.Validate(); err != nil {
 		return nil, err
 	}
-	return &Registry{limits: limits, templates: make(map[templateKey]*compiledTemplate)}, nil
+	return &Registry{limits: limits, templates: make(map[string]*compiledTemplate)}, nil
 }
 
 func (r *Registry) Register(definition Definition) (string, error) {
@@ -112,33 +105,27 @@ func (r *Registry) Register(definition Definition) (string, error) {
 		return "", err
 	}
 
-	key := templateKey{id: definition.TemplateID, version: definition.Version}
+	// 当前模板直接覆盖：同一 template_id 只保留最新定义。
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if existing, ok := r.templates[key]; ok {
-		if existing.digest != digest {
-			return "", ErrTemplateImmutable
-		}
-		return digest, nil
-	}
-	r.templates[key] = compiled
+	r.templates[definition.TemplateID] = compiled
 	return digest, nil
 }
 
-func (r *Registry) Digest(templateID string, version int64) (string, bool) {
+func (r *Registry) Digest(templateID string) (string, bool) {
 	if r == nil {
 		return "", false
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	compiled, ok := r.templates[templateKey{id: templateID, version: version}]
+	compiled, ok := r.templates[templateID]
 	if !ok {
 		return "", false
 	}
 	return compiled.digest, true
 }
 
-func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templateID string, version int64) (domain.RenderedContent, error) {
+func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templateID string) (domain.RenderedContent, error) {
 	var result domain.RenderedContent
 	if r == nil {
 		return result, ErrInvalidTemplateLimits
@@ -151,7 +138,7 @@ func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templ
 	}
 
 	r.mu.RLock()
-	compiled, ok := r.templates[templateKey{id: templateID, version: version}]
+	compiled, ok := r.templates[templateID]
 	r.mu.RUnlock()
 	if !ok {
 		return result, ErrUnknownTemplate
@@ -209,7 +196,6 @@ func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templ
 
 	result = domain.RenderedContent{
 		TemplateID:              templateID,
-		TemplateVersion:         version,
 		TemplateDigest:          compiled.digest,
 		EventPayloadFingerprint: event.PayloadFingerprint,
 		Format:                  compiled.definition.Format,
@@ -222,7 +208,6 @@ func (r *Registry) Render(ctx context.Context, event domain.EventEnvelope, templ
 func ValidateDefinition(definition Definition, limits Limits) error {
 	if strings.TrimSpace(definition.TemplateID) == "" || definition.TemplateID != strings.TrimSpace(definition.TemplateID) ||
 		len(definition.TemplateID) > 128 || len(definition.EventType) > 128 ||
-		definition.Version <= 0 ||
 		strings.TrimSpace(definition.EventType) == "" || definition.EventType != strings.TrimSpace(definition.EventType) ||
 		definition.BodyTemplate == "" ||
 		(definition.Format != FormatText && definition.Format != FormatHTML) {

@@ -12,14 +12,11 @@ import (
 )
 
 type deliveryPlanKey struct {
-	sourceModule         string
-	eventID              string
-	subscriptionID       string
-	subscriptionVersion  int64
-	channelRef           string
-	channelConfigVersion int64
-	templateID           string
-	templateVersion      int64
+	sourceModule   string
+	eventID        string
+	subscriptionID string
+	channelRef     string
+	templateID     string
 }
 
 type memoryDeliveryPlans struct {
@@ -35,9 +32,9 @@ func newMemoryDeliveryPlans() *memoryDeliveryPlans {
 func deliveryPlanKeyFor(plan domain.DeliveryPlan) deliveryPlanKey {
 	return deliveryPlanKey{
 		sourceModule: plan.SourceModule, eventID: plan.EventID,
-		subscriptionID: plan.SubscriptionID, subscriptionVersion: plan.SubscriptionVersion,
-		channelRef: plan.ChannelRef, channelConfigVersion: plan.ChannelConfigVersion,
-		templateID: plan.TemplateID, templateVersion: plan.TemplateVersion,
+		subscriptionID: plan.SubscriptionID,
+		channelRef:     plan.ChannelRef,
+		templateID:     plan.TemplateID,
 	}
 }
 
@@ -69,11 +66,8 @@ func (m *memoryDeliveryPlans) CreateOrGet(_ context.Context, plan domain.Deliver
 func validPlanForRepository() domain.DeliveryPlan {
 	return domain.DeliveryPlan{
 		SourceModule: "quant", EventID: "event-1",
-		SubscriptionID: "sub-1", SubscriptionVersion: 2,
-		ChannelRef: "channel-1", ChannelConfigVersion: 3,
-		TemplateID: "template-1", TemplateVersion: 4,
-		PayloadFingerprint: strings.Repeat("a", 64),
-		DeliveryID:         "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
+		SubscriptionID: "sub-1", ChannelRef: "channel-1", TemplateID: "template-1", PayloadFingerprint: strings.Repeat("a", 64),
+		DeliveryID: "delivery-1", DeliveryIdempotencyKey: "delivery-key-1",
 	}
 }
 

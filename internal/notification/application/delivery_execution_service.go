@@ -111,7 +111,7 @@ func (s *DeliveryExecutionService) Execute(
 		return output, preflightErr
 	}
 
-	content, err := s.renderer.Render(ctx, event, claim.Delivery.TemplateID, claim.Delivery.TemplateVersion)
+	content, err := s.renderer.Render(ctx, event, claim.Delivery.TemplateID)
 	if err != nil {
 		block := DeliveryPreflightResult{Action: DeliveryPreflightBlock, ReasonCode: "template_render_failed"}
 		at, timeErr := s.executionTime()

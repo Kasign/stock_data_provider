@@ -31,7 +31,8 @@ var (
 type dataAuthorizationRef struct {
 	AuthorizationRef    string   `json:"authorization_ref"`
 	PolicyOwner         string   `json:"policy_owner"`
-	PolicyVersion       string   `json:"policy_version"`
+	PolicySnapshotRef   string   `json:"policy_snapshot_ref"`
+	PolicyHash          string   `json:"policy_hash"`
 	Decision            string   `json:"decision"`
 	PurposeCode         string   `json:"purpose_code"`
 	ContentLevel        string   `json:"content_level"`
@@ -51,9 +52,9 @@ type dataAuthorizationPolicySnapshot struct {
 }
 
 type dataAuthorizationPolicyRecord struct {
-	PolicyRef     string `json:"policy_ref"`
-	PolicyType    string `json:"policy_type"`
-	PolicyVersion string `json:"policy_version"`
+	PolicyRef   string `json:"policy_ref"`
+	PolicyType  string `json:"policy_type"`
+	PayloadHash string `json:"payload_hash"`
 }
 
 // DataAuthorizationOwner 是 Data Owner 唯一的授权签发与生产读取边界。
@@ -102,7 +103,7 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 	}
 	// 仓储返回的策略必须真的是所请求的数据类：否则决策会把日线策略绑到别的数据类上，
 	// 虽然读取端还会再拒绝，但决策行本身已经是错的，必须在签发阶段就失败。
-	if current.Version.PolicyRef != policyRef {
+	if current.Record.PolicyRef != policyRef {
 		return "", fmt.Errorf("%w: resolved policy class does not match the requested data class", ErrDataAuthorizationUnavailable)
 	}
 	now := o.now().UTC()
@@ -118,10 +119,10 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 	}
 	authorizationRef := "data_authorization:" + base64.RawURLEncoding.EncodeToString(random)
 	snapshot := dataAuthorizationPolicySnapshot{
-		SnapshotRef: current.Version.PolicyVersion,
+		SnapshotRef: current.Record.PayloadHash,
 		Policies: []dataAuthorizationPolicyRecord{{
-			PolicyType: current.Version.PolicyType, PolicyRef: current.Version.PolicyRef,
-			PolicyVersion: current.Version.PolicyVersion,
+			PolicyType: current.Record.PolicyType, PolicyRef: current.Record.PolicyRef,
+			PayloadHash: current.Record.PayloadHash,
 		}},
 	}
 	snapshotJSON, err := json.Marshal(snapshot)
@@ -130,7 +131,7 @@ func (o *DataAuthorizationOwner) IssueFor(ctx context.Context, snapshotRef, purp
 	}
 	ref := dataAuthorizationRef{
 		AuthorizationRef: authorizationRef,
-		PolicyOwner:      "data", PolicyVersion: current.Version.PolicyVersion,
+		PolicyOwner:      "data", PolicySnapshotRef: current.Record.PayloadHash, PolicyHash: current.Record.PayloadHash,
 		Decision: "allowed", PurposeCode: purpose, ContentLevel: "full",
 		SubjectRef: subjectRef, ResourceRef: snapshotRef,
 		DecidedAt: now.Format(time.RFC3339Nano), ExpiresAt: nil, Conditions: []string{},
@@ -203,7 +204,7 @@ func (o *DataAuthorizationOwner) AuthorizeReadFor(ctx context.Context, authoriza
 	if err != nil {
 		return fmt.Errorf("%w: current policy unavailable: %v", ErrDataAuthorizationUnavailable, err)
 	}
-	if current.Version.PolicyRef != policyRef || current.Version.PolicyVersion != ref.PolicyVersion {
+	if current.Record.PolicyRef != policyRef || ref.PolicySnapshotRef == "" || ref.PolicyHash == "" {
 		return ErrDataAuthorizationDenied
 	}
 	if err := authorization.Evaluate(current.Policy, authorization.AccessRequest{

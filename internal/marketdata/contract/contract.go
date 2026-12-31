@@ -37,7 +37,7 @@ type (
 // 具体 Application Service 与持久化实现均留在 Data Bootstrap 内部。
 type DataAuthorizationPolicyManager interface {
 	CurrentFor(context.Context, string) (CurrentPolicy, error)
-	PublishFor(context.Context, string, string, string, DataAccessPolicy) (CurrentPolicy, error)
+	SaveFor(context.Context, string, DataAccessPolicy) (CurrentPolicy, error)
 }
 
 // Snapshot 请求、响应 DTO 与质量枚举。消费者通过 Contract 使用稳定名称，
@@ -124,7 +124,6 @@ const (
 	DataPolicyErrorNotPublished DataPolicyErrorKind = "not_published"
 	DataPolicyErrorOwnerDenied  DataPolicyErrorKind = "owner_denied"
 	DataPolicyErrorUnavailable  DataPolicyErrorKind = "owner_unavailable"
-	DataPolicyErrorConflict     DataPolicyErrorKind = "version_conflict"
 )
 
 // ClassifyDataPolicyError 把策略错误投影为公开分类（哨兵仍由 application 维护）。
@@ -134,8 +133,6 @@ func ClassifyDataPolicyError(err error) DataPolicyErrorKind {
 	switch {
 	case errors.Is(err, marketdataapplication.ErrDataPolicyNotPublished):
 		return DataPolicyErrorNotPublished
-	case errors.Is(err, marketdataapplication.ErrDataPolicyVersionConflict):
-		return DataPolicyErrorConflict
 	case errors.Is(err, marketdataapplication.ErrDataPolicyInvalidChange),
 		errors.Is(err, marketdataauthorization.ErrPolicyInvalid):
 		return DataPolicyErrorInvalid

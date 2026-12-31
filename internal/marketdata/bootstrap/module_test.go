@@ -86,8 +86,8 @@ func TestNewWithResourcesRejectsMissingSharedInfrastructure(t *testing.T) {
 
 func TestSchemaStatementsAvailableWithoutStorage(t *testing.T) {
 	statements := repository.SchemaStatements()
-	if len(statements) != 25 {
-		t.Fatalf("MarketData schema statement count = %d, want 25", len(statements))
+	if len(statements) != 19 {
+		t.Fatalf("MarketData schema statement count = %d, want 19", len(statements))
 	}
 	var hasSnapshotPayloadKind, hasBuiltInPolicy bool
 	for _, statement := range statements {

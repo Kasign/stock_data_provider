@@ -12,7 +12,7 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
 
-// MySQLSubscriptionRepository 保存不可变 Subscription 版本，并借助行锁实现版本 CAS。
+// MySQLSubscriptionRepository 保存当前 Subscription 定义；编辑直接覆盖当前行。
 type MySQLSubscriptionRepository struct {
 	db              *sql.DB
 	eventTypes      domain.EventTypeLookup
@@ -42,7 +42,7 @@ func normalizeSubscriptionDatabaseTimes(value domain.Subscription) domain.Subscr
 }
 
 const subscriptionSelect = `SELECT
-	subscription_id, owner_ref, version, status, event_type,
+	subscription_id, owner_ref, status, event_type,
 	filters,
 	channel_ref, template_id,
 	DATE_FORMAT(created_at, '%Y-%m-%d %H:%i:%s.%f'),
@@ -60,7 +60,7 @@ func scanSubscription(row subscriptionScanner) (domain.Subscription, error) {
 	var filters []byte
 	var createdAt, updatedAt, effectiveAt []byte
 	if err := row.Scan(
-		&result.SubscriptionID, &result.OwnerRef, &result.Version, &status, &result.EventType,
+		&result.SubscriptionID, &result.OwnerRef, &status, &result.EventType,
 		&filters,
 		&result.ChannelRef, &result.TemplateID, &createdAt, &updatedAt, &effectiveAt,
 	); err != nil {
@@ -97,9 +97,6 @@ func (r *MySQLSubscriptionRepository) Create(ctx context.Context, subscription d
 	if r == nil || r.db == nil || ctx == nil {
 		return errors.New("notification storage: repository is not configured")
 	}
-	if subscription.Version != 1 {
-		return domain.ErrSubscriptionVersionConflict
-	}
 	// Validate the caller's original offsets before database precision/UTC normalization.
 	if err := r.validate(subscription); err != nil {
 		return err
@@ -115,17 +112,17 @@ func (r *MySQLSubscriptionRepository) Create(ctx context.Context, subscription d
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO notification_subscriptions (
-		subscription_id, version, revision_id, owner_ref, status, event_type,
+		subscription_id, revision_id, owner_ref, status, event_type,
 		filters, channel_ref, template_id,
 		created_at, updated_at, effective_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		subscription.SubscriptionID, subscription.Version, revision, subscription.OwnerRef,
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		subscription.SubscriptionID, revision, subscription.OwnerRef,
 		string(subscription.Status), subscription.EventType,
 		nullableJSON(subscription.Filters), subscription.ChannelRef, subscription.TemplateID, subscription.CreatedAt.UTC(),
 		subscription.UpdatedAt.UTC(), subscription.EffectiveAt.UTC(),
 	)
 	if isMySQLDuplicateKey(err) {
-		return domain.ErrSubscriptionVersionConflict
+		return domain.ErrSubscriptionAlreadyExists
 	}
 	if err != nil {
 		return fmt.Errorf("notification storage: create subscription: %w", err)
@@ -136,19 +133,19 @@ func (r *MySQLSubscriptionRepository) Create(ctx context.Context, subscription d
 	return nil
 }
 
-func (r *MySQLSubscriptionRepository) GetLatest(
+func (r *MySQLSubscriptionRepository) Get(
 	ctx context.Context, subscriptionID string,
 ) (domain.Subscription, bool, error) {
 	if r == nil || r.db == nil || ctx == nil || subscriptionID == "" {
 		return domain.Subscription{}, false, errors.New("notification storage: repository or subscription id is invalid")
 	}
 	result, err := scanSubscription(r.db.QueryRowContext(ctx, subscriptionSelect+`
-		WHERE subscription_id = ? ORDER BY version DESC LIMIT 1`, subscriptionID))
+		WHERE subscription_id = ?`, subscriptionID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Subscription{}, false, nil
 	}
 	if err != nil {
-		return domain.Subscription{}, false, fmt.Errorf("notification storage: get latest subscription: %w", err)
+		return domain.Subscription{}, false, fmt.Errorf("notification storage: get subscription: %w", err)
 	}
 	if err := r.validate(result); err != nil {
 		return domain.Subscription{}, false, fmt.Errorf("notification storage: persisted subscription is invalid: %w", err)
@@ -156,14 +153,11 @@ func (r *MySQLSubscriptionRepository) GetLatest(
 	return cloneStoredSubscription(result), true, nil
 }
 
-func (r *MySQLSubscriptionRepository) AppendVersion(
-	ctx context.Context, expectedVersion int64, next domain.Subscription,
+func (r *MySQLSubscriptionRepository) Update(
+	ctx context.Context, next domain.Subscription,
 ) error {
 	if r == nil || r.db == nil || ctx == nil {
 		return errors.New("notification storage: repository is not configured")
-	}
-	if expectedVersion < 1 {
-		return domain.ErrSubscriptionVersionConflict
 	}
 	// Reject non-UTC caller input before normalization can erase its original offset.
 	if err := r.validate(next); err != nil {
@@ -172,48 +166,41 @@ func (r *MySQLSubscriptionRepository) AppendVersion(
 	next = normalizeSubscriptionDatabaseTimes(next)
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted})
 	if err != nil {
-		return fmt.Errorf("notification storage: begin subscription version: %w", err)
+		return fmt.Errorf("notification storage: begin subscription update: %w", err)
 	}
 	defer tx.Rollback()
 
 	previous, err := scanSubscription(tx.QueryRowContext(ctx, subscriptionSelect+`
-		WHERE subscription_id = ? ORDER BY version DESC LIMIT 1 FOR UPDATE`, next.SubscriptionID))
+		WHERE subscription_id = ? FOR UPDATE`, next.SubscriptionID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.ErrSubscriptionVersionConflict
+		return domain.ErrSubscriptionNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("notification storage: lock latest subscription: %w", err)
-	}
-	if previous.Version != expectedVersion {
-		return domain.ErrSubscriptionVersionConflict
+		return fmt.Errorf("notification storage: lock subscription: %w", err)
 	}
 	if err := r.validate(previous); err != nil {
-		return fmt.Errorf("notification storage: previous subscription version is invalid: %w", err)
+		return fmt.Errorf("notification storage: previous subscription is invalid: %w", err)
 	}
-	if err := domain.ValidateSubscriptionVersion(previous, next); err != nil {
+	if err := domain.ValidateSubscriptionUpdate(previous, next); err != nil {
 		return err
 	}
 	revision, err := allocateSubscriptionRevision(ctx, tx)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO notification_subscriptions (
-		subscription_id, version, revision_id, owner_ref, status, event_type,
-		filters, channel_ref, template_id,
-		created_at, updated_at, effective_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		next.SubscriptionID, next.Version, revision, next.OwnerRef, string(next.Status), next.EventType,
-		nullableJSON(next.Filters), next.ChannelRef, next.TemplateID, next.CreatedAt.UTC(),
-		next.UpdatedAt.UTC(), next.EffectiveAt.UTC(),
+	_, err = tx.ExecContext(ctx, `UPDATE notification_subscriptions SET
+		revision_id = ?, status = ?, event_type = ?, filters = ?,
+		channel_ref = ?, template_id = ?, updated_at = ?, effective_at = ?
+		WHERE subscription_id = ?`,
+		revision, string(next.Status), next.EventType, nullableJSON(next.Filters),
+		next.ChannelRef, next.TemplateID, next.UpdatedAt.UTC(), next.EffectiveAt.UTC(),
+		next.SubscriptionID,
 	)
-	if isMySQLDuplicateKey(err) {
-		return domain.ErrSubscriptionVersionConflict
-	}
 	if err != nil {
-		return fmt.Errorf("notification storage: append subscription version: %w", err)
+		return fmt.Errorf("notification storage: update subscription: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("%w: notification storage: commit subscription version: %w", application.ErrPersistenceOutcomeUnknown, err)
+		return fmt.Errorf("%w: notification storage: commit subscription update: %w", application.ErrPersistenceOutcomeUnknown, err)
 	}
 	return nil
 }
@@ -240,7 +227,7 @@ func allocateSubscriptionRevision(ctx context.Context, tx *sql.Tx) (int64, error
 }
 
 // ListActiveAtRevision 使用修订高水位和 keyset 游标返回稳定页面。
-// 必须先选每个 Subscription 在快照内的最新版本，再过滤 active/event_type。
+// 每个订阅只保存当前定义；Fan-out 快照只包含 revision_id 不超过高水位的当前行。
 func (r *MySQLSubscriptionRepository) ListActiveAtRevision(
 	ctx context.Context,
 	eventType string,
@@ -253,7 +240,7 @@ func (r *MySQLSubscriptionRepository) ListActiveAtRevision(
 		return nil, errors.New("notification storage: invalid subscription page query")
 	}
 	rows, err := r.db.QueryContext(ctx, `SELECT
-		s.subscription_id, s.owner_ref, s.version, s.status, s.event_type,
+		s.subscription_id, s.owner_ref, s.status, s.event_type,
 		s.filters,
 		s.channel_ref, s.template_id,
 		DATE_FORMAT(s.created_at, '%Y-%m-%d %H:%i:%s.%f'),
@@ -261,17 +248,10 @@ func (r *MySQLSubscriptionRepository) ListActiveAtRevision(
 		DATE_FORMAT(s.effective_at, '%Y-%m-%d %H:%i:%s.%f')
 		FROM notification_subscriptions s
 		WHERE s.subscription_id > ? AND s.revision_id <= ?
-			AND NOT EXISTS (
-				SELECT 1 FROM notification_subscriptions newer
-				WHERE newer.subscription_id = s.subscription_id
-					AND newer.revision_id <= ?
-					AND (newer.revision_id > s.revision_id
-						OR (newer.revision_id = s.revision_id AND newer.version > s.version))
-			)
 			AND s.event_type = ? AND s.status = 'active'
 		ORDER BY s.subscription_id
 		LIMIT ?`,
-		afterSubscriptionID, snapshotRevision, snapshotRevision, eventType, limit,
+		afterSubscriptionID, snapshotRevision, eventType, limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("notification storage: list active subscriptions at revision: %w", err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -12,21 +13,26 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
+func testPolicyHash(value any) string {
+	payload, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+	return domain.HashNewsPolicyPayload(payload)
+}
+
 type memoryIdentityRepository struct {
-	credentials                   []domain.IdentityCredential
-	observations                  []domain.Observation
-	items                         []string
-	newsItems                     []domain.NewsItem
-	versions                      []domain.NewsItemVersion
-	failAppend                    bool
-	failAppendVersion             bool
-	sourcePolicy                  domain.SourcePolicy
-	sourcePolicyVersionID         string
-	endpointPolicy                *domain.EndpointPolicy
-	endpointPolicyVersionID       string
-	providerOutputPolicy          domain.ProviderOutputPolicy
-	providerOutputPolicyRef       string
-	providerOutputPolicyVersionID string
+	credentials             []domain.IdentityCredential
+	observations            []domain.Observation
+	items                   []string
+	newsItems               []domain.NewsItem
+	versions                []domain.NewsItemVersion
+	failAppend              bool
+	failAppendVersion       bool
+	sourcePolicy            domain.SourcePolicy
+	endpointPolicy          *domain.EndpointPolicy
+	providerOutputPolicy    domain.ProviderOutputPolicy
+	providerOutputPolicyRef string
 }
 
 type memoryIdentityTransaction struct{ repository *memoryIdentityRepository }
@@ -49,23 +55,31 @@ func (r *memoryIdentityRepository) WithinIdentityTransaction(ctx context.Context
 }
 
 func (tx memoryIdentityTransaction) LockCurrentIngestPolicies(
-	_ context.Context, sourceID, sourceVersionID, endpointID, endpointVersionID, providerRef, providerVersion string,
-) (domain.SourcePolicy, *domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
+	_ context.Context, sourceID, endpointID, providerRef string,
+) (LockedIngestPolicies, error) {
 	r := tx.repository
-	providerOnly := sourceID == "" && sourceVersionID == "" && endpointID == "" && endpointVersionID == "" && providerRef != "" && providerVersion != ""
-	if r == nil || (!providerOnly && (sourceID == "" || endpointID == "")) ||
-		(!providerOnly && (r.sourcePolicyVersionID != sourceVersionID || r.endpointPolicyVersionID != endpointVersionID)) ||
-		r.providerOutputPolicyRef != providerRef || r.providerOutputPolicyVersionID != providerVersion {
-		return domain.SourcePolicy{}, nil, nil, ErrSourcePersistencePolicyUnavailable
+	providerOnly := sourceID == "" && endpointID == "" && providerRef != ""
+	if r == nil || (!providerOnly && (sourceID == "" || endpointID == "")) {
+		return LockedIngestPolicies{}, ErrSourcePersistencePolicyUnavailable
 	}
-	if providerRef == "" {
-		return r.sourcePolicy, r.endpointPolicy, nil, nil
+	if providerRef != "" && r.providerOutputPolicyRef != providerRef {
+		return LockedIngestPolicies{}, ErrSourcePersistencePolicyUnavailable
 	}
-	p := r.providerOutputPolicy
-	if providerOnly {
-		return domain.SourcePolicy{}, nil, &p, nil
+	result := LockedIngestPolicies{}
+	if !providerOnly {
+		result.SourcePolicy = r.sourcePolicy
+		result.SourcePolicyHash = testPolicyHash(r.sourcePolicy)
+		result.EndpointPolicy = r.endpointPolicy
+		if r.endpointPolicy != nil {
+			result.EndpointPolicyHash = testPolicyHash(*r.endpointPolicy)
+		}
 	}
-	return r.sourcePolicy, r.endpointPolicy, &p, nil
+	if providerRef != "" {
+		policy := r.providerOutputPolicy
+		result.ProviderPolicy = &policy
+		result.ProviderOutputPolicyHash = testPolicyHash(policy)
+	}
+	return result, nil
 }
 
 func (tx memoryIdentityTransaction) FindNewsItemByCanonicalURL(_ context.Context, canonicalURL, hash string) (domain.NewsItem, bool, error) {
@@ -246,7 +260,7 @@ func TestIngestCandidateIdempotentReplayReturnsOnlyItsExactHistoricalVersion(t *
 
 func identityTrace() ObservationPolicyTrace {
 	now := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
-	return ObservationPolicyTrace{SourcePolicyVersionID: "source-policy-v1", PolicyEvaluatedAt: now, Retention: time.Hour}
+	return ObservationPolicyTrace{SourcePolicyHash: "b6112f60d206fe384a939d855db79c43eff1b3d9c4b63c7e6dc46cfb19e2cd16", PolicyEvaluatedAt: now, Retention: time.Hour}
 }
 
 func identityURLPolicy() domain.SourceURLPolicy {
@@ -339,7 +353,7 @@ func TestSearchProviderObservationPreservesExistingPublisherContent(t *testing.T
 	}
 
 	searchTrace := ObservationPolicyTrace{
-		ProviderOutputPolicyRef: "brave-output", ProviderOutputPolicyVersionID: "policy-v1",
+		ProviderOutputPolicyRef: "brave-output", ProviderOutputPolicyHash: "72993b6cb83904d39a8c73bd0651aa6251288ede5dbc2c7bcbdc54cc5bbf5d77",
 		PolicyEvaluatedAt: publishedAt.Add(time.Hour), Retention: time.Hour,
 		PreserveExistingContent: true,
 	}
@@ -425,9 +439,9 @@ func TestIngestCandidateRejectsURLAndNativeIDPointingToDifferentItems(t *testing
 
 func TestIngestCandidateDoesNotCreateItemWithoutIdentity(t *testing.T) {
 	repository := &memoryIdentityRepository{}
-	observation, err := newCandidateIngest(repository, func() string { return "unidentified" }).executeUnscoped(
+	observation, err := newCandidateIngest(repository, func() string { return "unidentified" }).executeWithPolicyTrace(
 		context.Background(), "source-1", "unidentified-key",
-		domain.Candidate{Title: "unidentified"}, domain.SourceURLPolicy{})
+		domain.Candidate{Title: "unidentified"}, domain.SourceURLPolicy{}, identityTrace())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,13 +584,13 @@ func TestIngestCandidateRejectsReplayAfterObservationPayloadPurge(t *testing.T) 
 	repository := &memoryIdentityRepository{}
 	usecase := newCandidateIngest(repository, func() string { return "purged" })
 	candidate := domain.Candidate{SourceItemID: "item-1", Title: "private"}
-	if _, err := usecase.executeUnscoped(context.Background(), "source-1", "purged-key", candidate, domain.SourceURLPolicy{}); err != nil {
+	if _, err := usecase.executeWithPolicyTrace(context.Background(), "source-1", "purged-key", candidate, domain.SourceURLPolicy{}, identityTrace()); err != nil {
 		t.Fatal(err)
 	}
 	purgedAt := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	repository.observations[0].Candidate = domain.Candidate{}
 	repository.observations[0].PayloadPurgedAt = &purgedAt
-	_, err := usecase.executeUnscoped(context.Background(), "source-1", "purged-key", candidate, domain.SourceURLPolicy{})
+	_, err := usecase.executeWithPolicyTrace(context.Background(), "source-1", "purged-key", candidate, domain.SourceURLPolicy{}, identityTrace())
 	if !errors.Is(err, ErrIdentityTransaction) || !errors.Is(err, ErrObservationPayloadPurged) {
 		t.Fatalf("err=%v", err)
 	}
@@ -588,10 +602,10 @@ func TestIngestCandidateRejectsReplayAfterObservationPayloadPurge(t *testing.T) 
 func TestIngestCandidateRejectsIdempotencyKeyPayloadReuse(t *testing.T) {
 	repository := &memoryIdentityRepository{}
 	usecase := newCandidateIngest(repository, func() string { return "fixed" })
-	if _, err := usecase.executeUnscoped(context.Background(), "source-1", "same-key", domain.Candidate{SourceItemID: "item-1"}, domain.SourceURLPolicy{}); err != nil {
+	if _, err := usecase.executeWithPolicyTrace(context.Background(), "source-1", "same-key", domain.Candidate{SourceItemID: "item-1"}, domain.SourceURLPolicy{}, identityTrace()); err != nil {
 		t.Fatal(err)
 	}
-	_, err := usecase.executeUnscoped(context.Background(), "source-1", "same-key", domain.Candidate{SourceItemID: "item-2"}, domain.SourceURLPolicy{})
+	_, err := usecase.executeWithPolicyTrace(context.Background(), "source-1", "same-key", domain.Candidate{SourceItemID: "item-2"}, domain.SourceURLPolicy{}, identityTrace())
 	if !errors.Is(err, ErrIdentityTransaction) || !errors.Is(err, ErrObservationIdempotencyConflict) {
 		t.Fatalf("err=%v", err)
 	}
@@ -604,8 +618,8 @@ func TestIngestCandidatePropagatesCancellationAfterTransactionCommit(t *testing.
 	ctx, cancel := context.WithCancel(context.Background())
 	repository := &memoryIdentityRepository{}
 	wrapped := cancelAfterIdentityTransactionRepository{inner: repository, cancel: cancel}
-	_, err := newCandidateIngest(wrapped, func() string { return "cancel" }).executeUnscoped(
-		ctx, "source-1", "cancel-key", domain.Candidate{SourceItemID: "item-1"}, domain.SourceURLPolicy{})
+	_, err := newCandidateIngest(wrapped, func() string { return "cancel" }).executeWithPolicyTrace(
+		ctx, "source-1", "cancel-key", domain.Candidate{SourceItemID: "item-1"}, domain.SourceURLPolicy{}, identityTrace())
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
@@ -632,20 +646,17 @@ func canonicalHashForTest(value string) string {
 
 func TestMemoryIdentityTransactionLocksProviderOnlyPolicy(t *testing.T) {
 	repository := &memoryIdentityRepository{
-		providerOutputPolicy:          domain.ProviderOutputPolicy{Status: domain.AuthorizationApproved},
-		providerOutputPolicyRef:       "provider-ref",
-		providerOutputPolicyVersionID: "provider-v1",
+		providerOutputPolicy:    domain.ProviderOutputPolicy{Status: domain.AuthorizationApproved},
+		providerOutputPolicyRef: "provider-ref",
 	}
 	err := repository.WithinIdentityTransaction(context.Background(), func(tx IdentityTransaction) error {
 		policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 		if !ok {
 			t.Fatal("identity transaction does not expose policy locking")
 		}
-		_, endpoint, provider, lockErr := policyTx.LockCurrentIngestPolicies(
-			context.Background(), "", "", "", "", "provider-ref", "provider-v1",
-		)
-		if lockErr != nil || endpoint != nil || provider == nil || provider.Status != domain.AuthorizationApproved {
-			t.Fatalf("provider-only policy lock failed: endpoint=%+v provider=%+v err=%v", endpoint, provider, lockErr)
+		locked, lockErr := policyTx.LockCurrentIngestPolicies(context.Background(), "", "", "provider-ref")
+		if lockErr != nil || locked.EndpointPolicy != nil || locked.ProviderPolicy == nil || locked.ProviderPolicy.Status != domain.AuthorizationApproved {
+			t.Fatalf("provider-only policy lock failed: locked=%+v err=%v", locked, lockErr)
 		}
 		return nil
 	})

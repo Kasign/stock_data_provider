@@ -40,25 +40,21 @@ var (
 // SourceEndpointRegistration 是组合根提供的已登记来源入口快照。
 // SourcePolicy 是发布者级默认授权；EndpointPolicy 仅表达入口级差异。
 type SourceEndpointRegistration struct {
-	SourceID                string
-	EndpointID              string
-	Enabled                 bool
-	URL                     string
-	PublisherName           string
-	PublisherDomain         string
-	AccessMethod            domain.AccessMethod
-	SourcePolicy            domain.SourcePolicy
-	SourcePolicyVersionID   string
-	EndpointPolicy          *domain.EndpointPolicy
-	EndpointPolicyVersionID string
-	// ProviderCode/ProviderOutputPolicyRef/ProviderOutputPolicyVersionID 是
-	// official_api 直接来源自身的输出策略绑定。三者必须同时存在或同时为空；
-	// 为空时沿用既有直接来源语义，不写入 Provider 授权痕迹。
-	ProviderCode                  string
-	ProviderOutputPolicyRef       string
-	ProviderOutputPolicyVersionID string
-	URLPolicy                     domain.SourceURLPolicy
-	MaxResponseBytes              int64
+	SourceID        string
+	EndpointID      string
+	Enabled         bool
+	URL             string
+	PublisherName   string
+	PublisherDomain string
+	AccessMethod    domain.AccessMethod
+	SourcePolicy    domain.SourcePolicy
+	EndpointPolicy  *domain.EndpointPolicy
+	// ProviderCode/ProviderOutputPolicyRef 是 official_api 直接来源自身的输出策略绑定。
+	// 二者必须同时存在或同时为空；为空时沿用既有直接来源语义，不写入 Provider 授权痕迹。
+	ProviderCode            string
+	ProviderOutputPolicyRef string
+	URLPolicy               domain.SourceURLPolicy
+	MaxResponseBytes        int64
 	// RequestParams 是 official_api 启动时锁定的固定 POST 表单参数。
 	// 运行时调用方不可注入或覆盖；为 nil/空时 official_api 采集 fail-closed。
 	// RSS/LicensedFeed 路径不使用该字段。
@@ -112,18 +108,18 @@ type CollectedSourceEntry struct {
 
 // collectionSeal 绑定完整采集结果，防止调用方修改已采集的策略版本或候选载荷。
 type CollectSourceResult struct {
-	collectionSeal          [sha256.Size]byte
-	CollectionPurpose       domain.Purpose
-	SourceID                string
-	EndpointID              string
-	SourcePolicyVersionID   string
-	EndpointPolicyVersionID string
-	PolicyEvaluatedAt       time.Time
-	FeedFormat              parser.FeedFormat
-	FeedTitle               string
-	ObservedAt              time.Time
-	FetchedAt               time.Time
-	NormalizedAt            time.Time
+	collectionSeal     [sha256.Size]byte
+	CollectionPurpose  domain.Purpose
+	SourceID           string
+	EndpointID         string
+	SourcePolicyHash   string
+	EndpointPolicyHash string
+	PolicyEvaluatedAt  time.Time
+	FeedFormat         parser.FeedFormat
+	FeedTitle          string
+	ObservedAt         time.Time
+	FetchedAt          time.Time
+	NormalizedAt       time.Time
 	// ResponseHash 是本次成功响应原始字节的 SHA-256，小写十六进制。
 	// EvidenceRef 是不含 URL/凭据的内部响应快照定位符；G3 只用于内存资格判定，
 	// 不声称已持久化原始响应，也不生成 available_at。
@@ -261,10 +257,8 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	if officialAPI && len(registration.RequestParams) == 0 {
 		return CollectSourceResult{}, &SourceCollectionError{Code: "source_request_params_missing"}
 	}
-	if strings.TrimSpace(registration.SourcePolicyVersionID) == "" ||
-		(registration.EndpointPolicy != nil && strings.TrimSpace(registration.EndpointPolicyVersionID) == "") ||
-		(registration.EndpointPolicy == nil && strings.TrimSpace(registration.EndpointPolicyVersionID) != "") {
-		return CollectSourceResult{}, &SourceCollectionError{Code: "source_policy_version_reference_invalid"}
+	if registration.SourcePolicy.Status == "" {
+		return CollectSourceResult{}, &SourceCollectionError{Code: "source_policy_reference_invalid"}
 	}
 	urlDecision := domain.EvaluateSourceURL(registration.URL, registration.URLPolicy)
 	if !urlDecision.Allowed {
@@ -283,19 +277,26 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	}
 	sourcePolicy := registration.SourcePolicy
 	endpointPolicy := registration.EndpointPolicy
+	sourcePolicyHash := ""
+	endpointPolicyHash := ""
 	{
-		currentSource, currentEndpoint, resolveErr := u.policyResolver.ResolveCurrentSourceCollectionPolicies(
-			ctx, registration.SourceID, registration.SourcePolicyVersionID,
-			registration.EndpointID, registration.EndpointPolicyVersionID,
+		currentSource, currentSourceHash, currentEndpoint, currentEndpointHash, resolveErr := u.policyResolver.ResolveCurrentSourceCollectionPolicies(
+			ctx, registration.SourceID, registration.EndpointID,
 		)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return CollectSourceResult{}, ctxErr
 		}
-		if resolveErr != nil {
+		if resolveErr != nil || !domain.ValidNewsPolicyHash(currentSourceHash) {
+			return CollectSourceResult{}, &SourceCollectionError{Code: "source_current_policy_unavailable"}
+		}
+		if (registration.EndpointPolicy == nil) != (currentEndpoint == nil) ||
+			(currentEndpoint != nil && !domain.ValidNewsPolicyHash(currentEndpointHash)) {
 			return CollectSourceResult{}, &SourceCollectionError{Code: "source_current_policy_unavailable"}
 		}
 		sourcePolicy = currentSource
 		endpointPolicy = currentEndpoint
+		sourcePolicyHash = currentSourceHash
+		endpointPolicyHash = currentEndpointHash
 	}
 	decision := domain.EvaluateSourceCollectionPolicy(sourcePolicy, endpointPolicy, policyRequest, policyEvaluatedAt)
 	if !decision.Allowed {
@@ -398,18 +399,18 @@ func (u *CollectSource) Execute(ctx context.Context, request CollectSourceReques
 	}
 
 	result := CollectSourceResult{
-		CollectionPurpose:       request.Purpose,
-		SourceID:                request.SourceID,
-		EndpointID:              request.EndpointID,
-		SourcePolicyVersionID:   registration.SourcePolicyVersionID,
-		EndpointPolicyVersionID: registration.EndpointPolicyVersionID,
-		PolicyEvaluatedAt:       policyEvaluatedAt,
-		FeedFormat:              feed.Format,
-		FeedTitle:               feed.Title,
-		FetchedAt:               fetchedAt,
-		ResponseHash:            responseHash,
-		EvidenceRef:             "response-snapshot:" + request.SourceID + "/" + request.EndpointID + "@" + responseHash,
-		Entries:                 make([]CollectedSourceEntry, 0, min(len(feed.Entries), request.MaxEntries)),
+		CollectionPurpose:  request.Purpose,
+		SourceID:           request.SourceID,
+		EndpointID:         request.EndpointID,
+		SourcePolicyHash:   sourcePolicyHash,
+		EndpointPolicyHash: endpointPolicyHash,
+		PolicyEvaluatedAt:  policyEvaluatedAt,
+		FeedFormat:         feed.Format,
+		FeedTitle:          feed.Title,
+		FetchedAt:          fetchedAt,
+		ResponseHash:       responseHash,
+		EvidenceRef:        "response-snapshot:" + request.SourceID + "/" + request.EndpointID + "@" + responseHash,
+		Entries:            make([]CollectedSourceEntry, 0, min(len(feed.Entries), request.MaxEntries)),
 	}
 	for _, entry := range feed.Entries {
 		if err := ctx.Err(); err != nil {
@@ -690,13 +691,13 @@ func sourceTransportRetryable(err error) bool {
 
 func (r CollectSourceResult) ObservationPolicyTrace() ObservationPolicyTrace {
 	trace := ObservationPolicyTrace{
-		SourcePolicyVersionID: r.SourcePolicyVersionID,
-		PolicyEvaluatedAt:     r.PolicyEvaluatedAt,
+		SourcePolicyHash:  r.SourcePolicyHash,
+		PolicyEvaluatedAt: r.PolicyEvaluatedAt,
 	}
-	// EndpointRef 代表经过单独评估的 Endpoint Policy，而不是仅仅存在一个采集入口。
-	if r.EndpointPolicyVersionID != "" {
+	// Endpoint 哈希代表经过单独评估的 Endpoint Policy，而不是仅仅存在一个采集入口。
+	if r.EndpointPolicyHash != "" {
 		trace.EndpointID = r.EndpointID
-		trace.EndpointPolicyVersionID = r.EndpointPolicyVersionID
+		trace.EndpointPolicyHash = r.EndpointPolicyHash
 	}
 	return trace
 }

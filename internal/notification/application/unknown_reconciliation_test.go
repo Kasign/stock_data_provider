@@ -21,8 +21,7 @@ func unknownReconciliationFixture(t *testing.T) (domain.DeliveryRecord, domain.C
 		t.Fatal(err)
 	}
 	channel := domain.ChannelConfigSnapshot{
-		ChannelRef: unknown.ChannelRef, ConfigVersion: unknown.ChannelConfigVersion,
-		ChannelKind: "test", Enabled: true,
+		ChannelRef: unknown.ChannelRef, ChannelKind: "test", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,
 			SupportsDeliveryLookup: domain.CapabilitySupported,

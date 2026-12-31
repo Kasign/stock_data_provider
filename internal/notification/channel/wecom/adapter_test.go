@@ -25,7 +25,7 @@ func (d *stubDoer) Do(request *http.Request) (*http.Response, error) {
 
 func testSnapshot() domain.ChannelConfigSnapshot {
 	return domain.ChannelConfigSnapshot{
-		ChannelRef: "wecom-test", ConfigVersion: 1, ChannelKind: "wecom_group_bot", Enabled: true,
+		ChannelRef: "wecom-test", ChannelKind: "wecom_group_bot", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnsupported,
 			SupportsDeliveryLookup: domain.CapabilityUnsupported,
@@ -39,8 +39,7 @@ func testRequest(format domain.TemplateFormat) domain.ChannelSendRequest {
 	return domain.ChannelSendRequest{
 		DeliveryID: "delivery-1",
 		Content: domain.RenderedContent{
-			TemplateID: "test", TemplateVersion: 1,
-			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
+			TemplateID: "test", TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
 			Format: format, Body: "Notification integration test",
 		},
 	}

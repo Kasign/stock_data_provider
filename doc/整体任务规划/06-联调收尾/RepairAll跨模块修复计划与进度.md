@@ -1,3 +1,27 @@
+## 2026-12-31 News 授权策略改为当前定义
+
+- News 的 Source、Endpoint、Provider Output 策略只保存一份当前定义；保存直接覆盖，不再保留策略历史版本或 current pointer。
+- Schema 使用单表 `news_policies`。Observation 记录采集时载荷哈希；入库核对采集哈希与当前哈希，读取按当前策略重新判定。
+- 相关 News、Server bootstrap、Notification、Data 授权和 Web 管理配置单元测试已通过。MariaDB 集成测试、完整 Test/Race/Vet/CI 和真实部署/Run 仍待执行。
+- 继续保留：Provider `source_version`、News 内容修订、Research 事件/主张/上下文版本、Run/Stage/Delivery CAS、LLM `model_version`、MarketData `rule_version`。
+
+## 2026-12-31 Data 授权策略改为当前定义
+
+- Data 每个数据类只保存一份当前策略；保存直接覆盖，不再保留策略历史版本、current pointer 或发布审计表。
+- HTTP 改为 `PUT /api/owner/data/*-access-policy`，请求体只提交 `policy`。
+- 授权决策冻结当前策略的 `policy_snapshot_ref` 与 `policy_hash`；读取时按当前策略重新判定。
+- GOV-CTR-006 的 AuthorizationRef / PolicySnapshot 改为 `policy_snapshot_ref`、`policy_hash` 和 `payload_hash`。
+- 继续保留：Provider `source_version`、News 内容修订、Run/Stage/Delivery CAS、Research `event_version`、LLM `model_version`、MarketData `rule_version`。
+
+## 2026-12-31 Notification 模板/订阅/渠道改为当前定义
+
+- 模板、订阅和渠道配置只保存当前定义；数据库允许清空重建，编辑直接覆盖，不做历史版本兼容。
+- Delivery 唯一键改为 `(source_module, event_id, subscription_id, channel_ref, template_id)`；发送时读取当前模板和渠道配置。
+- 配置管理 HTTP 改为 PUT 当前资源，去掉 `/versions` 和 `expected_current_version`。
+- 当前 Notification、Quant DTO、Researchflow 契约文档已按最新代码去掉内部技术版本字段。
+- 旧分析结果页和导出不再展示已删除的策略/风险/质量配置版本。
+- 继续保留：Provider `source_version`、News 内容修订、Run/Stage/Delivery CAS、Research `event_version`、LLM `model_version`、MarketData `rule_version`。
+
 ## 2026-12-31 当前契约文档与测试身份清理
 
 - Notification 当前契约文档改为按 `event_type` 注册 Envelope/Payload，指纹不再覆盖 `schema_version`；Subscription 不再要求 `filter_schema_version`。
@@ -5,7 +29,7 @@
 - Scenario Schema 的 QuantResultRef `$ref` 改为当前 `quant-result-ref.schema.json`。
 - Server 卡点中的 Owner 路径改为当前 `/api/owner/...`；模板目录回显当前 `template_ref/output_kind`。
 - Research Event 当前 DTO 不再要求已删除的 `time_normalization_rule_version`。
-- 继续保留：Notification 投递计划冻结的模板/订阅/渠道配置版本、Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS。
+- 继续保留：Provider `source_version`、News 内容修订、Run/Stage CAS。
 
 ## 2026-12-31 RiskDecision 消费者与当前文档路径清理
 
@@ -13,7 +37,7 @@
 - Signal 当前契约删除 `strategy_rule_set_version`。
 - Notification 配置管理文档、Researchflow 迁移盘点和部署清单改为当前 `/api/...` 路径，并去掉请求体中的 `schema_version`。
 - 跨市场 live golden 夹具删除仅用于夹具格式识别的 `schema_version`。
-- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Notification 投递计划冻结的模板/订阅/渠道配置版本。
+- 继续保留：Provider `source_version`、News 内容修订、Run/Stage CAS。
 
 ## 2026-12-31 内部技术版本清理续扫
 
@@ -22,7 +46,7 @@
 - Owner Session Golden 路径去掉 `/api/v1` 前缀；浏览器登录夹具不再携带 `schema_version`。
 - Quant Result 关联契约删除未再读取的 `SchemaVersion` 字段；Indicator/Trend 测试夹具去掉已删除的 `calculation_version` / `algorithm_version`。
 - WebUI 完整报告、领域结果和旧分析导出不再展示算法版本、计算版本、因子版本和策略版本。
-- 继续保留：Provider `source_version`、News 内容修订、授权策略版本、Run/Stage CAS、Notification 投递计划冻结的模板/订阅/渠道配置版本。
+- 继续保留：Provider `source_version`、News 内容修订、Run/Stage CAS。
 
 ---
 
@@ -35,7 +59,7 @@
 - Researchflow：移除模板内部版本字段，使用当前模板定义与 Output Registry 内容指纹；报告 L3 测试统一读取无版本名称的 `quant-research-parameters.golden.json`。
 - API：当前路由不使用 `/api/vN` 兼容前缀；OpenAPI 描述不再称 DailyBars 为 v2。
 - 数据库：未保留 Migration Runner、Migration History 或版本化 SQL 文件；服务启动时直接执行当前模块 Schema。并发 Worker 初始化使用 MariaDB advisory lock 串行化 DDL。
-- 保留的版本语义：Provider `source_version`、DailyBars/Fundamental 的真实数据修订、News 内容修订、Data/News 授权策略版本、Owner 凭据撤销版本及 Risk `RuleSetVersion`。这些分别用于外部来源识别、PIT 数据事实、内容修订、安全授权与规则集身份，不属于内部软件兼容版本。
+- 保留的版本语义：Provider `source_version`、DailyBars/Fundamental 的真实数据修订、News 内容修订、Owner 凭据撤销版本。这些分别用于外部来源识别、PIT 数据事实、内容修订和安全撤销身份，不属于内部软件兼容版本。授权策略只保存当前定义，决策冻结载荷哈希。
 
 ### 本轮集成验收
 
@@ -463,9 +487,9 @@
 ### B. News 采集与授权读取
 
 - 采集成功入库后，即使可用性证据写入失败，也必须保留真实入库结果和诊断，不能把已写入记录清零。
-- 授权依据统一使用 Observation 记录的 Source、Endpoint、Provider 策略版本。
-- Evidence 读取在事务内锁定当前策略、核对 Observation 策略版本并复核用途/内容级别，再读取正文。
-- 移除授权快照 DAO、写入/读取入口、Research 授权引用字段及对应表；保留策略版本表和分页用 `news_evidence_snapshots`。
+- 授权依据统一使用 Observation 记录的 Source、Endpoint、Provider 策略身份，以及读取时的当前策略。
+- Evidence 读取在事务内锁定当前策略、按当前策略复核用途/内容级别，再读取正文。
+- 移除授权快照 DAO、写入/读取入口、Research 授权引用字段及对应表；策略只保存当前定义到 `news_policies`，分页继续使用 `news_evidence_snapshots`。
 
 **状态：授权快照退役后的主体代码迁移已通过当前 CI；无新闻降级报告 L3 已通过。正向 News Evidence 报告 L3 仍未完成。**
 

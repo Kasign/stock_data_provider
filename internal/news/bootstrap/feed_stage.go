@@ -116,15 +116,12 @@ func feedRegistrations(feedSources []newsconfig.FeedSource) []newsapp.SourceEndp
 			SourceID: source.SourceID, EndpointID: source.EndpointID, Enabled: true,
 			URL: source.URL, PublisherName: source.PublisherName, PublisherDomain: source.PublisherDomain,
 			AccessMethod: source.AccessMethod, SourcePolicy: source.SourcePolicy,
-			SourcePolicyVersionID:         source.SourcePolicyVersionID,
-			EndpointPolicy:                source.EndpointPolicy,
-			EndpointPolicyVersionID:       source.EndpointPolicyVersionID,
-			ProviderCode:                  source.ProviderCode,
-			ProviderOutputPolicyRef:       source.ProviderOutputPolicyRef,
-			ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
-			URLPolicy:                     source.URLPolicy,
-			MaxResponseBytes:              source.MaxResponseBytes,
-			RequestParams:                 source.RequestParams,
+			EndpointPolicy:          source.EndpointPolicy,
+			ProviderCode:            source.ProviderCode,
+			ProviderOutputPolicyRef: source.ProviderOutputPolicyRef,
+			URLPolicy:               source.URLPolicy,
+			MaxResponseBytes:        source.MaxResponseBytes,
+			RequestParams:           source.RequestParams,
 		})
 	}
 	return registrations
@@ -136,10 +133,9 @@ func providerPolicyBindings(
 	bindings := make([]newsapp.ProviderOutputPolicyBinding, 0, len(policies))
 	for _, policy := range policies {
 		bindings = append(bindings, newsapp.ProviderOutputPolicyBinding{
-			ProviderCode:  policy.ProviderCode,
-			PolicyRef:     policy.PolicyRef,
-			PolicyVersion: policy.PolicyVersion,
-			Policy:        policy.Policy,
+			ProviderCode: policy.ProviderCode,
+			PolicyRef:    policy.PolicyRef,
+			Policy:       policy.Policy,
 		})
 	}
 	return bindings
@@ -155,14 +151,13 @@ func validateG1Bindings(
 	}
 	for _, registration := range registrations {
 		if registration.ProviderCode == "" {
-			if registration.ProviderOutputPolicyRef != "" || registration.ProviderOutputPolicyVersionID != "" {
+			if registration.ProviderOutputPolicyRef != "" {
 				return errors.New("News Feed registration has a partial provider policy binding")
 			}
 			continue
 		}
 		binding, exists := providerByCode[registration.ProviderCode]
-		if !exists || binding.PolicyRef != registration.ProviderOutputPolicyRef ||
-			binding.PolicyVersion != registration.ProviderOutputPolicyVersionID {
+		if !exists || binding.PolicyRef != registration.ProviderOutputPolicyRef {
 			return fmt.Errorf("News Feed registration %s/%s has no matching provider policy binding",
 				registration.SourceID, registration.EndpointID)
 		}

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Data Owner Policy Management API (unregistered)
   version: current
-  description: Owner Session only management API for immutable Data access policy versions across DailyBars, security status facts, order-book facts and cross-sectional research snapshots.
+  description: Owner Session only management API for current Data access policies across DailyBars, security status facts, order-book facts and cross-sectional research snapshots.
 servers:
   - url: /
 security: []
@@ -17,7 +17,7 @@ paths:
         - $ref: '#/components/parameters/OriginOptional'
       responses:
         '200':
-          description: Current immutable policy version.
+          description: Current policy.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -29,11 +29,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/owner/data/daily-bars-access-policy/versions:
-    post:
-      operationId: publishDailyBarsAccessPolicyVersion
-      summary: Create and publish a new immutable policy version
-      description: Uses expected_current_version CAS. A successful request creates a new version; historical version IDs cannot be reused.
+    put:
+      operationId: saveDailyBarsAccessPolicy
+      summary: Overwrite the current DailyBars access policy
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
@@ -45,10 +43,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-save-request.schema.json'
       responses:
-        '201':
-          description: New immutable policy version published.
+        '200':
+          description: Current policy saved.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -59,7 +57,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/owner/data/security-status-facts-access-policy:
     get:
@@ -71,7 +68,7 @@ paths:
         - $ref: '#/components/parameters/OriginOptional'
       responses:
         '200':
-          description: Current immutable policy version.
+          description: Current policy.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -83,11 +80,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/owner/data/security-status-facts-access-policy/versions:
-    post:
-      operationId: publishSecurityStatusFactsAccessPolicyVersion
-      summary: Publish a new immutable security status facts policy version
-      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
+    put:
+      operationId: saveSecurityStatusFactsAccessPolicy
+      summary: Overwrite the current security status facts access policy
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
@@ -99,10 +94,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-save-request.schema.json'
       responses:
-        '201':
-          description: New immutable policy version published.
+        '200':
+          description: Current policy saved.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -113,7 +108,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/owner/data/order-book-facts-access-policy:
     get:
@@ -125,7 +119,7 @@ paths:
         - $ref: '#/components/parameters/OriginOptional'
       responses:
         '200':
-          description: Current immutable policy version.
+          description: Current policy.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -137,11 +131,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/owner/data/order-book-facts-access-policy/versions:
-    post:
-      operationId: publishOrderBookFactsAccessPolicyVersion
-      summary: Publish a new immutable order-book facts policy version
-      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
+    put:
+      operationId: saveOrderBookFactsAccessPolicy
+      summary: Overwrite the current order-book facts access policy
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
@@ -153,10 +145,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-save-request.schema.json'
       responses:
-        '201':
-          description: New immutable policy version published.
+        '200':
+          description: Current policy saved.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -167,7 +159,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/owner/data/cross-sectional-research-access-policy:
     get:
@@ -179,7 +170,7 @@ paths:
         - $ref: '#/components/parameters/OriginOptional'
       responses:
         '200':
-          description: Current immutable policy version.
+          description: Current policy.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -191,11 +182,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotPublished' }
         '503': { $ref: '#/components/responses/Unavailable' }
-  /api/owner/data/cross-sectional-research-access-policy/versions:
-    post:
-      operationId: publishCrossSectionalResearchAccessPolicyVersion
-      summary: Publish a new immutable cross-sectional research policy version
-      description: Uses expected_current_version CAS. An initial policy may use null; historical version IDs cannot be reused.
+    put:
+      operationId: saveCrossSectionalResearchAccessPolicy
+      summary: Overwrite the current cross-sectional research access policy
       security:
         - OwnerSessionCookie: []
           OwnerSessionCSRF: []
@@ -207,10 +196,10 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '../schema/SRV-CTR-003/data-policy-publish-request.schema.json'
+              $ref: '../schema/SRV-CTR-003/data-policy-save-request.schema.json'
       responses:
-        '201':
-          description: New immutable policy version published.
+        '200':
+          description: Current policy saved.
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
@@ -221,7 +210,6 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '503': { $ref: '#/components/responses/Unavailable' }
 components:
   securitySchemes:
@@ -246,7 +234,7 @@ components:
       in: header
       required: true
       schema: { type: string, format: uri }
-      description: Required for state-changing POST requests and must exactly match configured PublicOrigin.
+      description: Required for state-changing PUT requests and must exactly match configured PublicOrigin.
     CSRFToken:
       name: X-CSRF-Token
       in: header
@@ -270,12 +258,7 @@ components:
         application/json:
           schema: { $ref: './owner-session.openapi.yaml#/components/schemas/ErrorEnvelope' }
     NotPublished:
-      description: No current Data authorization policy has been published.
-      content:
-        application/json:
-          schema: { $ref: './owner-session.openapi.yaml#/components/schemas/ErrorEnvelope' }
-    Conflict:
-      description: Expected current version changed or policy version ID was already used.
+      description: No current Data authorization policy has been saved.
       content:
         application/json:
           schema: { $ref: './owner-session.openapi.yaml#/components/schemas/ErrorEnvelope' }

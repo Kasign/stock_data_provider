@@ -12,15 +12,17 @@ import (
 
 var ErrAuthorizedDailyBarsCloseSeriesSnapshotUnavailable = errors.New("authorized daily-bars close-series Snapshot reader unavailable")
 
+// authorizedDataPolicySnapshot 是授权决策冻结的当前策略组合快照。
 type authorizedDataPolicySnapshot struct {
-	SnapshotRef string                        `json:"snapshot_ref"`
-	Policies    []authorizedDataPolicyVersion `json:"policies"`
+	SnapshotRef string                 `json:"snapshot_ref"`
+	Policies    []authorizedDataPolicy `json:"policies"`
 }
 
-type authorizedDataPolicyVersion struct {
-	PolicyType    string `json:"policy_type"`
-	PolicyRef     string `json:"policy_ref"`
-	PolicyVersion string `json:"policy_version"`
+// authorizedDataPolicy 记录本次评估用到的一条当前策略及其载荷哈希。
+type authorizedDataPolicy struct {
+	PolicyType  string `json:"policy_type"`
+	PolicyRef   string `json:"policy_ref"`
+	PayloadHash string `json:"payload_hash"`
 }
 
 // AuthorizedDailyBarsCloseSeriesSnapshotReader 在 Repository 的同一 MariaDB 一致性事务中
@@ -67,12 +69,13 @@ func (r *AuthorizedDailyBarsCloseSeriesSnapshotReader) Read(
 	if ref.AuthorizationRef != authorizationRef ||
 		ref.PolicyOwner != "data" || ref.Decision != "allowed" || ref.ContentLevel != "full" ||
 		ref.SubjectRef != subjectRef || ref.ResourceRef != snapshotRef || ref.PurposeCode != purpose ||
-		len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
-		policySnapshot.SnapshotRef != ref.PolicyVersion ||
+		len(ref.Conditions) != 0 || ref.PolicySnapshotRef == "" || ref.PolicyHash == "" ||
+		policySnapshot.SnapshotRef != ref.PolicySnapshotRef ||
 		len(policySnapshot.Policies) != 1 ||
 		policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsPolicyRef ||
-		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion ||
+		policySnapshot.Policies[0].PayloadHash != ref.PolicyHash ||
+		current.Record.PolicyRef != authorization.DailyBarsPolicyRef ||
 		snapshot.Manifest.SnapshotRef != snapshotRef {
 		return app.DailyBarsCloseSeriesSnapshot{}, ErrDataAuthorizationDenied
 	}

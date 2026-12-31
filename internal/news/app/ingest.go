@@ -54,13 +54,13 @@ func newCandidateIngest(repository IdentityRepository, newID func() string) *can
 }
 
 type ObservationPolicyTrace struct {
-	SourcePolicyVersionID         string
-	EndpointID                    string
-	EndpointPolicyVersionID       string
-	ProviderOutputPolicyRef       string
-	ProviderOutputPolicyVersionID string
-	PolicyEvaluatedAt             time.Time
-	Retention                     time.Duration
+	SourcePolicyHash         string
+	EndpointID               string
+	EndpointPolicyHash       string
+	ProviderOutputPolicyRef  string
+	ProviderOutputPolicyHash string
+	PolicyEvaluatedAt        time.Time
+	Retention                time.Duration
 	// PreserveExistingContent prevents a search-provider observation from
 	// replacing publisher content already attached to the same News identity.
 	PreserveExistingContent bool
@@ -83,7 +83,7 @@ func (u *candidateIngest) executeWithPolicyTraceAndCheck(
 	candidate domain.Candidate,
 	policy domain.SourceURLPolicy,
 	trace ObservationPolicyTrace,
-	beforePersist func(IdentityTransaction) error,
+	beforePersist func(IdentityTransaction, *domain.Observation) error,
 ) (domain.Observation, error) {
 	return u.executeWithPolicyTraceAndCheckAndContent(
 		ctx, sourceID, idempotencyKey, candidate, domain.ContentLayers{},
@@ -98,7 +98,7 @@ func (u *candidateIngest) executeWithPolicyTraceAndCheckAndContent(
 	content domain.ContentLayers,
 	policy domain.SourceURLPolicy,
 	trace ObservationPolicyTrace,
-	beforePersist func(IdentityTransaction) error,
+	beforePersist func(IdentityTransaction, *domain.Observation) error,
 ) (domain.Observation, error) {
 	observation, _, err := u.executeWithPolicyTraceAndCheckAndContentWithVersion(
 		ctx, sourceID, idempotencyKey, candidate, content, policy, trace, beforePersist,
@@ -113,19 +113,22 @@ func (u *candidateIngest) executeWithPolicyTraceAndCheckAndContentWithVersion(
 	content domain.ContentLayers,
 	policy domain.SourceURLPolicy,
 	trace ObservationPolicyTrace,
-	beforePersist func(IdentityTransaction) error,
+	beforePersist func(IdentityTransaction, *domain.Observation) error,
 ) (domain.Observation, domain.NewsItemVersion, error) {
-	trace.SourcePolicyVersionID = strings.TrimSpace(trace.SourcePolicyVersionID)
+	trace.SourcePolicyHash = strings.TrimSpace(trace.SourcePolicyHash)
 	trace.EndpointID = strings.TrimSpace(trace.EndpointID)
-	trace.EndpointPolicyVersionID = strings.TrimSpace(trace.EndpointPolicyVersionID)
+	trace.EndpointPolicyHash = strings.TrimSpace(trace.EndpointPolicyHash)
 	trace.ProviderOutputPolicyRef = strings.TrimSpace(trace.ProviderOutputPolicyRef)
-	trace.ProviderOutputPolicyVersionID = strings.TrimSpace(trace.ProviderOutputPolicyVersionID)
-	providerOnly := trace.SourcePolicyVersionID == "" && trace.ProviderOutputPolicyRef != "" && trace.ProviderOutputPolicyVersionID != "" && trace.EndpointID == "" && trace.EndpointPolicyVersionID == ""
-	if (!providerOnly && trace.SourcePolicyVersionID == "") || trace.PolicyEvaluatedAt.IsZero() || trace.Retention <= 0 {
+	trace.ProviderOutputPolicyHash = strings.TrimSpace(trace.ProviderOutputPolicyHash)
+	providerOnly := trace.SourcePolicyHash == "" && trace.ProviderOutputPolicyRef != "" && trace.EndpointID == "" && trace.EndpointPolicyHash == ""
+	if trace.PolicyEvaluatedAt.IsZero() || trace.Retention <= 0 {
+		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
+	}
+	if beforePersist == nil && !providerOnly && !domain.ValidNewsPolicyHash(trace.SourcePolicyHash) {
 		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
 	}
 	if (strings.TrimSpace(candidate.ProviderCode) != "" ||
-		trace.ProviderOutputPolicyRef != "" || trace.ProviderOutputPolicyVersionID != "") && beforePersist == nil {
+		trace.ProviderOutputPolicyRef != "" || trace.ProviderOutputPolicyHash != "") && beforePersist == nil {
 		return domain.Observation{}, domain.NewsItemVersion{}, ErrProviderOutputPolicyRequired
 	}
 	trace.PolicyEvaluatedAt = trace.PolicyEvaluatedAt.UTC()
@@ -139,7 +142,7 @@ func (u *candidateIngest) executeCore(
 	content domain.ContentLayers,
 	policy domain.SourceURLPolicy,
 	trace ObservationPolicyTrace,
-	beforePersist func(IdentityTransaction) error,
+	beforePersist func(IdentityTransaction, *domain.Observation) error,
 ) (domain.Observation, error) {
 	observation, _, err := u.executeCoreWithVersion(
 		ctx, sourceID, idempotencyKey, candidate, content, policy, trace, beforePersist,
@@ -154,7 +157,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 	content domain.ContentLayers,
 	policy domain.SourceURLPolicy,
 	trace ObservationPolicyTrace,
-	beforePersist func(IdentityTransaction) error,
+	beforePersist func(IdentityTransaction, *domain.Observation) error,
 ) (domain.Observation, domain.NewsItemVersion, error) {
 	if u == nil || u.repository == nil || u.newID == nil || ctx == nil {
 		return domain.Observation{}, domain.NewsItemVersion{}, ErrInvalidRequest
@@ -175,7 +178,7 @@ func (u *candidateIngest) executeCoreWithVersion(
 	candidate.CanonicalURL = ""
 	if canonicalURL != "" {
 		decision := domain.EvaluateSourceURL(canonicalURL, policy)
-		if trace.SourcePolicyVersionID == "" && trace.ProviderOutputPolicyRef != "" {
+		if trace.SourcePolicyHash == "" && trace.ProviderOutputPolicyRef != "" {
 			decision = domain.EvaluateSearchResultURL(canonicalURL)
 		}
 		if decision.Allowed {
@@ -197,11 +200,11 @@ func (u *candidateIngest) executeCoreWithVersion(
 	observation := domain.Observation{
 		ID: strings.TrimSpace(u.newID()), IdempotencyKey: idempotencyKey,
 		SourceID: sourceID, ProviderCode: candidate.ProviderCode, QueryDimension: candidate.QueryDimension,
-		EndpointID: trace.EndpointID, SourcePolicyVersionID: trace.SourcePolicyVersionID,
-		EndpointPolicyVersionID:       trace.EndpointPolicyVersionID,
-		ProviderOutputPolicyRef:       trace.ProviderOutputPolicyRef,
-		ProviderOutputPolicyVersionID: trace.ProviderOutputPolicyVersionID,
-		PolicyEvaluatedAt:             trace.PolicyEvaluatedAt, Candidate: candidate, ObservedAt: observedAt,
+		EndpointID: trace.EndpointID, SourcePolicyHash: trace.SourcePolicyHash,
+		EndpointPolicyHash:       trace.EndpointPolicyHash,
+		ProviderOutputPolicyRef:  trace.ProviderOutputPolicyRef,
+		ProviderOutputPolicyHash: trace.ProviderOutputPolicyHash,
+		PolicyEvaluatedAt:        trace.PolicyEvaluatedAt, Candidate: candidate, ObservedAt: observedAt,
 	}
 	if trace.Retention > 0 {
 		observation.RetentionUntil = observedAt.Add(trace.Retention).UTC()
@@ -234,9 +237,21 @@ func (u *candidateIngest) executeCoreWithVersion(
 			return err
 		}
 		if beforePersist != nil {
-			if err := beforePersist(tx); err != nil {
+			if err := beforePersist(tx, &observation); err != nil {
 				return err
 			}
+		}
+		if observation.SourcePolicyHash != "" && !domain.ValidNewsPolicyHash(observation.SourcePolicyHash) {
+			return ErrInvalidRequest
+		}
+		if observation.EndpointPolicyHash != "" && !domain.ValidNewsPolicyHash(observation.EndpointPolicyHash) {
+			return ErrInvalidRequest
+		}
+		if observation.ProviderOutputPolicyRef != "" && !domain.ValidNewsPolicyHash(observation.ProviderOutputPolicyHash) {
+			return ErrProviderOutputPolicyRequired
+		}
+		if observation.ProviderOutputPolicyRef == "" && observation.SourcePolicyHash == "" {
+			return ErrInvalidRequest
 		}
 		if candidate.CanonicalURL == "" && len(credentials) == 0 {
 			persisted, err = tx.AppendObservation(ctx, observation)
@@ -518,10 +533,10 @@ func SameObservationPayload(a, b domain.Observation) bool {
 		a.ProviderCode == b.ProviderCode &&
 		a.QueryDimension == b.QueryDimension &&
 		a.EndpointID == b.EndpointID &&
-		a.SourcePolicyVersionID == b.SourcePolicyVersionID &&
-		a.EndpointPolicyVersionID == b.EndpointPolicyVersionID &&
+		a.SourcePolicyHash == b.SourcePolicyHash &&
+		a.EndpointPolicyHash == b.EndpointPolicyHash &&
 		a.ProviderOutputPolicyRef == b.ProviderOutputPolicyRef &&
-		a.ProviderOutputPolicyVersionID == b.ProviderOutputPolicyVersionID &&
+		a.ProviderOutputPolicyHash == b.ProviderOutputPolicyHash &&
 		reflect.DeepEqual(aCandidate, bCandidate) &&
 		effectiveObservationRetention(a) == effectiveObservationRetention(b)
 }

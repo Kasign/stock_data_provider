@@ -36,7 +36,7 @@ func TestLiveWebhook(t *testing.T) {
 	}
 	secret := config.NewEnvWithLookup(func(key string) (string, bool) { return raw, key == "WECHAT_WORK_WEBHOOK_URL" }).Secret("WECHAT_WORK_WEBHOOK_URL")
 	snapshot := domain.ChannelConfigSnapshot{
-		ChannelRef: "wecom-live-test", ConfigVersion: 1, ChannelKind: "wecom_group_bot", Enabled: true,
+		ChannelRef: "wecom-live-test", ChannelKind: "wecom_group_bot", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnsupported,
 			SupportsDeliveryLookup: domain.CapabilityUnsupported,
@@ -51,8 +51,7 @@ func TestLiveWebhook(t *testing.T) {
 	request := domain.ChannelSendRequest{
 		DeliveryID: "live-smoke-test",
 		Content: domain.RenderedContent{
-			TemplateID: "wecom-live-smoke", TemplateVersion: 1,
-			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
+			TemplateID: "wecom-live-smoke", TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
 			Format: domain.TemplateFormatText,
 			Body:   "【Notification 渠道验收】这是一条自动化测试消息。验收完成后可删除临时群机器人。",
 		},

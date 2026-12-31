@@ -14,13 +14,11 @@ func TestLoadG1RegistrationsAreBuiltInAndBound(t *testing.T) {
 	policies := cfg.ProviderOutputPolicies()
 	if len(policies) != 1 || policies[0].ProviderCode != "cninfo" ||
 		policies[0].PolicyRef != "cninfo-provider-output-policy" ||
-		policies[0].PolicyVersion != "cninfo-provider-output-policy-v2" ||
 		policies[0].Policy.MaxPersistenceRetention != 10*365*24*time.Hour {
 		t.Fatalf("built-in provider policies=%+v", policies)
 	}
 	for _, source := range sources {
-		if source.SourcePolicyVersionID != "cninfo-source-policy-v2" ||
-			source.SourcePolicy.MaxRetention != 10*365*24*time.Hour {
+		if source.SourcePolicy.MaxRetention != 10*365*24*time.Hour {
 			t.Fatalf("CNINFO source retention policy = %+v", source.SourcePolicy)
 		}
 	}

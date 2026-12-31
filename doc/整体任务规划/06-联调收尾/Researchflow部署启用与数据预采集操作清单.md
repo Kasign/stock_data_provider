@@ -231,20 +231,17 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 
 ### 6.4 横截面研究独立授权策略（因子研究 Run 的前置条件）
 
-横截面研究使用独立策略引用 `cross-sectional-research-access`，不会复用日线授权策略，也不会由 Migration 自动创建默认 allow。Owner 必须显式发布后，单日和多日期因子研究 Stage 才能读取 Data 快照。
+横截面研究使用独立策略引用 `cross-sectional-research-access`，不会复用日线授权策略，也不会由 Schema 初始化自动创建默认 allow。Owner 必须显式保存后，单日和多日期因子研究 Stage 才能读取 Data 快照。
 
-当前 Server 提供 Owner Session API；WebUI 目前只有读取 helper，没有授权策略发布表单。因此首次部署需要通过已认证的 Owner API 客户端完成一次发布：
+当前 Server 提供 Owner Session API；WebUI 目前只有读取 helper，没有授权策略保存表单。因此首次部署需要通过已认证的 Owner API 客户端完成一次保存：
 
-- 查询当前策略：`GET /api/owner/data/cross-sectional-research-access-policy`。返回 404 表示尚未发布；其他错误不能当作“未发布”处理。
-- 发布/更新策略：`POST /api/owner/data/cross-sectional-research-access-policy/versions`，必须携带 Owner Session Cookie 和 `X-CSRF-Token`。
-- 首次发布时 `expected_current_version` 使用 `null`；更新时必须使用刚查询到的 `policy_version`，避免覆盖并发更新。
+- 查询当前策略：`GET /api/owner/data/cross-sectional-research-access-policy`。返回 404 表示尚未保存；其他错误不能当作“未保存”处理。
+- 保存/覆盖策略：`PUT /api/owner/data/cross-sectional-research-access-policy`，必须携带 Owner Session Cookie 和 `X-CSRF-Token`。
 
-首次发布可采用以下最小权限请求体（将 `effective_at` 替换为当前 UTC 时间；不要扩大主体、目的或 scope）：
+首次保存可采用以下最小权限请求体（将 `effective_at` 替换为当前 UTC 时间；不要扩大主体、目的或 scope）：
 
 ```json
 {
-  "expected_current_version": null,
-  "policy_version": "cross-sectional-research-v1",
   "policy": {
     "status": "approved",
     "allowed_subjects": ["principal:service:quant"],
@@ -256,7 +253,7 @@ MARKET_DATA_TUSHARE_TOKEN=<你的 Tushare Token>
 }
 ```
 
-每次发布都必须使用新的唯一 `policy_version`（不能重用历史版本 ID）。发布成功后重新 GET，确认 `policy_ref`、`policy_version`、`status=approved`、主体、目的和 scope 均与上述最小权限一致。若策略已存在，不要用 `expected_current_version=null` 覆盖；先读取当前版本，再以其 `policy_version` 作为 `expected_current_version` 并生成新的版本 ID。此授权只允许 Quant 服务主体以 `quant_analysis` 目的读取，不应加入 Owner、其他服务主体或 Risk 等无关目的。
+保存成功后重新 GET，确认 `policy_ref`、`payload_hash`、`status=approved`、主体、目的和 scope 均与上述最小权限一致。此授权只允许 Quant 服务主体以 `quant_analysis` 目的读取，不应加入 Owner、其他服务主体或 Risk 等无关目的。
 
 ### 6.3 Risk 事实的自动预准备与历史边界
 

@@ -33,13 +33,13 @@ type runtimeConfigAdminFake struct {
 	err      error
 }
 
-func (fake *runtimeConfigAdminFake) GetLatestChannelConfig(
+func (fake *runtimeConfigAdminFake) GetChannelConfig(
 	context.Context, string,
 ) (notificationbootstrap.ChannelConfigSnapshot, string, bool, error) {
 	return notificationbootstrap.ChannelConfigSnapshot{}, "", false, nil
 }
 
-func (fake *runtimeConfigAdminFake) ListLatestChannels(
+func (fake *runtimeConfigAdminFake) ListChannels(
 	context.Context,
 ) ([]notificationbootstrap.ChannelConfigSnapshot, error) {
 	if fake.err != nil {
@@ -48,8 +48,8 @@ func (fake *runtimeConfigAdminFake) ListLatestChannels(
 	return fake.channels, nil
 }
 
-func (fake *runtimeConfigAdminFake) PublishChannelConfig(
-	context.Context, int64, notificationbootstrap.ChannelConfigSnapshot,
+func (fake *runtimeConfigAdminFake) SaveChannelConfig(
+	context.Context, notificationbootstrap.ChannelConfigSnapshot,
 ) (notificationbootstrap.ChannelConfigSnapshot, string, bool, error) {
 	return notificationbootstrap.ChannelConfigSnapshot{}, "", false, nil
 }
@@ -64,8 +64,8 @@ func (fake *runtimeConfigAdminFake) GetSubscription(
 	return notificationbootstrap.Subscription{}, false, nil
 }
 
-func (fake *runtimeConfigAdminFake) AppendSubscriptionVersion(
-	context.Context, int64, notificationbootstrap.Subscription,
+func (fake *runtimeConfigAdminFake) UpdateSubscription(
+	context.Context, notificationbootstrap.Subscription,
 ) error {
 	return nil
 }
@@ -132,11 +132,11 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 		},
 		Notification: &runtimeConfigAdminFake{channels: []notificationbootstrap.ChannelConfigSnapshot{
 			{
-				ChannelRef: "wecom-primary", ConfigVersion: 2, ChannelKind: "wecom_group_bot",
+				ChannelRef: "wecom-primary", ChannelKind: "wecom_group_bot",
 				Enabled: true, SecretRef: "env://NOTIFICATION_WECOM_PRIMARY",
 			},
 			{
-				ChannelRef: "wecom-secondary", ConfigVersion: 1, ChannelKind: "wecom_group_bot",
+				ChannelRef: "wecom-secondary", ChannelKind: "wecom_group_bot",
 				Enabled: false, SecretRef: "env://NOTIFICATION_WECOM_SECONDARY",
 			},
 		}},
@@ -176,7 +176,7 @@ func TestRuntimeConfigReportsLLMAndChannelFacts(t *testing.T) {
 		t.Fatalf("通知渠道投影不符合事实: %+v", payload.Notification)
 	}
 	first := payload.Notification.Channels[0]
-	if first.ChannelRef != "wecom-primary" || first.ConfigVersion != 2 || !first.Enabled || !first.SecretConfigured {
+	if first.ChannelRef != "wecom-primary" || !first.Enabled || !first.SecretConfigured {
 		t.Fatalf("首个渠道投影错误: %+v", first)
 	}
 	second := payload.Notification.Channels[1]

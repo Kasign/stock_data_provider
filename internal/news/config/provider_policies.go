@@ -1,8 +1,6 @@
 package config
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -11,14 +9,12 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// ProviderOutputPolicyRegistration 是代码内置的 Provider 输出策略版本绑定。
+// ProviderOutputPolicyRegistration 是代码内置的 Provider 输出当前策略绑定。
 // 部署配置只决定 Provider 是否启用，不再要求用户维护策略 JSON。
 type ProviderOutputPolicyRegistration struct {
-	ProviderCode                 string
-	PolicyRef                    string
-	PolicyVersion                string
-	ExpectedCurrentPolicyVersion string
-	Policy                       domain.ProviderOutputPolicy
+	ProviderCode string
+	PolicyRef    string
+	Policy       domain.ProviderOutputPolicy
 }
 
 func (c Config) ProviderOutputPolicies() []ProviderOutputPolicyRegistration {
@@ -48,13 +44,11 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 	effectiveAt := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC)
 	for _, code := range codes {
 		policyRef := code + "-provider-output-policy"
-		policyVersion := code + "-provider-output-policy-v1"
 		allowedKinds := []domain.ContentKind{domain.ContentAbstract}
 		storageModes := []domain.StorageMode{domain.StoragePersistentExcerpt}
 		metadataFields := []string(nil)
 		if code == "cninfo" {
 			policyRef = "cninfo-provider-output-policy"
-			policyVersion = "cninfo-provider-output-policy-v2"
 			allowedKinds = append(allowedKinds, domain.ContentMetadata)
 			storageModes = append(storageModes, domain.StoragePersistentMetadata)
 			metadataFields = []string{"announcements.announcementTime"}
@@ -82,16 +76,14 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 		if err != nil {
 			return nil, err
 		}
-		sum := sha256.Sum256(payload)
-		version := domain.NewsPolicyVersion{
-			PolicyType:    domain.NewsPolicyTypeProviderOutput,
-			PolicyRef:     policyRef,
-			PolicyVersion: policyVersion,
-			Payload:       payload,
-			PayloadHash:   hex.EncodeToString(sum[:]),
-			CreatedAt:     effectiveAt,
+		record := domain.NewsPolicyRecord{
+			PolicyType:  domain.NewsPolicyTypeProviderOutput,
+			PolicyRef:   policyRef,
+			Payload:     payload,
+			PayloadHash: domain.HashNewsPolicyPayload(payload),
+			UpdatedAt:   effectiveAt,
 		}
-		if err := domain.ValidateNewsPolicyVersion(version); err != nil {
+		if err := domain.ValidateNewsPolicyRecord(record); err != nil {
 			return nil, fmt.Errorf("invalid built-in News Provider policy for %q: %w", code, err)
 		}
 		requests := []domain.CollectionPolicyRequest{
@@ -110,7 +102,7 @@ func defaultProviderOutputPolicies(providerCodes []string) ([]ProviderOutputPoli
 			}
 		}
 		result = append(result, ProviderOutputPolicyRegistration{
-			ProviderCode: code, PolicyRef: policyRef, PolicyVersion: policyVersion, Policy: policy,
+			ProviderCode: code, PolicyRef: policyRef, Policy: policy,
 		})
 	}
 	return result, nil
@@ -129,8 +121,7 @@ func validateProviderPolicyBindings(
 			continue
 		}
 		policy, exists := byCode[source.ProviderCode]
-		if !exists || policy.PolicyRef != source.ProviderOutputPolicyRef ||
-			policy.PolicyVersion != source.ProviderOutputPolicyVersionID {
+		if !exists || policy.PolicyRef != source.ProviderOutputPolicyRef {
 			return fmt.Errorf("news config binding for source %q has no matching built-in provider policy", source.SourceID)
 		}
 	}

@@ -31,16 +31,14 @@ func lookupSnapshot(state domain.CapabilityState) domain.ChannelConfigSnapshot {
 
 func lookupRequest(snapshot domain.ChannelConfigSnapshot) domain.ChannelDeliveryLookupRequest {
 	return domain.ChannelDeliveryLookupRequest{
-		ChannelRef: snapshot.ChannelRef, ConfigVersion: snapshot.ConfigVersion,
-		DeliveryID: "delivery-lookup-1", AttemptID: "attempt-lookup-1",
+		ChannelRef: snapshot.ChannelRef, DeliveryID: "delivery-lookup-1", AttemptID: "attempt-lookup-1",
 		IdempotencyKey: "stable-key-1",
 	}
 }
 
 func lookupResult(request domain.ChannelDeliveryLookupRequest) domain.ChannelDeliveryLookupResult {
 	return domain.ChannelDeliveryLookupResult{
-		ChannelRef: request.ChannelRef, ConfigVersion: request.ConfigVersion,
-		DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
+		ChannelRef: request.ChannelRef, DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
 		Outcome: domain.ChannelLookupAccepted, EvidenceRef: "evidence-1",
 		ObservedAt:         time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
 		ProviderMessageRef: "provider-message-1",
@@ -81,7 +79,7 @@ func TestChannelRegistryOptionalDeliveryLookup(t *testing.T) {
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion)
+	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +95,7 @@ func TestChannelRegistryLookupFailsClosedWhenCapabilityAndAdapterDisagree(t *tes
 	if err := registry.Register(&fakeChannelAdapter{snapshot: snapshot}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion); !errors.Is(err, ErrChannelDeliveryLookupUnavailable) {
+	if _, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef); !errors.Is(err, ErrChannelDeliveryLookupUnavailable) {
 		t.Fatalf("missing optional interface must fail closed: %v", err)
 	}
 	for _, state := range []domain.CapabilityState{domain.CapabilityUnknown, domain.CapabilityUnsupported} {
@@ -107,7 +105,7 @@ func TestChannelRegistryLookupFailsClosedWhenCapabilityAndAdapterDisagree(t *tes
 		if err := registry.Register(adapter); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion); !errors.Is(err, ErrChannelDeliveryLookupUnavailable) || adapter.lookupCalls != 0 {
+		if _, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef); !errors.Is(err, ErrChannelDeliveryLookupUnavailable) || adapter.lookupCalls != 0 {
 			t.Fatalf("state %s must prohibit lookup: %v", state, err)
 		}
 	}
@@ -122,15 +120,15 @@ func TestChannelRegistryLookupRequiresExactVersionAndIdentity(t *testing.T) {
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion+1); !errors.Is(err, ErrChannelVersionNotFound) {
-		t.Fatalf("must not fall back to another version: %v", err)
+	if _, err := registry.ResolveDeliveryLookup(context.Background(), "missing-channel"); !errors.Is(err, ErrChannelNotFound) {
+		t.Fatalf("missing channel must not resolve: %v", err)
 	}
-	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion)
+	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef)
 	if err != nil {
 		t.Fatal(err)
 	}
 	wrong := request
-	wrong.ConfigVersion++
+	wrong.ChannelRef = "other-channel"
 	if _, err := resolved.LookupDelivery(context.Background(), wrong); !errors.Is(err, domain.ErrInvalidChannelLookupRequest) || adapter.lookupCalls != 0 {
 		t.Fatalf("wrong request identity reached adapter: %v calls=%d", err, adapter.lookupCalls)
 	}
@@ -184,7 +182,7 @@ func TestChannelDeliveryLookupDoesNotClassifyQueryErrorsAsNonAcceptance(t *testi
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef, snapshot.ConfigVersion)
+	resolved, err := registry.ResolveDeliveryLookup(context.Background(), snapshot.ChannelRef)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +211,7 @@ func TestBuildChannelDeliveryLookupRequestBindsUnknownDeliveryAttempt(t *testing
 		t.Fatal(err)
 	}
 	if request.DeliveryID != delivery.DeliveryID || request.AttemptID != attempts[0].AttemptID ||
-		request.ChannelRef != delivery.ChannelRef || request.ConfigVersion != delivery.ChannelConfigVersion ||
+		request.ChannelRef != delivery.ChannelRef ||
 		request.IdempotencyKey != "" {
 		t.Fatalf("lookup request contains mismatched identity or unsupported idempotency key: %+v", request)
 	}
@@ -236,7 +234,7 @@ func TestRegistryLookupUnknownDeliveryRejectsMismatchedConfigSnapshot(t *testing
 	}
 	mismatched := channel
 	mismatched.Capabilities.SupportsIdempotency = domain.CapabilitySupported
-	if _, err := registry.LookupUnknownDelivery(context.Background(), delivery, mismatched, attempts[0]); !errors.Is(err, ErrChannelConfigVersionConflict) {
+	if _, err := registry.LookupUnknownDelivery(context.Background(), delivery, mismatched, attempts[0]); !errors.Is(err, ErrChannelSnapshotMismatch) {
 		t.Fatalf("mismatched immutable config snapshot must be rejected: %v", err)
 	}
 	if adapter.lookupCalls != 0 {
@@ -255,13 +253,11 @@ func TestRegistryLookupUnknownDeliveryBuildsEvidenceOnlyFromAdapterResult(t *tes
 		t.Fatal(err)
 	}
 	request := domain.ChannelDeliveryLookupRequest{
-		ChannelRef: channel.ChannelRef, ConfigVersion: channel.ConfigVersion,
-		DeliveryID: delivery.DeliveryID, AttemptID: attempts[0].AttemptID,
+		ChannelRef: channel.ChannelRef, DeliveryID: delivery.DeliveryID, AttemptID: attempts[0].AttemptID,
 		IdempotencyKey: delivery.DeliveryIdempotencyKey,
 	}
 	adapter.lookupResult = domain.ChannelDeliveryLookupResult{
-		ChannelRef: request.ChannelRef, ConfigVersion: request.ConfigVersion,
-		DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
+		ChannelRef: request.ChannelRef, DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
 		Outcome: domain.ChannelLookupIndeterminate, EvidenceRef: "lookup-evidence-1",
 		ObservedAt: now,
 	}

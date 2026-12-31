@@ -58,8 +58,7 @@ func (a *unknownReconciliationLookupAdapter) LookupDelivery(
 		return domain.ChannelDeliveryLookupResult{}, a.lookupErr
 	}
 	result := domain.ChannelDeliveryLookupResult{
-		ChannelRef: request.ChannelRef, ConfigVersion: request.ConfigVersion,
-		DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
+		ChannelRef: request.ChannelRef, DeliveryID: request.DeliveryID, AttemptID: request.AttemptID,
 		Outcome: a.outcome, EvidenceRef: "service-lookup-evidence",
 		ObservedAt: a.observedAt,
 	}
@@ -115,8 +114,7 @@ func unknownReconciliationServiceFixture(t *testing.T, outcome domain.ChannelLoo
 		t.Fatal(err)
 	}
 	channel := domain.ChannelConfigSnapshot{
-		ChannelRef: unknown.ChannelRef, ConfigVersion: unknown.ChannelConfigVersion,
-		ChannelKind: "test", Enabled: true,
+		ChannelRef: unknown.ChannelRef, ChannelKind: "test", Enabled: true,
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilitySupported,
 			SupportsDeliveryLookup: domain.CapabilitySupported,

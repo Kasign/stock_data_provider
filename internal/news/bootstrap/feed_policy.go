@@ -12,30 +12,22 @@ import (
 	newsdomain "example.com/stock-analysis-flow/internal/news/domain"
 )
 
-// policyPublication is the deterministic persistence payload for one trusted
-// News policy version. ExpectedCurrentVersion is enforced by the application
-// writer's compare-and-swap operation.
-type policyPublication struct {
-	PolicyType             string
-	PolicyRef              string
-	PolicyVersion          string
-	ExpectedCurrentVersion string
-	Payload                []byte
+// policySave 是一份可信 News 当前策略的持久化载荷。
+type policySave struct {
+	PolicyType string
+	PolicyRef  string
+	Payload    []byte
 }
 
-// publishFeedPolicies persists trusted Feed source, endpoint and provider
-// output policy versions. The Root composition calls it only after the
-// complete in-memory workflow composition has passed validation.
+// publishFeedPolicies 覆盖保存可信 Feed 来源、入口和 Provider 输出的当前策略。
+// Root 组合只在完整内存工作流校验通过后调用。
 func publishFeedPolicies(
 	ctx context.Context,
 	sources []newsconfig.FeedSource,
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration,
-	repository interface {
-		newsapp.NewsPolicyVersionWriter
-		newsapp.ConditionalNewsPolicyVersionWriter
-	},
+	repository newsapp.NewsPolicyWriter,
 ) error {
-	publications, err := feedPolicyPublications(sources, providerPolicies)
+	publications, err := feedPolicySaves(sources, providerPolicies)
 	if err != nil {
 		return err
 	}
@@ -43,41 +35,35 @@ func publishFeedPolicies(
 		return nil
 	}
 	if ctx == nil || repository == nil {
-		return errors.New("News Feed policy publication dependencies are required")
+		return errors.New("News Feed policy save dependencies are required")
 	}
-	publisher, err := newsapp.NewPublishNewsPolicyVersion(repository)
+	saver, err := newsapp.NewSaveNewsPolicy(repository)
 	if err != nil {
-		return fmt.Errorf("create News Feed policy publisher: %w", err)
+		return fmt.Errorf("create News Feed policy saver: %w", err)
 	}
 	for _, publication := range publications {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := publisher.ExecuteIfCurrent(
-			ctx, publication.PolicyType, publication.PolicyRef, publication.PolicyVersion,
-			publication.ExpectedCurrentVersion, publication.Payload,
-		); err != nil {
-			return fmt.Errorf("publish News policy %s/%s@%s with expected current %q: %w",
-				publication.PolicyType, publication.PolicyRef, publication.PolicyVersion,
-				publication.ExpectedCurrentVersion, err)
+		if err := saver.Execute(ctx, publication.PolicyType, publication.PolicyRef, publication.Payload); err != nil {
+			return fmt.Errorf("save News policy %s/%s: %w",
+				publication.PolicyType, publication.PolicyRef, err)
 		}
 	}
 	return nil
 }
 
-func feedPolicyPublications(
+func feedPolicySaves(
 	sources []newsconfig.FeedSource,
 	providerPolicies []newsconfig.ProviderOutputPolicyRegistration,
-) ([]policyPublication, error) {
-	publications := make([]policyPublication, 0, len(sources)*2+len(providerPolicies))
-	seen := make(map[string]policyPublication, cap(publications))
-	add := func(publication policyPublication) error {
+) ([]policySave, error) {
+	publications := make([]policySave, 0, len(sources)*2+len(providerPolicies))
+	seen := make(map[string]policySave, cap(publications))
+	add := func(publication policySave) error {
 		key := publication.PolicyType + "\x00" + publication.PolicyRef
 		if previous, exists := seen[key]; exists {
-			if previous.PolicyVersion != publication.PolicyVersion ||
-				previous.ExpectedCurrentVersion != publication.ExpectedCurrentVersion ||
-				string(previous.Payload) != string(publication.Payload) {
-				return fmt.Errorf("News Feed policy %s/%s has conflicting version expectations",
+			if string(previous.Payload) != string(publication.Payload) {
+				return fmt.Errorf("News Feed policy %s/%s has conflicting current payloads",
 					publication.PolicyType, publication.PolicyRef)
 			}
 			return nil
@@ -91,10 +77,8 @@ func feedPolicyPublications(
 		if err != nil {
 			return nil, fmt.Errorf("encode News Feed source policy %q: %w", source.SourceID, err)
 		}
-		if err := add(policyPublication{
-			PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: source.SourceID,
-			PolicyVersion:          source.SourcePolicyVersionID,
-			ExpectedCurrentVersion: source.ExpectedCurrentSourcePolicyVersionID, Payload: payload,
+		if err := add(policySave{
+			PolicyType: newsdomain.NewsPolicyTypeSource, PolicyRef: source.SourceID, Payload: payload,
 		}); err != nil {
 			return nil, err
 		}
@@ -105,10 +89,8 @@ func feedPolicyPublications(
 		if err != nil {
 			return nil, fmt.Errorf("encode News Feed endpoint policy %q: %w", source.EndpointID, err)
 		}
-		if err := add(policyPublication{
-			PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: source.EndpointID,
-			PolicyVersion:          source.EndpointPolicyVersionID,
-			ExpectedCurrentVersion: source.ExpectedCurrentEndpointPolicyVersionID, Payload: endpointPayload,
+		if err := add(policySave{
+			PolicyType: newsdomain.NewsPolicyTypeEndpoint, PolicyRef: source.EndpointID, Payload: endpointPayload,
 		}); err != nil {
 			return nil, err
 		}
@@ -118,10 +100,8 @@ func feedPolicyPublications(
 		if err != nil {
 			return nil, fmt.Errorf("encode News Provider output policy %q: %w", policy.ProviderCode, err)
 		}
-		if err := add(policyPublication{
-			PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: policy.PolicyRef,
-			PolicyVersion:          policy.PolicyVersion,
-			ExpectedCurrentVersion: policy.ExpectedCurrentPolicyVersion, Payload: payload,
+		if err := add(policySave{
+			PolicyType: newsdomain.NewsPolicyTypeProviderOutput, PolicyRef: policy.PolicyRef, Payload: payload,
 		}); err != nil {
 			return nil, err
 		}

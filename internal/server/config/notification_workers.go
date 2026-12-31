@@ -34,13 +34,13 @@ type NotificationWorkers struct {
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 
-	ChannelConfigPageSize    int
-	MaxChannelConfigVersions int
-	TemplateVersionPageSize  int
-	MaxTemplateVersions      int
-	TemplateMaxBytes         int
-	TemplateMaxOutputBytes   int
-	TemplateMaxPayloadDepth  int
+	ChannelConfigPageSize   int
+	MaxChannelConfigs       int
+	TemplatePageSize        int
+	MaxTemplates            int
+	TemplateMaxBytes        int
+	TemplateMaxOutputBytes  int
+	TemplateMaxPayloadDepth int
 }
 
 func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error) {
@@ -56,8 +56,8 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		DeliveryRetryPerAttemptTimeout: 30 * time.Second,
 		DeliveryRetryBaseDelay:         5 * time.Second, DeliveryRetryMaxDelay: 15 * time.Minute,
 		LeaseRecoveryBatchSize: 50, UnknownReconciliationBatchSize: 50,
-		ChannelConfigPageSize: 100, MaxChannelConfigVersions: 10000,
-		TemplateVersionPageSize: 100, MaxTemplateVersions: 10000,
+		ChannelConfigPageSize: 100, MaxChannelConfigs: 10000,
+		TemplatePageSize: 100, MaxTemplates: 10000,
 		TemplateMaxBytes: 64 << 10, TemplateMaxOutputBytes: 64 << 10, TemplateMaxPayloadDepth: 64,
 	}
 	var err error
@@ -103,9 +103,9 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		{"NOTIFICATION_LEASE_RECOVERY_BATCH_SIZE", &cfg.LeaseRecoveryBatchSize},
 		{"NOTIFICATION_UNKNOWN_RECONCILIATION_BATCH_SIZE", &cfg.UnknownReconciliationBatchSize},
 		{"NOTIFICATION_CHANNEL_CONFIG_PAGE_SIZE", &cfg.ChannelConfigPageSize},
-		{"NOTIFICATION_MAX_CHANNEL_CONFIG_VERSIONS", &cfg.MaxChannelConfigVersions},
-		{"NOTIFICATION_TEMPLATE_VERSION_PAGE_SIZE", &cfg.TemplateVersionPageSize},
-		{"NOTIFICATION_MAX_TEMPLATE_VERSIONS", &cfg.MaxTemplateVersions},
+		{"NOTIFICATION_MAX_CHANNEL_CONFIGS", &cfg.MaxChannelConfigs},
+		{"NOTIFICATION_TEMPLATE_PAGE_SIZE", &cfg.TemplatePageSize},
+		{"NOTIFICATION_MAX_TEMPLATES", &cfg.MaxTemplates},
 		{"NOTIFICATION_TEMPLATE_MAX_BYTES", &cfg.TemplateMaxBytes},
 		{"NOTIFICATION_TEMPLATE_MAX_OUTPUT_BYTES", &cfg.TemplateMaxOutputBytes},
 		{"NOTIFICATION_TEMPLATE_MAX_PAYLOAD_DEPTH", &cfg.TemplateMaxPayloadDepth},
@@ -113,7 +113,7 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 	defaultInts := []int{
 		cfg.FanoutPageSize, cfg.FanoutMaxAttempts, cfg.DeliveryMaxAttempts,
 		cfg.LeaseRecoveryBatchSize, cfg.UnknownReconciliationBatchSize,
-		cfg.ChannelConfigPageSize, cfg.MaxChannelConfigVersions, cfg.TemplateVersionPageSize, cfg.MaxTemplateVersions,
+		cfg.ChannelConfigPageSize, cfg.MaxChannelConfigs, cfg.TemplatePageSize, cfg.MaxTemplates,
 		cfg.TemplateMaxBytes, cfg.TemplateMaxOutputBytes, cfg.TemplateMaxPayloadDepth,
 	}
 	for i, item := range integers {
@@ -142,9 +142,9 @@ func LoadNotificationWorkers(env platformconfig.Env) (NotificationWorkers, error
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
-		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
-		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
-		cfg.MaxTemplateVersions < 3 || cfg.MaxTemplateVersions > 10000 ||
+		cfg.MaxChannelConfigs < 1 || cfg.MaxChannelConfigs > 10000 ||
+		cfg.TemplatePageSize < 1 || cfg.TemplatePageSize > 1000 ||
+		cfg.MaxTemplates < 3 || cfg.MaxTemplates > 10000 ||
 		cfg.TemplateMaxBytes < 1 || cfg.TemplateMaxBytes > 1<<20 ||
 		cfg.TemplateMaxOutputBytes < 1 || cfg.TemplateMaxOutputBytes > 1<<20 ||
 		cfg.TemplateMaxPayloadDepth < 1 || cfg.TemplateMaxPayloadDepth > 128 {

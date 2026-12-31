@@ -200,8 +200,8 @@ func TestFundamentalsRevisionHashNormalizesEquivalentOffsetInstants(t *testing.T
 
 func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
 	statements := SchemaStatements()
-	if len(statements) != 25 {
-		t.Fatalf("current schema statement count = %d, want 25", len(statements))
+	if len(statements) != 19 {
+		t.Fatalf("current schema statement count = %d, want 19", len(statements))
 	}
 	schema := strings.Join(statements, "\n")
 	for _, table := range []string{
@@ -210,9 +210,8 @@ func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
 		"market_data_security_trading_status_versions", "market_data_adjustment_factor_versions",
 		"market_data_corporate_action_versions", "market_data_valuation_versions",
 		"market_data_trading_calendar_snapshots", "market_data_daily_bars_close_series_snapshots",
-		"market_data_authorization_policy_versions", "market_data_current_authorization_policy_versions",
+		"market_data_authorization_policies",
 		"market_data_authorization_decisions", "market_data_authorization_revocations",
-		"market_data_authorization_policy_publications",
 	} {
 		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table+" (") {
 			t.Errorf("current schema is missing table %s", table)
@@ -226,7 +225,6 @@ func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
 		"idx_market_bar_revision_identity_asof",
 		"idx_market_fundamental_identity_asof",
 		"payload_kind VARCHAR(48)",
-		"FOREIGN KEY (policy_type, policy_ref, policy_version)",
 		"FOREIGN KEY (authorization_ref) REFERENCES market_data_authorization_decisions",
 	} {
 		if !strings.Contains(schema, fragment) {
@@ -238,7 +236,7 @@ func TestMarketDataSchemaStatementsExposeCompleteCurrentSchema(t *testing.T) {
 			t.Errorf("built-in policy seed is missing %s", policyRef)
 		}
 	}
-	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "WHERE NOT EXISTS", "market_data_current_authorization_policy_versions"} {
+	for _, fragment := range []string{"principal:service:quant", "data:read", "risk_review", "WHERE NOT EXISTS", "market_data_authorization_policies"} {
 		if !strings.Contains(schema, fragment) {
 			t.Errorf("built-in policy seed is missing %q", fragment)
 		}

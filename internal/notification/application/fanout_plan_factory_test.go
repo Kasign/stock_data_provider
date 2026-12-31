@@ -20,12 +20,11 @@ func (s fanoutChannelSelectorStub) ResolveForFanout(context.Context, domain.Subs
 }
 
 type fanoutTemplateSelectorStub struct {
-	version int64
-	err     error
+	err error
 }
 
-func (s fanoutTemplateSelectorStub) ResolveForFanout(context.Context, string, string) (int64, error) {
-	return s.version, s.err
+func (s fanoutTemplateSelectorStub) ResolveForFanout(context.Context, string, string) error {
+	return s.err
 }
 
 type fanoutFilterMatcherStub struct {
@@ -42,7 +41,7 @@ func (s *fanoutFilterMatcherStub) Matches(context.Context, domain.EventEnvelope,
 func productionFanoutInputs() (domain.EventEnvelope, domain.Subscription, domain.ChannelConfigSnapshot) {
 	event := validFanoutEvent()
 	channel := domain.ChannelConfigSnapshot{
-		ChannelRef: "channel-1", ConfigVersion: 2, ChannelKind: "wecom", Enabled: true,
+		ChannelRef: "channel-1", ChannelKind: "wecom", Enabled: true,
 		SecretRef: "secret:notification/wecom",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,
@@ -53,7 +52,7 @@ func productionFanoutInputs() (domain.EventEnvelope, domain.Subscription, domain
 	}
 	now := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
 	subscription := domain.Subscription{
-		SubscriptionID: "sub-1", OwnerRef: "owner-1", Version: 3,
+		SubscriptionID: "sub-1", OwnerRef: "owner-1",
 		Status: domain.SubscriptionActive, EventType: event.EventType,
 		ChannelRef: channel.ChannelRef, TemplateID: "template-1",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
@@ -63,7 +62,7 @@ func productionFanoutInputs() (domain.EventEnvelope, domain.Subscription, domain
 
 func TestProductionFanoutPlanFactoryBuildsDeterministicImmutablePlan(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
-	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 7})
+	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,15 +83,15 @@ func TestProductionFanoutPlanFactoryBuildsDeterministicImmutablePlan(t *testing.
 	if err := first.Plan.VerifyFingerprint(); err != nil {
 		t.Fatal(err)
 	}
-	if first.Plan.ChannelRef != channel.ChannelRef || first.Plan.ChannelConfigVersion != channel.ConfigVersion || first.Plan.TemplateVersion != 7 {
-		t.Fatalf("plan did not freeze channel/template version: %+v", first.Plan)
+	if first.Plan.ChannelRef != channel.ChannelRef || first.Plan.TemplateID != subscription.TemplateID {
+		t.Fatalf("plan did not freeze current channel/template identity: %+v", first.Plan)
 	}
 }
 
 func TestProductionFanoutPlanFactoryDoesNotRequireFilterMatcherForNullFilters(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
 	subscription.Filters = []byte("null")
-	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
+	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +104,7 @@ func TestProductionFanoutPlanFactoryDoesNotRequireFilterMatcherForNullFilters(t 
 func TestProductionFanoutPlanFactoryFailsClosedWhenFilterMatcherMissing(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
 	subscription.Filters = []byte(`{"status":"reject"}`)
-	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
+	factory, err := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +118,7 @@ func TestProductionFanoutPlanFactoryReturnsUnmatchedForFilterMismatch(t *testing
 	event, subscription, channel := productionFanoutInputs()
 	subscription.Filters = []byte(`{"status":"reject"}`)
 	matcher := &fanoutFilterMatcherStub{matched: false}
-	factory, err := NewProductionFanoutPlanFactory(matcher, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
+	factory, err := NewProductionFanoutPlanFactory(matcher, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +140,8 @@ func TestProductionFanoutPlanFactoryPreservesDependencyFailure(t *testing.T) {
 
 func TestProductionFanoutPlanFactoryRejectsInvalidSubscription(t *testing.T) {
 	event, subscription, channel := productionFanoutInputs()
-	subscription.Version = 0
-	factory, _ := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{version: 1})
+	subscription.SubscriptionID = ""
+	factory, _ := NewProductionFanoutPlanFactory(nil, fanoutChannelSelectorStub{snapshot: channel}, fanoutTemplateSelectorStub{})
 	if _, err := factory.Build(context.Background(), event, subscription); !errors.Is(err, domain.ErrInvalidSubscription) {
 		t.Fatalf("expected invalid subscription, got %v", err)
 	}

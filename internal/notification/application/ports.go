@@ -8,14 +8,12 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
 
-// SubscriptionRepository stores immutable Subscription versions.
-// Create must require version=1 and enforce subscription_id uniqueness.
-// AppendVersion must atomically compare expectedVersion, require next.Version=expectedVersion+1,
-// and insert a new immutable version without updating prior versions.
+// SubscriptionRepository 保存当前 Subscription 定义。
+// Create 要求 subscription_id 唯一；Update 直接覆盖当前行，不追加历史版本。
 type SubscriptionRepository interface {
 	Create(ctx context.Context, subscription domain.Subscription) error
-	GetLatest(ctx context.Context, subscriptionID string) (subscription domain.Subscription, found bool, err error)
-	AppendVersion(ctx context.Context, expectedVersion int64, next domain.Subscription) error
+	Get(ctx context.Context, subscriptionID string) (subscription domain.Subscription, found bool, err error)
+	Update(ctx context.Context, next domain.Subscription) error
 }
 
 // DeliveryPlanRepository enforces the contract Delivery unique tuple atomically.
@@ -106,8 +104,8 @@ type DeliveryAttemptRepository interface {
 	ListByDelivery(ctx context.Context, deliveryID string) (attempts []domain.DeliveryAttempt, err error)
 }
 
-// TemplateRenderer renders one immutable template version against a validated event.
+// TemplateRenderer 用当前模板定义渲染已校验事件。
 // Implementations must expose only declared scalar variables and enforce output limits.
 type TemplateRenderer interface {
-	Render(ctx context.Context, event domain.EventEnvelope, templateID string, version int64) (domain.RenderedContent, error)
+	Render(ctx context.Context, event domain.EventEnvelope, templateID string) (domain.RenderedContent, error)
 }

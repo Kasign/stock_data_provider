@@ -7,7 +7,8 @@
   "required": [
     "authorization_ref",
     "policy_owner",
-    "policy_version",
+    "policy_snapshot_ref",
+    "policy_hash",
     "decision",
     "purpose_code",
     "content_level",
@@ -32,9 +33,13 @@
         "research"
       ]
     },
-    "policy_version": {
+    "policy_snapshot_ref": {
       "type": "string",
       "minLength": 1
+    },
+    "policy_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
     },
     "decision": {
       "type": "string",

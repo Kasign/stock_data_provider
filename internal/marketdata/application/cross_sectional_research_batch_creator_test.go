@@ -28,7 +28,7 @@ func (f *crossSectionalBatchPolicyResolverFake) ResolveCurrentDataAuthorizationP
 	if err != nil {
 		return authorization.CurrentPolicy{}, err
 	}
-	current.Version.PolicyRef = policyRef
+	current.Record.PolicyRef = policyRef
 	return current, nil
 }
 
@@ -241,11 +241,11 @@ func TestCrossSectionalResearchBatchCreatorUsesOneCalendarOneParentAndOneAuthori
 	if _, err := reader.Read(ctx, refs.SnapshotRef, refs.AuthorizationRef, "backtest"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("wrong purpose must be denied, got %v", err)
 	}
-	repository.currentPolicy.Version.PolicyRef = authorization.DailyBarsPolicyRef
+	repository.currentPolicy.Record.PolicyRef = authorization.DailyBarsPolicyRef
 	if _, err := reader.Read(ctx, refs.SnapshotRef, refs.AuthorizationRef, "quant_analysis"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("wrong current policy class must be denied, got %v", err)
 	}
-	repository.currentPolicy.Version.PolicyRef = authorization.CrossSectionalResearchPolicyRef
+	repository.currentPolicy.Record.PolicyRef = authorization.CrossSectionalResearchPolicyRef
 	repository.batch.Payload.CallerRef = "principal:service:other"
 	if _, err := reader.Read(ctx, refs.SnapshotRef, refs.AuthorizationRef, "quant_analysis"); !errors.Is(err, ErrDataAuthorizationDenied) {
 		t.Fatalf("batch payload caller mismatch must be denied, got %v", err)

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -182,15 +181,15 @@ func repositoryStringPointer(value string) *string { return &value }
 func repositoryCloseSeriesTimePointer(value time.Time) *time.Time { return &value }
 
 func TestDataAuthorizationPolicyStorageDisabledFailsClosed(t *testing.T) {
-	if err := (*Store)(nil).PublishDataAuthorizationPolicyVersion(context.Background(), "", authorization.PolicyVersion{}, app.DataAuthorizationPolicyPublicationAudit{}); err == nil {
-		t.Fatal("publishing policy without storage must fail")
+	if err := (*Store)(nil).SaveDataAuthorizationPolicy(context.Background(), authorization.PolicyRecord{}); err == nil {
+		t.Fatal("saving policy without storage must fail")
 	}
 	if _, err := (*Store)(nil).ResolveCurrentDataAuthorizationPolicy(context.Background()); err == nil {
 		t.Fatal("resolving current policy without storage must fail")
 	}
 }
 
-func TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent(t *testing.T) {
+func TestMariaDBDataAuthorizationPolicyOverwritesCurrent(t *testing.T) {
 	dsn := os.Getenv("MARKET_DATA_TEST_MYSQL_DSN")
 	if dsn == "" {
 		dsn = os.Getenv("SERVER_RELAY_TEST_MYSQL_DSN")
@@ -216,18 +215,11 @@ func TestMariaDBDataAuthorizationPolicyVersionsAreImmutableAndCurrent(t *testing
 	if err != nil {
 		t.Fatalf("resolve migration-provided current policy: %v", err)
 	}
-	if current.Version.PolicyRef != authorization.DailyBarsPolicyRef {
-		t.Fatalf("migration-provided current policy ref = %q, want %q", current.Version.PolicyRef, authorization.DailyBarsPolicyRef)
-	}
-	expectedCurrentVersion := current.Version.PolicyVersion
-	var initialPublicationAuditCount int
-	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_publications
-WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef).Scan(&initialPublicationAuditCount); err != nil {
-		t.Fatalf("count initial policy publication audit: %v", err)
+	if current.Record.PolicyRef != authorization.DailyBarsPolicyRef {
+		t.Fatalf("migration-provided current policy ref = %q, want %q", current.Record.PolicyRef, authorization.DailyBarsPolicyRef)
 	}
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
-	version := fmt.Sprintf("integration-%d", now.UnixNano())
 	policy := authorization.DataAccessPolicy{
 		Status:          authorization.PolicyApproved,
 		AllowedSubjects: []string{"principal:service:market-data-it"},
@@ -240,59 +232,22 @@ WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, autho
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(payload)
-	value := authorization.PolicyVersion{
-		PolicyType:    authorization.DataAccessPolicyType,
-		PolicyRef:     authorization.DailyBarsPolicyRef,
-		PolicyVersion: version,
-		Payload:       payload,
-		PayloadHash:   hex.EncodeToString(sum[:]),
-		CreatedAt:     now,
+	value := authorization.PolicyRecord{
+		PolicyType:  authorization.DataAccessPolicyType,
+		PolicyRef:   authorization.DailyBarsPolicyRef,
+		Payload:     payload,
+		PayloadHash: hex.EncodeToString(sum[:]),
+		UpdatedAt:   now,
 	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrentVersion, value, policyPublicationAudit(now, version)); err != nil {
-		t.Fatalf("publish policy version: %v", err)
+	if err := store.SaveDataAuthorizationPolicy(ctx, value); err != nil {
+		t.Fatalf("save policy: %v", err)
 	}
 	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
 	if err != nil {
 		t.Fatalf("resolve current policy: %v", err)
 	}
-	if current.Version.PolicyVersion != version || current.Policy.Status != authorization.PolicyApproved {
+	if current.Record.PayloadHash != value.PayloadHash || current.Policy.Status != authorization.PolicyApproved {
 		t.Fatalf("current policy mismatch: %+v", current)
-	}
-
-	// current policy pointer 通过外键约束引用不可变版本；正常 SQL 写入无法构造悬空指针。
-	// Repository 仍对异常缺失版本 fail closed，但此处不破坏共享集成库的外键来模拟不可能状态。
-
-	stale := value
-	stale.PolicyVersion = version + "-stale"
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, "stale-current-version", stale, policyPublicationAudit(now.Add(time.Second), stale.PolicyVersion)); !errors.Is(err, ErrDataAuthorizationPolicyConflict) {
-		t.Fatalf("stale expected current version must conflict, got %v", err)
-	}
-	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
-	if err != nil || current.Version.PolicyVersion != version {
-		t.Fatalf("stale policy publication changed current pointer: current=%+v err=%v", current, err)
-	}
-	var staleVersionCount int
-	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_versions
-WHERE policy_type=? AND policy_ref=? AND policy_version=?`,
-		authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef, stale.PolicyVersion).Scan(&staleVersionCount); err != nil || staleVersionCount != 0 {
-		t.Fatalf("stale publication must roll back its immutable version row: count=%d err=%v", staleVersionCount, err)
-	}
-
-	changed := value
-	changedPolicy := policy
-	changedPolicy.Status = authorization.PolicyRevoked
-	changed.Payload, err = json.Marshal(changedPolicy)
-	if err != nil {
-		t.Fatal(err)
-	}
-	changedSum := sha256.Sum256(changed.Payload)
-	changed.PayloadHash = hex.EncodeToString(changedSum[:])
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, version, changed, policyPublicationAudit(now.Add(2*time.Second), changed.PolicyVersion)); !errors.Is(err, ErrDataAuthorizationPolicyConflict) {
-		t.Fatalf("same policy version with different content must conflict, got %v", err)
-	}
-	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
-	if err != nil || current.Version.PolicyVersion != version || current.Policy.Status != authorization.PolicyApproved {
-		t.Fatalf("conflicting immutable write changed current policy: current=%+v err=%v", current, err)
 	}
 
 	revoked := policy
@@ -302,38 +257,15 @@ WHERE policy_type=? AND policy_ref=? AND policy_version=?`,
 		t.Fatal(err)
 	}
 	revokedSum := sha256.Sum256(revokedPayload)
-	revokedVersion := value
-	revokedVersion.PolicyVersion = version + "-revoked"
-	revokedVersion.Payload = revokedPayload
-	revokedVersion.PayloadHash = hex.EncodeToString(revokedSum[:])
-	revokedVersion.CreatedAt = now.Add(time.Second)
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, version, revokedVersion, policyPublicationAudit(now.Add(3*time.Second), revokedVersion.PolicyVersion)); err != nil {
-		t.Fatalf("publish revoked policy: %v", err)
+	revokedRecord := value
+	revokedRecord.Payload = revokedPayload
+	revokedRecord.PayloadHash = hex.EncodeToString(revokedSum[:])
+	revokedRecord.UpdatedAt = now.Add(time.Second)
+	if err := store.SaveDataAuthorizationPolicy(ctx, revokedRecord); err != nil {
+		t.Fatalf("overwrite revoked policy: %v", err)
 	}
 	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
-	if err != nil || current.Policy.Status != authorization.PolicyRevoked || current.Version.PolicyVersion != revokedVersion.PolicyVersion {
+	if err != nil || current.Policy.Status != authorization.PolicyRevoked || current.Record.PayloadHash != revokedRecord.PayloadHash {
 		t.Fatalf("revoked policy did not become current: current=%+v err=%v", current, err)
-	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, revokedVersion.PolicyVersion, value, policyPublicationAudit(now.Add(4*time.Second), value.PolicyVersion)); !errors.Is(err, ErrDataAuthorizationPolicyConflict) {
-		t.Fatalf("historical policy version must not be reactivated, got %v", err)
-	}
-	current, err = store.ResolveCurrentDataAuthorizationPolicy(ctx)
-	if err != nil || current.Version.PolicyVersion != revokedVersion.PolicyVersion || current.Policy.Status != authorization.PolicyRevoked {
-		t.Fatalf("historical policy reactivation changed current pointer: current=%+v err=%v", current, err)
-	}
-	var publicationAuditCount int
-	if err := store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM market_data_authorization_policy_publications
-WHERE policy_type=? AND policy_ref=?`, authorization.DataAccessPolicyType, authorization.DailyBarsPolicyRef).Scan(&publicationAuditCount); err != nil {
-		t.Fatalf("count policy publication audit: %v", err)
-	}
-	if publicationAuditCount != initialPublicationAuditCount+2 {
-		t.Fatalf("successful publications should add exactly two audit rows: before=%d after=%d", initialPublicationAuditCount, publicationAuditCount)
-	}
-
-}
-
-func policyPublicationAudit(at time.Time, suffix string) app.DataAuthorizationPolicyPublicationAudit {
-	return app.DataAuthorizationPolicyPublicationAudit{
-		ActorRef: "principal:owner", RequestID: "data-policy-it-" + suffix, OccurredAt: at.UTC(),
 	}
 }

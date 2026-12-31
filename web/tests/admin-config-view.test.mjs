@@ -14,7 +14,6 @@ test("通知渠道投影只显示真实字段，不伪造凭据或能力", () =>
   const view = projectNotificationChannel({
     configuration: {
       channel_ref: "wecom-primary",
-      config_version: 3,
       channel_kind: "wecom_group_bot",
       enabled: true,
       secret_ref: "env://NOTIFICATION_WECOM_PRIMARY",
@@ -26,7 +25,6 @@ test("通知渠道投影只显示真实字段，不伪造凭据或能力", () =>
   });
   assert.equal(view.channelRef, "wecom-primary");
   assert.equal(view.channelKind, "wecom_group_bot");
-  assert.equal(view.configVersion, 3);
   assert.equal(view.enabled, true);
   assert.equal(view.secretRef, "env://NOTIFICATION_WECOM_PRIMARY");
   assert.equal(view.digest, "sha256:abc");
@@ -40,24 +38,24 @@ test("通知渠道投影不依赖技术 Schema 版本并拒绝结构不符", () 
   assert.throws(() => projectNotificationChannel(null), /对象/);
 });
 
-test("通知渠道投影拒绝缺失或非正 config_version", () => {
-  const base = { configuration: { channel_ref: "c", channel_kind: "k", enabled: true, capabilities: {} } };
-  assert.throws(() => projectNotificationChannel(base), /config_version/);
-  assert.throws(() => projectNotificationChannel({
-    configuration: { channel_ref: "c", channel_kind: "k", enabled: true, config_version: 0, capabilities: {} }
-  }), /config_version/);
+test("通知渠道投影不依赖 config_version", () => {
+  const view = projectNotificationChannel({
+    configuration: { channel_ref: "c", channel_kind: "k", enabled: true, capabilities: {} },
+    digest: "sha256:abc"
+  });
+  assert.equal(view.channelRef, "c");
+  assert.equal("configVersion" in view, false);
 });
 
-test("订阅投影保留版本与状态，filters 只显示是否存在", () => {
+test("订阅投影保留状态，filters 只显示是否存在", () => {
   const view = projectNotificationSubscription({
     subscription: {
-      subscription_id: "sub-1", version: 3, status: "active",
+      subscription_id: "sub-1", status: "active",
       event_type: "researchflow.run.terminal", channel_ref: "wecom-primary",
       template_id: "researchflow-run-terminal", effective_at: "2026-12-05T08:00:00Z"
     }
   });
   assert.equal(view.subscriptionId, "sub-1");
-  assert.equal(view.version, 3);
   assert.equal(view.status, "active");
   assert.equal(view.eventType, "researchflow.run.terminal");
   assert.equal(view.channelRef, "wecom-primary");
@@ -69,7 +67,7 @@ test("订阅投影接受服务端三态状态 active/paused/disabled", () => {
   for (const status of ["active", "paused", "disabled"]) {
     const view = projectNotificationSubscription({
       subscription: {
-        subscription_id: "sub-1", version: 1, status,
+        subscription_id: "sub-1", status,
         event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
       }
     });
@@ -77,7 +75,7 @@ test("订阅投影接受服务端三态状态 active/paused/disabled", () => {
   }
   assert.throws(() => projectNotificationSubscription({
     subscription: {
-      subscription_id: "sub-1", version: 1, status: "inactive",
+      subscription_id: "sub-1", status: "inactive",
       event_type: "researchflow.run.terminal", channel_ref: "c", template_id: "t"
     }
   }), /status/);
@@ -106,9 +104,8 @@ test("Data 策略投影保留三类字段且不推断权限", () => {
   const view = projectDataPolicy({
     policy_type: "market-data.authorization-policy",
     policy_ref: "dailybars-v2-access",
-    policy_version: "v3",
     payload_hash: "hash-1",
-    created_at: "2026-12-05T08:00:00Z",
+    updated_at: "2026-12-05T08:00:00Z",
     policy: {
       status: "approved",
       allowed_subjects: ["owner"], allowed_purposes: ["internal_personal_research"],
@@ -116,8 +113,8 @@ test("Data 策略投影保留三类字段且不推断权限", () => {
     }
   });
   assert.equal(view.policyRef, "dailybars-v2-access");
-  assert.equal(view.policyVersion, "v3");
   assert.equal(view.status, "approved");
+  assert.equal(view.updatedAt, "2026-12-05T08:00:00Z");
   assert.deepEqual(view.allowedSubjects, ["owner"]);
   assert.deepEqual(view.allowedPurposes, ["internal_personal_research"]);
   assert.deepEqual(view.requiredScopes, ["daily-bars.read"]);
@@ -151,7 +148,6 @@ test("运行配置投影回显 LLM 与渠道生效事实", () => {
       channels: [{
         channel_ref: "wecom-primary",
         channel_kind: "wecom_group_bot",
-        config_version: 2,
         enabled: true,
         secret_ref: "env://NOTIFICATION_WECOM_PRIMARY",
         secret_configured: true
@@ -190,8 +186,8 @@ test("运行配置投影拒绝结构不符的响应", () => {
   }), /channels/);
   assert.throws(() => projectRuntimeConfig({
     llm: { configured: true, api_key_configured: true, allowed_models: [] },
-    notification: { channels: [{ channel_ref: "c", channel_kind: "k", config_version: 0, enabled: true, secret_configured: true }] }
-  }), /config_version/);
+    notification: { channels: [{ channel_ref: "c", channel_kind: "k", enabled: "yes", secret_configured: true }] }
+  }), /enabled/);
 });
 
 test("LLM 自检投影保留通过事实与脱敏身份字段", () => {

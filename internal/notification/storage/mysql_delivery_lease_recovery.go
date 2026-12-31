@@ -125,11 +125,8 @@ func sameDeliveryIdentity(left, right domain.DeliveryRecord) bool {
 		left.SourceModule == right.SourceModule &&
 		left.EventID == right.EventID &&
 		left.SubscriptionID == right.SubscriptionID &&
-		left.SubscriptionVersion == right.SubscriptionVersion &&
 		left.ChannelRef == right.ChannelRef &&
-		left.ChannelConfigVersion == right.ChannelConfigVersion &&
 		left.TemplateID == right.TemplateID &&
-		left.TemplateVersion == right.TemplateVersion &&
 		left.PayloadFingerprint == right.PayloadFingerprint &&
 		left.PlanFingerprint == right.PlanFingerprint &&
 		left.DeliveryIdempotencyKey == right.DeliveryIdempotencyKey

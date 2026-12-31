@@ -8,7 +8,7 @@
 
 ## 2026-12-28 策略、回测与横截面因子研究接入状态
 
-- 策略定义 API 支持 Owner Session 创建、列表、读取及追加不可变版本；Researchflow 可固定 `strategy_ref/strategy_version` 执行策略评估。
+- 策略定义 API 支持 Owner Session 创建、列表、读取及覆盖当前定义；Researchflow 按 `strategy_ref` 执行策略评估。
 - 单证券日线回测通过独立 `quant.backtest` 模板创建 Run；成本假设显式提交，服务端从 Data 授权日线 Snapshot 读取 OHLC，输出成交、每日资金/持仓/权益账本和限制说明。
 - 横截面因子研究提供单日与多日期两种 Researchflow 模板，WebUI 展示 Rank IC、分层收益、样本覆盖和质量降级信息。
 - Browser Smoke Run `52292801190`、WebUI Checks Run `52292801244`、Required Checks Run `52292801231` 在代码 HEAD `3f42216` 均成功；后端 MariaDB/Redis Worker L3 与 Go Test Suite 分别由 Runs `52292144424`、`52292144431` 验证成功。
@@ -17,11 +17,11 @@
 ## 1. 结论摘要
 
 1. 页面上的"未接入 / 待接入"**不是部署失败或 API 报错**，而是前端主动把对应能力状态置为 `supported:false` 后渲染的 Pending 文案。
-2. 策略与回测已接入服务端能力：策略定义/不可变版本管理、固定策略版本评估、单证券日线回测及持久化结果读取均有真实 API/Run 链路；横截面因子研究支持单日与多日期模式。选股、问股、学习中心等未实现能力仍保持 Pending，不得通过改状态值伪装接入。
+2. 策略与回测已接入服务端能力：策略当前定义管理、按 `strategy_ref` 评估、单证券日线回测及持久化结果读取均有真实 API/Run 链路；横截面因子研究支持单日与多日期模式。选股、问股、学习中心等未实现能力仍保持 Pending，不得通过改状态值伪装接入。
 3. 逐路径核对结果：前端 `api.js` 发出的每个请求路径，后端都注册了对应路由；**没有发现"前端调用了但后端不存在"的漂移**。
 4. 真正需要部署前提的是数据类 API：字段值依赖 DB/Redis、Provider 凭据与 Provider 实际可用；缺凭据时页面会显示质量状态或未支持，而不是"未接入"。
 5. 2026-12-05 追加改造：把"后端已注册、前端未消费"的通知渠道/订阅查询与四类授权策略只读查看接入设置页（详见第 5.1 节）。
-6. 2026-12-05 续：Quant 结果授权策略的发布/撤销已接入设置页，采用"先 GET 当前版本、再以 `expected_version` 乐观锁提交"的方式（详见第 5.2 节）。Data 策略发布与通知渠道/订阅版本发布仍为受控预留（详见第 5.3 节）。
+6. 通知渠道和订阅已改为覆盖当前定义；内部 Data 授权策略不作为普通用户设置项暴露。
 7. 路由全集复核结论：后端全部生产路由（Data 全部路径、healthz/readyz、Owner Session、Researchflow、通知/策略管理）在前端 `api.js` 中均有对应 helper，包括模板字符串拼接出的路径；**无"后端有路由、前端无 helper"的遗漏**。
 
 ## 2. 判定口径
@@ -42,7 +42,7 @@
 | 研究中心 | 已接入 | `views/research/run.js`：Run 创建/查询/取消、授权结果、完整报告 | `/api/researchflow/runs`、`/runs/{ref}`、`/runs/{ref}/cancel`、`/runs/{ref}/results`、`/runs/{ref}/result` | Owner Session；DB/Redis；Quant 结果链；报告型模板与 Projector 装配 |
 | 股票详情 | 已接入 | `stock-research.js`、`data-diagnostics.js`、`existing-api-tools.js`：报价、日 K、档案、板块、财务、公告、资金流、筹码、估值、交易状态 | `/api/quotes/{symbol}`、`/api/bars/{symbol}/daily`、`/api/stocks/{symbol}/*`、`/api/bundles/{symbol}` | 各 Provider 能力与凭据；个股公告走东方财富 announcements 开关 |
 | 选股 | 设计内 Pending | `screening-state.js` 要求 `supported===true`，初始化写死 `false` | 无服务端选股 API（本地筛选，非全市场扫描） | 无；页面只做已加载分页的本地筛选/导出 |
-| 策略与回测 | 已接入 | `quant-strategies.js`：策略创建/列表/版本追加、Researchflow 策略评估与独立日线回测 Run；`quant-factor-research.js`：单日/多日期横截面因子研究 | Owner Quant Strategy API、Researchflow Run/Result/Stage Output API | Owner Session；MariaDB/Redis Worker；Data 授权日线 Snapshot；Provider 配置与真实数据质量 |
+| 策略与回测 | 已接入 | `quant-strategies.js`：策略创建/列表/覆盖当前定义、Researchflow 策略评估与独立日线回测 Run；`quant-factor-research.js`：单日/多日期横截面因子研究 | Owner Quant Strategy API、Researchflow Run/Result/Stage Output API | Owner Session；MariaDB/Redis Worker；Data 授权日线 Snapshot；Provider 配置与真实数据质量 |
 | 问股 | 设计内 Pending | `chat-state.js` + `app.js` 写死 `supported:false` | 无 Agent 会话/模型消费者路由 | 无；页面只展示入口与待接入状态 |
 | 学习中心 | 设计内 Pending | `REFRESH_BUTTON_CONTEXT.learn` 明示"知识接口待接入" | 无内容接口 | 无；不内置示例文章或虚构进度 |
 | 系统状态 | 已接入（部分子能力 Pending） | `app.js` → `analysisLiveness`(healthz)、`analysisHealth`(readyz)、`getDataSources`、`getDataSourcesDiagnostics`、探针与历史 | `/healthz`、`/api/readyz`、`/api/data-sources{,/diagnostics,/probe,/probe/history}` | Owner Session；Provider 配置；健康/就绪检查对 DB/Redis 的依赖 |
@@ -77,26 +77,26 @@
 | `GET /api/owner/notification/channels/{ref}` | `getNotificationChannel` | 设置 › 通知渠道 › 渠道配置查询 | 按 channel_ref 查询，渲染真实快照/Digest |
 | `GET /api/owner/notification/subscriptions/{id}` | `getNotificationSubscription` | 设置 › 通知渠道 › 订阅查询 | 按 ID 查询（无列表接口） |
 | `POST /api/owner/notification/subscriptions` | `createNotificationSubscription` | 设置 › 通知渠道 › 创建订阅 | 事件类型限内置白名单 |
-| `GET /api/owner/quant/result-access-policy` | `getQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 只读展示版本/开关/快照 |
-| `GET /api/owner/data/daily-bars-access-policy` | `getDailyBarsAccessPolicy` | 同上 | 只读展示三类数据类策略 |
+| `GET /api/owner/data/daily-bars-access-policy` | `getDailyBarsAccessPolicy` | API helper 保留 | 内部授权策略，不作为普通用户设置项 |
 | `GET /api/owner/data/security-status-facts-access-policy` | `getSecurityStatusFactsAccessPolicy` | 同上 | 同上 |
 | `GET /api/owner/data/order-book-facts-access-policy` | `getOrderBookFactsAccessPolicy` | 同上 | 同上 |
+| `GET /api/owner/data/cross-sectional-research-access-policy` | `getCrossSectionalResearchAccessPolicy` | 同上 | 同上 |
 
-API 层还新增了写 helper（`publishNotificationChannelVersion`、`appendNotificationSubscriptionVersion`、`publishQuantResultAccessPolicy`、`revokeQuantResultAccessPolicy`、`publishAccessPolicyVersion`），均带 CSRF、路径参数白名单校验。
+API 层还提供写 helper（`saveNotificationChannel`、`createNotificationSubscription`、`updateNotificationSubscription`、`saveAccessPolicy`），均带 CSRF、路径参数白名单校验。
 
-### 5.2 写操作接入（2026-12-05 续）
+### 5.2 写操作接入
 
-| 路由 | 前端 helper | UI 位置 | 乐观锁与边界 |
+| 路由 | 前端 helper | UI 位置 | 边界 |
 |---|---|---|---|
-| `PUT /api/owner/quant/result-access-policy` | `publishQuantResultAccessPolicy` | 设置 › 数据源管理 › 授权策略 | 以最近一次真实 GET 的 `version` 作为 `expected_version`；未成功读取时按钮拒绝提交 |
-| `POST /api/owner/quant/result-access-policy/revoke` | `revokeQuantResultAccessPolicy` | 同上 | 同上；并发冲突由服务端返回，需刷新后重试 |
+| `PUT /api/owner/notification/channels/{channel_ref}` | `saveNotificationChannel` | 设置 › 通知渠道 | 先成功查询后再覆盖当前配置 |
+| `PUT /api/owner/notification/subscriptions/{subscription_id}` | `updateNotificationSubscription` | 设置 › 通知渠道 | 先成功查询后再覆盖当前订阅 |
+| `PUT /api/owner/data/*-access-policy` | `saveAccessPolicy` | 不暴露为普通用户设置项 | 请求体只提交当前 `policy` |
 
-辅助文件：`web/src/admin-config-view.js`（fail-closed 投影）、`web/src/admin-config-bindings.js`（DOM 绑定 + 写操作乐观锁）；测试文件 `admin-config-api.test.mjs`、`admin-config-view.test.mjs`、`admin-config-bindings.test.mjs`、`admin-config-write.test.mjs`（后者为行为测试，断言写请求体携带真实 version）。
+辅助文件：`web/src/admin-config-view.js`（fail-closed 投影）、`web/src/admin-config-bindings.js`（DOM 绑定）；测试文件 `admin-config-api.test.mjs`、`admin-config-view.test.mjs`、`admin-config-bindings.test.mjs`、`admin-config-notification-write.test.mjs`。
 
 ### 5.3 仍未消费（有意为之，非遗漏）
 
-- `POST /api/owner/data/*-access-policy/versions`：Data 策略发布需构造主体/目的/scope 的完整策略对象，误操作会扩大数据授权范围。helper 已存在，UI 仅保留只读查看，待专门设计受控表单后开放。
-- `POST /api/owner/notification/channels/{ref}/versions`、`PUT /api/owner/notification/subscriptions/{id}/versions`：渠道配置与订阅版本需完整快照 + 版本冲突处理，UI 暂不开放。
+- 内部 Data 授权策略不作为普通用户设置项暴露；`saveAccessPolicy` 仅保留 API helper。
 - `/api/market/*`、`/api/stocks/*`、`/api/bundles/*`、`/api/quotes/*`、`/api/bars/*` 的全部 Data 路由，`api.js` 已有对应 helper（含模板拼接路径），由市场总览/行情/个股详情/数据诊断等页面消费。**经路由全集比对，无"后端有、前端无 helper"的遗漏。**
 
 是否把这些能力接入 WebUI 属产品范围决策，不应通过把 `supported:false` 改成 `true` 来"显示已接入"——那样会展示空数据。

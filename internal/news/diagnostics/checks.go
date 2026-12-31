@@ -234,12 +234,10 @@ func SourceEndpointCheck(catalog app.SourceCatalog, sourceID, endpointID string,
 					Attributes: map[string]string{"access_method": string(registration.AccessMethod)},
 				}, nil
 			}
-			if registration.SourcePolicyVersionID == "" ||
-				(registration.EndpointPolicy != nil && registration.EndpointPolicyVersionID == "") ||
-				(registration.EndpointPolicy == nil && registration.EndpointPolicyVersionID != "") {
+			if registration.SourcePolicy.Status == "" {
 				return platformdiag.Observation{
-					Status: platformdiag.StatusDegraded, ReasonCode: "news.source.policy_version_invalid",
-					SafeMessage: "Source endpoint policy version is incomplete", CheckedAt: time.Now().UTC(),
+					Status: platformdiag.StatusDegraded, ReasonCode: "news.source.policy_invalid",
+					SafeMessage: "Source endpoint policy is incomplete", CheckedAt: time.Now().UTC(),
 				}, nil
 			}
 			decision := domain.EvaluateSourceURL(registration.URL, registration.URLPolicy)
@@ -253,8 +251,8 @@ func SourceEndpointCheck(catalog app.SourceCatalog, sourceID, endpointID string,
 				Status: platformdiag.StatusHealthy, SafeMessage: "Source endpoint registration is ready",
 				CheckedAt: time.Now().UTC(),
 				Attributes: map[string]string{
-					"access_method":    string(registration.AccessMethod),
-					"policy_versioned": "true",
+					"access_method": string(registration.AccessMethod),
+					"policy_ready":  "true",
 				},
 			}, nil
 		},
@@ -273,7 +271,7 @@ func SourceCollectionPolicyCheck(
 	sum := sha256.Sum256([]byte(sourceID + "\x00" + endpointID))
 	checkID := "news.source.collection_policy." + hex.EncodeToString(sum[:12])
 	return platformdiag.Check{
-		ID: checkID, Name: "News source collection policy version readiness",
+		ID: checkID, Name: "News source collection policy readiness",
 		Required: required, Timeout: 4 * time.Second,
 		Run: func(ctx context.Context) (platformdiag.Observation, error) {
 			if err := ctx.Err(); err != nil {
@@ -314,17 +312,14 @@ func SourceCollectionPolicyCheck(
 					SafeMessage: "Source endpoint is disabled", CheckedAt: time.Now().UTC(),
 				}, nil
 			}
-			if registration.SourcePolicyVersionID == "" ||
-				(registration.EndpointPolicy != nil && registration.EndpointPolicyVersionID == "") ||
-				(registration.EndpointPolicy == nil && registration.EndpointPolicyVersionID != "") {
+			if registration.SourcePolicy.Status == "" {
 				return platformdiag.Observation{
-					Status: platformdiag.StatusDegraded, ReasonCode: "news.source.policy_version_invalid",
-					SafeMessage: "Source endpoint policy version is incomplete", CheckedAt: time.Now().UTC(),
+					Status: platformdiag.StatusDegraded, ReasonCode: "news.source.policy_invalid",
+					SafeMessage: "Source endpoint policy is incomplete", CheckedAt: time.Now().UTC(),
 				}, nil
 			}
-			sourcePolicy, endpointPolicy, err := resolver.ResolveCurrentSourceCollectionPolicies(
-				ctx, sourceID, registration.SourcePolicyVersionID,
-				endpointID, registration.EndpointPolicyVersionID,
+			sourcePolicy, _, endpointPolicy, _, err := resolver.ResolveCurrentSourceCollectionPolicies(
+				ctx, sourceID, endpointID,
 			)
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return platformdiag.Observation{}, ctxErr
@@ -343,7 +338,7 @@ func SourceCollectionPolicyCheck(
 			}
 			checkedAt := time.Now().UTC()
 			attributes := map[string]string{
-				"source_policy_versioned":     "true",
+				"source_policy_ready":         "true",
 				"source_authorization_status": string(sourcePolicy.Status),
 				"endpoint_policy_present":     strconv.FormatBool(endpointPolicy != nil),
 			}
@@ -534,8 +529,7 @@ func ProviderOutputPolicyResolverCheck(resolver app.ProviderOutputPolicyResolver
 				}, nil
 			}
 			if binding.ProviderCode != providerCode ||
-				strings.TrimSpace(binding.PolicyRef) == "" ||
-				strings.TrimSpace(binding.PolicyVersion) == "" {
+				strings.TrimSpace(binding.PolicyRef) == "" {
 				return platformdiag.Observation{
 					Status:      platformdiag.StatusDegraded,
 					ReasonCode:  "news.provider.output_policy_binding_invalid",

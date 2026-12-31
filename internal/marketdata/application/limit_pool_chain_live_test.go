@@ -208,19 +208,17 @@ func liveChainTradeDate(t *testing.T, now time.Time) string {
 	return ""
 }
 
-// publishLiveChainLimitPoolPolicy 发布 limit-pool-facts-access 的当前策略。
+// publishLiveChainLimitPoolPolicy 保存 limit-pool-facts-access 的当前策略。
 // 它是测试专用策略（主体 service:researchflow、用途 risk_review），不改变生产策略；
-// 已存在兼容策略时直接复用，避免同一数据库上第二次运行因版本冲突失败。
+// 已存在兼容策略时直接复用。
 func publishLiveChainLimitPoolPolicy(t *testing.T, ctx context.Context, store *repository.Store, now time.Time) {
 	t.Helper()
-	expectedCurrent := ""
 	current, err := store.ResolveCurrentDataAuthorizationPolicyByRef(ctx, authorization.LimitPoolFactsPolicyRef)
 	switch {
 	case err == nil:
 		if liveChainPolicyCovers(current.Policy) {
 			return
 		}
-		expectedCurrent = current.Version.PolicyVersion
 	case errors.Is(err, marketdataapp.ErrDataAuthorizationPolicyNotPublished):
 	default:
 		t.Fatalf("resolve current limit-pool access policy: %v", err)
@@ -238,23 +236,15 @@ func publishLiveChainLimitPoolPolicy(t *testing.T, ctx context.Context, store *r
 		t.Fatalf("marshal data access policy: %v", err)
 	}
 	sum := sha256.Sum256(payload)
-	// 版本必须每次不同：同一版本号换载荷会被仓储判为冲突。
-	version := "live-chain-" + now.Format("20060102T150405.000000000")
-	value := authorization.PolicyVersion{
-		PolicyType:    authorization.DataAccessPolicyType,
-		PolicyRef:     authorization.LimitPoolFactsPolicyRef,
-		PolicyVersion: version,
-		Payload:       payload,
-		PayloadHash:   hex.EncodeToString(sum[:]),
-		CreatedAt:     now,
+	value := authorization.PolicyRecord{
+		PolicyType:  authorization.DataAccessPolicyType,
+		PolicyRef:   authorization.LimitPoolFactsPolicyRef,
+		Payload:     payload,
+		PayloadHash: hex.EncodeToString(sum[:]),
+		UpdatedAt:   now,
 	}
-	audit := marketdataapp.DataAuthorizationPolicyPublicationAudit{
-		ActorRef:   "principal:owner",
-		RequestID:  "live-limit-pool-chain-" + now.Format("20060102150405"),
-		OccurredAt: now,
-	}
-	if err := store.PublishDataAuthorizationPolicyVersion(ctx, expectedCurrent, value, audit); err != nil {
-		t.Fatalf("publish limit-pool access policy: %v", err)
+	if err := store.SaveDataAuthorizationPolicy(ctx, value); err != nil {
+		t.Fatalf("save limit-pool access policy: %v", err)
 	}
 }
 

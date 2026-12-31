@@ -9,8 +9,7 @@ import (
 func TestBuildChannelSendRequestBindsFrozenDeliverySnapshot(t *testing.T) {
 	d := validDeliveryForRepository()
 	c := channelRegistryTestSnapshot()
-	c.ConfigVersion = d.ChannelConfigVersion
-	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateVersion: d.TemplateVersion, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
+	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
 	r, err := BuildChannelSendRequest(d, c, content)
 	if err != nil {
 		t.Fatal(err)
@@ -22,15 +21,14 @@ func TestBuildChannelSendRequestBindsFrozenDeliverySnapshot(t *testing.T) {
 func TestBuildChannelSendRequestRejectsCrossDeliverySnapshots(t *testing.T) {
 	d := validDeliveryForRepository()
 	c := channelRegistryTestSnapshot()
-	c.ConfigVersion = d.ChannelConfigVersion
-	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateVersion: d.TemplateVersion, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
+	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
 	cases := []struct {
 		name   string
 		mutate func(*domain.DeliveryRecord, *domain.ChannelConfigSnapshot, *domain.RenderedContent)
-	}{{"wrong channel version", func(_ *domain.DeliveryRecord, c *domain.ChannelConfigSnapshot, _ *domain.RenderedContent) {
-		c.ConfigVersion++
+	}{{"wrong channel", func(_ *domain.DeliveryRecord, c *domain.ChannelConfigSnapshot, _ *domain.RenderedContent) {
+		c.ChannelRef = "other-channel"
 	}}, {"wrong template", func(_ *domain.DeliveryRecord, _ *domain.ChannelConfigSnapshot, c *domain.RenderedContent) {
-		c.TemplateVersion++
+		c.TemplateID = "other-template"
 	}}, {"wrong payload", func(_ *domain.DeliveryRecord, _ *domain.ChannelConfigSnapshot, c *domain.RenderedContent) {
 		c.EventPayloadFingerprint = strings.Repeat("b", 64)
 	}}}
@@ -47,9 +45,8 @@ func TestBuildChannelSendRequestRejectsCrossDeliverySnapshots(t *testing.T) {
 func TestBuildChannelSendRequestDoesNotSendUnverifiedIdempotencyKey(t *testing.T) {
 	d := validDeliveryForRepository()
 	c := channelRegistryTestSnapshot()
-	c.ConfigVersion = d.ChannelConfigVersion
 	c.Capabilities.SupportsIdempotency = domain.CapabilityUnknown
-	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateVersion: d.TemplateVersion, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
+	content := domain.RenderedContent{TemplateID: d.TemplateID, TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: d.PayloadFingerprint, Format: domain.TemplateFormatText, Body: "message"}
 	r, err := BuildChannelSendRequest(d, c, content)
 	if err != nil {
 		t.Fatal(err)

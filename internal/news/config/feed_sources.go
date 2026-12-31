@@ -1,8 +1,6 @@
 package config
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,27 +26,21 @@ const (
 var feedIdentifierPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 // FeedSource 是经过启动配置校验的只读 Source/Endpoint 注册快照。
-// ExpectedCurrentSourcePolicyVersionID 是显式版本前置条件：空值允许首次初始化；
-// 当前已是相同目标版本且载荷一致时幂等成功；更新到新版本时必须填写期望替换的当前版本，避免旧配置回退。
+// 启动时按 SourceID/EndpointID 覆盖保存当前策略载荷。
 type FeedSource struct {
-	SourceID                               string
-	EndpointID                             string
-	URL                                    string
-	PublisherName                          string
-	PublisherDomain                        string
-	AccessMethod                           domain.AccessMethod
-	SourcePolicy                           domain.SourcePolicy
-	SourcePolicyVersionID                  string
-	ExpectedCurrentSourcePolicyVersionID   string
-	EndpointPolicy                         *domain.EndpointPolicy
-	EndpointPolicyVersionID                string
-	ExpectedCurrentEndpointPolicyVersionID string
-	ProviderCode                           string
-	ProviderOutputPolicyRef                string
-	ProviderOutputPolicyVersionID          string
-	URLPolicy                              domain.SourceURLPolicy
-	MaxResponseBytes                       int64
-	RequestParams                          map[string]string
+	SourceID                string
+	EndpointID              string
+	URL                     string
+	PublisherName           string
+	PublisherDomain         string
+	AccessMethod            domain.AccessMethod
+	SourcePolicy            domain.SourcePolicy
+	EndpointPolicy          *domain.EndpointPolicy
+	ProviderCode            string
+	ProviderOutputPolicyRef string
+	URLPolicy               domain.SourceURLPolicy
+	MaxResponseBytes        int64
+	RequestParams           map[string]string
 }
 
 // FeedSources returns a defensive copy of the trusted startup registrations.
@@ -61,24 +53,19 @@ func (c Config) FeedSources() []FeedSource {
 }
 
 type feedSourceJSON struct {
-	SourceID                               string                  `json:"source_id"`
-	EndpointID                             string                  `json:"endpoint_id"`
-	URL                                    string                  `json:"url"`
-	PublisherName                          string                  `json:"publisher_name"`
-	PublisherDomain                        string                  `json:"publisher_domain"`
-	AccessMethod                           domain.AccessMethod     `json:"access_method"`
-	SourcePolicyVersionID                  string                  `json:"source_policy_version_id"`
-	ExpectedCurrentSourcePolicyVersionID   string                  `json:"expected_current_source_policy_version_id"`
-	EndpointPolicyVersionID                string                  `json:"endpoint_policy_version_id"`
-	ExpectedCurrentEndpointPolicyVersionID string                  `json:"expected_current_endpoint_policy_version_id"`
-	ProviderCode                           string                  `json:"provider_code"`
-	ProviderOutputPolicyRef                string                  `json:"provider_output_policy_ref"`
-	ProviderOutputPolicyVersionID          string                  `json:"provider_output_policy_version_id"`
-	SourcePolicy                           feedSourcePolicyJSON    `json:"source_policy"`
-	EndpointPolicy                         *feedEndpointPolicyJSON `json:"endpoint_policy"`
-	URLPolicy                              feedURLPolicyJSON       `json:"url_policy"`
-	MaxResponseBytes                       int64                   `json:"max_response_bytes"`
-	RequestParams                          map[string]string       `json:"request_params"`
+	SourceID                string                  `json:"source_id"`
+	EndpointID              string                  `json:"endpoint_id"`
+	URL                     string                  `json:"url"`
+	PublisherName           string                  `json:"publisher_name"`
+	PublisherDomain         string                  `json:"publisher_domain"`
+	AccessMethod            domain.AccessMethod     `json:"access_method"`
+	ProviderCode            string                  `json:"provider_code"`
+	ProviderOutputPolicyRef string                  `json:"provider_output_policy_ref"`
+	SourcePolicy            feedSourcePolicyJSON    `json:"source_policy"`
+	EndpointPolicy          *feedEndpointPolicyJSON `json:"endpoint_policy"`
+	URLPolicy               feedURLPolicyJSON       `json:"url_policy"`
+	MaxResponseBytes        int64                   `json:"max_response_bytes"`
+	RequestParams           map[string]string       `json:"request_params"`
 }
 
 type feedSourcePolicyJSON struct {
@@ -148,23 +135,18 @@ func loadFeedSources(env platformconfig.Env) ([]FeedSource, error) {
 		seenMarkets[market] = struct{}{}
 
 		endpointID := "cninfo-his-announcement-" + market
-		endpointPolicyVersion := "cninfo-endpoint-policy-" + market + "-v2"
 		if market == "szse" {
 			// Keep the existing SZSE endpoint identity while removing its fixed stock/date filter.
 			endpointID = "cninfo-his-announcement"
-			endpointPolicyVersion = "cninfo-endpoint-policy-v2"
 		}
 		effectiveAt := time.Date(2026, time.November, 27, 0, 0, 0, 0, time.UTC)
 		entry := feedSourceJSON{
 			SourceID: "cninfo", EndpointID: endpointID,
 			URL:           "http://www.cninfo.com.cn/new/hisAnnouncement/query",
 			PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
-			AccessMethod:                  domain.AccessOfficialAPI,
-			SourcePolicyVersionID:         "cninfo-source-policy-v2",
-			EndpointPolicyVersionID:       endpointPolicyVersion,
-			ProviderCode:                  "cninfo",
-			ProviderOutputPolicyRef:       "cninfo-provider-output-policy",
-			ProviderOutputPolicyVersionID: "cninfo-provider-output-policy-v2",
+			AccessMethod:            domain.AccessOfficialAPI,
+			ProviderCode:            "cninfo",
+			ProviderOutputPolicyRef: "cninfo-provider-output-policy",
 			RequestParams: map[string]string{
 				"pageNum":   "1",
 				"pageSize":  strconv.Itoa(pageSize),
@@ -224,44 +206,31 @@ func configuredPositiveInt(env platformconfig.Env, key string, fallback, minimum
 
 func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 	value := FeedSource{
-		SourceID:                               strings.TrimSpace(entry.SourceID),
-		EndpointID:                             strings.TrimSpace(entry.EndpointID),
-		URL:                                    strings.TrimSpace(entry.URL),
-		PublisherName:                          strings.TrimSpace(entry.PublisherName),
-		PublisherDomain:                        strings.TrimSpace(entry.PublisherDomain),
-		AccessMethod:                           entry.AccessMethod,
-		SourcePolicyVersionID:                  strings.TrimSpace(entry.SourcePolicyVersionID),
-		ExpectedCurrentSourcePolicyVersionID:   strings.TrimSpace(entry.ExpectedCurrentSourcePolicyVersionID),
-		EndpointPolicyVersionID:                strings.TrimSpace(entry.EndpointPolicyVersionID),
-		ExpectedCurrentEndpointPolicyVersionID: strings.TrimSpace(entry.ExpectedCurrentEndpointPolicyVersionID),
-		ProviderCode:                           strings.TrimSpace(entry.ProviderCode),
-		ProviderOutputPolicyRef:                strings.TrimSpace(entry.ProviderOutputPolicyRef),
-		ProviderOutputPolicyVersionID:          strings.TrimSpace(entry.ProviderOutputPolicyVersionID),
-		MaxResponseBytes:                       entry.MaxResponseBytes,
-		RequestParams:                          entry.RequestParams,
+		SourceID:                strings.TrimSpace(entry.SourceID),
+		EndpointID:              strings.TrimSpace(entry.EndpointID),
+		URL:                     strings.TrimSpace(entry.URL),
+		PublisherName:           strings.TrimSpace(entry.PublisherName),
+		PublisherDomain:         strings.TrimSpace(entry.PublisherDomain),
+		AccessMethod:            entry.AccessMethod,
+		ProviderCode:            strings.TrimSpace(entry.ProviderCode),
+		ProviderOutputPolicyRef: strings.TrimSpace(entry.ProviderOutputPolicyRef),
+		MaxResponseBytes:        entry.MaxResponseBytes,
+		RequestParams:           entry.RequestParams,
 	}
 	officialAPI := entry.AccessMethod == domain.AccessOfficialAPI
 	if !feedIdentifierPattern.MatchString(value.SourceID) ||
 		!feedIdentifierPattern.MatchString(value.EndpointID) ||
-		!feedIdentifierPattern.MatchString(value.SourcePolicyVersionID) ||
-		(value.ExpectedCurrentSourcePolicyVersionID != "" && !feedIdentifierPattern.MatchString(value.ExpectedCurrentSourcePolicyVersionID)) ||
 		value.URL == "" || value.URL != entry.URL || value.PublisherName == "" || value.PublisherDomain == "" ||
 		(value.AccessMethod != domain.AccessRSS && value.AccessMethod != domain.AccessLicensedFeed && !officialAPI) ||
 		value.MaxResponseBytes < 0 || value.MaxResponseBytes > 16<<20 {
 		return FeedSource{}, errors.New("invalid Feed source identity or endpoint")
 	}
-	if (entry.EndpointPolicy == nil && value.EndpointPolicyVersionID != "") ||
-		(entry.EndpointPolicy != nil && !feedIdentifierPattern.MatchString(value.EndpointPolicyVersionID)) ||
-		(value.ExpectedCurrentEndpointPolicyVersionID != "" && !feedIdentifierPattern.MatchString(value.ExpectedCurrentEndpointPolicyVersionID)) {
-		return FeedSource{}, errors.New("invalid Feed endpoint policy version binding")
-	}
 	if value.ProviderCode != "" {
 		if !feedIdentifierPattern.MatchString(value.ProviderCode) ||
-			!feedIdentifierPattern.MatchString(value.ProviderOutputPolicyRef) ||
-			!feedIdentifierPattern.MatchString(value.ProviderOutputPolicyVersionID) {
-			return FeedSource{}, errors.New("invalid Feed provider policy version binding")
+			!feedIdentifierPattern.MatchString(value.ProviderOutputPolicyRef) {
+			return FeedSource{}, errors.New("invalid Feed provider policy binding")
 		}
-	} else if value.ProviderOutputPolicyRef != "" || value.ProviderOutputPolicyVersionID != "" {
+	} else if value.ProviderOutputPolicyRef != "" {
 		return FeedSource{}, errors.New("provider policy binding requires provider_code")
 	}
 	// official_api 必须携带启动时锁定的固定 POST 参数；Feed 路径不得携带，避免配置串味。
@@ -320,13 +289,12 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 		if err != nil {
 			return FeedSource{}, err
 		}
-		endpointSum := sha256.Sum256(endpointPayload)
-		endpointVersion := domain.NewsPolicyVersion{
+		endpointRecord := domain.NewsPolicyRecord{
 			PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: value.EndpointID,
-			PolicyVersion: value.EndpointPolicyVersionID, Payload: endpointPayload,
-			PayloadHash: hex.EncodeToString(endpointSum[:]), CreatedAt: time.Now().UTC(),
+			Payload: endpointPayload, PayloadHash: domain.HashNewsPolicyPayload(endpointPayload),
+			UpdatedAt: time.Now().UTC(),
 		}
-		if err := domain.ValidateNewsPolicyVersion(endpointVersion); err != nil {
+		if err := domain.ValidateNewsPolicyRecord(endpointRecord); err != nil {
 			return FeedSource{}, err
 		}
 	}
@@ -350,13 +318,12 @@ func convertFeedSource(entry feedSourceJSON) (FeedSource, error) {
 	if err != nil {
 		return FeedSource{}, err
 	}
-	sum := sha256.Sum256(payload)
-	version := domain.NewsPolicyVersion{
+	record := domain.NewsPolicyRecord{
 		PolicyType: domain.NewsPolicyTypeSource, PolicyRef: value.SourceID,
-		PolicyVersion: value.SourcePolicyVersionID, Payload: payload,
-		PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: time.Now().UTC(),
+		Payload: payload, PayloadHash: domain.HashNewsPolicyPayload(payload),
+		UpdatedAt: time.Now().UTC(),
 	}
-	if err := domain.ValidateNewsPolicyVersion(version); err != nil {
+	if err := domain.ValidateNewsPolicyRecord(record); err != nil {
 		return FeedSource{}, err
 	}
 

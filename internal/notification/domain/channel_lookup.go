@@ -21,7 +21,6 @@ const (
 // ChannelDeliveryLookupRequest 只携带精确投递身份和不透明查询键。
 type ChannelDeliveryLookupRequest struct {
 	ChannelRef         string
-	ConfigVersion      int64
 	DeliveryID         string
 	AttemptID          string
 	IdempotencyKey     string
@@ -30,7 +29,7 @@ type ChannelDeliveryLookupRequest struct {
 
 func (r ChannelDeliveryLookupRequest) Validate(capabilities ChannelCapabilities) error {
 	if capabilities.Validate() != nil ||
-		!validOpaqueRef(r.ChannelRef) || r.ConfigVersion < 1 ||
+		!validOpaqueRef(r.ChannelRef) ||
 		!validOpaqueRef(r.DeliveryID) || !validOpaqueRef(r.AttemptID) {
 		return ErrInvalidChannelLookupRequest
 	}
@@ -48,7 +47,6 @@ func (r ChannelDeliveryLookupRequest) Validate(capabilities ChannelCapabilities)
 // evidence_ref 仅用于审计定位，不单独构成权威性证明。
 type ChannelDeliveryLookupResult struct {
 	ChannelRef         string
-	ConfigVersion      int64
 	DeliveryID         string
 	AttemptID          string
 	Outcome            ChannelLookupOutcome
@@ -59,7 +57,7 @@ type ChannelDeliveryLookupResult struct {
 }
 
 func (r ChannelDeliveryLookupResult) Validate(request ChannelDeliveryLookupRequest) error {
-	if r.ChannelRef != request.ChannelRef || r.ConfigVersion != request.ConfigVersion ||
+	if r.ChannelRef != request.ChannelRef ||
 		r.DeliveryID != request.DeliveryID || r.AttemptID != request.AttemptID ||
 		!validOpaqueRef(r.EvidenceRef) || r.ObservedAt.IsZero() ||
 		r.ObservedAt.Location() != time.UTC {

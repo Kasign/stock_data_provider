@@ -19,10 +19,8 @@ func BuildChannelSendRequest(
 		return domain.ChannelSendRequest{}, err
 	}
 	if channel.ChannelRef != delivery.ChannelRef ||
-		channel.ConfigVersion != delivery.ChannelConfigVersion ||
 		!channel.Enabled ||
 		content.TemplateID != delivery.TemplateID ||
-		content.TemplateVersion != delivery.TemplateVersion ||
 		content.EventPayloadFingerprint != delivery.PayloadFingerprint {
 		return domain.ChannelSendRequest{}, domain.ErrInvalidChannelSendRequest
 	}

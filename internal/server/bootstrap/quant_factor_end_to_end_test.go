@@ -66,10 +66,10 @@ func (store *quantFactorEndToEndStore) GetDailyBarsCloseSeriesSnapshot(_ context
 	return snapshot, nil
 }
 
-func (store *quantFactorEndToEndStore) PublishDataAuthorizationPolicyVersion(
-	context.Context, string, authorization.PolicyVersion, app.DataAuthorizationPolicyPublicationAudit,
+func (store *quantFactorEndToEndStore) SaveDataAuthorizationPolicy(
+	context.Context, authorization.PolicyRecord,
 ) error {
-	return errors.New("policy publication is not part of the Quant end-to-end evidence")
+	return errors.New("policy save is not part of the Quant end-to-end evidence")
 }
 
 func (store *quantFactorEndToEndStore) ResolveCurrentDataAuthorizationPolicy(context.Context) (authorization.CurrentPolicy, error) {
@@ -250,10 +250,10 @@ func newQuantFactorEndToEndChain(t *testing.T, bars int) quantFactorEndToEndChai
 	}
 	policySum := sha256.Sum256(policyPayload)
 	store := newQuantFactorEndToEndStore(authorization.CurrentPolicy{
-		Version: authorization.PolicyVersion{
+		Record: authorization.PolicyRecord{
 			PolicyType: authorization.DataAccessPolicyType, PolicyRef: authorization.DailyBarsPolicyRef,
-			PolicyVersion: "policy-2026-11", Payload: policyPayload,
-			PayloadHash: hex.EncodeToString(policySum[:]), CreatedAt: cutoff.Add(-24 * time.Hour).UTC(),
+			Payload: policyPayload, PayloadHash: hex.EncodeToString(policySum[:]),
+			UpdatedAt: cutoff.Add(-24 * time.Hour).UTC(),
 		},
 		Policy: policy,
 	})

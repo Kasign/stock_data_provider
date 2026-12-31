@@ -1,6 +1,6 @@
 # 历史提案：Data Owner 策略管理 HTTP API（已被当前实现取代）
 
-> **当前状态（2026-12-31）**：本提案已被当前实现取代。当前接口以 `doc/server/openapi/data-owner-policy.openapi.yaml` 和 `internal/server/bootstrap/data_policy_http.go` 为准；当前 Data 授权策略版本与发布审计由现有 Schema 直接创建。本文只保留设计背景，不再作为当前路由、依赖版本或数据库迁移方案的依据。
+> **当前状态（2026-12-31）**：本提案已被当前实现取代。当前接口以 `doc/server/openapi/data-owner-policy.openapi.yaml` 和 `internal/server/bootstrap/data_policy_http.go` 为准；每个数据类只保存一份当前策略，HTTP 使用 PUT 覆盖。本文只保留设计背景，不再作为当前路由或数据库结构的实施依据。
 
 - 历史草案编号：原建议 SRV-CTR-003，未作为当前契约编号
 - 状态：SUPERSEDED（2026-12-31）。仅保留设计演进背景，不作为当前 API、Schema 或数据库结构的实施依据。

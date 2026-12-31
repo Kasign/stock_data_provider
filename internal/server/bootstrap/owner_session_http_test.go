@@ -219,7 +219,7 @@ func (ownerHTTPTestDataPolicyManager) CurrentFor(context.Context, string) (marke
 	return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyNotPublished
 }
 
-func (ownerHTTPTestDataPolicyManager) PublishFor(context.Context, string, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerHTTPTestDataPolicyManager) SaveFor(context.Context, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, marketdataapplication.ErrDataPolicyInvalidChange
 }
 
@@ -634,9 +634,9 @@ func TestOwnerSessionDataFactsPolicyRoutesAreMounted(t *testing.T) {
 		name, method, path string
 	}{
 		{name: "交易状态事实策略读取", method: http.MethodGet, path: "/api/owner/data/security-status-facts-access-policy"},
-		{name: "交易状态事实策略发布", method: http.MethodPost, path: "/api/owner/data/security-status-facts-access-policy/versions"},
+		{name: "交易状态事实策略保存", method: http.MethodPut, path: "/api/owner/data/security-status-facts-access-policy"},
 		{name: "盘口事实策略读取", method: http.MethodGet, path: "/api/owner/data/order-book-facts-access-policy"},
-		{name: "盘口事实策略发布", method: http.MethodPost, path: "/api/owner/data/order-book-facts-access-policy/versions"},
+		{name: "盘口事实策略保存", method: http.MethodPut, path: "/api/owner/data/order-book-facts-access-policy"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

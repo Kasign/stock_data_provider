@@ -25,7 +25,7 @@ func (acceptingFilterValidator) ValidateFilter(eventType string, filters json.Ra
 func validSubscription() Subscription {
 	now := time.Date(2026, 11, 6, 9, 0, 0, 0, time.UTC)
 	return Subscription{
-		SubscriptionID: "sub-1", OwnerRef: "owner-1", Version: 1,
+		SubscriptionID: "sub-1", OwnerRef: "owner-1",
 		Status: SubscriptionActive, EventType: "quant.risk_decision.changed",
 		ChannelRef: "channel-1", TemplateID: "template-1",
 		CreatedAt: now, UpdatedAt: now, EffectiveAt: now,
@@ -51,17 +51,17 @@ func TestSubscriptionFiltersFailClosed(t *testing.T) {
 	}
 }
 
-func TestSubscriptionVersionMustBeAppendOnly(t *testing.T) {
+func TestSubscriptionUpdateKeepsIdentity(t *testing.T) {
 	previous := validSubscription()
 	next := previous
-	next.Version = 2
+	next.Status = SubscriptionPaused
 	next.UpdatedAt = next.UpdatedAt.Add(time.Second)
-	if err := ValidateSubscriptionVersion(previous, next); err != nil {
-		t.Fatalf("next version should be valid: %v", err)
+	if err := ValidateSubscriptionUpdate(previous, next); err != nil {
+		t.Fatalf("current overwrite should be valid: %v", err)
 	}
-	next.Version = 3
-	if !errors.Is(ValidateSubscriptionVersion(previous, next), ErrSubscriptionVersionConflict) {
-		t.Fatal("expected version gap to be rejected")
+	next.OwnerRef = "other-owner"
+	if !errors.Is(ValidateSubscriptionUpdate(previous, next), ErrInvalidSubscription) {
+		t.Fatal("expected owner mutation to be rejected")
 	}
 }
 

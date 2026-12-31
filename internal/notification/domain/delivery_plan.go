@@ -17,11 +17,8 @@ type DeliveryPlan struct {
 	SourceModule           string `json:"source_module"`
 	EventID                string `json:"event_id"`
 	SubscriptionID         string `json:"subscription_id"`
-	SubscriptionVersion    int64  `json:"subscription_version"`
 	ChannelRef             string `json:"channel_ref"`
-	ChannelConfigVersion   int64  `json:"channel_config_version"`
 	TemplateID             string `json:"template_id"`
-	TemplateVersion        int64  `json:"template_version"`
 	PayloadFingerprint     string `json:"payload_fingerprint"`
 	PlanFingerprint        string `json:"plan_fingerprint"`
 	DeliveryID             string `json:"delivery_id"`
@@ -29,15 +26,12 @@ type DeliveryPlan struct {
 }
 
 type deliveryPlanFingerprintInput struct {
-	SourceModule         string `json:"source_module"`
-	EventID              string `json:"event_id"`
-	SubscriptionID       string `json:"subscription_id"`
-	SubscriptionVersion  int64  `json:"subscription_version"`
-	ChannelRef           string `json:"channel_ref"`
-	ChannelConfigVersion int64  `json:"channel_config_version"`
-	TemplateID           string `json:"template_id"`
-	TemplateVersion      int64  `json:"template_version"`
-	PayloadFingerprint   string `json:"payload_fingerprint"`
+	SourceModule       string `json:"source_module"`
+	EventID            string `json:"event_id"`
+	SubscriptionID     string `json:"subscription_id"`
+	ChannelRef         string `json:"channel_ref"`
+	TemplateID         string `json:"template_id"`
+	PayloadFingerprint string `json:"payload_fingerprint"`
 }
 
 func (p DeliveryPlan) Validate() error {
@@ -46,9 +40,9 @@ func (p DeliveryPlan) Validate() error {
 	default:
 		return fmt.Errorf("%w: unsupported source module", ErrInvalidDeliveryPlan)
 	}
-	if p.EventID == "" || p.SubscriptionID == "" || p.SubscriptionVersion < 1 ||
-		p.ChannelRef == "" || p.ChannelConfigVersion < 1 ||
-		p.TemplateID == "" || p.TemplateVersion < 1 ||
+	if p.EventID == "" || p.SubscriptionID == "" ||
+		p.ChannelRef == "" ||
+		p.TemplateID == "" ||
 		p.DeliveryID == "" || p.DeliveryIdempotencyKey == "" {
 		return ErrInvalidDeliveryPlan
 	}
@@ -67,9 +61,9 @@ func (p DeliveryPlan) CalculateFingerprint() (string, error) {
 	}
 	input := deliveryPlanFingerprintInput{
 		SourceModule: p.SourceModule, EventID: p.EventID,
-		SubscriptionID: p.SubscriptionID, SubscriptionVersion: p.SubscriptionVersion,
-		ChannelRef: p.ChannelRef, ChannelConfigVersion: p.ChannelConfigVersion,
-		TemplateID: p.TemplateID, TemplateVersion: p.TemplateVersion,
+		SubscriptionID:     p.SubscriptionID,
+		ChannelRef:         p.ChannelRef,
+		TemplateID:         p.TemplateID,
 		PayloadFingerprint: p.PayloadFingerprint,
 	}
 	encoded, err := json.Marshal(input)
@@ -100,11 +94,8 @@ func (p DeliveryPlan) SameUniqueKey(other DeliveryPlan) bool {
 	return p.SourceModule == other.SourceModule &&
 		p.EventID == other.EventID &&
 		p.SubscriptionID == other.SubscriptionID &&
-		p.SubscriptionVersion == other.SubscriptionVersion &&
 		p.ChannelRef == other.ChannelRef &&
-		p.ChannelConfigVersion == other.ChannelConfigVersion &&
-		p.TemplateID == other.TemplateID &&
-		p.TemplateVersion == other.TemplateVersion
+		p.TemplateID == other.TemplateID
 }
 
 var ErrDeliveryPlanConflict = errors.New("notification: delivery plan conflict")

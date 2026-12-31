@@ -16,7 +16,6 @@ func staticCatalogRegistration() app.SourceEndpointRegistration {
 		SourceID: "source-a", EndpointID: "rss-main", Enabled: true,
 		URL: "https://publisher.example/feed.xml", PublisherName: "Publisher",
 		PublisherDomain: "publisher.example", AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: "source-policy-v1",
 		SourcePolicy: domain.SourcePolicy{
 			Status:                domain.AuthorizationApproved,
 			AllowedAccessMethods:  []domain.AccessMethod{domain.AccessRSS},
@@ -82,21 +81,9 @@ func TestStaticSourceCatalogRejectsDuplicateAndInvalidRegistrations(t *testing.T
 		mutate func(*app.SourceEndpointRegistration)
 	}{
 		{
-			name: "missing source policy version",
+			name: "missing source policy",
 			mutate: func(value *app.SourceEndpointRegistration) {
-				value.SourcePolicyVersionID = ""
-			},
-		},
-		{
-			name: "endpoint policy without immutable version",
-			mutate: func(value *app.SourceEndpointRegistration) {
-				value.EndpointPolicy = &domain.EndpointPolicy{Status: domain.AuthorizationApproved}
-			},
-		},
-		{
-			name: "endpoint version without policy",
-			mutate: func(value *app.SourceEndpointRegistration) {
-				value.EndpointPolicyVersionID = "endpoint-policy-v1"
+				value.SourcePolicy.Status = ""
 			},
 		},
 		{

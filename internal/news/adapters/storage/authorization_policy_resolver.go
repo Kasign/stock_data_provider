@@ -15,24 +15,24 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-func observationPolicyVersions(observation domain.Observation) []domain.AuthorizationPolicyVersion {
-	expected := make([]domain.AuthorizationPolicyVersion, 0, 3)
-	if observation.SourcePolicyVersionID != "" {
-		expected = append(expected, domain.AuthorizationPolicyVersion{
+func observationPolicies(observation domain.Observation) []domain.AuthorizationPolicy {
+	expected := make([]domain.AuthorizationPolicy, 0, 3)
+	if observation.SourcePolicyHash != "" {
+		expected = append(expected, domain.AuthorizationPolicy{
 			PolicyType: domain.NewsPolicyTypeSource, PolicyRef: observation.SourceID,
-			PolicyVersion: observation.SourcePolicyVersionID,
+			PayloadHash: observation.SourcePolicyHash,
 		})
 	}
-	if observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" {
-		expected = append(expected, domain.AuthorizationPolicyVersion{
+	if observation.EndpointID != "" || observation.EndpointPolicyHash != "" {
+		expected = append(expected, domain.AuthorizationPolicy{
 			PolicyType: domain.NewsPolicyTypeEndpoint, PolicyRef: observation.EndpointID,
-			PolicyVersion: observation.EndpointPolicyVersionID,
+			PayloadHash: observation.EndpointPolicyHash,
 		})
 	}
-	if observation.ProviderOutputPolicyRef != "" || observation.ProviderOutputPolicyVersionID != "" {
-		expected = append(expected, domain.AuthorizationPolicyVersion{
+	if observation.ProviderOutputPolicyRef != "" || observation.ProviderOutputPolicyHash != "" {
+		expected = append(expected, domain.AuthorizationPolicy{
 			PolicyType: domain.NewsPolicyTypeProviderOutput, PolicyRef: observation.ProviderOutputPolicyRef,
-			PolicyVersion: observation.ProviderOutputPolicyVersionID,
+			PayloadHash: observation.ProviderOutputPolicyHash,
 		})
 	}
 	sort.Slice(expected, func(i, j int) bool {
@@ -44,57 +44,46 @@ func observationPolicyVersions(observation domain.Observation) []domain.Authoriz
 	return expected
 }
 
-// loadCurrentNewsPolicyVersions 按稳定顺序读取 Observation 记录的策略版本。
-// lockPointers=true 时锁当前指针行，策略发布/撤销必须等待正文读取事务提交。
-func loadCurrentNewsPolicyVersions(
+// loadCurrentNewsPolicies 按 Observation 记录的策略身份读取当前策略。
+// lockRows=true 时锁当前策略行，策略保存必须等待正文读取事务提交。
+func loadCurrentNewsPolicies(
 	ctx context.Context,
 	tx *sql.Tx,
 	observation domain.Observation,
-	lockPointers bool,
-) (map[string]domain.NewsPolicyVersion, error) {
-	return loadNewsPolicyVersions(ctx, tx, observationPolicyVersions(observation), lockPointers)
+	lockRows bool,
+) (map[string]domain.NewsPolicyRecord, error) {
+	return loadNewsPolicies(ctx, tx, observationPolicies(observation), lockRows)
 }
 
-// loadNewsPolicyVersions 按稳定顺序读取指定策略版本，并可锁定当前策略指针。
-func loadNewsPolicyVersions(
+// loadNewsPolicies 按稳定顺序读取当前策略。
+func loadNewsPolicies(
 	ctx context.Context,
 	tx *sql.Tx,
-	expected []domain.AuthorizationPolicyVersion,
-	lockPointers bool,
-) (map[string]domain.NewsPolicyVersion, error) {
-	loaded := make(map[string]domain.NewsPolicyVersion, len(expected))
+	expected []domain.AuthorizationPolicy,
+	lockRows bool,
+) (map[string]domain.NewsPolicyRecord, error) {
+	loaded := make(map[string]domain.NewsPolicyRecord, len(expected))
 	for _, item := range expected {
-		if item.PolicyRef == "" || item.PolicyVersion == "" {
+		if item.PolicyRef == "" {
 			return nil, app.ErrNewsCurrentPolicyUnavailable
 		}
-		query := `SELECT policy_version FROM news_current_policy_versions
+		query := `SELECT policy_type, policy_ref, payload_json, payload_hash, updated_at
+			FROM news_policies
 			WHERE policy_type = ? AND policy_ref = ?`
-		if lockPointers {
+		if lockRows {
 			query += " FOR UPDATE"
 		}
-		var currentVersion string
-		if err := tx.QueryRowContext(ctx, query, item.PolicyType, item.PolicyRef).Scan(&currentVersion); err != nil {
-			return nil, errors.Join(app.ErrNewsCurrentPolicyUnavailable, err)
-		}
-		if currentVersion != item.PolicyVersion {
-			return nil, app.ErrNewsCurrentPolicyUnavailable
-		}
-
-		var value domain.NewsPolicyVersion
+		var value domain.NewsPolicyRecord
 		var payload []byte
-		var createdAt time.Time
-		if err := tx.QueryRowContext(ctx, `SELECT policy_type, policy_ref, policy_version,
-			payload_json, payload_hash, created_at
-			FROM news_policy_versions
-			WHERE policy_type = ? AND policy_ref = ? AND policy_version = ?`,
-			item.PolicyType, item.PolicyRef, currentVersion,
-		).Scan(&value.PolicyType, &value.PolicyRef, &value.PolicyVersion, &payload, &value.PayloadHash, &createdAt); err != nil {
+		var updatedAt time.Time
+		if err := tx.QueryRowContext(ctx, query, item.PolicyType, item.PolicyRef).
+			Scan(&value.PolicyType, &value.PolicyRef, &payload, &value.PayloadHash, &updatedAt); err != nil {
 			return nil, errors.Join(app.ErrNewsCurrentPolicyUnavailable, err)
 		}
 		value.Payload = append([]byte(nil), payload...)
-		value.CreatedAt = createdAt.UTC()
+		value.UpdatedAt = updatedAt.UTC()
 		if value.PolicyType != item.PolicyType || value.PolicyRef != item.PolicyRef ||
-			value.PolicyVersion != item.PolicyVersion || domain.ValidateNewsPolicyVersion(value) != nil {
+			domain.ValidateNewsPolicyRecord(value) != nil {
 			return nil, app.ErrNewsCurrentPolicyUnavailable
 		}
 		sum := sha256.Sum256(value.Payload)
@@ -111,16 +100,16 @@ func buildCurrentNewsAuthorizationPolicySet(
 	observation domain.Observation,
 	purposeCode string,
 	contentLevel domain.AuthorizationContentLevel,
-	loaded map[string]domain.NewsPolicyVersion,
+	loaded map[string]domain.NewsPolicyRecord,
 	evaluatedAt time.Time,
 ) (domain.CurrentAuthorizationPolicySet, error) {
-	expected := observationPolicyVersions(observation)
+	expected := observationPolicies(observation)
 	result := domain.CurrentAuthorizationPolicySet{
 		EvaluatedAt: evaluatedAt.UTC(),
 		Policies:    make([]domain.CurrentAuthorizationPolicy, 0, len(expected)),
 	}
 	var source domain.SourcePolicy
-	if observation.SourcePolicyVersionID != "" {
+	if observation.SourcePolicyHash != "" {
 		sourceValue, ok := loaded[domain.NewsPolicyTypeSource+"\x00"+observation.SourceID]
 		if !ok || decodeCurrentPolicy(sourceValue.Payload, &source) != nil {
 			return domain.CurrentAuthorizationPolicySet{}, app.ErrNewsCurrentPolicyUnavailable
@@ -144,7 +133,7 @@ func buildCurrentNewsAuthorizationPolicySet(
 			return domain.CurrentAuthorizationPolicySet{}, app.ErrNewsCurrentPolicyUnavailable
 		}
 		current := domain.CurrentAuthorizationPolicy{
-			PolicyType: value.PolicyType, PolicyRef: value.PolicyRef, PolicyVersion: value.PolicyVersion,
+			PolicyType: value.PolicyType, PolicyRef: value.PolicyRef, PayloadHash: value.PayloadHash,
 		}
 		switch value.PolicyType {
 		case domain.NewsPolicyTypeSource:

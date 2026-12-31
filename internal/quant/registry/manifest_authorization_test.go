@@ -24,9 +24,9 @@ type authorizationGolden struct {
 	PolicySnapshot   struct {
 		SnapshotRef string `json:"snapshot_ref"`
 		Policies    []struct {
-			PolicyType    string `json:"policy_type"`
-			PolicyRef     string `json:"policy_ref"`
-			PolicyVersion string `json:"policy_version"`
+			PolicyType  string `json:"policy_type"`
+			PolicyRef   string `json:"policy_ref"`
+			PayloadHash string `json:"payload_hash"`
 		} `json:"policies"`
 	} `json:"policy_snapshot"`
 	FingerprintInput json.RawMessage `json:"fingerprint_input"`
@@ -126,7 +126,8 @@ func TestQuantResultManifestAndAuthorizationGolden(t *testing.T) {
 		ContentLevel        string            `json:"content_level"`
 		SubjectRef          string            `json:"subject_ref"`
 		ResourceRef         string            `json:"resource_ref"`
-		PolicyVersion       string            `json:"policy_version"`
+		PolicySnapshotRef   string            `json:"policy_snapshot_ref"`
+		PolicyHash          string            `json:"policy_hash"`
 		DecidedAt           string            `json:"decided_at"`
 		ExpiresAt           *string           `json:"expires_at"`
 		Conditions          []json.RawMessage `json:"conditions"`
@@ -138,7 +139,7 @@ func TestQuantResultManifestAndAuthorizationGolden(t *testing.T) {
 		auth.PolicyOwner != "quant" || auth.Decision != "allowed" ||
 		auth.PurposeCode != "quant_analysis" || auth.ContentLevel != "full" ||
 		auth.SubjectRef != "service:researchflow" || auth.ResourceRef != manifest.ResultID ||
-		auth.PolicyVersion != authorization.PolicySnapshot.SnapshotRef || auth.ExpiresAt != nil ||
+		auth.PolicySnapshotRef != authorization.PolicySnapshot.SnapshotRef || auth.PolicyHash == "" || auth.ExpiresAt != nil ||
 		len(auth.Conditions) != 0 {
 		t.Fatalf("Quant AuthorizationRef binding mismatch: %+v", auth)
 	}
@@ -150,7 +151,7 @@ func TestQuantResultManifestAndAuthorizationGolden(t *testing.T) {
 		t.Fatalf("policy snapshot entries = %d, want 1", len(authorization.PolicySnapshot.Policies))
 	}
 	policy := authorization.PolicySnapshot.Policies[0]
-	if policy.PolicyType != "quant_result_access" || policy.PolicyRef != "quant-result-access" || policy.PolicyVersion != "1.0.0" {
+	if policy.PolicyType != "quant_result_access" || policy.PolicyRef != "quant-result-access" || len(policy.PayloadHash) != 64 {
 		t.Fatalf("unexpected Quant policy snapshot: %+v", policy)
 	}
 }

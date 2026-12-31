@@ -66,7 +66,6 @@ func AssessUnknownDelivery(
 	}
 	if delivery.Status != domain.DeliveryUnknown ||
 		channel.ChannelRef != delivery.ChannelRef ||
-		channel.ConfigVersion != delivery.ChannelConfigVersion ||
 		channel.Capabilities.SupportsDeliveryLookup != domain.CapabilitySupported ||
 		!isRecoveryUTC(now) || !isRecoveryUTC(evidence.ObservedAt) ||
 		evidence.ObservedAt.After(now) ||

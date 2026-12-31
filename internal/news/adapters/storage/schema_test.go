@@ -7,13 +7,13 @@ import (
 
 func TestSchemaStatementsDefineFinalNewsBaseline(t *testing.T) {
 	statements := SchemaStatements()
-	if len(statements) != 7 {
-		t.Fatalf("schema statement count = %d, want seven tables", len(statements))
+	if len(statements) != 6 {
+		t.Fatalf("schema statement count = %d, want six tables", len(statements))
 	}
 	schema := strings.Join(statements, "\n")
 	for _, table := range []string{
 		"news_items", "news_identifiers", "news_observations", "news_item_versions",
-		"news_evidence_snapshots", "news_policy_versions", "news_current_policy_versions",
+		"news_evidence_snapshots", "news_policies",
 	} {
 		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table+" (") {
 			t.Errorf("baseline is missing table %s", table)

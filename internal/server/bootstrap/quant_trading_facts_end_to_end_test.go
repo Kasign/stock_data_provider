@@ -26,10 +26,9 @@ import (
 // 验证历史事实可用时的决策与授权引用均可追溯。
 
 const (
-	tradingFactsSymbol   = "600519.SH"
-	tradingFactsDate     = "2026-11-25"
-	tradingFactsPurpose  = quantapplication.TradingFactsPurposeCode
-	tradingFactsPolicyID = "facts-policy-2026-11"
+	tradingFactsSymbol  = "600519.SH"
+	tradingFactsDate    = "2026-11-25"
+	tradingFactsPurpose = quantapplication.TradingFactsPurposeCode
 )
 
 type quantTradingFactsStore struct {
@@ -211,10 +210,10 @@ func (store *quantTradingFactsStore) ReadDataAuthorizedLimitPoolFactsSnapshot(
 	return decision, snapshot, current, nil
 }
 
-func (store *quantTradingFactsStore) PublishDataAuthorizationPolicyVersion(
-	context.Context, string, authorization.PolicyVersion, marketdataapp.DataAuthorizationPolicyPublicationAudit,
+func (store *quantTradingFactsStore) SaveDataAuthorizationPolicy(
+	context.Context, authorization.PolicyRecord,
 ) error {
-	return errors.New("policy publication is not part of this evidence chain")
+	return errors.New("policy save is not part of this evidence chain")
 }
 
 func (store *quantTradingFactsStore) ResolveCurrentDataAuthorizationPolicy(
@@ -385,11 +384,11 @@ type quantTradingFactsChain struct {
 
 func tradingFactsPolicy(t *testing.T, systemAsOf time.Time) authorization.CurrentPolicy {
 	t.Helper()
-	return tradingFactsPolicyForClass(t, authorization.SecurityStatusFactsPolicyRef, tradingFactsPolicyID, systemAsOf)
+	return tradingFactsPolicyForClass(t, authorization.SecurityStatusFactsPolicyRef, systemAsOf)
 }
 
 func tradingFactsPolicyForClass(
-	t *testing.T, policyRef, policyVersion string, systemAsOf time.Time,
+	t *testing.T, policyRef string, systemAsOf time.Time,
 ) authorization.CurrentPolicy {
 	t.Helper()
 	policy := authorization.DataAccessPolicy{
@@ -405,10 +404,10 @@ func tradingFactsPolicyForClass(
 	}
 	sum := sha256.Sum256(payload)
 	return authorization.CurrentPolicy{
-		Version: authorization.PolicyVersion{
+		Record: authorization.PolicyRecord{
 			PolicyType: authorization.DataAccessPolicyType, PolicyRef: policyRef,
-			PolicyVersion: policyVersion, Payload: payload,
-			PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: systemAsOf.Add(-24 * time.Hour).UTC(),
+			Payload: payload, PayloadHash: hex.EncodeToString(sum[:]),
+			UpdatedAt: systemAsOf.Add(-24 * time.Hour).UTC(),
 		},
 		Policy: policy,
 	}
@@ -441,10 +440,10 @@ func newQuantTradingFactsChain(t *testing.T, store *quantTradingFactsStore) quan
 	systemAsOf := time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC)
 	store.policies[authorization.SecurityStatusFactsPolicyRef] = tradingFactsPolicy(t, systemAsOf)
 	store.policies[authorization.OrderBookFactsPolicyRef] = tradingFactsPolicyForClass(
-		t, authorization.OrderBookFactsPolicyRef, "order-book-policy-2026-11", systemAsOf,
+		t, authorization.OrderBookFactsPolicyRef, systemAsOf,
 	)
 	store.policies[authorization.LimitPoolFactsPolicyRef] = tradingFactsPolicyForClass(
-		t, authorization.LimitPoolFactsPolicyRef, "limit-pool-policy-2026-11", systemAsOf,
+		t, authorization.LimitPoolFactsPolicyRef, systemAsOf,
 	)
 
 	owner, err := marketdataapplication.NewDataAuthorizationOwner(store, store)
@@ -777,7 +776,7 @@ func TestQuantTradingFactsEndToEndRejectsPolicyClassMismatch(t *testing.T) {
 	// 只有日线策略被发布；按数据类解析时故意返回日线策略，模拟仓储故障。
 	barsOnly := newQuantTradingFactsStore()
 	barsOnly.policies[authorization.DailyBarsPolicyRef] = tradingFactsPolicyForClass(
-		t, authorization.DailyBarsPolicyRef, "bars-policy-2026-11", time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
+		t, authorization.DailyBarsPolicyRef, time.Date(2026, 11, 25, 15, 0, 0, 0, time.UTC),
 	)
 	store := &quantTradingFactsWrongClassStore{quantTradingFactsStore: barsOnly}
 

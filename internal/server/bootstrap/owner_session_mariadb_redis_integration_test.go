@@ -242,6 +242,6 @@ func (ownerSessionDataPolicyManagerStub) CurrentFor(context.Context, string) (ma
 	return marketdataauthorization.CurrentPolicy{}, nil
 }
 
-func (ownerSessionDataPolicyManagerStub) PublishFor(context.Context, string, string, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
+func (ownerSessionDataPolicyManagerStub) SaveFor(context.Context, string, marketdataauthorization.DataAccessPolicy) (marketdataauthorization.CurrentPolicy, error) {
 	return marketdataauthorization.CurrentPolicy{}, nil
 }

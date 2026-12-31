@@ -144,7 +144,6 @@ func TestNotificationMariaDBSubscriptionRevisionSnapshotIntegration(t *testing.T
 	first := domain.Subscription{
 		SubscriptionID: fmt.Sprintf("snapshot-sub-%d", time.Now().UnixNano()),
 		OwnerRef:       "owner-snapshot",
-		Version:        1,
 		Status:         domain.SubscriptionActive,
 		EventType:      "quant.risk_decision.changed",
 		Filters:        []byte(`{"min_severity":"high"}`),
@@ -162,11 +161,10 @@ func TestNotificationMariaDBSubscriptionRevisionSnapshotIntegration(t *testing.T
 		t.Fatal(err)
 	}
 	paused := first
-	paused.Version = 2
 	paused.Status = domain.SubscriptionPaused
 	paused.UpdatedAt = now.Add(time.Second)
 	paused.EffectiveAt = now.Add(time.Second)
-	if err := repository.AppendVersion(ctx, 1, paused); err != nil {
+	if err := repository.Update(ctx, paused); err != nil {
 		t.Fatal(err)
 	}
 	second := first
@@ -185,15 +183,14 @@ func TestNotificationMariaDBSubscriptionRevisionSnapshotIntegration(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(oldPage) != 1 || oldPage[0].SubscriptionID != first.SubscriptionID || oldPage[0].Version != 1 ||
-		oldPage[0].Status != domain.SubscriptionActive {
-		t.Fatalf("old snapshot must retain the previously active version: %+v", oldPage)
+	if len(oldPage) != 0 {
+		t.Fatalf("old snapshot must exclude subscriptions updated after the high-water revision: %+v", oldPage)
 	}
 	currentPage, err := repository.ListActiveAtRevision(ctx, first.EventType, currentRevision, "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(currentPage) != 1 || currentPage[0].SubscriptionID != second.SubscriptionID {
-		t.Fatalf("current snapshot must exclude paused latest version and include later subscription: %+v", currentPage)
+		t.Fatalf("current snapshot must exclude paused current subscription and include later subscription: %+v", currentPage)
 	}
 }

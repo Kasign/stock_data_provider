@@ -16,7 +16,7 @@
 | 单位 | 金额 CNY、价格 CNY/股、数量 shares；百分比明确百分点或比例 |
 | 缺失 | 区分 required、optional、nullable；unknown 不转 0 / false / 空字符串 |
 | 状态 | 稳定枚举；消费方对未知枚举采取 fail-safe |
-| 版本 | DTO schema_version、算法/规则版本、数据快照版本分别管理 |
+| 版本 | 内部 DTO 只维护当前结构；数据快照引用和 PIT 时间继续保留 |
 | 扩展 | 核心字段不使用任意 map[string]any；扩展字段必须有命名空间和版本约束 |
 | 错误 | 使用 Platform Fault 语义，不暴露 SQL、Provider、SDK 原始错误或 Secret |
 
@@ -30,7 +30,6 @@
 
 | JSON 字段 | 必需 | 类型/约束 | 语义 |
 |---|---|---|---|
-| schema_version | 是 | string | 请求 Schema 版本 |
 | request_id | 是 | string | 本次 Quant Application 调用的 Request ID；由 Researchflow 当前 Worker/Adapter 生成或传播，不是 Run 长期关联 ID |
 | correlation_id | 是 | string | 关联所属 Run 的跨模块工作链 ID；从 Researchflow Run Execution Context 原样继承 |
 | security_id | 条件必需 | string | 单证券分析必需；市场分析可缺省 |
@@ -52,7 +51,6 @@ QuantAnalysisRequest 的幂等作用域为 `(authenticated_caller_ref, use_case,
 
 | JSON 字段 | 必需 | 类型/约束 | 语义 |
 |---|---|---|---|
-| schema_version | 是 | string | DTO 版本 |
 | result_id | 是 | string | 不透明结果 ID |
 | result_type | 是 | indicator/factor/trend/market/industry/stock/strategy/backtest/risk/evaluation | 结果类型 |
 | scope | 是 | stock/market/industry/portfolio | 结果范围 |
@@ -60,7 +58,6 @@ QuantAnalysisRequest 的幂等作用域为 `(authenticated_caller_ref, use_case,
 | system_as_of | 是 | RFC3339Nano UTC | 计算采用的系统知识截止时间 |
 | trade_date | 否 | date | 对应交易日 |
 | period | 是 | string | 结果周期 |
-| algorithm_version | 是 | string | 算法实现版本 |
 | parameter_fingerprint | 是 | string | 规范化参数摘要/哈希 |
 | input_snapshot_refs | 是 | string[] | 输入快照引用；允许空数组仅限 DEC-PLAT-002-029 的双重授权纯函数场景 |
 | quality_status | 是 | valid/degraded/invalid/unknown | 结果质量 |
@@ -70,7 +67,7 @@ QuantAnalysisRequest 的幂等作用域为 `(authenticated_caller_ref, use_case,
 
 completed 不代表 valid；消费方必须同时检查 result_status 和 quality_status。invalid/unknown 不可作为有效数值事实。
 
-**Ref 投影规则：** Ref 的业务结果字段必须从已验证 Manifest/不可变记录投影；Ref DTO 自身 `schema_version` 独立，`authorization_ref` 是当前访问主体的授权证明，`created_at` 来自原始持久化记录。Ref 不重复携带 `payload_schema_version`。GetResult 返回完整 Envelope，不返回裸 Payload 或 Ref。
+**Ref 投影规则：** Ref 的业务结果字段必须从已验证 Manifest/不可变记录投影；`authorization_ref` 是当前访问主体的授权证明，`created_at` 来自原始持久化记录。GetResult 返回完整 Envelope，不返回裸 Payload 或 Ref。
 
 ### 2.3 QuantMetric
 
@@ -83,7 +80,6 @@ completed 不代表 valid；消费方必须同时检查 result_status 和 qualit
 | system_as_of | 是 | RFC3339Nano UTC | 知识截止时间 |
 | quality_status | 是 | valid/degraded/invalid/unknown | 质量 |
 | metric_status | 是 | available/insufficient_data/insufficient_sample/not_applicable/unknown | 数值可用性 |
-| calculation_version | 是 | string | 公式/实现版本 |
 | sample_count | 条件必需 | integer/null | 字段是否必需由 Registry Entry.sample_count.required_in_metric 决定；非负整数表示实际参与计算的有效样本数，null 仅表示无法可靠确定计数，不代表 0 |
 | lower_bound | 是 | string/number/null（与该 metric_code 的 value 类型一致） | 无区间时显式 null；有区间时与 upper_bound 同时非 null |
 | upper_bound | 是 | string/number/null（与该 metric_code 的 value 类型一致） | 无区间时显式 null；有区间时与 lower_bound 同时非 null |
@@ -120,17 +116,16 @@ QNT-CTR-001 Registry Entry Schema 2.0.0 为每个 Entry 增加必需的 `sample_
 | trend_code | 是 | string | 趋势类型编码 |
 | direction | 是 | bullish/bearish/sideways/unknown | 方向 |
 | phase | 是 | emerging/accelerating/mature/weakening/reversing/unknown | 趋势阶段 |
-| strength | 是 | number/null | 归一化强度；非 null 时范围固定为 [0,1]，并由 algorithm_version 说明归一化方法 |
+| strength | 是 | number/null | 归一化强度；非 null 时范围固定为 [0,1] |
 | period | 是 | string | 周期 |
 | evidence_metrics | 是 | QuantMetric[] | 支撑指标 |
 | conflict_refs | 是 | string[] | 周期冲突/反向结构引用 |
 | quality_status | 是 | enum | 质量 |
 | system_as_of | 是 | RFC3339Nano UTC | 截止时间 |
-| algorithm_version | 是 | string | 算法版本 |
 
 direction 与 phase 必须分开；unknown 不得用 sideways 代替。跨周期冲突必须显式表达。
 
-`direction` 与 `phase` 完全独立；unknown 不要求另一字段也为 unknown。`strength` 可空，非空必须为有限数且位于 [0,1]，不根据 direction/phase 推断。`evidence_metrics` 与 `conflict_refs` 必须显式提供数组，允许为空。TrendResult 的 period、system_as_of、algorithm_version、quality_status 必须与 QuantResult Envelope 对应字段一致；每个 evidence Metric 的 system_as_of 必须与 TrendResult.system_as_of 一致。
+`direction` 与 `phase` 完全独立；unknown 不要求另一字段也为 unknown。`strength` 可空，非空必须为有限数且位于 [0,1]，不根据 direction/phase 推断。`evidence_metrics` 与 `conflict_refs` 必须显式提供数组，允许为空。TrendResult 的 period、system_as_of、quality_status 必须与 QuantResult Envelope 对应字段一致；每个 evidence Metric 的 system_as_of 必须与 TrendResult.system_as_of 一致。
 
 ### 2.5 RiskDecision
 
@@ -138,7 +133,6 @@ direction 与 phase 必须分开；unknown 不得用 sideways 代替。跨周期
 |---|---|---|---|
 | decision_id | 是 | string | 决策 ID |
 | status | 是 | pass/reject/unknown | 硬风险结论 |
-| rule_set_version | 是 | string | 规则集版本 |
 | evaluated_at | 是 | RFC3339Nano UTC | 评估时间 |
 | system_as_of | 是 | RFC3339Nano UTC | 输入知识截止时间 |
 | reasons | 是 | RiskReason[] | 命中、拒绝或未知原因 |
@@ -146,7 +140,7 @@ direction 与 phase 必须分开；unknown 不得用 sideways 代替。跨周期
 
 RiskReason 至少包含 code、severity（block/warn/info）、status（triggered/not_triggered/unknown）、safe message 和 evidence_refs。数据缺失、规则无法评估或输入质量不足时，RiskDecision 必须为 unknown 或 reject，绝不能 pass。硬门禁不提供可由评分或 LLM 调整的 override 字段。
 
-Risk RuleSet 必须非空且至少包含一条 block 规则，所有 block 规则必须 required。Reason.code 唯一且 severity 必须匹配规则定义；Reasons 按 RuleSet 声明顺序输出。任一 block triggered => reject（优先于 unknown）；无 block triggered 且至少一个 block unknown => unknown；至少一条 block 且全部 not_triggered => pass。warn/info 不改变聚合结论。RiskDecision.reasons 必须非空；input_refs 显式必需且允许空数组。RiskDecision.system_as_of 必须与 Envelope.system_as_of 一致；evaluated_at 必须为 UTC 且不早于 system_as_of；rule_set_version 与 Envelope.algorithm_version 独立。RiskDecision.status=reject 不等于 Envelope.result_status=rejected。
+Risk RuleSet 必须非空且至少包含一条 block 规则，所有 block 规则必须 required。Reason.code 唯一且 severity 必须匹配规则定义；Reasons 按 RuleSet 声明顺序输出。任一 block triggered => reject（优先于 unknown）；无 block triggered 且至少一个 block unknown => unknown；至少一条 block 且全部 not_triggered => pass。warn/info 不改变聚合结论。RiskDecision.reasons 必须非空；input_refs 显式必需且允许空数组。RiskDecision.system_as_of 必须与 Envelope.system_as_of 一致；evaluated_at 必须为 UTC 且不早于 system_as_of。RiskDecision.status=reject 不等于 Envelope.result_status=rejected。
 
 
 ### 2.6 Quant Facade 边界
@@ -160,26 +154,23 @@ Quant Application 返回的 QuantResult 使用共同 Envelope，不允许 `map[s
 
 | 字段 | 必需 | 类型/约束 | 语义 |
 |---|---|---|---|
-| schema_version | 是 | string | Envelope Schema 版本 |
 | result_id | 是 | string | 不透明结果 ID |
-| result_type | 是 | indicator/factor/trend/market/industry/stock/strategy/backtest/risk/evaluation | 必须命中已注册结果类型 |
+| result_type | 是 | indicator/factor/trend/risk/factor_research/factor_research_series | 必须命中已注册结果类型 |
 | scope | 是 | stock/market/industry/portfolio | 结果范围 |
 | security_id | 条件必需 | string | 单证券结果必需 |
 | system_as_of | 是 | RFC3339Nano UTC | 计算知识截止时间 |
 | trade_date | 否 | YYYY-MM-DD | 对应交易日 |
 | period | 是 | string | 结果周期 |
-| algorithm_version | 是 | string | 算法语义版本 |
 | parameter_fingerprint | 是 | string | 规范化参数指纹 |
 | input_snapshot_refs | 是 | array<string> | 输入快照引用；空数组仅限 Quant Registry 无外部事实依赖且 ResolvedTemplate 授权 allow_empty_inputs=true 的场景 |
 | quality_status | 是 | valid/degraded/invalid/unknown | 结果质量 |
 | result_status | 是 | completed/insufficient_data/insufficient_sample/rejected/failed | 计算状态 |
 | authorization_ref | 是 | string | Quant 签发的 AuthorizationRef；policy_owner=quant，subject_ref=可信调用主体，resource_ref=result_id，purpose_code=quant_analysis，content_level=full |
-| payload_schema_version | 是 | string | Payload 自身 Schema 版本；与 Envelope schema_version 独立演进 |
-| payload | 是 | discriminated union | 按 result_type + payload_schema_version 命中唯一强类型子 Schema |
+| payload | 是 | discriminated union | 按 result_type 命中唯一当前强类型子 Schema |
 
-同一 result_type + payload_schema_version 的 payload 结构不可原地改变。
+同一 result_type 的 payload 只维护当前结构。
 
-`result_type` 枚举只规定稳定类型名称，不代表该类型已经具备可消费的 Payload。只有 Quant Registry 明确注册 `(result_type, payload_schema_version)`，且该组合具有完整强类型 Payload Schema/Golden 时，Quant 才能产生该结果；尚无完整 Payload 定义的预留类型必须拒绝，不得使用宽泛 object、任意 map 或其他类型的 Schema 兜底。Envelope schema_version 只表示 Envelope DTO 自身版本；payload_schema_version 只表示 Payload Schema 版本。Researchflow 只校验 discriminator、Schema 和版本并保存结果引用；Research 不解析未知 payload，也不自行计算或重解释指标。未知 result_type、Envelope schema_version 或 payload_schema_version 必须返回对应 unsupported 错误，不回退旧版本。
+`result_type` 枚举只规定稳定类型名称，不代表该类型已经具备可消费的 Payload。只有 Quant Registry 明确注册该 result_type，且该类型具有完整强类型 Payload Schema/Golden 时，Quant 才能产生该结果；尚无完整 Payload 定义的预留类型必须拒绝，不得使用宽泛 object、任意 map 或其他类型的 Schema 兜底。Researchflow 只校验 discriminator 和当前 Schema 并保存结果引用；Research 不解析未知 payload，也不自行计算或重解释指标。未知 result_type 必须返回对应 unsupported 错误。
 
 #### 2.7.1 IndicatorResultPayload（目标 Schema 1.0.0）
 
@@ -207,7 +198,7 @@ Indicator 的公开结果是单个指标代码对应的一组标量 Metric，不
 
 1. 六个单值 Indicator 必须恰好包含一个 Metric；MACD、Bollinger 必须恰好包含三个 Metric，不能将复合结果压成一个数值，也不能拆成多个 Envelope。
 2. 每个 Metric 必须符合 QuantMetric 字段契约及其独立 metric_code Schema；metric_code 必须严格匹配上表，数组顺序必须严格匹配上表。
-3. 同一 Payload 内所有 Metric 的 period、system_as_of、quality_status、calculation_version 必须分别与 Envelope 的 period、system_as_of、quality_status、algorithm_version 完全一致。
+3. 同一 Payload 内所有 Metric 的 period、system_as_of、quality_status 必须分别与 Envelope 的 period、system_as_of、quality_status 完全一致。
 4. 同一次 Indicator 计算的所有 Metric 必须具有相同 metric_status 和 sample_count；不得只发布复合结果中的部分分量。不可用状态的 value 必须显式为 null。
 5. sample_count 的单位与 counting_rule 由每个 metric_code 的 Registry Entry 声明。已有算法计数审计只作为候选证据，不替代正式 Registry 元数据。
 6. metrics 仅表示本次计算的最终标量值；不包含历史序列、时间点数组、图表采样或任意扩展字段。
@@ -240,17 +231,17 @@ Factor 首批仅包含单证券日线时间序列因子，不包含横截面排�
 1. FactorResultPayload 必须恰好包含一个 Metric；不使用 metrics 数组，也不允许额外输出字段。
 2. metric 必须符合首批 Factor QuantMetric Schema；factor_code 与 metric.metric_code 相等，period、unit 和样本下限必须符合上表。
 3. Envelope.scope 固定为 stock，security_id 必需；Envelope.period 必须与 metric.period 一致。
-4. metric.system_as_of、quality_status、calculation_version 必须分别与 Envelope.system_as_of、quality_status、algorithm_version 一致。
+4. metric.system_as_of、quality_status 必须分别与 Envelope.system_as_of、quality_status 一致。
 5. Factor 的 input_snapshot_refs 必须非空且可追溯到真实 Data Snapshot；不能使用纯函数空输入授权例外替代行情事实依赖。
 6. 不可用结果必须由 metric_status 表达并将 value 显式置 null；不得以 0 代替缺失。Registry quality_policy 不允许时，degraded 不得作为 available 放行。
 
 **启用门禁：** 本节只补齐 Factor Payload 的字段级目标结构和首批计算映射，不改变 QNT-CTR-003 当前 deferred 状态。首批 Close-only Factor 复用已授权的 DailyBars Close Series Snapshot（精确 Close 字符串、interval、CalendarRef、PIT、质量证据与内容寻址 SnapshotRef），不等待通用 OHLC DATA-CTR-005 全量契约闭合。生产计算 Facade、Stage Output/Quality Schema、Envelope Payload 白名单/持久化（第⑤组/DEC-058）、`quant.factor` Stage Provider/Server 装配（第⑥组）与 Factor Run↔Result 关联（第⑦组：`quant.sma20` + `quant.factor` 封闭规格表、按 Run Stage 清单前置枚举、证据不一致或读取失败 fail-closed）已完成；基于真实 Data Snapshot 的 Quant→Researchflow Contract Test 已于第⑧组完成（`internal/server/bootstrap/quant_researchflow_contract_test.go`：Output Registry 与关联规格表一致、Registry 接受真实 Envelope、文档化 Schema 与运行时 Validator 判定一致、degraded 传播一致），端到端质量证据同步取得；QNT-CTR-003 状态升级仍须按 PLAT-002 登记簿启动定点审查；通用 OHLC DATA-CTR-005/007 的 Research Evidence 映射不作为该窄化路径的前置条件。
 
-#### 2.7.3 版本、注册与拒绝规则
+#### 2.7.3 注册与拒绝规则
 
-- IndicatorResultPayload 与 FactorResultPayload 的目标 Payload Schema 版本均为 1.0.0；该版本号仅在对应完整 Schema、Golden、Go Validator 和 Envelope Registry Entry 落地后成为可运行注册项。
+- IndicatorResultPayload 与 FactorResultPayload 只维护当前 Schema；对应完整 Schema、Golden、Go Validator 和 Envelope Registry Entry 落地后成为可运行注册项。
 - Envelope 当前实际注册范围以 Quant 模块中已验证的 Registry/Schema 为准。字段级设计完成不等于 discriminator 已注册。
-- 任何未知 indicator_code、factor_code、metric_code、重复/缺失/多余 Metric、顺序错误、跨字段版本或时间不一致，均必须 fail closed；不得降级为任意 object 或忽略未知字段。
+- 任何未知 indicator_code、factor_code、metric_code、重复/缺失/多余 Metric、顺序错误、跨字段时间不一致，均必须 fail closed；不得降级为任意 object 或忽略未知字段。
 - Indicator/Factor 结果均不引入独立的 payload-level status；计算可用性由 QuantMetric.metric_status 表达，Envelope.result_status 与 Envelope.quality_status 继续独立表达。
 
 
@@ -264,27 +255,24 @@ Result Manifest 是 Quant 持久化结果的不可变身份描述，不等同于
 | result_id | 是 | `quant_result:sha256:{64位小写十六进制}` | 由 manifest_fingerprint 派生的内容寻址结果身份 |
 | manifest_fingerprint | 是 | 64 位小写十六进制 SHA-256 | Manifest 规范化内容指纹 |
 | result_type | 是 | 已注册 result_type | Payload 业务类型 |
-| schema_version | 是 | SemVer string | Manifest Schema 自身版本 |
-| payload_schema_version | 是 | SemVer string | Manifest 所描述的 Payload Schema 版本 |
 | scope | 是 | stock/market/industry/portfolio | 结果范围，参与结果身份 |
 | security_id | 条件必需 | string | 单证券结果主体；scope=stock 时必需，参与结果身份 |
 | trade_date | 否 | YYYY-MM-DD | 结果目标交易日；提供时参与结果身份 |
 | period | 是 | 非空 string | 结果周期，参与结果身份 |
 | quality_status | 是 | valid/degraded/invalid/unknown | 结果质量，参与结果身份 |
 | result_status | 是 | completed/insufficient_data/insufficient_sample/rejected/failed | 计算状态，参与结果身份 |
-| algorithm_version | 是 | 非空 string | 生成结果的算法语义/实现版本 |
 | parameter_fingerprint | 是 | 非空 string | 规范化计算参数指纹 |
 | system_as_of | 是 | RFC3339Nano UTC | 结果使用的知识截止时间 |
 | input_snapshot_refs | 是 | string[] | 实际使用的不可变输入 Snapshot；允许空数组仅限 DEC-PLAT-002-029 授权纯函数 |
 | result_fingerprint | 是 | 64 位小写十六进制 SHA-256 | 结果 Payload 内容指纹 |
 
-Manifest 的 `schema_version` 只表示 Manifest Schema 自身版本；Payload Schema 只能由 `result_type + payload_schema_version` 唯一选择。Envelope、Manifest、Payload 三类版本独立演进。
+Payload Schema 只能由 `result_type` 唯一选择当前结构。
 
-`result_fingerprint` 只对规范化强类型 Payload 内容计算 SHA-256。`manifest_fingerprint` 对 Manifest 除 `result_id` 和 `manifest_fingerprint` 外的全部字段按 RFC 8785 JCS 规范化后计算 SHA-256；因此结果类型/范围/证券主体/目标交易日/周期/质量/状态、算法版本、参数指纹、Payload Schema 版本、知识截止时间、输入 Snapshot 集合和 Payload 指纹均进入 Manifest 身份。`authorization_ref` 与 `created_at` 不属于 Manifest 字段：前者按当前访问主体每次重新授权，后者是不可变持久化记录时间。 `result_id` 固定为 `quant_result:sha256:{manifest_fingerprint}`。禁止把 `manifest_fingerprint` 自身纳入其输入，避免自引用。
+`result_fingerprint` 只对规范化强类型 Payload 内容计算 SHA-256。`manifest_fingerprint` 对 Manifest 除 `result_id` 和 `manifest_fingerprint` 外的全部字段按 RFC 8785 JCS 规范化后计算 SHA-256；因此结果类型/范围/证券主体/目标交易日/周期/质量/状态、参数指纹、知识截止时间、输入 Snapshot 集合和 Payload 指纹均进入 Manifest 身份。`authorization_ref` 与 `created_at` 不属于 Manifest 字段：前者按当前访问主体每次重新授权，后者是不可变持久化记录时间。 `result_id` 固定为 `quant_result:sha256:{manifest_fingerprint}`。禁止把 `manifest_fingerprint` 自身纳入其输入，避免自引用。
 
-空输入时 Manifest 仍必须完整记录 algorithm_version、parameter_fingerprint、result_type、payload_schema_version、system_as_of 和空的 input_snapshot_refs；不得因无外部 Snapshot 而省略计算身份字段。
+空输入时 Manifest 仍必须完整记录 parameter_fingerprint、result_type、system_as_of 和空的 input_snapshot_refs；不得因无外部 Snapshot 而省略计算身份字段。
 
-**Quant 结果授权：** Quant 是 result_id 的资源授权 Owner。subject_ref 来自 Server 注入的可信 Principal.Subject；resource_ref=result_id、purpose_code=quant_analysis、content_level=full。policy_version 必须等于完整 PolicySnapshot.snapshot_ref。AuthorizationRef 是审计引用而非 Bearer Token，不进入 Manifest/结果指纹。创建时签发当前决策；每次 GetResult/Ref/Envelope 读取均重新授权，返回的 authorization_ref 对应当前调用主体。denied/unknown/conditional/过期或授权依赖不可用时不得返回 Payload；策略检查与 Payload 释放之间必须有可证明的一致性边界，否则 fail closed。
+**Quant 结果授权：** Quant 是 result_id 的资源授权 Owner。subject_ref 来自 Server 注入的可信 Principal.Subject；resource_ref=result_id、purpose_code=quant_analysis、content_level=full。policy_snapshot_ref 必须等于完整 PolicySnapshot.snapshot_ref。AuthorizationRef 是审计引用而非 Bearer Token，不进入 Manifest/结果指纹。创建时签发当前决策；每次 GetResult/Ref/Envelope 读取均重新授权，返回的 authorization_ref 对应当前调用主体。denied/unknown/conditional/过期或授权依赖不可用时不得返回 Payload；策略检查与 Payload 释放之间必须有可证明的一致性边界，否则 fail closed。
 
 ## 3. Research Application DTO
 
@@ -292,7 +280,6 @@ Manifest 的 `schema_version` 只表示 Manifest Schema 自身版本；Payload S
 
 | JSON 字段 | 必需 | 类型/约束 | 语义 |
 |---|---|---|---|
-| schema_version | 是 | string | DTO 版本 |
 | context_id | 是 | string | 不透明 ID |
 | context_version | 是 | integer | 不可变版本 |
 | research_question | 是 | string | 研究问题 |
@@ -434,12 +421,12 @@ Scenario 语义由 Research 持有，概率和收益分布由 Quant 提供。没
 
 Researchflow 是唯一跨模块组合者，并负责传播同一 Run 的 system_as_of。各模块仍需独立校验输入、引用归属和质量状态，不信任调用方伪造的质量标记。
 
-## 5. Schema 与版本策略
+## 5. Schema 与当前结构策略
 
-1. 每个 Application DTO 单独维护 Schema 版本，不能用模块版本代替 DTO 版本。
-2. 增加可选字段可在同一兼容版本进行；改变 required、字段语义、单位、枚举含义或删除字段应提升 major。
+1. 每个 Application DTO 只维护当前结构，不携带内部 Schema 版本号。
+2. 结构变化时同步修改生产者、消费者、Schema 和测试，不保留旧结构兼容层。
 3. 新增枚举值存在兼容风险；消费方对未知枚举必须 fail-safe，不得默认 pass。
-4. 历史结果保存 schema_version、算法/规则版本和输入引用，不得静默用当前算法重算替代历史结果。
+4. 历史结果保存输入引用、PIT 时间和内容指纹，不得静默用当前算法重算替代历史结果。
 5. 示例 JSON、JSON Schema、Go JSON Tag 和 golden fixture 同步维护。
 6. 跨模块契约变更由生产模块提出、消费模块 Review；禁止消费模块复制生产模块私有结构。
 7. 时间字段需覆盖 UTC、Asia/Shanghai 交易日转换和缺失值行为。
@@ -447,7 +434,7 @@ Researchflow 是唯一跨模块组合者，并负责传播同一 Run 的 system_
 ## 6. 历史 Review 决策（语义已确认）
 
 - [x] 精确价格/金额采用 decimal string；允许误差的统计值采用 number 并由 Registry 声明 precision/tolerance；Data v1 number 不作为精确计算输入，见 DATA-CTR-005。
-- [x] Quant 参数对象按 indicator_code/factor_code + schema_version 定义独立 typed Schema；首批参数不得使用任意 map，见本目录第 8.2/8.3 节。
+- [x] Quant 参数对象按 indicator_code/factor_code 定义独立 typed Schema；首批参数不得使用任意 map，见本目录第 8.2/8.3 节。
 - [x] input_snapshot_refs 必填；仅模板注册时显式声明 allow_empty_inputs=true 的纯函数场景允许空数组，见 FLOW-CTR-003。
 - [x] Evidence 所有来源统一携带 authorization_ref；各 source_owner 签发自己的授权审计快照，公开/无限制访问也用 allow 决策记录，不设置绕过授权链的 not_required 空值。
 - [x] ContextSectionRef、OmittedSection、ScenarioCondition、RiskReason 的字段和枚举见第 9.1–9.4 节；Schema/Golden 仍待实现。
@@ -456,9 +443,9 @@ Researchflow 是唯一跨模块组合者，并负责传播同一 Run 的 system_
 
 ## 7. 验收清单
 
-- [ ] Quant/Research 跨模块 DTO 均有字段表、示例 JSON 和 schema_version。
+- [ ] Quant/Research 跨模块 DTO 均有字段表和示例 JSON。
 - [ ] required/optional/nullable、单位、时间语义和枚举明确。
-- [ ] Quant 结果保留输入快照、算法版本、质量、状态和 PIT。
+- [ ] Quant 结果保留输入快照、质量、状态和 PIT。
 - [ ] Risk unknown 不通过，硬门禁不可被评分或 LLM 覆盖。
 - [ ] Evidence 区分事实/报道事实/推断/假设/未知，保留正反证据和授权引用。
 - [ ] Event/Claim/Hypothesis/Scenario 追加式版本可回溯。
@@ -557,7 +544,8 @@ required=true 的分区被省略时，Context 整体不能标记为 valid；必�
 |---|---|---|---|
 | authorization_ref | 是 | string | 不透明授权决策 ID |
 | policy_owner | 是 | data/news/quant/research | 授权策略权威模块 |
-| policy_version | 是 | string | 不可变 AuthorizationPolicySnapshot.snapshot_ref；单策略也必须形成快照，具体规则版本由快照还原 |
+| policy_snapshot_ref | 是 | string | 不可变 AuthorizationPolicySnapshot.snapshot_ref；单策略也必须形成快照 |
+| policy_hash | 是 | string | 当前策略组合快照的内容哈希 |
 | decision | 是 | allowed/denied/conditional/unknown | 当时决策 |
 | purpose_code | 是 | enum | quant_analysis/research_analysis/risk_review/user_display；受控用途代码 |
 | content_level | 是 | metadata/summary/snippet/full | 内容级别 |
@@ -568,7 +556,7 @@ required=true 的分区被省略时，Context 整体不能标记为 valid；必�
 | conditions | 是 | string[] | 稳定 condition_code 列表；无条件使用空数组 |
 | decision_fingerprint | 是 | string | 决策内容指纹 |
 
-该对象是某次访问决策的审计快照，不代表未来访问自动获准。subject_ref 对应可信调用主体，resource_ref 对应目标资源。policy_version 指向不可变 AuthorizationPolicySnapshot；decision_fingerprint 按 GOV-CTR-006 的规范输入（AuthorizationRef 字段 + evaluated_policy_versions）执行 JCS + SHA-256。conditional 不是访问许可，必须由签发方完成条件复核后重新签发 allowed 快照。读取时必须由权威模块按当前策略重新授权；历史 Run 回放同时保留当时决策和当前访问决策，二者不能互相覆盖。
+该对象是某次访问决策的审计快照，不代表未来访问自动获准。subject_ref 对应可信调用主体，resource_ref 对应目标资源。policy_snapshot_ref 指向不可变 AuthorizationPolicySnapshot；decision_fingerprint 按 GOV-CTR-006 的规范输入（AuthorizationRef 字段 + evaluated_policies）执行 JCS + SHA-256。conditional 不是访问许可，必须由签发方完成条件复核后重新签发 allowed 快照。读取时必须由权威模块按当前策略重新授权；历史 Run 回放同时保留当时决策和当前访问决策，二者不能互相覆盖。
 
 当 `source_owner=research` 时，由 Research 为自己的派生 Evidence 签发 AuthorizationRef：policy_owner=research，subject_ref 为可信调用主体，resource_ref=evidence_id，purpose_code 按 research_analysis/risk_review 选择，content_level 按实际返回内容选择。公开/无限制的 Research Evidence 也必须签发 allowed 快照。若派生 Evidence 依赖 Data/News/Quant 受限内容，Research 的 allow 不得覆盖来源 Owner 的限制；必须保留来源 AuthorizationRef 链，读取时按各来源 Owner 的当前策略重新授权，并采用最严格的适用限制。
 
@@ -636,7 +624,7 @@ Evidence 必须保留来源事实、系统观察和研究纳入时间三条独�
 - ResearchEvent 的 source_times 保留逐来源原始时间证据；当前归一化规则由代码执行，不在 Event 上记录内部规则版本号。
 - EventRef 使用 event_id + event_version；derived_from_refs 只表示直接父 Event，空数组表示根 Event。
 - confidence 若存在必须在 [0,1]，同时记录 confidence_method/version；未定义方法时 confidence 必须 null，不允许把 LLM 自评分当成统计概率。
-- Research 不自行生成 Quant probability/return/risk 数值；所有数值结论必须引用 QuantResult/Metric 的 code、schema_version、algorithm_version 和输入快照。
+- Research 不自行生成 Quant probability/return/risk 数值；所有数值结论必须引用 QuantResult/Metric 的 code 和输入快照。
 
 
 ## 10. 最小 JSON 示例与空值规则
@@ -656,7 +644,6 @@ Evidence 必须保留来源事实、系统观察和研究纳入时间三条独�
   "system_as_of": "2026-11-04T08:00:00Z",
   "quality_status": "unknown",
   "metric_status": "insufficient_data",
-  "calculation_version": "volatility.v1",
   "sample_count": 8,
   "lower_bound": null,
   "upper_bound": null
@@ -674,7 +661,6 @@ Evidence 必须保留来源事实、系统观察和研究纳入时间三条独�
   "system_as_of": "2026-11-04T08:00:00Z",
   "quality_status": "valid",
   "metric_status": "available",
-  "calculation_version": "turnover.v1",
   "sample_count": 1,
   "lower_bound": null,
   "upper_bound": null
@@ -689,7 +675,6 @@ Evidence 必须保留来源事实、系统观察和研究纳入时间三条独�
 {
   "decision_id": "risk_decision_example",
   "status": "unknown",
-  "rule_set_version": "risk.rules.v1",
   "evaluated_at": "2026-11-04T08:01:00Z",
   "system_as_of": "2026-11-04T08:00:00Z",
   "input_refs": ["quant_result_example"],
@@ -813,10 +798,10 @@ available_at=null 表示没有可验证的外部可获得时间，不得用 publ
 
 首批规则：
 - 参数必须进入 indicator-specific typed DTO；不接受任意 map。
-- indicator_code + schema_version 唯一确定参数 Schema 和默认值；禁止调用方省略参数后依赖不透明默认值。
+- indicator_code 唯一确定当前参数 Schema 和默认值；禁止调用方省略参数后依赖不透明默认值。
 - 首批不纳入复杂形态识别、自动参数搜索、任意表达式和用户脚本。
 - 输入序列必须包含交易日、质量、单位和复权语义；窗口按交易日有效样本计数，缺失日处理策略由指标定义明确。
-- 每个指标至少提供正常、边界、缺失、异常、复权切换五类固定样本；结果包含 algorithm_version 和输入快照引用。
+- 每个指标至少提供正常、边界、缺失、异常、复权切换五类固定样本；结果包含输入快照引用。
 
 **决议：以上八项作为首批范围；如需缩减或扩张，按项目契约变更流程更新 Registry、Schema 和消费者映射。**
 
@@ -847,7 +832,7 @@ available_at=null 表示没有可验证的外部可获得时间，不得用 publ
 建议统一保留 authorization_ref 不透明字符串引用；授权决策快照本身由授权策略 Owner 管理，不由 Research 复制成自己的授权事实。
 
 - policy_owner 必须是实际对该来源/内容拥有授权决策权的模块，取值限定为 data/news/quant/research，与 GOV-CTR-006 公共结构一致。
-- News/Data 内容读取由来源 Owner 重新执行当前授权检查；Research 保存不透明 authorization_ref；审计快照字段按 GOV-CTR-006 统一表达 policy_owner、policy_version、decision、content_level、purpose_code、subject_ref、resource_ref、decided_at、expires_at、conditions 和 decision_fingerprint。
+- News/Data 内容读取由来源 Owner 重新执行当前授权检查；Research 保存不透明 authorization_ref；审计快照字段按 GOV-CTR-006 统一表达 policy_owner、policy_snapshot_ref、policy_hash、decision、content_level、purpose_code、subject_ref、resource_ref、decided_at、expires_at、conditions 和 decision_fingerprint。
 - 历史回放同时保留当时授权决策引用与本次读取的当前授权结果；当前 denied/expired 不得因历史 allowed 而放行。
 - Research 派生内容由 Research 对自身派生记录负责；引用外部来源时仍保留原始来源授权链，不能用 Research 自身决策覆盖上游限制。
 - 授权决策为 unknown 或缺少 authorization_ref 时，不允许读取受限正文；可在允许范围内保留 metadata 引用并标记限制。
@@ -883,7 +868,7 @@ available_at=null 表示没有可验证的外部可获得时间，不得用 publ
 
 - Researchflow `ResearchRun.system_as_of` 是 Run 唯一系统知识截止值。QuantAnalysisRequest/QuantResultRef、ResearchContext/Claim/Scenario 的 `system_as_of` 必须沿用该值；Evidence 的 `system_as_of` 与其语义相同，且不得晚于所属 Run。
 - `system_observed_at` 始终记录系统实际观察/持久化时间；不能用 system_as_of 回填。published_at/available_at/valid_time 保留各自来源时间和业务有效时间。Data API 查询参数 `as_of` 的映射由 Quant Data Adapter 负责，不改写 Data 自身时间语义。
-- Evidence.authorization_ref 指向 GOV-CTR-006 定义的 EvidenceAuthorizationRef 审计快照；News 授权事实按 NEWS-CTR-002，Research 消费与来源授权链按 RSC-CTR-001，签发方分别按 DATA-CTR-008/QNT-CTR-005 等契约执行。快照包含 policy_owner、policy_version、decision、purpose_code、content_level、subject_ref、resource_ref、decided_at、expires_at、conditions 和 decision_fingerprint。它不是永久访问令牌；读取受限内容仍需来源 Owner 当前授权复核。Evidence 不用 authorization_status 替代该引用。
+- Evidence.authorization_ref 指向 GOV-CTR-006 定义的 EvidenceAuthorizationRef 审计快照；News 授权事实按 NEWS-CTR-002，Research 消费与来源授权链按 RSC-CTR-001，签发方分别按 DATA-CTR-008/QNT-CTR-005 等契约执行。快照包含 policy_owner、policy_snapshot_ref、policy_hash、decision、purpose_code、content_level、subject_ref、resource_ref、decided_at、expires_at、conditions 和 decision_fingerprint。它不是永久访问令牌；读取受限内容仍需来源 Owner 当前授权复核。Evidence 不用 authorization_status 替代该引用。
 - ResearchEvent 是多来源证据归并后的领域对象；NotificationEvent 是通知模块消费的版本化集成消息。两者 ID/版本空间独立，转换必须显式映射并生成独立 event_id。
 - quality_status、Quant result_status、RiskDecision、Run/Stage/Attempt、ModelResponse.status、Delivery.status 分域管理；同名状态不可直接转换。Run partial 表示覆盖不完整；Run succeeded 仍可有 degraded 质量摘要；Risk unknown 不可 pass。
 - request_id 标识一次调用；correlation_id 贯穿链路；event_id 标识稳定事件；idempotency_key 标识命令意图。幂等使用 Owner 定义作用域与 fingerprint；相同键同指纹返回原结果，不同指纹冲突。

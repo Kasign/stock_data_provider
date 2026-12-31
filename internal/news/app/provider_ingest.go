@@ -15,17 +15,16 @@ var (
 	ErrSourceCatalogUnavailable        = errors.New("news.source.catalog_unavailable")
 )
 
-// ProviderOutputPolicyBinding 是可信策略目录解析后的不可变版本绑定。
+// ProviderOutputPolicyBinding 是可信策略目录解析后的当前策略绑定。
 // Resolver 必须由 Server 组合根注入可信 Catalog 实现，不得由 Provider 响应或请求参数构造。
 type ProviderOutputPolicyBinding struct {
-	ProviderCode  string
-	PolicyRef     string
-	PolicyVersion string
-	Policy        domain.ProviderOutputPolicy
+	ProviderCode string
+	PolicyRef    string
+	Policy       domain.ProviderOutputPolicy
 }
 
 // ProviderOutputPolicyResolver 只解析当前生效的 Provider 输出策略。
-// 返回值必须来自受控配置/策略目录，并保证 Ref + Version 指向不可变版本。
+// 返回值必须来自受控配置/策略目录。
 type ProviderOutputPolicyResolver interface {
 	ResolveProviderOutputPolicy(context.Context, string) (ProviderOutputPolicyBinding, error)
 }
@@ -97,9 +96,7 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		registration.EndpointID != request.EndpointID || !registration.Enabled {
 		return domain.Observation{}, ErrSourceEndpointNotFound
 	}
-	if registration.SourcePolicyVersionID == "" ||
-		(registration.EndpointPolicy != nil && registration.EndpointPolicyVersionID == "") ||
-		(registration.EndpointPolicy == nil && registration.EndpointPolicyVersionID != "") {
+	if registration.SourcePolicy.Status == "" {
 		return domain.Observation{}, ErrProviderOutputPolicyUnavailable
 	}
 
@@ -108,7 +105,7 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		return domain.Observation{}, ctxErr
 	}
 	if err != nil || strings.TrimSpace(providerBinding.ProviderCode) != request.Candidate.ProviderCode ||
-		strings.TrimSpace(providerBinding.PolicyRef) == "" || strings.TrimSpace(providerBinding.PolicyVersion) == "" {
+		strings.TrimSpace(providerBinding.PolicyRef) == "" {
 		return domain.Observation{}, ErrProviderOutputPolicyUnavailable
 	}
 
@@ -122,35 +119,34 @@ func (u *IngestProviderCandidate) Execute(ctx context.Context, request IngestPro
 		CrossRequestCache: request.CrossRequestCache,
 	}
 	trace := ObservationPolicyTrace{
-		SourcePolicyVersionID:         registration.SourcePolicyVersionID,
-		ProviderOutputPolicyRef:       strings.TrimSpace(providerBinding.PolicyRef),
-		ProviderOutputPolicyVersionID: strings.TrimSpace(providerBinding.PolicyVersion),
-		PolicyEvaluatedAt:             evaluatedAt,
-		Retention:                     request.Retention,
-		PreserveExistingContent:       true,
+		ProviderOutputPolicyRef: strings.TrimSpace(providerBinding.PolicyRef),
+		PolicyEvaluatedAt:       evaluatedAt,
+		Retention:               request.Retention,
+		PreserveExistingContent: true,
 	}
 	if registration.EndpointPolicy != nil {
 		trace.EndpointID = registration.EndpointID
-		trace.EndpointPolicyVersionID = registration.EndpointPolicyVersionID
 	}
 	return u.ingest.executeWithPolicyTraceAndCheck(
 		ctx, "search-"+request.Candidate.ProviderCode, request.IdempotencyKey, request.Candidate, registration.URLPolicy, trace,
-		func(tx IdentityTransaction) error {
+		func(tx IdentityTransaction, observation *domain.Observation) error {
 			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 			if !ok {
 				return ErrProviderOutputPolicyUnavailable
 			}
-			sourcePolicy, endpointPolicy, currentProviderPolicy, policyErr := policyTx.LockCurrentIngestPolicies(
-				ctx,
-				request.SourceID, registration.SourcePolicyVersionID,
-				registration.EndpointID, registration.EndpointPolicyVersionID,
-				providerBinding.PolicyRef, providerBinding.PolicyVersion,
+			locked, policyErr := policyTx.LockCurrentIngestPolicies(
+				ctx, request.SourceID, registration.EndpointID, providerBinding.PolicyRef,
 			)
-			if policyErr != nil || currentProviderPolicy == nil {
+			if policyErr != nil || locked.ProviderPolicy == nil {
 				return errors.Join(ErrProviderOutputPolicyUnavailable, policyErr)
 			}
+			if observation != nil {
+				observation.SourcePolicyHash = locked.SourcePolicyHash
+				observation.EndpointPolicyHash = locked.EndpointPolicyHash
+				observation.ProviderOutputPolicyHash = locked.ProviderOutputPolicyHash
+			}
 			decision := domain.EvaluateCandidateCollectionPolicy(
-				currentProviderPolicy, sourcePolicy, endpointPolicy, policyRequest, u.now().UTC(),
+				locked.ProviderPolicy, locked.SourcePolicy, locked.EndpointPolicy, policyRequest, u.now().UTC(),
 			)
 			if !decision.Allowed {
 				return errors.Join(ErrProviderOutputPolicyDenied, errors.New(decision.ReasonCode))
@@ -236,7 +232,7 @@ func (u *IngestSearchProviderCandidate) ExecuteWithVersion(
 		return domain.Observation{}, domain.NewsItemVersion{}, ctxErr
 	}
 	if err != nil || strings.TrimSpace(binding.ProviderCode) != request.Candidate.ProviderCode ||
-		strings.TrimSpace(binding.PolicyRef) == "" || strings.TrimSpace(binding.PolicyVersion) == "" {
+		strings.TrimSpace(binding.PolicyRef) == "" {
 		return domain.Observation{}, domain.NewsItemVersion{}, ErrProviderOutputPolicyUnavailable
 	}
 	evaluatedAt := u.now().UTC()
@@ -246,26 +242,26 @@ func (u *IngestSearchProviderCandidate) ExecuteWithVersion(
 		CrossRequestCache: request.CrossRequestCache,
 	}
 	trace := ObservationPolicyTrace{
-		ProviderOutputPolicyRef:       strings.TrimSpace(binding.PolicyRef),
-		ProviderOutputPolicyVersionID: strings.TrimSpace(binding.PolicyVersion),
-		PolicyEvaluatedAt:             evaluatedAt, Retention: request.Retention,
+		ProviderOutputPolicyRef: strings.TrimSpace(binding.PolicyRef),
+		PolicyEvaluatedAt:       evaluatedAt, Retention: request.Retention,
 		PreserveExistingContent: true,
 	}
 	return u.ingest.executeWithPolicyTraceAndCheckAndContentWithVersion(
 		ctx, "search-"+request.Candidate.ProviderCode, request.IdempotencyKey, request.Candidate,
 		domain.ContentLayers{}, domain.SourceURLPolicy{}, trace,
-		func(tx IdentityTransaction) error {
+		func(tx IdentityTransaction, observation *domain.Observation) error {
 			policyTx, ok := tx.(CurrentIngestPolicyIdentityTransaction)
 			if !ok {
 				return ErrProviderOutputPolicyUnavailable
 			}
-			_, _, currentProvider, lockErr := policyTx.LockCurrentIngestPolicies(
-				ctx, "", "", "", "", binding.PolicyRef, binding.PolicyVersion,
-			)
-			if lockErr != nil || currentProvider == nil {
+			locked, lockErr := policyTx.LockCurrentIngestPolicies(ctx, "", "", binding.PolicyRef)
+			if lockErr != nil || locked.ProviderPolicy == nil {
 				return errors.Join(ErrProviderOutputPolicyUnavailable, lockErr)
 			}
-			decision := domain.EvaluateProviderOutputPolicy(*currentProvider, policyRequest, u.now().UTC())
+			if observation != nil {
+				observation.ProviderOutputPolicyHash = locked.ProviderOutputPolicyHash
+			}
+			decision := domain.EvaluateProviderOutputPolicy(*locked.ProviderPolicy, policyRequest, u.now().UTC())
 			if !decision.Allowed {
 				return errors.Join(ErrProviderOutputPolicyDenied, errors.New(decision.ReasonCode))
 			}

@@ -58,7 +58,6 @@ type runtimeNotificationStatus struct {
 type runtimeNotificationChannel struct {
 	ChannelRef       string `json:"channel_ref"`
 	ChannelKind      string `json:"channel_kind"`
-	ConfigVersion    int64  `json:"config_version"`
 	Enabled          bool   `json:"enabled"`
 	SecretRef        string `json:"secret_ref,omitempty"`
 	SecretConfigured bool   `json:"secret_configured"`
@@ -133,7 +132,7 @@ func (h *runtimeConfigHTTPHandler) projectRuntimeNotification(r *http.Request) r
 	if h.facts.Notification == nil {
 		return status
 	}
-	channels, err := h.facts.Notification.ListLatestChannels(r.Context())
+	channels, err := h.facts.Notification.ListChannels(r.Context())
 	if err != nil {
 		return status
 	}
@@ -148,7 +147,6 @@ func (h *runtimeConfigHTTPHandler) projectRuntimeNotification(r *http.Request) r
 		status.Channels = append(status.Channels, runtimeNotificationChannel{
 			ChannelRef:       channel.ChannelRef,
 			ChannelKind:      channel.ChannelKind,
-			ConfigVersion:    channel.ConfigVersion,
 			Enabled:          channel.Enabled,
 			SecretRef:        channel.SecretRef,
 			SecretConfigured: secretConfigured,

@@ -346,11 +346,12 @@ func (r *AuthorizedDailyBarsBacktestSnapshotReader) Read(ctx context.Context, sn
 	}
 	if ref.AuthorizationRef != authorizationRef || ref.PolicyOwner != "data" ||
 		ref.Decision != "allowed" || ref.ContentLevel != "full" || ref.SubjectRef != subject || ref.ResourceRef != snapshotRef ||
-		ref.PurposeCode != purpose || len(ref.Conditions) != 0 || ref.PolicyVersion != current.Version.PolicyVersion ||
-		policySnapshot.SnapshotRef != ref.PolicyVersion ||
+		ref.PurposeCode != purpose || len(ref.Conditions) != 0 || ref.PolicySnapshotRef == "" || ref.PolicyHash == "" ||
+		policySnapshot.SnapshotRef != ref.PolicySnapshotRef ||
 		len(policySnapshot.Policies) != 1 || policySnapshot.Policies[0].PolicyType != authorization.DataAccessPolicyType ||
 		policySnapshot.Policies[0].PolicyRef != authorization.DailyBarsPolicyRef ||
-		policySnapshot.Policies[0].PolicyVersion != current.Version.PolicyVersion || snapshot.Manifest.SnapshotRef != snapshotRef {
+		policySnapshot.Policies[0].PayloadHash != ref.PolicyHash ||
+		current.Record.PolicyRef != authorization.DailyBarsPolicyRef || snapshot.Manifest.SnapshotRef != snapshotRef {
 		return app.DailyBarsBacktestSnapshot{}, ErrDataAuthorizationDenied
 	}
 	now := r.now().UTC()

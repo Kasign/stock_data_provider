@@ -137,9 +137,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
     ["市场", result.request?.market_id],
     ["分析时点", result.request?.as_of],
     ["时点模式", result.request?.as_of_mode],
-    ["策略", result.request?.strategy_ids],
-    ["策略配置版本", result.request?.strategy_config_version],
-    ["风险配置版本", result.request?.risk_config_version]
+    ["策略", result.request?.strategy_ids]
   ]);
   appendResultCard(document, overview, "运行信息", [
     ["Run ID", result.run_id],
@@ -148,8 +146,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
     ["结束时间", result.finished_at],
     ["Universe Snapshot", result.universe?.id],
     ["数据快照", result.raw_snapshot_id],
-    ["市场快照", result.market_snapshot_id],
-    ["质量策略版本", quality.policy_version]
+    ["市场快照", result.market_snapshot_id]
   ]);
 
   const marketGrid = createResultSection(document, root, "市场状态", "展示后端返回的市场状态、指标与证据；不会在前端自行推导大盘结论。");
@@ -171,8 +168,7 @@ export function renderTaskResultView({ document, result, runStatusLabel, fallbac
     ["部分数据", quality.partial],
     ["检查时间", quality.checked_at],
     ["策略资格", quality.strategy_eligible],
-    ["策略阻断原因", quality.strategy_blockers],
-    ["质量策略版本", quality.policy_version]
+    ["策略阻断原因", quality.strategy_blockers]
   ], quality.core_pass === true ? "核心门禁通过" : quality.core_pass === false ? "核心门禁未通过" : "状态未知",
   quality.core_pass === true ? "is-allowed" : quality.core_pass === false ? "is-blocked" : "");
   const issues = Array.isArray(quality.issues) ? quality.issues : [];

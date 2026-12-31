@@ -18,7 +18,7 @@ type fixedExecutionRenderer struct {
 	err     error
 }
 
-func (r fixedExecutionRenderer) Render(context.Context, domain.EventEnvelope, string, int64) (domain.RenderedContent, error) {
+func (r fixedExecutionRenderer) Render(context.Context, domain.EventEnvelope, string) (domain.RenderedContent, error) {
 	return r.content, r.err
 }
 
@@ -124,7 +124,7 @@ func executionFixture(t *testing.T) (*DeliveryExecutionService, *memoryDeliverie
 
 	preflight, _ := preflightFixture(t)
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	adapter := &fakeChannelAdapter{
 		snapshot: snapshot,
 		result: domain.ChannelSendResult{
@@ -140,7 +140,6 @@ func executionFixture(t *testing.T) (*DeliveryExecutionService, *memoryDeliverie
 
 	renderer := fixedExecutionRenderer{content: domain.RenderedContent{
 		TemplateID:              claim.Delivery.TemplateID,
-		TemplateVersion:         claim.Delivery.TemplateVersion,
 		TemplateDigest:          strings.Repeat("c", 64),
 		EventPayloadFingerprint: claim.Delivery.PayloadFingerprint,
 		Format:                  domain.TemplateFormatText,
@@ -315,7 +314,7 @@ func TestDeliveryExecutionRejectsEventFromAnotherDelivery(t *testing.T) {
 func TestDeliveryExecutionCancellationAfterSendLeavesAttemptForUnknownRecovery(t *testing.T) {
 	service, repository, _, claim, event := executionFixture(t)
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	ctx, cancel := context.WithCancel(context.Background())
 	adapter := &cancelAfterSendAdapter{snapshot: snapshot, cancel: cancel}
 	registry := NewChannelRegistry()
@@ -392,7 +391,7 @@ func TestDeliveryExecutionRejectsInvalidRetrySampleBeforeChannelCall(t *testing.
 func TestDeliveryExecutionBoundsChannelCallAndPersistsTimeoutWithParentContext(t *testing.T) {
 	service, repository, _, claim, event := executionFixture(t)
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	adapter := &deadlineAwareExecutionAdapter{snapshot: snapshot}
 	registry := NewChannelRegistry()
 	if err := registry.Register(adapter); err != nil {
@@ -425,7 +424,7 @@ func TestDeliveryExecutionCapsAttemptDeadlineByMaxElapsed(t *testing.T) {
 	service.completion.retry.MaxElapsed = time.Second
 
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	adapter := &deadlineRecordingExecutionAdapter{snapshot: snapshot}
 	registry := NewChannelRegistry()
 	if err := registry.Register(adapter); err != nil {
@@ -454,7 +453,7 @@ func TestDeliveryExecutionCapsAttemptDeadlineByMaxElapsed(t *testing.T) {
 func TestDeliveryExecutionPreflightBlockPersistsWithoutStartingAttempt(t *testing.T) {
 	service, repository, adapter, claim, event := executionFixture(t)
 	disabled := channelRegistryTestSnapshot()
-	disabled.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	disabled.ChannelRef = claim.Delivery.ChannelRef
 	disabled.Enabled = false
 	blockedAdapter := &fakeChannelAdapter{snapshot: disabled}
 	registry := NewChannelRegistry()
@@ -504,7 +503,7 @@ func TestDeliveryExecutionCapsAttemptDeadlineByLeaseExpiry(t *testing.T) {
 	service.clock.(*sequenceExecutionClock).times[2] = finishedAt
 
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	adapter := &deadlineRecordingExecutionAdapter{snapshot: snapshot}
 	registry := NewChannelRegistry()
 	if err := registry.Register(adapter); err != nil {
@@ -543,7 +542,7 @@ func TestDeliveryExecutionDoesNotCallChannelWhenAttemptBudgetExpiresBeforeSend(t
 	repository.mu.Unlock()
 
 	snapshot := channelRegistryTestSnapshot()
-	snapshot.ConfigVersion = claim.Delivery.ChannelConfigVersion
+	snapshot.ChannelRef = claim.Delivery.ChannelRef
 	adapter := &deadlineRecordingExecutionAdapter{snapshot: snapshot}
 	registry := NewChannelRegistry()
 	if err := registry.Register(adapter); err != nil {

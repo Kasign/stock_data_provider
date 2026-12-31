@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -85,7 +84,7 @@ func integrationFeedPayload(candidate domain.Candidate, content domain.ContentLa
 func ingestIntegrationFeed(
 	ctx context.Context,
 	repository *MySQLRepository,
-	publisher *app.PublishNewsPolicyVersion,
+	publisher *app.SaveNewsPolicy,
 	newID func() string,
 	sourceID, idempotencyPrefix string,
 	candidate domain.Candidate,
@@ -106,7 +105,7 @@ func ingestIntegrationFeed(
 	if err != nil {
 		return domain.Observation{}, err
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, "integration-source-v1", policyPayload); err != nil {
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, policyPayload); err != nil {
 		return domain.Observation{}, fmt.Errorf("publish integration source policy: %w", err)
 	}
 	endpointRetention := retention
@@ -123,7 +122,7 @@ func ingestIntegrationFeed(
 	if err != nil {
 		return domain.Observation{}, err
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, "rss-main", "integration-endpoint-v1", endpointPayload); err != nil {
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, "rss-main", endpointPayload); err != nil {
 		return domain.Observation{}, fmt.Errorf("publish integration endpoint policy: %w", err)
 	}
 
@@ -137,8 +136,7 @@ func ingestIntegrationFeed(
 		SourceID: sourceID, EndpointID: "rss-main", Enabled: true,
 		URL: "https://feed.example/rss", PublisherName: candidate.PublisherName,
 		PublisherDomain: candidate.PublisherDomain, AccessMethod: domain.AccessRSS,
-		SourcePolicy: sourcePolicy, SourcePolicyVersionID: "integration-source-v1",
-		EndpointPolicy: endpointPolicy, EndpointPolicyVersionID: "integration-endpoint-v1",
+		SourcePolicy: sourcePolicy, EndpointPolicy: endpointPolicy,
 		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: allowedSchemes, AllowedHosts: allowedHosts},
 	}
 	if registration.PublisherName == "" {
@@ -203,8 +201,8 @@ func loadPersistedObservationTime(t *testing.T, ctx context.Context, db *sql.DB,
 func applyNewsBaselineAndVerifySchema(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	statements := SchemaStatements()
-	if len(statements) != 7 {
-		t.Fatalf("News schema statement count = %d, want seven tables", len(statements))
+	if len(statements) != 6 {
+		t.Fatalf("News schema statement count = %d, want six tables", len(statements))
 	}
 	if err := applyNewsSchemaForTest(ctx, db); err != nil {
 		t.Fatalf("initialize News baseline: %v", err)
@@ -268,7 +266,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("News schema missing tables: %v", missingTables)
 	}
 
-	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	publisher, err := app.NewSaveNewsPolicy(repository)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -914,11 +912,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("PIT metadata lookup loaded content before authorization: %+v", pitRecord.Version.Content)
 	}
 
-	atomicPolicyVersion := "atomic-source-v1"
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET source_policy_version_id = ? WHERE observation_id = ?",
-		atomicPolicyVersion, secondObservation.ID); err != nil {
-		t.Fatalf("set atomic read policy trace: %v", err)
-	}
 	expectedAtomicContent := secondVersion.Version.Content
 	atomicPIT, err := repository.GetEvidenceVersionAt(ctx, app.GetEvidenceRequest{
 		NewsID: secondObservation.NewsID, VersionID: secondVersion.Version.ID, SystemAsOf: time.Now().UTC(),
@@ -937,12 +930,12 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	atomicPublisher, err := app.NewPublishNewsPolicyVersion(repository)
+	atomicPublisher, err := app.NewSaveNewsPolicy(repository)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, atomicPolicyVersion, atomicPayload); err != nil {
-		t.Fatalf("publish atomic read source policy: %v", err)
+	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, atomicPayload); err != nil {
+		t.Fatalf("save atomic read source policy: %v", err)
 	}
 	authorizer := app.NewEvaluateNewsEvidenceReadAuthorization()
 	authorizeCurrent := func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, observation domain.Observation) error {
@@ -951,8 +944,6 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 
 	// Source Observation 写入事务也必须锁定同一当前策略指针，避免授权后、持久化前被撤销。
 	lockSourceRef := "news-it-source-ingest-lock"
-	lockSourceV1 := "news-it-source-ingest-v1"
-	lockSourceV2 := "news-it-source-ingest-v2"
 	lockPayloadV1, err := json.Marshal(domain.SourcePolicy{
 		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
@@ -965,12 +956,11 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, lockSourceRef, lockSourceV1, lockPayloadV1); err != nil {
-		t.Fatalf("publish source ingest lock policy: %v", err)
+	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, lockSourceRef, lockPayloadV1); err != nil {
+		t.Fatalf("save source ingest lock policy: %v", err)
 	}
 
 	lockEndpointRef := "news-it-source-ingest-endpoint-with-policy"
-	lockEndpointVersion := "news-it-source-ingest-endpoint-v1"
 	endpointRetention := time.Hour
 	endpointPayload, err := json.Marshal(domain.EndpointPolicy{
 		Status:               domain.AuthorizationApproved,
@@ -984,11 +974,10 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, lockEndpointRef, lockEndpointVersion, endpointPayload); err != nil {
-		t.Fatalf("publish endpoint ingest policy: %v", err)
+	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, lockEndpointRef, endpointPayload); err != nil {
+		t.Fatalf("save endpoint ingest policy: %v", err)
 	}
 	lockProviderRef := "news-it-source-ingest-provider-output"
-	lockProviderVersion := "news-it-source-ingest-provider-v1"
 	providerPayload, err := json.Marshal(domain.ProviderOutputPolicy{
 		Status:                  domain.AuthorizationApproved,
 		AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -1002,8 +991,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, lockProviderRef, lockProviderVersion, providerPayload); err != nil {
-		t.Fatalf("publish provider output ingest policy: %v", err)
+	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, lockProviderRef, providerPayload); err != nil {
+		t.Fatalf("save provider output ingest policy: %v", err)
 	}
 	var loadedSource domain.SourcePolicy
 	var loadedEndpoint *domain.EndpointPolicy
@@ -1013,13 +1002,12 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		if !ok {
 			return errors.New("identity transaction lacks current ingest policy lock")
 		}
-		var loadErr error
-		loadedSource, loadedEndpoint, loadedProvider, loadErr = policyTx.LockCurrentIngestPolicies(
-			ctx, lockSourceRef, lockSourceV1,
-			lockEndpointRef, lockEndpointVersion,
-			lockProviderRef, lockProviderVersion,
-		)
-		return loadErr
+		locked, loadErr := policyTx.LockCurrentIngestPolicies(ctx, lockSourceRef, lockEndpointRef, lockProviderRef)
+		if loadErr != nil {
+			return loadErr
+		}
+		loadedSource, loadedEndpoint, loadedProvider = locked.SourcePolicy, locked.EndpointPolicy, locked.ProviderPolicy
+		return nil
 	}); err != nil {
 		t.Fatalf("load complete current ingest policy set: %v", err)
 	}
@@ -1064,8 +1052,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			if !ok {
 				return errors.New("identity transaction lacks source policy lock")
 			}
-			if _, _, _, err := policyTx.LockCurrentIngestPolicies(
-				ctx, lockSourceRef, lockSourceV1, "news-it-source-ingest-endpoint", "", "", "",
+			if _, err := policyTx.LockCurrentIngestPolicies(
+				ctx, lockSourceRef, "news-it-source-ingest-endpoint", "",
 			); err != nil {
 				return err
 			}
@@ -1087,8 +1075,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	sourceEndpointPublishDone := make(chan error, 1)
 	go func() {
 		sourceEndpointPublishDone <- atomicPublisher.Execute(
-			ctx, domain.NewsPolicyTypeEndpoint, missingEndpointRef,
-			"news-it-source-ingest-endpoint-first", endpointCreatePayload,
+			ctx, domain.NewsPolicyTypeEndpoint, missingEndpointRef, endpointCreatePayload,
 		)
 	}()
 	select {
@@ -1099,7 +1086,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	}
 	sourceRevokeDone := make(chan error, 1)
 	go func() {
-		sourceRevokeDone <- atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, lockSourceRef, lockSourceV2, lockPayloadV2)
+		sourceRevokeDone <- atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, lockSourceRef, lockPayloadV2)
 	}()
 	select {
 	case revokeErr := <-sourceRevokeDone:
@@ -1122,18 +1109,22 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		if !ok {
 			return errors.New("identity transaction lacks source policy lock")
 		}
-		_, _, _, err := policyTx.LockCurrentIngestPolicies(
-			ctx, lockSourceRef, lockSourceV1,
-			"news-it-source-ingest-endpoint", "news-it-source-ingest-endpoint-first", "", "",
+		locked, err := policyTx.LockCurrentIngestPolicies(
+			ctx, lockSourceRef, "news-it-source-ingest-endpoint", "",
 		)
-		return err
-	}); !errors.Is(err, app.ErrNewsCurrentPolicyUnavailable) {
-		t.Fatalf("stale source policy after committed replacement error = %v, want current policy unavailable", err)
+		if err != nil {
+			return err
+		}
+		if locked.SourcePolicy.Status != domain.AuthorizationRevoked {
+			return errors.New("source policy lock did not observe committed replacement")
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("current source policy after committed replacement error = %v", err)
 	}
 
 	// Provider Output 策略替换也必须与完整 Observation 写事务共享当前指针锁。
 	providerLockSourceRef := "news-it-provider-ingest-lock-source"
-	providerLockSourceVersion := "news-it-provider-ingest-source-v1"
 	providerLockSourcePayload, err := json.Marshal(domain.SourcePolicy{
 		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
@@ -1146,10 +1137,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, providerLockSourceRef, providerLockSourceVersion, providerLockSourcePayload); err != nil {
-		t.Fatalf("publish Provider Ingest source policy: %v", err)
+	if err := atomicPublisher.Execute(ctx, domain.NewsPolicyTypeSource, providerLockSourceRef, providerLockSourcePayload); err != nil {
+		t.Fatalf("save Provider Ingest source policy: %v", err)
 	}
-	providerLockRevokedVersion := "news-it-source-ingest-provider-output-v2"
 	providerLockRevokedPayload, err := json.Marshal(domain.ProviderOutputPolicy{
 		Status:                  domain.AuthorizationRevoked,
 		AllowedPurposes:         []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -1172,11 +1162,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			if !ok {
 				return errors.New("identity transaction lacks current ingest policy lock")
 			}
-			if _, _, _, err := policyTx.LockCurrentIngestPolicies(
-				ctx,
-				providerLockSourceRef, providerLockSourceVersion,
-				lockEndpointRef, lockEndpointVersion,
-				lockProviderRef, lockProviderVersion,
+			if _, err := policyTx.LockCurrentIngestPolicies(
+				ctx, providerLockSourceRef, lockEndpointRef, lockProviderRef,
 			); err != nil {
 				return err
 			}
@@ -1198,8 +1185,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	providerRevokeDone := make(chan error, 1)
 	go func() {
 		providerRevokeDone <- atomicPublisher.Execute(
-			ctx, domain.NewsPolicyTypeProviderOutput, lockProviderRef,
-			providerLockRevokedVersion, providerLockRevokedPayload,
+			ctx, domain.NewsPolicyTypeProviderOutput, lockProviderRef, providerLockRevokedPayload,
 		)
 	}()
 	select {
@@ -1220,15 +1206,18 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		if !ok {
 			return errors.New("identity transaction lacks current ingest policy lock")
 		}
-		_, _, _, err := policyTx.LockCurrentIngestPolicies(
-			ctx,
-			providerLockSourceRef, providerLockSourceVersion,
-			lockEndpointRef, lockEndpointVersion,
-			lockProviderRef, lockProviderVersion,
+		locked, err := policyTx.LockCurrentIngestPolicies(
+			ctx, providerLockSourceRef, lockEndpointRef, lockProviderRef,
 		)
-		return err
-	}); !errors.Is(err, app.ErrNewsCurrentPolicyUnavailable) {
-		t.Fatalf("stale Provider Output policy after committed replacement error = %v, want current policy unavailable", err)
+		if err != nil {
+			return err
+		}
+		if locked.ProviderPolicy == nil || locked.ProviderPolicy.Status != domain.AuthorizationRevoked {
+			return errors.New("provider policy lock did not observe committed replacement")
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("current Provider Output policy after committed replacement error = %v", err)
 	}
 
 	atomicContent, atomicReadObservation, err := repository.GetEvidenceContentWithCurrentAuthorization(
@@ -1244,7 +1233,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("atomic evidence content mismatch: got %+v want %+v", atomicContent, expectedAtomicContent)
 	}
 	if atomicReadObservation.ID != secondObservation.ID ||
-		atomicReadObservation.SourcePolicyVersionID != atomicPolicyVersion {
+		!domain.ValidNewsPolicyHash(atomicReadObservation.SourcePolicyHash) {
 		t.Fatalf("atomic read Observation was not refreshed: %+v", atomicReadObservation)
 	}
 
@@ -1258,8 +1247,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("atomic content before PublishedAt error = %v, want PIT not found", err)
 	}
 
-	// 读取事务先锁定当前指针时，撤销发布必须等待读取提交；随后旧 Binding 立即失效。
-	revokedPolicyVersion := "atomic-source-v2"
+	// 读取事务先锁定当前策略时，撤销保存必须等待读取提交；随后当前策略立即按撤销判定。
 	revokedPayload, err := json.Marshal(domain.SourcePolicy{
 		Status:              domain.AuthorizationRevoked,
 		AllowedPurposes:     []domain.Purpose{domain.PurposeInternalPersonalResearch},
@@ -1301,7 +1289,7 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	go func() {
 		close(publishStarted)
 		publishDone <- atomicPublisher.Execute(
-			ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPolicyVersion, revokedPayload,
+			ctx, domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPayload,
 		)
 	}()
 	<-publishStarted
@@ -1318,26 +1306,8 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if err := <-publishDone; err != nil {
 		t.Fatalf("publish revocation after read commit: %v", err)
 	}
-	stalePolicyCallbackCalled := false
-	_, _, stalePolicyErr := repository.GetEvidenceContentWithCurrentAuthorization(
-		ctx, secondObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
-		func(_ context.Context, _ domain.CurrentAuthorizationPolicySet, _ domain.Observation) error {
-			stalePolicyCallbackCalled = true
-			return nil
-		},
-	)
-	if !errors.Is(stalePolicyErr, app.ErrNewsCurrentPolicyUnavailable) || stalePolicyCallbackCalled {
-		t.Fatalf("stale Observation policy version after policy replacement error=%v authorization_callback_called=%t, want fail closed before authorization",
-			stalePolicyErr, stalePolicyCallbackCalled)
-	}
-
-	// 撤销已经提交后，匹配新策略版本的读取也必须由领域授权规则拒绝。
+	// 撤销已经提交后，读取按当前策略判定，即使 Observation 仍保留采集时哈希。
 	revokedObservation := secondObservation
-	revokedObservation.SourcePolicyVersionID = revokedPolicyVersion
-	if _, err := db.ExecContext(ctx, "UPDATE news_observations SET source_policy_version_id = ? WHERE observation_id = ?",
-		revokedPolicyVersion, revokedObservation.ID); err != nil {
-		t.Fatalf("set revoked policy trace: %v", err)
-	}
 	_, _, revokedReadErr := repository.GetEvidenceContentWithCurrentAuthorization(
 		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
 		func(readCtx context.Context, current domain.CurrentAuthorizationPolicySet, currentObservation domain.Observation) error {
@@ -1350,9 +1320,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 
 	// 策略 Payload Hash 被篡改时，原子读取必须在正文查询前拒绝。
 	var originalPolicyHash string
-	if err := db.QueryRowContext(ctx, `SELECT payload_hash FROM news_policy_versions
-		WHERE policy_type = ? AND policy_ref = ? AND policy_version = ?`,
-		domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPolicyVersion,
+	if err := db.QueryRowContext(ctx, `SELECT payload_hash FROM news_policies
+		WHERE policy_type = ? AND policy_ref = ?`,
+		domain.NewsPolicyTypeSource, secondObservation.SourceID,
 	).Scan(&originalPolicyHash); err != nil {
 		t.Fatalf("read source policy hash: %v", err)
 	}
@@ -1360,9 +1330,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	if tamperedPolicyHash == originalPolicyHash {
 		tamperedPolicyHash = strings.Repeat("1", 64)
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE news_policy_versions SET payload_hash = ?
-		WHERE policy_type = ? AND policy_ref = ? AND policy_version = ?`,
-		tamperedPolicyHash, domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPolicyVersion,
+	if _, err := db.ExecContext(ctx, `UPDATE news_policies SET payload_hash = ?
+		WHERE policy_type = ? AND policy_ref = ?`,
+		tamperedPolicyHash, domain.NewsPolicyTypeSource, secondObservation.SourceID,
 	); err != nil {
 		t.Fatalf("tamper source policy hash: %v", err)
 	}
@@ -1372,9 +1342,9 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			return nil
 		},
 	)
-	if _, err := db.ExecContext(ctx, `UPDATE news_policy_versions SET payload_hash = ?
-		WHERE policy_type = ? AND policy_ref = ? AND policy_version = ?`,
-		originalPolicyHash, domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPolicyVersion,
+	if _, err := db.ExecContext(ctx, `UPDATE news_policies SET payload_hash = ?
+		WHERE policy_type = ? AND policy_ref = ?`,
+		originalPolicyHash, domain.NewsPolicyTypeSource, secondObservation.SourceID,
 	); err != nil {
 		t.Fatalf("restore source policy hash: %v", err)
 	}
@@ -1382,10 +1352,18 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("tampered source policy read error = %v, want current policy unavailable", tamperedPolicyErr)
 	}
 
-	// 当前策略指针缺失时 fail closed，不允许回退到历史策略版本。
-	if _, err := db.ExecContext(ctx, `DELETE FROM news_current_policy_versions
+	// 当前策略缺失时 fail closed。
+	var originalPayload []byte
+	var originalUpdatedAt time.Time
+	if err := db.QueryRowContext(ctx, `SELECT payload_json, payload_hash, updated_at FROM news_policies
+		WHERE policy_type = ? AND policy_ref = ?`,
+		domain.NewsPolicyTypeSource, secondObservation.SourceID,
+	).Scan(&originalPayload, &originalPolicyHash, &originalUpdatedAt); err != nil {
+		t.Fatalf("read current source policy before delete: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM news_policies
 		WHERE policy_type = ? AND policy_ref = ?`, domain.NewsPolicyTypeSource, secondObservation.SourceID); err != nil {
-		t.Fatalf("delete current source policy pointer: %v", err)
+		t.Fatalf("delete current source policy: %v", err)
 	}
 	_, _, missingPointerErr := repository.GetEvidenceContentWithCurrentAuthorization(
 		ctx, revokedObservation, "research_analysis", domain.AuthorizationContentSummary, secondVersion.Version, time.Now().UTC(),
@@ -1393,14 +1371,14 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 			return nil
 		},
 	)
-	if _, err := db.ExecContext(ctx, `INSERT INTO news_current_policy_versions
-		(policy_type, policy_ref, policy_version, updated_at) VALUES (?, ?, ?, ?)`,
-		domain.NewsPolicyTypeSource, secondObservation.SourceID, revokedPolicyVersion, time.Now().UTC(),
+	if _, err := db.ExecContext(ctx, `INSERT INTO news_policies
+		(policy_type, policy_ref, payload_json, payload_hash, updated_at) VALUES (?, ?, ?, ?, ?)`,
+		domain.NewsPolicyTypeSource, secondObservation.SourceID, originalPayload, originalPolicyHash, originalUpdatedAt,
 	); err != nil {
-		t.Fatalf("restore current source policy pointer: %v", err)
+		t.Fatalf("restore current source policy: %v", err)
 	}
 	if !errors.Is(missingPointerErr, app.ErrNewsCurrentPolicyUnavailable) {
-		t.Fatalf("missing current policy pointer error = %v, want current policy unavailable", missingPointerErr)
+		t.Fatalf("missing current policy error = %v, want current policy unavailable", missingPointerErr)
 	}
 
 	// 缺少用途时，不得进入策略读取或正文读取事务。
@@ -1478,12 +1456,12 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 	// 写入可追踪的历史策略引用，验证 PIT 查询完整回读 V6 字段。
 	policyEvaluatedAt := time.Now().UTC().Truncate(time.Microsecond)
 	if _, err := db.ExecContext(ctx, `UPDATE news_observations
-		SET source_policy_version_id = ?, endpoint_id = ?,
-		    endpoint_policy_version_id = ?, provider_output_policy_ref = ?,
-		    provider_output_policy_version_id = ?, policy_evaluated_at = ?
+		SET source_policy_hash = ?, endpoint_id = ?,
+		    endpoint_policy_hash = ?, provider_output_policy_ref = ?,
+		    provider_output_policy_hash = ?, policy_evaluated_at = ?
 		WHERE observation_id = ?`,
-		"source-policy-pit-v2", "endpoint-pit-v1", "endpoint-policy-pit-v3",
-		"provider-policy-pit", "provider-policy-v7", policyEvaluatedAt, secondObservation.ID,
+		"a7f325d2c7949765b84276b50cf9a7651cb72f2e68f5110f030423980244a6e4", "endpoint-pit-v1", "62201e476529aa05ed479dc6993e9ee791e20c432a0c9ed5965c6171f1e0c060",
+		"provider-policy-pit", "bf4aeb598bdf917effa8e9e05ba94a343d4a377d573f998a04191cfc84102564", policyEvaluatedAt, secondObservation.ID,
 	); err != nil {
 		t.Fatalf("set PIT policy trace fixture: %v", err)
 	}
@@ -1500,11 +1478,11 @@ func TestNewsMariaDBApplicationIntegration(t *testing.T) {
 		t.Fatalf("ListEvidence PIT metadata lookup loaded content before per-item authorization: %+v", listed[0].Version.Content)
 	}
 	gotObservation := listed[0].Observation
-	if gotObservation.SourcePolicyVersionID != "source-policy-pit-v2" ||
+	if gotObservation.SourcePolicyHash != "a7f325d2c7949765b84276b50cf9a7651cb72f2e68f5110f030423980244a6e4" ||
 		gotObservation.EndpointID != "endpoint-pit-v1" ||
-		gotObservation.EndpointPolicyVersionID != "endpoint-policy-pit-v3" ||
+		gotObservation.EndpointPolicyHash != "62201e476529aa05ed479dc6993e9ee791e20c432a0c9ed5965c6171f1e0c060" ||
 		gotObservation.ProviderOutputPolicyRef != "provider-policy-pit" ||
-		gotObservation.ProviderOutputPolicyVersionID != "provider-policy-v7" ||
+		gotObservation.ProviderOutputPolicyHash != "bf4aeb598bdf917effa8e9e05ba94a343d4a377d573f998a04191cfc84102564" ||
 		!gotObservation.PolicyEvaluatedAt.Equal(policyEvaluatedAt) {
 		t.Fatalf("ListEvidence PIT lost policy trace: %+v", gotObservation)
 	}
@@ -1950,19 +1928,17 @@ func TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	publisher, err := app.NewSaveNewsPolicy(repository)
 	if err != nil {
 		t.Fatal(err)
 	}
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	sourceRef := "collect-policy-source-" + suffix
 	endpointRef := "collect-policy-endpoint-" + suffix
-	sourceV1, sourceV2 := "source-v1-"+suffix, "source-v2-"+suffix
-	endpointV1 := "endpoint-v1-" + suffix
 	defer func() {
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_current_policy_versions WHERE (policy_type = ? AND policy_ref = ?) OR (policy_type = ? AND policy_ref = ?)",
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_policies WHERE (policy_type = ? AND policy_ref = ?) OR (policy_type = ? AND policy_ref = ?)",
 			domain.NewsPolicyTypeSource, sourceRef, domain.NewsPolicyTypeEndpoint, endpointRef)
-		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_policy_versions WHERE (policy_type = ? AND policy_ref = ?) OR (policy_type = ? AND policy_ref = ?)",
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM news_policies WHERE (policy_type = ? AND policy_ref = ?) OR (policy_type = ? AND policy_ref = ?)",
 			domain.NewsPolicyTypeSource, sourceRef, domain.NewsPolicyTypeEndpoint, endpointRef)
 	}()
 	makeSourcePolicy := func(status domain.AuthorizationStatus) []byte {
@@ -1980,43 +1956,43 @@ func TestResolveCurrentSourceCollectionPoliciesMariaDBIntegration(t *testing.T) 
 		}
 		return payload
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceRef, sourceV1, makeSourcePolicy(domain.AuthorizationApproved)); err != nil {
-		t.Fatalf("publish source policy v1: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceRef, makeSourcePolicy(domain.AuthorizationApproved)); err != nil {
+		t.Fatalf("save source policy: %v", err)
 	}
-	source, endpoint, err := repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV1, endpointRef, "")
-	if err != nil || source.Status != domain.AuthorizationApproved || endpoint != nil {
-		t.Fatalf("resolve source policy v1: source=%+v endpoint=%+v err=%v", source, endpoint, err)
+	source, sourceHash, endpoint, endpointHash, err := repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, endpointRef)
+	if err != nil || source.Status != domain.AuthorizationApproved || endpoint != nil ||
+		!domain.ValidNewsPolicyHash(sourceHash) || endpointHash != "" {
+		t.Fatalf("resolve current source policy: source=%+v hash=%q endpoint=%+v endpointHash=%q err=%v",
+			source, sourceHash, endpoint, endpointHash, err)
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceRef, sourceV2, makeSourcePolicy(domain.AuthorizationRevoked)); err != nil {
-		t.Fatalf("publish source policy v2: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceRef, makeSourcePolicy(domain.AuthorizationRevoked)); err != nil {
+		t.Fatalf("overwrite source policy: %v", err)
 	}
-	if _, _, err := repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV1, endpointRef, ""); !errors.Is(err, app.ErrSourceCollectionPolicyUnavailable) {
-		t.Fatalf("stale source version error=%v, want unavailable", err)
-	}
-	source, endpoint, err = repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV2, endpointRef, "")
-	if err != nil || source.Status != domain.AuthorizationRevoked || endpoint != nil {
-		t.Fatalf("resolve current revoked source policy: source=%+v endpoint=%+v err=%v", source, endpoint, err)
+	source, sourceHash, endpoint, endpointHash, err = repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, endpointRef)
+	if err != nil || source.Status != domain.AuthorizationRevoked || endpoint != nil ||
+		!domain.ValidNewsPolicyHash(sourceHash) || endpointHash != "" {
+		t.Fatalf("resolve overwritten revoked source policy: source=%+v hash=%q endpoint=%+v endpointHash=%q err=%v",
+			source, sourceHash, endpoint, endpointHash, err)
 	}
 	endpointPayload, err := json.Marshal(domain.EndpointPolicy{Status: domain.AuthorizationRevoked, EvidenceRef: "integration-endpoint-revocation"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, endpointRef, endpointV1, endpointPayload); err != nil {
-		t.Fatalf("publish endpoint policy: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeEndpoint, endpointRef, endpointPayload); err != nil {
+		t.Fatalf("save endpoint policy: %v", err)
 	}
-	if _, _, err := repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV2, endpointRef, ""); !errors.Is(err, app.ErrSourceCollectionPolicyUnavailable) {
-		t.Fatalf("unexpected endpoint policy with empty catalog version error=%v, want unavailable", err)
-	}
-	source, endpoint, err = repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, sourceV2, endpointRef, endpointV1)
-	if err != nil || endpoint == nil || endpoint.Status != domain.AuthorizationRevoked || source.Status != domain.AuthorizationRevoked {
-		t.Fatalf("resolve current source+endpoint policies: source=%+v endpoint=%+v err=%v", source, endpoint, err)
+	source, sourceHash, endpoint, endpointHash, err = repository.ResolveCurrentSourceCollectionPolicies(ctx, sourceRef, endpointRef)
+	if err != nil || endpoint == nil || endpoint.Status != domain.AuthorizationRevoked || source.Status != domain.AuthorizationRevoked ||
+		!domain.ValidNewsPolicyHash(sourceHash) || !domain.ValidNewsPolicyHash(endpointHash) {
+		t.Fatalf("resolve current source+endpoint policies: source=%+v hash=%q endpoint=%+v endpointHash=%q err=%v",
+			source, sourceHash, endpoint, endpointHash, err)
 	}
 }
 
-func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
+func TestNewsPolicyOverwriteMariaDBIntegration(t *testing.T) {
 	dsn := os.Getenv("NEWS_MARIADB_TEST_DSN")
 	if dsn == "" {
-		t.Skip("set NEWS_MARIADB_TEST_DSN to run News policy version CAS integration")
+		t.Skip("set NEWS_MARIADB_TEST_DSN to run News policy overwrite integration")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -2036,57 +2012,47 @@ func TestNewsPolicyVersionPointerCASMariaDBIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	publisher, err := app.NewSaveNewsPolicy(repository)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	sourceID := fmt.Sprintf("policy-cas-source-%d", time.Now().UnixNano())
+	sourceID := fmt.Sprintf("policy-overwrite-source-%d", time.Now().UnixNano())
 	policy := domain.SourcePolicy{
 		Status:               domain.AuthorizationApproved,
 		AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
 		AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
 		AllowedContentKinds:  []domain.ContentKind{domain.ContentAbstract},
 		AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient, domain.StoragePersistentExcerpt},
-		MaxRetention:         time.Hour, EvidenceRef: "policy-cas-evidence-v1",
+		MaxRetention:         time.Hour, EvidenceRef: "2887a3e0ab6d0fd6dc2aa1bc6e1702cfeb19df0542f6c7a933eb8155a916c078",
 	}
 	payloadV1, err := json.Marshal(policy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); err != nil {
-		t.Fatalf("initial policy publication: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, payloadV1); err != nil {
+		t.Fatalf("initial policy save: %v", err)
 	}
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); err != nil {
-		t.Fatalf("idempotent startup policy verification: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, payloadV1); err != nil {
+		t.Fatalf("idempotent policy save: %v", err)
 	}
 
-	policy.EvidenceRef = "policy-cas-evidence-v2"
+	policy.EvidenceRef = "81002623983843052fc839dc34632412056ad6cfa49b78602e8406cdc49ad5bd"
 	payloadV2, err := json.Marshal(policy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "", payloadV2); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
-		t.Fatalf("stale expected pointer error = %v, want policy version conflict", err)
-	}
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "source-policy-v1", payloadV2); err != nil {
-		t.Fatalf("explicit forward policy publication: %v", err)
-	}
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v1", "", payloadV1); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
-		t.Fatalf("stale startup configuration error = %v, want policy version conflict", err)
-	}
-	changedPayload := append([]byte(nil), payloadV2...)
-	changedPayload = bytes.Replace(changedPayload, []byte("policy-cas-evidence-v2"), []byte("policy-cas-evidence-x"), 1)
-	if err := publisher.ExecuteIfCurrent(ctx, domain.NewsPolicyTypeSource, sourceID, "source-policy-v2", "source-policy-v1", changedPayload); !errors.Is(err, app.ErrNewsPolicyVersionConflict) {
-		t.Fatalf("same version with changed payload error = %v, want policy version conflict", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeSource, sourceID, payloadV2); err != nil {
+		t.Fatalf("overwrite current policy: %v", err)
 	}
 
-	var currentVersion string
-	if err := db.QueryRowContext(ctx, "SELECT policy_version FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?", domain.NewsPolicyTypeSource, sourceID).Scan(&currentVersion); err != nil {
+	var currentHash string
+	if err := db.QueryRowContext(ctx, "SELECT payload_hash FROM news_policies WHERE policy_type = ? AND policy_ref = ?", domain.NewsPolicyTypeSource, sourceID).Scan(&currentHash); err != nil {
 		t.Fatal(err)
 	}
-	if currentVersion != "source-policy-v2" {
-		t.Fatalf("current policy version = %q, want source-policy-v2", currentVersion)
+	sum := sha256.Sum256(payloadV2)
+	if currentHash != hex.EncodeToString(sum[:]) {
+		t.Fatalf("current policy hash = %q, want overwritten payload hash", currentHash)
 	}
 }
 
@@ -2113,20 +2079,19 @@ func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIn
 	if err != nil {
 		t.Fatal(err)
 	}
-	publisher, err := app.NewPublishNewsPolicyVersion(repository)
+	publisher, err := app.NewSaveNewsPolicy(repository)
 	if err != nil {
 		t.Fatal(err)
 	}
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	providerRef := "search-provider-policy-" + suffix
-	providerV1, providerV2 := "provider-v1-"+suffix, "provider-v2-"+suffix
 	defer func() {
 		_, _ = db.ExecContext(context.Background(),
-			"DELETE FROM news_current_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			"DELETE FROM news_policies WHERE policy_type = ? AND policy_ref = ?",
 			domain.NewsPolicyTypeProviderOutput, providerRef,
 		)
 		_, _ = db.ExecContext(context.Background(),
-			"DELETE FROM news_policy_versions WHERE policy_type = ? AND policy_ref = ?",
+			"DELETE FROM news_policies WHERE policy_type = ? AND policy_ref = ?",
 			domain.NewsPolicyTypeProviderOutput, providerRef,
 		)
 	}()
@@ -2146,10 +2111,10 @@ func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIn
 		}
 		return payload
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV1, makeProviderPolicy()); err != nil {
-		t.Fatalf("publish Provider output policy v1: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, makeProviderPolicy()); err != nil {
+		t.Fatalf("save Provider output policy: %v", err)
 	}
-	lock := func(version string) (*domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
+	lock := func() (*domain.EndpointPolicy, *domain.ProviderOutputPolicy, error) {
 		var endpoint *domain.EndpointPolicy
 		var provider *domain.ProviderOutputPolicy
 		err := repository.WithinIdentityTransaction(ctx, func(tx app.IdentityTransaction) error {
@@ -2157,29 +2122,24 @@ func TestLockCurrentIngestPoliciesSupportsProviderOnlySearchObservationMariaDBIn
 			if !ok {
 				return errors.New("identity transaction does not expose current policy locking")
 			}
-			_, endpointValue, providerValue, lockErr := policyTx.LockCurrentIngestPolicies(
-				ctx, "", "", "", "", providerRef, version,
-			)
+			locked, lockErr := policyTx.LockCurrentIngestPolicies(ctx, "", "", providerRef)
 			if lockErr != nil {
 				return lockErr
 			}
-			endpoint, provider = endpointValue, providerValue
+			endpoint, provider = locked.EndpointPolicy, locked.ProviderPolicy
 			return nil
 		})
 		return endpoint, provider, err
 	}
-	endpoint, provider, err := lock(providerV1)
+	endpoint, provider, err := lock()
 	if err != nil || endpoint != nil || provider == nil ||
 		provider.Status != domain.AuthorizationApproved || provider.EvidenceRef != "integration-search-provider-output-evidence" {
 		t.Fatalf("Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
 	}
-	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, providerV2, makeProviderPolicy()); err != nil {
-		t.Fatalf("publish Provider output policy v2: %v", err)
+	if err := publisher.Execute(ctx, domain.NewsPolicyTypeProviderOutput, providerRef, makeProviderPolicy()); err != nil {
+		t.Fatalf("overwrite Provider output policy: %v", err)
 	}
-	if _, _, err := lock(providerV1); !errors.Is(err, app.ErrNewsCurrentPolicyUnavailable) {
-		t.Fatalf("stale Provider-only policy version error=%v, want unavailable", err)
-	}
-	endpoint, provider, err = lock(providerV2)
+	endpoint, provider, err = lock()
 	if err != nil || endpoint != nil || provider == nil || provider.Status != domain.AuthorizationApproved {
 		t.Fatalf("current Provider-only policy lock returned endpoint=%+v provider=%+v err=%v", endpoint, provider, err)
 	}

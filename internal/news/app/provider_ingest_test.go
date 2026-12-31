@@ -39,38 +39,37 @@ func validProviderIngestRegistration() SourceEndpointRegistration {
 	return SourceEndpointRegistration{
 		SourceID: "source-1", EndpointID: "endpoint-1", Enabled: true,
 		AccessMethod: domain.AccessRSS, URL: "https://news.example/feed",
-		URLPolicy:             domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"news.example"}},
-		SourcePolicyVersionID: "source-policy-v2",
+		URLPolicy: domain.SourceURLPolicy{AllowedSchemes: []string{"https"}, AllowedHosts: []string{"news.example"}},
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
 			AllowedPurposes:      []domain.Purpose{domain.PurposeInternalPersonalResearch},
 			AllowedContentKinds:  []domain.ContentKind{domain.ContentSnippet},
 			AllowedStorageModes:  []domain.StorageMode{domain.StorageTransient},
-			MaxRetention:         time.Hour, EvidenceRef: "source-evidence-v2",
+			MaxRetention:         time.Hour, EvidenceRef: "4dc144ffef2666c18635b1635a3e423a196a34f27976b479dbc20396785fe685",
 		},
 	}
 }
 
 func validProviderIngestPolicy() ProviderOutputPolicyBinding {
 	return ProviderOutputPolicyBinding{
-		ProviderCode: "brave", PolicyRef: "brave-output", PolicyVersion: "policy-v4",
+		ProviderCode: "brave", PolicyRef: "brave-output",
 		Policy: domain.ProviderOutputPolicy{
 			Status:                 domain.AuthorizationApproved,
 			AllowedPurposes:        []domain.Purpose{domain.PurposeInternalPersonalResearch},
 			AllowedContentKinds:    []domain.ContentKind{domain.ContentSnippet},
 			AllowRequestProcessing: true, MaxRequestRetention: time.Hour,
-			EvidenceRef: "provider-evidence-v4",
+			EvidenceRef: "e271bb646419491cdb6e62c902a0a73c77e7c873ddac0a55c3c49e4e8a5c5e14",
 		},
 	}
 }
 
 func newProviderPersistenceMemoryRepository(registration SourceEndpointRegistration, binding ProviderOutputPolicyBinding) *memoryIdentityRepository {
 	return &memoryIdentityRepository{
-		sourcePolicy: registration.SourcePolicy, sourcePolicyVersionID: registration.SourcePolicyVersionID,
-		endpointPolicy: registration.EndpointPolicy, endpointPolicyVersionID: registration.EndpointPolicyVersionID,
-		providerOutputPolicy: binding.Policy, providerOutputPolicyRef: binding.PolicyRef,
-		providerOutputPolicyVersionID: binding.PolicyVersion,
+		sourcePolicy:            registration.SourcePolicy,
+		endpointPolicy:          registration.EndpointPolicy,
+		providerOutputPolicy:    binding.Policy,
+		providerOutputPolicyRef: binding.PolicyRef,
 	}
 }
 
@@ -99,8 +98,8 @@ func TestIngestProviderCandidateEvaluatesTrustedPolicyBeforePersistence(t *testi
 		t.Fatalf("authorized provider retention was not persisted: %+v", observation)
 	}
 	if observation.ProviderOutputPolicyRef != "brave-output" ||
-		observation.ProviderOutputPolicyVersionID != "policy-v4" ||
-		observation.SourcePolicyVersionID != "source-policy-v2" ||
+		observation.ProviderOutputPolicyHash != testPolicyHash(validProviderIngestPolicy().Policy) ||
+		observation.SourcePolicyHash != testPolicyHash(validProviderIngestRegistration().SourcePolicy) ||
 		observation.PolicyEvaluatedAt != evaluatedAt {
 		t.Fatalf("policy trace not persisted: %+v", observation)
 	}
@@ -160,10 +159,10 @@ func TestIngestProviderCandidateFailsClosedBeforePersistence(t *testing.T) {
 			want:         ErrProviderOutputPolicyUnavailable,
 		},
 		{
-			name: "source policy version missing",
+			name: "source policy missing",
 			registration: func() SourceEndpointRegistration {
 				value := validProviderIngestRegistration()
-				value.SourcePolicyVersionID = ""
+				value.SourcePolicy.Status = ""
 				return value
 			}(),
 			policy: validProviderIngestPolicy(),
@@ -362,10 +361,10 @@ func TestIngestSearchProviderCandidateUsesProviderOnlyPolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	if observation.SourceID != "search-brave" || observation.SourcePolicyVersionID != "" ||
-		observation.EndpointID != "" || observation.EndpointPolicyVersionID != "" ||
+	if observation.SourceID != "search-brave" || observation.SourcePolicyHash != "" ||
+		observation.EndpointID != "" || observation.EndpointPolicyHash != "" ||
 		observation.ProviderOutputPolicyRef != binding.PolicyRef ||
-		observation.ProviderOutputPolicyVersionID != binding.PolicyVersion {
+		observation.ProviderOutputPolicyHash != testPolicyHash(binding.Policy) {
 		t.Fatalf("search observation did not capture Provider-only policy: %+v", observation)
 	}
 	if observation.NewsID == "" || observation.Candidate.CanonicalURL != "https://publisher.example/article/1" {

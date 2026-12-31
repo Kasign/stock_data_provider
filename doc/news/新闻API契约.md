@@ -105,23 +105,23 @@ system_observed_at DESC, news_id ASC, version_id ASC。
 
 News 不向 Evidence DTO 返回授权快照引用或授权状态。Research 不保存 News 授权凭据；每次读取 News Evidence 都重新调用 News 查询入口。
 
-授权依据是 Observation 记录的策略版本：
+授权依据是 Observation 记录的策略身份，以及读取时的当前策略：
 
-- Source：`source_id + source_policy_version_id`；
-- Endpoint：`endpoint_id + endpoint_policy_version_id`，仅在 Observation 记录时参与；
-- Provider Output：`provider_output_policy_ref + provider_output_policy_version_id`，仅在 Observation 记录时参与。
+- Source：`source_id`，Observation 同时保存采集时 `source_policy_hash`；
+- Endpoint：`endpoint_id` 与采集时 `endpoint_policy_hash`，仅在 Observation 记录时参与；
+- Provider Output：`provider_output_policy_ref` 与采集时 `provider_output_policy_hash`，仅在 Observation 记录时参与。
 
-Search Observation 使用 `source_id=search-<provider_code>` 作为发现渠道身份，但不记录 Source/Endpoint 策略版本；其授权组合只有 Provider Output Policy。该 source_id 不是文章发布者，也不要求在 Feed Source Catalog 注册。ProviderCode 在 Evidence DTO 中作为 discovery provider 暴露；PublisherName/PublisherDomain 仍来自文章候选/版本。
+Search Observation 使用 `source_id=search-<provider_code>` 作为发现渠道身份，但不记录 Source/Endpoint 策略哈希；其授权组合只有 Provider Output Policy。该 source_id 不是文章发布者，也不要求在 Feed Source Catalog 注册。ProviderCode 在 Evidence DTO 中作为 discovery provider 暴露；PublisherName/PublisherDomain 仍来自文章候选/版本。
 
 读取时在同一 MariaDB 事务内完成：
 
-1. 按稳定顺序锁定 Observation 对应的当前策略指针；Search Observation 只锁 Provider Output Policy 指针，Feed Observation 仍按其实际记录的 Source/Endpoint/Provider 策略锁定；
+1. 按稳定顺序锁定 Observation 对应的当前策略行；Search Observation 只锁 Provider Output Policy，Feed Observation 仍按其实际记录的 Source/Endpoint/Provider 策略锁定；
 2. 重新读取 Observation 和 News Item Version，确认身份、版本、观察时间及 PublishedAt 未变化；
-3. 比较 Observation 记录的策略版本与当前策略版本；
+3. 按 Observation 记录的策略身份读取当前策略，采集时哈希只标识当时内容，不要求与当前载荷哈希相等；
 4. 根据本次 purpose/content level 计算当前策略是否允许；
 5. 授权通过后读取正文、裁剪内容级别并提交事务。
 
-策略版本变化、策略撤销、未生效、过期、当前用途或内容级别不允许时拒绝读取。当前策略数据不可用时返回授权不可用错误。任何授权失败都不得返回部分正文。
+策略撤销、未生效、过期、当前用途或内容级别不允许时拒绝读取。当前策略数据不可用时返回授权不可用错误。任何授权失败都不得返回部分正文。
 
 News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅用于分页结果固定，不承载授权信息。
 
@@ -157,7 +157,7 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 
 - ListEvidenceRequest、ResearchEvidencePage 和 Cursor Claims 均只维护当前结构，不包含技术 Schema 版本字段。
 - 分页 Snapshot 直接保存不可变的排序键与引用；排序算法只有当前实现，不单独持久化排序版本。
-- News Item Version、Observation 和授权策略版本属于真实业务历史，按 PIT 与授权语义保留。
+- News Item Version 和 Observation 属于真实业务历史，按 PIT 语义保留。授权策略只保存当前定义；Observation 记录采集时载荷哈希。
 
 当前已实现：
 
@@ -166,7 +166,7 @@ News 不再维护 `news_authorization_snapshots`；`news_evidence_snapshots` 仅
 - 固定 Snapshot Store 和稳定排序分页；
 - PIT 版本/Observation 可见性检查；
 - PublishedAt 严格过滤；
-- Observation 策略版本复核和正文读取原子边界；
+- Observation 当前策略复核和正文读取原子边界；
 - NewsEvidenceQuery 同进程 Facade。
 
 尚未完成：

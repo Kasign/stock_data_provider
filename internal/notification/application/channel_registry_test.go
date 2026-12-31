@@ -27,7 +27,7 @@ func (f *fakeChannelAdapter) Send(_ context.Context, _ domain.ChannelSendRequest
 
 func channelRegistryTestSnapshot() domain.ChannelConfigSnapshot {
 	return domain.ChannelConfigSnapshot{
-		ChannelRef: "channel-1", ConfigVersion: 2, ChannelKind: "test",
+		ChannelRef: "channel-1", ChannelKind: "test",
 		Enabled: true, SecretRef: "secret://channel-1/v2",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilitySupported,
@@ -43,27 +43,26 @@ func channelRegistryTestRequest(snapshot domain.ChannelConfigSnapshot) domain.Ch
 	return domain.ChannelSendRequest{
 		DeliveryID: "delivery-1", IdempotencyKey: "delivery-key-1",
 		Content: domain.RenderedContent{
-			TemplateID: "template-1", TemplateVersion: 1,
-			TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
+			TemplateID: "template-1", TemplateDigest: strings.Repeat("a", 64), EventPayloadFingerprint: strings.Repeat("b", 64),
 			Format: domain.TemplateFormatText, Subject: "subject", Body: "body",
 		},
 	}
 }
 
-func TestChannelRegistryResolvesExactImmutableVersion(t *testing.T) {
+func TestChannelRegistryResolvesCurrentChannel(t *testing.T) {
 	registry := NewChannelRegistry()
 	adapter := &fakeChannelAdapter{snapshot: channelRegistryTestSnapshot()}
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	if err := registry.Register(adapter); !errors.Is(err, ErrChannelAlreadyRegistered) {
-		t.Fatalf("duplicate registration must fail, got %v", err)
+	if err := registry.Register(adapter); err != nil {
+		t.Fatalf("same channel_ref must overwrite current registration, got %v", err)
 	}
-	if _, err := registry.Resolve(context.Background(), "channel-1", 1); !errors.Is(err, ErrChannelVersionNotFound) {
-		t.Fatalf("registry must not fall back to another version, got %v", err)
+	if _, err := registry.Resolve(context.Background(), "missing-channel"); !errors.Is(err, ErrChannelNotFound) {
+		t.Fatalf("missing channel must not resolve, got %v", err)
 	}
 
-	resolved, err := registry.Resolve(context.Background(), "channel-1", 2)
+	resolved, err := registry.Resolve(context.Background(), "channel-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +85,7 @@ func TestBoundChannelAdapterValidatesRequestBeforeCallingAdapter(t *testing.T) {
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.Resolve(context.Background(), "channel-1", 2)
+	resolved, err := registry.Resolve(context.Background(), "channel-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +107,7 @@ func TestBoundChannelAdapterFailsClosedOnUnclassifiedAdapterResult(t *testing.T)
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.Resolve(context.Background(), "channel-1", 2)
+	resolved, err := registry.Resolve(context.Background(), "channel-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +130,7 @@ func TestBoundChannelAdapterPreservesExplicitOutcome(t *testing.T) {
 	if err := registry.Register(adapter); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := registry.Resolve(context.Background(), "channel-1", 2)
+	resolved, err := registry.Resolve(context.Background(), "channel-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,17 +149,17 @@ func TestChannelRegistryRegisterSnapshotRequiresExactPersistedConfiguration(t *t
 	if err := registry.RegisterSnapshot(expected, adapter); err != nil {
 		t.Fatalf("matching persisted snapshot should register: %v", err)
 	}
-	if _, err := registry.Resolve(context.Background(), expected.ChannelRef, expected.ConfigVersion); err != nil {
-		t.Fatalf("registered persisted version should resolve: %v", err)
+	if _, err := registry.Resolve(context.Background(), expected.ChannelRef); err != nil {
+		t.Fatalf("registered current channel should resolve: %v", err)
 	}
 
 	mismatchRegistry := NewChannelRegistry()
 	mismatched := expected
 	mismatched.SecretRef = "secret://wrong/channel"
-	if err := mismatchRegistry.RegisterSnapshot(expected, &fakeChannelAdapter{snapshot: mismatched}); !errors.Is(err, ErrChannelConfigVersionConflict) {
+	if err := mismatchRegistry.RegisterSnapshot(expected, &fakeChannelAdapter{snapshot: mismatched}); !errors.Is(err, ErrChannelSnapshotMismatch) {
 		t.Fatalf("adapter configuration mismatch must fail closed: %v", err)
 	}
-	if _, err := mismatchRegistry.Resolve(context.Background(), expected.ChannelRef, expected.ConfigVersion); !errors.Is(err, ErrChannelVersionNotFound) {
+	if _, err := mismatchRegistry.Resolve(context.Background(), expected.ChannelRef); !errors.Is(err, ErrChannelNotFound) {
 		t.Fatal("mismatched adapter must not be registered")
 	}
 }

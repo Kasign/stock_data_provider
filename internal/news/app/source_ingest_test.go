@@ -12,8 +12,8 @@ import (
 
 func newSourcePersistenceMemoryRepository(registration SourceEndpointRegistration) *memoryIdentityRepository {
 	return &memoryIdentityRepository{
-		sourcePolicy: registration.SourcePolicy, sourcePolicyVersionID: registration.SourcePolicyVersionID,
-		endpointPolicy: registration.EndpointPolicy, endpointPolicyVersionID: registration.EndpointPolicyVersionID,
+		sourcePolicy:   registration.SourcePolicy,
+		endpointPolicy: registration.EndpointPolicy,
 	}
 }
 
@@ -21,7 +21,6 @@ func sourcePersistenceRegistration() SourceEndpointRegistration {
 	return SourceEndpointRegistration{
 		SourceID: "source-feed", EndpointID: "endpoint-feed", Enabled: true,
 		AccessMethod: domain.AccessRSS, URL: "https://feed.example/rss",
-		SourcePolicyVersionID: "source-policy-v3",
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
@@ -35,12 +34,19 @@ func sourcePersistenceRegistration() SourceEndpointRegistration {
 }
 
 func sealedCollectedSourceResult() CollectSourceResult {
+	return sealedCollectedSourceResultFor(sourcePersistenceRegistration())
+}
+
+func sealedCollectedSourceResultFor(registration SourceEndpointRegistration) CollectSourceResult {
 	result := CollectSourceResult{
-		CollectionPurpose:     domain.PurposeInternalPersonalResearch,
-		SourceID:              "source-feed",
-		EndpointID:            "endpoint-feed",
-		SourcePolicyVersionID: "source-policy-v3",
-		PolicyEvaluatedAt:     time.Date(2026, 11, 9, 9, 0, 0, 0, time.UTC),
+		CollectionPurpose: domain.PurposeInternalPersonalResearch,
+		SourceID:          registration.SourceID,
+		EndpointID:        registration.EndpointID,
+		SourcePolicyHash:  testPolicyHash(registration.SourcePolicy),
+		PolicyEvaluatedAt: time.Date(2026, 11, 9, 9, 0, 0, 0, time.UTC),
+	}
+	if registration.EndpointPolicy != nil {
+		result.EndpointPolicyHash = testPolicyHash(*registration.EndpointPolicy)
 	}
 	_ = sealCollectSourceResult(&result)
 	return result
@@ -84,7 +90,7 @@ func TestIngestCollectedSourceRechecksVersionAndMetadataPersistencePolicy(t *tes
 	if repository.observations[0].Candidate.ProviderSummary != "" {
 		t.Fatalf("provider summary leaked into persistent metadata: %+v", repository.observations[0].Candidate)
 	}
-	if repository.observations[0].SourcePolicyVersionID != "source-policy-v3" {
+	if repository.observations[0].SourcePolicyHash != testPolicyHash(sourcePersistenceRegistration().SourcePolicy) {
 		t.Fatalf("policy trace mismatch: %+v", repository.observations[0])
 	}
 	if len(repository.newsItems) != 1 || repository.newsItems[0].Content.SourceSummary != "source summary" {
@@ -154,10 +160,11 @@ func TestIngestCollectedSourceRejectsPurposeRelabeling(t *testing.T) {
 	}
 }
 
-func TestIngestCollectedSourceFailsClosedOnPolicyVersionChange(t *testing.T) {
+func TestIngestCollectedSourceFailsClosedWhenCurrentPolicyChanged(t *testing.T) {
 	registration := sourcePersistenceRegistration()
-	registration.SourcePolicyVersionID = "source-policy-v4"
 	repository := newSourcePersistenceMemoryRepository(registration)
+	// 采集结果仍带采集时哈希，但事务锁定的当前策略已经覆盖。
+	repository.sourcePolicy.EvidenceRef = "source-evidence-changed"
 	ingest := newCandidateIngest(repository, func() string { return "must-not-persist" })
 	usecase, err := NewIngestCollectedSource(ingest.repository, ingest.newID, providerIngestCatalogStub{registration: registration})
 	if err != nil {
@@ -173,11 +180,11 @@ func TestIngestCollectedSourceFailsClosedOnPolicyVersionChange(t *testing.T) {
 	}
 }
 
-func TestIngestCollectedSourceFailsClosedWhenDatabasePolicyVersionChanged(t *testing.T) {
+func TestIngestCollectedSourceFailsClosedWhenDatabasePolicyChanged(t *testing.T) {
 	registration := sourcePersistenceRegistration()
 	repository := newSourcePersistenceMemoryRepository(registration)
-	// SourceCatalog 仍返回采集时版本，但权威持久化策略版本已更新。
-	repository.sourcePolicyVersionID = "source-policy-v4"
+	// SourceCatalog 仍返回采集时策略，但权威持久化策略已经覆盖。
+	repository.sourcePolicy.MaxRetention = 2 * time.Hour
 	ingest := newCandidateIngest(repository, func() string { return "must-not-persist-stale-policy" })
 	usecase, err := NewIngestCollectedSource(ingest.repository, ingest.newID, providerIngestCatalogStub{registration: registration})
 	if err != nil {
@@ -209,7 +216,7 @@ func TestIngestCollectedSourceRequiresSeparateMetadataPersistenceGrant(t *testin
 	}
 	usecase.now = func() time.Time { return time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC) }
 	_, err = usecase.Execute(context.Background(), IngestCollectedSourceRequest{
-		Collection: sealedCollectedSourceResult(), IdempotencyPrefix: "collection-3",
+		Collection: sealedCollectedSourceResultFor(registration), IdempotencyPrefix: "collection-3",
 		Purpose: domain.PurposeInternalPersonalResearch, Retention: time.Hour,
 	})
 	if !errors.Is(err, ErrSourcePersistencePolicyDenied) || len(repository.observations) != 0 {
@@ -236,7 +243,7 @@ func TestIngestCollectedSourceRejectsTamperedEntries(t *testing.T) {
 	}
 }
 
-func TestIngestCollectedSourceRejectsTamperedPolicyVersion(t *testing.T) {
+func TestIngestCollectedSourceRejectsTamperedPolicyHash(t *testing.T) {
 	registration := sourcePersistenceRegistration()
 	repository := newSourcePersistenceMemoryRepository(registration)
 	ingest := newCandidateIngest(repository, func() string { return "must-not-persist" })
@@ -245,7 +252,7 @@ func TestIngestCollectedSourceRejectsTamperedPolicyVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	result := sealedCollectedSourceResult()
-	result.SourcePolicyVersionID = "source-policy-v4"
+	result.SourcePolicyHash = "b8d88b4acf5c141a7f369bce14bca6757466698f4acfe161a8860abe7e50f9d8"
 	_, err = usecase.Execute(context.Background(), IngestCollectedSourceRequest{
 		Collection: result, IdempotencyPrefix: "collection-tampered",
 		Purpose: domain.PurposeInternalPersonalResearch, Retention: time.Hour,

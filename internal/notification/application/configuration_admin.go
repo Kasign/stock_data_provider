@@ -7,7 +7,7 @@ import (
 	"example.com/stock-analysis-flow/internal/notification/domain"
 )
 
-// ConfigurationAdmin coordinates owner-managed immutable channel and subscription versions.
+// ConfigurationAdmin 管理当前渠道配置和订阅定义。
 type ConfigurationAdmin struct {
 	channels      ChannelConfigRepository
 	subscriptions SubscriptionRepository
@@ -29,14 +29,14 @@ func NewConfigurationAdmin(
 	}, nil
 }
 
-func (a *ConfigurationAdmin) GetLatestChannelConfig(
+func (a *ConfigurationAdmin) GetChannelConfig(
 	ctx context.Context,
 	channelRef string,
 ) (domain.ChannelConfigSnapshot, string, bool, error) {
 	if a == nil || ctx == nil || a.channels == nil || channelRef == "" {
 		return domain.ChannelConfigSnapshot{}, "", false, ErrChannelConfigRepositoryUnavailable
 	}
-	snapshot, digest, found, err := a.channels.GetLatest(ctx, channelRef)
+	snapshot, digest, found, err := a.channels.Get(ctx, channelRef)
 	if err != nil || !found {
 		return domain.ChannelConfigSnapshot{}, digest, found, err
 	}
@@ -47,15 +47,14 @@ func (a *ConfigurationAdmin) GetLatestChannelConfig(
 	return snapshot, digest, true, nil
 }
 
-func (a *ConfigurationAdmin) PublishChannelConfig(
+func (a *ConfigurationAdmin) SaveChannelConfig(
 	ctx context.Context,
-	expectedCurrentVersion int64,
 	snapshot domain.ChannelConfigSnapshot,
 ) (domain.ChannelConfigSnapshot, string, bool, error) {
 	if a == nil {
 		return domain.ChannelConfigSnapshot{}, "", false, ErrChannelConfigRepositoryUnavailable
 	}
-	return PublishChannelConfigSnapshot(ctx, a.channels, expectedCurrentVersion, snapshot)
+	return SaveChannelConfigSnapshot(ctx, a.channels, snapshot)
 }
 
 func (a *ConfigurationAdmin) CreateSubscription(ctx context.Context, subscription domain.Subscription) error {
@@ -75,7 +74,7 @@ func (a *ConfigurationAdmin) GetSubscription(
 	if a == nil || ctx == nil || a.subscriptions == nil || subscriptionID == "" {
 		return domain.Subscription{}, false, errors.New("notification: subscription administration is unavailable")
 	}
-	subscription, found, err := a.subscriptions.GetLatest(ctx, subscriptionID)
+	subscription, found, err := a.subscriptions.Get(ctx, subscriptionID)
 	if err != nil || !found {
 		return domain.Subscription{}, found, err
 	}
@@ -86,26 +85,25 @@ func (a *ConfigurationAdmin) GetSubscription(
 	return subscription, true, nil
 }
 
-func (a *ConfigurationAdmin) AppendSubscriptionVersion(
+func (a *ConfigurationAdmin) UpdateSubscription(
 	ctx context.Context,
-	expectedVersion int64,
 	next domain.Subscription,
 ) error {
-	if a == nil || ctx == nil || a.subscriptions == nil || expectedVersion < 1 {
+	if a == nil || ctx == nil || a.subscriptions == nil {
 		return errors.New("notification: subscription administration is unavailable")
 	}
-	current, found, err := a.subscriptions.GetLatest(ctx, next.SubscriptionID)
+	current, found, err := a.subscriptions.Get(ctx, next.SubscriptionID)
 	if err != nil {
 		return err
 	}
-	if !found || current.Version != expectedVersion {
-		return domain.ErrSubscriptionVersionConflict
+	if !found {
+		return domain.ErrSubscriptionNotFound
 	}
 	if err := next.Validate(a.eventTypes, a.filters); err != nil {
 		return err
 	}
-	if err := domain.ValidateSubscriptionVersion(current, next); err != nil {
+	if err := domain.ValidateSubscriptionUpdate(current, next); err != nil {
 		return err
 	}
-	return a.subscriptions.AppendVersion(ctx, expectedVersion, next)
+	return a.subscriptions.Update(ctx, next)
 }

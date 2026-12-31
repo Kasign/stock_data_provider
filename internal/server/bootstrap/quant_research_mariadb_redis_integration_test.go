@@ -1238,14 +1238,45 @@ func seedHistoricalReportFeedNews(
 		Content: content, ContentFingerprint: fingerprint,
 		CreatedAt: observedAt, UpdatedAt: observedAt,
 	}
+	sourcePayload, err := json.Marshal(source.SourcePolicy)
+	if err != nil {
+		t.Fatalf("marshal historical Feed source policy: %v", err)
+	}
+	endpointHash := ""
+	if source.EndpointPolicy != nil {
+		endpointPayload, marshalErr := json.Marshal(source.EndpointPolicy)
+		if marshalErr != nil {
+			t.Fatalf("marshal historical Feed endpoint policy: %v", marshalErr)
+		}
+		endpointHash = newsdomain.HashNewsPolicyPayload(endpointPayload)
+	}
+	providerHash := ""
+	if source.ProviderOutputPolicyRef != "" {
+		found := false
+		for _, policy := range cfg.ProviderOutputPolicies() {
+			if policy.PolicyRef != source.ProviderOutputPolicyRef {
+				continue
+			}
+			providerPayload, marshalErr := json.Marshal(policy.Policy)
+			if marshalErr != nil {
+				t.Fatalf("marshal historical Feed provider policy: %v", marshalErr)
+			}
+			providerHash = newsdomain.HashNewsPolicyPayload(providerPayload)
+			found = true
+			break
+		}
+		if !found {
+			t.Fatalf("historical Feed provider policy %q is missing", source.ProviderOutputPolicyRef)
+		}
+	}
 	observation := newsdomain.Observation{
 		ID: observationID, IdempotencyKey: observationID + "-key",
 		NewsID: newsID, SourceID: source.SourceID, ProviderCode: source.ProviderCode,
-		EndpointID: source.EndpointID, SourcePolicyVersionID: source.SourcePolicyVersionID,
-		EndpointPolicyVersionID:       source.EndpointPolicyVersionID,
-		ProviderOutputPolicyRef:       source.ProviderOutputPolicyRef,
-		ProviderOutputPolicyVersionID: source.ProviderOutputPolicyVersionID,
-		IdentityStatus:                newsdomain.ObservationNew, ObservedAt: observedAt,
+		EndpointID: source.EndpointID, SourcePolicyHash: newsdomain.HashNewsPolicyPayload(sourcePayload),
+		EndpointPolicyHash:       endpointHash,
+		ProviderOutputPolicyRef:  source.ProviderOutputPolicyRef,
+		ProviderOutputPolicyHash: providerHash,
+		IdentityStatus:           newsdomain.ObservationNew, ObservedAt: observedAt,
 		RetentionUntil: retentionUntil, Candidate: candidate,
 	}
 	version := newsdomain.NewsItemVersion{

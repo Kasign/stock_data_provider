@@ -5,38 +5,49 @@ import (
 	"time"
 )
 
-func TestEvaluateNewsObservationCurrentPoliciesUsesObservationVersions(t *testing.T) {
+const (
+	testSourceHash   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	testEndpointHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	testProviderHash = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+	testChangedHash  = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+)
+
+func TestEvaluateNewsObservationCurrentPoliciesUsesCurrentPolicy(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	observation := Observation{
-		SourceID: "source-a", SourcePolicyVersionID: "source-v2",
-		EndpointID: "endpoint-a", EndpointPolicyVersionID: "endpoint-v3",
-		ProviderOutputPolicyRef: "provider-a", ProviderOutputPolicyVersionID: "provider-v4",
+		SourceID: "source-a", SourcePolicyHash: testSourceHash,
+		EndpointID: "endpoint-a", EndpointPolicyHash: testEndpointHash,
+		ProviderOutputPolicyRef: "provider-a", ProviderOutputPolicyHash: testProviderHash,
 	}
 	current := CurrentAuthorizationPolicySet{
 		EvaluatedAt: now,
 		Policies: []CurrentAuthorizationPolicy{
-			{PolicyType: NewsPolicyTypeSource, PolicyRef: "source-a", PolicyVersion: "source-v2", Status: AuthorizationApproved, Allows: true},
-			{PolicyType: NewsPolicyTypeEndpoint, PolicyRef: "endpoint-a", PolicyVersion: "endpoint-v3", Status: AuthorizationRestricted, Allows: true},
-			{PolicyType: NewsPolicyTypeProviderOutput, PolicyRef: "provider-a", PolicyVersion: "provider-v4", Status: AuthorizationApproved, Allows: true},
+			{PolicyType: NewsPolicyTypeSource, PolicyRef: "source-a", PayloadHash: testSourceHash, Status: AuthorizationApproved, Allows: true},
+			{PolicyType: NewsPolicyTypeEndpoint, PolicyRef: "endpoint-a", PayloadHash: testEndpointHash, Status: AuthorizationRestricted, Allows: true},
+			{PolicyType: NewsPolicyTypeProviderOutput, PolicyRef: "provider-a", PayloadHash: testProviderHash, Status: AuthorizationApproved, Allows: true},
 		},
 	}
 	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); !decision.Allowed {
-		t.Fatalf("matching Observation policy versions rejected: %+v", decision)
+		t.Fatalf("matching Observation policies rejected: %+v", decision)
 	}
-	current.Policies[1].PolicyVersion = "endpoint-v4"
+	current.Policies[1].PayloadHash = testChangedHash
+	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); !decision.Allowed {
+		t.Fatalf("current policy hash change should still be evaluated by current policy: %+v", decision)
+	}
+	current.Policies[1].Status = AuthorizationRevoked
 	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); decision.Allowed ||
-		decision.ReasonCode != "news.authorization.policy_version_changed" {
-		t.Fatalf("changed endpoint policy version was not rejected: %+v", decision)
+		decision.ReasonCode != "news.authorization.policy_revoked" {
+		t.Fatalf("revoked current endpoint policy was not rejected: %+v", decision)
 	}
 }
 
 func TestEvaluateNewsObservationCurrentPoliciesAllowsOnlyConfiguredPolicies(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
-	observation := Observation{SourceID: "source-a", SourcePolicyVersionID: "source-v1"}
+	observation := Observation{SourceID: "source-a", SourcePolicyHash: testSourceHash}
 	current := CurrentAuthorizationPolicySet{
 		EvaluatedAt: now,
 		Policies: []CurrentAuthorizationPolicy{{
-			PolicyType: NewsPolicyTypeSource, PolicyRef: "source-a", PolicyVersion: "source-v1",
+			PolicyType: NewsPolicyTypeSource, PolicyRef: "source-a", PayloadHash: testSourceHash,
 			Status: AuthorizationApproved, Allows: true,
 		}},
 	}
@@ -44,7 +55,7 @@ func TestEvaluateNewsObservationCurrentPoliciesAllowsOnlyConfiguredPolicies(t *t
 		t.Fatalf("source-only policy set rejected: %+v", decision)
 	}
 	current.Policies = append(current.Policies, CurrentAuthorizationPolicy{
-		PolicyType: NewsPolicyTypeEndpoint, PolicyRef: "unexpected", PolicyVersion: "endpoint-v1",
+		PolicyType: NewsPolicyTypeEndpoint, PolicyRef: "unexpected", PayloadHash: testEndpointHash,
 		Status: AuthorizationApproved, Allows: true,
 	})
 	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); decision.Allowed ||
@@ -57,21 +68,25 @@ func TestEvaluateNewsObservationCurrentPoliciesAllowsProviderOnlyObservation(t *
 	now := time.Date(2026, 12, 14, 8, 0, 0, 0, time.UTC)
 	observation := Observation{
 		SourceID: "search-brave", ProviderOutputPolicyRef: "brave-output",
-		ProviderOutputPolicyVersionID: "provider-v1",
+		ProviderOutputPolicyHash: testProviderHash,
 	}
 	current := CurrentAuthorizationPolicySet{
 		EvaluatedAt: now,
 		Policies: []CurrentAuthorizationPolicy{{
 			PolicyType: NewsPolicyTypeProviderOutput, PolicyRef: "brave-output",
-			PolicyVersion: "provider-v1", Status: AuthorizationApproved, Allows: true,
+			PayloadHash: testProviderHash, Status: AuthorizationApproved, Allows: true,
 		}},
 	}
 	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); !decision.Allowed {
 		t.Fatalf("Provider-only observation was rejected: %+v", decision)
 	}
-	current.Policies[0].PolicyVersion = "provider-v2"
+	current.Policies[0].PayloadHash = testChangedHash
+	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); !decision.Allowed {
+		t.Fatalf("Provider-only current hash change should still be evaluated by current policy: %+v", decision)
+	}
+	current.Policies[0].Allows = false
 	if decision := EvaluateNewsObservationCurrentPolicies(observation, current, now); decision.Allowed ||
-		decision.ReasonCode != "news.authorization.policy_version_changed" {
-		t.Fatalf("Provider-only version change was not rejected: %+v", decision)
+		decision.ReasonCode != "news.authorization.current_policy_denied" {
+		t.Fatalf("Provider-only current denial was not rejected: %+v", decision)
 	}
 }

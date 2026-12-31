@@ -10,94 +10,48 @@ import (
 	"example.com/stock-analysis-flow/internal/news/domain"
 )
 
-var (
-	ErrNewsPolicyVersionConflict = errors.New("news.policy.version_conflict")
-	ErrNewsPolicyVersionStore    = errors.New("news.policy.version_store_failed")
-)
+var ErrNewsPolicyStore = errors.New("news.policy.store_failed")
 
-// NewsPolicyVersionWriter 原子保存不可变版本并切换当前指针。
-type NewsPolicyVersionWriter interface {
-	PublishNewsPolicyVersion(context.Context, domain.NewsPolicyVersion) error
+// NewsPolicyWriter 覆盖保存指定策略引用的当前定义。
+type NewsPolicyWriter interface {
+	SaveNewsPolicy(context.Context, domain.NewsPolicyRecord) error
 }
 
-// ConditionalNewsPolicyVersionWriter atomically publishes a new current pointer
-// only when the persisted pointer equals the caller's explicit expectation.
-type ConditionalNewsPolicyVersionWriter interface {
-	PublishNewsPolicyVersionIfCurrent(context.Context, domain.NewsPolicyVersion, string) error
-}
-
-type PublishNewsPolicyVersion struct {
-	writer NewsPolicyVersionWriter
+type SaveNewsPolicy struct {
+	writer NewsPolicyWriter
 	now    func() time.Time
 }
 
-func NewPublishNewsPolicyVersion(writer NewsPolicyVersionWriter) (*PublishNewsPolicyVersion, error) {
+func NewSaveNewsPolicy(writer NewsPolicyWriter) (*SaveNewsPolicy, error) {
 	if writer == nil {
-		return nil, ErrNewsPolicyVersionStore
+		return nil, ErrNewsPolicyStore
 	}
-	return &PublishNewsPolicyVersion{writer: writer, now: time.Now}, nil
+	return &SaveNewsPolicy{writer: writer, now: time.Now}, nil
 }
 
-// Execute 发布一个策略版本。相同身份/版本和相同载荷可幂等重试；载荷不同必须冲突。
-func (u *PublishNewsPolicyVersion) Execute(
+// Execute 覆盖保存当前策略。相同载荷可重复保存。
+func (u *SaveNewsPolicy) Execute(
 	ctx context.Context,
-	policyType, policyRef, policyVersion string,
+	policyType, policyRef string,
 	payload []byte,
 ) error {
-	value, err := u.buildVersion(ctx, policyType, policyRef, policyVersion, payload)
-	if err != nil {
-		return err
-	}
-	if err := u.writer.PublishNewsPolicyVersion(ctx, value); err != nil {
-		return err
-	}
-	return ctx.Err()
-}
-
-// ExecuteIfCurrent is the startup-safe variant. It allows first publication or
-// an explicitly expected forward transition, and rejects stale configuration
-// that would move the current pointer back to an older version.
-func (u *PublishNewsPolicyVersion) ExecuteIfCurrent(
-	ctx context.Context,
-	policyType, policyRef, policyVersion, expectedCurrentVersion string,
-	payload []byte,
-) error {
-	if u == nil || u.writer == nil || ctx == nil {
-		return ErrNewsPolicyVersionStore
-	}
-	writer, ok := u.writer.(ConditionalNewsPolicyVersionWriter)
-	if !ok {
-		return ErrNewsPolicyVersionStore
-	}
-	value, err := u.buildVersion(ctx, policyType, policyRef, policyVersion, payload)
-	if err != nil {
-		return err
-	}
-	if err := writer.PublishNewsPolicyVersionIfCurrent(ctx, value, expectedCurrentVersion); err != nil {
-		return err
-	}
-	return ctx.Err()
-}
-
-func (u *PublishNewsPolicyVersion) buildVersion(
-	ctx context.Context,
-	policyType, policyRef, policyVersion string,
-	payload []byte,
-) (domain.NewsPolicyVersion, error) {
 	if u == nil || u.writer == nil || u.now == nil || ctx == nil {
-		return domain.NewsPolicyVersion{}, ErrNewsPolicyVersionStore
+		return ErrNewsPolicyStore
 	}
 	if err := ctx.Err(); err != nil {
-		return domain.NewsPolicyVersion{}, err
+		return err
 	}
 	sum := sha256.Sum256(payload)
-	value := domain.NewsPolicyVersion{
-		PolicyType: policyType, PolicyRef: policyRef, PolicyVersion: policyVersion,
+	value := domain.NewsPolicyRecord{
+		PolicyType: policyType, PolicyRef: policyRef,
 		Payload: append([]byte(nil), payload...), PayloadHash: hex.EncodeToString(sum[:]),
-		CreatedAt: u.now().UTC(),
+		UpdatedAt: u.now().UTC(),
 	}
-	if err := domain.ValidateNewsPolicyVersion(value); err != nil {
-		return domain.NewsPolicyVersion{}, errors.Join(ErrNewsPolicyVersionStore, err)
+	if err := domain.ValidateNewsPolicyRecord(value); err != nil {
+		return errors.Join(ErrNewsPolicyStore, err)
 	}
-	return value, nil
+	if err := u.writer.SaveNewsPolicy(ctx, value); err != nil {
+		return err
+	}
+	return ctx.Err()
 }

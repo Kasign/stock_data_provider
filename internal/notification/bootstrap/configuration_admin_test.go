@@ -20,7 +20,7 @@ func TestConfigurationAdminDTOsDoNotAliasDomainTypes(t *testing.T) {
 
 func TestConfigurationAdminDTOConversionsPreserveValuesAndCopyMutableData(t *testing.T) {
 	channel := domain.ChannelConfigSnapshot{
-		ChannelRef: "primary", ConfigVersion: 3, ChannelKind: "wecom_group_bot", Enabled: true,
+		ChannelRef: "primary", ChannelKind: "wecom_group_bot", Enabled: true,
 		SecretRef: "env://NOTIFICATION_WECOM_PRIMARY",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,
@@ -37,7 +37,6 @@ func TestConfigurationAdminDTOConversionsPreserveValuesAndCopyMutableData(t *tes
 	}
 	channelRoundTrip := channelConfigSnapshotToDomain(channelDTO)
 	if channelRoundTrip.ChannelRef != "primary" ||
-		channelRoundTrip.ConfigVersion != 3 ||
 		channelRoundTrip.Capabilities.MaxPayloadBytes != 4096 ||
 		channelRoundTrip.Capabilities.SupportsDeliveryLookup != domain.CapabilityUnsupported ||
 		channelRoundTrip.RetryableErrorCodes[0] != "provider_busy" {
@@ -46,7 +45,7 @@ func TestConfigurationAdminDTOConversionsPreserveValuesAndCopyMutableData(t *tes
 
 	now := time.Date(2026, time.December, 4, 10, 0, 0, 0, time.UTC)
 	subscription := domain.Subscription{
-		SubscriptionID: "sub-1", OwnerRef: "owner", Version: 2,
+		SubscriptionID: "sub-1", OwnerRef: "owner",
 		Status: domain.SubscriptionActive, EventType: "research.run.completed",
 		Filters:    json.RawMessage(`{"symbols":["600000"]}`),
 		ChannelRef: "primary", TemplateID: "run-completed",

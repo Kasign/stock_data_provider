@@ -5,15 +5,15 @@ import {
   clearOwnerSessionMemory,
   loginOwnerSession,
   getNotificationChannel,
-  publishNotificationChannelVersion,
+  saveNotificationChannel,
   createNotificationSubscription,
   getNotificationSubscription,
-  appendNotificationSubscriptionVersion,
+  updateNotificationSubscription,
   getDailyBarsAccessPolicy,
   getSecurityStatusFactsAccessPolicy,
   getOrderBookFactsAccessPolicy,
   getCrossSectionalResearchAccessPolicy,
-  publishAccessPolicyVersion
+  saveAccessPolicy
 } from "../src/api.js";
 
 function jsonResponse(body, status = 200) {
@@ -50,21 +50,18 @@ test("notification admin helpers 走 Owner Session 路由且带 CSRF", async () 
   }, async () => {
     const settings = {};
     await getNotificationChannel(settings, "wecom-primary");
-    await publishNotificationChannelVersion(settings, "wecom-primary", {
-            expected_current_version: 0,
+    await saveNotificationChannel(settings, "wecom-primary", {
       configuration: { channel_kind: "wecom_group_bot", enabled: true }
     });
     await getNotificationSubscription(settings, "sub-1");
     await createNotificationSubscription(settings, {
-            expected_current_version: 0,
       status: "active",
       event_type: "researchflow.run.terminal",
       channel_ref: "wecom-primary",
       template_id: "researchflow-run-terminal"
     });
-    await appendNotificationSubscriptionVersion(settings, "sub-1", {
-            expected_current_version: 1,
-      status: "inactive",
+    await updateNotificationSubscription(settings, "sub-1", {
+      status: "paused",
       event_type: "researchflow.run.terminal",
       channel_ref: "wecom-primary",
       template_id: "researchflow-run-terminal"
@@ -73,10 +70,10 @@ test("notification admin helpers 走 Owner Session 路由且带 CSRF", async () 
   const urls = seen.map((r) => [r.method, r.url]);
   assert.deepEqual(urls, [
     ["GET", "/api/owner/notification/channels/wecom-primary"],
-    ["POST", "/api/owner/notification/channels/wecom-primary/versions"],
+    ["PUT", "/api/owner/notification/channels/wecom-primary"],
     ["GET", "/api/owner/notification/subscriptions/sub-1"],
     ["POST", "/api/owner/notification/subscriptions"],
-    ["PUT", "/api/owner/notification/subscriptions/sub-1/versions"]
+    ["PUT", "/api/owner/notification/subscriptions/sub-1"]
   ]);
   const writes = seen.filter((r) => r.method !== "GET");
   assert.ok(writes.every((r) => r.headers["X-CSRF-Token"] === "admin-csrf"));
@@ -89,7 +86,7 @@ test("notification channel_ref/subscription_id 必须合法且不可注入路径
     const settings = {};
     await assert.rejects(() => getNotificationChannel(settings, "../secret"), /channel_ref/);
     await assert.rejects(() => getNotificationSubscription(settings, "a/b"), /subscription_id/);
-    await assert.rejects(() => appendNotificationSubscriptionVersion(settings, "", {}), /subscription_id/);
+    await assert.rejects(() => updateNotificationSubscription(settings, "", {}), /subscription_id/);
   });
 });
 
@@ -113,33 +110,29 @@ test("data policy 各数据类独立读取，不复用日线策略", async () =>
   ]);
 });
 
-test("data policy publish 发送 expected_current_version 而不发送 schema_version", async () => {
+test("data policy save 覆盖当前资源且不发送版本字段", async () => {
   const seen = [];
   await withFetch(async (r) => {
     seen.push(r);
-    return jsonResponse({}, 201);
+    return jsonResponse({});
   }, async () => {
-    await publishAccessPolicyVersion({}, "daily-bars-access-policy", {
-      expected_current_version: "v1",
-      policy_version: "v2",
+    await saveAccessPolicy({}, "daily-bars-access-policy", {
       policy: { status: "approved" }
     });
-    await publishAccessPolicyVersion({}, "cross-sectional-research-access-policy", {
-      expected_current_version: null,
-      policy_version: "cross-sectional-v1",
+    await saveAccessPolicy({}, "cross-sectional-research-access-policy", {
       policy: { status: "approved" }
     });
   });
-  assert.equal(seen[0].url, "/api/owner/data/daily-bars-access-policy/versions");
-  assert.equal(seen[0].method, "POST");
+  assert.equal(seen[0].url, "/api/owner/data/daily-bars-access-policy");
+  assert.equal(seen[0].method, "PUT");
   assert.equal(seen[0].headers["X-CSRF-Token"], "admin-csrf");
-  assert.equal(seen[1].url, "/api/owner/data/cross-sectional-research-access-policy/versions");
-  assert.equal(seen[1].method, "POST");
+  assert.equal(seen[1].url, "/api/owner/data/cross-sectional-research-access-policy");
+  assert.equal(seen[1].method, "PUT");
   assert.equal(seen[1].headers["X-CSRF-Token"], "admin-csrf");
   const body = JSON.parse(seen[0].body);
   assert.equal("schema_version" in body, false);
-  assert.equal(body.expected_current_version, "v1");
-  assert.equal(body.policy_version, "v2");
+  assert.equal("expected_current_version" in body, false);
+  assert.equal("policy_version" in body, false);
 });
 
 test("api.js 不再用 'API 待接入' 描述已注册的管理路由", async () => {

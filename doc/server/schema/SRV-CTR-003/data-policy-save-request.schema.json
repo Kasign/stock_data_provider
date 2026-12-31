@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kasign.github.io/stock_data_provider/server/SRV-CTR-003/data-policy-save-request.schema.json",
+  "title": "Data Policy Save Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "policy"
+  ],
+  "properties": {
+    "policy": {
+      "$ref": "./data-access-policy.schema.json"
+    }
+  }
+}

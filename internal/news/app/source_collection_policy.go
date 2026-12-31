@@ -9,12 +9,12 @@ import (
 
 var ErrSourceCollectionPolicyUnavailable = errors.New("news: current source collection policy unavailable")
 
-// CurrentSourceCollectionPolicyResolver 读取并验证与目录快照版本完全一致的当前 Source/Endpoint 策略。
-// EndpointPolicyVersionID 为空时，Storage 必须确认数据库中不存在 Endpoint 当前策略指针。
+// CurrentSourceCollectionPolicyResolver 读取当前 Source/Endpoint 策略。
+// Endpoint 策略不存在时返回 nil Endpoint。
 type CurrentSourceCollectionPolicyResolver interface {
 	ResolveCurrentSourceCollectionPolicies(
 		context.Context,
-		string, string,
-		string, string,
-	) (domain.SourcePolicy, *domain.EndpointPolicy, error)
+		string,
+		string,
+	) (domain.SourcePolicy, string, *domain.EndpointPolicy, string, error)
 }

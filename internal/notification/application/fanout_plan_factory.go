@@ -26,15 +26,15 @@ type SubscriptionFilterMatcher interface {
 	Matches(ctx context.Context, event domain.EventEnvelope, subscription domain.Subscription) (bool, error)
 }
 
-// FanoutChannelConfigSelector resolves the exact immutable Channel version to freeze
-// into this DeliveryPlan. It must not return a disabled or silently substituted version.
+// FanoutChannelConfigSelector 读取当前渠道配置，供本次 DeliveryPlan 使用。
+// 停用渠道必须原样返回，不得静默替换。
 type FanoutChannelConfigSelector interface {
 	ResolveForFanout(ctx context.Context, subscription domain.Subscription) (domain.ChannelConfigSnapshot, error)
 }
 
-// FanoutTemplateVersionSelector resolves the current template version for an event type.
-type FanoutTemplateVersionSelector interface {
-	ResolveForFanout(ctx context.Context, templateID, eventType string) (int64, error)
+// FanoutTemplateSelector 确认当前模板存在且事件类型匹配。
+type FanoutTemplateSelector interface {
+	ResolveForFanout(ctx context.Context, templateID, eventType string) error
 }
 
 // ProductionFanoutPlanFactory builds a deterministic immutable DeliveryPlan from
@@ -42,13 +42,13 @@ type FanoutTemplateVersionSelector interface {
 type ProductionFanoutPlanFactory struct {
 	filters   SubscriptionFilterMatcher
 	channels  FanoutChannelConfigSelector
-	templates FanoutTemplateVersionSelector
+	templates FanoutTemplateSelector
 }
 
 func NewProductionFanoutPlanFactory(
 	filters SubscriptionFilterMatcher,
 	channels FanoutChannelConfigSelector,
-	templates FanoutTemplateVersionSelector,
+	templates FanoutTemplateSelector,
 ) (*ProductionFanoutPlanFactory, error) {
 	if channels == nil {
 		return nil, ErrFanoutChannelSelectorUnavailable
@@ -103,21 +103,17 @@ func (f *ProductionFanoutPlanFactory) Build(
 		return FanoutPlanDecision{}, domain.ErrInvalidChannelConfig
 	}
 
-	templateVersion, err := f.templates.ResolveForFanout(
+	if err := f.templates.ResolveForFanout(
 		ctx, subscription.TemplateID, event.EventType,
-	)
-	if err != nil {
+	); err != nil {
 		return FanoutPlanDecision{}, err
-	}
-	if templateVersion < 1 {
-		return FanoutPlanDecision{}, domain.ErrInvalidDeliveryPlan
 	}
 
 	plan := domain.DeliveryPlan{
 		SourceModule: event.SourceModule, EventID: event.EventID,
-		SubscriptionID: subscription.SubscriptionID, SubscriptionVersion: subscription.Version,
-		ChannelRef: channel.ChannelRef, ChannelConfigVersion: channel.ConfigVersion,
-		TemplateID: subscription.TemplateID, TemplateVersion: templateVersion,
+		SubscriptionID:     subscription.SubscriptionID,
+		ChannelRef:         channel.ChannelRef,
+		TemplateID:         subscription.TemplateID,
 		PayloadFingerprint: event.PayloadFingerprint,
 	}
 	if err := assignDeterministicDeliveryIdentity(&plan); err != nil {
@@ -145,7 +141,7 @@ func (f *ProductionFanoutPlanFactory) Build(
 // and matching are still performed by SubscriptionFilterMatcher.
 func validateFanoutSubscription(event domain.EventEnvelope, subscription domain.Subscription) error {
 	if subscription.Status != domain.SubscriptionActive ||
-		subscription.SubscriptionID == "" || subscription.Version < 1 ||
+		subscription.SubscriptionID == "" ||
 		subscription.OwnerRef == "" || subscription.EventType == "" ||
 		subscription.EventType != event.EventType || subscription.ChannelRef == "" ||
 		subscription.TemplateID == "" ||
@@ -171,14 +167,11 @@ func hasSubscriptionFilters(filters json.RawMessage) bool {
 }
 
 type deliveryPlanIdentityInput struct {
-	SourceModule        string `json:"source_module"`
-	EventID             string `json:"event_id"`
-	SubscriptionID      string `json:"subscription_id"`
-	SubscriptionVersion int64  `json:"subscription_version"`
-	ChannelRef          string `json:"channel_ref"`
-	ChannelVersion      int64  `json:"channel_config_version"`
-	TemplateID          string `json:"template_id"`
-	TemplateVersion     int64  `json:"template_version"`
+	SourceModule   string `json:"source_module"`
+	EventID        string `json:"event_id"`
+	SubscriptionID string `json:"subscription_id"`
+	ChannelRef     string `json:"channel_ref"`
+	TemplateID     string `json:"template_id"`
 }
 
 func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
@@ -187,9 +180,9 @@ func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
 	}
 	input := deliveryPlanIdentityInput{
 		SourceModule: plan.SourceModule, EventID: plan.EventID,
-		SubscriptionID: plan.SubscriptionID, SubscriptionVersion: plan.SubscriptionVersion,
-		ChannelRef: plan.ChannelRef, ChannelVersion: plan.ChannelConfigVersion,
-		TemplateID: plan.TemplateID, TemplateVersion: plan.TemplateVersion,
+		SubscriptionID: plan.SubscriptionID,
+		ChannelRef:     plan.ChannelRef,
+		TemplateID:     plan.TemplateID,
 	}
 	encoded, err := json.Marshal(input)
 	if err != nil {
@@ -202,14 +195,14 @@ func assignDeterministicDeliveryIdentity(plan *domain.DeliveryPlan) error {
 	sum := sha256.Sum256(canonical)
 	digest := hex.EncodeToString(sum[:])
 	plan.DeliveryID = "ntf_" + digest[:32]
-	plan.DeliveryIdempotencyKey = "notification-delivery-v1-" + digest
+	plan.DeliveryIdempotencyKey = "notification-delivery-" + digest
 	return nil
 }
 
-// ValidateFanoutPlanInput checks that fanout uses the selected channel and template versions.
-func ValidateFanoutPlanInput(event domain.EventEnvelope, subscription domain.Subscription, channel domain.ChannelConfigSnapshot, templateVersion int64) error {
+// ValidateFanoutPlanInput 检查 Fan-out 使用的当前渠道和模板身份。
+func ValidateFanoutPlanInput(event domain.EventEnvelope, subscription domain.Subscription, channel domain.ChannelConfigSnapshot) error {
 	if subscription.EventType != event.EventType || subscription.ChannelRef != channel.ChannelRef ||
-		subscription.TemplateID == "" || templateVersion < 1 {
+		subscription.TemplateID == "" {
 		return domain.ErrInvalidDeliveryPlan
 	}
 	if err := channel.Validate(); err != nil {

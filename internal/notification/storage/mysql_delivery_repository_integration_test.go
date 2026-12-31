@@ -163,7 +163,7 @@ func TestNotificationMariaDBDeliveryRepositoryIntegration(t *testing.T) {
 		mutate func(*domain.DeliveryRecord)
 	}{
 		{"channel", func(value *domain.DeliveryRecord) { value.ChannelRef = "channel-tampered" }},
-		{"template version", func(value *domain.DeliveryRecord) { value.TemplateVersion++ }},
+		{"template", func(value *domain.DeliveryRecord) { value.TemplateID = "template-tampered" }},
 		{"payload fingerprint", func(value *domain.DeliveryRecord) { value.PayloadFingerprint = fmt.Sprintf("%064x", 1) }},
 		{"idempotency key", func(value *domain.DeliveryRecord) { value.DeliveryIdempotencyKey = "different-idempotency-key" }},
 		{"attempt count", func(value *domain.DeliveryRecord) { value.AttemptCount++ }},

@@ -142,7 +142,6 @@ func fanoutPlanMatchesEventAndSubscription(
 		plan.EventID == event.EventID &&
 		plan.PayloadFingerprint == event.PayloadFingerprint &&
 		plan.SubscriptionID == subscription.SubscriptionID &&
-		plan.SubscriptionVersion == subscription.Version &&
 		plan.ChannelRef == subscription.ChannelRef &&
 		plan.TemplateID == subscription.TemplateID
 }

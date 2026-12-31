@@ -14,7 +14,7 @@ func TestSchemaStatementsDefineCompleteNotificationBaseline(t *testing.T) {
 	for _, table := range []string{
 		"notification_subscriptions", "notification_delivery_plans", "notification_deliveries",
 		"notification_delivery_attempts", "notification_delivery_state_events", "notification_inbox",
-		"notification_template_versions", "notification_channel_config_versions",
+		"notification_templates", "notification_channel_configs",
 		"notification_subscription_revision", "notification_fanout_work_items",
 	} {
 		if !strings.Contains(schema, "CREATE TABLE IF NOT EXISTS "+table+" (") {

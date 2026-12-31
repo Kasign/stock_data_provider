@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -32,69 +31,60 @@ func TestNotificationMariaDBTemplateRepositoryIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	definition := template.Definition{
-		TemplateID: fmt.Sprintf("template-%d", time.Now().UnixNano()), Version: 1,
+		TemplateID:       fmt.Sprintf("template-%d", time.Now().UnixNano()),
 		EventType:        "quant.risk_decision.changed",
 		Format:           template.FormatText,
 		SubjectTemplate:  "Risk {{.status}}",
 		BodyTemplate:     "Decision: {{.message}}",
 		VariableBindings: map[string]string{"status": "/status", "message": "/message"},
 	}
-	digest, duplicate, err := repository.Create(ctx, definition)
+	digest, duplicate, err := repository.Save(ctx, definition)
 	if err != nil || duplicate || digest == "" {
-		t.Fatalf("create template: digest=%q duplicate=%v err=%v", digest, duplicate, err)
+		t.Fatalf("save template: digest=%q duplicate=%v err=%v", digest, duplicate, err)
 	}
-	repeatedDigest, duplicate, err := repository.Create(ctx, definition)
+	repeatedDigest, duplicate, err := repository.Save(ctx, definition)
 	if err != nil || !duplicate || repeatedDigest != digest {
-		t.Fatalf("identical create must be idempotent: digest=%q duplicate=%v err=%v", repeatedDigest, duplicate, err)
+		t.Fatalf("identical save must be idempotent: digest=%q duplicate=%v err=%v", repeatedDigest, duplicate, err)
 	}
 	changed := definition
 	changed.BodyTemplate = "Changed: {{.message}}"
-	if _, _, err := repository.Create(ctx, changed); !errors.Is(err, template.ErrTemplateImmutable) {
-		t.Fatalf("changed same version must be immutable: %v", err)
+	changedDigest, duplicate, err := repository.Save(ctx, changed)
+	if err != nil || duplicate || changedDigest == digest {
+		t.Fatalf("changed current template must overwrite: digest=%q duplicate=%v err=%v", changedDigest, duplicate, err)
 	}
-	next := changed
-	next.Version = 2
-	if _, duplicate, err := repository.Create(ctx, next); err != nil || duplicate {
-		t.Fatalf("new version should be accepted: duplicate=%v err=%v", duplicate, err)
-	}
-	loaded, loadedDigest, found, err := repository.Get(ctx, definition.TemplateID, 1)
-	if err != nil || !found || loadedDigest != digest || loaded.BodyTemplate != definition.BodyTemplate {
-		t.Fatalf("load immutable template: found=%v definition=%+v digest=%q err=%v", found, loaded, loadedDigest, err)
+	loaded, loadedDigest, found, err := repository.Get(ctx, definition.TemplateID)
+	if err != nil || !found || loadedDigest != changedDigest || loaded.BodyTemplate != changed.BodyTemplate {
+		t.Fatalf("load current template: found=%v definition=%+v digest=%q err=%v", found, loaded, loadedDigest, err)
 	}
 	loaded.VariableBindings["message"] = "/tampered"
-	reloaded, _, found, err := repository.Get(ctx, definition.TemplateID, 1)
+	reloaded, _, found, err := repository.Get(ctx, definition.TemplateID)
 	if err != nil || !found || reloaded.VariableBindings["message"] != "/message" {
 		t.Fatalf("returned bindings must not mutate persisted snapshot: %+v err=%v", reloaded, err)
 	}
-	if _, _, found, err := repository.Get(ctx, definition.TemplateID+"-missing", 1); err != nil || found {
+	if _, _, found, err := repository.Get(ctx, definition.TemplateID+"-missing"); err != nil || found {
 		t.Fatalf("missing template should return found=false: found=%v err=%v", found, err)
 	}
 
-	refsFirst, cursor, complete, err := repository.ListVersionRefsPage(ctx, TemplateVersionCursor{}, 1)
-	if err != nil || complete || len(refsFirst) != 1 ||
-		refsFirst[0] != (template.VersionRef{TemplateID: definition.TemplateID, Version: 1}) ||
-		cursor != (TemplateVersionCursor{TemplateID: definition.TemplateID, Version: 1}) {
-		t.Fatalf("first template version page: refs=%+v cursor=%+v complete=%v err=%v", refsFirst, cursor, complete, err)
+	other := definition
+	other.TemplateID = definition.TemplateID + "-next"
+	if _, duplicate, err := repository.Save(ctx, other); err != nil || duplicate {
+		t.Fatalf("save second template: duplicate=%v err=%v", duplicate, err)
 	}
-	refsSecond, cursor, complete, err := repository.ListVersionRefsPage(ctx, cursor, 1)
-	if err != nil || !complete || len(refsSecond) != 1 ||
-		refsSecond[0] != (template.VersionRef{TemplateID: definition.TemplateID, Version: 2}) ||
-		cursor.Version != 2 {
-		t.Fatalf("second template version page: refs=%+v cursor=%+v complete=%v err=%v", refsSecond, cursor, complete, err)
+	idsFirst, cursor, complete, err := repository.ListIDsPage(ctx, "", 1)
+	if err != nil || complete || len(idsFirst) != 1 || idsFirst[0] != definition.TemplateID || cursor != definition.TemplateID {
+		t.Fatalf("first template page: ids=%+v cursor=%q complete=%v err=%v", idsFirst, cursor, complete, err)
 	}
-	if _, _, _, err := repository.ListVersionRefsPage(ctx, TemplateVersionCursor{TemplateID: definition.TemplateID}, 1); err == nil {
-		t.Fatal("cursor with template_id but no version must be rejected")
+	idsSecond, _, complete, err := repository.ListIDsPage(ctx, cursor, 1)
+	if err != nil || !complete || len(idsSecond) != 1 || idsSecond[0] != other.TemplateID {
+		t.Fatalf("second template page: ids=%+v complete=%v err=%v", idsSecond, complete, err)
 	}
 
-	if _, err := db.ExecContext(ctx, `UPDATE notification_template_versions
-		SET body_template = ? WHERE template_id = ? AND version = 1`,
+	if _, err := db.ExecContext(ctx, `UPDATE notification_templates
+		SET body_template = ? WHERE template_id = ?`,
 		"Tampered: {{.message}}", definition.TemplateID); err != nil {
 		t.Fatalf("tamper persisted template fixture: %v", err)
 	}
-	if _, _, found, err := repository.Get(ctx, definition.TemplateID, 1); err == nil || found {
+	if _, _, found, err := repository.Get(ctx, definition.TemplateID); err == nil || found {
 		t.Fatalf("tampered template snapshot must fail digest validation: found=%v err=%v", found, err)
-	}
-	if _, _, err := repository.Create(ctx, definition); err == nil {
-		t.Fatal("duplicate create must reject a tampered persisted template snapshot")
 	}
 }

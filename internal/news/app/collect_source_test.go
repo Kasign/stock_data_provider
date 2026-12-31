@@ -26,33 +26,45 @@ func (s sourceCatalogStub) LookupEndpoint(context.Context, string, string) (Sour
 }
 
 func (s sourceCatalogStub) ResolveCurrentSourceCollectionPolicies(
-	_ context.Context, sourceRef, sourceVersion, endpointRef, endpointVersion string,
-) (domain.SourcePolicy, *domain.EndpointPolicy, error) {
+	_ context.Context, sourceRef, endpointRef string,
+) (domain.SourcePolicy, string, *domain.EndpointPolicy, string, error) {
 	if s.err != nil {
-		return domain.SourcePolicy{}, nil, s.err
+		return domain.SourcePolicy{}, "", nil, "", s.err
 	}
-	if sourceRef != s.registration.SourceID || sourceVersion != s.registration.SourcePolicyVersionID ||
-		endpointRef != s.registration.EndpointID || endpointVersion != s.registration.EndpointPolicyVersionID {
-		return domain.SourcePolicy{}, nil, ErrSourceCollectionPolicyUnavailable
+	if sourceRef != s.registration.SourceID || endpointRef != s.registration.EndpointID {
+		return domain.SourcePolicy{}, "", nil, "", ErrSourceCollectionPolicyUnavailable
 	}
-	return s.registration.SourcePolicy, s.registration.EndpointPolicy, nil
+	endpointHash := ""
+	if s.registration.EndpointPolicy != nil {
+		endpointHash = testPolicyHash(*s.registration.EndpointPolicy)
+	}
+	return s.registration.SourcePolicy, testPolicyHash(s.registration.SourcePolicy), s.registration.EndpointPolicy, endpointHash, nil
 }
 
 type sourceCollectionPolicyResolverStub struct {
-	source                                                 domain.SourcePolicy
-	endpoint                                               *domain.EndpointPolicy
-	err                                                    error
-	sourceRef, sourceVersion, endpointRef, endpointVersion string
-	calls                                                  int
+	source                 domain.SourcePolicy
+	endpoint               *domain.EndpointPolicy
+	sourceHash             string
+	endpointHash           string
+	err                    error
+	sourceRef, endpointRef string
+	calls                  int
 }
 
 func (s *sourceCollectionPolicyResolverStub) ResolveCurrentSourceCollectionPolicies(
-	_ context.Context, sourceRef, sourceVersion, endpointRef, endpointVersion string,
-) (domain.SourcePolicy, *domain.EndpointPolicy, error) {
+	_ context.Context, sourceRef, endpointRef string,
+) (domain.SourcePolicy, string, *domain.EndpointPolicy, string, error) {
 	s.calls++
-	s.sourceRef, s.sourceVersion = sourceRef, sourceVersion
-	s.endpointRef, s.endpointVersion = endpointRef, endpointVersion
-	return s.source, s.endpoint, s.err
+	s.sourceRef, s.endpointRef = sourceRef, endpointRef
+	sourceHash := s.sourceHash
+	if sourceHash == "" {
+		sourceHash = testPolicyHash(s.source)
+	}
+	endpointHash := s.endpointHash
+	if s.endpoint != nil && endpointHash == "" {
+		endpointHash = testPolicyHash(*s.endpoint)
+	}
+	return s.source, sourceHash, s.endpoint, endpointHash, s.err
 }
 
 type sourceTransportStub struct {
@@ -82,7 +94,6 @@ func approvedSourceRegistration() SourceEndpointRegistration {
 		SourceID: "source-1", EndpointID: "rss-main", Enabled: true,
 		URL: "https://publisher.example/feed.xml", PublisherName: "登记媒体",
 		PublisherDomain: "publisher.example", AccessMethod: domain.AccessRSS,
-		SourcePolicyVersionID: "source-policy-v3",
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessRSS},
@@ -171,9 +182,7 @@ func TestCollectSourceUsesCurrentPolicyBeforeNetwork(t *testing.T) {
 	if _, err := useCase.Execute(context.Background(), validCollectRequest()); err != nil {
 		t.Fatal(err)
 	}
-	if resolver.calls != 1 || resolver.sourceRef != "source-1" ||
-		resolver.sourceVersion != "source-policy-v3" ||
-		resolver.endpointRef != "rss-main" || resolver.endpointVersion != "" {
+	if resolver.calls != 1 || resolver.sourceRef != "source-1" || resolver.endpointRef != "rss-main" {
 		t.Fatalf("resolver request mismatch: %+v", resolver)
 	}
 	if transport.calls != 1 {
@@ -217,12 +226,12 @@ func TestCollectSourceFeedSuccessUsesRegisteredEndpointAndPolicy(t *testing.T) {
 		t.Fatalf("transport selection=%+v", transport)
 	}
 	if result.CollectionPurpose != validCollectRequest().Purpose ||
-		result.SourcePolicyVersionID != "source-policy-v3" || result.EndpointPolicyVersionID != "" ||
+		result.SourcePolicyHash != testPolicyHash(approvedSourceRegistration().SourcePolicy) || result.EndpointPolicyHash != "" ||
 		!result.PolicyEvaluatedAt.Equal(time.Date(2026, 11, 5, 10, 0, 0, 0, time.UTC)) {
 		t.Fatalf("policy trace=%+v", result)
 	}
 	trace := result.ObservationPolicyTrace()
-	if trace.EndpointID != "" || trace.EndpointPolicyVersionID != "" {
+	if trace.EndpointID != "" || trace.EndpointPolicyHash != "" {
 		t.Fatalf("unversioned endpoint must not become an authorization policy reference: %+v", trace)
 	}
 	if result.FeedFormat != "rss" || result.FeedTitle != "媒体 Feed" || len(result.Entries) != 1 {
@@ -402,52 +411,57 @@ func TestCollectSourceUnknownTransportErrorIsNotRetryable(t *testing.T) {
 	}
 }
 
-func TestCollectSourceRequiresImmutablePolicyVersionReferences(t *testing.T) {
+func TestCollectSourceRequiresCurrentPolicyHashes(t *testing.T) {
+	endpointPolicy := &domain.EndpointPolicy{Status: domain.AuthorizationApproved, EvidenceRef: "endpoint-license-1"}
 	testCases := []struct {
-		name   string
-		mutate func(*SourceEndpointRegistration)
+		name     string
+		resolver *sourceCollectionPolicyResolverStub
 	}{
 		{
-			name: "missing source policy version",
-			mutate: func(registration *SourceEndpointRegistration) {
-				registration.SourcePolicyVersionID = ""
+			name:     "invalid source policy hash",
+			resolver: &sourceCollectionPolicyResolverStub{source: approvedSourceRegistration().SourcePolicy, sourceHash: "not-a-hash"},
+		},
+		{
+			name: "endpoint policy without hash",
+			resolver: &sourceCollectionPolicyResolverStub{
+				source: approvedSourceRegistration().SourcePolicy, endpoint: endpointPolicy, endpointHash: "not-a-hash",
 			},
 		},
 		{
-			name: "endpoint policy without version",
-			mutate: func(registration *SourceEndpointRegistration) {
-				registration.EndpointPolicy = &domain.EndpointPolicy{Status: domain.AuthorizationApproved}
-			},
-		},
-		{
-			name: "endpoint version without policy",
-			mutate: func(registration *SourceEndpointRegistration) {
-				registration.EndpointPolicyVersionID = "endpoint-policy-v2"
+			name: "registration endpoint policy missing from current resolver",
+			resolver: &sourceCollectionPolicyResolverStub{
+				source: approvedSourceRegistration().SourcePolicy,
 			},
 		},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
 			registration := approvedSourceRegistration()
-			testCase.mutate(&registration)
+			if testCase.name != "invalid source policy hash" {
+				registration.EndpointPolicy = endpointPolicy
+			}
 			transport := &sourceTransportStub{}
-			useCase := NewCollectSource(sourceCatalogStub{registration: registration}, transport)
+			useCase, err := NewCollectSourceWithPolicyResolver(
+				sourceCatalogStub{registration: registration}, transport, testCase.resolver,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
 
-			_, err := useCase.Execute(context.Background(), validCollectRequest())
-			if SourceCollectionErrorCode(err) != "source_policy_version_reference_invalid" || transport.calls != 0 {
+			_, err = useCase.Execute(context.Background(), validCollectRequest())
+			if SourceCollectionErrorCode(err) != "source_current_policy_unavailable" || transport.calls != 0 {
 				t.Fatalf("error=%v calls=%d", err, transport.calls)
 			}
 		})
 	}
 }
 
-func TestCollectSourceReturnsEndpointPolicyVersionWhenApplied(t *testing.T) {
+func TestCollectSourceReturnsEndpointPolicyHashWhenApplied(t *testing.T) {
 	registration := approvedSourceRegistration()
 	registration.EndpointPolicy = &domain.EndpointPolicy{
 		Status:      domain.AuthorizationApproved,
 		EvidenceRef: "endpoint-license-1",
 	}
-	registration.EndpointPolicyVersionID = "endpoint-policy-v2"
 	body := "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>媒体 Feed</title></channel></rss>"
 	transport := &sourceTransportStub{
 		response: feedResponse(body, "application/rss+xml", http.StatusOK),
@@ -458,8 +472,8 @@ func TestCollectSourceReturnsEndpointPolicyVersionWhenApplied(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.SourcePolicyVersionID != "source-policy-v3" ||
-		result.EndpointPolicyVersionID != "endpoint-policy-v2" {
+	if result.SourcePolicyHash != testPolicyHash(registration.SourcePolicy) ||
+		result.EndpointPolicyHash != testPolicyHash(*registration.EndpointPolicy) {
 		t.Fatalf("policy trace=%+v", result)
 	}
 }
@@ -609,8 +623,7 @@ func cninfoPDFRegistration(includeStaticHost bool) SourceEndpointRegistration {
 		SourceID: "cninfo", EndpointID: "announcements", Enabled: true,
 		URL:           "https://www.cninfo.com.cn/new/hisAnnouncement/query",
 		PublisherName: "巨潮资讯网", PublisherDomain: "cninfo.com.cn",
-		AccessMethod:          domain.AccessOfficialAPI,
-		SourcePolicyVersionID: "cninfo-source-policy-v1",
+		AccessMethod: domain.AccessOfficialAPI,
 		SourcePolicy: domain.SourcePolicy{
 			Status:               domain.AuthorizationApproved,
 			AllowedAccessMethods: []domain.AccessMethod{domain.AccessOfficialAPI},

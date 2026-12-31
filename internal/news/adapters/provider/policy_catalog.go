@@ -12,8 +12,7 @@ import (
 
 var ErrInvalidOutputPolicyCatalog = errors.New("news: invalid provider output policy catalog")
 
-// StaticOutputPolicyCatalog 是启动期装载的不可变 Provider 输出授权目录。
-// 每次授权变更必须提升 PolicyVersion 并重建目录，禁止原地修改已发布策略。
+// StaticOutputPolicyCatalog 是启动期装载的 Provider 输出授权目录。
 type StaticOutputPolicyCatalog struct {
 	bindings map[string]app.ProviderOutputPolicyBinding
 }
@@ -27,7 +26,6 @@ func NewStaticOutputPolicyCatalog(bindings []app.ProviderOutputPolicyBinding) (*
 	for _, binding := range bindings {
 		if !validPolicyCatalogID(binding.ProviderCode) ||
 			!validPolicyCatalogID(binding.PolicyRef) ||
-			!validPolicyCatalogID(binding.PolicyVersion) ||
 			binding.Policy.MaxRequestRetention < 0 ||
 			binding.Policy.MaxCacheRetention < 0 ||
 			binding.Policy.MaxPersistenceRetention < 0 {
@@ -41,7 +39,7 @@ func NewStaticOutputPolicyCatalog(bindings []app.ProviderOutputPolicyBinding) (*
 	return catalog, nil
 }
 
-// ResolveProviderOutputPolicy 只返回启动时登记的精确 Provider 策略版本。
+// ResolveProviderOutputPolicy 只返回启动时登记的当前 Provider 策略。
 func (c *StaticOutputPolicyCatalog) ResolveProviderOutputPolicy(
 	ctx context.Context,
 	providerCode string,

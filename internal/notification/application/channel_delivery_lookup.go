@@ -19,7 +19,6 @@ func BuildChannelDeliveryLookupRequest(
 	if delivery.Validate() != nil || channel.Validate() != nil || attempt.Validate() != nil ||
 		delivery.Status != domain.DeliveryUnknown ||
 		delivery.ChannelRef != channel.ChannelRef ||
-		delivery.ChannelConfigVersion != channel.ConfigVersion ||
 		attempt.DeliveryID != delivery.DeliveryID ||
 		attempt.AttemptNo != delivery.AttemptCount ||
 		(attempt.FinishedAt != nil && (attempt.Outcome == nil || *attempt.Outcome != domain.DeliveryAttemptAmbiguous)) ||
@@ -28,7 +27,7 @@ func BuildChannelDeliveryLookupRequest(
 	}
 
 	request := domain.ChannelDeliveryLookupRequest{
-		ChannelRef: channel.ChannelRef, ConfigVersion: channel.ConfigVersion,
+		ChannelRef: channel.ChannelRef,
 		DeliveryID: delivery.DeliveryID, AttemptID: attempt.AttemptID,
 	}
 	if channel.Capabilities.SupportsIdempotency == domain.CapabilitySupported {
@@ -43,7 +42,7 @@ func BuildChannelDeliveryLookupRequest(
 	return request, nil
 }
 
-// LookupUnknownDelivery 只通过 Registry 中精确绑定的 Adapter 查询，
+// LookupUnknownDelivery 通过当前渠道 Adapter 查询，
 // 并将已校验结果转换为 Unknown 对账证据。查询错误原样返回，不能视为未接受。
 func (r *ChannelRegistry) LookupUnknownDelivery(
 	ctx context.Context,
@@ -55,20 +54,20 @@ func (r *ChannelRegistry) LookupUnknownDelivery(
 		return UnknownDeliveryEvidence{}, ErrChannelDeliveryLookupUnavailable
 	}
 	r.mu.RLock()
-	registration, exists := r.registrations[channelKey{ref: channel.ChannelRef, version: channel.ConfigVersion}]
+	registration, exists := r.registrations[channel.ChannelRef]
 	r.mu.RUnlock()
 	if !exists {
-		return UnknownDeliveryEvidence{}, ErrChannelVersionNotFound
+		return UnknownDeliveryEvidence{}, ErrChannelNotFound
 	}
 	if !equalChannelSnapshot(channel, registration.snapshot) {
-		return UnknownDeliveryEvidence{}, ErrChannelConfigVersionConflict
+		return UnknownDeliveryEvidence{}, ErrChannelSnapshotMismatch
 	}
 
 	request, err := BuildChannelDeliveryLookupRequest(delivery, channel, attempt)
 	if err != nil {
 		return UnknownDeliveryEvidence{}, err
 	}
-	lookup, err := r.ResolveDeliveryLookup(ctx, request.ChannelRef, request.ConfigVersion)
+	lookup, err := r.ResolveDeliveryLookup(ctx, request.ChannelRef)
 	if err != nil {
 		return UnknownDeliveryEvidence{}, err
 	}
@@ -95,8 +94,8 @@ func (r *ChannelRegistry) LookupUnknownDelivery(
 	return evidence, nil
 }
 
-// ResolveDeliveryLookup 只解析精确版本，并在能力声明与 Adapter 实现不一致时失败关闭。
-func (r *ChannelRegistry) ResolveDeliveryLookup(ctx context.Context, channelRef string, configVersion int64) (ChannelDeliveryLookup, error) {
+// ResolveDeliveryLookup 解析当前渠道，并在能力声明与 Adapter 实现不一致时失败关闭。
+func (r *ChannelRegistry) ResolveDeliveryLookup(ctx context.Context, channelRef string) (ChannelDeliveryLookup, error) {
 	if r == nil || ctx == nil {
 		return nil, ErrChannelDeliveryLookupUnavailable
 	}
@@ -104,10 +103,10 @@ func (r *ChannelRegistry) ResolveDeliveryLookup(ctx context.Context, channelRef 
 		return nil, err
 	}
 	r.mu.RLock()
-	registration, exists := r.registrations[channelKey{ref: channelRef, version: configVersion}]
+	registration, exists := r.registrations[channelRef]
 	r.mu.RUnlock()
 	if !exists {
-		return nil, ErrChannelVersionNotFound
+		return nil, ErrChannelNotFound
 	}
 	if registration.snapshot.Capabilities.SupportsDeliveryLookup != domain.CapabilitySupported {
 		return nil, ErrChannelDeliveryLookupUnavailable
@@ -136,8 +135,7 @@ func (a *boundChannelDeliveryLookup) LookupDelivery(ctx context.Context, request
 	}
 	if a.snapshot.Capabilities.SupportsDeliveryLookup != domain.CapabilitySupported ||
 		request.Validate(a.snapshot.Capabilities) != nil ||
-		request.ChannelRef != a.snapshot.ChannelRef ||
-		request.ConfigVersion != a.snapshot.ConfigVersion {
+		request.ChannelRef != a.snapshot.ChannelRef {
 		return domain.ChannelDeliveryLookupResult{}, domain.ErrInvalidChannelLookupRequest
 	}
 	result, err := a.lookup.LookupDelivery(ctx, request)

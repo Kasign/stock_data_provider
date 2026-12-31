@@ -58,7 +58,7 @@ test("Run result view renders all report sections and preserves server values", 
     quality: {
       core_pass: false, partial: true, checked_at: "2026-11-04",
       strategy_eligible: false, strategy_blockers: ["missing-data"],
-      policy_version: "v2", issues: [{ severity: "high", code: "missing-data", message: "数据缺失" }]
+      issues: [{ severity: "high", code: "missing-data", message: "数据缺失" }]
     },
     market_state: { regime: "震荡", metrics: { breadth: 0.4 }, evidence: ["server"] },
     factors: [{ factor_id: "momentum", value: 1.25, unit: "score" }],

@@ -21,9 +21,8 @@ Platform 提供公共执行/技术原语；Researchflow 拥有 Run/Stage/Attempt
 
 当前 `CreateRunCommand` 只承载调用方提交的业务意图：
 
-- `schema_version`
 - `idempotency_key`
-- `template_ref`、`template_version`
+- `template_ref`
 - `input_snapshot_refs`
 - `parameters`
 
@@ -38,14 +37,14 @@ Platform 提供公共执行/技术原语；Researchflow 拥有 Run/Stage/Attempt
 幂等规则：
 
 - idempotency_key 唯一作用域为 `(authenticated_caller_ref, CreateRun)`；相同键/相同指纹返回原 Run，不同指纹返回 `idempotency_conflict`。
-- RequestFingerprint 覆盖调用主体、固定操作名、schema_version、template_ref/version、规范化 input_snapshot_refs 和 parameters；使用 RFC 8785 JCS + SHA-256。
+- RequestFingerprint 覆盖调用主体、固定操作名、template_ref、规范化 input_snapshot_refs 和 parameters；使用 RFC 8785 JCS + SHA-256。
 - `system_as_of`、`deadline_at`、`request_id`、`originating_request_id`、`correlation_id` 和接收时间均为服务端生成/链路字段，不进入请求指纹。相同业务命令重放时返回原 Run，因此不会刷新 PIT 或 Deadline。
 - `input_snapshot_refs` 是不透明 Ref 集合：必须为非 null 数组；Ref 必须非空、首尾无空白且不重复。规范化只做字典序排序，不静默 Trim 或改写 Ref；空数组仅由模板 `allow_empty_inputs` 授权。
 - 时间由服务端通过 Platform 时间抽象获取。Researchflow 当前跨实例协调使用 `DatabaseClock`，其 MariaDB Adapter 复用 Platform `time/mariadb.Source`；Run 的 `system_as_of` 与 `deadline_at` 基于同一次数据库 UTC 时钟读取生成。调用方不能指定或覆盖它们。
 
 ## 3. Workflow Template 与参数快照
 
-Template 通过 template_ref + template_version 精确读取，不允许隐式 latest。模板必须版本化并固定 stage_code、依赖 DAG、required/optional、优先级、适用性规则、传播策略、每个 Stage 的 retry_policy、requires_hard_risk_gate、typed parameters Schema、Provider Output Registry 引用和资源预算。
+Template 通过 template_ref 读取当前定义。模板固定 stage_code、依赖 DAG、required/optional、优先级、适用性规则、传播策略、每个 Stage 的 retry_policy、requires_hard_risk_gate、typed parameters Schema、Provider Output Registry 引用和资源预算。Run 创建时保存本次执行快照。
 
 Template fingerprint 必须覆盖会改变执行或结果语义的全部字段，包括 DAG、参数 Schema 版本、适用性规则版本、传播策略、重试策略、风险门禁声明、输出 Registry 版本和资源策略。不得只对显示名称或 stage_code 列表计算指纹。
 
@@ -63,7 +62,7 @@ Template fingerprint 必须覆盖会改变执行或结果语义的全部字段�
 
 ## 5. Stage Provider Result 与错误边界
 
-Stage Provider 只返回由 output_type + schema_version 注册的强类型 payload。run_ref、stage_ref、attempt_ref、stage_code 和 template_version 由 Orchestrator 注入，Provider 不得覆盖。
+Stage Provider 只返回由 output_type 注册的当前强类型 payload。run_ref、stage_ref、attempt_ref 和 stage_code 由 Orchestrator 注入，Provider 不得覆盖。
 
 - 领域业务 reject/unknown 是合法业务 payload，不等于执行错误。
 - Provider 技术错误使用 PLAT-CTR-001 Fault 语义；公开投影不得泄露 cause、SQL、SDK 原始信息或 Secret。
@@ -116,7 +115,7 @@ Fake Repository/Fake Clock/Fake Provider 只证明模块内逻辑；MariaDB/Redi
 
 - `domain.CreateRunCommand` 不含 `system_as_of`、`deadline_at`、`originating_request_id`、`correlation_id`。
 - `application.CreateRunService` 先完成调用身份、幂等、模板和参数校验，再通过 `DatabaseClock.NowUTC` 生成 Run 的 `system_as_of` 和 `created_at`，并计算 `deadline_at`。
-- `domain.RequestFingerprint` 对调用主体、操作、Schema 版本、模板身份、输入快照和参数执行 JCS + SHA-256；不包含服务端生成的 PIT/Deadline 或链路追踪字段。
+- `domain.RequestFingerprint` 对调用主体、操作、模板身份、输入快照和参数执行 JCS + SHA-256；不包含服务端生成的 PIT/Deadline 或链路追踪字段。
 - `storage.MySQLDatabaseClock` 复用 Platform MariaDB UTC Source；Researchflow 不再自建数据库时钟实现。
 
 ### 当前实现限制
@@ -200,7 +199,7 @@ Fake Repository/Fake Clock/Fake Provider 只证明模块内逻辑；MariaDB/Redi
 ## 15. CreateRun Application Port 首轮
 
 - `RequestIdentity` 是可信认证/请求上下文适配边界；caller_ref 不从命令体读取。originating_request_id/correlation_id 由可信上下文注入，correlation 缺失时由高熵 ID Generator 生成。
-- TemplateRegistry 必须按 `(template_ref, template_version)` 精确读取；返回值 ref/version 不匹配立即拒绝。
+- TemplateRegistry 必须按 `template_ref` 读取当前定义；返回值 ref 不匹配立即拒绝。
 - CreateRun 先计算 caller-scoped JCS 指纹并查询幂等记录，再解析模板。这样相同请求重放不依赖模板/Schema Registry 当前在线；并发首次请求仍由 Repository 原子写入门禁裁决。
 - Run/Stage、完整 ResolvedTemplate（包括 ParameterSchema version/digest 与 applicability 排除记录）、原始参数快照及幂等键/指纹必须在 Repository 同一事务提交。
 - Repository `CreateRunAtomic` 必须保证唯一键 `(caller_ref, operation, idempotency_key)`；若并发竞争中已存在记录，必须在事务内比较 fingerprint，相同返回原 Run，不同返回 idempotency_conflict。必须在写入前以数据库 UTC 时钟复核 deadline。

@@ -69,8 +69,8 @@ type orderBookPolicyStoreStub struct {
 	current authorization.CurrentPolicy
 }
 
-func (stub *orderBookPolicyStoreStub) PublishDataAuthorizationPolicyVersion(
-	context.Context, string, authorization.PolicyVersion, app.DataAuthorizationPolicyPublicationAudit,
+func (stub *orderBookPolicyStoreStub) SaveDataAuthorizationPolicy(
+	context.Context, authorization.PolicyRecord,
 ) error {
 	return errors.New("not used")
 }
@@ -80,7 +80,7 @@ func (stub *orderBookPolicyStoreStub) ResolveCurrentDataAuthorizationPolicy(cont
 }
 
 func (stub *orderBookPolicyStoreStub) ResolveCurrentDataAuthorizationPolicyByRef(_ context.Context, ref string) (authorization.CurrentPolicy, error) {
-	if ref != stub.current.Version.PolicyRef {
+	if ref != stub.current.Record.PolicyRef {
 		return authorization.CurrentPolicy{}, errors.New("policy ref mismatch")
 	}
 	return stub.current, nil
@@ -149,12 +149,11 @@ func newOrderBookTestOwner(t *testing.T, now time.Time, policyRef string) (*Data
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(payload)
-	version := authorization.PolicyVersion{
+	record := authorization.PolicyRecord{
 		PolicyType: authorization.DataAccessPolicyType, PolicyRef: policyRef,
-		PolicyVersion: "order-book-policy-v1", Payload: payload,
-		PayloadHash: hex.EncodeToString(sum[:]), CreatedAt: now.Add(-time.Minute).UTC(),
+		Payload: payload, PayloadHash: hex.EncodeToString(sum[:]), UpdatedAt: now.Add(-time.Minute).UTC(),
 	}
-	policyStore := &orderBookPolicyStoreStub{current: authorization.CurrentPolicy{Version: version, Policy: policy}}
+	policyStore := &orderBookPolicyStoreStub{current: authorization.CurrentPolicy{Record: record, Policy: policy}}
 	decisionStore := &dataAuthorizationDecisionStoreFake{decisions: map[string]app.DataAuthorizationDecision{}, revoked: map[string]bool{}}
 	owner, err := NewDataAuthorizationOwner(policyStore, decisionStore)
 	if err != nil {
@@ -495,7 +494,7 @@ func TestAuthorizedOrderBookFactsSnapshotReaderValidatesPolicyClass(t *testing.T
 		t.Fatalf("reader returned the wrong snapshot: %+v", loaded.Manifest)
 	}
 	wrongClass := policyStore.current
-	wrongClass.Version.PolicyRef = authorization.SecurityStatusFactsPolicyRef
+	wrongClass.Record.PolicyRef = authorization.SecurityStatusFactsPolicyRef
 	wrongReader, err := NewAuthorizedOrderBookFactsSnapshotReader(&orderBookAuthorizedRepositoryStub{
 		decisionStore: decisionStore, snapshot: snapshot, current: wrongClass,
 	})

@@ -11,10 +11,7 @@ func validDeliveryRecord() DeliveryRecord {
 	now := time.Date(2026, 11, 9, 2, 0, 0, 0, time.UTC)
 	return DeliveryRecord{
 		DeliveryID: "delivery-1", SourceModule: "researchflow", EventID: "event-1",
-		SubscriptionID: "subscription-1", SubscriptionVersion: 1,
-		ChannelRef: "channel-1", ChannelConfigVersion: 1,
-		TemplateID: "template-1", TemplateVersion: 1,
-		PayloadFingerprint:     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		SubscriptionID: "subscription-1", ChannelRef: "channel-1", TemplateID: "template-1", PayloadFingerprint: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		PlanFingerprint:        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
 		DeliveryIdempotencyKey: "delivery-key-1", Status: DeliveryQueued, Version: 1,
 		AttemptCount: 0, MaxAttempts: 3, DeadlineAt: now.Add(time.Hour),

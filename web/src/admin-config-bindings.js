@@ -2,10 +2,10 @@
 // 只渲染服务端真实返回的数据；查询失败显示错误，不回退到模拟数据。
 import {
   getNotificationChannel,
-  publishNotificationChannelVersion,
+  saveNotificationChannel,
   createNotificationSubscription,
   getNotificationSubscription,
-  appendNotificationSubscriptionVersion,
+  updateNotificationSubscription,
   getRuntimeConfig,
   probeLLMGateway
 } from "./api.js";
@@ -32,7 +32,6 @@ function status(doc, selector, message, ok) {
 function renderChannel(doc, view) {
   text(doc, "#admin-channel-summary",
     `${view.channelRef} · ${view.channelKind} · ${view.enabled ? "已启用" : "已停用"}`);
-  text(doc, "#admin-channel-version", `v${view.configVersion}`);
   text(doc, "#admin-channel-secret", view.secretRef);
   text(doc, "#admin-channel-digest", view.digest);
   text(doc, "#admin-channel-idempotency", view.idempotency);
@@ -42,7 +41,7 @@ function renderChannel(doc, view) {
 
 function renderSubscription(doc, view) {
   text(doc, "#admin-subscription-summary",
-    `${view.subscriptionId} · v${view.version} · ${view.status}`);
+    `${view.subscriptionId} · ${view.status}`);
   text(doc, "#admin-subscription-event", view.eventType);
   text(doc, "#admin-subscription-channel", view.channelRef);
   text(doc, "#admin-subscription-template", view.templateId);
@@ -59,7 +58,7 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   if (!doc?.querySelector) {
     return { refreshRuntimeConfig: async () => {}, runLLMProbe: async () => {} };
   }
-  // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填与乐观锁。
+  // 渠道/订阅写操作仅允许在最近一次成功查询后进行；缓存投影结果用于回填。
   let currentChannel = null;
   let currentSubscription = null;
 
@@ -72,7 +71,7 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       const view = projectNotificationChannel(response);
       currentChannel = view;
       renderChannel(doc, view);
-      // 查询成功后启用「发布渠道版本」控件，并回填当前启用状态。
+      // 查询成功后启用「保存渠道配置」控件，并回填当前启用状态。
       const enabledSelect = doc.querySelector("#admin-channel-enabled");
       if (enabledSelect) {
         enabledSelect.value = String(view.enabled);
@@ -133,7 +132,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     status(doc, "#admin-subscription-create-status", "正在创建…", false);
     try {
       const response = await createNotificationSubscription(getSettings(), {
-        expected_current_version: 0,
         status: "active",
         event_type: eventType,
         channel_ref: channelRef,
@@ -142,7 +140,7 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       const view = projectNotificationSubscription(response);
       renderSubscription(doc, view);
       text(doc, "#admin-subscription-id", view.subscriptionId);
-      status(doc, "#admin-subscription-create-status", "已创建订阅 v" + view.version + "。", true);
+      status(doc, "#admin-subscription-create-status", "已创建订阅。", true);
     } catch (error) {
       status(doc, "#admin-subscription-create-status", "创建失败：" + (error?.message || "未知错误"), false);
     }
@@ -150,18 +148,15 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
 
   doc.querySelector("#admin-channel-publish")?.addEventListener("click", async () => {
     if (!currentChannel) {
-      return status(doc, "#admin-channel-publish-status", "请先成功查询渠道后再发布。", false);
+      return status(doc, "#admin-channel-publish-status", "请先成功查询渠道后再保存。", false);
     }
     const enabledSelect = doc.querySelector("#admin-channel-enabled");
     const enabled = enabledSelect ? enabledSelect.value === "true" : currentChannel.enabled;
-    const expected = currentChannel.configVersion;
-    status(doc, "#admin-channel-publish-status", "正在发布…", false);
+    status(doc, "#admin-channel-publish-status", "正在保存…", false);
     try {
-      const response = await publishNotificationChannelVersion(getSettings(), currentChannel.channelRef, {
-        expected_current_version: expected,
+      const response = await saveNotificationChannel(getSettings(), currentChannel.channelRef, {
         configuration: {
           channel_ref: currentChannel.channelRef,
-          config_version: expected + 1,
           channel_kind: currentChannel.channelKind,
           enabled,
           secret_ref: currentChannel.rawSecretRef,
@@ -173,23 +168,21 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       currentChannel = view;
       renderChannel(doc, view);
       if (enabledSelect) enabledSelect.value = String(view.enabled);
-      status(doc, "#admin-channel-publish-status", "已发布渠道 v" + view.configVersion + "。", true);
+      status(doc, "#admin-channel-publish-status", "已保存当前渠道配置。", true);
     } catch (error) {
-      status(doc, "#admin-channel-publish-status", "发布失败：" + (error?.message || "未知错误"), false);
+      status(doc, "#admin-channel-publish-status", "保存失败：" + (error?.message || "未知错误"), false);
     }
   });
 
   doc.querySelector("#admin-subscription-append")?.addEventListener("click", async () => {
     if (!currentSubscription) {
-      return status(doc, "#admin-subscription-append-status", "请先成功查询订阅后再追加。", false);
+      return status(doc, "#admin-subscription-append-status", "请先成功查询订阅后再保存。", false);
     }
     const statusSelect = doc.querySelector("#admin-subscription-next-status");
     const nextStatus = statusSelect ? statusSelect.value : currentSubscription.status;
-    const expected = currentSubscription.version;
-    status(doc, "#admin-subscription-append-status", "正在追加…", false);
+    status(doc, "#admin-subscription-append-status", "正在保存…", false);
     try {
-      const response = await appendNotificationSubscriptionVersion(getSettings(), currentSubscription.subscriptionId, {
-        expected_current_version: expected,
+      const response = await updateNotificationSubscription(getSettings(), currentSubscription.subscriptionId, {
         status: nextStatus,
         event_type: currentSubscription.eventType,
         channel_ref: currentSubscription.channelRef,
@@ -199,9 +192,9 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       currentSubscription = view;
       renderSubscription(doc, view);
       if (statusSelect) statusSelect.value = view.status;
-      status(doc, "#admin-subscription-append-status", "已追加订阅 v" + view.version + "。", true);
+      status(doc, "#admin-subscription-append-status", "已保存当前订阅。", true);
     } catch (error) {
-      status(doc, "#admin-subscription-append-status", "追加失败：" + (error?.message || "未知错误"), false);
+      status(doc, "#admin-subscription-append-status", "保存失败：" + (error?.message || "未知错误"), false);
     }
   });
 
@@ -219,12 +212,15 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
     text(doc, "#runtime-llm-summary", "已配置并装配");
     text(doc, "#runtime-llm-provider", `${llm.providerId} · ${llm.protocol}`);
     text(doc, "#runtime-llm-model", llm.defaultModel);
-    text(doc, "#runtime-llm-models", llm.allowedModels.length ? llm.allowedModels.join("、") : "—");
+    text(doc, "#runtime-llm-models", llm.allowedModels.join("、") || "—");
     text(doc, "#runtime-llm-host", llm.baseUrlHost);
-    text(doc, "#runtime-llm-credential", llm.apiKeyConfigured ? "环境变量已解析" : "环境变量未解析");
-    text(doc, "#runtime-llm-capability", llm.capabilityValidUntil === "—"
-      ? "未提供能力证据"
-      : `有效至 ${llm.capabilityValidUntil}${llm.capabilityExpired ? "（已过期）" : ""}`);
+    text(doc, "#runtime-llm-credential", llm.apiKeyConfigured ? "已配置（明文不回显）" : "未配置");
+    if (llm.capabilityValidUntil) {
+      text(doc, "#runtime-llm-capability",
+        (llm.capabilityExpired ? "已过期：" : "有效至：") + llm.capabilityValidUntil);
+    } else {
+      text(doc, "#runtime-llm-capability", "未声明有效期");
+    }
   }
 
   function renderRuntimeNotification(view) {
@@ -253,7 +249,6 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       value.className = "settings-inline-status";
       const parts = [
         channel.channelKind,
-        "v" + channel.configVersion,
         channel.enabled ? "已启用" : "已停用",
         channel.secretConfigured ? "凭据已就绪" : "凭据未就绪"
       ];
@@ -268,27 +263,23 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
   async function runLLMProbe() {
     const button = doc.querySelector("#runtime-llm-probe");
     if (button) button.disabled = true;
-    status(doc, "#runtime-llm-probe-status", "正在调用网关…", false);
+    status(doc, "#runtime-llm-probe-status", "正在探测网关…", false);
     try {
       const view = projectLLMProbe(await probeLLMGateway(getSettings()));
-      const result = doc.querySelector("#runtime-llm-probe-result");
-      if (result) result.hidden = false;
-      text(doc, "#runtime-llm-probe-summary", (view.pass ? "通过 · " : "未通过 · ") + view.reasonText);
-      text(doc, "#runtime-llm-probe-model", view.modelActual === "—"
-        ? "—"
-        : `${view.modelActual}（请求 ${view.modelRequested} · 版本 ${view.modelVersion}）`);
-      text(doc, "#runtime-llm-probe-response", view.responseId);
-      text(doc, "#runtime-llm-probe-time", view.checkedAt);
-      status(doc, "#runtime-llm-probe-status", view.pass ? "网关真实调用通过。" : "网关自检未通过。", view.pass);
+      if (view.reachable) {
+        status(doc, "#runtime-llm-probe-status", "已连通 · " + (view.latencyMs ?? "—") + " ms", true);
+      } else {
+        status(doc, "#runtime-llm-probe-status", "未连通：" + (view.reason || "未知原因"), false);
+      }
     } catch (error) {
-      status(doc, "#runtime-llm-probe-status", "自检失败：" + (error?.message || "未知错误"), false);
+      status(doc, "#runtime-llm-probe-status", "探测失败：" + (error?.message || "未知错误"), false);
     } finally {
       if (button) button.disabled = false;
     }
   }
 
   async function refreshRuntimeConfig() {
-    status(doc, "#runtime-config-status", "正在读取…", false);
+    status(doc, "#runtime-config-status", "正在读取运行配置…", false);
     try {
       const view = projectRuntimeConfig(await getRuntimeConfig(getSettings()));
       renderRuntimeLLM(view);
@@ -296,35 +287,45 @@ export function bindAdminConfig({ document: doc = globalThis.document, settings 
       status(doc, "#runtime-config-status", "已读取服务端运行配置。", true);
     } catch (error) {
       status(doc, "#runtime-config-status", "读取失败：" + (error?.message || "未知错误"), false);
-      text(doc, "#runtime-llm-summary", "读取失败");
-      text(doc, "#runtime-notification-summary", "读取失败");
     }
   }
 
-  function disableChannelWrites(targetDoc) {
-    const enabledSelect = targetDoc.querySelector("#admin-channel-enabled");
-    if (enabledSelect) { enabledSelect.disabled = true; enabledSelect.setAttribute("aria-disabled", "true"); }
-    const publishButton = targetDoc.querySelector("#admin-channel-publish");
-    if (publishButton) { publishButton.disabled = true; publishButton.setAttribute("aria-disabled", "true"); }
-  }
-
-  function disableSubscriptionWrites(targetDoc) {
-    const statusSelect = targetDoc.querySelector("#admin-subscription-next-status");
-    if (statusSelect) { statusSelect.disabled = true; statusSelect.setAttribute("aria-disabled", "true"); }
-    const appendButton = targetDoc.querySelector("#admin-subscription-append");
-    if (appendButton) { appendButton.disabled = true; appendButton.setAttribute("aria-disabled", "true"); }
-  }
+  doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => {
+    void refreshRuntimeConfig();
+  });
+  doc.querySelector("#runtime-llm-probe")?.addEventListener("click", () => {
+    void runLLMProbe();
+  });
 
   function getSettings() {
-    try {
-      return typeof settings === "function" ? settings() : settings;
-    } catch {
-      return {};
+    return typeof settings === "function" ? settings() : settings;
+  }
+
+  function disableChannelWrites(doc) {
+    const enabledSelect = doc.querySelector("#admin-channel-enabled");
+    if (enabledSelect) {
+      enabledSelect.disabled = true;
+      enabledSelect.setAttribute("aria-disabled", "true");
+    }
+    const publishButton = doc.querySelector("#admin-channel-publish");
+    if (publishButton) {
+      publishButton.disabled = true;
+      publishButton.setAttribute("aria-disabled", "true");
     }
   }
 
-  doc.querySelector("#runtime-config-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
-  doc.querySelector("#runtime-llm-probe")?.addEventListener("click", () => { void runLLMProbe(); });
-  doc.querySelector("#runtime-notification-refresh")?.addEventListener("click", () => { void refreshRuntimeConfig(); });
+  function disableSubscriptionWrites(doc) {
+    const statusSelect = doc.querySelector("#admin-subscription-next-status");
+    if (statusSelect) {
+      statusSelect.disabled = true;
+      statusSelect.setAttribute("aria-disabled", "true");
+    }
+    const appendButton = doc.querySelector("#admin-subscription-append");
+    if (appendButton) {
+      appendButton.disabled = true;
+      appendButton.setAttribute("aria-disabled", "true");
+    }
+  }
+
   return { refreshRuntimeConfig, runLLMProbe };
 }

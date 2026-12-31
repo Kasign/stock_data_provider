@@ -8,7 +8,7 @@ import (
 
 func TestChannelConfigDigestCanonicalizesRetryableErrorCodeSet(t *testing.T) {
 	snapshot := domain.ChannelConfigSnapshot{
-		ChannelRef: "channel-1", ConfigVersion: 1, ChannelKind: "provider-a", Enabled: true,
+		ChannelRef: "channel-1", ChannelKind: "provider-a", Enabled: true,
 		SecretRef: "secret://notification/provider-a/v1",
 		Capabilities: domain.ChannelCapabilities{
 			SupportsIdempotency:    domain.CapabilityUnknown,

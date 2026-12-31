@@ -62,13 +62,13 @@ type WorkerRuntimeConfig struct {
 	LeaseRecoveryBatchSize         int
 	UnknownReconciliationBatchSize int
 
-	ChannelConfigPageSize    int
-	MaxChannelConfigVersions int
-	TemplateVersionPageSize  int
-	MaxTemplateVersions      int
-	TemplateMaxBytes         int
-	TemplateMaxOutputBytes   int
-	TemplateMaxPayloadDepth  int
+	ChannelConfigPageSize   int
+	MaxChannelConfigs       int
+	TemplatePageSize        int
+	MaxTemplates            int
+	TemplateMaxBytes        int
+	TemplateMaxOutputBytes  int
+	TemplateMaxPayloadDepth int
 }
 
 type eventTypeSet map[string]struct{}
@@ -115,7 +115,7 @@ func NewWorkerRuntime(
 		return nil, fmt.Errorf("notification bootstrap: create channel config repository: %w", err)
 	}
 	channels, err := newChannelRegistry(
-		ctx, channelConfigs, deps.Secrets, deps.WeComDoer, cfg.ChannelConfigPageSize, cfg.MaxChannelConfigVersions,
+		ctx, channelConfigs, deps.Secrets, deps.WeComDoer, cfg.ChannelConfigPageSize, cfg.MaxChannelConfigs,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: load channel registry: %w", err)
@@ -133,22 +133,22 @@ func NewWorkerRuntime(
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template repository: %w", err)
 	}
-	if err := publishInitialTemplates(ctx, templateRepository, templateLimits); err != nil {
-		return nil, fmt.Errorf("notification bootstrap: publish initial templates: %w", err)
+	if err := publishCurrentTemplates(ctx, templateRepository, templateLimits); err != nil {
+		return nil, fmt.Errorf("notification bootstrap: publish current templates: %w", err)
 	}
 	templates, err := template.NewRegistry(templateLimits)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create template registry: %w", err)
 	}
-	if err := loadTemplateVersions(ctx, templateRepository, templates, cfg.TemplateVersionPageSize, cfg.MaxTemplateVersions); err != nil {
-		return nil, fmt.Errorf("notification bootstrap: load template versions: %w", err)
+	if err := loadCurrentTemplates(ctx, templateRepository, templates, cfg.TemplatePageSize, cfg.MaxTemplates); err != nil {
+		return nil, fmt.Errorf("notification bootstrap: load current templates: %w", err)
 	}
 
 	channelSelector, err := storage.NewMySQLFanoutChannelConfigSelector(deps.DB, channelConfigs)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create fanout channel selector: %w", err)
 	}
-	templateSelector, err := storage.NewMySQLFanoutTemplateVersionSelector(deps.DB, templateRepository)
+	templateSelector, err := storage.NewMySQLFanoutTemplateSelector(deps.DB, templateRepository)
 	if err != nil {
 		return nil, fmt.Errorf("notification bootstrap: create fanout template selector: %w", err)
 	}
@@ -301,9 +301,9 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 		cfg.LeaseRecoveryBatchSize < 1 || cfg.LeaseRecoveryBatchSize > 1000 ||
 		cfg.UnknownReconciliationBatchSize < 1 || cfg.UnknownReconciliationBatchSize > 1000 ||
 		cfg.ChannelConfigPageSize < 1 || cfg.ChannelConfigPageSize > 1000 ||
-		cfg.MaxChannelConfigVersions < 1 || cfg.MaxChannelConfigVersions > 10000 ||
-		cfg.TemplateVersionPageSize < 1 || cfg.TemplateVersionPageSize > 1000 ||
-		cfg.MaxTemplateVersions < len(defaultTemplateDefinitions()) || cfg.MaxTemplateVersions > 10000 ||
+		cfg.MaxChannelConfigs < 1 || cfg.MaxChannelConfigs > 10000 ||
+		cfg.TemplatePageSize < 1 || cfg.TemplatePageSize > 1000 ||
+		cfg.MaxTemplates < len(defaultTemplateDefinitions()) || cfg.MaxTemplates > 10000 ||
 		cfg.TemplateMaxBytes < 1 || cfg.TemplateMaxBytes > 1<<20 ||
 		cfg.TemplateMaxOutputBytes < 1 || cfg.TemplateMaxOutputBytes > 1<<20 ||
 		cfg.TemplateMaxPayloadDepth < 1 || cfg.TemplateMaxPayloadDepth > 128 {
@@ -324,47 +324,43 @@ func validateWorkerRuntimeConfig(cfg WorkerRuntimeConfig) error {
 	}.Validate()
 }
 
-func loadTemplateVersions(
+func loadCurrentTemplates(
 	ctx context.Context,
 	repository *storage.MySQLTemplateRepository,
 	registry *template.Registry,
 	pageSize, maximum int,
 ) error {
-	cursor := storage.TemplateVersionCursor{}
+	after := ""
 	loaded := 0
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		refs, next, complete, err := repository.ListVersionRefsPage(ctx, cursor, pageSize)
+		ids, next, complete, err := repository.ListIDsPage(ctx, after, pageSize)
 		if err != nil {
 			return err
 		}
-		if len(refs) > pageSize || loaded+len(refs) > maximum {
-			return errors.New("notification bootstrap: persisted template version count exceeds configured limit")
+		if len(ids) > pageSize || loaded+len(ids) > maximum {
+			return errors.New("notification bootstrap: persisted template count exceeds configured limit")
 		}
-		if len(refs) > 0 {
-			if err := registry.LoadVersionsFromRepository(ctx, repository, refs); err != nil {
+		if len(ids) > 0 {
+			if err := registry.LoadIDsFromRepository(ctx, repository, ids); err != nil {
 				return err
 			}
-			last := refs[len(refs)-1]
-			expected := storage.TemplateVersionCursor{TemplateID: last.TemplateID, Version: last.Version}
-			if next != expected {
-				return errors.New("notification bootstrap: template version cursor does not match page")
+			if next != ids[len(ids)-1] {
+				return errors.New("notification bootstrap: template cursor does not match page")
 			}
 		} else if !complete {
-			return errors.New("notification bootstrap: template version pager made no progress")
+			return errors.New("notification bootstrap: template pager made no progress")
 		}
-		loaded += len(refs)
+		loaded += len(ids)
 		if complete {
 			return nil
 		}
-		if next.TemplateID == "" ||
-			next.TemplateID < cursor.TemplateID ||
-			(next.TemplateID == cursor.TemplateID && next.Version <= cursor.Version) {
-			return errors.New("notification bootstrap: template version cursor did not advance")
+		if next == "" || next <= after {
+			return errors.New("notification bootstrap: template cursor did not advance")
 		}
-		cursor = next
+		after = next
 	}
 }
 
