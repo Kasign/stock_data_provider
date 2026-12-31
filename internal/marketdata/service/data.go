@@ -3126,7 +3126,7 @@ func (s *DataService) DailyBars(ctx context.Context, rawSymbol, start, end strin
 }
 
 // DailyBarsWithCoverageEvidence 返回日线和同一次覆盖率评估使用的日历证据。
-// v1 调用方继续使用 DailyBars，不改变既有返回契约。
+// 现有调用方继续使用 DailyBars，不改变既有返回契约。
 func (s *DataService) DailyBarsWithCoverageEvidence(ctx context.Context, rawSymbol, start, end string, limit int, basis model.AdjustmentBasis) ([]model.DailyBar, bool, []string, DailyBarCoverageEvidence, error) {
 	return s.dailyBarsWithCoverageEvidence(ctx, rawSymbol, start, end, limit, basis)
 }
@@ -5596,7 +5596,7 @@ func applyDailyBarAdjustmentMetadataQualityAt(bars []model.DailyBar, basis model
 // 未列入的 method 必须提供明确 reference date；不能把未知锚点当作通用 HFQ 累积因子。
 func hasVerifiedProviderBackwardAnchor(method string) bool {
 	switch strings.TrimSpace(method) {
-	case "tushare_adj_factor_hfq_v1", "baostock_pct_change":
+	case "tushare_adj_factor_hfq", "baostock_pct_change":
 		return true
 	default:
 		return false

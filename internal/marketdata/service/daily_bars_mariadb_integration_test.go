@@ -200,7 +200,7 @@ func TestDailyBarsRedisCacheHitPersistsPITRevisionToMariaDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal cached daily bars: %v", err)
 	}
-	cacheKey := "md:v5:bars:600522.SH:1990-04-02:1990-04-02:none:1"
+	cacheKey := "md:bars:600522.SH:1990-04-02:1990-04-02:none:1"
 	preloaded := preloadedDailyBarsCache{key: cacheKey, data: payload}
 	providerStub := fakeProvider{name: "must-not-be-called", barsErr: errors.New("unexpected provider call")}
 	svc := NewWithCapabilities(

@@ -500,7 +500,7 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 	}
 	backend := &fakeDataService{
 		currentBars:     []model.DailyBar{current},
-		currentWarnings: nil,
+		currentWarnings: []string{"provider_fallback_used"},
 		currentCoverage: service.DailyBarCoverageEvidence{
 			CalendarRef: "calendar:sha256:test", CalendarQualityStatus: model.QualityValid,
 			ExpectedTradingDays: 1, MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
@@ -577,7 +577,7 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		*current.ExactValues.ChangePercent != exactChangePercent ||
 		current.ExactValues.ChangePercentSourceField != "pct_chg" ||
 		*current.ExactValues.OpenEvidence.SourceFractionDigits != exactScale ||
-		backend.currentWarnings[0] != "bars_truncated_to_limit" {
+		backend.currentWarnings[0] != "provider_fallback_used" {
 		t.Fatal("Application DTO must not alias DataService daily-bar pointers or slices")
 	}
 
