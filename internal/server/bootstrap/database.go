@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -78,11 +77,13 @@ func initializeDatabaseSchema(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("database schema initialization lock was not acquired: %s", lockName)
 	}
 	releaseLock := func() error {
+		conn := lockConn
+		lockConn = nil
 		unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer unlockCancel()
 		var released sql.NullInt64
-		unlockErr := lockConn.QueryRowContext(unlockCtx, "SELECT RELEASE_LOCK(?)", lockName).Scan(&released)
-		closeErr := lockConn.Close()
+		unlockErr := conn.QueryRowContext(unlockCtx, "SELECT RELEASE_LOCK(?)", lockName).Scan(&released)
+		closeErr := conn.Close()
 		if unlockErr != nil {
 			return errors.Join(fmt.Errorf("release database schema initialization lock: %w", unlockErr), closeErr)
 		}
@@ -125,7 +126,6 @@ func initializeDatabaseSchema(ctx context.Context, db *sql.DB) error {
 	if err := releaseLock(); err != nil {
 		return err
 	}
-	lockConn = nil
 	if err := marketdatabootstrap.ValidateSchema(ctx, db); err != nil {
 		return fmt.Errorf("validate final MarketData schema: %w", err)
 	}
