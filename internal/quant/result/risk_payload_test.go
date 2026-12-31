@@ -14,7 +14,7 @@ func decisionWithExplanation() risk.Decision {
 	remediation := "REDUCE_POSITION"
 	return risk.Decision{
 		DecisionID: "risk-decision-explanation-test",
-		Status:     risk.DecisionReject, RuleSetVersion: "risk-rules",
+		Status:     risk.DecisionReject
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: []risk.Reason{{
 			Code: "HARD_GATE", Severity: risk.SeverityBlock, Status: risk.ReasonTriggered,

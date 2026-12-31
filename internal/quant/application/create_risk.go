@@ -73,7 +73,6 @@ type RiskExecutionResult struct {
 	SnapshotRef        string
 	MissingFacts       []risk.TradabilityFact
 	BlockingFacts      []string
-	RuleSetVersion     string
 	InputQualityStatus string
 }
 
@@ -223,7 +222,6 @@ func (service *CreateRiskService) Execute(ctx context.Context, request CreateRis
 		SnapshotRef:        snapshot.SnapshotRef,
 		MissingFacts:       append([]risk.TradabilityFact{}, assessment.Facts.MissingFacts...),
 		BlockingFacts:      append([]string{}, assessment.BlockingFacts...),
-		RuleSetVersion:     decision.RuleSetVersion,
 		InputQualityStatus: qualityStatus,
 		MissingFactReasons: append([]string{}, request.MissingFactReasons...),
 	}, nil

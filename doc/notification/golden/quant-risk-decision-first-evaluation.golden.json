@@ -13,7 +13,6 @@
     "decision_id": "risk_decision_001",
     "previous_status": null,
     "current_status": "unknown",
-    "rule_set_version": "risk.rules.v1",
     "changed_block_reason_codes": [
       "required_data_unavailable"
     ],

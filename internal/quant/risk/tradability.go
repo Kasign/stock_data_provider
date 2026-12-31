@@ -11,16 +11,9 @@ import (
 // 这类错误必须向上传播为规则执行失败 → block + unknown，不能被当作"已核验"。
 var ErrInvalidTradabilityFacts = errors.New("invalid tradability facts")
 
-const (
-	// TradabilityRuleSetVersion 是"可交易性硬门禁"这一规则集切片的版本。
-	// 它只覆盖 unverified-tradability-block 一条硬门禁，不是完整业务风险规则目录：
-	// 其余规则必须来自权威规则来源，量化引擎不得自行猜测阈值或规则。
-	TradabilityRuleSetVersion = "qnt-risk-tradability/1.0.0"
-
-	// TradabilityGateCode 是"可交易性未验证"硬门禁的规则编码。
-	// 语义为 fail-closed：拿不到可信的 ST/停牌/涨跌停/可成交量事实时，不得放行。
-	TradabilityGateCode = "tradability_unverified"
-)
+// TradabilityGateCode 是"可交易性未验证"硬门禁的规则编码。
+// 语义为 fail-closed：拿不到可信的 ST/停牌/涨跌停/可成交量事实时，不得放行。
+const TradabilityGateCode = "tradability_unverified"
 
 // TradabilityFact 是可交易性判定所需的单项事实。取值封闭，新增事实必须同步标签表，
 // 否则评估会 fail-closed，避免"新事实被静默忽略后仍判为已验证"。
@@ -43,8 +36,7 @@ type TradabilityFacts struct {
 }
 
 // TradabilityGateInput 是评估可交易性门禁的输入。
-// 刻意不包含 Status 与 RuleSetVersion：决策状态只能由规则结论聚合得出，
-// 规则集版本由本包固定，调用方无法指定，因此不存在评分或 LLM 覆盖入口。
+// 刻意不包含 Status、评分或模型建议：决策状态只能由规则结论聚合得出，调用方不能覆盖门禁结果。
 type TradabilityGateInput struct {
 	DecisionID  string
 	EvaluatedAt string
@@ -57,7 +49,6 @@ type TradabilityGateInput struct {
 // 单条 block 规则且 Required=true，满足 RuleSet.Validate 的"所有 block 必须 required"。
 func TradabilityRuleSet() RuleSet {
 	return RuleSet{
-		Version: TradabilityRuleSetVersion,
 		Rules: []RuleDefinition{
 			{Code: TradabilityGateCode, Severity: SeverityBlock, Required: true},
 		},
@@ -70,7 +61,6 @@ func TradabilityRuleSet() RuleSet {
 func EvaluateTradabilityGate(ctx context.Context, input TradabilityGateInput) (Decision, error) {
 	return EvaluateRuleSet(ctx, TradabilityRuleSet(), DecisionInput{
 		DecisionID:     input.DecisionID,
-		RuleSetVersion: TradabilityRuleSetVersion,
 		EvaluatedAt:    input.EvaluatedAt,
 		SystemAsOf:     input.SystemAsOf,
 		InputRefs:      input.InputRefs,

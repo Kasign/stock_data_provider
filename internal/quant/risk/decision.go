@@ -54,7 +54,6 @@ type Reason struct {
 type Decision struct {
 	DecisionID     string         `json:"decision_id"`
 	Status         DecisionStatus `json:"status"`
-	RuleSetVersion string         `json:"rule_set_version"`
 	EvaluatedAt    string         `json:"evaluated_at"`
 	SystemAsOf     string         `json:"system_as_of"`
 	Reasons        []Reason       `json:"reasons"`
@@ -63,7 +62,7 @@ type Decision struct {
 
 // Validate 校验 DTO 结构、Reason 唯一性、时间先后和 status 聚合结果，防止绕过 NewDecision 构造入口。
 func (d Decision) Validate() error {
-	if !nonBlank(d.DecisionID) || !nonBlank(d.RuleSetVersion) ||
+	if !nonBlank(d.DecisionID) ||
 		!validDecisionStatus(d.Status) ||
 		!canonicalUTCTimestamp(d.EvaluatedAt) ||
 		!canonicalUTCTimestamp(d.SystemAsOf) ||

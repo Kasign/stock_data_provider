@@ -15,8 +15,7 @@ import (
 //
 // 该 Payload 是 Quant 模块拥有的 Stage Output 业务结构，由 Researchflow FLOW-CTR-004
 // Output Registry 注册；它不是 QuantResult，也不归 QNT-CTR-003/004。
-// 规则集 qnt-risk-tradability/1.0.0 仍只有一条 block 规则。4.0.0 允许只输出真实创建成功的
-// 快照/授权引用，引用按成对顺序排列；旧 1.0.0/2.0.0/3.0.0 保持冻结。
+// 当前可交易性规则只有一条 block 规则。Payload 只输出真实创建成功的快照/授权引用，引用按成对顺序排列。
 const (
 	RiskStageCode  = "quant.risk"
 	RiskOutputType = "quant.risk_result"
@@ -66,7 +65,6 @@ type RiskOutput struct {
 // quality_status 是输入事实的质量，decision_status 是结论；两者分开表达，
 // 避免"输入降级"被读成"结论不确定"，也避免"结论拒绝"被读成"输入有问题"。
 type RiskQualitySummary struct {
-	RuleSetVersion     string   `json:"rule_set_version"`
 	QualityStatus      string   `json:"quality_status"`
 	DecisionStatus     string   `json:"decision_status"`
 	ResultStatus       string   `json:"result_status"`
@@ -82,8 +80,7 @@ func ValidateRiskStageOutputJSON(payload []byte) error {
 	if err := decoder.Decode(&output); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if !riskStageResultIDPattern.MatchString(output.ResultID) ||
-		output.RuleSetVersion != risk.TradabilityRuleSetVersion {
+	if !riskStageResultIDPattern.MatchString(output.ResultID) {
 		return ErrInvalidRiskStageOutput
 	}
 	if err := output.Decision.Validate(); err != nil {
@@ -186,8 +183,7 @@ func ValidateRiskQualitySummaryJSON(payload []byte) error {
 	if err := decoder.Decode(&summary); err != nil || ensureJSONEOF(decoder) != nil {
 		return ErrInvalidRiskStageOutput
 	}
-	if summary.RuleSetVersion != risk.TradabilityRuleSetVersion ||
-		(summary.QualityStatus != "valid" && summary.QualityStatus != "degraded") {
+	if summary.QualityStatus != "valid" && summary.QualityStatus != "degraded" {
 		return ErrInvalidRiskStageOutput
 	}
 	if err := validateRiskFactLists(summary.MissingFacts, summary.BlockingFacts); err != nil {

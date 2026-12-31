@@ -210,7 +210,6 @@ func (adapter *RiskAdapter) Execute(
 		return RiskOutput{}, RiskQualitySummary{}, err
 	}
 	quality := RiskQualitySummary{
-		RuleSetVersion:     execution.RuleSetVersion,
 		QualityStatus:      execution.Manifest.QualityStatus,
 		DecisionStatus:     string(execution.Decision.Status),
 		ResultStatus:       execution.Manifest.ResultStatus,

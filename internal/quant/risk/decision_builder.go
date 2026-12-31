@@ -5,7 +5,6 @@ import "encoding/json"
 // DecisionInput 是构造 RiskDecision 所需的调用方事实；Status 不允许由调用方指定。
 type DecisionInput struct {
 	DecisionID     string
-	RuleSetVersion string
 	EvaluatedAt    string
 	SystemAsOf     string
 	Reasons        []Reason
@@ -27,7 +26,6 @@ func NewDecision(input DecisionInput) (Decision, error) {
 	decision := Decision{
 		DecisionID:     input.DecisionID,
 		Status:         AggregateStatus(reasons),
-		RuleSetVersion: input.RuleSetVersion,
 		EvaluatedAt:    input.EvaluatedAt,
 		SystemAsOf:     input.SystemAsOf,
 		Reasons:        reasons,

@@ -19,7 +19,7 @@ func TestEvaluateRuleSetExecutesInDeclarationOrderAndBuildsDecision(t *testing.T
 			return Reason{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{"snapshot:2"}}, nil
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestEvaluateRuleSetUsesImmutableExecutionSnapshot(t *testing.T) {
 	evaluators["TRADING_STATUS"] = func(context.Context) (Reason, error) {
 		return Reason{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}}, nil
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput("risk-2026.11.1", nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatalf("EvaluateRuleSet() error = %v", err)
 	}
@@ -58,7 +58,7 @@ func TestEvaluateRuleSetMissingRequiredEvaluatorFailsClosed(t *testing.T) {
 			return Reason{Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "输入质量合格", EvidenceRefs: []string{}}, nil
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestEvaluateRuleSetRequiredEvaluatorErrorFailsClosed(t *testing.T) {
 			return Reason{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}}, nil
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestEvaluateRuleSetEvaluatorPanicFailsClosed(t *testing.T) {
 			return Reason{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}}, nil
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestEvaluateRuleSetOptionalEvaluatorPanicIsDiagnosticOnly(t *testing.T) {
 			panic("optional panic detail")
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestEvaluateRuleSetOptionalEvaluatorPanicIsDiagnosticOnly(t *testing.T) {
 func TestEvaluateRuleSetRejectsUnknownEvaluatorAndMismatchedResult(t *testing.T) {
 	set := validRuleSet()
 	unknown := map[string]RuleEvaluator{"NOT_REGISTERED": func(context.Context) (Reason, error) { return Reason{}, nil }}
-	if _, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), unknown); !errors.Is(err, ErrRuleCoverage) {
+	if _, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), unknown); !errors.Is(err, ErrRuleCoverage) {
 		t.Fatalf("unknown evaluator error = %v, want ErrRuleCoverage", err)
 	}
 
@@ -151,7 +151,7 @@ func TestEvaluateRuleSetRejectsUnknownEvaluatorAndMismatchedResult(t *testing.T)
 			return Reason{Code: "OTHER", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "不匹配", EvidenceRefs: []string{}}, nil
 		},
 	}
-	if _, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), mismatch); !errors.Is(err, ErrRuleCoverage) {
+	if _, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), mismatch); !errors.Is(err, ErrRuleCoverage) {
 		t.Fatalf("mismatched result error = %v, want ErrRuleCoverage", err)
 	}
 }
@@ -160,7 +160,7 @@ func TestEvaluateRuleSetHonorsCancellation(t *testing.T) {
 	set := validRuleSet()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := EvaluateRuleSet(ctx, set, decisionInput(set.Version, nil), nil); !errors.Is(err, context.Canceled) {
+	if _, err := EvaluateRuleSet(ctx, set, decisionInput(nil), nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want context.Canceled", err)
 	}
 }
@@ -178,7 +178,7 @@ func TestEvaluateRuleSetOptionalEvaluatorErrorIsDiagnosticOnly(t *testing.T) {
 			return Reason{}, errors.New("optional evaluator unavailable")
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestEvaluateRuleSetStopsWhenContextIsCancelledDuringEvaluation(t *testing.T
 			return Reason{Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "输入质量合格", EvidenceRefs: []string{}}, nil
 		},
 	}
-	if _, err := EvaluateRuleSet(ctx, set, decisionInput(set.Version, nil), evaluators); !errors.Is(err, context.Canceled) {
+	if _, err := EvaluateRuleSet(ctx, set, decisionInput(nil), evaluators); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want context.Canceled", err)
 	}
 }
@@ -220,7 +220,7 @@ func TestEvaluateRuleSetSnapshotsReturnedEvidenceRefs(t *testing.T) {
 			return Reason{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}}, nil
 		},
 	}
-	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(set.Version, nil), evaluators)
+	decision, err := EvaluateRuleSet(context.Background(), set, decisionInput(nil), evaluators)
 	if err != nil {
 		t.Fatalf("EvaluateRuleSet() error = %v", err)
 	}

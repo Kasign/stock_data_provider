@@ -6,7 +6,7 @@
 
 ## 字段与约束
 
-- Decision：decision_id、status、rule_set_version、evaluated_at、system_as_of、reasons、input_refs。
+- Decision：decision_id、status、evaluated_at、system_as_of、reasons、input_refs。
 - status：pass、reject、unknown。
 - Reason：code、severity、status、safe_message、evidence_refs。
 - severity：block、warn、info；Reason status：triggered、not_triggered、unknown。
@@ -27,7 +27,7 @@ Go 强类型 DTO、单元测试、Draft 2020-12 Schema 编译测试和 Golden �
 
 旧 Analysis 链的 `tradabilityChecker` 对每条候选恒 `Allowed=false`（未提供可信的 ST/停牌/涨跌停/可成交量），这是**事实门禁**而非阈值规则，因此可以在不发明业务规则的前提下正式化：
 
-- 新增 `internal/quant/risk/tradability.go`：规则集 `qnt-risk-tradability/1.0.0`，规则 `tradability_unverified`（`block` + `required`）；四类事实封闭枚举与旧链理由一一对应。
+- 新增 `internal/quant/risk/tradability.go`：当前可交易性规则集合，规则 `tradability_unverified`（`block` + `required`）；四类事实封闭枚举与旧链理由一一对应。
 - 结论：事实未验证 → `block + triggered` → `reject`；声明已验证但缺证据引用/证据非法/表外事实 → `block + unknown` → `unknown`。两条路径都不产生 `pass`。
-- 不可覆盖由结构保证：门禁输入不含 Status、RuleSetVersion、评分或模型建议；规则集版本由门禁函数固定注入；`Decision.Status` 只能由 `AggregateStatus` 推导。
+- 不可覆盖由结构保证：门禁输入不含 Status、评分或模型建议；当前规则集合由 Quant 代码定义，调用方不能指定或覆盖；`Decision.Status` 只能由 `AggregateStatus` 推导。
 - 本切片不改变 QNT-CTR-004 契约（仍 `frozen`，未新增字段）；也不代表 QNT-010 完整规则目录就位——其余规则、`Signal` 输入与真实事实读取仍待前置，见 `doc/quant/09-risk-tradability硬门禁切片与前置.md`。

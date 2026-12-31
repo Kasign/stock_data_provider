@@ -6,7 +6,6 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "rule_set_version",
     "quality_status",
     "decision_status",
     "result_status",
@@ -15,9 +14,6 @@
     "missing_fact_reasons"
   ],
   "properties": {
-    "rule_set_version": {
-      "const": "qnt-risk-tradability/1.0.0"
-    },
     "quality_status": {
       "type": "string",
       "enum": [

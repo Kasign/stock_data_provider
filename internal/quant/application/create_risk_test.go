@@ -175,9 +175,6 @@ func TestCreateRiskServiceProducesTraceableRejection(t *testing.T) {
 	if execution.Manifest.QualityStatus != "degraded" {
 		t.Fatalf("manifest quality_status = %q, want degraded because price_limit is missing", execution.Manifest.QualityStatus)
 	}
-	if execution.RuleSetVersion != risk.TradabilityRuleSetVersion {
-		t.Fatalf("rule set version = %q", execution.RuleSetVersion)
-	}
 	if len(execution.MissingFacts) != 1 ||
 		execution.MissingFacts[0] != risk.TradabilityFactPriceLimit {
 		t.Fatalf("missing facts = %v", execution.MissingFacts)

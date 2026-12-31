@@ -7,7 +7,6 @@ import (
 
 func validRuleSet() RuleSet {
 	return RuleSet{
-		Version: "risk-2026.11.1",
 		Rules: []RuleDefinition{
 			{Code: "INPUT_QUALITY", Severity: SeverityBlock, Required: true},
 			{Code: "TRADING_STATUS", Severity: SeverityBlock, Required: true},
@@ -17,9 +16,9 @@ func validRuleSet() RuleSet {
 	}
 }
 
-func decisionInput(version string, reasons []Reason) DecisionInput {
+func decisionInput(reasons []Reason) DecisionInput {
 	return DecisionInput{
-		DecisionID: "risk-decision-ruleset-001", RuleSetVersion: version,
+		DecisionID: "risk-decision-ruleset-001", 
 		EvaluatedAt: "2026-11-09T01:00:00Z", SystemAsOf: "2026-11-09T00:59:00Z",
 		Reasons: reasons, InputRefs: []string{"quant_result:ruleset:001"},
 	}
@@ -27,7 +26,7 @@ func decisionInput(version string, reasons []Reason) DecisionInput {
 
 func TestBuildDecisionForRuleSetPassRequiresEveryRequiredRule(t *testing.T) {
 	set := validRuleSet()
-	input := decisionInput(set.Version, []Reason{
+	input := []Reason{
 		{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}},
 		{Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "输入质量合格", EvidenceRefs: []string{}},
 	})
@@ -46,7 +45,7 @@ func TestBuildDecisionForRuleSetPassRequiresEveryRequiredRule(t *testing.T) {
 
 func TestBuildDecisionForRuleSetMissingRequiredRuleFailsClosed(t *testing.T) {
 	set := validRuleSet()
-	input := decisionInput(set.Version, []Reason{
+	input := []Reason{
 		{Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "输入质量合格", EvidenceRefs: []string{}},
 	})
 	decision, err := BuildDecisionForRuleSet(set, input)
@@ -76,28 +75,21 @@ func TestBuildDecisionForRuleSetRejectsUnknownDuplicateAndMismatchedResults(t *t
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := BuildDecisionForRuleSet(set, decisionInput(set.Version, tt.reasons)); !errors.Is(err, ErrRuleCoverage) {
+			if _, err := BuildDecisionForRuleSet(set, tt.reasons)); !errors.Is(err, ErrRuleCoverage) {
 				t.Fatalf("error = %v, want ErrRuleCoverage", err)
 			}
 		})
 	}
 }
 
-func TestBuildDecisionForRuleSetRejectsVersionMismatch(t *testing.T) {
-	set := validRuleSet()
-	if _, err := BuildDecisionForRuleSet(set, decisionInput("risk-2026.11.2", nil)); !errors.Is(err, ErrInvalidRuleSet) {
-		t.Fatalf("error = %v, want ErrInvalidRuleSet", err)
-	}
-}
-
 func TestRuleSetRejectsDuplicateAndRuleSetsWithoutRequiredBlock(t *testing.T) {
 	tests := []RuleSet{
-		{Version: "1.0.0", Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock}, {Code: "A", Severity: SeverityBlock}}},
-		{Version: "1.0.0", Rules: []RuleDefinition{{Code: "A", Severity: SeverityWarn, Required: true}}},
-		{Version: "1.0.0", Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock, Required: false}, {Code: "B", Severity: SeverityBlock, Required: true}}},
-		{Version: "1.0.0", Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock, Required: false}, {Code: "B", Severity: SeverityBlock, Required: true}}},
-		{Version: "1.0.0", Rules: []RuleDefinition{{Code: "A", Severity: "critical"}}},
-		{Version: "1.0.0"},
+		{Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock}, {Code: "A", Severity: SeverityBlock}}},
+		{Rules: []RuleDefinition{{Code: "A", Severity: SeverityWarn, Required: true}}},
+		{Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock, Required: false}, {Code: "B", Severity: SeverityBlock, Required: true}}},
+		{Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock, Required: false}, {Code: "B", Severity: SeverityBlock, Required: true}}},
+		{Rules: []RuleDefinition{{Code: "A", Severity: "critical"}}},
+		{},
 	}
 	for i, set := range tests {
 		if err := set.Validate(); !errors.Is(err, ErrInvalidRuleSet) {
@@ -108,7 +100,6 @@ func TestRuleSetRejectsDuplicateAndRuleSetsWithoutRequiredBlock(t *testing.T) {
 
 func TestRuleSetAllowsRequiredNonBlockRulesWhenBlockGateExists(t *testing.T) {
 	set := RuleSet{
-		Version: "risk-1",
 		Rules: []RuleDefinition{
 			{Code: "HARD_GATE", Severity: SeverityBlock, Required: true},
 			{Code: "REQUIRED_WARNING", Severity: SeverityWarn, Required: true},
@@ -117,7 +108,7 @@ func TestRuleSetAllowsRequiredNonBlockRulesWhenBlockGateExists(t *testing.T) {
 	if err := set.Validate(); err != nil {
 		t.Fatalf("Validate() rejected a required warning alongside a hard gate: %v", err)
 	}
-	decision, err := BuildDecisionForRuleSet(set, decisionInput(set.Version, []Reason{
+	decision, err := BuildDecisionForRuleSet(set, []Reason{
 		{Code: "HARD_GATE", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "硬门禁未触发", EvidenceRefs: []string{}},
 	}))
 	if err != nil {
@@ -131,7 +122,7 @@ func TestRuleSetAllowsRequiredNonBlockRulesWhenBlockGateExists(t *testing.T) {
 
 func TestBuildDecisionForRuleSetAllowsMissingOptionalRule(t *testing.T) {
 	set := validRuleSet()
-	input := decisionInput(set.Version, []Reason{
+	input := []Reason{
 		{Code: "INPUT_QUALITY", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "输入质量合格", EvidenceRefs: []string{}},
 		{Code: "TRADING_STATUS", Severity: SeverityBlock, Status: ReasonNotTriggered, SafeMessage: "交易状态正常", EvidenceRefs: []string{}},
 	})
@@ -144,25 +135,17 @@ func TestBuildDecisionForRuleSetAllowsMissingOptionalRule(t *testing.T) {
 	}
 }
 
-func TestRuleSetRejectsNonCanonicalIdentities(t *testing.T) {
-	tests := []RuleSet{
-		{Version: " risk-1", Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock}}},
-		{Version: "risk-1 ", Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock}}},
-		{Version: "risk-1", Rules: []RuleDefinition{{Code: " A", Severity: SeverityBlock}}},
-		{Version: "risk-1", Rules: []RuleDefinition{{Code: "A ", Severity: SeverityBlock}}},
-		{Version: "risk-1", Rules: []RuleDefinition{{Code: string([]byte{0xff}), Severity: SeverityBlock}}},
-		{Version: string([]byte{0xff}), Rules: []RuleDefinition{{Code: "A", Severity: SeverityBlock}}},
-	}
-	for i, set := range tests {
+func TestRuleSetRejectsNonCanonicalRuleCodes(t *testing.T) {
+	for _, code := range []string{" A", "A ", string([]byte{0xff})} {
+		set := RuleSet{Rules: []RuleDefinition{{Code: code, Severity: SeverityBlock, Required: true}}}
 		if err := set.Validate(); !errors.Is(err, ErrInvalidRuleSet) {
-			t.Errorf("case %d: Validate() error = %v, want ErrInvalidRuleSet", i, err)
+			t.Errorf("code %q: Validate() error = %v, want ErrInvalidRuleSet", code, err)
 		}
 	}
 }
 
 func TestRuleSetRejectsOptionalBlockGate(t *testing.T) {
 	set := RuleSet{
-		Version: "risk-1",
 		Rules: []RuleDefinition{
 			{Code: "MANDATORY_GATE", Severity: SeverityBlock, Required: true},
 			{Code: "OPTIONAL_GATE", Severity: SeverityBlock, Required: false},

@@ -35,10 +35,6 @@ func EvaluateRuleSet(
 	if err := set.Validate(); err != nil {
 		return Decision{}, err
 	}
-	if input.RuleSetVersion != set.Version {
-		return Decision{}, fmt.Errorf("%w: decision version does not match rule set", ErrInvalidRuleSet)
-	}
-
 	known := make(map[string]RuleDefinition, len(set.Rules))
 	for _, rule := range set.Rules {
 		known[rule.Code] = rule

@@ -13,7 +13,6 @@
   "payload": {
     "decision_id": "risk-decision-001",
     "status": "reject",
-    "rule_set_version": "risk-rules.v7",
     "evaluated_at": "2026-11-09T01:00:00Z",
     "system_as_of": "2026-11-09T00:59:00Z",
     "reasons": [

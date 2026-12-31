@@ -28,7 +28,6 @@ func validRiskStageOutput() RiskOutput {
 		Decision: risk.Decision{
 			DecisionID:     "risk_decision_1",
 			Status:         risk.DecisionReject,
-			RuleSetVersion: risk.TradabilityRuleSetVersion,
 			EvaluatedAt:    "2026-11-25T15:00:00Z",
 			SystemAsOf:     "2026-11-25T15:00:00Z",
 			Reasons: []risk.Reason{{
@@ -67,7 +66,6 @@ func TestRiskStageOutputRejectsTampering(t *testing.T) {
 	authorizationRef := "data_authorization:opaque-token"
 	for name, mutate := range map[string]func(*RiskOutput){
 		"result id":           func(output *RiskOutput) { output.ResultID = "quant_result:sha256:short" },
-		"rule set version":    func(output *RiskOutput) { output.RuleSetVersion = "qnt-risk-tradability/9.9.9" },
 		"result status":       func(output *RiskOutput) { output.ResultStatus = "completed" },
 		"evaluated at":        func(output *RiskOutput) { output.EvaluatedAt = "2026-11-25T15:00:01Z" },
 		"reason status":       func(output *RiskOutput) { output.Reasons[0].Status = risk.ReasonNotTriggered },
@@ -124,7 +122,6 @@ func TestRiskStageOutputRejectsUnknownFields(t *testing.T) {
 
 func TestRiskQualitySummaryContract(t *testing.T) {
 	valid := RiskQualitySummary{
-		RuleSetVersion: risk.TradabilityRuleSetVersion,
 		QualityStatus:  "degraded", DecisionStatus: "reject", ResultStatus: "rejected",
 		MissingFacts: []string{"price_limit"}, MissingFactReasons: []string{}, BlockingFacts: []string{},
 	}
@@ -138,7 +135,6 @@ func TestRiskQualitySummaryContract(t *testing.T) {
 	for name, mutate := range map[string]func(*RiskQualitySummary){
 		"quality status":                   func(summary *RiskQualitySummary) { summary.QualityStatus = "unknown" },
 		"missing facts with valid quality": func(summary *RiskQualitySummary) { summary.QualityStatus = "valid" },
-		"rule set version":                 func(summary *RiskQualitySummary) { summary.RuleSetVersion = "other/1.0.0" },
 		"result status":                    func(summary *RiskQualitySummary) { summary.ResultStatus = "completed" },
 		"pass with missing facts": func(summary *RiskQualitySummary) {
 			summary.DecisionStatus = "pass"

@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// RuleDefinition 声明一个版本化规则集中的规则身份和严重级别。
+// RuleDefinition 声明当前规则集合中的规则身份和严重级别。
 // Required 表示该规则必须在每次评估中产生结论；所有 block 硬门禁都必须是 required。
 type RuleDefinition struct {
 	Code     string
@@ -14,10 +14,9 @@ type RuleDefinition struct {
 	Required bool
 }
 
-// RuleSet 是一次风险评估使用的显式规则清单；Version 必须与 Decision.RuleSetVersion 一致。
+// RuleSet 是一次风险评估使用的显式规则清单；只包含当前执行所需的规则清单。
 type RuleSet struct {
-	Version string
-	Rules   []RuleDefinition
+	Rules []RuleDefinition
 }
 
 // cloneRuleSet 在执行入口创建规则定义快照，避免回调修改调用方持有的 Rules 切片后改变本次评估语义。
@@ -27,10 +26,9 @@ func cloneRuleSet(source RuleSet) RuleSet {
 	return cloned
 }
 
-// Validate 校验规则集自身的身份、规则唯一性和必需硬门禁约束。
-// 版本和规则编码必须是有效 UTF-8、非空且无首尾空白，避免同一逻辑身份出现多种文本表示。
+// Validate 校验规则唯一性和必需硬门禁约束。
 func (set RuleSet) Validate() error {
-	if !canonicalIdentity(set.Version) || len(set.Rules) == 0 {
+	if len(set.Rules) == 0 {
 		return ErrInvalidRuleSet
 	}
 	seen := make(map[string]struct{}, len(set.Rules))

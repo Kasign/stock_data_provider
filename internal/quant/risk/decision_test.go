@@ -13,7 +13,6 @@ func sampleDecision() Decision {
 	return Decision{
 		DecisionID:     "risk-decision-001",
 		Status:         DecisionUnknown,
-		RuleSetVersion: "1.0.0",
 		EvaluatedAt:    "2026-11-09T01:00:00Z",
 		SystemAsOf:     "2026-11-09T00:59:00Z",
 		Reasons: []Reason{{
@@ -51,12 +50,10 @@ func TestDecisionValidateRejectsInvalidFields(t *testing.T) {
 	cases := map[string]func(*Decision){
 		"missing decision id":           func(d *Decision) { d.DecisionID = "" },
 		"decision id padded":            func(d *Decision) { d.DecisionID = " risk-decision-001 " },
-		"rule version padded":           func(d *Decision) { d.RuleSetVersion = " 1.0.0 " },
 		"input ref padded":              func(d *Decision) { d.InputRefs = []string{" quant_result:001 "} },
 		"reason code padded":            func(d *Decision) { d.Reasons[0].Code = " INPUT_QUALITY_UNKNOWN " },
 		"safe message padded":           func(d *Decision) { d.Reasons[0].SafeMessage = " 输入质量无法确认 " },
 		"evidence ref padded":           func(d *Decision) { d.Reasons[0].EvidenceRefs = []string{" evidence:quality:001 "} },
-		"missing rule version":          func(d *Decision) { d.RuleSetVersion = "" },
 		"nil reasons":                   func(d *Decision) { d.Reasons = nil },
 		"empty reasons":                 func(d *Decision) { d.Reasons = []Reason{} },
 		"duplicate reason code":         func(d *Decision) { d.Reasons = append(d.Reasons, d.Reasons[0]) },
@@ -74,7 +71,6 @@ func TestDecisionValidateRejectsInvalidFields(t *testing.T) {
 		"non canonical time":            func(d *Decision) { d.SystemAsOf = "2026-11-09T00:59:00.000Z" },
 		"invalid calendar date":         func(d *Decision) { d.EvaluatedAt = "2026-02-30T01:00:00Z" },
 		"invalid UTF-8 decision id":     func(d *Decision) { d.DecisionID = string([]byte{0xff}) },
-		"invalid UTF-8 rule version":    func(d *Decision) { d.RuleSetVersion = string([]byte{0xff}) },
 		"invalid UTF-8 input ref":       func(d *Decision) { d.InputRefs = []string{string([]byte{0xff})} },
 		"invalid UTF-8 reason code":     func(d *Decision) { d.Reasons[0].Code = string([]byte{0xff}) },
 		"invalid UTF-8 safe message":    func(d *Decision) { d.Reasons[0].SafeMessage = string([]byte{0xff}) },

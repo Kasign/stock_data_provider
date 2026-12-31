@@ -1,11 +1,10 @@
 # Risk 可交易性规则：当前实现与 Run 级硬门禁边界
 
-- 最后核验：2026-11-30
+- 最后核验：2026-12-31
 - 核验分支：`repair_all`
 - 适用范围：Quant Risk Facade、Risk Stage、Data 授权事实快照
 - 当前代码入口：
   - `internal/quant/risk/tradability.go`
-  - `internal/quant/risk/catalog.go`
   - `internal/quant/application/create_risk.go`
   - `internal/quant/stage/risk.go`
   - `internal/server/bootstrap/quant_risk_stage.go`
@@ -23,7 +22,7 @@
 - Risk Stage Adapter：先创建 Data 授权快照，再将快照引用交给 Quant Facade；Quant 不直接访问 Provider 或 Data Repository。
 - Server 组合适配器：分别桥接交易状态、盘口和涨跌停池三类 Data 授权快照。
 - Output Registry：注册 Risk Stage Output 与 Quality Summary 的 Schema/Validator。
-- Workflow Template：注册 `quant.risk@1.0.0`，包含一个必需 Risk Stage。
+- Workflow Template：当前 Researchflow Template 注册并执行 `quant.risk` Stage。
 
 因此，“Risk Stage 尚未装配”或“没有 Signal 所以 Risk 没有生产调用入口”已不是当前状态，不得继续作为卡点。
 
@@ -41,10 +40,8 @@ Risk 只消费 Data 创建并授权读取的事实快照：
 
 ## 3. 门禁判定规则
 
-当前已发布规则集：
+当前规则集合合由 Quant 代码直接定义并执行，不通过版本目录选择：
 
-- 规则目录：`qnt-risk-catalog/1.0.0`
-- 规则集：`qnt-risk-tradability/1.0.0`
 - 规则编码：`tradability_unverified`
 - 严重级别：`block`
 - 必需规则：`true`
@@ -55,9 +52,9 @@ Risk 只消费 Data 创建并授权读取的事实快照：
 2. 事实缺失、涨跌停池不完整或证据不可用时，不能将未知解释为可交易，门禁不放行。
 3. 已知风险警示、停牌、退市风险/退市整理、非交易日或触及涨跌停等阻断事实会阻止放行。
 4. 规则执行失败、事实结构非法或证据引用无效时，结果不得被转换成 `pass`。
-5. 规则集不接受评分、LLM 输出或调用方传入的 Status；决策状态由规则评估和聚合逻辑生成。
+5. 规则集合不接受评分、LLM 输出或调用方传入的 Status；决策状态由规则评估和聚合逻辑生成。
 
-规则目录只发布有明确依据的规则。集中度、流动性阈值、波动率和行业暴露等尚无权威规则依据的项目保持 Pending，不由 Quant 自行猜测阈值。
+集中度、流动性阈值、波动率和行业暴露等尚无权威规则依据的项目暂不执行，不由 Quant 自行猜测阈值，也不维护无实际消费者的待发布规则目录。
 
 ## 4. PIT 与时间绑定
 
@@ -75,7 +72,7 @@ Risk 只消费 Data 创建并授权读取的事实快照：
 - **Risk Stage**：评估完成且成功持久化时，Stage 可以成功并携带 `pass` 或 `reject` 结果；`unknown` 或规则执行失败不能伪装成正常评估输出。
 - **Researchflow Run**：由 Workflow 自身的 Stage 传播、终态和 Finalizer 规则决定，不等于 RiskDecision 是否放行。
 
-当前 `quant.risk@1.0.0` 明确设置 `RequiresHardRiskGate=false`。这表示 RiskDecision 是研究结果中的硬规则判断，不会被绑定为 Researchflow Run 的终态硬门禁。不得仅凭 `severity=block` 推断它已经接入 Run 级 HardRiskGateRegistry。
+当前 Researchflow Template 明确设置 `RequiresHardRiskGate=false`。这表示 RiskDecision 是研究结果中的硬规则判断，不会被绑定为 Researchflow Run 的终态硬门禁。不得仅凭 `severity=block` 推断它已经接入 Run 级 HardRiskGateRegistry。
 
 当前模板对 Risk Stage 的拒绝结果采用“评估完成、结果为 reject”的语义；不能把业务拒绝误报成 Stage 执行故障，也不能把 Run 成功解释为允许交易。
 
@@ -87,7 +84,7 @@ Risk 只消费 Data 创建并授权读取的事实快照：
 2. Data 三类授权快照的 MariaDB 持久化、授权拒绝、PIT 边界和并发读写集成验收。
 3. 盘中盘口 15 分钟时效与收盘后交易日/收盘时点约束的真实样本验证。
 4. Risk 的 pass、reject、unknown/失败路径及 Manifest、Payload、Quality Summary 的端到端一致性。
-5. 规则目录发布、未发布规则拒绝加载和版本变更的审计证据。
+5. 当前规则定义、必需规则覆盖、未知事实 fail-closed 及非法证据拒绝路径的测试证据。
 6. Run 级 HardRiskGate 是否需要启用，应作为独立架构决议处理；不得通过修改当前 `RequiresHardRiskGate` 标志暗中改变 Run 终态语义。
 
 ## 7. 验收边界

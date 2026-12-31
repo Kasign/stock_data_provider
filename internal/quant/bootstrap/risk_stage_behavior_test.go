@@ -54,7 +54,6 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			Decision: risk.Decision{
 				DecisionID:     "risk_decision_1",
 				Status:         risk.DecisionReject,
-				RuleSetVersion: risk.TradabilityRuleSetVersion,
 				EvaluatedAt:    "2026-11-25T15:00:00Z",
 				SystemAsOf:     "2026-11-25T15:00:00Z",
 				Reasons: []risk.Reason{{
@@ -66,7 +65,6 @@ func validQuantRiskStageAdapterStub() *quantRiskStageAdapterStub {
 			},
 		},
 		quality: quantstage.RiskQualitySummary{
-			RuleSetVersion: risk.TradabilityRuleSetVersion,
 			QualityStatus:  "valid", DecisionStatus: "reject", ResultStatus: "rejected",
 			MissingFacts: []string{}, MissingFactReasons: []string{}, BlockingFacts: []string{"risk_warning_status"},
 		},

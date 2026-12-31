@@ -23,7 +23,7 @@ func TestRiskDecisionGoldenMatchesSchema(t *testing.T) {
 // 接纳权威 Decision 的四个解释字段。
 func TestRiskDecisionSchemaAcceptsExplanationFields(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
-	valid := `{"decision_id":"risk-decision-test","status":"reject","rule_set_version":"risk-rules-2026-11","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"HARD_GATE","severity":"block","status":"triggered","safe_message":"blocked","evidence_refs":[],"rule_ref":"rule:hard_gate","observed_value":12.5,"expected_range":"0-10","remediation_code":"REDUCE"}],"input_refs":[]}`
+	valid := `{"decision_id":"risk-decision-test","status":"reject","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"HARD_GATE","severity":"block","status":"triggered","safe_message":"blocked","evidence_refs":[],"rule_ref":"rule:hard_gate","observed_value":12.5,"expected_range":"0-10","remediation_code":"REDUCE"}],"input_refs":[]}`
 	if err := validateJSONSchemaInstance(schema, []byte(valid)); err != nil {
 		t.Fatalf("current schema rejected valid explanation fields: %v", err)
 	}
@@ -34,9 +34,9 @@ func TestRiskDecisionSchemaAcceptsExplanationFields(t *testing.T) {
 func TestRiskDecisionSchemaRejectsNonCanonicalExplanation(t *testing.T) {
 	schema := compileQuantSchemaFile(t, "QNT-CTR-004-risk-decision.schema.json")
 	invalids := []string{
-		`{"decision_id":"d","status":"reject","rule_set_version":"risk-rules-2026-11","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"rule_ref":" "}],"input_refs":[]}`,
-		`{"decision_id":"d","status":"reject","rule_set_version":"risk-rules-2026-11","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"expected_range":" "}],"input_refs":[]}`,
-		`{"decision_id":"d","status":"reject","rule_set_version":"risk-rules-2026-11","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"observed_value":{"nested":1}}],"input_refs":[]}`,
+		`{"decision_id":"d","status":"reject","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"rule_ref":" "}],"input_refs":[]}`,
+		`{"decision_id":"d","status":"reject","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"expected_range":" "}],"input_refs":[]}`,
+		`{"decision_id":"d","status":"reject","evaluated_at":"2026-11-09T01:00:00Z","system_as_of":"2026-11-09T00:59:00Z","reasons":[{"code":"R","severity":"block","status":"triggered","safe_message":"x","evidence_refs":[],"observed_value":{"nested":1}}],"input_refs":[]}`,
 	}
 	for _, instance := range invalids {
 		if err := validateJSONSchemaInstance(schema, []byte(instance)); err == nil {

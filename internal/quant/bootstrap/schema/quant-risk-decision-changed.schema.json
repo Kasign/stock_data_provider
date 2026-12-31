@@ -9,7 +9,6 @@
     "decision_id",
     "previous_status",
     "current_status",
-    "rule_set_version",
     "changed_block_reason_codes",
     "system_as_of",
     "evaluated_at"
@@ -42,10 +41,6 @@
         "reject",
         "unknown"
       ]
-    },
-    "rule_set_version": {
-      "type": "string",
-      "minLength": 1
     },
     "changed_block_reason_codes": {
       "type": "array",

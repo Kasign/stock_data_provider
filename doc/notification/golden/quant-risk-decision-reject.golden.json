@@ -13,7 +13,6 @@
     "decision_id": "risk_decision_002",
     "previous_status": "pass",
     "current_status": "reject",
-    "rule_set_version": "risk.rules.v1",
     "changed_block_reason_codes": [
       "drawdown_limit_exceeded"
     ],

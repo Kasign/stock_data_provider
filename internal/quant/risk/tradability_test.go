@@ -35,9 +35,6 @@ func TestTradabilityGateRejectsWhenFactsUnavailable(t *testing.T) {
 	if decision.Status != DecisionReject {
 		t.Fatalf("status = %q, want reject", decision.Status)
 	}
-	if decision.RuleSetVersion != TradabilityRuleSetVersion {
-		t.Fatalf("rule_set_version = %q, want %q", decision.RuleSetVersion, TradabilityRuleSetVersion)
-	}
 	reason := tradabilityReason(t, decision)
 	if reason.Code != TradabilityGateCode || reason.Severity != SeverityBlock || reason.Status != ReasonTriggered {
 		t.Fatalf("reason = %+v, want block+triggered %q", reason, TradabilityGateCode)
@@ -158,9 +155,6 @@ func TestTradabilityRuleSetIsValidAndBlockIsRequired(t *testing.T) {
 		t.Fatalf("rule = %+v, want block + required", set.Rules[0])
 	}
 	// 规则集版本是契约身份，不能被随意改动而不同步 Decision。
-	if set.Version != TradabilityRuleSetVersion {
-		t.Fatalf("version = %q, want %q", set.Version, TradabilityRuleSetVersion)
-	}
 }
 
 // 门禁输入刻意不承载状态、评分或模型建议：结构上没有覆盖入口，
