@@ -244,7 +244,7 @@ func (stub *stageOutputHTTPReadStub) ReadStageOutput(_ context.Context, runRef, 
 // TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload 验证策略 Stage Output 的 HTTP 响应契约。
 // Owner Session 的认证由 Researchflow HTTP 总入口负责；这里聚焦 Handler 对已授权读取结果的投影。
 func TestResearchflowStageOutputHTTPHandlerReturnsPersistedStrategyPayload(t *testing.T) {
-	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","strategy_version":2,"status":"matched","rule_results":[]}`)
+	payload := json.RawMessage(`{"run_ref":"run_strategy","strategy_ref":"strategy_momentum","status":"matched","rule_results":[]}`)
 	reader := &stageOutputHTTPReadStub{record: researchflowStageOutputReadRecord{
 		RunRef: "run_strategy", StageCode: "quant.strategy.evaluate",
 		OutputType: "quant.strategy_evaluation", Payload: payload,
