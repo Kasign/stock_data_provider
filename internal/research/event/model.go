@@ -101,6 +101,8 @@ func (e *ResearchEvent) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("ResearchEvent target is nil")
 	}
 	if err := validateJSONShape(data,
+		[]string{"event_id", "event_version", "event_type", "title", "status", "subject_refs", "evidence_refs", "occurred_at", "published_at", "available_at", "system_observed_at", "system_as_of", "impact_hypothesis_refs", "invalidation_conditions", "uncertainty", "source_times", "derived_from_refs"},
+		[]string{"event_id", "event_version", "event_type", "title", "status", "subject_refs", "evidence_refs", "occurred_at", "published_at", "available_at", "system_observed_at", "system_as_of", "impact_hypothesis_refs", "invalidation_conditions", "uncertainty", "source_times", "derived_from_refs"}); err != nil {
 		return err
 	}
 	type eventAlias ResearchEvent
