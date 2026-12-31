@@ -508,6 +508,11 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 		},
 		pitBars:     []model.DailyBar{current},
 		pitWarnings: []string{"daily_bars_reconstructed_from_recorded_revisions"},
+		pitCoverage: service.DailyBarCoverageEvidence{
+			CalendarRef: "calendar:sha256:pit-test", CalendarQualityStatus: model.QualityValid,
+			ExpectedTradingDays: 1, MinimumRequiredBars: 1, CoverageBasis: "exchange_calendar",
+			CoverageSufficient: true,
+		},
 	}
 	reader := &Reader{backend: backend}
 
@@ -582,8 +587,8 @@ func TestReaderGetDailyBarsSelectsCurrentAndPITUseCases(t *testing.T) {
 
 	cutoff := time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 	pit, err := reader.GetDailyBars(context.Background(), app.DailyBarsQuery{
-		Symbol: "600000.SH", Limit: 120, AdjustmentBasis: app.AdjustmentForward,
-		SystemObservedAtCutoff: &cutoff,
+		Symbol: "600000.SH", StartDate: "2026-11-06", EndDate: "2026-11-06",
+		Limit: 120, AdjustmentBasis: app.AdjustmentForward, SystemObservedAtCutoff: &cutoff,
 	})
 	if err != nil {
 		t.Fatalf("GetDailyBars(PIT) error = %v", err)
