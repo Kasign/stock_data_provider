@@ -217,6 +217,58 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("初始化当前数据库 Schema 失败: %v", err)
 	}
 
+	fixtureProvider := &newsSearchIntegrationProvider{cancellationStarted: make(chan struct{})}
+	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
+	if err != nil {
+		t.Fatalf("加载 News Bootstrap 配置失败: %v", err)
+	}
+	newsRepository, err := newsmodulebootstrap.NewRepository(db)
+	if err != nil {
+		t.Fatalf("创建 News Bootstrap Repository 失败: %v", err)
+	}
+	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
+		ctx, newsConfig, nil, newsRepository, func() string { return "news-search-integration" },
+	)
+	if err != nil {
+		t.Fatalf("创建 News 公开 Researchflow 能力声明失败: %v", err)
+	}
+	declaration := newsCapabilities.Declaration()
+	if len(declaration.Stages) != 2 || len(declaration.OutputRegistries) != 1 || len(declaration.OutputRegistries[0].Entries) != 2 ||
+		len(declaration.ResourceInventories) != 1 ||
+		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode ||
+		declaration.Stages[1].Registration.StageCode != newsmodulebootstrap.NewsPrepareEvidenceStageCode {
+		t.Fatalf("未配置 Feed 时应发布 Search 与 Prepare Evidence 能力，但不发布 Feed：%+v", declaration)
+	}
+	searchExecutor, err := newsresearchflow.NewSearchStageExecutor(
+		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
+	)
+	if err != nil {
+		t.Fatalf("创建 News Search Stage Executor 失败: %v", err)
+	}
+	declaration.Stages[0].Registration.Executor = searchExecutor
+	declaration.ResourceInventories[0].Values = []string{fixtureProvider.Code()}
+	if err := declaration.Validate(); err != nil {
+		t.Fatalf("News 公开 Researchflow 能力声明无效: %v", err)
+	}
+	policies, err := researchflowbootstrap.BuildModuleResourcePolicies(declaration)
+	if err != nil {
+		t.Fatalf("构建 News ResourcePolicy 能力集合失败: %v", err)
+	}
+	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
+	if err != nil {
+		t.Fatalf("构建 News Workflow/Output Registry 能力集合失败: %v", err)
+	}
+	searchRegistryFingerprint := ""
+	for _, summary := range workflowSet.TemplateSummaries() {
+		if summary.Ref == "news.search_candidates" {
+			searchRegistryFingerprint = summary.OutputRegistryFingerprint
+			break
+		}
+	}
+	if searchRegistryFingerprint == "" {
+		t.Fatal("News Search capability did not publish its current Output Registry fingerprint")
+	}
+
 	clock := newsSearchIntegrationClock{db: db}
 	ids := &newsSearchIntegrationIDs{}
 	capacity := researchflowstorage.CapacityLimits{MaxQueuedRuns: 10, MaxWorkers: 2}
@@ -245,7 +297,7 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 	}
 	workflowTemplate := researchflowtemplate.WorkflowTemplate{
 		Ref:                       newsSearchIntegrationTemplateRef,
-		OutputRegistryFingerprint: strings.Repeat("a", 64),
+		OutputRegistryFingerprint: searchRegistryFingerprint,
 		AllowEmptyInputs:          true, ParameterSchemaRef: newsSearchIntegrationSchemaRef,
 		ResourcePolicyRef: resourcepolicy.NewsSearchConfiguredProvidersRef,
 		Stages: []researchflowtemplate.StageDefinition{{
@@ -429,47 +481,6 @@ func TestNewsSearchStageResearchflowMariaDBIntegration(t *testing.T) {
 		t.Fatalf("模拟崩溃 Worker Lease 过期失败: %v", err)
 	}
 
-	fixtureProvider := &newsSearchIntegrationProvider{cancellationStarted: make(chan struct{})}
-	newsConfig, err := newsconfig.Load(platformconfig.NewEnvWithLookup(nil))
-	if err != nil {
-		t.Fatalf("加载 News Bootstrap 配置失败: %v", err)
-	}
-	newsRepository, err := newsmodulebootstrap.NewRepository(db)
-	if err != nil {
-		t.Fatalf("创建 News Bootstrap Repository 失败: %v", err)
-	}
-	newsCapabilities, err := newsmodulebootstrap.NewResearchflowCapabilities(
-		ctx, newsConfig, nil, newsRepository, func() string { return "news-search-integration" },
-	)
-	if err != nil {
-		t.Fatalf("创建 News 公开 Researchflow 能力声明失败: %v", err)
-	}
-	declaration := newsCapabilities.Declaration()
-	if len(declaration.Stages) != 2 || len(declaration.OutputRegistries) != 1 ||
-		len(declaration.OutputRegistries[0].Entries) != 2 || len(declaration.ResourceInventories) != 1 ||
-		declaration.Stages[0].Registration.StageCode != newsmodulebootstrap.NewsSearchStageCode ||
-		declaration.Stages[1].Registration.StageCode != newsmodulebootstrap.NewsPrepareEvidenceStageCode {
-		t.Fatalf("未配置 Feed 时应发布 Search 与 Prepare Evidence 能力，但不发布 Feed：%+v", declaration)
-	}
-	searchExecutor, err := newsresearchflow.NewSearchStageExecutor(
-		newsapp.StaticProviderSet{Providers: []newsapp.Provider{fixtureProvider}},
-	)
-	if err != nil {
-		t.Fatalf("创建 News Search Stage Executor 失败: %v", err)
-	}
-	declaration.Stages[0].Registration.Executor = searchExecutor
-	declaration.ResourceInventories[0].Values = []string{fixtureProvider.Code()}
-	if err := declaration.Validate(); err != nil {
-		t.Fatalf("News 公开 Researchflow 能力声明无效: %v", err)
-	}
-	policies, err := researchflowbootstrap.BuildModuleResourcePolicies(declaration)
-	if err != nil {
-		t.Fatalf("构建 News ResourcePolicy 能力集合失败: %v", err)
-	}
-	workflowSet, err := researchflowbootstrap.BuildModuleWorkflowSet([]stageport.ModuleCapabilities{declaration}, policies)
-	if err != nil {
-		t.Fatalf("构建 News Workflow/Output Registry 能力集合失败: %v", err)
-	}
 	runtimeClock, err := researchflowstorage.NewMySQLDatabaseClock(db)
 	if err != nil {
 		t.Fatalf("创建 Researchflow MariaDB UTC Clock 失败: %v", err)

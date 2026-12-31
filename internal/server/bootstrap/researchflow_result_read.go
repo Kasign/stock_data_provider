@@ -163,6 +163,7 @@ func newResearchflowRunStageOutputReadService(
 		runs: runs, reader: reader, outputType: descriptor.OutputType,
 		expectation: researchflowbootstrap.StageOutputExpectation{
 			StageCode: descriptor.StageCode, OutputType: descriptor.OutputType,
+			SchemaRef: descriptor.PayloadSchemaRef,
 			QualitySummarySchemaRef: descriptor.QualitySummarySchemaRef,
 			PayloadValidator:        descriptor.PayloadValidator,
 			QualitySummaryValidator: descriptor.QualitySummaryValidator,

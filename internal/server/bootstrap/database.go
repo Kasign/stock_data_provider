@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -53,6 +54,48 @@ func initializeDatabaseSchema(ctx context.Context, db *sql.DB) error {
 	if ctx == nil || db == nil {
 		return errors.New("database schema initialization requires context and database")
 	}
+
+	// 多个 Worker 可能同时启动并连接同一个数据库。MariaDB 的 CREATE TABLE IF NOT EXISTS
+	// 仍可能在并发 DDL 时发生元数据锁死锁，因此先用数据库级 advisory lock 串行化初始化。
+	lockConn, err := db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("acquire database connection for schema initialization lock: %w", err)
+	}
+	var lockName string
+	if err := lockConn.QueryRowContext(ctx,
+		"SELECT CONCAT('sdp_schema_', LEFT(SHA2(DATABASE(), 256), 48))",
+	).Scan(&lockName); err != nil {
+		_ = lockConn.Close()
+		return fmt.Errorf("resolve database schema initialization lock name: %w", err)
+	}
+	var acquired sql.NullInt64
+	if err := lockConn.QueryRowContext(ctx, "SELECT GET_LOCK(?, 120)", lockName).Scan(&acquired); err != nil {
+		_ = lockConn.Close()
+		return fmt.Errorf("acquire database schema initialization lock: %w", err)
+	}
+	if !acquired.Valid || acquired.Int64 != 1 {
+		_ = lockConn.Close()
+		return fmt.Errorf("database schema initialization lock was not acquired: %s", lockName)
+	}
+	releaseLock := func() error {
+		unlockCtx, unlockCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer unlockCancel()
+		var released sql.NullInt64
+		unlockErr := lockConn.QueryRowContext(unlockCtx, "SELECT RELEASE_LOCK(?)", lockName).Scan(&released)
+		closeErr := lockConn.Close()
+		if unlockErr != nil {
+			return errors.Join(fmt.Errorf("release database schema initialization lock: %w", unlockErr), closeErr)
+		}
+		if !released.Valid || released.Int64 != 1 {
+			return errors.Join(fmt.Errorf("database schema initialization lock was not released: %s", lockName), closeErr)
+		}
+		return closeErr
+	}
+	defer func() {
+		if lockConn != nil {
+			_ = releaseLock()
+		}
+	}()
 	groups := []schemaDefinition{
 		{name: "MarketData", statements: marketdatabootstrap.SchemaStatements()},
 		{name: "News", statements: newsmodulebootstrap.SchemaStatements()},
@@ -73,12 +116,16 @@ func initializeDatabaseSchema(ctx context.Context, db *sql.DB) error {
 			if strings.TrimSpace(statement) == "" {
 				return fmt.Errorf("%s schema statement %d is empty", group.name, i+1)
 			}
-			if _, err := db.ExecContext(ctx, statement); err != nil {
-				return fmt.Errorf("initialize %s schema statement %d: %w", group.name, i+1, err)
+			if _, err := lockConn.ExecContext(ctx, statement); err != nil {
+				return errors.Join(fmt.Errorf("initialize %s schema statement %d: %w", group.name, i+1, err), releaseLock())
 			}
 			statementCount++
 		}
 	}
+	if err := releaseLock(); err != nil {
+		return err
+	}
+	lockConn = nil
 	if err := marketdatabootstrap.ValidateSchema(ctx, db); err != nil {
 		return fmt.Errorf("validate final MarketData schema: %w", err)
 	}

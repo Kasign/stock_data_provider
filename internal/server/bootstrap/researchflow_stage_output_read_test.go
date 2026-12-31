@@ -79,6 +79,7 @@ func TestResearchflowStageOutputReadAuthorizesRunAndReadsPersistedStrategyOutput
 		t.Fatalf("ReadStageOutput() error = %v", err)
 	}
 	if runs.calls != 1 || reader.calls != 1 || reader.runRef != "run_strategy" ||
+		reader.expectation.SchemaRef != entry.PayloadSchemaRef ||
 		reader.expectation.ExpectedStageRef != "stage_strategy" ||
 		reader.expectation.ExpectedOutputRef != outputRef ||
 		reader.expectation.ExpectedQualitySummaryRef != qualityRef {
