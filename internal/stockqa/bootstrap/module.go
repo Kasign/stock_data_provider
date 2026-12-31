@@ -1,4 +1,4 @@
-// Package bootstrap 负责向 Root Server 暴露 StockQA 自有 Migration 和 Repository 装配入口。
+// Package bootstrap 负责向 Root Server 暴露 StockQA 当前 Schema 初始化/校验和 Repository 装配入口。
 package bootstrap
 
 import (
