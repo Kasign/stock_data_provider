@@ -44,6 +44,22 @@ func TestQuantResearchParameterSchemaRegistryGoldenAndRejections(t *testing.T) {
 		t.Fatalf("unexpected quant.research schema snapshot: %+v", snapshot)
 	}
 
+	// 选择策略后，Server 会在校验前把当前定义注入 Stage 参数并冻结到 Run。
+	var prepared struct {
+		Stages map[string]json.RawMessage `json:"stages"`
+	}
+	if err := json.Unmarshal(golden, &prepared); err != nil {
+		t.Fatal(err)
+	}
+	prepared.Stages["quant.strategy.evaluate"] = json.RawMessage(`{"strategy_ref":"strategy_test","strategy_definition":{"name":"test strategy","description":"","rules":{"entry":{"combination":"all","rules":[{"rule_id":"entry","metric_code":"momentum_5d","operator":"gt","threshold":"0"}]},"exit":{"combination":"all","rules":[{"rule_id":"exit","metric_code":"momentum_5d","operator":"lt","threshold":"0"}]}},"parameter_schema":{},"default_parameters":{}}}`)
+	preparedJSON, err := json.Marshal(prepared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validator.Validate(context.Background(), quantResearchParameterSchemaRef, preparedJSON); err != nil {
+		t.Fatalf("prepared strategy Run parameters with frozen definition must satisfy the current Schema: %v", err)
+	}
+
 	invalid := []struct {
 		name string
 		body string

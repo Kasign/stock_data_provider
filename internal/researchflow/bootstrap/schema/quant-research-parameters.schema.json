@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:kasign:researchflow:quant-research-parameters",
   "title": "Quant Research Parameters (per-Stage envelope)",
-  "description": "Per-Stage parameter envelope for the quant.research template (D1). The Worker delivers only the subtree addressed by each Stage code. The four $defs are byte-faithful copies of the constraint keywords (type/properties/required/additionalProperties) of quant-sma20/factor/trend/risk-parameters-1.0.0; a contract test fails on any drift. External $ref is disabled by the validator, so all constraints are inlined.",
+  "description": "Per-Stage parameter envelope for the quant.research template (D1). The Worker delivers only the subtree addressed by each Stage code. The four $defs mirror the current SMA20/Factor/Trend/Risk parameter schemas; a contract test fails on any drift. The strategy definition is injected by the server before validation and frozen into the Run input snapshot. External $ref is disabled by the validator, so all constraints are inlined.",
   "type": "object",
   "properties": {
     "stages": {
@@ -26,10 +26,23 @@
             "strategy_ref": {
               "type": "string",
               "minLength": 1
+            },
+            "strategy_definition": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "description": {"type": "string"},
+                "rules": {"type": "object"},
+                "parameter_schema": {"type": "object"},
+                "default_parameters": {"type": "object"}
+              },
+              "required": ["name", "description", "rules", "parameter_schema", "default_parameters"],
+              "additionalProperties": false
             }
           },
           "required": [
-            "strategy_ref"
+            "strategy_ref",
+            "strategy_definition"
           ],
           "additionalProperties": false
         }

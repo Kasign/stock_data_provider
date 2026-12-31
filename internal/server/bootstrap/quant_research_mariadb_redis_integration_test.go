@@ -177,7 +177,7 @@ func TestQuantResearchMariaDBRedisL3(t *testing.T) {
 
 	// Seed real PIT rows through production repository APIs so the real Worker's
 	// Data Module can construct authorized Close Series / facts Snapshots from
-	// MariaDB. Every gate (PIT timestamps, normalization version, exact-value
+	// MariaDB. Every gate (PIT timestamps, source provenance, exact-value
 	// evidence, valid calendar, published policies) is satisfied by the fixtures
 	// in quant_research_l3_seed_test.go; no snapshot is forged. See doc/quant/14.
 	l3DataStore, err := marketdatarepository.NewWithBorrowedDB(db)
