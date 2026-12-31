@@ -250,7 +250,7 @@
             "additionalProperties": false,
             "required": [
               "source_ref",
-              "source_version"
+              "provider_interface_version"
             ],
             "properties": {
               "source_ref": {
@@ -258,6 +258,13 @@
                 "minLength": 1
               },
               "source_version": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "minLength": 1
+              },
+              "provider_interface_version": {
                 "type": "string",
                 "minLength": 1
               }

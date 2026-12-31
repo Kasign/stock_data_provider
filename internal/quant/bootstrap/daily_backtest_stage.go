@@ -130,9 +130,13 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 		strings.TrimSpace(snapshot.Payload.CoverageEvidence.CoverageBasis) == "" {
 		return quantStageBlocked(request, "quant_backtest_snapshot_not_applicable", errors.New("authorized snapshot identity, quality or coverage is not usable")), nil
 	}
+	missingSourceVersion := false
 	for _, source := range snapshot.Sources {
-		if strings.TrimSpace(source.SourceRef) == "" || strings.TrimSpace(source.SourceVersion) == "" {
-			return quantStageBlocked(request, "quant_backtest_snapshot_source_invalid", errors.New("authorized daily-bars snapshot source provenance is incomplete")), nil
+		if strings.TrimSpace(source.SourceRef) == "" {
+			return quantStageBlocked(request, "quant_backtest_snapshot_source_invalid", errors.New("authorized daily-bars snapshot source reference is incomplete")), nil
+		}
+		if strings.TrimSpace(source.ProviderInterfaceVersion) == "" {
+			missingSourceVersion = true
 		}
 	}
 
@@ -197,6 +201,9 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 
 	qualityStatus := snapshot.Payload.QualityStatus
 	warnings := append([]string{}, snapshot.Payload.Warnings...)
+	if missingSourceVersion {
+		warnings = append(warnings, "部分行情来源未提供 Provider 接口版本，结果已降级标记。")
+	}
 	coverageInput := snapshot.Payload.CoverageEvidence
 	coverage := quantstage.DailyBacktestCoverage{
 		CalendarQualityStatus: coverageInput.CalendarQualityStatus,
@@ -236,9 +243,11 @@ func (executor dailyBacktestStageExecutor) ExecuteStage(
 	for _, source := range snapshot.Sources {
 		sources = append(sources, quantstage.DailyBacktestSource{
 			SourceRef: source.SourceRef, SourceVersion: source.SourceVersion,
+			ProviderInterfaceVersion: source.ProviderInterfaceVersion,
 		})
 	}
-	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || warmupSummary.Status != "available" {
+	if !coverage.CoverageSufficient || len(excludedBars) > 0 || hasDegradedBar || missingSourceVersion ||
+		warmupSummary.Status != "available" {
 		qualityStatus = "degraded"
 	}
 	output := quantstage.DailyBacktestOutput{
