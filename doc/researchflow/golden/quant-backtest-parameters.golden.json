@@ -12,5 +12,37 @@
     "sell_tax_rate": "0.0005",
     "slippage_rate": "0.001",
     "minimum_fee": "5"
+  },
+  "strategy_definition": {
+    "name": "均线策略",
+    "description": "测试策略",
+    "rules": {
+      "entry": {
+        "combination": "all",
+        "rules": [
+          {
+            "rule_id": "r1",
+            "metric_code": "sma",
+            "operator": "gt",
+            "threshold": "10"
+          }
+        ]
+      },
+      "exit": {
+        "combination": "all",
+        "rules": [
+          {
+            "rule_id": "r2",
+            "metric_code": "sma",
+            "operator": "lt",
+            "threshold": "8"
+          }
+        ]
+      }
+    },
+    "parameter_schema": {
+      "type": "object"
+    },
+    "default_parameters": {}
   }
 }

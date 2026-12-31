@@ -121,7 +121,7 @@ jobs:
         id: test-root
         continue-on-error: true
         # 根模块的 MariaDB 集成测试共用 CI 数据库；串行执行包，避免跨包并发迁移/锁竞争导致伪超时。
-        run: go test -p 1 ./...
+        run: go test -p 1 -parallel 1 ./...
 
       - name: Run StockQA MariaDB persistence integration tests
         id: test-stockqa-storage
@@ -167,7 +167,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          go test ./internal/server/bootstrap/ \
+          go test -parallel 1 ./internal/server/bootstrap/ \
             -run "^(TestNewsResearchMariaDBIntegration|TestNewsResearchIntegrationFixturesAreValid|TestNewsEvidenceCursorKeyRotation|TestNewsSearchStageResearchflowMariaDBIntegration)$" \
             -count=1 -v 2>&1 | tee /tmp/news_research_verbose.log
           status=$?

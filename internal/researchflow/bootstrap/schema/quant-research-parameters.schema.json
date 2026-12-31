@@ -30,13 +30,29 @@
             "strategy_definition": {
               "type": "object",
               "properties": {
-                "name": {"type": "string", "minLength": 1},
-                "description": {"type": "string"},
-                "rules": {"type": "object"},
-                "parameter_schema": {"type": "object"},
-                "default_parameters": {"type": "object"}
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string"
+                },
+                "rules": {
+                  "type": "object"
+                },
+                "parameter_schema": {
+                  "type": "object"
+                },
+                "default_parameters": {
+                  "type": "object"
+                }
               },
-              "required": ["name", "description", "rules", "parameter_schema", "default_parameters"],
+              "required": [
+                "name",
+                "rules",
+                "parameter_schema",
+                "default_parameters"
+              ],
               "additionalProperties": false
             }
           },

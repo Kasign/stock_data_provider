@@ -30,6 +30,36 @@
       "minLength": 1,
       "maxLength": 128
     },
+    "strategy_definition": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "rules": {
+          "type": "object"
+        },
+        "parameter_schema": {
+          "type": "object"
+        },
+        "default_parameters": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "rules",
+        "parameter_schema",
+        "default_parameters"
+      ],
+      "additionalProperties": false
+    },
     "config": {
       "type": "object",
       "additionalProperties": false,
@@ -81,6 +111,7 @@
     "end_date",
     "limit",
     "strategy_ref",
-    "config"
+    "config",
+    "strategy_definition"
   ]
 }
